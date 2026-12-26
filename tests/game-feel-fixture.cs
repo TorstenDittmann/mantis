@@ -20,6 +20,7 @@ public sealed class ProjectGame : Game
     private static readonly Timeline Story = new(90, [new(30, "a"), new(60, "b") { Cosmetic = true }]);
     private static readonly TimelineShots Shots = new(TimelineShot.Move(0, new(0, new(new(0, 1, 5), new(0, 1, 0), 1), CameraEase.OutBack), new(60, new(new(4, 2, 0), new(0, 1, 0), .8f))));
     private GameClock _part = null!;
+    private TickTimer _pulse;
     private SeededRandom _dice = null!;
     private Vector3 _hand, _speed;
     private ulong _random, _noise, _ease, _spring, _clock, _camera;
@@ -28,6 +29,7 @@ public sealed class ProjectGame : Game
     {
         _world.Reset();
         _part = new(_world);
+        _pulse = new(2, 7);
         _dice = new(Seed, 3);
         _shake.Clear();
         _player.Play(Story);
@@ -52,6 +54,8 @@ public sealed class ProjectGame : Game
         }
         _world.Advance();
         _part.Advance();
+        Add(ref _clock, (ulong)_pulse.Advance(_part.Ticks));
+        Add(ref _clock, (ulong)_pulse.Remaining);
         for (int i = 0; i < 16; i++)
         {
             Add(ref _random, _dice.NextBits());

@@ -43,6 +43,30 @@ public sealed class AssetPackTests : IDisposable
     private static string[] Ids(Game.Assets assets) => assets.Metadata.Select(m => $"{m.Kind}:{m.Id}").Order().ToArray();
 
     [Fact]
+    public async Task GroupLeasesReleaseOnlyTheirOwnInterest()
+    {
+        WriteAssets();
+        var assets = Game.Assets.LoadDirectory(Assets);
+        using var token = new CancellationTokenSource();
+        using var first = assets.AcquireGroup("town", token.Token);
+        using var second = assets.AcquireGroup("town");
+        token.Cancel();
+        first.Dispose();
+        var town = await second.Task;
+        Assert.Contains("town", assets.LoadedGroups);
+        using var third = town.AcquireGroup("town");
+        Assert.Same(town, await third.Task);
+        Assert.False(assets.Unload("town"));
+        second.Dispose();
+        Assert.Contains("town", assets.LoadedGroups);
+        third.Dispose();
+        Assert.Empty(assets.LoadedGroups);
+        var pinned = assets.LoadGroup("forest");
+        using (var shared = assets.AcquireGroup("forest")) Assert.Same(await pinned.Task, await shared.Task);
+        Assert.True(assets.Unload("forest"));
+    }
+
+    [Fact]
     public void PacksLoadTheSameIdsAsTheDirectoryWithGroupsSplitOut()
     {
         WriteAssets();

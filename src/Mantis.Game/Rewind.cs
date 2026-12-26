@@ -163,7 +163,20 @@ public sealed partial class GameSession
 
     private void Keep(IRewindableGame game)
     {
-        var taken = Take(game);
+        byte[]? basis = null;
+        if (game is IDeltaRewindGame && _kept.Count != 0 && Game.Tick / _rewind!.Interval % _rewind.FullEvery != 0)
+            basis = _kept[^1].Basis ?? _kept[^1].Payload;
+        var taken = Take(game, basis);
+        if (taken.Basis != null)
+        {
+            if (MakeRoom(taken.Bytes) && _kept.Count != 0)
+            {
+                Hoard(_kept, taken);
+                return;
+            }
+            // The last base was evicted. Start a new full group instead of keeping an orphan delta.
+            taken = Take(game);
+        }
         // Without room for a single one there is no way back past this tick.
         if (MakeRoom(taken.Bytes)) Hoard(_kept, taken);
     }
@@ -184,6 +197,12 @@ public sealed partial class GameSession
     {
         _rewindBytes -= _kept[0].Bytes;
         _kept.RemoveAt(0);
+        // The first remaining delta now owns the shared bytes, even if the base tick expired.
+        if (_kept.Count > 0 && _kept[0].Basis is { } basis)
+        {
+            _kept[0] = _kept[0] with { Bytes = _kept[0].Bytes + basis.LongLength };
+            _rewindBytes += basis.LongLength;
+        }
     }
 
     private void DropBetween()

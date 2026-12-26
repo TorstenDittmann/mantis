@@ -112,6 +112,8 @@ public sealed class AssetLoad
         : Task.IsCompleted ? Task.GetAwaiter().GetResult()
         : throw new InvalidOperationException($"Asset group '{Group}' is still loading.");
     internal CancellationToken Token => _cancel.Token;
+    internal int Leases;
+    internal bool Pinned;
 
     /// <summary>Stop loading. The task ends as canceled and a later LoadGroup starts again.</summary>
     public void Cancel() => _cancel.Cancel();
@@ -125,6 +127,33 @@ public sealed class AssetLoad
     {
         Task = run(this);
         return this;
+    }
+}
+
+/// <summary>A share in a group load. Disposing it withdraws only this caller's interest.</summary>
+public sealed class AssetLease : IDisposable
+{
+    private Assets? _owner;
+    private readonly AssetLoad _load;
+    private readonly CancellationTokenRegistration _registration;
+    internal AssetLease(Assets owner, AssetLoad load, CancellationToken token)
+    {
+        (_owner, _load) = (owner, load);
+        Task = load.Task.WaitAsync(token);
+        _registration = token.Register(static state => ((AssetLease)state!).Dispose(), this);
+        // Cancellation can run Dispose before Register returns.
+        if (Volatile.Read(ref _owner) == null) _registration.Unregister();
+    }
+
+    public Task<Assets> Task { get; }
+    public double Progress => _load.Progress;
+
+    public void Dispose()
+    {
+        var owner = Interlocked.Exchange(ref _owner, null);
+        if (owner == null) return;
+        _registration.Unregister();
+        owner.Return(_load);
     }
 }
 
@@ -164,19 +193,42 @@ public sealed partial class Assets
     /// Start loading a group in the background, or return the load already started for it. The group's
     /// assets use the same IDs as in an embedded build and fall back to these core assets for other IDs.
     /// </summary>
-    public AssetLoad LoadGroup(string group, CancellationToken token = default)
+    public AssetLoad LoadGroup(string group, CancellationToken token = default) =>
+        (Parent ?? this).StartGroup(group, token, pin: true);
+
+    /// <summary>
+    /// Share a load until the last lease is disposed or cancelled. A manual LoadGroup also pins
+    /// the group until Unload. Use leases for all independent owners of a pending request.
+    /// </summary>
+    public AssetLease AcquireGroup(string group, CancellationToken token = default)
     {
-        if (Parent != null) return Parent.LoadGroup(group, token);
+        token.ThrowIfCancellationRequested();
+        var owner = Parent ?? this;
+        var load = owner.StartGroup(group, default, pin: false);
+        return new(owner, load, token);
+    }
+
+    internal void Return(AssetLoad load)
+    {
+        lock (_loads)
+        {
+            if (--load.Leases != 0 || load.Pinned || _loads.GetValueOrDefault(load.Group) != load) return;
+            Unload(load.Group);
+        }
+    }
+
+    private AssetLoad StartGroup(string group, CancellationToken token, bool pin)
+    {
         if (!_groups.Names.Contains(group))
             throw new ArgumentException(_groups.Names.Count == 0
                 ? $"Unknown asset group '{group}'. Declare groups in Assets/{AssetGroups.FileName}."
                 : $"Unknown asset group '{group}'. Expected {string.Join(", ", _groups.Names)}.");
         lock (_loads)
         {
-            if (_loads.TryGetValue(group, out var running) && !running.Task.IsFaulted && !running.Task.IsCanceled)
-                return running;
-            var load = new AssetLoad(group, token).Start(Run);
-            _loads[group] = load;
+            if (!_loads.TryGetValue(group, out var load) || load.Task.IsFaulted || load.Task.IsCanceled)
+                _loads[group] = load = new AssetLoad(group, token).Start(Run);
+            if (pin) load.Pinned = true;
+            else load.Leases++;
             return load;
         }
 
@@ -222,16 +274,23 @@ public sealed partial class Assets
 
     /// <summary>
     /// Forget a group, cancelling it if it is still loading. Its meshes, textures and GPU buffers are freed
-    /// once nothing draws or holds them. Returns false if the group was not loaded.
+    /// once nothing draws or holds them. Live leases defer eviction until the last one returns.
+    /// Returns false if no load was removed.
     /// </summary>
     public bool Unload(string group)
     {
         if (Parent != null) return Parent.Unload(group);
-        AssetLoad? load;
         lock (_loads)
-            if (_loads.Remove(group, out load)) load.Cancel();
-        _source.Release(group);
-        return load != null;
+        {
+            if (_loads.TryGetValue(group, out var current) && current.Leases > 0)
+            {
+                current.Pinned = false;
+                return false;
+            }
+            if (_loads.Remove(group, out var load)) load.Cancel();
+            _source.Release(group);
+            return load != null;
+        }
     }
 
     /// <summary>

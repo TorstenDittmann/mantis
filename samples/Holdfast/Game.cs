@@ -64,7 +64,8 @@ public sealed partial class ProjectGame : CommandGame
         _blows.Clear();
         _shake.Clear();
         _figure = new(_tower.World, _climber, _facing);
-        _camera = new(Framing, Focus, (float)_yaw, (float)_pitch, Clearance);
+        // A slab that flies past does not push the camera.
+        _camera = new(Framing, Focus, (float)_yaw, (float)_pitch, CameraProbes.Rigid(_tower.World, new() { Dynamic = false }));
         KeepPoses(true);
     }
 
@@ -73,10 +74,6 @@ public sealed partial class ProjectGame : CommandGame
     private static readonly CameraRig Framing = CameraRig.Orbit(5.6f, 1.35f) with { MinPitch = -.7f, MaxPitch = 1.2f, FieldOfView = 1.02f, FollowHalfLife = .09f, RecoverHalfLife = .35f, Radius = .22f };
 
     private CameraFocus Focus => new(_climber.Feet);
-
-    // The camera stays out of everything that stands still. A slab that flies past does not push it.
-    private float Clearance(Vector3 origin, Vector3 direction, float distance, float radius) =>
-        _tower.World.CastShape(RigidShape.Sphere(radius), origin, origin + direction * distance, out var hit, filter: new() { Dynamic = false }) ? hit.Fraction * distance : distance;
 
     protected override void OnCommand(PlayerCommand input)
     {

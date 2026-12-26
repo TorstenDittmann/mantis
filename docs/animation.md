@@ -288,6 +288,10 @@ Both rigs must be Y up, face +Z and stand on the same ground height in their bin
 
 ## Root motion
 
+For a moving ledge, use `root.Approach(from, to, remaining, maxCorrection)` on a travelling clip. Pass normalized times in one cycle and the displacement to the desired root position in the character's local XZ plane. Subtract the authored hand offset from the target. Use `motor.Follow` for the resulting step and recompute from the actual feet on the next tick. Collision and the per-step cap can prevent contact.
+
+For distant agents, keep calling `Animator.Update` every tick. Store one [VisualPose](../src/Mantis.Rendering/VisualPose.cs) per animator and call `if (visual.Sample(tick, 4, id % 4)) visual.Apply(skin);` to stagger visual work for nonnegative IDs. Optional decay times per bone smooth state changes. Reset visual history on seek and use the full-rate animator for hit tests. See the [100-agent measurements](engine-systems.md#measurements).
+
 `RootMotion.Extract` takes the horizontal travel and the turn of one bone out of a clip. The clip then plays in place, and the animator reports how far each update travels.
 
 ```csharp

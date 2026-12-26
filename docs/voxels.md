@@ -66,6 +66,8 @@ The synchronous `Changed` event invalidates the edited chunk and only those face
 
 ## Stream a bounded window
 
+For several players, pass an array of `VoxelWindow(center, radiusXZ, radiusY)` to `RequestWindowsAsync`. The stream reads each missing chunk once across all windows. A horizontal `preload` margin keeps additional base bytes out of the world until a later request promotes them. Size the capacity for the union including the margin. A successful `TryApply` replaces both sets, so send all current sources in each request. See the [overlap measurement](engine-systems.md#measurements).
+
 Keep the live grid and mesh cache on one owner thread. A source reads independent 4,096-byte buffers asynchronously, using a file, generator or game-specific format. The following window contains 5 × 3 × 5 chunks, so the resident capacity must be at least 75.
 
 ```csharp
