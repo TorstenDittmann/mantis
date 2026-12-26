@@ -55,7 +55,7 @@ internal sealed class Bees
         {
             case Does.Holds:
                 // Nothing at all is to be heard. Whoever moves now is what they have been waiting for.
-                if (_since == 1) (_stood, _look) = (h.Feet, (float)h.Yaw); if (_since == 74) w.Tell("The humming stops.", 170); if (_since > 40 && _since % 60 == 0) w.Cue("ear-hum", h.Eyes, .25f);
+                if (_since == 1) (_stood, _look) = (h.Feet, (float)h.Yaw); if (_since == 74) w.Tell("The humming stops.", 170); if (_since > 40 && _since % 60 == 0) w.Cue("ear-hum", h.Eyes, .05f);
                 if (_since > 34 && (Far(h.Feet, _stood) > .16f || MathF.Abs((float)h.Yaw - _look) > .5f) || w.Rival != null) { Wake(w, h); break; }
                 if (_since < 60 * 5) break; w.Cue("bees", hole, .3f); w.Cue("wet-drag", hole, .25f); Comb(w, h); break;
             case Does.Angry:
