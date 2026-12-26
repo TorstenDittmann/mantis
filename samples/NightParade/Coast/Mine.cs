@@ -49,6 +49,8 @@ internal sealed class Mine
     /// <summary>How fast it goes to where the bow looks, in metres in a second.</summary>
     public float Speed => _world == null ? 0 : Dot(_world[_body].Velocity, Ahead);
     public bool Here => _world != null;
+    /// <summary>Somebody pulls at it from outside.</summary>
+    internal void Tugs(Vector3 force, Vector3 at) => _world?.ApplyForce(_body, force, at);
 
     // ---------------------------------------------------------------- the oar
 
@@ -66,9 +68,11 @@ internal sealed class Mine
     public PlayerCommand Tick(ProjectGame w, PlayerCommand input)
     {
         var h = w.Hunter; if (!Owned(w) || w.Chapter != Chapter.Free || Lend.Night(w)) { if (_world != null) Leave(w); return input; }
-        if (_world == null) { if (Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how == "sails") { Rig.Stands(); _world!.SetVelocity(_body, Scale(Ahead, 3)); } if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
+        if (_world == null) { if (Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how == "sails") { Rig.Stands(); _world!.SetVelocity(_body, Scale(Ahead, 3)); } if (how.StartsWith("net:")) Caught.Of(w).Shown(w, this, how[4..]); if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
         var world = _world!; var b = world[_body]; (_was, _turned) = (b.Position, b.Orientation); (_beatWas, _pullWas, _leanWas) = (_beat, _pull, _lean); float heads = Heading; _time++;
         bool rows = Aboard && _steps == 0 && h.Act == Act.Ready && !h.Seated; float pull = rows ? Math.Clamp((float)input.MoveY, -1, 1) : 0, lean = rows ? Math.Clamp((float)input.MoveX, -1, 1) : 0;
+        // Whoever has the net in the hands does not scull.
+        input = Caught.Of(w).Hauls(w, this, input); if (Caught.Of(w).Held) pull = lean = 0;
         // The first stroke comes at once, and nobody stops in the middle of one.
         _pull = Mix(_pull, pull, MathF.Abs(pull) > MathF.Abs(_pull) ? .10f : .045f); _lean = Mix(_lean, lean, .09f); if (MathF.Abs(_pull) < .004f) _pull = 0;
         if (_pull == 0) _beat = _beatWas = 0; else _beat += Beats / 60 * (.72f + .28f * MathF.Abs(_pull)) * MathF.Sign(_pull);
@@ -178,7 +182,7 @@ internal sealed class Mine
     {
         if (w.Chapter != Chapter.Free) yield break; var n = Of(w);
         if (!Owned(w)) { if (Lend.Done(w) != "" && w.Running == null && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4) yield return new("boat.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa whose boat lies at the pier", g => { g.Facts["boat.mine"] = "1"; g.Speak("“Yours,” says Isa. “Genpachi has closed the holes. It leaks less than you do.” She thinks. “Low water is in the morning and before the evening. Look at the water before you go.”", 560); }) { Reach = 3 }; yield break; }
-        if (n._world == null || n._steps > 0) yield break;
+        if (n._world == null || n._steps > 0 || Caught.Of(w).Held) yield break;
         if (!n.Aboard) { yield return new("boat.in", n.To(new(0, .55f, -1.2f)), "Step into your boat", g => Of(g).Board(g)) { Reach = 3.4f }; yield break; }
         bool lands = MathF.Abs(n.Speed) < .9f && n.Shore(w) != null;
         if (lands && n.Shore(w) is { } land) yield return new("boat.out", land + new Vector3(0, .3f, 0), Far(land, Amagaura.On(0, 0, 0)) < 40 && land.Y > Isle.Sea + .9f ? "Climb onto the pier" : "Step ashore", g => { var m = Of(g); if (m.Shore(g) is { } to) m.Off(g, to); }) { Reach = 5.5f };
@@ -197,9 +201,11 @@ internal sealed class Mine
     private Matrix4x4 Lever(float blend) { var (side, turn, lean) = Oar(blend); return Matrix4x4.CreateRotationZ(MathF.PI + .55f * turn) * Matrix4x4.CreateRotationX(-.62f) * Matrix4x4.CreateRotationY(-.23f + .155f * side + .20f * lean) * Matrix4x4.CreateTranslation(Peg); }
     /// <summary>A point of the handle in the world, that many metres from the peg.</summary>
     internal Vector3 Grip(float along, float blend) => Vector3.Transform(Vector3.Transform(new Vector3(.01f, .09f + .064f * (along + .1f), along), Lever(blend)), At(blend));
+    /// <summary>The hands at the net: where the left one and the right one have it, and which way it goes from them.</summary>
+    internal (Vector3 Left, Vector3 Right, Vector3 Way)? Net(ProjectGame w, Canvas canvas) { if (_world == null) return null; var at = At(canvas.Blend); if (Caught.Of(w).Grips(canvas, at) is not { } g) return null; return (Vector3.Transform(g.Left, at), Vector3.Transform(g.Right, at), Vector3.TransformNormal(g.Way, at)); }
     public void Draw(Canvas canvas, ProjectGame w)
     {
-        if (_world == null) return; var at = At(canvas.Blend); if (!canvas.Sees(at.Translation, 6, 320)) return; Made.Draw(canvas, at, moves: true); Blade_.Draw(canvas, (Aboard ? Lever(canvas.Blend) : Matrix4x4.CreateRotationY(.05f) * Matrix4x4.CreateTranslation(-.30f, .66f, -.35f)) * at, moves: true); Rig.Draw(canvas, w, at);
+        if (_world == null) return; var at = At(canvas.Blend); if (!canvas.Sees(at.Translation, 6, 320)) return; Made.Draw(canvas, at, moves: true); Blade_.Draw(canvas, (Aboard ? Lever(canvas.Blend) : Matrix4x4.CreateRotationY(.05f) * Matrix4x4.CreateTranslation(-.30f, .66f, -.35f)) * at, moves: true); Rig.Draw(canvas, w, at); Caught.Of(w).Pulled(canvas, w, at);
     }
     /// <summary>The water in it, and none of the sea.</summary>
     public void Pour(Canvas canvas, WaterGeometry sea) { if (_world == null) return; var (at, turn) = Shown(canvas.Blend); var look = sea.Sea; sea.Sea = look with { Foam = 0 }; sea.AppendHull(canvas.Scene, _hull!, at, turn, canvas.Blend); sea.Sea = look; }

@@ -23,7 +23,7 @@ internal static partial class All
         Ladle,
         Keel,
         Row,
-        DryStep,
+        DryStep, Net,
         LongRoads,
         MillHouse,
         Monastery,

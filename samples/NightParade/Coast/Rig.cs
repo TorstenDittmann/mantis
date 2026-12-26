@@ -70,7 +70,7 @@ internal sealed class Rig
         m.Tube(Boat.Inside, [new(0, .85f, 2.95f), new(0, 1.55f, 3.12f), new(0, 1.86f, 3.36f), new(0, 1.90f, 3.62f)], t => .019f - .009f * t, new(.8f, .74f, .66f), 8, null, 0, true); foreach (float y in (float[])[.98f, 1.10f]) m.Lash(Looks.Rope, new(0, y, 2.98f), Vector3.UnitY, .024f, .008f, 4);
     }, 4.4f) { Plain = 90 };
     /// <summary>One metre of rope along Z.</summary>
-    private static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .007f, null, 6), 1) { Plain = 40 };
+    internal static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .007f, null, 6), 1) { Plain = 40 };
     internal static readonly Vector3 Lamp = new(0, 1.68f, 3.60f);
     /// <summary>Where the hands loosen the rope.</summary>
     internal static readonly Vector3 Cleat = new(Side, .98f, Foot);
