@@ -144,10 +144,16 @@ internal static partial class Roots
         // Outside: from the stump down over the hill and into the ground around it. Those over the way part before it.
         for (int i = 0; i < 17; i++)
         {
-            float a = (i + .5f * Dice(i, 13)) * Tau / 17, thick = .34f + .30f * Dice(i, 14), far = 10.5f + 5 * Dice(i, 15); var line = new List<Vector3>(); for (int k = 0; k <= 7; k++) { float t = k / 7f, d = 1.5f + (far - 1.5f) * t, b = a + .30f * Maker.Wave(t * 3, i, 3308); var p = new Vector2(StumpX + d * 1.12f * Cos(b), StumpZ + d * .88f * Sin(b)); line.Add(new(p.X, Seen(p.X, p.Y).Hill + 1.05f * Exp(-t * 6) - .05f - .42f * t * t, p.Y)); } all.Add(Grow([.. line], thick, thick * .34f, .22f, true, .16f, 300 + i));
+            float a = (i + .5f * Dice(i, 13)) * Tau / 17, thick = (.30f + .26f * Dice(i, 14)) * (i % 4 == 1 && Sin(a) < .3f ? 2.3f : 1), far = 10.5f + 5 * Dice(i, 15); var line = new List<Vector3>(); for (int k = 0; k <= 7; k++) { float t = k / 7f, d = 2.4f + (far - 2.4f) * t, b = a + .30f * Maker.Wave(t * 3, i, 3308); var p = new Vector2(StumpX + d * 1.12f * Cos(b), StumpZ + d * .88f * Sin(b)); line.Add(new(p.X, Seen(p.X, p.Y).Hill + 1.35f * Exp(-t * 5) - .05f - .42f * t * t, p.Y)); } all.Add(Grow([.. line], thick, thick * .34f, .22f, true, .16f, 300 + i));
+        }
+        // Two of the greatest have crossed their feet over the way in, and between them one goes down.
+        foreach (int s in (int[])[-1, 1])
+        {
+            const float at = 9.2f; var m = On(at); var on = Vector2.Normalize(On(at + .1f) - m); var n = new Vector2(-on.Y, on.X) * s; float y = Ramp(at); Vector3 P(float off, float up, float along) { var q = m + n * off + on * along; return new(q.X, y + up, q.Y); }
+            var over = P(-1.5f, 0, 2.2f); var half = Vector3.Lerp(over, new(StumpX, 0, StumpZ), .45f) + new Vector3(n.X, 0, n.Y) * -.8f; var home = Vector3.Lerp(over, new(StumpX, 0, StumpZ), .82f); all.Add(Grow([P(3.4f, .9f, -2.2f), P(2.45f, .75f, -1.0f), P(1.95f, 1.6f, -.35f), P(1.15f, 2.78f, .05f), P(-.2f, 3.32f, s * .35f + .4f), over with { Y = Seen(over.X, over.Z).Hill + .30f }, half with { Y = Seen(half.X, half.Z).Hill + .25f }, home with { Y = Seen(home.X, home.Z).Hill + .9f }], .42f, .74f, .22f, true, .08f, 360 + s)); 
         }
         // The banks beside the open part of the way are held by roots as well.
-        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 3; k++) all.Add(Grow([.. Enumerable.Range(0, 7).Select(i => { float q = float.Lerp(1.5f + k, 11.5f, i / 6f); var m = On(q); var n = On(q + .1f) - m; n = Vector2.Normalize(new(-n.Y, n.X)); float o = s * (Way_ + .35f + .62f * k + .25f * Maker.Wave(i * .8f, k * 3 + s, 3309)); var p = m + n * o; return new Vector3(p.X, Seen(p.X, p.Y).Hill - .03f, p.Y); })], .10f + .03f * k, .26f - .03f * k, .16f, true, .10f, 330 + k * 2 + s));
+        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 3; k++) all.Add(Grow([.. Enumerable.Range(0, 7).Select(i => { float q = float.Lerp(1.5f + k, 11.5f, i / 6f); var m = On(q); var n = On(q + .1f) - m; n = Vector2.Normalize(new(-n.Y, n.X)); float o = s * (Way_ + .35f + .62f * k + .25f * Maker.Wave(i * .8f, k * 3 + s, 3309)); var p = m + n * o; return new Vector3(p.X, Seen(p.X, p.Y).Hill - .03f, p.Y); })], .15f + .05f * k, .42f - .07f * k, .18f, true, .10f, 330 + k * 2 + s));
         return [.. all];
     });
     private static Vector2 On(float s) { int i = 1; while (i < Down.Length - 1 && DownRuns[i] < s) i++; return Vector2.Lerp(Down[i - 1], Down[i], Math.Clamp((s - DownRuns[i - 1]) / (DownRuns[i] - DownRuns[i - 1]), 0, 1)); }
@@ -166,10 +172,11 @@ internal static partial class Roots
         float low = Math.Clamp((p.Y - s.Floor) * 1.6f, .10f, 1); air += low * (.17f * Grown.Noise(p * .75f, 31) + .07f * Grown.Noise(p * 2.3f, 32)); air = Grown.Only(air, s.Floor + .022f - p.Y + .010f * Grown.Noise(p * 1.9f, 33), .16f);
         float hill = p.Y - s.Hill + .10f * Grown.Noise(p * .8f, 34) * S(0, .5f, s.Hill - Land + .1f); return Max(-air, hill);
     }
-    /// <summary>The broken trunk on the hill. It was four metres thick, and nobody has cut it down.</summary>
+    /// <summary>The broken trunk on the hill. It was seven metres thick, and nobody has cut it down. What is left are five great splinters round a hollow, the highest to the west, where the storm came from.</summary>
     private static float Stump(Vector3 p)
     {
-        float x = p.X - StumpX, z = p.Z - StumpZ, up = p.Y - Land - 1.2f, r = Sqrt(x * x + z * z), a = Atan2(z, x); if (r > 5 || up < -1.6f) return Max(r - 3.4f, -1.6f - up); float ribs = .17f * Sin(a * 7 + .8f * Sin(a * 2)) + .09f * Sin(a * 17 + 1.3f), wide = 1.95f + 1.35f * Exp(-Max(0, up + .5f) * 1.15f) + ribs * (1 + .4f * Exp(-Max(0, up))), high = 2.5f + 1.0f * Sin(a + 2.2f) + .55f * Grown.Noise(new(x * 1.7f, 0, z * 1.7f), 41) + .35f * Grown.Noise(new(x * 5, 0, z * 5), 42) - .9f * S(1.1f, .1f, r); return Max((r - wide) * .85f, (up - high) * .6f) + .04f * Grown.Noise(p * 2.6f, 43);
+        float x = p.X - StumpX, z = p.Z - StumpZ, up = p.Y - Land - 1.2f, r = Sqrt(x * x + z * z), a = Atan2(z, x); if (r > 8 || up < -1.6f) return Max(r - 5.5f, -1.6f - up);
+        float ribs = .30f * Sin(a * 5 + .8f * Sin(a * 2)) + .10f * Sin(a * 13 + 1.3f), wide = 3.05f - .13f * Max(0, up) + 1.75f * Exp(-Max(0, up + .5f) * .85f) + ribs * (1 + .5f * Exp(-Max(0, up))), tooth = Pow(Abs(Sin(a * 2.5f + .9f)), .8f), high = 2.4f + 4.4f * tooth * (.60f + .40f * Cos(a - PI)) + 2.6f * S(.2f, 1, Cos(a - PI)) * tooth + .35f * Grown.Noise(new(x * 1.7f, 0, z * 1.7f), 41) - 3.0f * S(2.5f, .6f, r); return Max((r - wide) * .85f, (up - high) * .5f) + .04f * Grown.Noise(p * 1.6f, 43);
     }
     private const int Ground_ = -1, Trunk = -2;
 
@@ -177,7 +184,7 @@ internal static partial class Roots
     {
         // The parts of the roots that can be felt here.
         var near = new List<(int Root, int At)>(); for (int r = 0; r < all.Length; r++) { var root = all[r]; for (int i = 0; i + 1 < root.Line.Length; i++) { var d = root.Line[i + 1] - root.Line[i]; float t = Math.Clamp(Vector3.Dot(middle - root.Line[i], d) / d.LengthSquared(), 0, 1); if (Vector3.Distance(middle, root.Line[i] + d * t) < round + Max(root.Thick[i], root.Thick[i + 1]) + .45f) near.Add((r, i)); } }
-        var mid = Look_(table, middle.X, middle.Z); bool stump = Abs(Stump(middle)) < round * 1.8f + .6f; if (near.Count == 0 && !stump && Abs(Earth(mid, middle)) > round * 1.7f + .6f) return null; var parts = near.ToArray();
+        var mid = Look_(table, middle.X, middle.Z); bool stump = Abs(Stump(middle)) < round * 1.8f + .8f; if (near.Count == 0 && !stump && Abs(Earth(mid, middle)) > round * 1.7f + .6f) return null; var parts = near.ToArray();
         float Wood(Vector3 p, float to, out int whose, out float bare)
         {
             // Each root is the nearest of its parts, and lies softly in what it touches.
@@ -196,7 +203,7 @@ internal static partial class Roots
     /// <summary>Whether a piece of the skin is ever seen: not under the land around the hill, and not in the grave, which has walls of its own.</summary>
     private static bool Shown(Spot[] table, Vector3 p) { var s = Look_(table, p.X, p.Z); return !(p.Y > Land - .6f && s.Hill < Land - .06f && s.Edge > 2.4f) && !(Abs(p.X) < GraveX + .05f && Abs(p.Z) < GraveZ + .05f && p.Y < .2f); }
     private static readonly Draft<(Vector3[] Points, Vector3[] Normals, float[] Bare, (int A, int B, int C, int Part)[] Faces)> Skin = new(() => Skinned(Cell)), Rough = new(() => Skinned(.34f));
-    private static (Vector3[], Vector3[], float[], (int, int, int, int)[]) Skinned(float cell) { var table = Table.Value; var all = All_.Value; return Grown.Skin(new(-23.5f, -.6f, -15.5f), new(20.5f, 12.2f, 18.5f), cell, (m, r) => Around(table, all, m, r), p => Shown(table, p)); }
+    private static (Vector3[], Vector3[], float[], (int, int, int, int)[]) Skinned(float cell) { var table = Table.Value; var all = All_.Value; return Grown.Skin(new(-23.5f, -.6f, -15.5f), new(20.5f, 18.6f, 18.5f), cell, (m, r) => Around(table, all, m, r), p => Shown(table, p)); }
     /// <summary>The first point of the skin on a straight way through the air, and where it looks there.</summary>
     private static (Vector3 At, Vector3 Out)? Touch(Vector3 from, Vector3 way, float far = 14)
     {
