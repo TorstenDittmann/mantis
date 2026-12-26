@@ -30,7 +30,7 @@ internal static class Lane
     private enum Does { Nothing, Fills, Walks, Rests, Empties }
     private sealed class Now
     {
-        public bool Chats, Fetches, Known; public int Said, Hushed, Since, Ticks, Turns; public float S, Before, Left; public Does Her; public bool Loaded = true, RightHand = true;
+        public bool Chats, Fetches, Known; public int Said, Hushed, Since, Ticks, Turns; public float S, Before, Left, Aside, AsideBefore; public Does Her; public bool Loaded = true, RightHand = true;
         public Vector3 Child, ChildBefore, ChildAhead = Vector3.UnitZ; public bool Hides; public int Waits;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -43,6 +43,7 @@ internal static class Lane
     private static Vector2 At(float s) { s = Math.Clamp(s, 0, Along[^1]); int i = 1; while (i < Along.Length - 1 && Along[i] < s) i++; float t = (s - Along[i - 1]) / (Along[i] - Along[i - 1]); return Way[i - 1] + (Way[i] - Way[i - 1]) * t; }
     private static Vector3 Ahead(float s, bool down) { var d = On(At(s + .6f)) - On(At(s - .6f)); return Unit(Flat(down ? d : Scale(d, -1))); }
 
+    private static Vector3 Beside(Vector3 line, Vector3 ahead, float aside) => aside == 0 ? line : Ground.On(line + Scale(Right(ahead), aside));
     private static bool Free(ProjectGame w) => w.Chapter == Chapter.Free && w.Running is not (Tale.Wake or Tale.Homecoming) && w.Fact("parade.end") == "";
     private static bool Staged => Show.Stage?.StartsWith("street", StringComparison.Ordinal) == true;
 
@@ -51,20 +52,22 @@ internal static class Lane
         var n = Of(w); var hunter = w.Hunter.Feet; float far = Far(hunter, On(One)); if (!n.Known || far > 95 || Staged && w.Tick < 5)
         {
             n.Known = true; n.Chats = Free(w) && w.Hour is > 7.6f and < 11.3f or > 13.2f and < 15.4f && Free(w); bool was = n.Fetches; n.Fetches = Free(w) && w.Hour is > 6.4f and < 10.4f or > 12.4f and < 15.8f && Free(w);
-            if (n.Fetches && !was) { n.S = n.Before = Along[^1] * .35f; n.Her = Does.Walks; n.Loaded = true; n.Left = Leg; n.Child = n.ChildBefore = On(At(n.S + 5)); }
+            if (n.Fetches && !was) { n.S = n.Before = Along[^1] * .35f; n.Her = Does.Walks; n.Loaded = true; n.Left = Staged ? 1.6f : Leg; n.Child = n.ChildBefore = On(At(n.S + 5)); }
         }
         if (far > 110) return;
         if (n.Chats)
         {
             // At five metres they have seen you, and have never said anything. They only go on when you are well past.
-            float near = Far(hunter, On(One)); if (near < 5.2f) { if (n.Hushed == 0) n.Since = 0; n.Hushed = 150; } else if (n.Hushed > 0 && near > 7) n.Hushed--; n.Since++; if (n.Hushed == 0) n.Said = (n.Said + 1) % Ends[^1];
+            float near = Staged && w.Tick < 200 && Show.Stage!.Contains("stop") ? 99 : Far(hunter, On(One)); if (near < 5.2f) { if (n.Hushed == 0) n.Since = 0; n.Hushed = 150; } else if (n.Hushed > 0 && near > 7) n.Hushed--; n.Since++; if (n.Hushed == 0) n.Said = (n.Said + 1) % Ends[^1];
         }
         if (n.Fetches) Fetch(w, n);
     }
 
     private static void Fetch(ProjectGame w, Now n)
     {
-        n.Before = n.S; n.Ticks++; float way = n.Loaded ? 1 : -1; var her = On(At(n.S)); var ahead = Ahead(n.S, n.Loaded); var off = Flat(w.Hunter.Feet - her); bool stands = Far(w.Hunter.Feet, her) < 1.5f && Dot(off, ahead) > 0;
+        n.Before = n.S; n.AsideBefore = n.Aside; n.Ticks++; float way = n.Loaded ? 1 : -1; var ahead = Ahead(n.S, n.Loaded); var line = On(At(n.S)); var her = Beside(line, ahead, n.Aside); var off = Flat(w.Hunter.Feet - her); bool stands = Far(w.Hunter.Feet, her) < .75f && Dot(off, ahead) > 0;
+        // Whoever stands in her way is walked round, on the side where there is more room, and never into the channel.
+        var there = Flat(w.Hunter.Feet - line); float before = Dot(there, ahead), across = Dot(there, Right(ahead)), aside = n.Her == Does.Walks && before is > -.8f and < 3.4f && MathF.Abs(across) < 1.05f ? (across > 0 ? across - 1.10f : across + 1.10f) : 0; n.Aside += Math.Clamp(aside - n.Aside, -.62f / 60, .62f / 60);
         switch (n.Her)
         {
             case Does.Walks:
@@ -91,7 +94,7 @@ internal static class Lane
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         var n = Of(w); if (n.Chats) Chat(canvas, n); if (!n.Fetches) return;
-        float s = float.Lerp(n.Before, n.S, canvas.Blend); var feet = On(At(s)); if (!canvas.Sees(feet, 3, 120)) return; var ahead = Ahead(s, n.Loaded); bool near = Vector3.Distance(canvas.Eye, feet) < 5; float t = (n.Ticks + canvas.Blend) / 60;
+        float s = float.Lerp(n.Before, n.S, canvas.Blend); var feet = Beside(On(At(s)), Ahead(s, n.Loaded), float.Lerp(n.AsideBefore, n.Aside, canvas.Blend)); if (!canvas.Sees(feet, 3, 120)) return; var ahead = Ahead(s, n.Loaded); bool near = Vector3.Distance(canvas.Eye, feet) < 5; float t = (n.Ticks + canvas.Blend) / 60;
         // How far the bucket is lifted, and how much of a rest there is.
         float up = n.Her switch { Does.Walks => 1, Does.Rests => 1 - Smooth(t / .9f) + Smooth((t - 4.6f) / .9f), Does.Fills => 1 - Smooth((t - .4f) / 1.1f) + Smooth((t - 5.6f) / 1.2f), Does.Empties => 1 - .55f * Smooth((t - .6f) / .8f) * Smooth((3.6f - t) / .8f), _ => 1 }, rest = n.Her == Does.Rests ? Smooth((t - .9f) / .7f) * Smooth((4.5f - t) / .7f) : 0;
         float weighs = n.Her is Does.Walks or Does.Rests ? n.Loaded ? 1 : .12f : .5f; bool right = n.RightHand; if (n.Her == Does.Fills) ahead = Unit(Flat(On(new(13.2f, -2.42f)) - feet));
@@ -136,9 +139,9 @@ internal static class Lane
         }
     }
 
-    /// <summary>street:chat, street:water, street:child, each with an hour behind it.</summary>
+    /// <summary>street:chat, street:stop where they notice you, street:water, street:child, each with an hour behind it.</summary>
     public static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
-        string what = words.Length > 1 ? words[1] : "chat"; var at = what == "chat" ? On(new(33.5f, -.6f)) : On(new(29, 1.0f)); var to = (what == "chat" ? On(One) : On(At(9))) - at; return (at, Math.Atan2(-to.X, -to.Z));
+        string what = words.Length > 1 ? words[1] : "chat"; var at = what == "child" ? On(new(39, -2.2f)) : what == "stop" ? On(new(30.2f, -.9f)) : what == "chat" ? On(new(33.5f, -.6f)) : On(new(29, 1.0f)); var to = (what is "chat" or "stop" ? On(One) : On(At(9))) - at; return (at, Math.Atan2(-to.X, -to.Z));
     }
 }

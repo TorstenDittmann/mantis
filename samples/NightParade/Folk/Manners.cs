@@ -37,6 +37,8 @@ internal static class Manners
         ["jinbei"] = new(.90f, .30f, Sways: 5, Shift: 1.5f),
         ["shichi"] = new(.75f, .15f, true, 6),
         ["suzu"] = new(1.10f, .05f, Sways: 2.6f, Shift: 1.5f), ["kichi"] = new(1.05f, .10f, true, 3, Shift: 1.5f), ["nami"] = new(1.05f, .15f, Sways: 3, Shift: 1.4f), ["koyuki"] = new(.7f, .3f, Sways: 4), ["mei"] = new(.6f, .2f, Sways: 3), ["umi"] = new(.6f, .2f, Sways: 3), ["sango"] = new(.6f, .2f, Sways: 3),
+        // Two neighbours: he has his hands in his sleeves, she holds her elbow, and the other hand is at her chin.
+        ["gonta"] = new(.75f, .45f, Sways: 6, Rests: s => Sleeves(s), Shift: 1.3f), ["sada"] = new(1.05f, .10f, Sways: 5, Rests: s => s.Arm(false, new(-.045f, .945f, .205f), new(.92f, -.15f, .15f), new(.05f, .30f, -1), .45f).Arm(true, new(.055f, 1.245f, .175f), new(-.30f, .90f, .10f), new(-.55f, .10f, -.85f), .50f, new(.6f, -1, .1f)), Shift: 1.2f),
         ["donen"] = Monk, ["rosen"] = Monk with { Big = .15f }, ["eko"] = Monk, ["gyoku"] = Monk, ["shoan"] = Monk with { Big = .7f, Sways = 4, Shift = 1.1f }, ["monk"] = Monk, ["priest"] = Monk with { Big = .5f },
         ["tenzo"] = new(1, .35f, Sways: 6), ["muneji"] = new(.55f, .70f, Sways: 12, Shift: .7f), ["ferryman"] = new(.55f, .55f, true, 5, Shift: 1.4f), ["genpachi"] = new(.8f, .5f, Sways: 4, Shift: 1.4f), ["isa"] = new(1, .2f, Sways: 6), ["tokuji"] = new(1.15f, .1f, Sways: 5, Shift: 1.3f)
     };
@@ -116,11 +118,11 @@ internal static class Manners
     /// <summary>On the way to the ground, as long as it is still the body of somebody who stands: from 0 for upright to 1 for one knee on the ground.</summary>
     public static void Down(Stance s, float t, bool old, bool armsFree, float time)
     {
-        float deep = Ease(t), bow = Sin(MathF.Min(1, t * 1.15f) * PI) * (old ? .52f : .34f) + .16f * deep; Vector3 left = s.At("foot.L"), right = s.At("foot.R"); s.Hips(new(0, -.40f * deep, -.10f * Sin(deep * PI) - .03f * deep), 0, .10f * bow).Bend("spine", 0, bow * .55f).Bend("chest", 0, bow * .45f).Bend("neck", 0, -bow * .4f);
+        float deep = Ease(t), bow = Sin(MathF.Min(1, t * 1.15f) * PI) * (old ? .52f : .34f) + .16f * deep; Vector3 left = s.At("foot.L"), right = s.At("foot.R"); s.Hips(new(0, -.43f * deep, -.10f * Sin(deep * PI) - .03f * deep), 0, .10f * bow).Bend("spine", 0, bow * .55f).Bend("chest", 0, bow * .45f).Bend("neck", 0, -bow * .4f);
         // The left foot stays, the right one goes back until its knee is on the ground.
         s.Leg(true, left + new Vector3(.012f, 0, .10f * deep), new(.18f, .15f, 1), new(.10f, 0, 1)).Leg(false, Vector3.Lerp(right, new(right.X - .01f, .075f, -.33f), deep), new(-.12f, -.5f * deep, 1), new(0, -.85f * deep, 1 - .6f * deep), new(0, -1 + .6f * deep, -.85f * deep));
         if (!armsFree) return; var knee = s.At("knee.L"); float lean = Ease(t / .25f), shakes = old ? .004f * Sin(time * 21) * Sin(t * PI) : 0;
-        s.Part(lean, b => { b.Arm(true, knee + new Vector3(.010f + shakes, .070f, .005f), new(-.25f, -.35f, .85f), new(0, -.9f, -.25f), .22f, new(1, -.1f, -.3f)); if (old) b.Arm(false, Vector3.Lerp(new(-.16f, .74f, .10f), new(-.25f, .10f, .16f), Ease((t - .45f) / .5f)), Vector3.Lerp(new(0, -.8f, .4f), new(-.3f, -.35f, .9f), deep), new(.1f, -1, -.1f), .12f); });
+        s.Part(lean, b => { b.Arm(true, knee + new Vector3(.010f + shakes, .125f, -.015f), new(-.25f, -.35f, .85f), new(0, -.9f, -.25f), .22f, new(1, -.1f, -.3f)); if (old) b.Arm(false, Vector3.Lerp(new(-.16f, .74f, .10f), new(-.25f, .10f, .16f), Ease((t - .45f) / .5f)), Vector3.Lerp(new(0, -.8f, .4f), new(-.3f, -.35f, .9f), deep), new(.1f, -1, -.1f), .12f); });
     }
 
     private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
