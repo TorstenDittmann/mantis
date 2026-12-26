@@ -111,9 +111,9 @@ internal static class Knots
             var foot = Ground.On(Stake(i)) - o; bool gone = i == Join + Post; var lean = V(.10f * (Dice(i, 4) - .5f), 0, .10f * (Dice(i, 5) - .5f)); if (gone) { m.Timber(Wood, foot + V(-.5f, .06f, .3f), foot + V(.6f, .08f, -.2f), .10f, .09f, Vector3.UnitY, null, .02f); continue; }
             m.Timber(Wood, foot - V(0, .4f, 0) - lean, foot + V(0, 1.12f + .12f * Dice(i, 6), 0) + lean, .125f, .11f, Vector3.UnitX, Vector3.One * (.9f + .3f * Dice(i, 7)), .025f); m.Lash(Grey, foot + V(0, .96f, 0) + lean * .8f, V(0, 1, 0), .082f, .020f, 3); m.Stone(Moss, foot + V(.02f, .02f, 0), V(.34f, .13f, .30f), i, .6f, V(.9f, 1, .8f), 9); if (Dice(i, 8) > .4f) m.Stone(Moss, foot + V(0, 1.13f + .12f * Dice(i, 6), 0) + lean, V(.16f, .07f, .15f), i, .5f, V(1.1f, 1.1f, .9f), 8);
         }
-    }, 14) { Joined = 0 })];
+    }, 14) { Casts = 0b0011, Joined = 0 })];
     /// <summary>The new one, with its yellow ends, from the cut into nothing.</summary>
-    private static readonly House Newer = new("knots-new", (m, _, _) => { var o = Over.Value; for (int i = 0; i < 70; i += 2) m.Tube(Hemp, [Fresh(i) - o, Fresh(i + 2) - o], _ => .021f, Vector3.One * (.92f + .16f * Dice(i, 9)), 6, null, i); for (int i = 0; i < 70; i += Gap) { var on = Vector3.Normalize(Fresh(i + 1) - Fresh(Math.Max(0, i - 1))); Knot(m, Hemp, Fresh(i) - o, on, -1, i + 500, Vector3.One * (.95f + .15f * Dice(i, 10))); } var end = Ground.On(new(New[70].X, 0, New[70].Z)) - o; m.Timber(Wood, end - V(0, .3f, 0), end + V(.04f, 1.12f, 0), .11f, .10f, Vector3.UnitX, V(1.6f, 1.3f, 1.0f), .015f); }, 16) { Joined = 0 };
+    private static readonly House Newer = new("knots-new", (m, _, _) => { var o = Over.Value; for (int i = 0; i < 70; i += 2) m.Tube(Hemp, [Fresh(i) - o, Fresh(i + 2) - o], _ => .021f, Vector3.One * (.92f + .16f * Dice(i, 9)), 6, null, i); for (int i = 0; i < 70; i += Gap) { var on = Vector3.Normalize(Fresh(i + 1) - Fresh(Math.Max(0, i - 1))); Knot(m, Hemp, Fresh(i) - o, on, -1, i + 500, Vector3.One * (.95f + .15f * Dice(i, 10))); } var end = Ground.On(new(New[70].X, 0, New[70].Z)) - o; m.Timber(Wood, end - V(0, .3f, 0), end + V(.04f, 1.12f, 0), .11f, .10f, Vector3.UnitX, V(1.6f, 1.3f, 1.0f), .015f); }, 16) { Casts = 0b0011, Joined = 0 };
     private static Vector3 In(float u, float v, float y) { float x = Cleft.X + On.X * u - On.Z * v, z = Cleft.Z + On.Z * u + On.X * v; return new Vector3(x, Mix(Ground.Height(Cleft.X - On.X * 2.8f, Cleft.Z - On.Z * 2.8f), Ground.Height(Cleft.X + On.X * 2.8f, Cleft.Z + On.Z * 2.8f), (u + 2.8f) / 5.6f) + y, z) - Over.Value; }
     /// <summary>The walls of the cleft: broad faces of earth and rock with roots over the edge, and what lies at the bottom.</summary>
     private static readonly House Walls = new("knots-cleft", (m, _, _) =>
@@ -122,9 +122,9 @@ internal static class Knots
         m.Sheet(Earth, (u, v) => In((u - .5f) * 4.2f, -3.65f + .3f * v, .05f - (Deep + .3f) * v), 6, 5, V(-On.Z, 0, On.X), (u, v) => new(u * 4, v * 3), (_, v) => new(Vector3.Lerp(V(1, .9f, .85f), V(.42f, .42f, .72f), v), 1));
         for (int i = 0; i < 9; i++) { int s = i % 2 * 2 - 1; float v = -3 + i * .95f; m.Stone(Stone, In(s * (Wide + .02f), v, -.55f - 1.6f * Dice(i, 11) * MathF.Min(1, (8 - v) / 6)), V(.7f + .5f * Dice(i, 12), .45f + .3f * Dice(i, 13), .5f), i, .6f, Vector3.Lerp(V(1, 1, 1), V(.6f, .65f, .95f), Dice(i, 14)), 11); m.Tube(Wood, [In(s * (Wide + .5f), v + .3f, .02f), In(s * (Wide - .05f), v + .2f, -.06f), In(s * (Wide - .32f), v, -.5f - .4f * Dice(i, 15)), In(s * (Wide - .20f), v - .2f, -1.0f - .5f * Dice(i, 16))], t => .05f * (1 - .75f * t), V(1.1f, .95f, .95f), 7, null, i, true); }
         for (int i = 0; i < 3; i++) { var at = In(-.4f, -1.3f, -Deep + .02f + .075f * i); m.Turned(Looks.Straw, at, [new(0, .17f), new(.06f, .155f), new(.30f - .01f * i, .02f), new(.30f - .01f * i, .012f), new(0, .13f)], Vector3.One * (.9f + .25f * i), 14); }
-    }, 10) { Joined = 0 };
+    }, 10) { Casts = 0b0011, Joined = 0 };
     /// <summary>Fir twigs laid from side to side, their cut ends white. One has to know what one looks at.</summary>
-    private static readonly House Lid = new("knots-lid", (m, _, _) => Twigs(m, 0), 5) { Joined = 0 }, Broken = new("knots-lid-broken", (m, _, _) => Twigs(m, 1), 5) { Joined = 0 };
+    private static readonly House Lid = new("knots-lid", (m, _, _) => Twigs(m, 0), 5) { Casts = 0b0011, Joined = 0 }, Broken = new("knots-lid-broken", (m, _, _) => Twigs(m, 1), 5) { Casts = 0b0011, Joined = 0 };
     private static void Twigs(Maker m, int broken)
     {
         for (int k = 0; k < 30; k++)

@@ -35,7 +35,7 @@ internal static class ColdSmithy
     private static void Walls(Maker m, Maker fine)
     {
         // Stones under the sills, and the floor of clay that he once beat flat.
-        for (int s = 0; s < 4; s++) { bool along = s < 2; float at = along ? s == 0 ? South : North : s == 2 ? East : West, from = along ? West : North, to = along ? East : South; for (float q = from; q < to; q += .52f) { float x = along ? q + .26f : at, z = along ? at : q + .26f; m.Stone(Mossed, G(x, z, .06f), new Vector3(along ? .60f : .44f, .46f, along ? .44f : .60f) * (.92f + .16f * Dice((int)(q * 9) + s * 70)), 0, .75f, new(.72f), 16); } }
+        for (int s = 0; s < 4; s++) { bool along = s < 2; float at = along ? s == 0 ? South : North : s == 2 ? East : West, from = along ? West : North, to = along ? East : South; for (float q = from; q < to; q += .52f) { float x = along ? q + .26f : at, z = along ? at : q + .26f; m.Stone(Mossed, G(x, z, .06f), new Vector3(along ? .60f : .44f, .46f, along ? .44f : .60f) * (.92f + .16f * Dice((int)(q * 9) + s * 70)), 0, .75f, new(.72f), m.Coarse ? 5 : 9); } }
         m.Log(Beam, new(Door - .05f, F - .035f, South), new(East + .05f, F - .035f, South), .085f, .080f, default, new(.8f, .76f, .7f), .05f, 11);
         m.Sheet(Looks.Doma, (u, v) => { float x = float.Lerp(Door, East, u), z = float.Lerp(North, South, v); return new(x, F + .012f * Maker.Wave(x * 1.7f, z * 1.7f, 1911) + .005f * Maker.Wave(x * 6, z * 6, 1912) - .03f * Exp(-Pow((x - .65f) / .5f, 2) - Pow((z - South) / .5f, 2)), z); }, 44, 40, Vector3.UnitY, (u, v) => new(u * 5.6f, v * 5.2f), (u, v) => { float w = .5f + .5f * Maker.Wave(u * 9, v * 9, 1913), d = Vector2.Distance(new(float.Lerp(Door, East, u), float.Lerp(North, South, v)), new(Anvil.X, Anvil.Z)); return new(new Vector3(1, .96f, .90f) * (.85f + .5f * w) * float.Lerp(.45f, 1, Clamp(d / 1.6f)), 1); });
         // Four frames of posts and beams.
@@ -157,7 +157,7 @@ internal static class ColdSmithy
     private static readonly Vector2 Friend = new(6.65f, 1.85f);
     private static void Yard(Maker m, Maker fine)
     {
-        foreach (var (x, z, s) in ((float, float, float)[])[(.65f, 3.25f, 1.15f), (.80f, 4.15f, .85f), (.45f, 4.95f, .9f), (.85f, 5.75f, .8f), (.50f, 6.5f, .85f)]) m.Slab(Mossed, G(x, z, x == .65f && z < 3.5f ? .06f : .015f), new Vector3(.78f, z < 3.5f ? .28f : .14f, .52f) * s, .3f * Sin(z * 5), new(.8f));
+        foreach (var (x, z, s) in ((float, float, float)[])[(.65f, 3.25f, 1.15f), (.80f, 4.15f, .85f), (.45f, 4.95f, .9f), (.85f, 5.75f, .8f), (.50f, 6.5f, .85f)]) m.Slab(Mossed, G(x, z, x == .65f && z < 3.5f ? .06f : .015f), new Vector3(.78f, z < 3.5f ? .28f : .14f, .52f) * s, .3f * Sin(z * 5), new(.8f), 5, null, m.Coarse ? 7 : 12);
         // The bench where he made edges: two stones hollow from use, and a tub that holds rain.
         Put(m, G(2.75f, 3.0f), 0, q => { foreach (int s in (int[])[-1, 1]) foreach (int d in (int[])[-1, 1]) q.Log(Looks.Cedar, new(s * 1.02f, -.1f, d * .17f), new(s * .98f, .40f, d * .14f), .05f, .045f, default, null, .06f, 9); foreach (int d in (int[])[-1, 1]) q.Timber(Looks.Cedar, new(-1.18f, .43f, d * .115f), new(1.16f, .42f, d * .115f), .215f, .055f, Vector3.UnitZ, new(.86f, .84f, .80f), .006f); foreach (float x in (float[])[-.45f, .12f]) { q.Slab(Looks.Mill, new(x, .50f, 0), new(.40f, .10f, .15f), .06f * x, new(.9f, .84f, .72f), 6, p => .32f * (1 - p.X * p.X)); q.Box(Looks.Damp, new(.05f, .06f, .24f), new Vector3(x - .23f, .47f, 0), new(.7f), .005f); q.Box(Looks.Damp, new(.05f, .06f, .24f), new Vector3(x + .23f, .47f, 0), new(.7f), .005f); } });
         Aged(m, G(2.75f, 3.0f) + new Vector3(.78f, .45f, 0), 0, w => Tub(w, .15f, .19f, false, .16f));
@@ -176,7 +176,7 @@ internal static class ColdSmithy
         {
             // Grass takes the walls first, and leaves the way to the door open.
             float t = Dice(i + 2440); int side = i % 4; float tall = .8f + .9f * Dice(i + 2660); float x = side switch { 0 or 1 => float.Lerp(West - .5f, East + .6f, t), 2 => East + .35f + .5f * Dice(i + 2520), _ => West - .35f - .5f * Dice(i + 2520) }, z = side switch { 0 => South + .28f + .5f * Dice(i + 2600), 1 => North - .35f - .4f * Dice(i + 2600), _ => float.Lerp(North, South, t) }; if (side == 0 && Abs(x - .65f) < .85f) continue;
-            var p = G(x, z, -.02f); for (int k = 0; k < 10; k++) { float q = Dice(i * 10 + k + 5200) * Tau, l = (.18f + .36f * Dice(i * 10 + k + 6000)) * tall; var o = new Vector3(Cos(q), 0, Sin(q)); fine.Stalk(k % 3 == 0 ? Looks.Straw : Looks.Green, p + o * .03f, p + o * l * .42f + new Vector3(0, l, 0), .0048f, k % 3 == 0 ? new(.85f, .7f, .45f) : new(.55f, .75f, .42f), o * -.05f); }
+            var p = G(x, z, -.02f); for (int k = 0; k < 5; k++) { float q = Dice(i * 10 + k + 5200) * Tau, l = (.18f + .36f * Dice(i * 10 + k + 6000)) * tall; var o = new Vector3(Cos(q), 0, Sin(q)); fine.Stalk(k % 3 == 0 ? Looks.Straw : Looks.Green, p + o * .03f, p + o * l * .42f + new Vector3(0, l, 0), .0105f, k % 3 == 0 ? new(.85f, .7f, .45f) : new(.55f, .75f, .42f), o * -.05f); }
         }
         for (int i = 0; i < 330; i++) { float a = Dice(i + 7000) * Tau, r = 1 + .55f * Dice(i + 7400); float x = Cos(a) * 4.6f * r, z = Sin(a) * 3.1f * r + .3f; Ruin.Leaf(fine, G(x, z, .02f + .02f * Dice(i + 7800)), Dice(i + 8200) * Tau, .045f + .025f * Dice(i + 8600), i + 9000); }
     }

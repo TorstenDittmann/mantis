@@ -43,7 +43,7 @@ internal static class Stall
         Vector3 middle = new(-.42f, 1.42f, .50f); m.Box(Looks.Cedar, new(.42f, .34f, .022f), middle, null, .004f); foreach (int s in (int[])[-1, 1]) fine.Cord(Looks.Hemp, .003f, middle + new Vector3(s * .15f, .16f, .005f), new(-.42f + s * .13f, 1.80f, .47f)); Vector3 On(float x, float y) => middle + new Vector3(x, y, .0125f);
         void Line(float thick, params Vector3[] way) => fine.Tube(Paint, way, t => thick * (.45f + .55f * Sin(PI * Min(1, t * .9f + .12f))), null, 5);
         foreach (int s in (int[])[-1, 1]) Line(.0070f, [.. Enumerable.Range(0, 17).Select(i => { float t = i / 16f, x = -.150f + .305f * t; return On(x, s * (s > 0 ? .088f : .062f) * Pow(Sin(PI * t), .8f) + .006f * Sin(x * 40)); })]); Line(.0058f, [.. Enumerable.Range(0, 21).Select(i => { float a = .5f + i * 6.0f / 20; return On(.006f + Cos(a) * .054f, .012f + Sin(a) * .052f); })]); fine.Stone(Paint, On(.008f, .012f), new(.046f, .046f, .004f), 0, .25f, null, 12); Line(.0052f, On(-.135f, .088f), On(-.06f, .124f), On(.03f, .130f), On(.13f, .098f));
-    }, 1.6f);
+    }, 1.6f) { Plain = 9 };
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Stand.Ahead()) { } }; }
     public static void Solids(Plan plan) => plan.Box(Where.Value.At, new(1.95f, 1.6f, 1.0f), Where.Value.Turn, new(1, 1, 1, 0));

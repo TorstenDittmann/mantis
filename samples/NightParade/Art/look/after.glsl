@@ -45,6 +45,10 @@ void surface(inout Surface s, SurfaceInput i) {
     // Where alpha says that the thing has a grain, the strokes run along it. The coordinates go round the thing and along it, and STROKE_ALONG says how many metres one of them is: along, round.
     if (i.color.a > .5) { p = i.uv.yx * STROKE_ALONG; dx = ux.yx * STROKE_ALONG; dy = uy.yx * STROKE_ALONG; }
 #endif
+#ifdef STROKE_WOOD
+    // Wood is painted along its grain, board by board, and a floor takes low light calmly.
+    vec2 tile = STROKE_WOOD(i.uv); float level = 0.; if (tile.x > 0.) { level = smoothstep(.7, .95, shape.y); p = (i.uv - floor(i.uv / ROOM + .5) * ROOM) * tile; dx = ux * tile; dy = uy * tile; hand.w *= 1. - .85 * level; }
+#endif
     // A stroke is about as wide on the picture wherever it lies: the brush doubles with the distance, stroke by stroke.
     float wide = max(away * .0125, .004) * hand.x, step_ = log2(wide), whole = floor(step_), part = step_ - whole; vec2 size = exp2(whole) * vec2(hand.y, 1.);
 #ifdef STROKE_SMALL
@@ -65,6 +69,9 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 aside = normalize(vec3(k.one, two, three) * 2. - 1.); shape = normalize(shape + aside * hand.w + normalize(cross(shape, vec3(.31, .9, .2))) * k.across * hand.w * .5);
     s.normal = dot(was, view) < 0. ? -shape : shape;
     s.roughness = mix(s.roughness, max(s.roughness, .72), 1. - s.metallic); s.specular *= .5;
+#ifdef STROKE_WOOD
+    s.roughness = mix(s.roughness, max(s.roughness, .88), level * (1. - s.metallic)); s.specular *= 1. - .5 * level;
+#endif
     float hair = noise2(vec2(k.across * 11. + k.one * 50., k.along * 1.3 + two * 9.)) - .5; vec3 c = s.baseColor; float l = dot(c, vec3(.3, .55, .15));
     c = mix(vec3(l), c, mix(1.25, 1.04, paper) + .3 * (three - .5) * hand.z);
     c *= 1. + hand.z * (.36 * (two - .5) + .26 * hair); c *= mix(vec3(1.), three > .5 ? vec3(1.10, 1., .86) : vec3(.90, 1., 1.14), abs(three - .5) * 1.6 * hand.z);

@@ -19,8 +19,8 @@ internal static partial class Things
         m.Timber(Looks.Hinoki, new(-wide / 2 + .1f, high * .42f, 0), new(wide / 2 - .1f, high * .42f, 0), .035f, .06f, Vector3.UnitZ, new(.6f, .52f, .44f), .002f);
     }
     /// <summary>A flask for warm rice wine.</summary>
-    public static void Flask(Maker m, float high = .17f, Look? look = null) { float h = high; m.Turned(look ?? Looks.Jar, default, [new(0, .003f), new(.20f * h, 0), new(.23f * h, .02f * h), new(.29f * h, .20f * h), new(.28f * h, .42f * h), new(.17f * h, .62f * h), new(.090f * h, .74f * h), new(.085f * h, .88f * h), new(.13f * h, .98f * h), new(.125f * h, h), new(.095f * h, .985f * h), new(.065f * h, .86f * h)], null, 20, null, .01f); }
-    public static void Cup(Maker m, Look? look = null) => m.Turned(look ?? Looks.Bowl, default, [new(0, .003f), new(.013f, 0), new(.016f, .004f), new(.027f, .016f), new(.031f, .030f), new(.029f, .030f), new(.022f, .014f), new(0, .008f)], null, 16);
+    public static void Flask(Maker m, float high = .17f, Look? look = null) { float h = high; m.Turned(look ?? Looks.Jar, default, [new(0, .003f), new(.20f * h, 0), new(.23f * h, .02f * h), new(.29f * h, .20f * h), new(.28f * h, .42f * h), new(.17f * h, .62f * h), new(.090f * h, .74f * h), new(.085f * h, .88f * h), new(.13f * h, .98f * h), new(.125f * h, h), new(.095f * h, .985f * h), new(.065f * h, .86f * h)], null, 14, null, .01f); }
+    public static void Cup(Maker m, Look? look = null) => m.Turned(look ?? Looks.Bowl, default, [new(0, .003f), new(.013f, 0), new(.016f, .004f), new(.027f, .016f), new(.031f, .030f), new(.029f, .030f), new(.022f, .014f), new(0, .008f)], null, 11);
     /// <summary>A heaped bowl of rice, and chopsticks that stand upright in it when it is for a dead one.</summary>
     public static void Rice(Maker m, bool dead)
     {
@@ -64,7 +64,7 @@ internal static partial class Things
     /// <summary>A cask of rice wine in its coat of straw, with ropes and a sign.</summary>
     public static void Cask(Maker m, bool open)
     {
-        const float r = .29f, h = .56f; m.Sheet(Looks.Wrap, (u, v) => { float a = u * Tau, rr = r * (.93f + .07f * Sin(v * PI)) + .003f * Sin(a * 60); return new(Cos(a) * rr, v * h, Sin(a) * rr); }, 60, 10, Vector3.UnitY, (u, v) => new(u * r * Tau, v * h), (_, v) => new(Vector3.One * (.75f + .4f * v), 1), (u, _, n) => { float a = u * Tau; return Vector3.Dot(n, new(Cos(a), 0, Sin(a))) < 0 ? -n : n; }); foreach (float y in (float[])[.06f, .16f, .40f, .50f]) m.Lash(Looks.Rope, new(0, y, 0), Vector3.UnitY, r * (.94f + .05f * Sin(y / h * PI)), .009f, 2, y > .45f);
+        const float r = .29f, h = .56f; m.Sheet(Looks.Wrap, (u, v) => { float a = u * Tau, rr = r * (.93f + .07f * Sin(v * PI)) + .012f * Sin(a * 9); return new(Cos(a) * rr, v * h, Sin(a) * rr); }, m.Coarse ? 9 : 36, m.Coarse ? 1 : 4, Vector3.UnitY, (u, v) => new(u * r * Tau, v * h), (_, v) => new(Vector3.One * (.75f + .4f * v), 1), (u, _, n) => { float a = u * Tau; return Vector3.Dot(n, new(Cos(a), 0, Sin(a))) < 0 ? -n : n; }); foreach (float y in (float[])[.06f, .16f, .40f, .50f]) m.Lash(Looks.Rope, new(0, y, 0), Vector3.UnitY, r * (.94f + .05f * Sin(y / h * PI)), .009f, 2, y > .45f);
         m.Sheet(open ? Looks.Water : Looks.Hinoki, (u, v) => new(Cos(u * Tau) * v * r * .93f, open ? h * .72f : h + .002f, Sin(u * Tau) * v * r * .93f), 28, 1, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * r); if (open) m.Turned(Looks.Hinoki, default, [new(.275f, h * .7f), new(.275f, h + .01f), new(.292f, h + .01f)], new(.8f, .72f, .62f), 32);
         m.Sheet(Looks.Sheet, (u, v) => { float a = PI / 2 + (.5f - u) * .95f, rr = r * (.93f + .07f * Sin((.80f - .56f * v) * PI)) + .009f; return new(Cos(a) * rr, h * (.80f - .56f * v), Sin(a) * rr); }, 10, 6, Vector3.UnitZ, (u, v) => new(u * .3f, v * .3f), (_, _) => new(.9f, .84f, .72f, 1)); Brushed.Write(m, "酒", new(-.095f, h * .74f, r + .009f), new(.19f, 0, 0), new(0, -.23f, 0), .15f);
     }

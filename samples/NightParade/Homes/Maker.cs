@@ -286,6 +286,9 @@ internal sealed class Maker
     /// <summary>Darkens or tints all that it has made so far by a function of the place, as soot does above a fire.</summary>
     public Maker Tone(Func<Vector3, Vector3> by) { foreach (var (points, _) in _parts.Values) for (int i = 0; i < points.Count; i++) { var v = points[i]; points[i] = v with { Color = v.Color * new Vector4(by(v.Position), 1) }; } return this; }
 
+    /// <summary>The same by the look as well, by the place on the plan before <see cref="At"/>, and by the way each corner faces.</summary>
+    public Maker Tone(Func<Look, Vector3, Vector3, Vector3> by) { Matrix4x4.Invert(At, out var back); foreach (var (look, (points, _)) in _parts) for (int i = 0; i < points.Count; i++) { var v = points[i]; points[i] = v with { Color = v.Color * new Vector4(by(look, Vector3.Transform(v.Position, back), Vector3.TransformNormal(v.Normal, back)), 1) }; } return this; }
+
     public Maker Take(Maker other) => Join(other, Matrix4x4.Identity);
 
     public int Triangles => _parts.Values.Sum(p => p.Corners.Count) / 3;

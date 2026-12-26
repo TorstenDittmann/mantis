@@ -110,10 +110,10 @@ internal static class Daily
     {
         var zero = Momiji.On(20, 0); foreach (var (a, b, up, _) in Lines)
         {
-            Vector3 p = At(a) - zero, q = At(b) - zero, along = Vector3.Normalize(q - p); m.Bamboo(Looks.Bamboo, p - along * .25f, q + along * .25f, .019f, null, 8);
+            Vector3 p = At(a) - zero, q = At(b) - zero, along = Vector3.Normalize(q - p); m.Spare = true; m.Bamboo(Looks.Bamboo, p - along * .25f, q + along * .25f, .019f, null, 8);
             foreach (var e in (Vector3[])[p, q]) if (!up) { m.Log(Looks.Cedar, e with { Y = Momiji.On(20, 0).Y - zero.Y - .25f } + (e == p ? along : -along) * .02f, e + new Vector3(0, -.03f, 0), .036f, .030f, default, new(.62f, .55f, .48f), .06f, 8); foreach (int s in (int[])[-1, 1]) m.Log(Looks.Cedar, e + new Vector3(0, -.05f, 0), e + Vector3.Cross(along, Vector3.UnitY) * s * .06f + new Vector3(0, .09f, 0), .016f, .011f, default, new(.62f, .55f, .48f), .05f, 6); } else { var wall = a.Z < 0 ? -Townwards : Townwards; m.Timber(Looks.Cedar, e + wall * .72f + new Vector3(0, -.02f, 0), e - wall * .06f + new Vector3(0, -.025f, 0), .045f, .045f, null, new(.55f, .5f, .45f), .002f); }
         }
-    }, 34) { Casts = 0b0011 };
+    }, 34) { Plain = 44, Casts = 0b0011 };
     private static Vector3 Townwards => Vector3.Normalize((Momiji.On(20, 1) - Momiji.On(20, 0)) with { Y = 0 });
     private static void Washing(Canvas canvas, ProjectGame w)
     {

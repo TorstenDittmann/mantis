@@ -218,6 +218,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         if (Health <= 0) { Health = 0; w.Cue("breath", at, .8f); Go(Soldiers.Falls); return cost; }
         _way = Unit(Flat(Feet - w.Hunter.Feet)); if (Mood != Soldiers.Thrusts || force > 8) Go(Soldiers.Reels, force > 8 ? 46 : 26); return cost;
     }
+    public override bool Worries => true; public override bool Heeds => Soon > 0; public override void Startles(Vector3 at) { Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); _way = Scale(Unit(Flat(at - Feet)), -1); Go(Soldiers.Reels, 52); }
     public override bool Reachable => Stands && host.Order != Orders.Rises; public override bool Bite() { if (!Stands || Leads && number == Host.Many) return false; Go(Soldiers.Bitten); return true; } public override void Gnaw() { Health = MathF.Max(1, Health - .05f); }
     /// <summary>Somebody calls a name. For a moment each of them thinks that it is his.</summary>
     public override void Named(bool right) { foreach (var m in host.Up) m.Go(Soldiers.Reels, right ? 200 : 110); }
