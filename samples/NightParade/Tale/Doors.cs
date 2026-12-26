@@ -94,7 +94,7 @@ internal static class Doors
         Hold(w, l); foreach (var s in l.Along) { s.Before = s.Feet; s.Since++; var goal = On(l.S - 13.2f - s.Back, s.Side); var way = Flat(goal - s.Feet); if (s.Since > 50 && Length(way) > .05f) { s.Ahead = Turn(s.Ahead, Unit(way), .06f); s.Feet = Ground.On(s.Feet + Scale(Unit(way), MathF.Min(Length(way), 1.15f / 60))); } else if (s.Since > 200) s.Ahead = Turn(s.Ahead, Wake.Along, .04f); }
         w.Hour = 4.05f + .9f * Math.Clamp((l.S - From) / (36 - From), 0, 1);
     }
-    private static string Sound(Walker a) => a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Armour => "bar-knock", Kind.Doll => "cloth", Kind.Lamp => "paper", _ => "sandal" };
+    private static string Sound(Walker a) => a.Kind switch { Kind.Kasa => "comes-kasa", Kind.Kappa => "comes-kappa", Kind.Wet => "comes-wet", Kind.Armour => "comes-iron", Kind.Doll => "comes-doll", Kind.Lamp => "comes-lamp", _ => "comes-straw" };
     private static float Hops(ProjectGame w, Walker a) { float u = (w.Tick + a.Seed * 5) % 34 / 34f; return .30f * 4 * u * (1 - u) * MathF.Min(1, Far(a.Feet, a.Before) * 60); }
     private static bool Go(Walker a, Vector3 to, float pace) { var way = Flat(to - a.Feet); float far = Length(way), step = MathF.Min(far, pace / 60 * Math.Clamp(far * 2, .15f, 1)); if (far > 9) { a.Feet = a.Before = to; return true; } if (far > .04f) { a.Feet = Ground.On(a.Feet + Scale(Unit(way), step)); a.Went += step; if (far > .3f) a.Ahead = Turn(a.Ahead, Unit(way), .08f); } return far < .12f; }
 
@@ -162,6 +162,12 @@ internal static class Doors
         canvas.Glow(Matrix4x4.CreateScale(.006f, .017f * beat, .006f) * Matrix4x4.CreateTranslation(fire)); if (Vector3.Distance(canvas.Eye, at) < 45) canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, .03f, 0), new Vector3(1, .56f, .24f) * .13f * beat, 3.2f) with { Scatter = .3f });
     }
     /// <summary>On the morning after the washed bowls stand on the steps, with the bottom up.</summary>
+    /// <summary>In the days after, an umbrella dries before a door behind which nobody has one.</summary>
+    internal static void Dries(ProjectGame w, Canvas canvas)
+    {
+        var (at, out_) = Step(24); at = Ground.On(at + Scale(out_, .85f) + Scale(Right(out_), 1.1f)); if (!canvas.Sees(at, 1, 60)) return;
+        var place = Matrix4x4.CreateRotationX(1.02f) * Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z) + .4f) * Matrix4x4.CreateTranslation(at + new Vector3(0, .42f, 0)); Instance[] one = [new(place, new(.52f, .10f, .06f, 1))]; Coast.Workshop.Open[0].Many(canvas, one, "dries", RenderPass.Both); Coast.Workshop.Under.Many(canvas, [new(place, Vector4.One)], "dries"); Coast.Workshop.Handle.Many(canvas, [new(place, Vector4.One)], "dries");
+    }
     internal static void Washed(ProjectGame w, Canvas canvas) { foreach (string house in w.Fact("street.fed").Split(',')) if (int.TryParse(house, out int number) && Step(number) is var (at, out_) && canvas.Sees(at, 1, 40)) Over.Draw(canvas, Matrix4x4.CreateTranslation(Ground.On(at + Scale(out_, .40f))), copy: number); }
 
     /// <summary>A bowl in both hands, or both hands flat against a door.</summary>

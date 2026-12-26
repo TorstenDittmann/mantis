@@ -96,7 +96,7 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
-        Yokai.MillersDaughter.Forget(this); Yokai.Silk.Forget(this); Prints.Forget(this); Yielding.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Evening.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Sites.All.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Hounds.Roadside.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); Pass.Neighbours.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        Yokai.MillersDaughter.Forget(this); Yokai.Silk.Forget(this); Prints.Forget(this); Yielding.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Tale.Again.Forget(this); Upstairs.Forget(this); Evening.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Sites.All.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Hounds.Roadside.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); Pass.Neighbours.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         Hounds.Shoal.Forget(this);
         Seat.Forget(this);
         Parade.Forget(this);
@@ -262,7 +262,7 @@ public sealed partial class ProjectGame : MenuGame
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
             "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands",
             "kappa-swipe" => "[guard] Turn it away, and its water spills", "kappa-reach" => "[guard] One arm grows while the other shrinks", "kappa-push" => "[step] After the stamp it comes, and no guard holds it",
-            "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
+            "boar" => "[step] Aside, and late: she cannot turn any more", "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
         };
     /// <summary>
     /// When a blow comes, a line says what answers it. In the middle of a fight nobody reads everything, so it comes back, up to four times, until that blow has been answered once.

@@ -1,4 +1,4 @@
-using System.Numerics;
+using System.Numerics; using Mantis.Rendering;
 using System.Runtime.CompilerServices;
 using Mantis.Core;
 using MantisProject.Island;
@@ -33,7 +33,7 @@ internal sealed partial class Wary
     private void Look(ProjectGame w)
     {
         _stirs.Clear(); var h = w.Hunter; _still = h.Noise < .05f ? Math.Min(_still + 1, 900) : 0; _stirs.Add(new(h.Feet, h.Seated ? 3 : (h.Crouched ? 5 : 9) * (1 - .6f * _still / 900f) + 20 * h.Noise, true)); if (w.Dog.Mood != Dogs.Away) _stirs.Add(new(w.Dog.Feet, 4 + MathF.Min(6, Far(w.Dog.Feet, w.Dog.Before) * 60 * 1.6f), true));
-        foreach (var foe in w.Foes) if (foe.Here) _stirs.Add(new(foe.Feet, foe.Hostile ? 26 : 18, false)); if (w.Ape.Here && !w.Foes.Contains(w.Ape)) _stirs.Add(new(w.Ape.Feet, 24, false));
+        foreach (var foe in w.Foes) if (foe.Here && foe is not Boars.Tusker) _stirs.Add(new(foe.Feet, foe.Hostile ? 26 : 18, false)); if (w.Ape.Here && !w.Foes.Contains(w.Ape)) _stirs.Add(new(w.Ape.Feet, 24, false));
         _stirs.AddRange(_told); _stirs.AddRange(_toldBefore); (_told, _toldBefore) = (_toldBefore, _told); _told.Clear();
     }
     /// <summary>What troubles somebody at a point most. Above 1 it cannot bear it, above a half it looks there.</summary>
@@ -47,6 +47,8 @@ internal sealed partial class Wary
     internal abstract class Band(Ground_ home)
     {
         public readonly Ground_ Home = home; public bool Over;
+        /// <summary>It leaves the world, because nobody is near any more.</summary>
+        public virtual void Gone(ProjectGame w) { }
         public abstract void Tick(ProjectGame w, Wary all); public abstract void Draw(Canvas canvas); public abstract Vector3 Middle { get; }
         protected float Dice(int k, int salt = 0) => SeededNoise.At(Home.Seed * 64 + k, salt, 0, 9320);
     }
@@ -59,15 +61,15 @@ internal sealed partial class Wary
         Look(w); Choir.Tick(w, this); if (w.Hour < _hour - 12) _day += 24; _hour = w.Hour; if (w.Chapter != Chapter.Free) return; var me = w.Hunter.Feet;
         if (w.Tick % 20 == 0) foreach (var g in Grounds.Value)
         {
-            float far = Far(g.Road, me); if (far < 260) { if (g.Kind == Wild.Deer) Pelts.Ahead(Kin.Hind); else if (g.Kind == Wild.Boars) { Pelts.Ahead(Kin.Boar); Pelts.Ahead(Kin.Shoat); } else if (g.Kind == Wild.Cranes) Crane.Ahead(); else if (g.Kind == Wild.Hares) Hares.Ahead(); }
+            float far = Far(g.Road, me); if (far < 260) { if (g.Kind == Wild.Deer) Pelts.Ahead(Kin.Hind); else if (g.Kind == Wild.Boars) { Pelts.Ahead(Kin.Boar); Pelts.Ahead(Kin.Shoat); } else if (g.Kind == Wild.Crows) Crow.Ahead(); else if (g.Kind == Wild.Cranes) Crane.Ahead(); else if (g.Kind == Wild.Hares) Hares.Ahead(); }
             if (far > 170 || far < 45 && !Any || _bands.Any(b => b.Home == g) || !Any && _gone.TryGetValue(g, out float when) && _day + _hour < when + 3) continue;
             // By day, and not where somebody has begun a story.
-            if (!Any && (w.Hour is < 5.5f or > 18.6f || w.Running != null || w.Rival != null)) continue; var band = Come(g); if (!band.Over) _bands.Add(band); else _gone[g] = _day + _hour;
+            if (g.Kind == Wild.Boars && w.Fact("sow." + g.Seed) != "") continue; if (!Any && (w.Hour is < 5.5f or > 18.6f || w.Running != null || w.Rival != null)) continue; var band = Come(g); if (!band.Over) _bands.Add(band); else _gone[g] = _day + _hour;
         }
-        for (int i = _bands.Count - 1; i >= 0; i--) { var b = _bands[i]; b.Tick(w, this); if (b.Over) _gone[b.Home] = _day + _hour; if (b.Over || Far(b.Home.Road, me) > 230) _bands.RemoveAt(i); }
+        for (int i = _bands.Count - 1; i >= 0; i--) { var b = _bands[i]; b.Tick(w, this); if (b.Over) _gone[b.Home] = _day + _hour; if (b.Over || Far(b.Home.Road, me) > 230) { b.Gone(w); _bands.RemoveAt(i); } }
     }
     private static Band Come(Ground_ g) => g.Kind switch { Wild.Deer => new Deer(g), Wild.Cranes => new Cranes(g), Wild.Boars => new Boars(g), Wild.Hares => new Hares(g), _ => new Rooks(g) };
-    public void Draw(Canvas canvas) { foreach (var b in _bands) b.Draw(canvas); }
+    public void Draw(Canvas canvas, ProjectGame w) { foreach (var b in _bands) b.Draw(canvas); Choir.Draw(canvas, w); }
 
     /// <summary>wary:deer, wary:crows: beside the first of their grounds. A number behind takes another one, and :close stands nearer.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
@@ -75,6 +77,7 @@ internal sealed partial class Wary
         if (words[1] == "frogs") { var at_ = Ground.On(Isle.Of("terraces").At + new Vector3(24, 0, 6)); return (at_, 0); }
         var kind = words[1] switch { "crows" => Wild.Crows, "cranes" => Wild.Cranes, "boars" => Wild.Boars, "hares" => Wild.Hares, _ => Wild.Deer }; int skip = words.Length > 2 && int.TryParse(words[2], out int n) ? n : 0; var some_ = Grounds.Value.Where(q => q.Kind == kind).ToArray(); var g = some_[skip % some_.Length]; var all = Of(w); all.Any = true; w.Facts["seen.ridge"] = "1"; var band = Come(g); all._bands.Add(band);
         if (band is Cranes some && (words.Contains("dance") || words.Contains("fly"))) some.Begin(words.Contains("fly") ? Cranes.Does.Fly : Cranes.Does.Dance);
+        if (band is Boars sow && words.Contains("dead")) sow.Falls = true;
         var from = Ground.On(g.View); var to = band.Middle; if (words.Contains("close")) from = Ground.On(to + Scale(Unit(Flat(from - to)), 14)); return (from, Math.Atan2(-(to.X - from.X), -(to.Z - from.Z)));
     }
 }
@@ -113,7 +116,7 @@ internal sealed class Deer : Wary.Band
             case Does.Look:
                 if (worst.Much > .4f) _what = Mix(_what, worst.At, .1f); for (int i = 0; i < _all.Length; i++) if (_since > i * 13) { var c = _all[i]; c.Halt(); c.Alert = 1; c.Watch = _what + new Vector3(0, 1.2f, 0); if (c.Pace < .2f && _since > 90 + i * 20) c.Face(_what, .012f); } else _all[i].Graze = 1;
                 if (_since == 70) w.Cue("foot-dirt", _all[0].Feet, 1.2f); _calm = _fear < .45f ? _calm + 1 : 0; if (_calm > 200 && _since > 330) { To(Does.Graze); break; }
-                if (_fear > 1 && _since > 24) { To(Does.Run); _away = Unit(Unit(Flat(middle - _what)) + Scale(Home.Side, .55f)); w.Cue("stag", _all[0].Head, .8f); w.Cue("leaves", middle, 1); }
+                if (_fear > 1 && _since > 24) { To(Does.Run); _away = Unit(Unit(Flat(middle - _what)) + Scale(Home.Side, .55f)); w.Cue("hind-bark", _all[0].Head, .8f); w.Cue("leaves", middle, 1); }
                 break;
             case Does.Run:
                 for (int i = 0; i < _all.Length; i++) { var c = _all[i]; if (_since < 5 + i * 8) { c.Halt(); c.Alert = 1; c.Watch = _what; continue; } c.Walk(middle + Scale(_away, 60) + Scale(Right(_away), (i - _all.Length * .5f) * 4.5f), 7.4f + .9f * Dice(i, 9), .08f); c.Flight = 1; }
@@ -173,11 +176,12 @@ internal sealed class Rooks : Wary.Band
 internal static class Choir
 {
     private const float Cell = 7; private const int Near = 4;
-    private sealed class All { public readonly Dictionary<(int, int), (Vector3 At, bool Lives, int Beat)> Frogs = []; public readonly Dictionary<(int, int), long> Quiet = []; public int Heard, Hushed; public float Loud = 1; }
+    private sealed class All { public readonly Dictionary<(int, int), (Vector3 At, bool Lives, int Beat)> Frogs = []; public readonly Dictionary<(int, int), long> Quiet = [], Leaps = []; public int Heard, Hushed; public float Loud = 1; }
     private static readonly ConditionalWeakTable<Wary, All> Each = [];
     /// <summary>How much of the choir farther away is still to be heard, from 0 to 1.</summary>
     public static float Loud(ProjectGame w) => Each.TryGetValue(Wary.Of(w), out var all) ? all.Loud : 1;
     /// <summary>How many are near, and how many of them are silent now, for tests.</summary>
+    internal static IEnumerable<Vector3> Seen(ProjectGame w) => Each.TryGetValue(Wary.Of(w), out var all) ? all.Frogs.Values.Where(f => f.Lives).Select(f => f.At) : [];
     internal static (int Near, int Silent) Count(ProjectGame w) => Each.TryGetValue(Wary.Of(w), out var all) ? (all.Heard, all.Hushed) : default;
 
     /// <summary>How many live at a point: in the fields of the thousand steps, in the wet country and round ponds.</summary>
@@ -190,12 +194,33 @@ internal static class Choir
         for (int a = x - Near; a <= x + Near; a++) for (int b = z - Near; b <= z + Near; b++)
         {
             if (!all.Frogs.TryGetValue((a, b), out var frog)) { if (all.Frogs.Count > 900) all.Frogs.Clear(); int id = a * 7919 + b * 131; var at = Ground.On(new((a + .1f + .8f * SeededNoise.At(id, 1, 0, 9351)) * Cell, 0, (b + .1f + .8f * SeededNoise.At(id, 2, 0, 9351)) * Cell), .05f); frog = (at, SeededNoise.At(id, 3, 0, 9351) < Many(at) && at.Y > Isle.Sea + .5f, 58 + (int)(74 * SeededNoise.At(id, 4, 0, 9351))); all.Frogs[(a, b)] = frog; }
-            if (!frog.Lives) continue; all.Heard++; int own = Math.Abs(a * 53 + b * 97);
-            if (wary.Most(frog.At, .42f).Much > 1) { all.Quiet[(a, b)] = w.Tick + 260 + own % 240; all.Hushed++; continue; } if (all.Quiet.TryGetValue((a, b), out long until)) { if (w.Tick < until) { all.Hushed++; continue; } all.Quiet.Remove((a, b)); }
+            if (!frog.Lives) continue; if (Far(frog.At, me) > 14) all.Leaps.Remove((a, b)); all.Heard++; int own = Math.Abs(a * 53 + b * 97);
+            if (wary.Most(frog.At, .42f).Much > 1) { all.Leaps.TryAdd((a, b), w.Tick); all.Quiet[(a, b)] = w.Tick + 260 + own % 240; all.Hushed++; continue; } if (all.Quiet.TryGetValue((a, b), out long until)) { if (w.Tick < until) { all.Hushed++; continue; } all.Quiet.Remove((a, b)); }
             // Some calls, then a rest, and seldom two at once.
             long t = w.Tick + own * 11; if (t % frog.Beat != 0 || t / frog.Beat % 9 > 5 || SeededNoise.At((int)(t / frog.Beat), own, 0, 9352) > sings) continue; w.Cue("frog", frog.At, .30f + .35f * SeededNoise.At(own, 6, 0, 9351));
         }
         all.Loud = all.Heard == 0 ? 1 : Mix(all.Loud, 1 - .75f * all.Hushed / all.Heard, .02f);
     }
     [ThreadStatic] private static float _rain;
+
+    /// <summary>Those that are near enough to be seen. Each has two or three silent ones beside it, and all of them jump when one comes too close: away, twice, and into the water if there is some.</summary>
+    public static void Draw(Canvas canvas, ProjectGame w)
+    {
+        if (!Each.TryGetValue(Wary.Of(w), out var all) || all.Heard == 0) return; int x = (int)MathF.Floor(canvas.Eye.X / Cell), z = (int)MathF.Floor(canvas.Eye.Z / Cell); List<Instance>[] kinds = [[], [], [], []];
+        for (int a = x - 2; a <= x + 2; a++) for (int b = z - 2; b <= z + 2; b++)
+        {
+            if (!all.Frogs.TryGetValue((a, b), out var frog) || !frog.Lives) continue; float gone = all.Leaps.TryGetValue((a, b), out long at) ? (w.Tick - at - 1 + canvas.Blend) / 60 : -1; int id = a * 7919 + b * 131;
+            for (int i = 0; i < 4; i++)
+            {
+                float D(int s) => SeededNoise.At(id * 4 + i, s, 0, 9353); var (s, c) = MathF.SinCos(MathF.Tau * D(1)); var home = frog.At + (i == 0 ? default : new Vector3(s, 0, c) * (.5f + 2.2f * D(2))); float turn = MathF.Tau * D(3), size = .8f + .5f * D(4), stretch = 0, up = 0;
+                if (gone >= 0) for (int j = 0; j < 2; j++)
+                {
+                    float t = gone - .05f - .45f * D(5) - j * (.75f + .5f * D(6)); if (t < 0) break; var away = home - canvas.Eye with { Y = home.Y }; turn = MathF.Atan2(away.X, -away.Z) + (D(7 + j) - .5f) * 1.6f; if (j == 1) turn += .4f; float u = Math.Min(1, t / .42f), far = .55f + .5f * D(9 + j); home += new Vector3(MathF.Sin(turn), 0, -MathF.Cos(turn)) * (far * u); (stretch, up) = u < 1 ? (MathF.Sin(MathF.PI * MathF.Pow(u, .6f)), .30f * 4 * u * (1 - u)) : (0, 0);
+                }
+                float floor = Ground.Height(home.X, home.Z); if (Vector3.Distance(canvas.Eye, home) > 11) continue; float breath = 1 + .03f * MathF.Sin(canvas.Time * 5 + i * 2 + a);
+                kinds[(D(11) < .45f ? 2 : 0) + (stretch > .25f ? 1 : 0)].Add(new(Matrix4x4.CreateScale(size * breath, size, size) * Matrix4x4.CreateRotationX(stretch > .25f ? .5f - 1.0f * (up > 0 ? MathF.Min(1, gone % 1) : 0) : 0) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(home with { Y = floor + up }), Vector4.One));
+            }
+        }
+        for (int k = 0; k < 4; k++) Frog.Add(canvas.Scene, k, kinds[k]);
+    }
 }

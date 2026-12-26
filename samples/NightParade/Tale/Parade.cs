@@ -24,7 +24,7 @@ internal sealed partial class Parade : Hunt
     public override Place Where => Isle.Of("hermit");
     public override Step[] Steps { get; } = [new("row", w => Row(w, 0)), new("wet", w => Row(w, 1)), new("breath", w => Row(w, 2)), new("dolls", w => Row(w, 3)), new("gate", Reading.Step), new("front", Front.Step), new("street", Doors.Step), new("dark", Round.Step)];
     /// <summary>It begins with the last stroke on the post in the hut. See <see cref="Eve"/>.</summary>
-    public override bool Ready(ProjectGame w) => Eve.Comes(w);
+    public override bool Ready(ProjectGame w) => Eve.Comes(w) || After.Comes(w);
     /// <summary>Somebody plays this night from its beginning to its end. In the studio each row ends by itself.</summary>
     internal static bool Whole(ProjectGame w) => Eve.Cut(w);
 

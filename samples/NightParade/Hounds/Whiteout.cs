@@ -56,7 +56,7 @@ internal sealed class Whiteout
 
     // ---------------------------------------------------------------- the rules
 
-    private static bool Ready(ProjectGame w) => Snowed.Lies(w, w.Hunter.Feet) && w.Fact("fox.storm") != "" && w.Fact("fox.end") == "" && w.Fact("fox.told") != "" && w.Hour is < 4.5f or > 18.6f && w.Rival == null && w.Running == null && w.Dog.Mood is not (Dogs.Away or Dogs.Hurt or Dogs.Taken);
+    private static bool Ready(ProjectGame w) => !Tale.Quiet.Here(w) && Snowed.Lies(w, w.Hunter.Feet) && w.Fact("fox.storm") != "" && w.Fact("fox.end") == "" && w.Fact("fox.told") != "" && w.Hour is < 4.5f or > 18.6f && w.Rival == null && w.Running == null && w.Dog.Mood is not (Dogs.Away or Dogs.Hurt or Dogs.Taken);
     private void To(Does now) => (Now, _since) = (now, 0);
     private void Do(FoxAct act) { if (_act != act) (_act, _acts) = (act, 0); }
 
