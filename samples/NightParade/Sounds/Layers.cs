@@ -99,6 +99,8 @@ internal static class Layers
         On("whoosh-big", new Layer("blade_swing", .85f) { Close = true, Pitch = .8f }, new Layer("arm_swing", .35f) { Close = true });
         On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f, Parts = .85f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });
         On("block", new Layer("steel_block", .9f, 3, 60) { Priority = 4 }, new Layer("cut_weight", .7f, 3, 40) { Dry = true, Priority = 4 });
+        On("saddle-gathers", new Layer("harp_wind", 1, 9, 90) { Vary = .04f, Pitch = .74f, Priority = 4, Clear = true }); On("saddle-gust", new Layer("her_wind", 1, 6, 70) { Vary = .05f, Pitch = .70f, Priority = 5, Clear = true }, new Layer("sub", .7f, 3, 40) { Dry = true }); On("saddle-board", new Layer("bast_creak", 1, 5, 60) { Pitch = .7f }); On("saddle-sinks", new Layer("roof_slides", .8f, 5, 60) { Pitch = .85f }, new Layer("snow_gives", .7f, 4, 60) { After = .5f });
+        On("brace", new Layer("steel_block", 1, 3, 70) { Priority = 5, Pitch = .72f, Hush = .6f }, new Layer("sub", .8f, 3, 50) { Dry = true, Priority = 4 }, new Layer("roof_slides", .5f, 2, 30) { From = 4, Vary = .06f });
         On("break", new Layer("steel_block", 1, 3, 60) { Priority = 4, Pitch = .8f }, new Layer("sub", .7f, 3, 40) { Dry = true });
         On("ready", new Layer("steel_ready", .4f) { Close = true });
         // Blades without an edge, which the wind moves against each other.

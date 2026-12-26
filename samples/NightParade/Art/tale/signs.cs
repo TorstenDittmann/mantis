@@ -85,6 +85,21 @@ Paint("hands_breath", 460, 340, s =>
     foreach (var (x, y, r) in new[] { (322, 152, 5f), (314, 134, 7f), (330, 118, 4f), (308, 110, 4f) }) Pull(s, [(x - r, y, 1.2f), (x, y - r, 1.6f), (x + r, y, 1.6f), (x, y + r, 1.4f), (x - r + .5f, y + 1, 1)], 2, .8f, false, x);
     for (int k = 0; k < 9; k++) { float x = 40 + k * 47 + 9 * (k % 3), h = 46 + 22 * (k * 5 % 4); Pull(s, [(x, 334, 4), (x + 7, 334 - h * .4f, 4.5f), (x - 4 + 3 * (k % 2), 334 - h * .8f, 3), (x + 9, 334 - h, 1)], 1.0f, .55f + .1f * (k % 4), false, 60 + k); }
 });
+// Somebody stands low, the blade across, and something great comes down on it. A small one holds on behind.
+Paint("hands_guard", 460, 380, s =>
+{
+    // What comes: three great strokes out of the upper corner that bend round where one stands.
+    Pull(s, [(452, 22, 6), (372, 74, 26), (300, 128, 20), (262, 150, 4)], .55f, .55f, false, 3); Pull(s, [(456, 96, 5), (384, 132, 18), (316, 160, 14), (276, 168, 3)], .55f, .42f, false, 4); Pull(s, [(398, 8, 4), (318, 50, 15), (252, 84, 12), (196, 88, 7), (140, 104, 2)], .6f, .40f, false, 5); Pull(s, [(452, 190, 3), (392, 212, 11), (344, 246, 8), (330, 300, 2)], .6f, .35f, false, 6);
+    // The blade, both arms, the head under the hat, the back, and the feet wide apart.
+    Pull(s, [(206, 182, 3), (262, 156, 4), (318, 120, 1.5f)], 1.3f, .98f, false, 10); Pull(s, [(180, 194, 4.5f), (208, 181, 4.5f)], 1.3f, .98f, false, 11);
+    Pull(s, [(150, 214, 10), (176, 218, 8), (196, 188, 6)], 1.15f, .95f, false, 40); Pull(s, [(148, 220, 9), (196, 214, 7), (238, 170, 5)], 1.15f, .92f, false, 41); Pull(s, [(152, 188, 12), (156, 192, 11)], 1.1f, .95f, false, 42);
+    Wash(s, [(116, 188), (130, 166), (150, 156), (166, 162), (182, 184), (150, 184)], .92f, false, 43); Pull(s, [(112, 190, 2), (150, 185, 4.5f), (188, 187, 2)], 1.1f, .98f, false, 44); Pull(s, [(120, 190, 2), (98, 196, 2.6f), (84, 186, 2), (62, 194, 1)], 1.1f, .95f, true, 45);
+    Pull(s, [(150, 210, 14), (138, 244, 17), (142, 270, 15)], 1.15f, .95f, false, 46); Pull(s, [(144, 272, 14), (188, 290, 12), (196, 326, 8), (204, 344, 6), (228, 346, 2)], 1.1f, .95f, false, 47); Pull(s, [(138, 274, 13), (104, 300, 11), (76, 330, 7), (58, 346, 5), (78, 350, 2)], 1.1f, .95f, false, 48);
+    // The small one.
+    Pull(s, [(84, 246, 9), (86, 249, 8)], 1.1f, .95f, false, 50); Pull(s, [(82, 262, 9), (76, 288, 12), (72, 306, 8)], 1.1f, .85f, false, 51); Pull(s, [(84, 266, 5), (106, 262, 4), (126, 256, 3)], 1.1f, .9f, false, 52); Pull(s, [(70, 304, 4), (60, 332, 3), (50, 336, 1)], 1.0f, .8f, false, 53);
+    // What the feet have pushed together.
+    Pull(s, [(28, 356, 1), (110, 362, 5), (214, 356, 5), (282, 362, 2)], .5f, .4f, false, 60); Spray(s, 250, 340, 70, 8, 61);
+});
 // Somebody swings on a rope that lies over a dead trunk. The water falls beside them.
 Paint("hands_rope", 460, 420, s =>
 {

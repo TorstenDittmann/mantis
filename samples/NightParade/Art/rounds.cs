@@ -1039,6 +1039,40 @@ if (args is ["rope"])
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
 
+// The guard that holds, given, taken, bound and without it: "guard" is the slam of the ape and three gusts, "guard sow" is a sow.
+if (args is ["guard", ..])
+{
+    if (args.Length == 1) Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest,ape@16"); int bad = 0; void Is(string what, bool right, Hunter h) { if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {what} | held {h.Held_}, back {h.Back_}, {h.Act}, breath {h.Guard:0}, health {h.Health:0}"); }
+    ProjectGame New(string stage, string how) { var w = stage.StartsWith("drill") ? new ProjectGame() : new ProjectGame { Staged = stage }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 4; i++) w.StepCommand(default); w.Facts["hands.guard"] = how == "none" ? "" : how; return w; }
+    void Before(ProjectGame w) { var h = w.Hunter; for (int i = 0; i < 40; i++) { w.Ape.Go(Mood.Rest); w.Ape.Feet = Ground.On(h.Feet + Exact.Scale(h.Ahead, 2.1f)); w.Ape.Ahead = Exact.Scale(h.Ahead, -1); w.StepCommand(default); } w.Ape.Begin(Blow.Slam); }
+    void Faces(ProjectGame w, Vector3 at) { var d = at - w.Hunter.Feet; w.Hunter.Yaw = MathF.Atan2(-d.X, -d.Z); }
+    if (args is ["guard", "saddle"])
+    {
+        foreach (string how in new[] { "given", "taken", "bound", "none", "given:careless" })
+        {
+            var w = new ProjectGame { Staged = $"saddle:{how.Split(':')[0]}:goes@12" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.SaddleGuide(how.Contains("careless")); int i = 0; float far = 0; for (; i < 60 * 150 && !guide.Through && w.Hunter.Act != Act.Down; i++) { w.StepCommand(guide.Press(w)); far = MathF.Max(far, MantisProject.Blade.Saddle.Along(w.Hunter.Feet.X, w.Hunter.Feet.Z).S); if (args.Length > 2 && i % 60 == 0) Console.WriteLine($"    {i / 60} s at {MantisProject.Blade.Saddle.Along(w.Hunter.Feet.X, w.Hunter.Feet.Z)} {w.Hunter.Feet} {w.Hunter.Act} comes {MantisProject.Blade.Saddle.Comes(w)}"); }
+            bool holds = how is "given" or "taken" or "bound"; Is($"{how}: through {guide.Through} after {i / 60} s, thrown {guide.Thrown} times, {far:0} m at most, he has let go: {MantisProject.Blade.Saddle.Held(w)}", holds ? guide.Through && guide.Thrown == 0 && MantisProject.Blade.Saddle.Held(w) : !guide.Through && far < 44 && guide.Thrown > 9 && w.Hunter.Act != Act.Down, w.Hunter);
+        }
+        Console.WriteLine($"{bad} mistakes"); return bad;
+    }
+    if (args.Length == 1) foreach (string how in new[] { "given", "taken", "bound", "none" })
+    {
+        // One stands with the guard up from the start, and it comes down three times.
+        var w = New("drill:rest,ape@16", how); var h = w.Hunter; float slid = 0; int downs = 0; for (int k = 0; k < 3; k++) { w.Ape.Go(Mood.Rest); Before(w); for (int i = 0; i < 100; i++) { Faces(w, w.Ape.Feet); var was = h.Feet; w.StepCommand(new(Held: PlayerButtons.Aim, Pressed: i == 0 ? PlayerButtons.Aim : 0)); if (h.SinceHeld < 30) slid += Exact.Far(was, h.Feet); if (h.Act == Act.Thrown && h.Ticks == 2) downs++; if (w.Ape.Mood != Mood.Attack) w.Ape.Go(Mood.Rest); } }
+        Is($"{how}: three slams in a row, down {downs} times, slid {slid:0.0} m", how switch { "given" => h.Held_ == 3 && downs == 0, "none" => h.Held_ == 0 && downs > 0, _ => h.Held_ is 1 or 2 && downs > 0 }, h);
+        int most = 0; for (int late = 51; late < 93; late += 3) { w = New("drill:rest,ape@16", how); h = w.Hunter; w.Ape.Go(Mood.Rest); Before(w); for (int i = 0; i < 150; i++) { Faces(w, w.Ape.Feet); w.StepCommand(i >= late ? new(Held: PlayerButtons.Aim, Pressed: i == late ? PlayerButtons.Aim : 0) : default); } most += h.Back_; }
+        Is($"{how}: thrown back in the last moment, {most} of 14 moments", how == "taken" ? most is > 0 and < 7 : most == 0, h);
+        w = New("drill:rest,ape@16", how); h = w.Hunter; w.Ape.Go(Mood.Rest); int stood = 0; for (int k = 0; k < 3; k++) { for (int i = 0; i < 60; i++) w.StepCommand(new(Held: PlayerButtons.Aim)); if (h.Gust(h.Ahead, 5)) stood++; for (int i = 0; i < 200; i++) { w.Ape.Go(Mood.Rest); w.StepCommand(default); } }
+        Is($"{how}: {stood} of three gusts", stood == (how == "none" ? 0 : 3), h); w = New("drill:rest,ape@16", how); h = w.Hunter; w.Ape.Go(Mood.Rest); for (int i = 0; i < 60; i++) w.StepCommand(new(Held: PlayerButtons.Aim)); bool behind = h.Gust(Exact.Scale(h.Ahead, -1), 5); Is($"{how}: a gust from behind", !behind, h);
+    }
+    else foreach (string how in new[] { "bound", "none" })
+    {
+        var w = New("wary:boars:close@10", how); var h = w.Hunter; bool thrown = false; for (int i = 0; i < 60 * 40 && h.Held_ == 0 && !thrown; i++) { var sow = MantisProject.Hounds.Wary.Of(w).Bands.OfType<MantisProject.Hounds.Boars>().FirstOrDefault()?.Sow.Feet ?? h.Feet + h.Ahead; Faces(w, sow); w.StepCommand(Exact.Far(sow, h.Feet) > 7 && i % 400 < 200 ? new(MoveY: 1) : new(Held: PlayerButtons.Aim)); thrown |= h.Act == Act.Thrown; }
+        Is($"{how}: the sow", how == "none" ? h.Held_ == 0 && thrown : h.Held_ == 1 && !thrown, h);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+
 // The leap: across all stones, given, taken and bound, and what happens without it.
 if (args is ["leap"])
 {

@@ -156,7 +156,7 @@ internal sealed class Nights
         string fact = _w.Fact("road.lost");
         switch (Lost.Mood)
         {
-            case Alone.Away: if (Three.Mood != Asks.Away) break; if (_w.Facts.Remove("road.stage", out var how)) Stages(h, how); else if (dark && fact is ("" or "seen" or "struck") && _w.Tick % 20 == 0 && (Night % 2 == 0 || _w.Fact("road.three") != "")) Meets(h); break;
+            case Alone.Away: if (Three.Mood != Asks.Away) break; if (_w.Facts.Remove("road.stage", out var how)) Stages(h, how); else if (dark && fact is ("" or "seen" or "struck") && !Tale.Quiet.Here(_w) && _w.Tick % 20 == 0 && (Night % 2 == 0 || _w.Fact("road.three") != "")) Meets(h); break;
             case Alone.Drills: if (!dark || Far(Lost.Feet, h.Feet) > 190) Lost.Leave(); break;
             case Alone.Follows:
                 if (fact != "follows") _w.Facts["road.lost"] = "follows";
@@ -179,7 +179,7 @@ internal sealed class Nights
     /// <summary>One hears it on the bends above, and then it comes. Who has put it up or put it out does not meet it again.</summary>
     private void Rolls_(Hunter h)
     {
-        if (_w.Facts.Remove("road.stage", out var how)) { Stages(h, how); return; } if (_w.Fact("road.wheel") is not ("" or "passed" or "left")) return; const int Road = Hounds.Roadside.Pass; var (s, off) = Hounds.Roadside.Along(Road, h.Feet); if (off > 7 || !Free) { _steep = 0; return; }
+        if (_w.Facts.Remove("road.stage", out var how)) { Stages(h, how); return; } if (_w.Fact("road.wheel") is not ("" or "passed" or "left") || Tale.Quiet.Here(_w)) return; const int Road = Hounds.Roadside.Pass; var (s, off) = Hounds.Roadside.Along(Road, h.Feet); if (off > 7 || !Free) { _steep = 0; return; }
         if (++_steep < 12 || _w.Facts.Keys.Count(k => k.StartsWith("seen.")) < 3) return; string met = _w.Fact("road.met"); if (met.Split(':')[0] == $"{Night}") return; int way = Hounds.Roadside.Way(Road, s, h); if (!Lonely(h.Feet)) return;
         for (float on = 120; on > 80; on -= 8) { var spot = Hounds.Roadside.On(Road, s + way * on); if (!Lonely(spot) || Far(spot, h.Feet) < 60) continue; Wheel.Place(spot, Hounds.Roadside.On(Road, s + way * (on - 4)) - spot, Rolls.Comes); _w.Cue("wheel-comes", spot, 1); _w.Facts["road.met"] = $"{Night}:-999"; return; }
     }

@@ -215,7 +215,7 @@ internal sealed partial class Hunter(ProjectGame game)
     private void Move(PlayerCommand input)
     {
         Soak();
-        Ticks++; SinceHurt++; SinceParry++;
+        Ticks++; SinceHurt++; SinceParry++; SinceHeld++;
         if (_dodge > 0) _dodge--;
         if (_broken > 0) _broken--; _spent++;
         if (_wantStep > 0) _wantStep--;
@@ -350,7 +350,7 @@ internal sealed partial class Hunter(ProjectGame game)
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f); if (Sunk > 0) Noise = MathF.Min(Noise, 1 - .4f * Sunk);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
-        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, .2f);
+        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding - .30f * Sunken, .2f + .3f * Sunken);
         if (Deck != null) return; if (old.Y - Feet.Y > .9f && Act != Act.Thrown) { Drop(old, Unit(Flat(by))); return; }
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
@@ -479,6 +479,7 @@ internal sealed partial class Hunter(ProjectGame game)
                 if (how == "drill") { } else if (how != "stone" && Learnt && game.Rival != game.Ape) game.Once("[fire] At once, and the blade goes round", 110); else if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
                 return Answer.Parried;
             }
+            if (!parry && Braces(to, how) is { } stood) return stood;
             Guard -= parry ? damage * 1.35f : 100;
             _push += Scale(to, -.07f);
             Smite(to, .35f); Caught = true; Shake = 1; Knock(Strokes.Block);
