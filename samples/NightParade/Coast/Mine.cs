@@ -68,7 +68,9 @@ internal sealed class Mine
     public PlayerCommand Tick(ProjectGame w, PlayerCommand input)
     {
         var h = w.Hunter; if (!Owned(w) || w.Chapter != Chapter.Free || Lend.Night(w)) { if (_world != null) Leave(w); return input; }
-        if (_world == null) { if (Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how is "sails" or "sea") { Rig.Stands(); _world!.SetVelocity(_body, Scale(Ahead, 3)); } if (how.StartsWith("net:")) Caught.Of(w).Shown(w, this, how[4..]); if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
+        // Whoever has saved in the boat is in it again after loading, wherever it was.
+        bool within = w.Fact("boat.aboard") != "";
+        if (_world == null) { if (!within && Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (within && w.Fact("boat.shown") == "") { Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; } if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how is "sails" or "sea") { Rig.Stands(); _world!.SetVelocity(_body, Scale(Ahead, 3)); } if (how.StartsWith("net:")) Caught.Of(w).Shown(w, this, how[4..]); if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
         var world = _world!; var b = world[_body]; (_was, _turned) = (b.Position, b.Orientation); (_beatWas, _pullWas, _leanWas) = (_beat, _pull, _lean); float heads = Heading; _time++;
         bool rows = Aboard && _steps == 0 && h.Act == Act.Ready && !h.Seated; float pull = rows ? Math.Clamp((float)input.MoveY, -1, 1) : 0, lean = rows ? Math.Clamp((float)input.MoveX, -1, 1) : 0;
         // Whoever has the net in the hands does not scull.
@@ -97,7 +99,7 @@ internal sealed class Mine
         var up = Vector3.Transform(Vector3.UnitY, b.Orientation); float over = MathF.Acos(Math.Clamp(up.Y, -1, 1)) - .17f; if (over > 0) { var rights = Vector3.Cross(up, Vector3.UnitY); world.ApplyTorque(_body, Scale(rights.Length() > .01f ? Vector3.Normalize(rights) : ahead, Rights * MathF.Min(over, .6f)) - Scale(b.AngularVelocity, .12f * Rights * MathF.Min(1, over * 5))); }
         world.ApplyForce(_body, new(0, -1.1f * b.Velocity.Y, 0), b.Position);
         Bumps(w, b); _sea!.Waves = Tides.Waves(Tides.Swell(b.Position)); _sea.Tick = w.Tick - 1; Tides.Lift(_sea!, world, _body, w); _float!.Step(); world.Step();
-        if (_time % 120 == 0 && Aboard) Keeps(w); Calls(w); Rides(w); if (!Aboard) return input;
+        if (_time % 30 == 0 && Aboard) { Keeps(w); w.Facts["boat.aboard"] = "1"; } Calls(w); Rides(w); if (!Aboard) return input;
         // Whoever stands in it turns with it. Both hands hold the oar.
         h.Yaw += Math.IEEERemainder(Heading - heads, 2 * Math.PI); return input with { MoveX = 0, MoveY = 0, Held = input.Held & ~(PlayerButtons.Fire | PlayerButtons.Aim | PlayerButtons.Jump), Pressed = input.Pressed & ~(PlayerButtons.Fire | PlayerButtons.Aim | PlayerButtons.Jump) };
     }
@@ -145,12 +147,12 @@ internal sealed class Mine
     public void Carry(ProjectGame w)
     {
         if (!Aboard) return; var h = w.Hunter; if (_steps == 0) { h.Feet = Stands; return; } _steps--; float u = Easing.Smooth(1 - _steps / (float)Steps); h.Feet = Mix(_from, _out ? _to : Stands, u) + new Vector3(0, .30f * 4 * u * (1 - u), 0);
-        if (_steps > 0) return; w.Cue("step", h.Feet, .8f); if (_out) { Aboard = _out = false; h.Deck = null; h.Feet = _to; Keeps(w); }
+        if (_steps > 0) return; w.Cue("step", h.Feet, .8f); if (_out) { Aboard = _out = false; h.Deck = null; h.Feet = _to; Keeps(w); w.Facts.Remove("boat.aboard"); }
     }
     private void Board(ProjectGame w) { (Aboard, _out, _from, _steps, _pull, _lean, _beat) = (true, false, w.Hunter.Feet, Steps, 0, 0, 0); w.Hunter.Deck = Stays; w.Cue("wood", To(default), .5f); Teaches(w); }
     private static void Teaches(ProjectGame w) => w.Once("[move] Lean on the oar", 260);
     private void Off(ProjectGame w, Vector3 to) { (_out, _from, _to, _steps) = (true, w.Hunter.Feet, to, Steps); w.Cue("wood", To(default), .5f); }
-    private void Leave(ProjectGame w) { if (Aboard) w.Hunter.Deck = null; if (_dog) w.Dog.Rides = null; Reset(); }
+    private void Leave(ProjectGame w) { w.Facts.Remove("boat.aboard"); if (Aboard) w.Hunter.Deck = null; if (_dog) w.Dog.Rides = null; Reset(); }
     public void Reset() { _world = null; Aboard = _out = _dog = false; (_steps, _hops, _pull, _lean) = (0, 0, 0, 0); Rig.Reset(); }
     /// <summary>Where somebody begins again who stopped playing in the boat: the land beside it, or the pier.</summary>
     public Vector3 Back(ProjectGame w) => Shore(w) ?? Amagaura.On(0, 0, -9);
