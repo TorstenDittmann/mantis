@@ -34,7 +34,7 @@ internal static partial class All
         Smithy,
         Snare,
         Stall,
-        Guidepost,
+        Guidepost, Beacons,
         Sticks,
         Tea,
         Temple,

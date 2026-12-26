@@ -83,6 +83,8 @@ internal sealed class Otama : Hunt
 
     public override void Tick(ProjectGame w)
     {
+        // Whoever walks out of the town without a word can come back on any day. She still wants to know, and nothing else waits for it.
+        if (w.Fact("hunt.otama") == "morning" && Of(w) is { Choice: < 0, Waits: false } && Far(w.Hunter.Feet, Gap) > 110) { w.Rest("morning"); return; }
         var n = Of(w); if (n is { She: { } brings, Meal: { } meal }) meal.Tick(w, brings); n.She?.Tick(); n.Head?.Tick(); bool gone = n.Neck == null || n.Goes is Goes.In or Goes.Done; w.Facts[Leaf] = gone ? n.Meal?.Open == true ? "open" : "" : n.Shut ? "pinched" : "ajar"; if (gone) return; var neck = n.Neck!; n.Ticks++; var h = w.Hunter; var lamp = h.Lamp;
         var eyes = h.Eyes; var to = eyes - neck.Head; float far = Length(to); bool before = Dot(neck.Ahead, Unit(to)) > .25f;
         // One sees whose face it is only from the front, and only close by.
