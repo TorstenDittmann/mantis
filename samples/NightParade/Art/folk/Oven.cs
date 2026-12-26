@@ -44,7 +44,7 @@ static class Oven
         {
             var part = new Part(name, h); Parallel.For(0, h.At.Length, i =>
             {
-                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : row != null ? Near(row, p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
+                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : row != null ? Near(row, p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? (Who.Is.Painted ? Mane.Calm(p) : Mane.Thick(p)) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
                 // The neck bends over its length and stands on the chest.
                 float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
             });
@@ -53,16 +53,16 @@ static class Oven
         }
         // Across a room one sees only the large moves of a face.
         static bool Seen(string shape) => shape is "jawOpen" or "browInnerUp" or "mouthPucker" or "mouthFunnel" || new[] { "eyeBlink", "eyeLookDown", "browDown", "mouthSmile", "mouthFrown", "mouthPress", "cheekSquint", "browOuterUp" }.Any(shape.StartsWith);
-        bool first = Who.Is.Name == "oyuki" || Who.Is.Bony > 0; var full = Mesher.Cast(clay, .00055f, Who.Is.Bony > 0 ? 30_000 : first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        bool first = Who.Is.Name == "oyuki" || Who.Is.Bony > 0; var full = Mesher.Cast(clay, Who.Is.Painted ? .0008f : .00055f, Who.Is.Painted ? 11_000 : Who.Is.Bony > 0 ? 30_000 : first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, Who.Is.Painted ? 3_200 : 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
         var upper = Mesher.Cast(Inside.Row(true), .0006f, 1500); var under = Mesher.Cast(Inside.Row(false), .0006f, 1500); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1200);
         var throat = Dress.Throat();
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), Reducer.Thin(throat, 1600)]);
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), .. Who.Is.Painted ? Array.Empty<Part>() : [Crooked(Mane.Bristles(clay, lift, bone), lift)], Reducer.Thin(throat, 1600)]);
         Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 300), Reducer.Thin(Eyes(lift, bone), 500), Reducer.Thin(throat, 500)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 
     static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }
 
-    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, Who.Is.Hair == Cut.Crown ? [Mane.Grow(clay, lift, bone), .. Mane.Comb(lift, bone)] : [Mane.Grow(clay, lift, bone)]);
+    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, Who.Is.Hair == Cut.Crown ? [.. Mane.Grow(clay, lift, bone), .. Mane.Comb(lift, bone)] : Mane.Grow(clay, lift, bone));
 
     /// <summary>Two balls that stand still in the head. Their surface function turns the iris, so the lids can shade them. The coordinates are the direction from the middle.</summary>
     static Part Eyes(Vector3 lift, int bone)
