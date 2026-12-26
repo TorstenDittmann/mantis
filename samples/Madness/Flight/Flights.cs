@@ -34,7 +34,7 @@ internal static class Flights
         }
         w.Hero.Shake = .5f; w.Say("crash", w.Hero.Eye, Vector3.UnitY, .6f, "plane"); w.Wound(saved ? .12f : .3f, w.Hero.Eye - w.Hero.Forward); if (saved) w.Know("cave.engines"); for (int i = 0; i < 3; i++) fly.Fail(w, i, 0); yield return w.After(2.2f);
         // Outside, a few steps behind the tail, with the plane on its one ski and the mountains over it.
-        down.Rest(fly); var way = fly.Plane.Ahead with { Y = 0 }; way = Exact.Scale(way, 1 / Exact.Length(way)); var stands = fly.At + Exact.Scale(way, -18) + new Vector3(way.Z, 0, -way.X) * 8; w.Be(new Walk(), cut: true); w.Hero.Place(w, w.Level.On(stands.X, stands.Z), .30f); w.Hero.Pitch = .06f; w.Cut = true;
+        yield return w.Veil(); down.Rest(fly); var way = fly.Plane.Ahead with { Y = 0 }; way = Exact.Scale(way, 1 / Exact.Length(way)); var stands = fly.At + Exact.Scale(way, -18) + new Vector3(way.Z, 0, -way.X) * 8; w.Be(new Walk(), cut: true); w.Hero.Place(w, w.Level.On(stands.X, stands.Z), .30f); w.Hero.Pitch = .06f; w.Cut = true;
         w.Blow(w.Coming with { Wind = new(11, 4), Gusts = .6f, Drift = .08f, Snow = 0, Mist = 0, Cloud = .2f }, 5); w.Speak(Lines03.Landed, Lines03.Peaks); w.Aim("Look up"); yield return w.Hush(); yield return w.After(1.5f); down.Clear(); w.Blow(w.Chapter.Air, 0);
     }
 
@@ -43,7 +43,7 @@ internal static class Flights
     private const float Sea5 = 60;
     public static IEnumerable<Func<bool>> Northwest(World w)
     {
-        w.Play("awe", .5f); w.Aim("Take her up"); w.Speak(Lines05.Flight, Lines05.Shaft);
+        yield return w.Veil(); w.Play("awe", .5f); w.Aim("Take her up"); w.Speak(Lines05.Flight, Lines05.Shaft);
         var fly = new Fly([Above(w, 30, 0, 2), new(0, 130, -1100), new(-150, 310, -1750)], Pace) { Sea = Sea5, Mate = "mctighe", Stays = true, Near = 420, Rime = .1f, Cloud = 0, Teaches = true }; w.Be(fly, cut: true); yield return fly.There();
     }
 
@@ -195,7 +195,7 @@ internal static class Flights
         if (fly.Plane.Skis.Max() > .45f) w.Know("ski.bent"); w.Rest();
         // One engine after the other, and then nothing at all.
         w.Play("city", 0); w.Speak(LinesFly.Down); fly.Rests = true; yield return () => !fly.Loud; yield return w.After(2.5f); w.Speak(LinesFly.Nothing); yield return w.Hush(); yield return w.After(2);
-        w.Hero.Feet = Over(0, 0, 0); w.Be(new Walk(), cut: true);
+        yield return w.Veil(); w.Hero.Feet = Over(0, 0, 0); w.Be(new Walk(), cut: true);
     }
 
     // ---- Chapter 14: home
@@ -219,7 +219,7 @@ internal static class Flights
     public static void Followed(Fly fly, float much) { var mist = new Pursuit(); (fly.Mirror.Mist, fly.Mirror.Stands) = (.9f, much); fly.Shows = (scene, sight) => mist.Draw(scene, fly, sight); }
     public static IEnumerable<Func<bool>> Home(World w, Vector3 plane, Vector3 gap)
     {
-        w.Play("danger", 1); w.Aim("Take off", gap); w.Speak(Lines14.Starts, Lines14.Fly); float sea = 20000 * .3048f; bool petrol = !w.Facts.Contains("pass.threw.petrol"); var evening = w.Air;
+        yield return w.Veil(); w.Play("danger", 1); w.Aim("Take off", gap); w.Speak(Lines14.Starts, Lines14.Fly); float sea = 20000 * .3048f; bool petrol = !w.Facts.Contains("pass.threw.petrol"); var evening = w.Air;
         // Wind from the mountains stands against them. It is the only luck of this evening: a plane that has it before its nose needs half as much snow.
         w.Blow(evening with { Wind = new(-15, -2), Gusts = .35f, Drift = MathF.Max(evening.Drift, .22f) }, 0);
         static Vector3 Against(Vector3 wind, float over) => wind + new Vector3(-13 * Range.Smooth(70, 15, over), 0, 0);
@@ -234,7 +234,7 @@ internal static class Flights
             if (off) foreach (var (foot, late) in Throats(w, plane)) if (Out(w.Tick, late) > .1f) { if (Out(w.Tick - 6, late) <= .1f) w.Say("piping", foot, Vector3.UnitY, 1.2f, "city"); fly.Plane.Ice = MathF.Min(1, fly.Plane.Ice + .016f * Over(fly.At, foot) * Out(w.Tick, late)); }
             yield return w.After(.1f);
         }
-        fly.Air.More = null; w.Beings.Remove(it); w.Blow(evening, 0);
+        yield return w.Veil(); fly.Air.More = null; w.Beings.Remove(it); w.Blow(evening, 0);
         // Danforth looks back, and from here on the mirror shows why. Nobody says a word about it.
         fly = new Fly([gap + new Vector3(-150, 170, -3000), gap + new Vector3(-150, 160, -1400)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .2f : .09f, Endurance = 1500, Stays = true, Near = 500 }; w.Be(fly, cut: true); Followed(fly, .55f); w.Aim("Bring the plane through the pass", gap); w.Speak(Lines14.Tower); yield return fly.There(); fly.Mirror.Stands = 1;
         w.Speak(Lines14.Scream); fly.Send(w, gap + new Vector3(-150, 160, -1400), gap + new Vector3(-330, 165, -500), gap + new Vector3(-350, 160, 350), gap + new Vector3(-60, 150, 1500)); fly.Seize(w, -1); int next = w.Tick + 60 * 9, times = 1;

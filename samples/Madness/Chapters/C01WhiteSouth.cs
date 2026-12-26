@@ -75,7 +75,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
 
     private IEnumerable<Func<bool>> Floes(World w)
     {
-        _sea.Press = .4f; var row = Board(w, South.Launch, 0); var boat = row.Boat; if (_other == null) _other = new("lake's", _sea, w.Level.Rigid, South.At(1.5f), -.3f); else _sea.Place(_other, South.At(1.5f), -.3f); for (int i = 0; i < 4; i++) _other.Men[i] = true; var seals = _seals = new Basking(w, _sea, 5.6f, 4); w.Aim("Follow the lamp of the other boat", South.Landing); w.Speak(Lines01.Pull); Lead(_other, w, () => 21);
+        yield return w.Veil(); _sea.Press = .4f; var row = Board(w, South.Launch, 0); var boat = row.Boat; if (_other == null) _other = new("lake's", _sea, w.Level.Rigid, South.At(1.5f), -.3f); else _sea.Place(_other, South.At(1.5f), -.3f); for (int i = 0; i < 4; i++) _other.Men[i] = true; var seals = _seals = new Basking(w, _sea, 5.6f, 4); w.Aim("Follow the lamp of the other boat", South.Landing); w.Speak(Lines01.Pull); Lead(_other, w, () => 21);
         // The first floe comes out of the smoke and goes along the planks.
         yield return () => Along() > .7f; var near = _sea.Floes.Where(f => !f.Held && f.Radius is > 2 and < 7 && Dot(f.At - boat.At, boat.Ahead) > 2).OrderBy(f => Length(f.At - boat.At)).FirstOrDefault(); int since = w.Tick;
         yield return () => { if (near is { Gone: false }) { var to = boat.Out(new(near.At.X > boat.At.X ? 1.2f + near.Radius : -1.2f - near.Radius, 0, -1)); _sea.Drive(near, to, .8f); if (Sea.Gap(near, boat.At) < 1.7f && w.Tick % 40 == 0) w.Say("strain", near.At, Vector3.UnitY, .6f, "floe"); } return Along() > 1.6f || w.Tick - since > 60 * 12; };
@@ -133,7 +133,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         _sea.Surf = true; w.Aim("Pull hard when the wave lifts you", South.Landing); w.Speak(Lines01.Home); var last = Swim(w, "orca-3", boat.At + new Vector3(4, 0, 19)); last.Shadow(boat, 4.5f); int run = w.Tick; bool struck = false, out_ = false; w.Blow(Hours.Crown with { Mist = .48f, Low = .3f, Dark = .32f }, 6);
         // The smoke closes behind the wave. When it sinks again, the barrier hangs right over them.
         yield return () => { if (!out_ && boat.At.Z < 4) { out_ = true; w.Blow(Hours.Crown with { Mist = .22f, Low = 1, Dark = .05f }, 4); } if (!struck && w.Tick - run > 60 * 7 && boat.At.Z > 6) { struck = true; last.Bite(boat, last.Choose(boat)); } if (boat.At.Z < -7 && last.Now == Orca.Aim.Shadow) last.Leave(); return boat.At.Z < -29 || boat.At.Z < -16 && w.Tick - run > 60 * 12 && MathF.Abs(boat.Speed) < .1f; };
-        _sea.Surf = false; if (last.Now != Orca.Aim.Gone) last.Leave(); int lost = boat.Men.Count(m => !m); if (lost > 0) w.Know("south.taken"); w.Hero.Feet = South.Landing; w.Be(new Walk(), cut: true); _keep = null; if (_saved) { w.Beings.Remove(_lost!); _saved = false; }
+        yield return w.Veil(); _sea.Surf = false; if (last.Now != Orca.Aim.Gone) last.Leave(); int lost = boat.Men.Count(m => !m); if (lost > 0) w.Know("south.taken"); w.Hero.Feet = South.Landing; w.Be(new Walk(), cut: true); _keep = null; if (_saved) { w.Beings.Remove(_lost!); _saved = false; }
     }
 
     // Something passes under the boat. It is forty metres long and makes no sound. It comes from ahead on the right, where everybody who steers is looking.
@@ -195,13 +195,13 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private static string[] Lashed(World w) => ["tents", "wireless", .. Cargo.Plan.Select(p => p.Name).Where(n => w.Facts.Contains($"load.{n}")).Reverse()];
     private IEnumerable<Func<bool>> Barrier(World w)
     {
-        _cargo.Leave(w); if (w.Talk.Hushed) w.Speak(Lines01.Barrier); var sledge = new Sledge(Top, 7) { From = (Sled, 0), Loads = Lashed(w), Course = _fall.Course, Home = at => at.Z > South.Front - 14 ? new(South.Gully(at.Z - 22).Middle, 0, MathF.Min(at.Z - 9, South.Front - 6)) : null, Lost = (x, load) => x.Facts.Remove($"load.{load}"), Slick = p => South.Slick(p.X, p.Z), Soft = p => p.Z < -270 && p.Z > -318 && p.X > Collapse.Island.X + 3 ? .7f : 0 };
+        yield return w.Veil(); _cargo.Leave(w); if (w.Talk.Hushed) w.Speak(Lines01.Barrier); var sledge = new Sledge(Top, 7) { From = (Sled, 0), Loads = Lashed(w), Course = _fall.Course, Home = at => at.Z > South.Front - 14 ? new(South.Gully(at.Z - 22).Middle, 0, MathF.Min(at.Z - 9, South.Front - 6)) : null, Lost = (x, load) => x.Facts.Remove($"load.{load}"), Slick = p => South.Slick(p.X, p.Z), Soft = p => p.Z < -270 && p.Z > -318 && p.X > Collapse.Island.X + 3 ? .7f : 0 };
         w.Be(sledge); w.Aim("Drive the dogs up the barrier", Top); w.Play("awe", .5f); yield return () => sledge.Team.At.Z < -136; w.Say("calve", new(0, 20, -120), Vector3.UnitZ, 3, "barrier"); _fall.Begin(-104); sledge.Team.Force = 1.55f; w.Play("danger", .9f); w.Speak(Lines01.Gully);
         // A hole in the ice, far too round. The dogs know of it before the page does, and it knows the tune.
         var hole = _fall.Mouth; bool told = false; yield return () => { var team = sledge.Team; if (!told && team.Lead.Z < hole.Z + 27) { told = true; team.Shuns = hole; w.Play("", 0); w.Say("whistle", hole, default, 1, "hole"); } if (told) foreach (var being in w.Beings) if (being is Dog dog) dog.Watch = team.Shuns; if (told && team.Shuns == null && team.At.Z < hole.Z - 20) return true; return w.Role is Walk; };
         foreach (var being in w.Beings) if (being is Dog dog) dog.Watch = null; w.Play("danger", .9f); yield return w.Walking();
         // The powder of the whole gully comes up behind them and over them. When it has blown away they stand on the brink of the barrier, with the sea below.
-        var fine = w.Coming; w.Say("calve", w.Hero.Feet + new Vector3(0, 0, 40), Vector3.UnitY, 1.5f, "barrier"); w.Play("", 0); w.Blow(fine with { Mist = 1, Snow = .9f }, 1.4f); yield return w.After(2.2f); w.Hero.Place(w, w.Level.Floor(Look + new Vector3(0, 2, 0), 1, 8), 3.3f); w.Hero.Pitch = -.09; w.Rest(); w.Cut = true; w.Blow(fine, 3.5f);
+        var fine = w.Coming; w.Say("calve", w.Hero.Feet + new Vector3(0, 0, 40), Vector3.UnitY, 1.5f, "barrier"); w.Play("", 0); w.Blow(fine with { Mist = 1, Snow = .9f }, 1.4f); yield return w.After(1.7f); yield return w.Veil(); w.Hero.Place(w, w.Level.Floor(Look + new Vector3(0, 2, 0), 1, 8), 3.3f); w.Hero.Pitch = -.09; w.Rest(); w.Cut = true; w.Blow(fine, 3.5f);
     }
 
     private static readonly Vector3 Inland = new(90, South.Top + 25, -1150); private int _answer;
