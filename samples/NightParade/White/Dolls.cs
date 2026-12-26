@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using Mantis.Rendering;
 using MantisProject.Homes;
@@ -68,7 +69,43 @@ internal static class Dolls
     private static readonly House[] Sitting = [.. Enumerable.Range(0, 2).Select(side => new House("dolls-rail" + side, (m, _, _) => { foreach (var d in Seats) if (d.At.X > 0 == (side == 1) && d.Age <= .93f) One(m, d); }, Half + 1) { Plain = 15 })];
     /// <summary>Those that have sat there for forty years are part of the wood, and stay.</summary>
     private static readonly House Grown = new("dolls-grown", (m, _, _) => { foreach (var d in Seats) if (d.Age > .93f) One(m, d); }, Half + 1) { Plain = 15 };
-    private static void One(Maker m, Seat d) => Put(m, d.At, d.Turn, q => Doll.Make(q, d.Kind, d.Age, d.Fresh), 0, d.Lean, .92f + .22f * Dice(d.Kind + 440));
+    private static void One(Maker m, Seat d) => Put(m, d.At, d.Turn, q => { Doll.Make(q, d.Kind, d.Age, d.Fresh, false); if (d.Kind == Lost.Kind) Doll.Stump(q, d.Age); }, 0, d.Lean, Size(d));
+    private static float Size(Seat d) => .92f + .22f * Dice(d.Kind + 440);
+
+    // The heads are made apart, in three cuts of hair and four ages, because at night they turn.
+    private static readonly House[] Heads = [.. Enumerable.Range(0, 12).Select(i => new House("dolls-heads" + i, (m, _, _) => { m.At = Matrix4x4.CreateTranslation(0, -Doll.Neck, 0) * m.At; Doll.Head(m, ((int[])[2, 3, 11])[i % 3], .10f + .28f * (i / 3)); }, .4f))];
+    private static readonly House Washed = new("dolls-washed", (m, _, _) => { m.At = Matrix4x4.CreateTranslation(0, -Doll.Neck, 0) * m.At; Doll.Head(m, 2, .62f, true); }, .4f);
+    private static Seat Nearest(int side, float z) => Seats.Where(d => d.At.X > 0 == (side > 0) && !d.Fresh).MinBy(d => Abs(d.At.Z - z));
+    /// <summary>One had a face, and one has lost its head, which lies on the boards below it.</summary>
+    private static readonly Lazy<Seat> Painted_ = new(() => Nearest(1, -1.6f)), Lost_ = new(() => Nearest(-1, -2.4f)); private static Seat Painted => Painted_.Value; private static Seat Lost => Lost_.Value;
+    private static bool OnBoards(Seat d) => d.Kind == Lost.Kind;
+    private static Vector3 Middle_(Seat d) => Base + (OnBoards(d) ? new Vector3(d.At.X * .80f, Deck(d.At.Z + .11f) + .042f, d.At.Z + .11f) : d.At + new Vector3(0, Doll.Neck + .036f, 0));
+
+    /// <summary>
+    /// By night they look at whoever comes. Nobody ever sees one of them move: a head turns only while the eyes of the hunter are somewhere else, and stays as it is when they come back. So those in front look to where one was, and those behind to where one is.
+    /// </summary>
+    private sealed class Night { public (float Yaw, float Up, bool Looks)[] At = []; }
+    private static readonly ConditionalWeakTable<ProjectGame, Night> Nights = [];
+    private static void Watch(ProjectGame w)
+    {
+        var night = Nights.GetValue(w, _ => new()); bool first = night.At.Length == 0; if (first) night.At = new (float, float, bool)[Seats.Length]; bool dark = w.Hour is > 19.2f or < 4.8f && !Gone(w); var eye = w.Hunter.Feet + new Vector3(0, 1.6f, 0); var sight = Exact.Unit(Exact.Flat(w.Hunter.Ahead));
+        for (int i = 0; i < Seats.Length; i++)
+        {
+            var to = Middle_(Seats[i]) - eye; var flat = Exact.Flat(to); float far = Exact.Far(flat, default); if (!first && far < 45 && Vector3.Dot(sight, flat) > .22f * far) continue; if (!dark) { night.At[i] = default; continue; }
+            night.At[i] = (MathF.Round(Atan2(-to.X, -to.Z), 3), Math.Clamp(Atan2(-to.Y, far), -.1f, .62f), true);
+        }
+    }
+    private static void Faces(Canvas canvas, ProjectGame w, Matrix4x4 here, bool gone)
+    {
+        var night = Nights.TryGetValue(w, out var n) && n.At.Length > 0 ? n.At : null; var lists = new List<Instance>[Heads.Length + 1]; for (int i = 0; i < Seats.Length; i++)
+        {
+            var d = Seats[i]; if (gone && d.Age <= .93f) continue; var middle = Middle_(d); if (!canvas.Sees(middle, .3f, 140)) continue; var (yaw, up, looks) = night?[i] ?? default; bool face = d.Kind == Painted.Kind; Matrix4x4 at;
+            if (OnBoards(d)) at = Matrix4x4.CreateTranslation(0, -.036f, 0) * (looks ? Matrix4x4.CreateRotationX(-up) * Matrix4x4.CreateRotationZ(.35f) * Matrix4x4.CreateRotationY(yaw) : Matrix4x4.CreateRotationX(-.5f) * Matrix4x4.CreateRotationZ(1.25f) * Matrix4x4.CreateRotationY(.8f)) * Matrix4x4.CreateTranslation(middle);
+            else at = (looks ? Matrix4x4.CreateRotationX(-up) * Matrix4x4.CreateRotationY(yaw - d.Turn) : Matrix4x4.CreateRotationX(.06f + .34f * d.Age * Dice(d.Kind + 480)) * Matrix4x4.CreateRotationZ(.4f * d.Age * (Dice(d.Kind + 500) - .5f)) * Matrix4x4.CreateRotationY(face ? 1.25f : .5f * (Dice(d.Kind + 520) - .5f))) * Matrix4x4.CreateTranslation(0, Doll.Neck, 0) * Matrix4x4.CreateScale(Size(d)) * Matrix4x4.CreateRotationZ(d.Lean) * Matrix4x4.CreateRotationY(d.Turn) * Matrix4x4.CreateTranslation(d.At) * here;
+            int which = face ? Heads.Length : Math.Clamp((int)(d.Age * 4), 0, 3) * 3 + d.Kind % 3; float tone = .82f + .3f * Dice(d.Kind + 540); (lists[which] ??= []).Add(new(at, new Vector4(tone, tone, tone, 1)));
+        }
+        for (int i = 0; i < lists.Length; i++) if (lists[i] != null) (i == Heads.Length ? Washed : Heads[i]).Many(canvas, [.. lists[i]], "rail", RenderPass.Both);
+    }
 
     private static readonly House Clean = new("dolls-clean", (m, _, _) => Doll.Make(m, 4, 0, false, false), .4f), Face = new("dolls-head", (m, _, _) => { m.At = Matrix4x4.CreateTranslation(0, -Doll.Neck, 0) * m.At; Doll.Head(m, 3, 0); }, .4f), Coat = new("dolls-coat", (m, _, _) => Doll.Coat(m), .4f), Folded = new("dolls-folded", (m, _, _) => Doll.Folded(m), .4f);
     private static readonly House[] Afloat = [.. Enumerable.Range(0, 4).Select(i => new House("dolls-afloat" + i, (m, _, _) => { m.At = Matrix4x4.CreateRotationX(-PI / 2 + .12f) * Matrix4x4.CreateTranslation(0, -.018f, .12f) * m.At; Doll.Make(m, i * 3 + 2, .15f + .2f * i, i % 2 == 0); }, .6f) { Throws = false })];
@@ -111,7 +148,7 @@ internal static class Dolls
     /// </summary>
     public static void Tick(ProjectGame w)
     {
-        if (w.Tick % 6 != 0) return; var p = w.Hunter.Feet; float far = Exact.Far(p, Middle); if (far > 90) return; string side = p.Z < Middle.Z ? "n" : "s";
+        if (w.Tick % 6 != 0) return; var p = w.Hunter.Feet; float far = Exact.Far(p, Middle); if (far > 90) return; Watch(w); string side = p.Z < Middle.Z ? "n" : "s";
         if (w.Fact("dolls.from") == "") { if (far is < 40 and > Half + 1) w.Facts["dolls.from"] = side; return; }
         if (w.Fact("dolls.turned") == "" && side != w.Fact("dolls.from") && far > 24) w.Facts["dolls.turned"] = "1";
     }
@@ -134,14 +171,14 @@ internal static class Dolls
 
     // ---------------------------------------------------------------- drawing
 
-    internal static House[] Pieces => [Bridge, .. Sitting, Grown, Clean, Face, Coat, Folded, .. Afloat, Gifts, Stand, Lit, Out, Snag];
+    internal static House[] Pieces => [Bridge, .. Sitting, Grown, .. Heads, Washed, Clean, Face, Coat, Folded, .. Afloat, Gifts, Stand, Lit, Out, Snag];
     /// <summary>All of it is made while one is still on the road.</summary>
     public static IEnumerable<Action> Parts() { foreach (var p in Pieces) { var one = p; yield return () => { while (one.Ahead()) { } }; } }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         float far = Vector3.Distance(canvas.Eye, Middle); if (far > 330) return; bool gone = Gone(w); float t = canvas.Time, hour = w.Hour, glow = Homestead.Glow(canvas); var here = Matrix4x4.CreateTranslation(Base);
-        Bridge.Draw(canvas, here); if (!gone) foreach (var side in Sitting) side.Draw(canvas, here); Grown.Draw(canvas, here); var (at, _) = Brook.Run(Down); Snag.Draw(canvas, Matrix4x4.CreateTranslation(at)); if (far > 90) return;
+        Bridge.Draw(canvas, here); if (!gone) foreach (var side in Sitting) side.Draw(canvas, here); Grown.Draw(canvas, here); if (far < 150) Faces(canvas, w, here, gone); var (at, _) = Brook.Run(Down); Snag.Draw(canvas, Matrix4x4.CreateTranslation(at)); if (far > 90) return;
         var bench = BenchTurn * Matrix4x4.CreateTranslation(On(Bench)); Gifts.Draw(canvas, bench); string coat = w.Fact("dolls.coat"); if (coat == "") Folded.Draw(canvas, CoatLies);
         if (coat == "laid") Folded.Draw(canvas, Matrix4x4.CreateRotationY(PI / 2 + .08f) * Matrix4x4.CreateTranslation(Place + new Vector3(.01f, 0, -.30f)) * here);
         if (!gone)
