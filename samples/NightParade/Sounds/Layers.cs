@@ -235,6 +235,8 @@ internal static class Layers
         // Water in a hall in which one speaks low, and a wet rope that is untied.
         On("scoop", new Layer("scoop", .9f, 1.8f, 20) { Vary = .04f }); On("pour", new Layer("pour", .9f, 1.8f, 24) { Vary = .03f }); On("rope", new Layer("salt_straps", .9f, 2, 20) { Pitch = .8f, Vary = .06f }, new Layer("temple_lift", .5f, 2, 20) { Pitch = 1.3f });
         On("wet-drag", new Layer("wet_drag", 1, 2.5f, 34) { Vary = .06f, Priority = 4 }); On("cloth-breathes", new Layer("cloth_breathes", .9f, 1.2f, 10) { Vary = .02f, Priority = 5, Clear = true, Hush = .6f, After = .1f });
+        // Somebody walks behind one in the snow, in shoes that are lighter than one's own. One is never quite sure.
+        On("step-behind", new Layer("foot_snow", .42f, 1.6f, 16) { Pitch = 1.14f, Vary = .05f, Dull = 2600 });
         On("tall-fan", new Layer("tall_fan", .8f, 3, 50) { Vary = .03f, Priority = 3 });
         // On the roads by day: steps in straw, the runner whom one hears before one sees him, and what carries two sacks of salt.
         On("road-foot", new Layer("foot_dirt", .7f, 2.2f, 18) { Vary = .12f }); On("runner-foot", new Layer("foot_dirt", .9f, 2.6f, 44) { Vary = .1f, Pitch = .9f }); On("runner-bell", new Layer("runner_bell", 1, 8, 110) { Vary = .02f, Clear = true }); On("salt-straps", new Layer("salt_straps", .5f, 1.2f, 14) { Vary = .06f });
