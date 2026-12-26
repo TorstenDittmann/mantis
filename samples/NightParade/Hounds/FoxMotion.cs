@@ -166,7 +166,7 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White, f
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
         if (!Ready(coat)) return;
-        var place = motion.Set_(blend) * Matrix4x4.CreateScale(size); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 4 ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
+        var place = motion.Set_(blend) * Matrix4x4.CreateScale(size); Add(level >= 0 ? level : Pelts.Level(place.Translation, eye, 4, 17), false); if (Vector3.Distance(place.Translation, eye) < 16) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, 0, motion.Pupil, 0));

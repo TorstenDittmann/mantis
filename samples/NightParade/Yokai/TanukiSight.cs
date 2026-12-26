@@ -34,7 +34,7 @@ internal sealed class TanukiSight(int seed = 0)
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 3.2f ? 0 : 1, false); Add(2, true);
+        if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Pelts.Level(place.Translation, eye, 3.2f, 16), false); if (Vector3.Distance(place.Translation, eye) < 20) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(Motion.Before, Motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(10, 0, 0, 0));
@@ -44,6 +44,6 @@ internal sealed class TanukiSight(int seed = 0)
 
     public static void Shows()
     {
-        foreach (var act in (FoxAct[])[FoxAct.Stands, FoxAct.Goes, FoxAct.Sits, FoxAct.Drums, FoxAct.Begs]) { TanukiSight? one = null; int steps = 0; Show.Add("tanuki-" + act.ToString().ToLowerInvariant(), c => { one ??= new(3); for (; steps <= c.Time * 60; steps++) one.Tick(default(Vector3) + (act == FoxAct.Goes ? new Vector3(MathF.Sin(.6f), 0, -MathF.Cos(.6f)) * (steps * .012f - .5f) : default), .6f, act, steps, null, .2f); one.Draw(c.Scene, c.Eye, 1, 0); }); }
+        foreach (var act in (FoxAct[])[FoxAct.Stands, FoxAct.Goes, FoxAct.Sits, FoxAct.Drums, FoxAct.Begs]) { TanukiSight? one = null; int steps = 0; Show.Add("tanuki-" + act.ToString().ToLowerInvariant(), c => { one ??= new(3); for (; steps <= c.Time * 60; steps++) one.Tick(default(Vector3) + (act == FoxAct.Goes ? new Vector3(MathF.Sin(.6f), 0, -MathF.Cos(.6f)) * (steps * .012f - .5f) : default), .6f, act, steps, null, .2f); one.Draw(c.Scene, c.Eye, 1); }); }
     }
 }
