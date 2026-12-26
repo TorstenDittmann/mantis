@@ -348,7 +348,7 @@ internal static class ShutGate
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!There(w)) return; var n = Of(w); float t = canvas.Time; if (n.Forty) Guard(canvas, w, n); if (!canvas.Sees(Middle, 19, 420)) return; var (gate, snow, drift) = Made.Value; float far = Vector3.Distance(canvas.Eye, Middle), door = float.Lerp(n.DoorBefore, n.Door, canvas.Blend);
-        gate.Draw(canvas, Place); var still = Matrix4x4.CreateTranslation(Middle); canvas.Scene.Batches.Add(new(snow, [new(still, Vector4.One)]) { StaticTransforms = true, Id = "pass-gate-snow", ShadowCascades = 0b0011, Layers = Shades.Fine });
+        gate.Draw(canvas, Place); var still = Matrix4x4.CreateTranslation(Middle); canvas.Scene.Batches.Add(new(snow, [new(still, Vector4.One)]) { StaticTransforms = true, Id = "pass-gate-snow", Passes = RenderPass.Color, Layers = Shades.Fine });
         bool moves = door is > 0 and < 1; foreach (int s in (int[])[-1, 1]) (s < 0 ? LeafSouth : LeafNorth).Draw(canvas, Matrix4x4.CreateRotationY(-s * door * 1.62f) * Matrix4x4.CreateTranslation(s * Half, 0, 0) * Place, moves: moves);
         if (door <= 0) { Seal.Draw(canvas, Place, RenderPass.Color); canvas.Scene.Batches.Add(new(drift, [new(still, Vector4.One)]) { StaticTransforms = true, Id = "pass-gate-drift", ShadowCascades = 0b0001, Layers = Shades.Fine }); }
         if (far < 60) Bar.Draw(canvas, (door <= 0 ? Matrix4x4.CreateTranslation(0, 1.28f, -.16f) : Matrix4x4.CreateRotationX(.3f) * Matrix4x4.CreateRotationY(.12f) * Matrix4x4.CreateTranslation(L(3.6f, -1.05f, .42f))) * Place);
