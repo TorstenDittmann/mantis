@@ -163,7 +163,7 @@ internal static class CavePicture
         for (int s = 0; s < 3; s++) { var path = new Vector3[13]; for (int i = 0; i <= 12; i++) { float a = i * 1.3f + s * Tau / 3; path[i] = new Vector3(0, Cave.Rope, -.9f + i * .165f) + new Vector3(Cos(a), Sin(a), 0) * .02f; } m.Tube(Fibre, path, _ => .024f, null, 6); }
     }, 16) { Plain = 110 };
 
-    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Front, Rock, Cloths, Day, Halo, Web, Back, .. Eighth, Cave.Ear, Cave.Hair]) yield return () => { while (house.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Front, Rock, Cloths, Day, Halo, Web, Back, .. Eighth, Cave.Ear, Cave.Hair, Cave.Body]) yield return () => { while (house.Ahead()) { } }; }
     public static void Outside(Canvas canvas) { if (Cave.Within(canvas.Eye) || Vector3.Distance(canvas.Eye, Cave.Mouth) > 420) return; Front.Draw(canvas, Cave.Place); }
 
     // ---------------------------------------------------------------- from inside
