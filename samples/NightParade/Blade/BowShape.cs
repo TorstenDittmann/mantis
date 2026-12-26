@@ -51,8 +51,8 @@ internal static class BowShape
         var limb = y >= 0 ? b.Up : b.Down; float s = MathF.Min(1, MathF.Abs(y) / (y >= 0 ? Top : Foot)) * (limb.Length - 1); int i = Math.Min((int)s, limb.Length - 2); var p = Vector2.Lerp(limb[i], limb[i + 1], s - i); var w = Vector2.Normalize(limb[i + 1] - limb[i]);
         return y >= 0 ? (p, w) : (new(-p.X, p.Y), new(w.X, -w.Y));
     }
-    /// <summary>Half the width and half the depth of the wood at a height. Bamboo on both faces, so it is nearly square, and thin at the ends.</summary>
-    private static Vector2 Thick(float y) { float s = MathF.Abs(y) / (y >= 0 ? Top : Foot); return new(.0138f - .0052f * s * s, .0118f - .0048f * s); }
+    /// <summary>Half the width and half the depth of the wood at a height. Bamboo on both faces, so it is nearly square: thin in the hand, full in the middle of each limb, and thin at the ends.</summary>
+    private static Vector2 Thick(float y) { float s = MathF.Abs(y) / (y >= 0 ? Top : Foot); float full = MathF.Sin(MathF.PI * MathF.Pow(MathF.Min(1, s), .7f)); return new(.0138f + .0070f * full - .0034f * s * s, .0118f + .0060f * full - .0030f * s); }
 
     // A tube with rounded corners between two heights, thicker than the wood by a little.
     private static void Tube(List<Vertex> v, List<uint> n, Bent b, float from, float to, float over, int along)
@@ -90,7 +90,7 @@ internal static class BowShape
     private static (string, Mesh)[] Fletched()
     {
         // Bamboo has three knots, and is a little thicker in its middle.
-        var cane = new List<Vector2>(); for (int i = 0; i <= 60; i++) { float t = i / 60f, knot = 0; foreach (float k in (float[])[.22f, .50f, .78f]) knot += MathF.Exp(-MathF.Pow((t - k) * 90, 2)); cane.Add(new(.0038f + .0005f * MathF.Sin(t * MathF.PI) + .0005f * knot, -Shaft + t * (Shaft - .055f))); }
+        var cane = new List<Vector2>(); for (int i = 0; i <= 60; i++) { float t = i / 60f, knot = 0; foreach (float k in (float[])[.22f, .50f, .78f]) knot += MathF.Exp(-MathF.Pow((t - k) * 90, 2)); cane.Add(new(.0050f + .0012f * MathF.Sin(t * MathF.PI) + .0005f * knot, -Shaft + t * (Shaft - .055f))); }
         cane.Insert(0, new(0, -Shaft)); cane.Add(new(0, -.055f));
         var head = Solid.Turned([new(0, -.062f), new(.0046f, -.061f), new(.0044f, -.048f), new(.0030f, -.044f), new(.0052f, -.030f), new(.0040f, -.014f), new(0, 0)], 6);
         var silk = Solid.Turned([new(0, -.092f), new(.0047f, -.0915f), new(.0050f, -.076f), new(.0048f, -.062f), new(0, -.0615f)], 12); var tail = Solid.Turned([new(0, -Shaft - .001f), new(.0044f, -Shaft), new(.0044f, -Shaft + .012f), new(0, -Shaft + .0125f)], 12);
@@ -186,7 +186,7 @@ internal static class BowShape
     private static readonly float[] Hook = [.80f, .22f, .55f, .75f, 1.15f, 1.30f, .60f, 1.38f, 1.52f, .80f, 1.46f, 1.58f, .85f, 1.50f, 1.58f, .85f, .02f], Open = [.10f, -.05f, .10f, .10f, .12f, .20f, .10f, .20f, .28f, .15f, .30f, .36f, .20f, .40f, .45f, .25f, .8f];
     private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     private static void Add(Scene scene, Mesh mesh, in Matrix4x4 at, string id) => scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = id });
-    private static void Line(Scene scene, Vector3 a, Vector3 b, in Matrix4x4 eyes) { var d = b - a; float l = d.Length(); scene.Batches.Add(new(Hemp, [new(Matrix4x4.CreateScale(.0014f, l, .0014f) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2) * eyes, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = "string" }); }
+    private static void Line(Scene scene, Vector3 a, Vector3 b, in Matrix4x4 eyes) { var d = b - a; float l = d.Length(); scene.Batches.Add(new(Hemp, [new(Matrix4x4.CreateScale(.0021f, l, .0021f) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2) * eyes, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = "string" }); }
 
     /// <summary>Those that fly, and those that stick somewhere.</summary>
     public static void Fly(Canvas canvas, ProjectGame game)

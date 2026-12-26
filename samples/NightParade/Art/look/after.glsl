@@ -15,7 +15,10 @@ Stroke strokeOf(vec2 p, vec2 size, float turned) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 shape = normalize(i.normal); float away = distance(i.position, cameraPosition()); vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv); vec4 cx = dFdx(i.color), cy = dFdy(i.color); vec3 nx = dFdx(i.normal), ny = dFdy(i.normal);
-#ifdef STROKE_FLAT
+#ifdef STROKE_ON
+    // The same sum of UV and alpha for the place and for its two steps on the picture.
+    vec2 p = STROKE_ON(i.uv, i.color.a), dx = STROKE_ON(ux, cx.a), dy = STROKE_ON(uy, cy.a);
+#elif defined(STROKE_FLAT)
     vec2 p = i.uv * STROKE_FLAT, dx = ux * STROKE_FLAT, dy = uy * STROKE_FLAT;
 #else
     vec3 q = abs(shape); vec2 p, dx, dy;

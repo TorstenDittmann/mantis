@@ -29,8 +29,7 @@ internal static class Pelts
         string name = Names[(int)kin][level];
         if (kin == Kin.Wolf)
         {
-            var detail = DogBody.Levels.First(l => l.Name == name).Detail; var frame = new Frame(DogBody.Rest, DogBody.At, p => DogBody.Stand(p) * (p.Y > .40f && p.Z < -.10f ? 1.15f : 1), p => Gaunt(DogBody.Mould(p)));
-            return DogCoat.Grow([.. Kept.Load("dog-" + name).Select(p => Recast(p, (part, v) => part == "body" ? v with { Color = Grey(v, part), Position = Gaunt(v.Position) } : part is "hairs" or "locks" or "plush" ? v with { Color = Grey(v, part) } : v with { Color = Grey(v, part) with { W = v.Color.W * Rough(v.Position) } }, kind => kind is > 6.5f and < 8.5f))], detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, frame, DogLook.Lock, DogLook.Plush);
+            return DogCoat.Grow(Kept.Load("wolf-" + name), 1, DogLook.Skin, DogLook.Fur, DogLook.Hair);
         }
         if (kin is Kin.Boar or Kin.Shoat)
         {
@@ -51,31 +50,6 @@ internal static class Pelts
         return new(part.Name, new Mesh(points, faces), [.. part.Palette], [.. part.Palette.Select(_ => Matrix4x4.Identity)], [.. part.Influences]);
     }
     private static float Soft(float a, float b, float x) => Grain.Smooth(a, b, x);
-
-    // ---- The wolf: a longer jaw, a narrow body, a thick neck, and the color of the wood in winter
-
-    /// <summary>The lids stay around the eye, which nothing here moves.</summary>
-    private static readonly Vector3 Eye = DogBody.Mould(DogBody.EyeAt) is var e ? e with { X = MathF.Abs(e.X) } : e;
-    private static Vector3 Gaunt(Vector3 p)
-    {
-        // What makes a dog look like a child, the short nose and the high brow, a wolf does not have. DogBody.Mould has pushed the nose in before.
-        if (p.Z < -.424f && p.Y > .56f) { float far = -.424f - p.Z, on = Soft(0, .022f, far) * Soft(.013f, .026f, Vector3.Distance(p with { X = MathF.Abs(p.X) }, Eye)); return new(p.X * (1 - .08f * on), .653f + (p.Y - .653f) * (1 - .13f * on), -.424f - far * (1 + .56f * on)); }
-        // The ears are smaller against the head, and the flanks are drawn in.
-        if (p.Y > .705f && p.Z is < -.30f and > -.42f) return p with { Y = .705f + (p.Y - .705f) * .80f };
-        float flank = Soft(.05f, .16f, p.Z) * Soft(.34f, .24f, p.Z) * Soft(.44f, .36f, p.Y) * Soft(.26f, .30f, p.Y); return p with { X = p.X * (p.Y > .30f ? .90f : 1), Y = p.Y + .035f * flank };
-    }
-    private static float Rough(Vector3 p) => p.Z < -.12f && p.Y > .36f && p.Z > -.36f ? 1.45f : p.Z > .28f && p.Y > .4f ? 1.10f : 1.05f;
-    private static Vector4 Grey(Vertex v, string part)
-    {
-        var (c, p) = (v.Color, v.Position); float back = Soft(.42f, .52f, p.Y) * Soft(-.36f, -.24f, p.Z); 
-        // On the dog the pale side of the belly reaches high up. Here only the belly itself, the throat and the inside of the legs are pale.
-        float side = Soft(.33f, .39f, p.Y) * (p.Z > -.33f ? 1 : 0), cloud = Grain.Cloud(p * 13) - .5f; if (p.Z < -.33f && p.Y > .60f)
-        {
-            // No mask with a border: smoke from the crown down over the bridge of the nose, pale only at the lips and in the cheeks.
-            float high = Soft(.640f, .705f, p.Y + cloud * .018f), bridge = Soft(.655f, .672f, p.Y) * Soft(-.40f, -.43f, p.Z) * .75f; return c with { X = Math.Clamp(.16f + .74f * MathF.Max(high, bridge) + .16f * cloud, 0, 1), Y = part == "plush" ? c.Y : Math.Clamp(.45f * high, 0, 1) };
-        }
-        return c with { X = Math.Clamp(MathF.Max(c.X * .85f + .10f, side * (.62f + .5f * cloud + .25f * back)), 0, 1), Y = Math.Clamp(c.Y + .55f * back, 0, 1) };
-    }
 
     // ---- The serow: neither goat nor deer. Short, shaggy and dark, with a pale beard and two small horns
 

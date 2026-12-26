@@ -34,7 +34,7 @@ internal sealed class Lend : Hunt
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    internal static void Forget(ProjectGame w) => Games.Remove(w);
+    internal static void Forget(ProjectGame w) { Games.Remove(w); Bags.Remove(w); }
     public override void Clear(ProjectGame w)
     {
         base.Clear(w); var last = Of(w); if (last.Bout != null) { Knocks.Of(w).Quits(); w.Hunter.Lamp.Unhook(); w.Facts["ladle.dawn"] = "1"; if (Skiff.Of(w).Aboard) Skiff.Of(w).Lands(w); } if (w.Hunter.Seated) w.Hunter.Seated = false; Games.Remove(w); var n = Of(w); (n.Lid, n.LidWas, n.Pick, n.Wish) = (last.Lid, last.Lid, last.Pick, last.Wish); w.Bound = 0;
