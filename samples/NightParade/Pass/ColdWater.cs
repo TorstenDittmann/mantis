@@ -331,11 +331,14 @@ internal sealed class ColdWater : Hunt
                 return Look(g.Head, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire));
             }
             bool bait = skill > .66f, holds = skill > .33f; var away = h.Feet + Scale(Unit(Flat(h.Feet - g.Feet)), 3);
+            // Nobody backs away from her through the whole wood: far from the water one goes round her and back. And whoever has met her three times has seen that she stands still while her hands are full.
+            if (Far(Flat(BathYard.On(0, 0)), Flat(h.Feet)) > 30) { var home = Unit(Flat(BathYard.On(0, 0) - h.Feet)); var off = Unit(Flat(h.Feet - g.Feet)); away = h.Feet + Scale(Unit(home + Scale(off, .6f) + Scale(Right(off), .3f)), 3); }
+            bool knows = int.TryParse(w.Fact("water.tries"), out int met) && met > 3;
             PlayerCommand Swing() => far > 1.45f ? Walk(g.Feet, far > 3.5f) : Look(g.Heart, h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4 ? new(Held: Fire, Pressed: Fire) : new(MoveY: far > 1.0f ? .4 : 0), .25);
             // Everybody needs a moment to see what she does now.
             if (g.Mood != n.Last) { n.Last = g.Mood; n.Slow = (int)((8 + 46 * (1 - skill)) * random.Value()) + (random.Chance(.35f * (1.1f - skill)) ? 40 : 0); } if (n.Slow > 0) { n.Slow--; return Look(g.Head, default); }
             if (g.Mood == GuestMood.Bursts) return n.Wait == 0 && g.Ticks < 40 && far < 1.8f ? Strafe(away, g.Head, Jump) with { Pressed = Jump } : Strafe(away, g.Head);
-            if (g.Open) return holds && !bait && g.Has != "stone" ? Look(g.Head, new(Held: Crouch)) : Swing();
+            if (g.Open) return holds && !bait && !knows && g.Has != "stone" ? Look(g.Head, new(Held: Crouch)) : Swing();
             if (g.Mood == GuestMood.Freezes) return far < 4 ? Strafe(away, g.Head) : Look(g.Head, default);
             if (g.Mood == GuestMood.Blows) { var side = Right(Unit(Flat(h.Feet - g.Feet))); return Strafe(h.Feet + Scale(side, 3), g.Head, g.Ticks is > 40 and < 44 ? Jump : None) with { Pressed = g.Ticks == 42 ? Jump : None }; }
             // Never holds it: hacks at her whenever she is near.
