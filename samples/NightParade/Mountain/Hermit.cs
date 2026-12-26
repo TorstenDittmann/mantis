@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 using MantisProject.Homes;
 using MantisProject.Hounds;
@@ -28,7 +29,7 @@ internal static class Hermit
     /// <summary>It stands where the road bends, and looks down the way that one comes up.</summary>
     public static readonly Homestead Home = new()
     {
-        House = new("hermit", (m, fine, inside) => { Frame(m, fine); Walls(m, fine, inside); Reed.Build(m, fine, 1500); Farmhouse.Rafters(m, inside, Reed, X, Z); Around(m, fine); Yard(m, fine); Room(inside); }, 8) { Plain = 22, Within = Shades.Rooms },
+        House = new("hermit", (m, fine, inside) => { fine.Spare = true; Frame(m, fine); Walls(m, fine, inside); Reed.Build(m, fine, 1500); Farmhouse.Rafters(m, inside, Reed, X, Z); Around(m, fine); Yard(m, fine); Room(inside); m.Painted(m.Coarse ? .6f : .42f); fine.Painted(.5f); inside.Painted(m.Coarse ? .4f : .18f); }, 8) { Plain = 22, Within = Shades.Rooms },
         At = new(-827.4f, 0, 299.2f), Turn = 1.36f, Walls = Boxes, Room = new(X, 0, Z), Near = 22
     };
     internal static float Low(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
@@ -125,7 +126,7 @@ internal static class Hermit
         m.Timber(Post, b.On(.02f, F + .66f + .03f * Dice(seed), .105f), b.On(Ken - .02f, F + .66f + .03f * Dice(seed + 1), .105f), .115f, .06f, Vector3.UnitY, null, .0039f, new(0, .02f, 0));
     }
     /// <summary>Forty years of one small fire. It lies thickest high up and near the hearth.</summary>
-    internal static Vector4 Smoked(Vector3 p) { float near = Exp(-Pow(Vector2.Distance(new(p.X, p.Z), new(Fire.X, Fire.Z)) / 3.2f, 2)), high = Smooth(F + .1f, F + 1.5f, p.Y + .20f * Maker.Wave(p.X * 1.3f + p.Z, p.Y * .7f, 1812)); float tone = float.Lerp(1.25f, .20f, Math.Clamp(high * (.62f + .45f * near), 0, 1)); return new(new Vector3(1.04f, 1, .96f) * tone, 1); }
+    internal static Vector4 Smoked(Vector3 p) { float near = Exp(-Pow(Vector2.Distance(new(p.X, p.Z), new(Fire.X, Fire.Z)) / 3.2f, 2)), high = Smooth(F + .1f, F + 1.5f, p.Y + .20f * Maker.Wave(p.X * 1.3f + p.Z, p.Y * .7f, 1812)); float tone = float.Lerp(1.25f, .34f, Math.Clamp(high * (.62f + .45f * near), 0, 1)); return new(Vector3.Lerp(new(.92f, .94f, 1.12f), new(1.04f, 1, .96f), Smooth(.4f, 1, tone)) * tone, 1); }
 
     private static void Walls(Maker m, Maker fine, Maker inside)
     {
@@ -277,7 +278,7 @@ internal static class Hermit
         foreach (var (y, l, x0) in ((float, float, float)[])[(F + 1.52f, 1.02f, -X + .28f), (F + 1.30f, .64f, -X + .30f)]) { foreach (float q in (float[])[.16f, .80f]) fine.Log(Post, new(x0 + l * q, y - .028f, Z + .02f), new(x0 + l * q, y - .012f, Z + .115f), .010f, .009f, default, null, .1f, 7); fine.Sheet(Handled, (u, v) => { float a = v * Tau, taper = u > .955f ? Sqrt(Max(0, 1 - Pow((u - .955f) / .045f, 2))) : u < .008f ? .8f : 1; return new(x0 + u * l, y + .030f * u * u * l + Cos(a) * (.0165f - .004f * u) * taper, Z + .075f + Sin(a) * (.0115f - .002f * u) * taper); }, 40, 12, Vector3.UnitY, (u, v) => new(u * l, v * .09f), (u, _) => new(Vector3.Lerp(new(.62f, .50f, .40f), new(1.0f, .84f, .66f), Smooth(.24f, .30f, u)), 1), (u, v, n) => { float a = v * Tau; return Vector3.Dot(n, new(0, Cos(a), Sin(a))) < 0 ? -n : n; }); }
         // Where the dog lies: earth pressed smooth, and round it a wall of needles that it has pushed together in ten years.
         m.Sheet(Looks.Doma, (u, v) => { float a = u * Tau, rx = .52f * v * 1.35f, rz = .41f * v * 1.35f, w = 1 + .05f * Sin(a * 3 + 1); var p = Hollow + new Vector2(Cos(a) * rx, Sin(a) * rz) * w; return new(p.X, Low(p.X, p.Y) + .012f + .055f * Exp(-Pow((v - .78f) / .13f, 2)) - .03f * Smooth(.88f, 1, v), p.Y); }, 56, 16, Vector3.UnitY, (u, v) => new(Cos(u * Tau) * v * .6f, Sin(u * Tau) * v * .5f), (u, v) => new(Vector3.Lerp(new(.30f, .27f, .23f), new(.42f, .34f, .27f), Smooth(.45f, .75f, v)) * (.8f + .4f * Dice((int)(u * 56) * 17 + (int)(v * 16) + 7000)), 1));
-        for (int i = 0; i < 1500; i++) { float a = Dice(i + 9000) * Tau, v = .58f + .62f * Dice(i + 11000), w = 1 + .05f * Sin(a * 3 + 1); var p = Hollow + new Vector2(Cos(a) * .702f, Sin(a) * .5535f) * v * w; float y = Low(p.X, p.Y) + .014f + .055f * Exp(-Pow((v - .78f) / .13f, 2)), turn = a + PI / 2 + 1.6f * (Dice(i + 13000) - .5f), l = .05f + .07f * Dice(i + 15000); fine.Stalk(Needles, new(p.X, y, p.Y), new(p.X + Cos(turn) * l, y + .020f * Dice(i + 17000), p.Y + Sin(turn) * l), .0022f, Vector3.One * (.6f + .8f * Dice(i + 19000)), new(0, .008f, 0)); }
+        for (int i = 0; i < 850; i++) { float a = Dice(i + 9000) * Tau, v = .58f + .62f * Dice(i + 11000), w = 1 + .05f * Sin(a * 3 + 1); var p = Hollow + new Vector2(Cos(a) * .702f, Sin(a) * .5535f) * v * w; float y = Low(p.X, p.Y) + .014f + .055f * Exp(-Pow((v - .78f) / .13f, 2)), turn = a + PI / 2 + 1.6f * (Dice(i + 13000) - .5f), l = .05f + .07f * Dice(i + 15000); fine.Stalk(Needles, new(p.X, y, p.Y), new(p.X + Cos(turn) * l, y + .020f * Dice(i + 17000), p.Y + Sin(turn) * l), .0034f, Vector3.One * (.6f + .8f * Dice(i + 19000)), new(0, .008f, 0)); }
     }
 
     private static void Yard(Maker m, Maker fine)
@@ -337,10 +338,14 @@ internal static class Hermit
         bool night = w.Hour is > 19 or < 4.6f; float lit = night ? w.Fact("hermit.out") == "" ? 1 : Math.Clamp(1 - (w.Tick - 1 + canvas.Turns - _out) / 26, 0, 1) : 0; if (Own.Burns(w)) lit = night || w.Hour is > 17.2f or < 6.2f ? 1 : 0; for (int k = 0; k < 2; k++) if (lit > 0 && Own.Papered(w, k)) Panes[k].Draw(canvas, here, RenderPass.Color, light: Homestead.Glow(canvas) * 1.25f * lit * (1 + .05f * Sin(canvas.Time * 7.1f) * Sin(canvas.Time * 2.3f)));
         // The lamp stands by the hearth, and its light falls out through the door as far as the first stones.
         if (lit > 0 && far < 110 && !Own.Burns(w)) canvas.Lights.Add(LocalLight.Point(Home.On(1.3f, F + .75f, .7f), new Vector3(1, .58f, .26f) * (.55f * lit), 9));
+        // By day the sky comes in through the door and through the bars, blue, and lies under the black beams.
+        float day = Easing.Smooth((6.6f - Abs(w.Hour - 12)) / 1.6f); if (day > 0 && far < 24) { canvas.Lights.Add(LocalLight.Point(Home.On(.2f, F + 1.5f, .9f), new Vector3(.62f, .76f, 1) * (Daylight * day), 5.5f)); canvas.Lights.Add(LocalLight.Point(Home.On(-X + .7f, F + 1.5f, -.6f), new Vector3(.62f, .80f, .92f) * (.6f * Daylight * day), 4)); }
+        // By night the moon stands behind the bars and draws the desk and the edges of the posts out of the dark.
+        if (day < 1 && lit < 1 && far < 24) { float moon = (1 - day) * (1 - lit); canvas.Lights.Add(LocalLight.Point(Home.On(-X + .45f, F + 1.35f, -.55f), new Vector3(.50f, .74f, 1.15f) * (.085f * moon), 4.5f)); canvas.Lights.Add(LocalLight.Point(Home.On(.5f, F + .9f, Z - .25f), new Vector3(.46f, .66f, 1.1f) * (.045f * moon), 3.5f)); }
         if (far > 45) return; float t = w.Tick - 1 + canvas.Turns; Falls.Draw(canvas, here, RenderPass.Color); Tips.Draw(canvas, Matrix4x4.CreateRotationZ(-Leans(t)) * Matrix4x4.CreateTranslation(Hinge) * here, moves: true);
         if (far > 14) return; if (far < 7) (w.Fact("hermit.ash") == "" ? Combed : Touched).Draw(canvas, here, RenderPass.Color); (w.Fact("hermit.tea") == "" ? Full : Empty).Draw(canvas, here);
         if (w.Fact("hermit.stroke") != "") { (t - _cut < 22 ? Half : New).Draw(canvas, here, RenderPass.Color); if (w.Fact("hermit.tidy") == "" || Tale.Eve.Cut(w)) Curls.Draw(canvas, here); if (Tale.Eve.Whole(w)) (Tale.Eve.Since(w) < 22 ? Begun : Sixtieth).Draw(canvas, here, RenderPass.Color); }
         if (w.Fact("hermit.tidy") != "") { bool warm = w.Fact("hermit.second") == ""; (warm ? Yours : YoursDrunk).Draw(canvas, here); if (warm && far < 9) { _steam ??= new(EffectLibrary.Smoke(.022f, .5f).Layers[0].Effect, 77, Home.On(Second.X, F + .07f, Second.Z), 0); _steam.Advance(canvas.Time); _steam.Draw(canvas.Scene); } }
     }
-    private static ParticleEmitter? _steam;
+    private const float Daylight = 1.6f; private static ParticleEmitter? _steam;
 }

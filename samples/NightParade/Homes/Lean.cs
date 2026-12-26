@@ -12,6 +12,16 @@ internal static class Lean
         int target = (int)(corners.Length / 3 * keep); if (keep >= 1 || target < 40 || corners.Length / 3 > MeshReducer.MaxTriangles) return (points, corners); var less = MeshReducer.Simplify(new(points, corners), target); return (less.Vertices, less.Indices);
     }
 
+    /// <summary>The same where the corners carry a picture, like soot on clay or the pale place of something that hung there: light and dark count like height, so the edges of the picture stay.</summary>
+    /// <param name="lift">How many metres white stands above black.</param>
+    public static (Vertex[] Points, uint[] Corners) Painted(Vertex[] points, uint[] corners, float keep, float lift = .04f)
+    {
+        int target = (int)(corners.Length / 3 * keep); if (keep >= 1 || target < 40 || corners.Length / 3 > MeshReducer.MaxTriangles) return (points, corners);
+        // Each corner carries its number in its colour, and gets everything back by that.
+        var lifted = new Vertex[points.Length]; for (int i = 0; i < points.Length; i++) { var p = points[i]; lifted[i] = p with { Position = p.Position + p.Normal * (lift * (.25f * p.Color.X + .65f * p.Color.Y + .10f * p.Color.Z)), Color = new(i, 0, 0, 1) }; }
+        var less = MeshReducer.Simplify(new(lifted, corners), target); return ([.. less.Vertices.Select(v => points[(int)v.Color.X])], less.Indices);
+    }
+
     /// <summary>
     /// Fewer triangles for snow. How far it has melted and how much it is trodden count like height while it is made lighter, so that the edges of paths and of warm ground stay where they are.
     /// The UV of snow is its slope, see Pass/Snow.cs.
