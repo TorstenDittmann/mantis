@@ -29,7 +29,7 @@ internal static partial class All
         Salt,
         Smithy,
         Stall,
-        Guidepost,
+        Guidepost, Beacons,
         Sticks,
         Tea,
         Temple,

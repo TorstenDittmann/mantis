@@ -33,7 +33,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
 
     private readonly Dictionary<string, int> _used = []; private readonly HashSet<string> _given = [];
     private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
-    private long _eve = -999999, _home, _door = -999999, _night = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private int _outs, _hearts; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
+    private long _eve = -999999, _home, _door = -999999, _night = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private int _outs, _hearts; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
     private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
 
     public PlayerCommand Think()
@@ -50,6 +50,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
         if (game.Hunter.Act == Act.Down) return default;
         if (game.Falls > _falls) { _lost += game.Falls - _falls; _falls = game.Falls; _path = []; }
         if (game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
+        // What one has done is news for everybody whom one has talked to before.
+        if (_ran_ && game.Running == null) foreach (var id in _used.Keys.ToArray()) if (id.StartsWith("talk.") || id.StartsWith("soul.")) { _used.Remove(id); _given.Remove(id); } _ran_ = game.Running != null;
         if (game.Running is { } hunt)
         {
             // Whoever has lost four times in the same contract has had enough of it for today and walks away, as people do.

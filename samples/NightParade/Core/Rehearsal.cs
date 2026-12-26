@@ -73,6 +73,8 @@ public sealed partial class ProjectGame
         ("sticks:high@10", false, [20]),
         ("waited:last@10", false, [20]),
         ("stall:close@10", false, [20]),
+        ("beacons:smoke@10", false, [20]),
+        ("beacons:fire@21", false, [20]),
         ("guidepost:momiji@10", false, [20]),
         ("guidepost:tokowa@10", false, [20]),
         ("guidepost:board@9", false, [20]),
