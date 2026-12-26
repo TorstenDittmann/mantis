@@ -74,15 +74,15 @@ internal static partial class Farmhouse
             float drip = Exp(-Pow((Max(Abs(x) - Roof.Long + .1f, Abs(z) - Roof.Deep + .1f)) / .16f, 2)); return new(x, .10f - .20f * Easing((off - .42f) / .45f) - .05f * drip + .018f * Maker.Wave(x * 1.3f, z * 1.3f, 72) + .008f * Maker.Wave(x * 4, z * 4, 73) + Rise(x, z) * Easing(off / 1.0f), z);
         }, m.Coarse ? 26 : 62, m.Coarse ? 22 : 52, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 10.5f, z = Abs(v * 2 - 1) * 8.6f; bool dry = x < Roof.Long - .15f && z < Roof.Deep - .15f; return dry ? new(1.15f, 1.12f, 1.06f, 1) : new(.66f, .62f, .56f, .6f); });
         // Its edge is held by stones from the pond, sunk in, some of them gone.
-        for (int i = 0; i < 118; i++)
+        for (int i = 0; i < 76; i++)
         {
-            float all = (7.35f + 5.15f) * 4, t = (i + .3f * Maker.Dice(i, 85)) / 118 * all, a = 14.7f, b = 10.3f; var p = t < a ? new Vector3(t - 7.35f, 0, 5.15f) : t < a + b ? new(7.35f, 0, t - a - 5.15f) : t < 2 * a + b ? new(t - a - b - 7.35f, 0, -5.15f) : new(-7.35f, 0, t - 2 * a - b - 5.15f); if (Maker.Dice(i, 86) > .93f || p is { Z: > 5, X: > -4.6f and < -2.6f }) continue;
-            float s = .26f + .22f * Maker.Dice(i, 87); m.Stone(Looks.Field, new(p.X + .10f * (Maker.Dice(i, 88) - .5f), .03f + Rise(p.X, p.Z), p.Z + .10f * (Maker.Dice(i, 89) - .5f)), new(s * 1.35f, s * .72f, s), i * 1.7f, .6f, null, m.Coarse ? 5 : 9);
+            float all = (7.35f + 5.15f) * 4, t = (i + .3f * Maker.Dice(i, 85)) / 76 * all, a = 14.7f, b = 10.3f; var p = t < a ? new Vector3(t - 7.35f, 0, 5.15f) : t < a + b ? new(7.35f, 0, t - a - 5.15f) : t < 2 * a + b ? new(t - a - b - 7.35f, 0, -5.15f) : new(-7.35f, 0, t - 2 * a - b - 5.15f); if (Maker.Dice(i, 86) > .93f || p is { Z: > 5, X: > -4.6f and < -2.6f }) continue;
+            float s = .36f + .32f * Maker.Dice(i, 87); m.Stone(Looks.Field, new(p.X + .10f * (Maker.Dice(i, 88) - .5f), .03f + Rise(p.X, p.Z), p.Z + .10f * (Maker.Dice(i, 89) - .5f)), new(s * 1.35f, s * .72f, s), i * 1.7f, .8f, null, m.Coarse ? 5 : 7);
         }
-        for (int i = 0; i < (fine.Coarse ? 90 : 330); i++)
+        for (int i = 0; i < (fine.Coarse ? 60 : 130); i++)
         {
             float t = Maker.Dice(i, 81) * (Roof.Long + Roof.Deep) * 4, a = Roof.Long * 2, b = Roof.Deep * 2, off = (Maker.Dice(i, 82) - .5f) * .34f - .10f; var p = t < a ? new Vector3(t - Roof.Long, 0, Roof.Deep + off) : t < a + b ? new(Roof.Long + off, 0, t - a - Roof.Deep) : t < 2 * a + b ? new(t - a - b - Roof.Long, 0, -Roof.Deep - off) : new(-Roof.Long - off, 0, t - 2 * a - b - Roof.Deep);
-            float s = .10f + .15f * Maker.Dice(i, 83) * Maker.Dice(i, 84); fine.Stone(Looks.Pebble, p + new Vector3(0, .062f, 0), new(s * 1.3f, s * .9f, s), i, .15f, null, fine.Coarse ? 4 : 6);
+            float s = .15f + .17f * Maker.Dice(i, 83) * Maker.Dice(i, 84); fine.Stone(Looks.Pebble, p + new Vector3(0, .062f, 0), new(s * 1.35f, s * .7f, s), i, .15f, null, fine.Coarse ? 4 : 5);
         }
     }
     /// <summary>How much higher the land lies here than under the middle of the house.</summary>
@@ -210,14 +210,14 @@ internal static partial class Farmhouse
         bool a0 = m.Spare, b0 = inside.Spare; m.Spare = inside.Spare = true;
         for (int z = -1; z <= 1; z += 2)
         {
-            for (float x = -X + .3f; x <= X; x += .9f) { if (Abs(x) > X - 1.3f) { float end = (Roof.Long - .22f - Abs(x)) * 2.5f; var a = new Vector3(x, Roof.Under(x, Z + .95f) - .085f, z * (Z + .95f)); float top = Z + .95f - Math.Clamp(end * .8f, .8f, 3); m.Log(Looks.Smoked, a, new(x, Roof.Under(0, top) - .09f, z * top), .055f, .045f, default, null, .05f, 9); continue; } m.Log(Looks.Smoked, new(x, Roof.Under(0, Z + .95f) - .085f, z * (Z + .95f)), new(x, Roof.Under(0, .06f) - .13f, z * .06f), .068f, .048f, default, null, .05f, 9); }
+            for (float x = -X + .3f; x <= X; x += .9f) { if (Abs(x) > X - 1.3f) { float end = (Roof.Long - .22f - Abs(x)) * 2.5f; var a = new Vector3(x, Roof.Under(x, Z + .95f) - .085f, z * (Z + .95f)); float top = Z + .95f - Math.Clamp(end * .8f, .8f, 3); m.Log(Looks.Smoked, a, new(x, Roof.Under(0, top) - .09f, z * top), .060f, .050f, default, null, .05f, 6); continue; } m.Log(Looks.Smoked, new(x, Roof.Under(0, Z + .95f) - .085f, z * (Z + .95f)), new(x, Roof.Under(0, .06f) - .13f, z * .06f), .075f, .055f, default, null, .05f, 6); }
             for (float d = Z + .88f; d > .2f; d -= .36f) { float y = Roof.Under(0, d) - .022f, reach = Min(Roof.Long - .35f, Roof.Top - .5f + (Roof.Gable - Roof.Eave + .001f > (Roof.Deep - .22f - d) * 1.1f ? (1 - (y - Roof.Eave + Roof.Thick) / (Roof.Gable - Roof.Eave)) * (Roof.Long - Roof.Top) : 0)); (d < Z - .1f ? inside : m).Tube(Looks.Cane, [new(-reach, y, z * d), new(reach, y, z * d)], _ => .022f, null, 5); }
-            for (float x = -X + .3f; x <= X - 1.3f; x += .9f) if (Abs(x) <= X - 1.3f) foreach (float d in (float[])[Z + .02f, Z + .88f, 2.0f, .92f]) (d < Z ? inside : m).Lash(Looks.Rope, new(x, Roof.Under(0, d) - .07f, z * d), Vector3.Normalize(new(0, 1.05f, -z)), .060f, .007f, 3, d < Z + .5f);
+            for (float x = -X + .3f; x <= X - 1.3f; x += .9f) if (Abs(x) <= X - 1.3f) foreach (float d in (float[])[Z + .02f, Z + .88f, 2.0f, .92f]) (d < Z ? inside : m).Lash(Looks.Rope, new(x, Roof.Under(0, d) - .07f, z * d), Vector3.Normalize(new(0, 1.05f, -z)), .062f, .019f, 1, false);
         }
         for (int x = -1; x <= 1; x += 2)
         {
             float run = (Roof.Gable - Roof.Eave) / (Roof.Long - Roof.Top); float Under(float d) => Roof.Eave - Roof.Thick + (Roof.Long - .22f - d) * run;
-            for (float z = -Z + .3f; z <= Z; z += .9f) { float d = Roof.Long - .32f, top = Max(Roof.Top - .5f, Roof.Long - .4f - (Z + 1 - Abs(z)) * 1.1f / run); m.Log(Looks.Smoked, new(x * d, Under(d) - .085f, z), new(x * top, Under(top) - .09f, z), .055f, .045f, default, null, .05f, 9); }
+            for (float z = -Z + .3f; z <= Z; z += .9f) { float d = Roof.Long - .32f, top = Max(Roof.Top - .5f, Roof.Long - .4f - (Z + 1 - Abs(z)) * 1.1f / run); m.Log(Looks.Smoked, new(x * d, Under(d) - .085f, z), new(x * top, Under(top) - .09f, z), .060f, .050f, default, null, .05f, 6); }
             for (float d = Roof.Long - .34f; d > Roof.Top - .4f; d -= .24f) { float half = Roof.Deep - .4f - (Under(d) - Under(Roof.Long - .22f)) / 1.1f; if (half > .3f) (d < X - .1f ? inside : m).Tube(Looks.Cane, [new(x * d, Under(d) - .022f, -half), new(x * d, Under(d) - .022f, half)], _ => .022f, null, 5); }
         }
         m.Spare = a0; inside.Spare = b0;
