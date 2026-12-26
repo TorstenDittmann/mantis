@@ -23,7 +23,8 @@ internal static partial class Roots
         /// <summary>For each of the six gaps in <see cref="Gaps"/> how far it has grown shut. From .6 on nobody gets through.</summary>
         public readonly float[] Shut = new float[6];
         /// <summary>How bright the sap is, from 0 to 1, how often it beats in a second, and how deep the beat goes.</summary>
-        public float Light = .62f, Rate = .16f, Depth = .36f;
+        public float Light = .62f, Rate = .16f, Depth = .36f; /// <summary>The hunt lets the light go out and come back at once, and not slowly.</summary>
+        public bool Snap;
         internal float Phase, PhaseBefore, Bright = .62f, BrightBefore = .62f; internal readonly List<Shoot> Shoots = []; internal bool[] Cut = new bool[Threads]; internal float[] Fell = new float[Threads]; internal long Stood; internal Vector3 Stands; internal int Own, Flinch, Gift = -1; internal long Looks;
     }
     internal const int Threads = 34;
@@ -37,12 +38,19 @@ internal static partial class Roots
 
     /// <summary>The middle of the floor of the hall, the foot of the hollow in the north where she grows out of the wood, and the grave: its middle at the height of the floor.</summary>
     public static Vector3 Middle => In(0, 0, 0); public static Vector3 Hollow => In(0, .4f, -10.4f); public static Vector3 Grave => In(0, 0, 0);
+    /// <summary>A point of the floor, from its middle. And where a root of the hunt comes out of the ground behind a gap, t from one pillar to the other.</summary>
+    public static Vector3 Bed(float x, float z) => Low(x, z);
+    public static Vector3 Foot(int gap, float t) { Vector3 a = Pillars[Gaps[gap].A], b = Pillars[Gaps[gap].B]; float x = float.Lerp(a.X, b.X, t) * 1.22f, z = float.Lerp(a.Z, b.Z, t) * 1.22f; return Low(x, z, -.10f); }
     /// <summary>The six gaps that can grow shut, as numbers of the pillars at their sides. The one before the hollow and the one before the way in stay open.</summary>
     public static readonly (int A, int B)[] Gaps = [(0, 1), (2, 3), (3, 4), (4, 5), (6, 7), (7, 0)];
     public static Now Of(ProjectGame w) => Games.GetValue(w, _ => New());
     /// <summary>Whether she has been buried. Then nobody falls into the grave, and nothing grows.</summary>
     private static bool Buried(ProjectGame w) => w.Fact("roots.grave") == "closed";
-    private static bool Over(ProjectGame w) => w.Fact("hunt.roots") is not ("" or null) || Buried(w);
+    private static bool Over(ProjectGame w) => w.Fact("hunt.roots") is "killed" or "bound" or "settled" || Buried(w);
+    /// <summary>The hunt runs. Then nobody asks her for anything, and the spade belongs to the hunt.</summary>
+    private static bool Hunted(ProjectGame w) => w.Running is Great.Promise;
+    /// <summary>Where the spade stands, and where one kneels before her.</summary>
+    public static Vector3 Spade_ => In(Spade) + new Vector3(-.1f, .75f, .05f); public static Vector3 Kneels => Low(.35f, -5.1f);
     /// <summary>What closes the gaps: number of the gap, number in it, foot, way and length, from the middle of the floor.</summary>
     private static readonly Lazy<(int Gap, int K, Vector3 At, Vector3 Way, float Long)[]> Bars = new(() =>
     {
@@ -70,7 +78,7 @@ internal static partial class Roots
 
     public static void Tick(ProjectGame w)
     {
-        var h = w.Hunter; var p = h.Feet - Middle; var n = Of(w); n.PhaseBefore = n.Phase; n.BrightBefore = n.Bright; bool over = Over(w); float want = over ? .10f : n.Flinch > 0 ? .16f : n.Light; if (n.Flinch > 0) n.Flinch--; n.Bright += (want - n.Bright) * (n.Flinch > 0 ? .06f : .012f); n.Phase += n.Rate / 60; if (n.Phase > 1000) { n.Phase -= 1000; n.PhaseBefore -= 1000; }
+        var h = w.Hunter; var p = h.Feet - Middle; var n = Of(w); n.PhaseBefore = n.Phase; n.BrightBefore = n.Bright; bool over = Over(w); float want = over ? .10f : n.Flinch > 0 ? .16f : n.Light; if (n.Flinch > 0) n.Flinch--; n.Bright += (want - n.Bright) * (n.Snap ? .16f : n.Flinch > 0 ? .06f : .012f); n.Phase += n.Rate / 60; if (n.Phase > 1000) { n.Phase -= 1000; n.PhaseBefore -= 1000; }
         for (int i = 0; i < Threads; i++) if (n.Fell[i] is > 0 and < 1) n.Fell[i] = Min(1, n.Fell[i] + 1 / 34f); if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land + .5f) { n.Stood = 0; return; }
         // Nobody walks over a closed grave, and nobody goes through a gap that has grown shut.
         if (Buried(w)) { float x = p.X / 1.35f, z = p.Z / 2.15f, d = Sqrt(x * x + z * z); if (d is < 1 and > .001f) h.Feet = Ground.Walk(h.Feet, new Vector3(p.X / d - p.X, 0, p.Z / d - p.Z), .34f); }
@@ -98,11 +106,12 @@ internal static partial class Roots
     {
         var p = w.Hunter.Feet - Middle; if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land - 2) yield break; bool over = Over(w);
         yield return new("roots.names", In(Head) + new Vector3(0, 1.1f, .05f), Is(w, "read") ? "Read the names again" : "Read the board", g => { bool again = Is(g, "read"); g.Facts["roots.read"] = "1"; g.Tell(again ? "Sen. Kume. Denzo. Kyubei. Umeno. Fourteen more. All nineteen are alive." : "“We will bury you when you have died.” Under it stand nineteen names, and no year.", 420); }) { Reach = 2.4f };
-        yield return new("roots.spade", In(Spade) + new Vector3(-.1f, .75f, .05f), "Take the spade", g => g.Tell(Buried(g) ? "Somebody has cleaned it." : "It does not come out. A root holds the handle, as one holds the hand of a child.", 300)) { Reach = 2.2f };
+        if (Hunted(w)) yield break; yield return new("roots.spade", In(Spade) + new Vector3(-.1f, .75f, .05f), "Take the spade", g => g.Tell(Buried(g) ? "Somebody has cleaned it." : "It does not come out. A root holds the handle, as one holds the hand of a child.", 300)) { Reach = 2.2f };
         yield return new("roots.bowls", Low(Bowls.X, Bowls.Z, .15f), "Look at the bowls", g => g.Tell("Nineteen bowls. They are forty years old, and somebody has washed them this week.", 320)) { Reach = 2.3f };
         yield return new("roots.marks", In(Marks(false)), "Look at the marks", g => g.Tell("Teeth. The wood has closed over them, and then somebody has bitten beside it.", 320)) { Reach = 1.9f };
         yield return new("roots.small", In(Marks(true)), "Look at the low marks", g => { g.Facts["roots.saw"] = "1"; g.Tell("These are smaller. The same mouth comes back a hand higher, and higher again.", 340); }) { Reach = 1.9f };
         if (over) yield break;
+        if (Is(w, "read") && !Is(w, "called") && w.Fact("hunt.roots") == "") yield return new("roots.call", In(Head) + new Vector3(.55f, .9f, .1f), "Read the nineteen names aloud", g => { g.Facts["roots.called"] = "1"; }) { Reach = 2.4f };
         if (!Is(w, "asked") && !Is(w, "took")) yield return new("roots.ask", Hands_, "Ask her for something to eat", g => { g.Facts["roots.asked"] = "1"; var n = Of(g); n.Gift = 0; n.Rate = .30f; g.Tell("You say it aloud. Nothing moves while you look.", 300); }) { Reach = 2.3f };
         if (!Is(w, "took") && !Is(w, "asked")) yield return new("roots.cut", Low(1.75f, -5.3f, .75f), "Cut a piece from the root", g => { g.Facts["roots.took"] = "1"; g.Hunter.Health = 100; var n = Of(g); n.Flinch = 420; n.Rate = .55f; n.Light = .5f; g.Cue("roots-cut", Low(1.75f, -5.3f, .75f), 1); g.Tell("It is warm and tastes of chestnuts. The light goes down, and comes back. The place where you cut has already closed.", 460); }) { Reach = 2.0f };
         if (Is(w, "gave") && w.Fact("roots.had") == "") yield return new("roots.take", Hands_, "Take what lies in the root", g => { g.Facts["roots.had"] = "1"; g.Hunter.Health = 100; Of(g).Rate = .16f; g.Cue("chew", g.Hunter.Eyes, .8f); g.Tell("A piece as large as a palm, still warm. Somebody has broken it off for you.", 360); }) { Reach = 2.3f };

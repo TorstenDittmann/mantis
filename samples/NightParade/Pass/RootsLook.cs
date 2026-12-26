@@ -145,7 +145,7 @@ internal static partial class Roots
     }, 1.2f) { Throws = false };
     private static readonly House[] Shoots = [Young(0), Young(1)];
     /// <summary>One of the roots that can close a gap: a metre long, a hand thick at its foot.</summary>
-    private static House Rail(int k) => new("pass-roots-bar" + k, (m, _, _) => m.Tube(Wood, [.. Enumerable.Range(0, 21).Select(i => { float t = i / 20f; return new Vector3((.17f * Sin(t * 5 + k * 1.7f) + .06f * Sin(t * 11 + k * 2.9f)) * Sin(PI * Min(1, t * 1.15f)), t, .15f * Sin(t * 6 + k * 2.1f) * Sin(PI * Min(1, t * 1.15f))); })], t => .115f * (1.12f - .72f * t) * (1 + .7f * Exp(-t * 14)), new(.9f, .15f, 0), 11, (t, a) => 1 + .12f * Sin(a * 3 + t * 9), k), 1.2f);
+    private static House Rail(int k) => new("pass-roots-bar" + k, (m, _, _) => m.Tube(Wood, [.. Enumerable.Range(0, 21).Select(i => { float t = i / 20f; return new Vector3((.17f * Sin(t * 5 + k * 1.7f) + .06f * Sin(t * 11 + k * 2.9f)) * Sin(PI * Min(1, t * 1.15f)), t, .15f * Sin(t * 6 + k * 2.1f) * Sin(PI * Min(1, t * 1.15f))); })], t => .115f * (1.12f - .72f * t) * (1 + .7f * Exp(-t * 14)) * (.05f + .95f * S(1.0f, .80f, t)), new(.9f, .15f, 0), 11, (t, a) => 1 + .12f * Sin(a * 3 + t * 9), k), 1.2f);
     private static readonly House[] Rails = [Rail(0), Rail(1), Rail(2)];
     /// <summary>A thin root that hangs down, one metre long. It can be cut.</summary>
     private static readonly House Thread = new("pass-roots-thread", (m, _, _) => { m.Tube(Wood, [.. Enumerable.Range(0, 17).Select(i => { float t = i / 16f; return new Vector3(.030f * Sin(t * 7) * t, -t, .026f * Cos(t * 6) * t); })], t => .016f * (1.15f - .75f * t), new(.85f, .3f, 0), 7); for (int i = 0; i < 12; i++) { float t = .15f + .07f * i, a = i * 2.4f, l = .10f; var p = new Vector3(.030f * Sin(t * 7) * t, -t, .026f * Cos(t * 6) * t); m.Tube(Wood, [p, p + new Vector3(Cos(a) * l * .6f, -l * .35f, Sin(a) * l * .6f), p + new Vector3(Cos(a) * l * .8f, -l, Sin(a) * l * .8f)], q => .0045f * (1.1f - q), new(.85f, .1f, 0), 4); } }, 1.2f);
@@ -199,7 +199,9 @@ internal static partial class Roots
     /// <summary>Rain does not know the hill, because its shadow has a hole where the way goes down.</summary>
     public static WeatherShelter? Roof(Canvas canvas) => !Deep_(canvas.Eye) ? null : new(new(X0 - 17, Level + 5.6f, Z0 - 13), new(X0 + 17, Level + 6.4f, Z0 + 16));
 
-    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; if (!RootsAhead.Ready) { yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; } foreach (var one in (House[])[Hill, Blossom, Heaped, Room.House, Veins, .. Shoots, .. Rails, Thread]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
+    /// <summary>The earth that lies in the grave while somebody fills it.</summary>
+    internal static readonly House Fills = new("pass-roots-fills", (m, _, _) => { int c = m.Coarse ? 1 : 3; m.Sheet(Dug, (u, v) => { float a = u * Tau, k = Cos(a), l = Sin(a), box = 1 / Pow(Pow(Abs(k), 6) + Pow(Abs(l), 6), 1 / 6f), x = 1.02f * v * k * box, z = 1.78f * v * l * box; return new(x, .10f * Maker.Wave(x * 2.2f, z * 1.9f, 3351) + .025f * Maker.Wave(x * 10, z * 10, 3352), z); }, 40 * c, 14 * c, Vector3.UnitY, (u, v) => new(Cos(u * Tau) * v * 1.1f, Sin(u * Tau) * v * 1.9f), (_, _) => new(new Vector3(1.05f), 1)); }, 3);
+    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; if (!RootsAhead.Ready) { yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; } foreach (var one in (House[])[Hill, Blossom, Heaped, Room.House, Veins, .. Shoots, .. Rails, Thread, Fills]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {

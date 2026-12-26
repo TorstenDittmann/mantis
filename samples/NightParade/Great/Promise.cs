@@ -1,0 +1,91 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Core;
+using Mantis.Game;
+using MantisProject.Hounds;
+using MantisProject.Island;
+using MantisProject.Pass;
+using static MantisProject.Exact;
+
+namespace MantisProject.Great;
+
+/// <summary>
+/// The hunt in the hall of roots: the only one that is won by looking away. Nineteen people did not starve, because she gave of her own flesh. They promised to bury her, dug the grave, and were hungry again.
+/// One reads their names aloud, and she opens her eyes. The fight is in <see cref="Nurse"/>.
+/// Facts: roots.called when the names have been read aloud, roots.paid when one has given back what one took, roots.begun counts the beginnings.
+/// </summary>
+internal sealed class Promise : Hunt
+{
+    public override string Id => "roots";
+    public override string Title => "What they promised";
+    public override Place Where => Isle.Of("roots");
+    public override Step[] Steps { get; } = [new("wakes", Wakes), new("fight", Fight)];
+    public override bool Ready(ProjectGame w) => w.Fact("roots.called") != "" && w.Fact("roots.grave") == "" && Far(w.Hunter.Feet, Roots.Middle) < (w.Fact("rest.roots") == "fight" ? 9 : 12) && w.Hunter.Feet.Y < Roots.Middle.Y + 3;
+
+    internal sealed class Now { public Nurse? It; public int Age, Wait, Strokes, Laid = -1, Pit; public Care Last; public int Cuts, Plan, Dodge; public Verdict Wish, Close; public float Earth, EarthBefore; }
+    private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    public override void Clear(ProjectGame w) { base.Clear(w); w.Bound = 0; Games.Remove(w); var n = Roots.Of(w); n.Snap = false; n.Light = .62f; n.Rate = .16f; Array.Clear(n.Shut); }
+
+    private static Nurse Comes(ProjectGame w) { var n = new Now(); Games.AddOrUpdate(w, n); int begun = (int.TryParse(w.Fact("roots.begun"), out int k) ? k : 0) + 1; w.Facts["roots.begun"] = begun.ToString(); w.Dog.Go(Dogs.Away); var it = n.It = new Nurse(w, 83 + 7 * w.Falls) { Patient = begun > 3 }; w.Foes.Add(it); return it; }
+    private static readonly Vector3 South = new(0, 0, 1);
+    private static Vector3 InWall => Roots.Bed(0, -10.35f);
+
+    private static IEnumerable<Func<bool>> Wakes(ProjectGame w)
+    {
+        var it = Comes(w); it.Place(InWall, South, Care.Sleeps); var h = w.Hunter; if (Far(h.Feet, Roots.Middle) > 12 || h.Feet.Y > Roots.Middle.Y + 3) { h.Place(Roots.Bed(1.5f, 3.2f), new(-.12f, 0, -1)); h.Feet = h.FeetBefore = Roots.Bed(1.5f, 3.2f); } w.Speak("“Sen,” you read. “Kume. Denzo. Kyubei. Umeno.” At the ninth name the light in the roots stops for one beat.", 330);
+        yield return () => it.Age > 300; w.Speak("“Have you eaten?” somebody asks.", 260); yield return () => it.Age > 470;
+    }
+    private static IEnumerable<Func<bool>> Fight(ProjectGame w)
+    {
+        var n = Of(w); if (n.It is not { Mood: Care.Sleeps }) { bool falls = w.Falls > 0 && Far(w.Hunter.Feet, Roots.Middle) > 9; var it = Comes(w); it.Place(InWall, South, Care.Wall); if (falls || w.Hunter.Feet.Y > Roots.Middle.Y + 3) { var h = w.Hunter; h.Place(Roots.Bed(1.5f, 3.2f), new(-.12f, 0, -1)); h.Feet = h.FeetBefore = Roots.Bed(1.5f, 3.2f); } n = Of(w); } else n.It.Go(Care.Wall);
+        w.Once("What you look at stands still.", 260); yield return () => false;
+    }
+
+    private static readonly string[] Names = ["“Sen.”", "“Kume. Denzo.”", "“Kyubei. Umeno.”", "“Otsugi, Rihei, Tora.”", "“Matsu. Yahachi.”", "“Kiku, Gohei, Ofuji.”", "“Tome. Shozo. Little Bun.”", "“Hatsu, Jubei, Ito.” Nineteen."];
+    private static void End(ProjectGame w, Verdict verdict)
+    {
+        var n = Of(w); var it = n.It!; n.Close = verdict; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("roots-cut", it.Heart, 1.4f); w.Cue("roots-tear", it.Heart, 1.2f); w.Quake(it.Feet, .7f); it.Go(Care.Falls); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); it.Go(Care.Gone); w.Finish(verdict); } else { w.Friends++; w.Facts["roots.grave"] = "closed"; it.Go(Care.Gone); w.Finish(verdict); }
+        w.Speak(verdict switch { Verdict.Killed => "She does not hold up her hands. All through the hill something cracks, further and further away.", Verdict.Bound => "On the page an old woman looks down into something. The hollow is empty, and the grave is open.", _ => "You pat the earth with the back of the spade. For the first time in forty years nobody in this hall is hungry." }, 460);
+    }
+    public override bool Asks(ProjectGame w) => Of(w) is { It: { Mood: Care.Stops, Ticks: > 60 } };
+    public override (string Do, string Then)[]? Choices(ProjectGame w) => null;
+    public override bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at) { if (foe is not Nurse { Mood: Care.Stops } s) return false; if (s.Ticks > 60) End(w, Verdict.Killed); return true; }
+    public override IEnumerable<Handle> Handles(ProjectGame w)
+    {
+        if (Of(w) is not { It: { } it } n) yield break;
+        if (it.Mood == Care.Stops && it.Ticks > 60)
+        {
+            bool owes = w.Fact("roots.took") != "" && w.Fact("roots.paid") == ""; yield return new("promise.spade", Roots.Spade_, "Take the spade", g => { if (owes) { g.Cue("twig", Roots.Spade_, 1); g.Tell("The root does not let go of the handle. You have eaten here, and not asked.", 380); } else Lay(g); }) { Reach = 2.4f };
+            if (owes) yield return new("promise.pay", Roots.Spade_ + new Vector3(0, -.45f, 0), "Give back what you took", g => { g.Facts["roots.paid"] = "1"; g.Hunter.Bitten(MathF.Min(33, g.Hunter.Health - 1), Roots.Spade_, "gift"); g.Cue("cut", g.Hunter.Eyes, .8f); g.Tell("You hold your arm over the root. It drinks for a moment, and then it lets go of the spade.", 420); }) { Reach = 2.4f };
+        }
+        if (it.Mood == Care.Lies && n.Strokes < 8 && it.Ticks > 100) yield return new("promise.earth", Roots.Grave + new Vector3(-1.05f, .3f, 0), n.Strokes == 0 ? "Fill the grave" : "Go on", g => { if (n.Wait > 0) return; n.Wait = 44; g.Cue("dig", Roots.Grave, 1.1f); g.Speak(Names[n.Strokes++], 150); }) { Reach = 3.4f };
+    }
+    /// <summary>The light goes out once more, and when it comes back she has lain down.</summary>
+    private static void Lay(ProjectGame w) { var n = Of(w); n.Laid = 0; w.Cue("wood", Roots.Spade_, 1); w.Cue("sap-stops", Roots.Middle, 1); n.It!.Go(Care.Lies); w.Facts["promise.spade"] = "1"; }
+
+    public override bool Hands(ProjectGame w, PlayerCommand input)
+    {
+        if (Of(w).It is not { Mood: Care.Stops } s) return false; if (s.Ticks < 60) return true; if ((input.Pressed & PlayerButtons.Interact) != 0 && w.Offer != null) return false; if ((input.Held & (PlayerButtons.Reload | PlayerButtons.Inventory)) != 0) { if ((w.Bound += 1 / 75f) >= 1) { w.Bound = 0; End(w, Verdict.Bound); } } else w.Bound = 0;
+        if ((input.Pressed & PlayerButtons.Interact) != 0) w.Tell("She looks down, and waits. A spade stands in the heap of earth behind you.", 320); return true;
+    }
+
+    public override void Tick(ProjectGame w)
+    {
+        var n = Of(w); n.Age++; n.EarthBefore = n.Earth; if (n.Wait > 0 && n.It?.Mood == Care.Lies) n.Wait--; if (n.It is not { } it) return; w.Dog.Go(Dogs.Away); var h = w.Hunter; var o = h.Feet - Roots.Middle; var r = Roots.Of(w);
+        if (it.Mood is not (Care.Falls or Care.Lies or Care.Gone) && n.Age > 60 && (Length(Flat(o)) > 16 || o.Y > 4)) { w.Rest(it.Mood == Care.Sleeps ? "wakes" : "fight"); return; }
+        // It is not dug for you.
+        if (it.Hostile && o.Y < -.55f && MathF.Abs(o.X) < 1 && MathF.Abs(o.Z) < 1.8f) { if (++n.Pit % 70 == 60) { h.Bitten(5, h.Feet - h.Ahead, "root"); w.Cue("roots-grow", h.Feet, 1.2f); w.Once("“That is not your bed.”", 220); } } else n.Pit = 0;
+        if (it.Mood == Care.Lies)
+        {
+            n.Laid++; r.Snap = true; r.Light = n.Laid < 90 ? 0 : .42f; r.Rate = .10f; if (n.Laid == 50) { it.Down = true; it.Place(Roots.Grave + new Vector3(0, -1.16f, 1.12f), new(0, 0, -1), Care.Lies); w.Cue("cloth", Roots.Grave, 1); } n.Earth += (n.Strokes / 8f - n.Earth) * .06f; if (n.Strokes == 3 && n.Wait == 20) w.Tell("Her hand has come out once more, and has pulled the earth a little closer.", 300);
+            if (n.Strokes >= 8 && n.Wait <= 0) End(w, Verdict.Settled);
+        }
+        if (it.Mood == Care.Falls) { r.Snap = true; r.Light = it.Ticks < 260 ? 0 : .10f; if (it.Ticks is 40 or 90 or 150 or 210) w.Cue("roots-tear", h.Feet + new Vector3(SinCos(it.Ticks).Sin * 9, 2, SinCos(it.Ticks).Cos * 9), 1.1f - it.Ticks / 300f); if (it.Ticks > 520) { it.Go(Care.Gone); w.Finish(n.Close); } }
+    }
+    public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.Earth > 0) RootsPicture.Fill(canvas, float.Lerp(n.EarthBefore, n.Earth, canvas.Blend)); }
+    /// <summary>Where her voice comes from.</summary>
+    public static Vector3? Voice(ProjectGame w, string text) => w.Running is Promise && text is ['“', 'H' or 'I' or 'T', ..] && Of(w).It is { Here: true } it ? it.Head : null;
+
+    public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill) => PromisePilot.Guide(w, Of(w), random, skill);
+}

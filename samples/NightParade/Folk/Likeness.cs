@@ -116,6 +116,8 @@ internal sealed partial class Likeness
         ["frozen"] = (new(.020f, .017f, .015f, .50f), new(.60f, .64f, .68f, .35f), new(.36f, .33f, .34f)),
         ["yuki"] = (new(.0075f, .0085f, .0125f, .28f), new(.10f, .09f, .08f, -.60f), new(.66f, .61f, .62f)),
         // She who washes her hair in the rain. Only her head is made here, and nobody sees much of it.
+        // She who lies in the hall of roots. Only her head is made here, see Great/NurseLook.cs.
+        ["nurse"] = (new(.120f, .108f, .092f, .50f), new(.66f, .60f, .50f, 1.20f), new(.440f, .310f, .218f)),
         ["nure"] = (new(.0070f, .0085f, .0085f, .26f), new(.10f, .09f, .08f, -.60f), new(.56f, .485f, .415f)),
         ["koyuki"] = (new(.013f, .010f, .009f, .42f), new(.10f, .09f, .08f, -.60f), new(.56f, .362f, .255f)),
         ["kuzuha"] = (new(.012f, .010f, .010f, .32f), new(.40f, .39f, .38f, -.20f), new(.640f, .470f, .370f))
@@ -222,6 +224,7 @@ internal sealed partial class Likeness
         ["kurobei"] = new(true, 1.06f, new(.060f, .034f, .030f, .88f), new(.13f, .10f, .08f, 0), new(1, .026f, 1, 0), new(.05f, .045f, .04f, .86f), 1.04f, .97f, .94f, 1.07f, "hat"),
         // The guest who asks for cold water. Her robe has no pattern, and its hem lies on the snow.
         ["yuki"] = new(false, 1.10f, new(.60f, .63f, .68f, .55f), new(.62f, .65f, .70f, 0), new(3, .040f, .10f, .2f), new(.55f, .58f, .64f, .60f), .94f, .95f, .96f, 1.03f),
+        ["nurse"] = new(false, 1.0f, new(.55f, .52f, .45f, .86f), new(.55f, .52f, .45f, 0), new(0, .02f, .6f, 0), new(.45f, .45f, .42f, .60f), Broad: .98f, Long: 1.03f),
         ["nure"] = new(false, 1.0f, new(.60f, .60f, .56f, .55f), new(.62f, .62f, .58f, 0), new(3, .040f, .10f, .2f), new(.45f, .45f, .42f, .60f)),
         ["koyuki"] = new(false, .73f, new(.200f, .042f, .034f, .86f), new(.44f, .30f, .25f, 0), new(4, .026f, .6f, 0), new(.07f, .10f, .15f, .80f), 1.0f, 1.26f, 1.03f, .97f, "hood"),
         // Everything on her is right, and nothing is worn.
@@ -242,6 +245,7 @@ internal sealed partial class Likeness
         "wayfarer" => "oyuki",
         "wheel" => "dokai",
         "nure" => "yuki",
+        "nurse" => "ine",
         _ => name
     };
     // The faces of the winter country come later than those of the village.
