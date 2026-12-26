@@ -1,39 +1,33 @@
-// One window of old paper between the bars of a door, and what looks out of it. UV is metres from the middle of the window, x to the right and y up.
+// One window of old paper between the bars of a door, and what looks out of it, painted with a broad brush: ink for the lids, old gold for the iris. UV is metres from the middle of the window, x to the right and y up.
 //   instance: x how far the eyes are open, y and z where they look from -1 to 1, w its number, plus 1000 torn, 2000 cut, 3000 pasted over
 const vec2 HALF = vec2(.106, .117);
 float number(float a, float b) { return fract(sin(a * 12.9898 + b * 78.233) * 43758.5453); }
 void surface(inout Surface s, SurfaceInput i) {
-    float state = floor(i.instance.w / 1000. + .001), own = mod(i.instance.w, 1000.), open = clamp(i.instance.x, 0., 1.); vec2 p = i.uv, q = p + own * vec2(.217, .131); vec3 n = normalize(i.normal); s.alpha = 1.; s.metallic = 0.; s.occlusion = 1.;
-    float fibre = .5 * noise2(q * vec2(38., 90.)) + .3 * noise2(q * vec2(170., 60.) + 4.) + .2 * noise2(q * 420.), cloud = .6 * noise2(q * 9.) + .4 * noise2(q * 27. + 3.);
-    vec2 edge = HALF - abs(p); float rim = min(edge.x, edge.y), dirt = smoothstep(.030, .0, rim + .012 * (cloud - .5)), tide = smoothstep(.035, .0, abs(noise2(q * 6. + 9.) - .5)) * .5;
-    float high = .35 * fibre + .55 * noise2(q * 46.) + .7 * noise2(q * vec2(14., 11.)), step_ = .0011; vec3 paper = mix(vec3(.36, .275, .165), vec3(.52, .435, .305), cloud * .65 + fibre * .35); paper = mix(paper, vec3(.17, .105, .050), dirt * .60 + tide * .45); float rough = .88;
+    float state = floor(i.instance.w / 1000. + .001), own = mod(i.instance.w, 1000.), open = clamp(i.instance.x, 0., 1.); vec2 p = i.uv, q = p + own * vec2(.217, .131); vec3 n = normalize(i.normal); s.alpha = 1.; s.metallic = 0.; s.occlusion = 1.; s.translucency = vec3(0.);
+    // Every window has its own tone, and the corners are brown with age.
+    float cloud = .65 * noise2(q * 14.) + .35 * noise2(q * 37. + 3.); vec2 edge = HALF - abs(p); float rim = min(edge.x, edge.y); vec3 paper = mix(vec3(.40, .29, .155), vec3(.55, .44, .27), .5 * cloud + .5 * number(own, 9.)); paper = mix(paper, vec3(.22, .125, .055), smoothstep(.034, .006, rim + .030 * (cloud - .5)) * .7);
     // Where it is torn a flap hangs down from the lower edge, and behind it is nothing.
     if (state > .5 && state < 2.5) {
-        vec2 o = p - vec2((number(own, 3.) - .5) * .07, .02 + (number(own, 4.) - .5) * .05); float a = atan(o.y, o.x), rag = .022 * (noise2(vec2(cos(a), sin(a)) * 2.6 + own) - .5) * 2. + .012 * (noise2(q * vec2(60., 90.)) - .5) + .006 * (noise2(q * 260.) - .5);
-        float hole = state < 1.5 ? length(o * vec2(1., .85)) - .062 - rag : abs(p.x + p.y * .42 - .012 * sin(p.y * 40. + own)) - .021 - .5 * rag - .025 * noise2(vec2(p.y * 24. + own, 1.)); if (hole < 0.) discard;
-        float curl = smoothstep(.016, .0, hole); paper = mix(paper, vec3(.60, .52, .39), curl * .55); high += curl * 3.; open = 0.;
+        vec2 o = p - vec2((number(own, 3.) - .5) * .07, .02 + (number(own, 4.) - .5) * .05); float a = atan(o.y, o.x), rag = .030 * (noise2(vec2(cos(a), sin(a)) * 2.6 + own) - .5) * 2.;
+        float hole = state < 1.5 ? length(o * vec2(1., .85)) - .062 - rag : abs(p.x + p.y * .42 - .012 * sin(p.y * 40. + own)) - .021 - .5 * rag; if (hole < 0.) discard;
+        paper = mix(paper, vec3(.66, .56, .40), smoothstep(.016, .006, hole)); open = 0.;
     }
-    if (state > 2.5) {
-        // New paper, still a little loose where the glue has dried, and under it something that does not lie flat.
-        paper = mix(vec3(.66, .62, .53), vec3(.74, .70, .61), fibre); high = .25 * fibre + .5 * noise2(q * vec2(9., 7.)) + .5 * smoothstep(.02, .0, rim); dirt = 0.;
-    }
-    vec3 c = paper; float pair = step(.42, number(own, 1.)), tilt = (number(own, 2.) - .5) * .30, size = mix(.92, 1.08, number(own, 5.)); vec3 wet = vec3(0.);
+    if (state > 2.5) paper = mix(vec3(.60, .56, .46), vec3(.70, .66, .56), cloud); // New paper.
+    vec3 c = paper; float pair = step(.72, number(own, 1.)), tilt = (number(own, 2.) - .5) * .34, size = mix(.88, 1.06, number(own, 5.));
     for (int k = 0; k < 2; k++) {
-        if (k == 1 && pair < .5) break; float side = pair < .5 ? 0. : k == 0 ? -1. : 1.; float wide = (pair < .5 ? .066 : .0385) * size; vec2 o = p - vec2(side * .049, (number(own, 6.) - .5) * .03); float t = tilt + side * -.10; o = mat2(cos(t), -sin(t), sin(t), cos(t)) * o;
-        float x = o.x / wide, arch = max(0., 1. - x * x), up = wide * (.02 + .60 * open) * pow(arch, .75) - wide * .16 * (1. - open) * arch, low = -wide * (.36 * open) * pow(arch, .85) - wide * .16 * (1. - open) * arch; float above = o.y - up, below = low - o.y, out_ = max(above, below); float near = smoothstep(1.55, .9, abs(x));
-        // The lids are paper as well: folds run round them, and the closest one lies in its own shadow.
-        float d = max(out_, (abs(x) - 1.) * wide), fold = exp(-pow((above - wide * (.20 + .10 * open)) / (wide * .055), 2.)) * near * step(-.5 * wide, o.y) * smoothstep(1.3, .5, abs(x)), pouch = exp(-pow((below - wide * .24) / (wide * .06), 2.)) * smoothstep(1.1, .4, abs(x)), lash = exp(-max(0., d) / (wide * .055)) * near; float awake = mix(state > 2.5 ? .10 : .42, 1., smoothstep(0., .25, open));
-        float swell = exp(-dot(o, o) / (wide * wide * 1.1)); high += swell * 9. * awake - (fold * 3.2 + pouch * 1.7) * awake; if (state < .5) { c = mix(c, c * vec3(.40, .30, .24), clamp(fold * .8 + pouch * .45, 0., 1.) * awake); c = mix(c, vec3(.045, .022, .012), lash * .85 * awake); float crow = smoothstep(.055, .0, abs(fract((o.y / wide + .6 * abs(x) * sign(o.y)) * 3.2) - .5) * .5) * smoothstep(1.0, 1.25, abs(x)) * smoothstep(1.75, 1.3, abs(x)); c *= 1. - .45 * crow * awake; high -= crow * 1.5 * awake; }
-        if (out_ < 0. && abs(x) < 1. && open > .03 && state < .5) {
-            // A ball that is wet and does not belong to anybody.
-            vec2 look = clamp(i.instance.yz, -1., 1.) * vec2(.50, .30) * wide, e = o - look - vec2(0., wide * .05); float r = length(e) / (wide * .50), pupil = .40 - .10 * open + .02 * sin(i.time * 1.7 + own), a = atan(e.y, e.x); vec2 b = o / (wide * 1.12);
-            float vein = smoothstep(.05, .0, abs(noise2(vec2(a * 3. + own, length(o) / wide * 3.)) - .5)) * smoothstep(.45, 1.1, length(o * vec2(1., 1.5)) / wide); vec3 white = mix(vec3(.60, .545, .43), vec3(.50, .20, .12), vein * .55 + .30 * smoothstep(.6, 1., abs(x))); white *= .82 + .18 * fibre;
-            float ray = .5 * noise2(vec2(a * 9., r * 2.5 + own)) + .5 * noise2(vec2(a * 26., r * 1.2)); vec3 iris = mix(vec3(.085, .036, .010), vec3(.42, .215, .055), ray * smoothstep(pupil, .85, r)); iris = mix(iris, vec3(.016, .008, .004), smoothstep(.80, 1., r)); iris = mix(iris, vec3(.0015), smoothstep(pupil + .05, pupil - .03, r));
-            vec3 ball = mix(iris, white, smoothstep(.97, 1.06, r)); float inside = -out_, shade = smoothstep(0., wide * .30, up - o.y) * .75 + .25; shade *= smoothstep(-.02 * wide, wide * .10, inside) * .5 + .5; c = ball * shade; rough = r < 1. ? .055 : .13; s.occlusion = shade;
-            vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv); float det = ux.x * uy.y - ux.y * uy.x; vec3 tx = normalize(px * uy.y - py * ux.y) * sign(det), ty = normalize(py * ux.x - px * uy.x) * sign(det); vec2 slope = b * .85 + (r < 1. ? e / (wide * .5) * .30 : vec2(0.));
-            s.baseColor = c; s.roughness = rough; s.normal = normalize(n + tx * slope.x + ty * slope.y); s.specular = 1.; s.scatter = vec3(.05, .02, .01); return;
+        if (k == 1 && pair < .5) break; float side = pair < .5 ? 0. : k == 0 ? -1. : 1., wide = (pair < .5 ? .088 : .046) * size; vec2 o = p - vec2(side * .051, (number(own, 6.) - .5) * .024); float t = tilt - side * .16; o = mat2(cos(t), -sin(t), sin(t), cos(t)) * o;
+        // The upper lid is a high arch, the lower one hangs. Shut, both lie on one line that sags.
+        float x = o.x / wide, arch = max(0., 1. - x * x), sag = wide * .20 * (1. - open) * arch, up = wide * (.03 + .72 * open) * pow(arch, .65) - sag, low = -wide * .50 * open * arch - sag, inside = min(up - o.y, o.y - low), awake = state > 2.5 ? .16 : mix(.55, 1., smoothstep(0., .25, open));
+        // One stroke of ink over the eye, thick in the middle, a thin one below, and a fold above it.
+        float thick = wide * (.050 + .110 * pow(arch, .8)), above = o.y - up, lid = smoothstep(thick, thick * .72, abs(above - thick * .5)) * step(abs(x), 1.10), under = smoothstep(wide * .050, wide * .030, abs(low - o.y)) * step(abs(x), .92), fold = smoothstep(wide * .055, wide * .030, abs(above - wide * (.30 + .10 * open) * (.4 + .6 * arch))) * step(abs(x), .86);
+        if (inside > 0. && abs(x) < 1. && open > .03 && state < .5) {
+            vec2 look = clamp(i.instance.yz, -1., 1.) * vec2(.44, .20) * wide, e = o - look - vec2(0., wide * .08); float r = length(e) / (wide * .47), pupil = .46 - .14 * open;
+            vec3 white = mix(vec3(.66, .58, .42), vec3(.50, .17, .085), smoothstep(.55, .95, abs(x))), gold = mix(vec3(.80, .42, .045), vec3(.34, .090, .012), smoothstep(.55, .92, r)); vec3 ball = mix(gold, white, smoothstep(.98, 1.04, r)); ball = mix(ball, vec3(.030, .010, .006), smoothstep(.10, .06, abs(r - .98))); float black = smoothstep(pupil + .03, pupil - .03, r); ball = mix(ball, vec3(.004, .002, .002), black);
+            // The lid throws its shadow on the ball, and one dab of light sits on it.
+            ball *= mix(.35, 1., smoothstep(wide * .04, wide * .16, up - o.y)); float dab = smoothstep(.17, .12, length(e / (wide * .47) - vec2(-.30, .36))); c = mix(ball, vec3(.90, .82, .62), dab); s.emissive = gold * (1. - smoothstep(.90, .98, r)) * (1. - black) * .060 * open; s.roughness = .35; 
+            c = mix(c, vec3(.040, .016, .010), max(lid, under) * awake); s.baseColor = c; s.normal = n; return;
         }
+        if (state < .5 || state > 2.5) { c = mix(c, c * vec3(.42, .28, .20), fold * awake * .85); c = mix(c, vec3(.040, .016, .010), max(lid, under * smoothstep(0., .2, open)) * awake); }
     }
-    // The paper lies in folds, and the height of them bends the light.
-    vec3 px = dFdx(i.position), py = dFdy(i.position); vec3 g = cross(py, n) * dFdx(high) + cross(n, px) * dFdy(high); float det = dot(px, cross(py, n)); s.normal = normalize(n * abs(det) - sign(det) * g * step_); s.baseColor = c; s.roughness = rough; s.translucency = vec3(0.);
+    s.normal = n; s.baseColor = c; s.roughness = .9;
 }

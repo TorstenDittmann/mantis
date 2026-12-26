@@ -52,6 +52,7 @@ static (string Source, string? Hand, string? Hold, string? More)[] Strokes() =>
     ("yokai/kappa.glsl", "vec4(1.3, 3.2, .6, .22)", ".22", "STROKE_REST"),
     ("yokai/wetwoman", "vec4(1.3, 3.2, .6, .22)", ".22", null),
     ("hounds/macaque", "vec4(.40, 3., .34, .08)", null, null),
+    ("yokai/papereye", "vec4(.55, 3., .4, .08)", ".10", null),
 ];
 static string Brush(string source)
 {
