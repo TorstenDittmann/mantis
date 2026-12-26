@@ -482,6 +482,18 @@
   "text": "“And the soup is good, and nobody asked what it cost.”"
  },
  {
+  "id": "0b26bfb7",
+  "who": "portrait",
+  "says": "I was at home. I heard nothing at all.",
+  "text": "“I was at home,” says somebody. “I heard nothing at all.”"
+ },
+ {
+  "id": "b7b048f3",
+  "who": "portrait",
+  "says": "We were four. If I had not let go, we would be four.",
+  "text": "“We were four,” says somebody. “If I had not let go, we would be four.”"
+ },
+ {
   "id": "eb050a7b",
   "who": "oyuki",
   "says": "She made it for me when we were seventeen. She says that I have ruined it.",
@@ -1364,15 +1376,16 @@
  },
  {
   "id": "bea2be70",
-  "who": "?",
+  "who": "lord",
   "says": "Enough.",
   "text": "“Enough,” you read to him. He says it after you, to the small door. Somebody goes out by it."
  },
  {
   "id": "871698db",
-  "who": "?",
+  "who": "lord",
   "says": "Who has opened my gate?",
-  "text": "“Who has opened my gate?”"
+  "text": "“Who has opened my gate?”",
+  "how": "loud, slow, waking up"
  },
  {
   "id": "670b2111",
@@ -1387,6 +1400,12 @@
   "says": "You thought of my bowl.",
   "text": "“You thought of my bowl,” it says. It was a kind thought. Then nobody says what you think.",
   "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "9a9243e0",
+  "who": "satori",
+  "says": "You will come back. You have just thought of it.",
+  "text": "“You will come back. You have just thought of it.”"
  },
  {
   "id": "beb83c6b",
@@ -1504,6 +1523,12 @@
   "says": "The village made the bargain. A girl for a harvest. It only kept its side.",
   "text": "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”",
   "how": "calm, without blame, dry"
+ },
+ {
+  "id": "aedb9282",
+  "who": "-",
+  "says": "One guard for the orchard, one night. Payment in fruit.",
+  "text": "“One guard for the orchard, one night. Payment in fruit.” Nine lids like this one lie behind the hall."
  },
  {
   "id": "386050aa",
@@ -1927,6 +1952,12 @@
   "who": "-",
   "says": "59 more",
   "text": "Three signs, cut very neatly where nobody looks: “59 more”. Below them the wood is smooth, as if a thumb had gone over it many times."
+ },
+ {
+  "id": "2cf3dfce",
+  "who": "-",
+  "says": "hunter",
+  "text": "A robe for the dead. The tag says “hunter”. Somebody is drawing the threads out of it again."
  },
  {
   "id": "9869536c",
@@ -4411,6 +4442,30 @@
   "how": "almost a whisper, saying the name of a man standing close"
  },
  {
+  "id": "10945c26",
+  "who": "kichi",
+  "says": "They stand still. All of them. They are looking down here.",
+  "text": "“They stand still,” says Kichi. “All of them. They are looking down here.”"
+ },
+ {
+  "id": "ab9b94b6",
+  "who": "oyuki",
+  "says": "Somebody stood before my door until it was light. I did not ask who.",
+  "text": "“Somebody stood before my door until it was light,” says Oyuki. “I did not ask who.”"
+ },
+ {
+  "id": "569263b7",
+  "who": "suma",
+  "says": "Eight bowls were not enough.",
+  "text": "“Eight bowls were not enough,” says Granny Suma."
+ },
+ {
+  "id": "2dab2832",
+  "who": "jinbei",
+  "says": "I have nailed it shut. From inside. Now I cannot get out either.",
+  "text": "“I have nailed it shut,” says Jinbei. “From inside. Now I cannot get out either.”"
+ },
+ {
   "id": "956381d9",
   "who": "oyuki",
   "says": "I forgot to shut the door. It was a quiet night.",
@@ -4529,6 +4584,114 @@
   "who": "sakubei",
   "says": "They are behind me now. It is easier on the neck.",
   "text": "“They are behind me now,” says Sakubei. “It is easier on the neck.”"
+ },
+ {
+  "id": "a273e283",
+  "who": "-",
+  "says": "For the litter: two strong backs, as every year. It has always helped.",
+  "text": "“For the litter: two strong backs, as every year. It has always helped.”"
+ },
+ {
+  "id": "eb4e7bd7",
+  "who": "headman",
+  "says": "It has helped every year. So we do it again.",
+  "text": "“It has helped every year,” says the headman. “So we do it again.”"
+ },
+ {
+  "id": "1e2e9dad",
+  "who": "chiyo",
+  "says": "I have told them that nobody is coming.",
+  "text": "“I have told them that nobody is coming,” says Chiyo in the litter."
+ },
+ {
+  "id": "57818e46",
+  "who": "jinbei",
+  "says": "Nobody wants to carry it up there any more. So it stands here. That has to do.",
+  "text": "“Nobody wants to carry it up there any more,” says Jinbei. “So it stands here. That has to do.”"
+ },
+ {
+  "id": "1f91b27b",
+  "who": "headman",
+  "says": "And who sits in there now? Somebody has to.",
+  "text": "“And who sits in there now?” asks the headman. “Somebody has to.”"
+ },
+ {
+  "id": "68763a01",
+  "who": "chiyo",
+  "says": "Then I am going home. It is cold.",
+  "text": "“Then I am going home,” says Chiyo. “It is cold.”"
+ },
+ {
+  "id": "913a00af",
+  "who": "chiyo",
+  "says": "I shall wait with you. It is a long night to sit still.",
+  "text": "“I shall wait with you,” says Chiyo. “It is a long night to sit still.”"
+ },
+ {
+  "id": "a1e1a901",
+  "who": "headman",
+  "says": "Nothing came. It has helped.",
+  "text": "“Nothing came,” says the headman, and counts forty mon into your hand. “It has helped.”"
+ },
+ {
+  "id": "caf04d32",
+  "who": "headman",
+  "says": "One hears every step in there.",
+  "text": "“One hears every step in there,” says the headman."
+ },
+ {
+  "id": "33ec071e",
+  "who": "headman",
+  "says": "They have all held on in the same place.",
+  "text": "He looks at the bars. “They have all held on in the same place,” he says."
+ },
+ {
+  "id": "810b53d1",
+  "who": "headman",
+  "says": "You see. It has helped.",
+  "text": "“You see,” says the headman. “It has helped.”"
+ },
+ {
+  "id": "2cbc98a8",
+  "who": "headman",
+  "says": "Nothing came. We were lucky.",
+  "text": "“Nothing came,” says the headman. “We were lucky.”"
+ },
+ {
+  "id": "662bdebb",
+  "who": "chiyo",
+  "says": "Nobody came. They want to do it every year.",
+  "text": "“Nobody came,” says Chiyo. “They want to do it every year.”"
+ },
+ {
+  "id": "b71889be",
+  "who": "chiyo",
+  "says": "They have paid you. Now they will pay somebody every year.",
+  "text": "“They have paid you,” says Chiyo. “Now they will pay somebody every year.”"
+ },
+ {
+  "id": "38262b43",
+  "who": "chiyo",
+  "says": "I slept in my own bed. Next year I shall say it myself.",
+  "text": "“I slept in my own bed,” says Chiyo. “Next year I shall say it myself.”"
+ },
+ {
+  "id": "738d4834",
+  "who": "chiyo",
+  "says": "He sat quite still. I had to tell him how one does it.",
+  "text": "“He sat quite still,” says Chiyo. “I had to tell him how one does it.”"
+ },
+ {
+  "id": "c504f4da",
+  "who": "jinbei",
+  "says": "He has asked me what the wood is worth. As firewood.",
+  "text": "“He has asked me what the wood is worth,” says Jinbei. “As firewood.”"
+ },
+ {
+  "id": "c427e479",
+  "who": "jinbei",
+  "says": "I have oiled the poles. One has to, if one does not use them.",
+  "text": "“I have oiled the poles,” says Jinbei. “One has to, if one does not use them.”"
  },
  {
   "id": "ab4446d0",
@@ -4677,6 +4840,24 @@
   "who": "kichi",
   "says": "Father stops before the end. I can count further.",
   "text": "“Father stops before the end,” says Kichi. “I can count further.”"
+ },
+ {
+  "id": "ec77738f",
+  "who": "jinbei",
+  "says": "There is light in the old hut every evening. Somebody should tell them what year it is.",
+  "text": "“There is light in the old hut every evening,” says Jinbei. “Somebody should tell them what year it is.”"
+ },
+ {
+  "id": "bac63cd8",
+  "who": "suma",
+  "says": "Sixty years. I was so small that I slept through it.",
+  "text": "“Sixty years,” says Granny Suma. “I was so small that I slept through it.”"
+ },
+ {
+  "id": "f1e8bb4b",
+  "who": "kichi",
+  "says": "The small lights are nearer. I have measured it with my thumb.",
+  "text": "“The small lights are nearer,” says Kichi. “I have measured it with my thumb.”"
  },
  {
   "id": "4b038879",
@@ -5070,6 +5251,90 @@
   "says": "What?",
   "text": "“What?” says the old man with the net.",
   "how": "loud, flat, annoyed"
+ },
+ {
+  "id": "30b82796",
+  "who": "kichi",
+  "says": "You are it.",
+  "text": "“You are it,” says Kichi."
+ },
+ {
+  "id": "a78fd30e",
+  "who": "chiyo",
+  "says": "We are finding out how late one can stay out. It does not stop.",
+  "text": "“We are finding out how late one can stay out,” says Chiyo. “It does not stop.”"
+ },
+ {
+  "id": "6e3731aa",
+  "who": "daughter",
+  "says": "It is dark, and nothing happens. I have tried it everywhere.",
+  "text": "“It is dark, and nothing happens,” says Suzu. “I have tried it everywhere.”"
+ },
+ {
+  "id": "cd203203",
+  "who": "suma",
+  "says": "Nobody has knocked. I cooked for eight, as always, and now I am eating it alone.",
+  "text": "“Nobody has knocked,” says Granny Suma. “I cooked for eight, as always, and now I am eating it alone.”"
+ },
+ {
+  "id": "c37e8728",
+  "who": "oyuki",
+  "says": "I lay awake and listened for it.",
+  "text": "“I lay awake and listened for it,” says Oyuki."
+ },
+ {
+  "id": "f445551f",
+  "who": "otama",
+  "says": "So quiet. I can hear myself swallow.",
+  "text": "“So quiet,” says Otama. “I can hear myself swallow.”"
+ },
+ {
+  "id": "9de671b2",
+  "who": "headman",
+  "says": "Nobody puts rice before the door any more. One can sell it.",
+  "text": "“Nobody puts rice before the door any more,” says the headman. “One can sell it.”"
+ },
+ {
+  "id": "91c3625a",
+  "who": "chiyo",
+  "says": "I went out last night. As far as the bridge. Then I went home again.",
+  "text": "“I went out last night,” says Chiyo. “As far as the bridge. Then I went home again.”"
+ },
+ {
+  "id": "07637ffa",
+  "who": "kichi",
+  "says": "I called them. I called them quite loudly.",
+  "text": "“I called them,” says Kichi. “I called them quite loudly.”"
+ },
+ {
+  "id": "95a1bd3d",
+  "who": "jinbei",
+  "says": "I shall carry by night now. It is cooler. It always was.",
+  "text": "“I shall carry by night now,” says Jinbei. “It is cooler. It always was.”"
+ },
+ {
+  "id": "31ad46c1",
+  "who": "smith",
+  "says": "Hang it on the wall. They look well there.",
+  "text": "“Hang it on the wall,” says the smith, and looks at your sword. “They look well there.”"
+ },
+ {
+  "id": "200fec61",
+  "who": "keeper",
+  "says": "My kettle is gone. And there is nobody left who could have taken it.",
+  "text": "“My kettle is gone,” says Shichi. “And there is nobody left who could have taken it.”"
+ },
+ {
+  "id": "8ef390ab",
+  "who": "miller",
+  "says": "The wheel turns. That is all it does.",
+  "text": "“The wheel turns,” says the miller. “That is all it does.”"
+ },
+ {
+  "id": "e8ea2648",
+  "who": "daughter",
+  "says": "I shouted into the pond. It is a pond.",
+  "text": "“I shouted into the pond,” says Suzu. “It is a pond.”"
  },
  {
   "id": "1a933bd0",
@@ -6099,43 +6364,43 @@
  },
  {
   "id": "3a24d0be",
-  "who": "?",
+  "who": "miller",
   "says": "Is it over?",
   "text": "“Is it over?”"
  },
  {
   "id": "e4cd2d40",
-  "who": "?",
+  "who": "miller",
   "says": "Is it quiet?",
   "text": "“Is it quiet?”"
  },
  {
   "id": "d5d085d4",
-  "who": "?",
+  "who": "kappa",
   "says": "Good evening. You stand at your door.",
   "text": "“Good evening. You stand at your door.”"
  },
  {
   "id": "cf480e56",
-  "who": "?",
+  "who": "miller",
   "says": "Thank you.",
   "text": "“Thank you,” says the miller, to the wheel."
  },
  {
   "id": "619a650d",
-  "who": "?",
+  "who": "kappa",
   "says": "Thirty-eight.",
   "text": "“Thirty-eight,” it says, and bites."
  },
  {
   "id": "93ad7017",
-  "who": "?",
+  "who": "miller",
   "says": "Quiet. That is what it said on the paper.",
   "text": "“Quiet,” he says. “That is what it said on the paper.”"
  },
  {
   "id": "79c1e166",
-  "who": "?",
+  "who": "miller",
   "says": "It is quiet.",
   "text": "“It is quiet,” he says, and counts out twenty."
  },
@@ -6162,13 +6427,13 @@
  },
  {
   "id": "b9a26b0e",
-  "who": "?",
+  "who": "miller",
   "says": "She is up early. She was always up early.",
   "text": "“She is up early,” he says. “She was always up early.”"
  },
  {
   "id": "2b35bd51",
-  "who": "?",
+  "who": "miller",
   "says": "It counts. It does not leave one out.",
   "text": "He shows you the soles of his feet. “It counts,” he says. “It does not leave one out.”"
  },
@@ -6209,13 +6474,13 @@
  },
  {
   "id": "84b5e9a9",
-  "who": "?",
+  "who": "daughter",
   "says": "It is only in the evenings. One gets used to the cold.",
   "text": "“It is only in the evenings,” she says. “One gets used to the cold.”"
  },
  {
   "id": "1d3b7ea8",
-  "who": "?",
+  "who": "daughter",
   "says": "He is not good at it yet. He forgets to bow.",
   "text": "“He is not good at it yet,” she says. “He forgets to bow.”"
  },
@@ -6249,7 +6514,7 @@
  },
  {
   "id": "97f65433",
-  "who": "?",
+  "who": "daughter",
   "says": "He said: you may have what stands at my door in the evening. I thought he meant the broom.",
   "text": "“He said: you may have what stands at my door in the evening.” She laughs. “I thought he meant the broom.”"
  },

@@ -231,16 +231,20 @@ internal static class Layers
         // The harp of ice on the pass: ten strings from E upwards, the one of hair, and the end of all of them. Then the sticks of the last watchman.
         for (int i = 0; i < 10; i++) On("harp-" + i, new Layer("harp_" + (char)('a' + i), 1, 7, 110) { Vary = 0, Hush = .4f, Clear = true, Priority = 3 }); On("harp-10", new Layer("harp_hair", 1, 7, 90) { Vary = 0, Hush = .5f, Clear = true, Priority = 3 });
         // The lord of the castle: a hundred small plates on silk, with ice between them. He is heavy, and the boards say so.
-        On("armour", new Layer("cloth", .9f, 2.4f, 26) { Pitch = .7f, Priority = 3 }, new Layer("steel_ready", .6f, 2.4f, 30) { Pitch = .55f, Vary = .12f, Priority = 3 }, new Layer("wood_tap", .20f, 2, 22) { Pitch = 1.9f, Vary = .2f, After = .07f }, new Layer("ice_chip", .22f, 2, 24) { Pitch = 1.3f, Vary = .2f, After = .12f });
-        On("armour-step", new Layer("foot_board", 1, 3.4f, 48) { Pitch = .66f, Vary = .06f, Priority = 4 }, new Layer("ape_step", .5f, 2.8f, 42) { Pitch = 1.1f }, new Layer("steel_ready", .26f, 2, 24) { Pitch = .6f, Vary = .14f, After = .05f }, new Layer("wood_tap", .14f, 2, 20) { Pitch = 2.1f, Vary = .2f, After = .10f });
+        On("armour", new Layer("plates_move", 1, 4.4f, 40) { Vary = .05f, Priority = 3 }, new Layer("cloth", .6f, 2.4f, 20) { Pitch = .65f });
+        On("armour-hit", new Layer("plates_hit", 1, 3, 50) { Vary = .04f, Priority = 5, Parts = .8f }, new Layer("cut_weight", .8f, 3, 40) { Dry = true, Close = true, Priority = 4, Hush = .5f }, new Layer("ice_chip", .5f, 2.4f, 26) { After = .14f, Vary = .1f });
+        On("armour-step", new Layer("plates_step", 1, 3.6f, 50) { Vary = .04f, Priority = 4 }, new Layer("ape_step", .45f, 2.8f, 40) { Pitch = .9f });
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
+        // The end of his winter: everything that has hung in the castle comes down at once.
+        On("icefall", new Layer("icefall", 1, 12, 160) { Priority = 5, Clear = true, Hush = .8f }, new Layer("sub", .7f, 8, 60) { After = .62f, Dry = true, Priority = 4 });
         // The court of the castle: one takes things out of a moment that has stood still.
         On("still-arrow", new Layer("still_lets_go", .8f, 1.5f, 24) { Vary = .06f, Priority = 4 }); On("still-fingers", new Layer("still_fingers", .8f, 1.5f, 24) { Priority = 4 }); On("still-stone", new Layer("still_stone", .95f, 2, 40) { Priority = 4 }); On("stone-lands", new Layer("stone_lands", 1, 3, 60) { Priority = 5 }, new Layer("sub", .45f, 3, 24) { Dry = true });
         // The temple that drowned: one voice after the other falls out of the choir, a wooden fish, and what breathes below the bell.
         On("temple-voice", new Layer("temple_voice", .8f, 6, 90) { Clear = true, Priority = 4, Vary = .02f }); On("temple-breath", new Layer("temple_breath", 1, 7, 110) { Priority = 5, Clear = true, Hush = .35f });
         On("temple-drum", new Layer("temple_drum", .85f, 3, 60) { Vary = .02f, Priority = 4 }); On("temple-drum-under", new Layer("temple_drum_under", .9f, 5, 80) { Vary = .02f, Priority = 4 });
         // Under the hill of roots: what grows while one looks away, a cut into something alive, and the beat in the ground.
-        On("roots-grow", new Layer("roots_grow", .9f, 2.2f, 24) { Vary = .06f, Priority = 3 }); On("roots-cut", new Layer("roots_cut", 1, 3, 30) { Vary = .02f, Priority = 4, Hush = .5f }); On("roots-beat", new Layer("roots_beat", .8f, 3, 40) { Dry = true, Vary = .02f, Priority = 3 });
+        // One finds it by ear alone: the wood that stretches says how near, and the crack in it says where.
+        On("roots-grow", new Layer("roots_grow", 1, 3.2f, 36) { Vary = .06f, Priority = 4, Clear = true }, new Layer("twig", 1, 3.2f, 36) { After = .38f, Pitch = .62f, Vary = .08f, Priority = 4, Clear = true }, new Layer("twig", .7f, 3.2f, 36) { After = 1.05f, Pitch = .74f, Vary = .08f, Priority = 3, Clear = true }); On("roots-cut", new Layer("roots_cut", 1, 3, 30) { Vary = .02f, Priority = 4, Hush = .5f }); On("roots-beat", new Layer("roots_beat", .8f, 3, 40) { Dry = true, Vary = .02f, Priority = 3 });
         // The woman on the rainy road.
         On("lick", new Layer("lick", .9f, 1.8f, 18) { Vary = .08f }); On("stone-low", new Layer("stone", .7f, 2, 30) { Pitch = .55f, Vary = .02f, Dull = 1800 }, new Layer("sub", .3f, 2, 20)); On("water", new Layer("splash", .55f, 3, 50) { Pitch = .75f, Vary = .06f });
         // Water in a hall in which one speaks low, and a wet rope that is untied.
@@ -250,7 +254,7 @@ internal static class Layers
         On("step-behind", new Layer("foot_snow", .42f, 1.6f, 16) { Pitch = 1.14f, Vary = .05f, Dull = 2600 });
         // By day. Two cranes that answer each other over the water, a sow that warns once before she comes, and a hind that tells all the others.
         On("crane", new Layer("crane_call", .8f, 16, 340) { Vary = .02f, Dull = 5200, Priority = 3 }, new Layer("crane_call", .5f, 16, 340) { Pitch = 1.09f, Vary = .02f, Dull = 4600, After = .82f });
-        On("boar-huff", new Layer("boar_huff", 1, 5, 60) { Priority = 4, Vary = .05f, Hush = .4f }); On("boar-squeal", new Layer("boar_squeal", .7f, 5, 90) { Priority = 3, Vary = .06f }); On("boar-hoof", new Layer("boar_hoof", .85f, 3.5f, 45) { Vary = .06f });
+        On("boar-huff", new Layer("boar_huff", 1, 5, 60) { Priority = 4, Vary = .05f, Hush = .4f }); On("boar-squeal", new Layer("boar_squeal", 1.1f, 5, 90) { Priority = 3, Vary = .06f }); On("boar-hoof", new Layer("boar_hoof", .85f, 3.5f, 45) { Vary = .06f });
         On("hind-bark", new Layer("hind_bark", .8f, 14, 220) { Priority = 3, Vary = .04f, Dull = 5000 });
         // Who comes in the dark. Each has a rhythm of its own and a place of its own between low and high, so that one knows it before one sees it, also behind one's back.
         // One wooden foot and an umbrella that shivers after it. A dead soldier in iron: low, then a ring. Wet cloth that is dragged, and drips.
@@ -262,6 +266,8 @@ internal static class Layers
         On("comes-doll", new Layer("foot_small", 1, 5, 50) { Pitch = 1.7f, Priority = 4, Clear = true }, new Layer("foot_small", 1, 5, 50) { After = .11f, Pitch = 1.85f, Priority = 4, Clear = true }, new Layer("foot_small", 1, 5, 50) { After = .21f, Pitch = 1.75f, Priority = 4, Clear = true }, new Layer("wood_tap", .5f, 5, 40) { After = .30f, Pitch = 2.2f, Priority = 3, Clear = true });
         On("comes-lamp", new Layer("embers", 1, 5, 50) { Pitch = 1.3f, Vary = .05f, Priority = 4, Clear = true }, new Layer("embers", 1, 5, 50) { After = .03f, Pitch = 1.1f, Priority = 4, Clear = true }, new Layer("paper", 1, 5, 40) { After = .05f, Pitch = .85f, Priority = 4, Clear = true }, new Layer("burn", .16f, 5, 40) { Pitch = 1.7f, Priority = 3, Clear = true });
         On("comes-kappa", new Layer("kappa_foot", 1, 4, 50) { Pitch = .72f, Vary = .04f, Priority = 4, Clear = true }, new Layer("kappa_foot", .85f, 4, 50) { After = .24f, Pitch = .66f, Priority = 4, Clear = true }, new Layer("kappa_breath", .5f, 4, 30) { After = .46f, Priority = 3, Clear = true });
+        // From inside, on a gate as thick as a hand.
+        On("knock-gate", new Layer("gate_knock", 1, 4, 46) { Priority = 4, Vary = .03f, Dull = 2600 });
         On("tall-fan", new Layer("tall_fan", .8f, 3, 50) { Vary = .03f, Priority = 3 });
         // On the roads by day: steps in straw, the runner whom one hears before one sees him, and what carries two sacks of salt.
         On("road-foot", new Layer("foot_dirt", .7f, 2.2f, 18) { Vary = .12f }); On("runner-foot", new Layer("foot_dirt", .9f, 2.6f, 44) { Vary = .1f, Pitch = .9f }); On("runner-bell", new Layer("runner_bell", 1, 8, 110) { Vary = .02f, Clear = true }); On("salt-straps", new Layer("salt_straps", .5f, 1.2f, 14) { Vary = .06f });

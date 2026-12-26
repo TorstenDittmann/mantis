@@ -640,6 +640,14 @@ internal sealed partial class Ape : Foe
                 }
                 else (crouch, lean, chin) = (.35f, .62f, .5f);
                 break;
+            case Mood.Fall when Finished:
+                // The round cut has gone through it. It stands, and does not know it yet. Then one knee goes, it pushes itself up once more, looks at you, and both knees go.
+                float gives = Easing.Smooth((Ticks - 16) / 13f), again = Easing.Smooth((Ticks - 34) / 15f), sinks = Easing.Smooth((Ticks - 57) / 18f), one = gives * (1 - again), side1 = _hurtSide, trembles = Wave(Ticks, 5) * again * (1 - sinks);
+                (crouch, lean, chin, twist, sway) = (-.06f + 1.02f * one + .30f * again + 1.10f * sinks, -.16f + .98f * one + .42f * again + .45f * sinks, .95f - 1.25f * one - .30f * again - .75f * sinks, .62f * side1 * (1 - gives) + .20f * side1 * one + .02f * trembles, -.05f * side1 - .15f * side1 * one + .018f * trembles);
+                Vector3 thrown = new(1.05f, 1.15f, .10f), found = new(.60f, .08f, .92f), pushes = new(.52f, .60f, .50f), lies = new(.50f, .07f, .72f); var hands = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(thrown, found, gives), pushes, again), lies, sinks); right = hands; left = hands with { X = -hands.X };
+                // One hand holds the wound, the other finds the ground.
+                var wound = new Vector3(.12f * side1, 1.02f - .30f * one - .25f * sinks, .50f + .25f * one); if (side1 > 0) right = Vector3.Lerp(right, wound, gives * (1 - sinks)); else left = Vector3.Lerp(left, wound, gives * (1 - sinks));
+                quick = Ticks < 8 ? .34f : .20f; break;
             case Mood.Fall:
                 if (Ticks < 12) { (crouch, lean, chin, twist) = (.75f, -.35f, 1.1f, .5f * _hurtSide); (right, left) = (new(1.1f, 1.7f, .3f), new(-1.1f, 1.7f, .2f)); quick = .3f; }
                 else if (Ticks < _until - 26) { (crouch, lean, chin) = (1.38f, 1.5f, -.25f + breath * 3); (right, left) = (new(.72f, .1f, 1.15f), new(-.62f, .1f, 1)); quick = .25f; }
@@ -647,7 +655,7 @@ internal sealed partial class Ape : Foe
                 break;
             case Mood.Stuck:
                 float tug = Wave(Ticks, 22); (crouch, lean, chin, twist, sway) = (.62f, .45f, .35f + .3f * tug, .34f * tug, .05f * tug); (right, left) = (new(.95f, .95f + .12f * tug, .35f), new(-.95f, .95f - .12f * tug, .35f)); quick = .3f; break;
-            case Mood.Kneel or Mood.Dead when Ticks < 16: (crouch, lean, chin, twist) = (.35f, -.15f, .8f, .3f * _hurtSide); (right, left) = (new(.85f, .8f, .1f), new(-.85f, .9f, .1f)); quick = .14f; break;
+            case Mood.Kneel or Mood.Dead when Ticks < 16 && !Finished: (crouch, lean, chin, twist) = (.35f, -.15f, .8f, .3f * _hurtSide); (right, left) = (new(.85f, .8f, .1f), new(-.85f, .9f, .1f)); quick = .14f; break;
             case Mood.Kneel: (crouch, lean, chin) = (1.4f, 1.05f, -.3f + breath * 2); (right, left) = (new(.5f, .05f, .9f), new(-.5f, .05f, .9f)); quick = .09f; break;
             case Mood.Dead: (crouch, lean, chin, sway) = (1.78f, 1.75f, -.75f, .05f); (right, left) = (new(.75f, .06f, 1.5f), new(-.85f, .06f, .75f)); quick = Ticks < 34 ? .08f : .13f; break;
             case Mood.Washes:
@@ -690,6 +698,12 @@ internal sealed partial class Ape : Foe
                     if (b == Blow.Slam) { (crouch, lean, chin) = Ticks < 13 ? (.80f, .85f, .1f) : (-.16f, -.30f, .75f); if (Ticks < 11) hand = new(.5f, .5f, .7f); }
                     if (b == Blow.Grab) (crouch, lean, chin) = (.5f, .2f, .35f);
                     if (b.Name == "leap") (crouch, lean, chin) = (1.15f, 1.1f, .3f);
+                    // The last one, with everything it has. First it sinks and takes the arm down and behind it, then it grows until it stands on its toes, and the whole back is turned.
+                    if (b == WholeRight || b == WholeLeft)
+                    {
+                        float grows = Easing.Smooth((Ticks - .42f * wind) / (.46f * wind)); (crouch, lean, chin, twist, sway) = (.78f - 1.02f * grows, .62f - .82f * grows, .10f + .50f * grows, (.70f + .50f * grows) * to, (.20f - .04f * grows) * to);
+                        hand = Vector3.Lerp(new(.98f, .35f, -.42f), b.Up + new Vector3(.12f, .34f, -.28f), grows); var before = Vector3.Lerp(new(-.42f, .55f, .80f), new(-.50f, 1.22f, 1.05f), grows); if (b.Right) left = before; else right = before with { X = -before.X }; quick = .20f;
+                    }
                     if (b == Blow.Throw) { if (Ticks < 18) { hand = new(.7f, .1f, .7f); (crouch, lean, twist) = (.85f, 1.05f, -.2f); } else (crouch, lean, twist) = (.2f, .0f, .8f); }
                     // In a lesson it does not stand like a statue. It goes on drawing back until the arm shakes.
                     if (_lesson > 0 && b.Name is not ("leap" or "throw")) { float drawn = Math.Clamp((Ticks - 14) / (float)(wind - 14), 0, 1), shakes = (Ticks % 8 < 4 ? .075f : -.075f) * drawn * drawn; hand += new Vector3(.10f * drawn + shakes, .20f * drawn, -.26f * drawn + shakes); twist += .30f * drawn * to; crouch += .22f * drawn; lean -= .22f * drawn;
@@ -703,7 +717,7 @@ internal sealed partial class Ape : Foe
                     // The hips go first, and the arm comes after them.
                     hand = Bend(b.Up, b.Over, b.End, Easing.InQuad(t / (float)b.Strike) * .5f + t / (float)b.Strike * .5f); quick = 1; torso = .42f;
                     (crouch, lean, chin, twist, sway) = (.35f, b.Lean + .35f, .1f, -.85f * to, -.14f * to);
-                    if (b.Name == "throw") twist = -.7f; if (b == Blow.Slam) (crouch, lean) = (.10f, 1.10f); if (b.Name == "leap") (crouch, lean, chin) = (.35f, .5f, .4f);
+                    if (b == WholeRight || b == WholeLeft) (crouch, lean, twist, sway) = (.48f, b.Lean + .55f, -1.15f * to, -.20f * to); if (b.Name == "throw") twist = -.7f; if (b == Blow.Slam) (crouch, lean) = (.10f, 1.10f); if (b.Name == "leap") (crouch, lean, chin) = (.35f, .5f, .4f);
                 }
                 else
                 {
@@ -711,9 +725,18 @@ internal sealed partial class Ape : Foe
                     if (b == Blow.Slam || b.Name == "leap") (lean, crouch, chin) = after < 26 ? (1.35f, 1.12f, -.35f) : (1.0f, .6f, .1f);
                     else { (lean, crouch, chin, twist, sway) = after < 14 ? (.95f, .5f, -.05f, -.62f * to, -.12f * to) : (.7f, .3f, .1f, 0, 0); if (after > 16) hand = new(.62f, .42f, .7f); }
                 }
+                // It has thrown itself into it, and catches itself with the fist on the ground.
+                if ((b == WholeRight || b == WholeLeft) && t > b.Strike) { float caught = 1 - Easing.Smooth((t - b.Strike - 26) / 14f); (crouch, lean, chin, twist, sway) = (.35f + .55f * caught, .68f + .50f * caught, .15f - .35f * caught, -.75f * to * caught, -.16f * to * caught); hand = Vector3.Lerp(new(.60f, .42f, .60f), new(-.18f, .10f, 1.05f), caught); }
                 if (b.Right) right = hand;
                 if (b.Left) left = hand with { X = -hand.X };
                 break;
+        }
+        if (Calmed && Mood == Mood.Stalk)
+        {
+            // It does not crouch any more. It stands up like somebody who has known you for a long time, and before it asks, it draws one breath and lets it go.
+            float since = Breathes, fills = since is >= 0 and < 60 ? Easing.Smooth(since / 13f) * (1 - Easing.Smooth((since - 15) / 24f)) : 0, empties = since is >= 0 and < 60 ? Easing.Smooth((since - 16) / 20f) * (1 - Easing.Smooth((since - 42) / 16f)) : 0;
+            (crouch, lean, chin, twist, sway) = (.02f + .12f * walk - .16f * fills + .12f * empties, .30f + .10f * walk - .24f * fills + .20f * empties, .46f + .30f * fills - .16f * empties, .12f * step * walk, .06f * step * walk);
+            float hangs = .50f + .09f * fills - .05f * empties; right = new(.64f + .07f * fills, hangs + .05f * MathF.Max(0, step) * walk, .26f - .22f * step * walk); left = new(-.64f - .07f * fills, hangs + .05f * MathF.Max(0, -step) * walk, .26f + .22f * step * walk); quick = .13f;
         }
         if (_ache > 0 && Mood is (Mood.Stalk or Mood.Approach or Mood.Evade))
         {

@@ -48,6 +48,8 @@ internal static class LongWind
     public static (Vector3 Foot, Vector3 Eaves, Vector3 Top) Ladder { get { var p = LongHall.Up; return (Home.On(p.X, 0, p.Z - .3f), Home.On(p.X, LongHall.Over(p.X, LongHall.M - 7.3f) ?? 5, LongHall.M - 7.3f), Home.On(p.X, LongHall.Ridge, LongHall.M)); } }
     private static Vector3 Way(Vector3 local) => Home.On(local.X, 0, local.Z) - Home.On(0, 0, 0);
     /// <summary>Where the wind goes, in the world. For whoever flies here.</summary>
+    /// <summary>Where the wind goes when most of the fans stand in a quarter.</summary>
+    public static Vector3 Toward(int quarter) => Way(Quarters[quarter & 3]);
     public static Vector3 Blows(ProjectGame w) => Way(Quarters[Most(w)]);
     /// <summary>The ridge of the hall, from its left end to its right one, for whoever sits or fights there.</summary>
     public static (Vector3 From, Vector3 To) Ridge => (Home.On(-LongHall.Along, LongHall.Ridge, LongHall.M), Home.On(LongHall.Along, LongHall.Ridge, LongHall.M));
@@ -93,9 +95,18 @@ internal static class LongWind
     };
     /// <summary>The floor under somebody who goes from the hall into the yard.</summary>
     private static float Floor(Vector3 p) => p.Z < LongHall.Front + LongHall.Out ? LongHall.F : p.Z < Foot.Z - .5f && Abs(p.X) < 1.5f ? LongHall.F * Math.Clamp((LongHall.Front + LongHall.Out + 1.35f - p.Z) / 1.35f, 0, 1) : .02f;
+    /// <summary>Which of the tall fans somebody stands at while they watch, or -1. The first is the youngest.</summary>
+    public static int Turns(int who) => who switch { Boy => 0, Broom => 1, Cook => 2, _ => -1 };
+    public static Vector3 Stands(int who) { var p = LongYard.Tall[Turns(who)]; return new(p.X + (p.X > 0 ? -.62f : .62f), .02f, p.Z - .30f); }
+    private static One Watches(int who)
+    {
+        var roof = new Vector3(0, 0, LongHall.M); if (Turns(who) < 0) return At(who, Hours.Lesson, 0)!.Value; var at = Stands(who); return new(at, Vector3.Normalize((roof - at) with { Y = 0 }), false, Work.None);
+    }
     /// <summary>Where somebody is now. When the time of the day changes, they get up one after another and walk over.</summary>
     private static One? Who(ProjectGame w, int who)
     {
+        // While somebody fights on their roof they come out again: three stand at the tall fans, the others sit on their mats and look up. Afterwards they stay, until the night is late.
+        if (w.Fact("wind.fight") == "ridge" || w.Fact("wind.fight") == "" && w.Fact("wind.tonight") != "" && Of(w.Hour) == Hours.Lesson && w.Fact("hunt.tengu") is "killed" or "bound" or "settled") return Watches(who);
         var when = Of(w.Hour); long clock = Clock(w); if (when == Hours.Lesson && w.Fact("wind.tonight") != "" && Of(w) is { Sits: false, Since: < 0 }) return null; if (At(who, when, clock) is not { } to) return null;
         float since = (w.Hour - when switch { Hours.Day => Dawn, Hours.Meal => Meal, _ => Night }) * 150 - who * 1.6f; if (since > 60) return to; Vector3 from = when == Hours.Day ? Door : At(who, when - 1, clock)!.Value.Feet;
         Span<Vector3> path = when == Hours.Day ? [from, Foot, to.Feet] : when == Hours.Meal && who == Old ? [from, Foot with { X = 2.2f }, to.Feet] : [from, to.Feet]; float gone = MathF.Max(0, since) * 1.0f;
@@ -222,10 +233,9 @@ internal static class LongWind
         if (far > 130) return;
         // The wind turns slowly, and all that hangs or lies loose turns with it.
         float dt = _time < 0 || t < _time ? 0 : Math.Min(t - _time, .1f); _time = t; var to = Quarters[Most(w)]; if (dt == 0) (_blows, _strength) = (to, Strength(w)); _blows = Vector3.Lerp(_blows, to, 1 - Exp(-dt * 1.4f)); _strength = float.Lerp(_strength, Strength(w), 1 - Exp(-dt * 1.8f)); _drift += _blows * (_strength * .42f * dt); if (Hushed(w) && w.Tick - Number(w, "wind.hush") < 12) _jolt = 1; _jolt *= Exp(-dt * .9f);
-        bool above = Above(w); if (above) Watches(canvas, w, dt); else Array.Clear(_lifted);
         if (far < 60)
         {
-            var fans = new Instance[9]; for (int i = 0; i < 9; i++) { var q = Quarters[Fan(w, i)]; float want = Atan2(q.X, q.Z), gust = _strength * (.05f * Sin(t * 1.3f + i * .7f) + .03f * Sin(t * 3.7f + i * 1.9f)), off = IEEERemainder(want - _turned[i], Tau); _turned[i] = dt == 0 ? want : _turned[i] + off * (1 - Exp(-dt * 5)); var p = LongYard.PegAt(i); fans[i] = new(Matrix4x4.CreateRotationX(.05f * _strength * Sin(t * 2.3f + i)) * Moved(p.X, p.Y + .012f, p.Z, _turned[i] + gust + Number(w, "wind.loud") * .13f * (i % 2 == 0 ? 1 : -.7f) + _jolt * .5f * Sin(t * 9 + i * 2)) * place, Vector4.One); } if (!above) LongYard.Fan.Many(canvas, fans, "row");
+            var fans = new Instance[9]; for (int i = 0; i < 9; i++) { var q = Quarters[Fan(w, i)]; float want = Atan2(q.X, q.Z), gust = _strength * (.05f * Sin(t * 1.3f + i * .7f) + .03f * Sin(t * 3.7f + i * 1.9f)), off = IEEERemainder(want - _turned[i], Tau); _turned[i] = dt == 0 ? want : _turned[i] + off * (1 - Exp(-dt * 5)); var p = LongYard.PegAt(i); fans[i] = new(Matrix4x4.CreateRotationX(.05f * _strength * Sin(t * 2.3f + i)) * Moved(p.X, p.Y + .012f, p.Z, _turned[i] + gust + Number(w, "wind.loud") * .13f * (i % 2 == 0 ? 1 : -.7f) + _jolt * .5f * Sin(t * 9 + i * 2)) * place, Vector4.One); } LongYard.Fan.Many(canvas, fans, "row");
             var bowl = LongYard.BowlAt(9); LongYard.Tenth.Draw(canvas, (w.Fact("wind.bowl") == "" ? Matrix4x4.CreateRotationX(PI) * Matrix4x4.CreateTranslation(0, .058f, 0) : Matrix4x4.Identity) * Matrix4x4.CreateTranslation(bowl) * Kitchen.Place, RenderPass.Color);
         }
         for (int i = 0; i < 3; i++) { var q = Quarters[Tall(w, i)]; float want = Atan2(q.X, q.Z), off = IEEERemainder(want - _tall[i], Tau); _tall[i] = dt == 0 ? want : _tall[i] + off * (1 - Exp(-dt * 5)); var p = LongYard.Tall[i]; LongYard.Great.Draw(canvas, Moved(p.X, LongYard.TallY, p.Z, _tall[i] + _strength * .04f * Sin(t * 1.1f + i) + _jolt * .4f * Sin(t * 7 + i * 2)) * place, moves: true, copy: i); }
@@ -257,39 +267,11 @@ internal static class LongWind
             if (Of(hour) == Hours.Meal) { var o = canvas.Eye - Kitchen.At; var (sn, cs) = SinCos(Kitchen.Turn); float x = o.X * cs - o.Z * sn, z = o.X * sn + o.Z * cs, off = Vector2.Distance(new(x, z), new(Math.Clamp(x, -2, LongYard.KX), LongYard.KZ + .8f)); Yokai.LampPicture.Broad = off < 8 ? .035f * Pow(Math.Clamp(off / 4.2f, .05f, 1), 1.6f) : 0; Yokai.LampPicture.Shy = .62f * (1 - Smooth(.8f, 3.2f, off)); } }
         if (far > 75) return; if (!_coming && !OperatingSystem.IsBrowser()) { _coming = true; Backstage.Run(() => { foreach (var piece in People.Ahead([.. Bodies.Select(b => (b, Likeness.Kind.Out, false)), .. Bodies.Select(b => (b, Likeness.Kind.Out, true))])) piece(); }); }
         bool hush = Hushed(w); var roof = Home.On(0, LongHall.Ridge + .5f, LongHall.M);
-        if (above) return; for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 9; i++)
         {
             if (Body(i) is not { } body || Who(w, i) is not { } one) continue; var feet = Home.On(one.Feet.X, one.Feet.Y, one.Feet.Z); if (!canvas.Sees(feet, 2, 75)) continue; bool talks = Vector3.Distance(canvas.Eye, feet) < 3.2f && !hush; var work = hush && i != Cook && !one.Sits ? Work.Hush : one.Work; bool edge = one.Work == Work.Edge;
             People.Draw(canvas, new(body, feet, Way(one.Ahead), hush || Lesson(w) && !one.Walks ? roof : talks ? canvas.Eye : null, one.Sits && !edge, i < Words.Length && (w.Voice == Words[i].Text || w.Voice == Words[i].Again) ? w.Voice : null, Bow: n is { Since: > 0 } && one.Sits && !edge ? .5f : 0, Does: work, Beat: work == Work.Broom ? hush ? 0 : (Clock(w) + canvas.Turns) / 60f * .30f + i * .37f : null));
         }
-    }
-    // ---------------------------------------------------------------- while somebody fights on the ridge
-
-    /// <summary>All nine stand on their mats then and look up. The rack is empty: each has taken a fan and holds it before the chest, toward the hall.</summary>
-    private static bool Above(ProjectGame w) => w.Fact("wind.fight") == "ridge";
-    // Who turns the fan first: the youngest, the one with the broom, the cook.
-    private static readonly int[] Turns = [Boy, Broom, Cook]; private static readonly float[] _lifted = new float[9]; private static float _went;
-    private static readonly House Beside = new("long-mat-light", (m, _, _) =>
-    {
-        const float r = .095f, low = .07f, high = .40f; m.Box(Looks.Smoked, new(.25f, .022f, .25f), new Vector3(0, .02f, 0), null, .003f); foreach (int a in (int[])[-1, 1]) foreach (int b in (int[])[-1, 1]) m.Timber(Looks.Smoked, new(a * r, .02f, b * r), new(a * r, high + .04f, b * r), .014f, .014f, null, null, .001f);
-        foreach (int q in (int[])[0, 1, 2, 3]) { var (sn, cs) = SinCos(q * PI / 2); var out_ = new Vector3(sn, 0, cs); var side = new Vector3(cs, 0, -sn); m.Flat(Looks.Lit, out_ * r - side * r + new Vector3(0, low, 0), side * r * 2, new(0, high - low, 0), out_); foreach (float y in (float[])[low, (low + high) / 2, high]) m.Timber(Looks.Smoked, out_ * (r + .002f) - side * r + new Vector3(0, y, 0), out_ * (r + .002f) + side * r + new Vector3(0, y, 0), .010f, .008f, null, null, .001f); }
-    }, 1);
-    private static void Watches(Canvas canvas, ProjectGame w, float dt)
-    {
-        int turned = Math.Clamp(Number(w, "wind.helps"), 0, Turns.Length); float t = canvas.Time; var blows = Blows(w); float want = Atan2(blows.X, blows.Z); _went = dt == 0 ? want : _went + IEEERemainder(want - _went, Tau) * (1 - Exp(-dt * 5)); var held = new Instance[9]; var ridge = Home.On(0, LongHall.Ridge + 1, LongHall.M);
-        for (int i = 0; i < 9; i++)
-        {
-            int k = Array.IndexOf(Turns, i); float goal = k >= 0 && k < turned ? 1 : 0; _lifted[i] = dt == 0 ? goal : Math.Clamp(_lifted[i] + MathF.Sign(goal - _lifted[i]) * dt * .8f, 0, 1); float up = _lifted[i] * _lifted[i] * (3 - 2 * _lifted[i]);
-            var feet = Mat(i); var ahead = Vector3.Normalize((ridge - feet) with { Y = 0 }); float breath = .012f * Sin(t * 1.1f + i * 1.9f), hall = Atan2(ahead.X, ahead.Z), high = float.Lerp(1.12f, 1.80f, up) * (i == Boy ? .86f : 1);
-            // Before the chest it stands upright and shows its paper, over the head it lies in the wind like a flag.
-            var hands = feet + ahead * float.Lerp(.30f, .20f, up) + new Vector3(0, high + breath, 0); float turn = hall + IEEERemainder(_went - hall, Tau) * up, lean = float.Lerp(-1.05f, -.38f, up) + .03f * Sin(t * 2.1f + i) + up * .05f * Sin(t * 7.3f + i * 2);
-            held[i] = new(Matrix4x4.CreateScale(1.35f) * Matrix4x4.CreateRotationX(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(hands + new Vector3(0, .03f - .13f * up, 0)), Vector4.One);
-            if (Body(i) is { } body && canvas.Sees(feet, 2.4f, 75)) People.Draw(canvas, new(body, feet, ahead, ridge, Takes: hands, Took: 1));
-        }
-        LongYard.Fan.Many(canvas, held, "held"); if (w.Hour is > 6 and < 17.2f) return;
-        // Beside each mat stands a paper light, so that one sees from up there who it is that turns.
-        var beside = new Instance[9]; float glow = Homestead.Glow(canvas); for (int i = 0; i < 9; i++) { var feet = Mat(i); beside[i] = new(Matrix4x4.CreateTranslation(feet + Home.On(.62f, 0, .10f) - Home.On(0, 0, 0)), Vector4.One); }
-        Beside.Many(canvas, beside, "mats", RenderPass.Color); for (int i = 0; i < 9; i += 2) { var at = Mat(i) + Home.On(.62f, .45f, .35f) - Home.On(0, 0, 0); canvas.Lights.Add(LocalLight.Point(at, new Vector3(1, .56f, .24f) * .75f * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 7 + i)), 7.5f, false) with { Scatter = .25f, Falloff = 1.5f }); }
     }
     /// <summary>What stands at the edge of the yard is seen from its own middle.</summary>
     private static Matrix4x4 At(Matrix4x4 place, float z) => Matrix4x4.CreateTranslation(0, 0, z) * place;

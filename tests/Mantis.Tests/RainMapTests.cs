@@ -308,6 +308,17 @@ public class RainMapTests
         scene = World(Wet, eye + new Vector3(300, 0, 0), Ground, Box(new(300, 3, 0), new(4, .2f, 4)));
         map.Update(scene, wait: false);
         Assert.Equal(1, scene.Weather!.Cover(new(300, 0, 0)));
+        // Where rain only begins, no picture waits for the first heights, unless it grows before they are done.
+        var begins = new RainMap(256);
+        var faint = new Weather { Rain = .01f, Wetness = .02f };
+        begins.Update(scene = World(faint, eye, Ground, roof), wait: false);
+        Assert.True(begins.Pending);
+        Assert.Equal(0, scene.Weather!.Cover(default));
+        begins.Update(scene = World(Wet, eye, Ground, roof), wait: false);
+        Assert.Equal(1, scene.Weather!.Cover(default));
+        begins = new RainMap(256);
+        begins.Update(scene = World(faint, eye, Ground, roof), wait: true);
+        Assert.Equal(1, scene.Weather!.Cover(default));
         // Dry weather needs no map.
         long drawn = map.DrawnTiles;
         map.Update(World(new Weather(), eye, Ground), wait: true);

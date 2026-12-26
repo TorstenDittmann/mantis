@@ -1,7 +1,7 @@
 #!/usr/bin/env dotnet
 // Hear a stretch of the game without a picture, much faster than it plays: the pilot hunts, and the mixer of the engine writes what a player hears.
 // dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|hour|title|contract:ID|walker:HOW|wake|walk:PLACE@HOUR|stand:PLACE@HOUR|stand:X,Z,DEGREES@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
-// --told lists every cue with its second, and those that have no recording. Prepare the assets first.
+// --walk goes straight on in a staged place. --told lists every cue with its second, and those that have no recording. Prepare the assets first.
 #:project ../../Game.csproj
 #:property PublishAot=false
 #:property AssemblyName=listen
@@ -105,8 +105,8 @@ else if (what.StartsWith("coldfire:"))
 }
 else
 {
-    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = what.StartsWith("left:") || what.StartsWith("travellers:") || what.StartsWith("longroads:") || what.StartsWith("nozuchi:") || what.StartsWith("temple:") || what.StartsWith("roots:") || what.StartsWith("wetwoman:") || what.StartsWith("skiff:") || what.StartsWith("ferry:") || what.StartsWith("ape:") || what.StartsWith("wary:") || what.StartsWith("parade:") || what.StartsWith("seat:") ? what : (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
-    while (game.Tick < last) { game.StepCommand(what.StartsWith("walk") ? new PlayerCommand(MoveY: 1) : default); Hear(game); }
+    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = what.StartsWith("left:") || what.StartsWith("travellers:") || what.StartsWith("longroads:") || what.StartsWith("nozuchi:") || what.StartsWith("temple:") || what.StartsWith("roots:") || what.StartsWith("wetwoman:") || what.StartsWith("skiff:") || what.StartsWith("ferry:") || what.StartsWith("lord:") || what.StartsWith("ape:") || what.StartsWith("wary:") || what.StartsWith("parade:") || what.StartsWith("seat:") ? what : (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
+    while (game.Tick < last) { game.StepCommand(what.StartsWith("walk") || args.Contains("--walk") ? new PlayerCommand(MoveY: 1) : default); Hear(game); }
 }
 mixer.Capture?.Dispose();
 Console.WriteLine($"{what}: {seconds} s, mean {10 * Math.Log10(power / (seconds * 96000.0) + 1e-12):F1} dB, peak {20 * Math.Log10(worst + 1e-9):F1} dB, at the limit {loud / 96.0:F0} ms, {player.Dropped} dropped, {player.Stolen} replaced, {mixer.DecodeErrors + mixer.Faults} faults");
