@@ -550,6 +550,18 @@
   "how": "serious, exact, looking at the sea"
  },
  {
+  "id": "4b62be05",
+  "who": "isa",
+  "says": "It is full. Then she has read the star. Close the eighth for me, the needle is still in it.",
+  "text": "“It is full,” says Isa, and shuts it again with her thumb. “Then she has read the star. Close the eighth for me, the needle is still in it.”"
+ },
+ {
+  "id": "726b284b",
+  "who": "isa",
+  "says": "Put it down. And now tell me what I gave you to eat on the first evening.",
+  "text": "“Put it down,” says Isa, from behind the table. “And now tell me what I gave you to eat on the first evening.”"
+ },
+ {
   "id": "dc4c8552",
   "who": "kasaji",
   "says": "There. There it is.",
@@ -3549,6 +3561,36 @@
   "who": "-",
   "says": "Come home before the snow. Nobody needs the pelt.",
   "text": "The wet has opened it. “Come home before the snow. Nobody needs the pelt.”"
+ },
+ {
+  "id": "374bfe4e",
+  "who": "-",
+  "says": "… always right.\\n… never once swept the yard.",
+  "text": "“… always right.\\n… never once swept the yard.”\\nThe torn edge fits the one in the monastery."
+ },
+ {
+  "id": "a9bf0c62",
+  "who": "-",
+  "says": "… always right.\\n… never once swept the yard.",
+  "text": "Half a paper, torn from top to bottom.\\n“… always right.\\n… never once swept the yard.”"
+ },
+ {
+  "id": "a41d6458",
+  "who": "-",
+  "says": "He is …\\nHe has …",
+  "text": "“He is …\\nHe has …”\\nThe right half has been torn off."
+ },
+ {
+  "id": "8b5eab64",
+  "who": "-",
+  "says": "He is always right.\\nHe has never once swept the yard.",
+  "text": "“He is always right.\\nHe has never once swept the yard.”"
+ },
+ {
+  "id": "39814d26",
+  "who": "-",
+  "says": "He is always right.\\nHe has never once swept the yard.",
+  "text": "“He is always right.\\nHe has never once swept the yard.”\\nNine brooms stop. Then they go on, a little faster."
  },
  {
   "id": "32d55a26",
