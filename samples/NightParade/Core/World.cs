@@ -156,6 +156,8 @@ public sealed partial class ProjectGame
         for (int i = 0; i < 16 && Running != null && _story != null; i++)
         {
             if (_story.Current is { } wait && !wait()) return;
+            // What a story waits for can also end it, for example when somebody walks away in the middle.
+            if (Running == null || _story == null) return;
             if (_story.MoveNext()) continue;
             if (Running == null) return;
             if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
