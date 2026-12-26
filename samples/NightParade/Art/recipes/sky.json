@@ -1,4 +1,5 @@
 {
   "make": {},
-  "surfaces": { "sky_clearing": { "source": "sky/clearing.glsl", "lighting": "unlit" }, "sky_star": { "source": "sky/star.glsl", "lighting": "unlit" } }
+  "surfaces": { "sky_clearing": { "source": "sky/clearing.glsl", "lighting": "unlit" }, "sky_star": { "source": "sky/star.glsl", "lighting": "unlit" },
+    "sky_pool": { "source": "sky/pool.glsl", "lighting": "unlit" } }
 }
