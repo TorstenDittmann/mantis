@@ -65,7 +65,7 @@ internal sealed class Fireside : Hunt
     }
     private static void End(ProjectGame w, Verdict verdict)
     {
-        var s = Of(w).It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", s.Heart, 1.4f); w.Cue("flesh", s.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", s.Heart, 1.2f); } else { w.Friends++; w.Cue("breath", s.Head, .8f); }
+        var s = Of(w).It!; Blade.Hands.Learns(w, "half", Blade.Hands.How(verdict)); if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", s.Heart, 1.4f); w.Cue("flesh", s.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", s.Heart, 1.2f); } else { w.Friends++; w.Cue("breath", s.Head, .8f); }
         s.Go(Hears.Gone); w.Finish(verdict); w.Speak(verdict switch
         {
             Verdict.Killed => "“You thought of my bowl,” it says. It was a kind thought. Then nobody says what you think.",

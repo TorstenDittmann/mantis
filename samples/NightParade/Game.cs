@@ -46,7 +46,9 @@ public sealed partial class ProjectGame : MenuGame
     internal Chapter Chapter;
     internal Verdict Verdict;
     /// <summary>What earlier hunts left you: bone for the blade, pictures in the scroll, friends on the mountain.</summary>
-    internal int Bones, Pictures, Friends;
+    internal int Bones, Pictures;
+    /// <summary>Each new friend can help you once, see <see cref="Fallen"/>. Set before <see cref="Helped"/> when a game is loaded.</summary>
+    internal int Friends { get; set { if (value > field) Helped = 0; field = value; } }
     internal int Hunt, Named = -1, Charms, Falls, Since, Called, Helped, Focus, Clock, Hits;
     internal bool Reading, Camped, Fire = true, Spoken, Stabbed;
     /// <summary>Ticks since your blade went into it through the slats, or -1. See <see cref="Pierced"/>.</summary>
@@ -95,7 +97,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
-        (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
+        (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, (int?)saved?["helped"] ?? 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
         Yokai.MillersDaughter.Forget(this); Yokai.Silk.Forget(this); Prints.Forget(this); Yielding.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Tale.Again.Forget(this); Upstairs.Forget(this); Evening.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Sites.All.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Hounds.Roadside.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); Pass.Neighbours.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         Hounds.Shoal.Forget(this);
         Heard.Forget(this);
@@ -136,7 +138,7 @@ public sealed partial class ProjectGame : MenuGame
 
     protected override JsonObject Keep() => new()
     {
-        ["hunt"] = Hunt, ["bones"] = Bones, ["pictures"] = Pictures, ["friends"] = Friends, ["falls"] = Falls, ["clock"] = Clock,
+        ["hunt"] = Hunt, ["bones"] = Bones, ["pictures"] = Pictures, ["friends"] = Friends, ["helped"] = Helped, ["falls"] = Falls, ["clock"] = Clock,
         ["hour"] = Chapter == Chapter.Page && !Again ? 5.9 : (double)Hour, ["facts"] = Remembered(), ["charms"] = Charms,
         // Whoever stops at the painted page has the first hunt behind them, and goes on where the island lies open.
         ["check"] = Chapter == Chapter.Free ? Spot() : Chapter != Chapter.Page ? _check.DeepClone() : Again ? new JsonObject { ["chapter"] = 0 } : Ridge()
@@ -200,7 +202,7 @@ public sealed partial class ProjectGame : MenuGame
 
     internal void Fallen()
     {
-        if (Friends > 0 && Helped == 0)
+        if (Friends > 0 && Helped == 0 && !Tale.Quiet.Here(this))
         {
             // Somebody up there owes you.
             Helped = 1; Hunter.Health = 55; Hunter.Act = Act.Reel; Hunter.Ticks = 0;

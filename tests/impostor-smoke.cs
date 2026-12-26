@@ -1,7 +1,7 @@
 // Draw leafy trees as meshes and as baked impostors from the same eyes: front lit, back lit, from above, under snow, at
 // night and in the wind with temporal anti-aliasing. Compare their outlines, colors, shadows and motion, on the desktop
 // and in the browser. Then check how much light two sheets reflect and pass on, and that the crowns of a hedge grow into
-// each other rather than cut each other along straight lines, and that no puddles stand on them.
+// each other rather than cut each other along straight lines, and that no puddles stand on them. Gusts must lighten the cards that ask for it.
 // Usage: dotnet run tests/impostor-smoke.cs -- [--out NEW_DIRECTORY]
 // CI scenes: Compare trees with their impostors and measure light through thin sheets on both backends
 #:project Support/Mantis.TestSupport.csproj
@@ -100,6 +100,10 @@ return await Check.Run(async () =>
         int pools = shots["impostor"][15].CountPixelsDifferingBy(shots["impostor"][16], 0), leaves = shots["mesh"][15].CountPixelsDifferingBy(shots["mesh"][16], 8);
         Console.WriteLine($"{host} puddles: {pools} pixels of the impostors change and {leaves} of the meshes");
         Check.That(pools == 0 && leaves > 100, (host, "puddles on impostors", pools, leaves));
+        // A gust lightens the cards in its way as WindField.Gust says.
+        int apart = shots["impostor"][18].CountPixelsDifferingBy(shots["impostor"][19], 2), lit = shots["impostor"][18].CountPixelsDifferingBy(shots["impostor"][20], 6);
+        Console.WriteLine($"{host} gusts: {lit} pixels change with the wind, {apart} differ from the same light in C#");
+        Check.That(apart < 40 && lit > 2000, (host, "gusts light the cards wrongly", apart, lit));
         // Fog before the hedge ends at its leaves, in the camera depth too. With the depth of the sky it hides them.
         double[] dim = [Contrast("mesh"), Contrast("impostor")];
         Console.WriteLine($"{host} fog: the hedge stands out by {dim[0]:0.0} as meshes and {dim[1]:0.0} as impostors");

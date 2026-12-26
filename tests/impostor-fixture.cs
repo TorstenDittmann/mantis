@@ -219,10 +219,27 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain and the hedge with its depth drawn first.</summary>
-    private const int Shots = 18;
+    // A row of cards while gusts cross it: lightened by the wind, by its formula in C#, and not at all.
+    private static readonly Impostor[] Leafy = [.. new[] { .4f, 0 }.Select(gleam => Impostor.Bake([Trunk, Crown], new() { Columns = 8, Rows = 2, Size = 64, Samples = 1, Sway = Sway, Gleam = gleam }))];
+    private static Scene Gusts(string mode, int how)
+    {
+        var scene = Look("empty", 0, 0);
+        var wind = new WindField { Velocity = new(6, 2), Gusts = .8f, GustSize = 5, Travel = new(3, 1) };
+        scene.Wind = wind;
+        if (mode != "impostor") return scene;
+        var row = Row.Select((_, i) => new Vector3(1.5f * (i - 4), 0, .4f * (i % 2))).Select(at =>
+        {
+            float light = how == 1 ? 1 + .4f * wind.Gusts * (2 * wind.Gust(at) - 1) : 1;
+            return new Instance(Matrix4x4.CreateTranslation(at), new(light, light, light, 1));
+        });
+        scene.Batches.Add(new(Leafy[how == 0 ? 0 : 1].Mesh, [.. row]) { Passes = RenderPass.Color });
+        return scene;
+    }
+
+    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain, the hedge with its depth drawn first and three rows in gusts.</summary>
+    private const int Shots = 21;
     private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12)
-        : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
+        : i > 17 ? Gusts(mode, i - 18) : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
