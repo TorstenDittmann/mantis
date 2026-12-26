@@ -31,7 +31,7 @@ internal static class SaruBones
     public static readonly Physique Body = new()
     {
         Hips = new(0, .900f, .050f), Back = new(0, 1.110f, .080f), Top = Top, Head = Head, Hinge = Head + new Vector3(0, -.030f, -.004f) * Broad, EyeAt = new Vector3(.0250f, .0120f, -.0640f) * Broad, EarAt = new Vector3(.0690f, -.002f, .012f) * Broad, Open = S.Open,
-        Shoulder = Shoulder, Elbow = Elbow, Wrist = Wrist, Hip = S.Hip, Knee = S.Knee, Ankle = S.Ankle, Fingers = [.. S.Fingers.Select(f => f.Select(p => p * Grip).ToArray())],
+        Shoulder = Shoulder, Elbow = Elbow, Wrist = Wrist, Hip = S.Hip, Knee = S.Knee, Ankle = S.Ankle, Fingers = [.. S.Fingers.Select(f => f.Select(p => p * Grip).ToArray())], HeadSize = 1.20f, HandSize = 1.14f,
         More = [.. Enumerable.Range(0, SleeveChains * Pieces).Select(i => { int c = i / Pieces, k = i % Pieces; float along = c % 2 == 0 ? ByElbow : ByCuff; return (OnSleeve(c / 2, along, k * SleevePiece), OnSleeve(c / 2, along, (k + 1) * SleevePiece)); }), .. Enumerable.Range(0, HemChains * Pieces).Select(i => { float a = Round(i / Pieces); int k = i % Pieces; return (OnHem(a, k / 3f), OnHem(a, (k + 1) / 3f)); })]
     };
     public static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Body.Bind[i].Turn) * Matrix4x4.CreateTranslation(Body.Bind[i].At);

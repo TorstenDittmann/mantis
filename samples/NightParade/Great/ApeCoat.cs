@@ -160,7 +160,7 @@ internal static class ApeCoat
         return regions;
     }
 
-    private static Hold Mix(in Hold a, in Hold b, float t)
+    public static Hold Mix(in Hold a, in Hold b, float t)
     {
         if (t <= 0 || a == b) return a; Span<(int Bone, float W)> all = [(a.A, a.a * (1 - t)), (a.B, a.b * (1 - t)), (a.C, a.c * (1 - t)), (a.D, a.d * (1 - t)), (b.A, b.a * t), (b.B, b.b * t), (b.C, b.c * t), (b.D, b.d * t)];
         for (int i = 0; i < 8; i++) for (int j = i + 1; j < 8; j++) if (all[j].Bone == all[i].Bone) { all[i].W += all[j].W; all[j] = (-1, 0); }

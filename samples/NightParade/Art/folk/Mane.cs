@@ -56,7 +56,7 @@ static class Mane
             if (!loose && !brief) { var last = line[^1]; var spread = (last - tie) * .30f; line.Add(tie + spread * 1.2f + (cut == Cut.Nape ? new Vector3(0, -.004f, -.002f) : new Vector3(0, .001f, -.004f))); line.Add(tie + spread + (cut switch { Cut.Nape => new Vector3(0, -.014f, -.001f), Cut.Bun => new(0, 0, -.012f), Cut.Crown => new(0, .012f, 0), _ => new(0, .010f, -.006f) })); }
             made[i] = new(Even(line), e, .00017f * Who.Is.Thick * (.7f + .7f * c));
         });
-        if (Who.Is.Painted) return Bold.Helm(d, [.. made.Select(h => h.Line)], tie, lift, bone);
+        if (Who.Is.Painted) return [.. Bold.Helm(d, [.. made.Select(h => h.Line)], tie, lift, bone), .. Who.Is.Name == "koyuki" ? Bold.Bob(d, lift, bone) : []];
         bool fine = Who.Is.Bony > 0; all.AddRange(made); Lock(all, .0085f, fine ? .26f : .55f); Lock(all, .0035f, fine ? .34f : .5f); int grown = all.Count; var turned = new List<Vector3>(); Tied(all, turned, tie, dice); Console.WriteLine($"  {all.Count} hairs");
         // The wide locks begin a little behind the edge, where the hair is thick. Before them come single hairs on a dark ground.
         Vector3[] Behind(Vector3[] line)
