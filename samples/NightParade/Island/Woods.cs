@@ -187,7 +187,8 @@ internal sealed class Woods
         Undergrowths = new(near, [.. low.Select(l => l with { Layers = Shades.Plants })]) { Background = true };
         Floor = new(near, season)
         {
-            WeightDetail = 1,
+            // Under the brush nobody sees whether a shadow of the ground is a foot off.
+            WeightDetail = 1, ShadowError = .30f,
             Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
                 new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)),
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),

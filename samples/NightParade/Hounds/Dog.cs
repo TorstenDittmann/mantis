@@ -209,6 +209,9 @@ internal sealed class Dog(ProjectGame game)
                 // Up in its tree again, it is looked for again.
                 if (foe == game.Ape && game.Ape is { Hunts: true, Landed: false, Mood: Great.Mood.Perch }) { (_hark, Knows) = (0, false); Go(Dogs.Above); break; }
                 Eye = foe.Feet;
+                // Shaken off and still weak, it takes cover behind whoever has learnt to stand against a great blow, and stays there a moment longer than the guard does.
+                if (Rest > 0 && hunter.Guarding && Blade.Hands.Has(game, "guard") && Far(Feet, hunter.Feet) < 7) { if (_covered == 0) game.Cue("whine", Feet, .6f); _covered = 80; }
+                if (_covered > 0) { _covered--; Low = .7f; goal = hunter.Feet - Scale(hunter.Ahead, 1.15f) + Scale(Right(hunter.Ahead), .25f); want = Far(goal, Feet) is > .25f and var hide ? MathF.Min(8, 1.5f + hide * 2.2f) : 0; if (Ticks % 90 == 30) game.Cue("growl", Feet, .6f); break; }
                 var off = Unit(Flat(Feet - foe.Feet));
                 goal = foe.Feet + Scale(off, 3.6f) + Scale(Right(off), 2 * _side);
                 want = 4.2f;
@@ -409,6 +412,13 @@ internal sealed class Dog(ProjectGame game)
         Go(Dogs.Fight); float high = Feet.Y - Ground.On(Feet).Y; if (high < .5f) { Feet = Ground.On(Feet); return; }
         (_high, _speed) = (high, 0); _flies = _long = (int)(60 * MathF.Sqrt(2 * high / 9.8f)); _thrown = Scale(Ahead, 1.6f / _long);
     }
+
+    private int _covered;
+    /// <summary>For the player and the tests: does it stand behind you now?</summary>
+    internal bool Covered => _covered > 0 && Mood == Dogs.Fight && Far(Feet, game.Hunter.Feet) < 2.6f && Dot(Feet - game.Hunter.Feet, game.Hunter.Ahead) < 0;
+    /// <summary>A great blow was held in front of it. It forgets its pain and comes out from behind you.</summary>
+    /// <returns>Whether it was there.</returns>
+    internal bool Shielded() { if (!Covered) return false; (_covered, Rest) = (0, 0); game.Cue("bark", Feet, 1.1f); if (Ready) Go(Dogs.Spring); return true; }
 
     /// <summary>The beast shakes it off. A god shakes harder.</summary>
     public void Shaken()
