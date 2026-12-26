@@ -25,7 +25,7 @@ internal sealed class Bout
     private readonly bool _splits; private bool _open; private readonly float _mercy; internal int Watch { get; private set; } private int _ticks, _moved = -9999, _goal = -1, _rows, _since, _first; public int Since => _ticks; internal int Moved => _ticks - _moved;
     /// <param name="splits">Whoever has written the wrong name does not know what the lantern does to them, and they come from both sides until the first ladle is gone.</param>
     /// <param name="tries">How often the boat has gone down. Each time they pour a little less.</param>
-    public Bout(bool splits, int tries) { (_splits, _mercy) = (splits, MathF.Max(.62f, 1 - .13f * tries)); for (int i = 0; i < Arms.Length; i++) Arms[i] = new() { Side = splits && i % 2 == 1 ? -1 : 1 }; Wave(60); }
+    public Bout(bool splits, int tries) { (_splits, _mercy) = (splits, MathF.Max(.42f, 1 - .13f * tries)); for (int i = 0; i < Arms.Length; i++) Arms[i] = new() { Side = splits && i % 2 == 1 ? -1 : 1 }; Wave(60); }
     /// <summary>After each ladle they sink, and for a breath nothing knocks. Then come the bare hands, one after another, and last the one that has a ladle. If nobody takes it from him, others bring theirs too.</summary>
     private void Wave(int quiet)
     {
