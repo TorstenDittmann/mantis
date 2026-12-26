@@ -32,6 +32,7 @@ internal sealed class TanukiSight(int seed = 0)
         return Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at) * Place(blend);
     }
 
+    public void Shine(Canvas canvas) { if (Ready()) FoxSight.Shine(canvas, Motion.Before, Motion.Bones, Place(canvas.Blend), seed); }
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
         if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Pelts.Level(place.Translation, eye, 3.2f, 16), false); if (Vector3.Distance(place.Translation, eye) < 20) Add(2, true);
