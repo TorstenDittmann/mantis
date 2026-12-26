@@ -54,6 +54,8 @@ public sealed partial class ProjectGame
         ("tanuki:seven@19", false, [20]),
         ("tanuki:kappa@19", false, [20]),
         ("tanuki:both@19", false, [20]),
+        ("count:room@20", false, [20]),
+        ("count:plays@20", false, [20]),
         ("silk:pulls@20", true, [120]),
         ("silk:free@20", true, [40]),
         ("place:terraces@9", false, [20]),

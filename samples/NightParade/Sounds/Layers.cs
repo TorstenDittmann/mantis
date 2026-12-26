@@ -290,6 +290,9 @@ internal static class Layers
         // The tanuki: a belly that is a small drum, two knocks close together, a puff of smoke, and a voice too small for somebody so round.
         On("pon", new Layer("coast_drum", .95f, 5, 90) { Pitch = 1.75f, Vary = .03f, Dull = 2100, Priority = 4 }, new Layer("temple_drum", .5f, 4, 60) { Pitch = 1.9f, Vary = .02f, Priority = 3 });
         On("knock-twice", new Layer("bar_knock", .6f, 2, 34) { Pitch = 1.3f, Priority = 3 }, new Layer("bar_knock", .66f, 2, 34) { After = .24f, Pitch = 1.32f, Priority = 3 }); On("pon-puff", new Layer("cloth", .8f, 3, 34) { Pitch = .7f }, new Layer("leaves", .6f, 3, 34) { Pitch = 1.3f, After = .04f });
+        // The child in the silk house. Stand-ins until there are recordings of its own.
+        On("child-laughs", new Layer("ape_whimper", .5f, 3, 46) { Throat = true, Pitch = 2.3f, Priority = 4, Vary = .06f }, new Layer("ape_whimper", .4f, 3, 46) { Throat = true, Pitch = 2.6f, After = .17f, Priority = 4, Vary = .06f }); On("child-cries", new Layer("ape_whimper", .7f, 3, 40) { Throat = true, Pitch = 2.0f, Priority = 4 });
+        On("patter", new Layer("foot_small", .8f, 2.2f, 30) { Vary = .08f, Priority = 3 }); On("patter-earth", new Layer("foot_small", .7f, 2.2f, 26) { Pitch = .85f, Dull = 900, Vary = .08f, Priority = 3 }); On("ball", new Layer("wood_tap", .4f, 2, 26) { Pitch = .5f, Vary = .08f }, new Layer("cloth", .3f, 1.6f, 16));
         On("yip", new Layer("ape_whimper", .7f, 4, 60) { Throat = true, Pitch = 1.7f, Priority = 3 });
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });
         On("kappa-fall", new Layer("slam_hit", .7f, 3, 60) { Pitch = 1.25f, Priority = 3 }, new Layer("splash", .5f, 3, 40) { After = .03f });

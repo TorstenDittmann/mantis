@@ -76,8 +76,8 @@ internal sealed class SilkPicture
         bool lit = n.Mood is Reeling.Reels or Reeling.Pulls or Reeling.Busy; _lamp = Math.Clamp(_lamp + (lit ? 1 : -1) * dt * (lit ? .6f : 3.5f), 0, 1); float glow = Homestead.Glow(canvas), flicker = 1 + .05f * Sin(canvas.Time * 9) * Sin(canvas.Time * 3.1f) + .03f * Sin(canvas.Time * 23);
         // The reel turns by itself, quicker when a thread is tight.
         float quick = n.Mood == Reeling.Reels ? 1 + 2.6f * float.Lerp(n.TautBefore, n.Taut, canvas.Blend) : n.Mood == Reeling.Pulls ? t < Silk.Strains ? 1.5f : 14 : 0; _quick += (quick - _quick) * (1 - Exp(-Min(dt, .1f) * 6)); _phase += Min(dt, .1f) * _quick * 2.6f;
-        Paper(canvas, n, w, place, glow); if (far > 75) { (n.Mood == Reeling.Gone ? SilkHouse.Hangs : SilkHouse.Leans).Draw(canvas, place); return; }
-        bool up = SilkHouse.Up(canvas.Eye); if (!up) (n.Mood == Reeling.Gone ? SilkHouse.Hangs : SilkHouse.Leans).Draw(canvas, place); SilkHouse.Middle(n.Torn).Draw(canvas, place);
+        bool owned = CountToTen.Owned(w); if (owned) _lamp = CountPicture.Light(w, canvas); Paper(canvas, n, w, place, glow); if (far > 75) { (n.Mood == Reeling.Gone ? SilkHouse.Hangs : SilkHouse.Leans).Draw(canvas, place); return; }
+        bool up = SilkHouse.Up(canvas.Eye); if (!up) (n.Mood == Reeling.Gone ? SilkHouse.Hangs : SilkHouse.Leans).Draw(canvas, place); if (owned) { for (int i = 0; i < 3 && !up; i++) if (i != 0) SilkHouse.Things_[i].Draw(canvas, Matrix4x4.CreateRotationY(i == 1 ? .5f : -.30f) * Matrix4x4.CreateTranslation(Silk.In(Silk.Yard(Silk.Weights[i].At.X, Silk.Weights[i].At.Z))) * place); return; } SilkHouse.Middle(n.Torn).Draw(canvas, place);
         if (!up) Step(canvas, w, place); if (!up) Reel(canvas, n, w, place); Weights(canvas, n, w, t); if (far < 45) Threads(canvas, n, w, t); if (far < 28 && (up || Silk.Within(Silk.In(canvas.Eye)))) Loft(canvas, n, w, place); Outside(canvas, w);
         if (_lamp > .02f)
         {
@@ -90,8 +90,9 @@ internal sealed class SilkPicture
 
     private void Paper(Canvas canvas, Silk n, ProjectGame w, in Matrix4x4 place, float glow)
     {
-        bool busy = n.Mood == Reeling.Busy; float show = _lamp * glow * 1.5f; foreach (var (name, mesh) in Panes[n.Torn ? 1 : 0].Value)
+        bool busy = n.Mood == Reeling.Busy; float show = _lamp * glow * 1.5f; foreach (var (name, mesh) in Panes[n.Torn && !CountToTen.Owned(w) ? 1 : 0].Value)
         {
+            if (CountToTen.Owned(w)) { if (name is "low-left" or "low-right" or "over" or "her2") continue; canvas.Scene.Batches.Add(new(mesh, [new(place, new(show * (name.StartsWith("window") ? .4f : name.StartsWith("front") ? .12f : .6f), 0, 0, 0))]) { StaticTransforms = true, Id = $"home-silk-pane-{name}o", Passes = RenderPass.Color, Layers = Shades.Fine }); continue; }
             bool her = name.StartsWith("her"), front = name.StartsWith("front"), window = name.StartsWith("window"); float bright = window ? .55f : front || her ? busy ? 1.1f : .42f : busy ? .22f : 1; float does = n.Mood == Reeling.Reels || n.Mood == Reeling.Pulls && !her ? window || front || her ? 0 : 1 : busy && (her || front) ? 2 : 0;
             float extra = window && w.Fact("silk.left") != "" && n.Mood != Reeling.Gone ? 1.5f : 1; canvas.Scene.Batches.Add(new(mesh, [new(place, new(show * bright * extra, _phase, does, Min(3, _quick * .4f)))]) { StaticTransforms = true, Id = $"home-silk-pane-{name}{(n.Torn ? "t" : "")}", Passes = name == "torn" ? RenderPass.Transparent : RenderPass.Color, Layers = Shades.Fine });
         }

@@ -28,6 +28,7 @@ internal static partial class All
         Orchard,
         Paper,
         PaperHouse,
+        Count,
         Parade,
         Ropeway,
         Roots,
