@@ -16,7 +16,7 @@ internal sealed class ApeMotion
     public readonly float[] Face = new float[ApeFace.Shapes.Length], FaceWas = new float[ApeFace.Shapes.Length];
     /// <summary>How bright the eyes throw light back.</summary>
     public float Glow { get; private set; }
-    private const float HeadSize = 1.15f;
+    private const float HeadSize = 1.22f, HandSize = 1.16f;
     private float _jaw = .05f, _lid = .5f; private int _blink = 90, _age; private readonly float[] _curl = [.5f, .5f]; private readonly Vector3[] _palm = [Vector3.UnitY, Vector3.UnitY], _lock = new Vector3[ManeChains * 2], _speed = new Vector3[ManeChains * 2]; private Vector2 _gaze; private Vector3 _belly, _bellySpeed; private bool _placed;
 
     /// <summary>A cut that stays: where it is on its bone, how wide, and how old.</summary>
@@ -109,10 +109,10 @@ internal sealed class ApeMotion
             // On its knuckles the hand stands under the arm, otherwise it goes on along it.
             var wrist = f.A + way * .64f; var along = flat ? Unit(way + new Vector3(0, -.6f, 0), way) : way; var zed = _palm[s] - along * Vector3.Dot(_palm[s], along); zed = Unit(zed, right) * sign; var x = Unit(Vector3.Cross(along, zed), right);
             if (grasps) { var (at, to, inside) = ape.Hold; wrist = Vector3.Lerp(wrist, at, _grasp); along = Unit(Vector3.Lerp(along, to, _grasp), to); x = Unit(Vector3.Lerp(x, Vector3.Cross(to, inside * sign), _grasp), x); x = Unit(x - along * Vector3.Dot(x, along), x); }
-            Set(Hand + s, Frame(wrist, wrist + along, x)); var turned = Bent(f.A, f.B, hinge, bindB, bindC, bound, Fore + s); var own = Vector3.Transform(Vector3.UnitX, turned); var half = Unit(own + x * (Vector3.Dot(own, x) > -.8f ? 1 : .2f), own); Set(Fore + s, Frame(f.A, wrist, half));
+            Set(Hand + s, Frame(wrist, wrist + along, x), HandSize); var turned = Bent(f.A, f.B, hinge, bindB, bindC, bound, Fore + s); var own = Vector3.Transform(Vector3.UnitX, turned); var half = Unit(own + x * (Vector3.Dot(own, x) > -.8f ? 1 : .2f), own); Set(Fore + s, Frame(f.A, wrist, half));
             _curl[s] = To(_curl[s], grasps ? _grasp > .8f ? .92f : .15f : curl, grasps ? .4f : .28f); float c = _curl[s];
-            for (int i = 0; i < 4; i++) { int b = Finger + s * 8 + i * 2; float spread = (1 - c) * (i - 1.5f) * -.10f * sign, bend = c * (1.35f + .08f * i) - .12f; Ride(b, Hand + s, Spin(Vector3.UnitZ, spread) * Spin(Vector3.UnitX, bend * sign)); Ride(b + 1, b, Spin(Vector3.UnitX, (c * 1.55f - .05f) * sign)); }
-            int t = Thumb + s * 2; Ride(t, Hand + s, Spin(Vector3.UnitX, c * .55f * sign)); Ride(t + 1, t, Spin(Vector3.UnitX, c * .75f * sign));
+            for (int i = 0; i < 4; i++) { int b = Finger + s * 8 + i * 2; float spread = (1 - c) * (i - 1.5f) * -.10f * sign, bend = c * (1.35f + .08f * i) - .12f; Ride(b, Hand + s, Spin(Vector3.UnitZ, spread) * Spin(Vector3.UnitX, bend * sign), HandSize); Ride(b + 1, b, Spin(Vector3.UnitX, (c * 1.55f - .05f) * sign), HandSize); }
+            int t = Thumb + s * 2; Ride(t, Hand + s, Spin(Vector3.UnitX, c * .55f * sign), HandSize); Ride(t + 1, t, Spin(Vector3.UnitX, c * .75f * sign), HandSize);
 
             // ---- Legs
             Bone h = B(s == 0 ? Part.ThighL : Part.ThighR), n = B(s == 0 ? Part.ShinL : Part.ShinR); var ankle = n.B + new Vector3(0, .045f, 0); Set(Thigh + s, Frame(h.A, h.B, right)); Set(Shin + s, Frame(n.A, ankle, right));
@@ -128,7 +128,7 @@ internal sealed class ApeMotion
     /// <summary>What the face and the hands do in each mood. A palm is given to the right, up and ahead, for the right hand.</summary>
     private void Expression(Ape ape, out float open, out float lid, out float curl, out Vector3 palm, out bool flat)
     {
-        Span<float> want = stackalloc float[Face.Length]; float quick = .22f, breath = .5f + .5f * Sin(_age * .07f); (open, lid, curl, palm, flat) = (.04f + .05f * breath, .62f, .45f, default, false); int t = ape.Ticks;
+        Span<float> want = stackalloc float[Face.Length]; float quick = .22f, breath = .5f + .5f * Sin(_age * .07f); (open, lid, curl, palm, flat) = (.04f + .05f * breath, .74f, .45f, default, false); int t = ape.Ticks;
         float glow = ape.Fury > 0 || ape.Rage ? .75f : .28f; ref float brow = ref want[0]; ref float lift = ref want[1]; ref float snarl = ref want[2]; ref float grin = ref want[3]; ref float pout = ref want[4];
         if (ape.Rage || ape.Fury > 0) { brow = .7f; snarl = .45f; lid = .8f; }
         switch (ape.Mood)

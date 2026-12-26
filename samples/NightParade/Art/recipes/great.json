@@ -55,6 +55,12 @@
     "great_ring": {
       "source": "great/ring.glsl"
     },
+    "great_ape": {
+      "source": "great/ape.generated.glsl"
+    },
+    "great_pelt": {
+      "source": "great/pelt.generated.glsl"
+    },
     "great_stroke": {
       "source": "great/stroke.glsl"
     },
