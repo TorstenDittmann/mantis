@@ -94,7 +94,7 @@ internal static class ShutGate
         if (Open(w)) { n.Ahead = Exact.Unit(Exact.Mix(n.Ahead, near < 5 ? Exact.Unit(Exact.Flat(h.Feet - On(n.At))) : Out(.35f, 0, 1), .06f)); return; }
         n.Ahead = Exact.Unit(Exact.Mix(n.Ahead, near < 6 ? Exact.Unit(Exact.Flat(h.Feet - On(n.At))) : Out(0, 0, 1), .06f));
         if (w.VoiceTicks > 0 || w.Rival != null || w.Running is Tale.Parting) return;
-        if (w.Fact("gate.met") == "" && near < 10.5f) { w.Facts["gate.met"] = "1"; w.Cue("wood", On(Post, .1f), .7f); Says(w, n, "“Halt,” says the guard. “The word.”"); }
+        if (w.Fact("gate.met") == "" && near < 10.5f) { w.Facts["gate.met"] = "1"; w.Cue("wood", On(Post, .1f), .7f); Says(w, n, "“Halt,” says the guard. “The word?”"); }
         else if (passes && p.X < FellFrom && n.Holes < 2) Says(w, n, n.Holes++ == 0 ? "“That is not a way,” the guard calls after you. “That is a hole in the wall.”" : "“I have not seen you,” calls the guard.");
     }
 
@@ -142,8 +142,8 @@ internal static class ShutGate
         // Somebody kneels before his gate and does not answer. See Tale.Remains.
         if (Tale.Remains.Who(w) == "tokuji" && w.Fact("left.cape") == "" && w.Fact("said.guard.kneels") == "") return Next(w, "guard.kneels", "“He is still thinking about the word,” says the guard.");
         if (w.Fact("said.guard.kneels") != "" && w.Fact("left.cape") != "" && w.Fact("said.guard.gone") == "") return Next(w, "guard.gone", "“He has gone round,” says the guard. “I saw nothing.”");
-        if (Open(w)) return Next(w, "guard.open", "“It draws,” says the guard. “I had forgotten that a gate draws.”", "“Everybody still goes round,” he says. “Look at the tracks.”", "“The word is Thaw,” he says to you, as if you were new. “Pass it on.”");
-        if (w.Fact("gate.dents") != "" && w.Fact("said.guard.dents") == "") return Next(w, "guard.dents", "“They knocked,” says the guard. “One gets used to it.”");
+        if (Open(w)) return Next(w, "guard.open", "“There is a draught,” says the guard. “I had forgotten that about gates.”", "“Everybody still goes round,” he says. “Look at the tracks.”", "“The word is Thaw,” he says to you, as if you were new. “Pass it on.”");
+        if (w.Fact("gate.dents") != "" && w.Fact("said.guard.dents") == "") return Next(w, "guard.dents", "“They knocked,” says the guard. “All night. Then they knocked less.”");
         if (w.Fact("said.castle.door") != "" && w.Fact("castle.end") == "" && w.Fact("said.guard.lord") == "") return Next(w, "guard.lord", "“He asks for it up there as well,” says the guard. “It is his word. He gave it to me, and I tied it up so that nobody would take it.”");
         if (w.Fact("gate.knows") != "") return Next(w, "guard.knows", "“You can go round,” he says. “Everybody goes round.”", "“Somebody has to say it to me,” he says. “I cannot say it to myself.”");
         return Next(w, "guard", "“I ask, and you answer,” says the guard. “That is how a gate works.”", "“Nobody has known it for forty winters,” he says. “Not even I. It is a good word.”", "“Plum,” he says to the gate, and waits. “No. Not plum.”", "“Forty came once,” he says. “I kept to the rule.”", "“Pine,” he says to the gate. It stays shut.");

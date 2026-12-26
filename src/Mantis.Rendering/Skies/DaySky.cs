@@ -38,6 +38,8 @@ public sealed record DaySkySettings
     public Vector3 Ground { get; init; } = new(.22f, .2f, .17f);
     /// <summary>Brightness of the stars. Zero hides them.</summary>
     public float Stars { get; init; } = 1;
+    /// <summary>Brightness of the Milky Way. It turns with the stars and fades with them. Zero, the default, hides it.</summary>
+    public float MilkyWay { get; init; }
     /// <summary>Sizes of the drawn discs relative to the real sun and moon, which are half a degree wide.</summary>
     public float SunSize { get; init; } = 1;
     /// <inheritdoc cref="SunSize"/>
@@ -65,6 +67,7 @@ public sealed record DaySkySettings
         Check(Unit(MoonColor), nameof(MoonColor), "a color in [0, 1]");
         Check(Unit(Ground), nameof(Ground), "a color in [0, 1]");
         Check(Stars is >= 0 and <= 100, nameof(Stars), "a brightness in [0, 100]");
+        Check(MilkyWay is >= 0 and <= 100, nameof(MilkyWay), "a brightness in [0, 100]");
         Check(SunSize is > 0 and <= 50, nameof(SunSize), "a size in (0, 50]");
         Check(MoonSize is > 0 and <= 50, nameof(MoonSize), "a size in (0, 50]");
         Check(Adaptation is >= 0 and <= 1, nameof(Adaptation), "an adaptation in [0, 1]");
@@ -143,13 +146,18 @@ public sealed class DaySky
     /// The sky at a time in hours of local solar time: 12 is noon, when the sun is highest. Hours past 24 continue
     /// into the next days, which moves the moon and the season along.
     /// </summary>
-    public Frame At(double hours, SkyWeather weather = default)
+    /// <param name="moonDays">
+    /// Days that the moon runs ahead of <see cref="DaySkySettings.MoonAge"/>, for a month of another length than the real one. The
+    /// season stays where it is.
+    /// </param>
+    public Frame At(double hours, SkyWeather weather = default, double moonDays = 0)
     {
+        if (!(Math.Abs(moonDays) <= 1e7)) throw new ArgumentOutOfRangeException(nameof(moonDays), "Expected days in [-1e7, 1e7].");
         if (!(hours is >= 0 and <= 1e7)) throw new ArgumentOutOfRangeException(nameof(hours), "Expected hours in [0, 1e7].");
         if (!(weather.Clouds is >= 0 and <= 1) || !(weather.Haze is >= 0 and <= 1))
             throw new ArgumentOutOfRangeException(nameof(weather), "Expected clouds and haze in [0, 1].");
         if (!(weather.Storm is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(weather), "Expected a storm in [0, 1].");
-        var (sun, moon, stars, lit) = Bodies(hours);
+        var (sun, moon, stars, lit) = Bodies(hours, moonDays);
         float haze = MathF.Round(weather.Haze * 32) / 32;
         if (_air == null || _airHaze != haze) (_air, _airHaze) = (new AirModel(haze, Settings.Ground), haze);
 
@@ -203,12 +211,12 @@ public sealed class DaySky
     }
 
     // Directions to the sun and moon, the turn of the stars and the lit share of the moon.
-    private (Vector3 Sun, Vector3 Moon, Quaternion Stars, float Lit) Bodies(double hours)
+    private (Vector3 Sun, Vector3 Moon, Quaternion Stars, float Lit) Bodies(double hours, double moonDays)
     {
         double days = hours / 24;
         double year = (Settings.DayOfYear - 80 + days) / 365.2422 * Math.Tau;
         // The moon follows the sun's yearly path, one lap ahead per month. Its own tilt of five degrees is left out.
-        double month = (Settings.MoonAge + days) / 29.530588 * Math.Tau;
+        double month = (Settings.MoonAge + moonDays + days) / 29.530588 * Math.Tau;
         var (sunAscension, sunDeclination) = Path(year);
         var (moonAscension, moonDeclination) = Path(year + month);
         double turn = (hours - 12) / 24 * Math.Tau + sunAscension;
@@ -458,6 +466,8 @@ public sealed class DaySky
         /// <summary>Share of the stars that shows, for example less while a picture is exposed long for the last light.</summary>
         public float Stars { get; set; } = 1;
         internal Vector3 SunDisc { get; init; }
+        /// <summary>Strength of a ring around the moon in [0, 1], which thin ice clouds draw 22 degrees away from it.</summary>
+        public float Halo { get; set; }
 
         /// <summary>The radiance that the sky shows in a direction, without the discs of the sun and moon and the stars.</summary>
         public Vector3 Radiance(Vector3 direction) =>
@@ -488,7 +498,8 @@ public sealed class DaySky
         {
             var s = _sky.Settings;
             var (high, low) = _sky.Images(_sun.Table, _moon.Table);
-            var factors = new PbrMaterial(new(SunDisc, 1), 0, 1);
+            // The alpha of a sky means nothing, so it carries the ring around the moon.
+            var factors = new PbrMaterial(new(SunDisc, Math.Clamp(.06f * s.MoonIntensity * MoonPhase * MoonPhase * Halo, 0, 1)), 0, 1);
             // The dome lies on the cleared far plane, so it has no depth to write. Without it the world can share one pass
             // for depth and motion.
             var material = Shader.Value.CreateMaterial(factors, new() { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false })
@@ -499,10 +510,11 @@ public sealed class DaySky
                     s.SunIntensity * DiscBrightness))
                 .With("skyHigh", high).With("skyLow", low);
             var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = material };
-            var q = StarTurn;
+            // Three numbers tell a turn if the fourth is not negative. Its place carries the Milky Way.
+            var q = StarTurn.W < 0 ? -StarTurn : StarTurn;
             return new Batch(mesh, [new Instance(Matrix4x4.CreateScale(100), new(GroundLight, s.MoonIntensity * MoonBrightness))])
             {
-                Passes = RenderPass.Color, Data = [new(q.X, q.Y, q.Z, q.W)], Id = "sky"
+                Passes = RenderPass.Color, Data = [new(q.X, q.Y, q.Z, s.MilkyWay)], Id = "sky"
             };
         }
 

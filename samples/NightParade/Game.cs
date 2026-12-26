@@ -122,7 +122,7 @@ public sealed partial class ProjectGame : MenuGame
     protected override void Anew()
     {
         if ((Staged ?? Show.Stage) != null) return;
-        GoOut(); (Voice, VoiceTicks) = ("", 0); Tell("Every light down there is a place, and every road is open.", 330);
+        GoOut(); (Voice, VoiceTicks) = ("", 0); Tale.Sixtieth.Begins(this);
     }
 
     /// <summary>One sits down in the litter, and four men carry it into the forest until it is night.</summary>
