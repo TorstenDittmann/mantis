@@ -15,10 +15,12 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     /// <summary>One who hurries to the next hunt, one who looks at everything, and one who goes round every fight.</summary>
     internal enum Kind { Hurried, Curious, Shy }
     private readonly float _skill = kind == Kind.Hurried ? .75f : .6f;
-    private readonly Newcomer _first = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
+    private readonly Newcomer _first = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, Mild(kind));
     private readonly float _able = kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f };
-    private readonly Pilot _hands = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
+    private readonly Pilot _hands = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, Mild(kind));
     private readonly SeededRandom _random = new(seed, 77);
+    /// <summary>The hurried one kills, the curious one talks, and the shy one paints from as far away as it can.</summary>
+    internal static Verdict Mild(Kind kind) => kind switch { Kind.Hurried => Verdict.Killed, Kind.Curious => Verdict.Settled, _ => Verdict.Bound };
 
     public bool Free { get; private set; }
     /// <summary>Where it goes now, and why. Empty while it knows of nothing that it would want.</summary>
@@ -187,7 +189,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             if (_hand == null) return null;
         }
         else _hand = game.Noticed!.First(x => x.Id == _hand.Id && Far(x.At, _hand.At) < 3);
-        var to = _hand; if (++_tries > 60 * 14) { _given.Add(to.Id); if (_used.GetValueOrDefault(to.Id) == 0) Trouble.Add($"cannot reach '{to.Id}: {to.Text}' at {to.At:0.0}, stands at {h.Feet:0.0}"); _hand = null; return null; }
+        var to = _hand; if (++_tries > 60 * 22) { _given.Add(to.Id); if (_used.GetValueOrDefault(to.Id) == 0) Trouble.Add($"cannot reach '{to.Id}: {to.Text}' at {to.At:0.0}, stands at {h.Feet:0.0}"); _hand = null; return null; }
         if (game.Offer?.Id == to.Id) { if (game.Tick % 24 != 0) return Look(to.At, default); _used[to.Id] = _used.GetValueOrDefault(to.Id) + 1; _hand = null; _idle = 30; _stays = 0; return Look(to.At, new(Held: Interact, Pressed: Interact)); }
         float far = Length(to.At - h.Eyes); return far > to.Reach * .72f ? Walk(Round(to), false) with { LookY = Pitch(to.At) } : Look(to.At, _tries % 200 > 150 ? new(MoveX: _tries / 200 % 2 == 0 ? 1 : -1) : default);
     }
@@ -246,6 +248,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     private Vector3? Heart(string id) => id switch
     {
         "castle" when !_used.ContainsKey("castle.door") && !_used.ContainsKey("castle.knock") => MantisProject.Pass.Castle.Hall,
+        // The woman who counts sits high up inside the bath, and the paper that names her says "by day".
+        "yunomori" when game.Fact("water.asked") == "" && game.Fact("hunt.water") == "" && MantisProject.Pass.Rooms.Counts(game) && Far(MantisProject.Pass.Rooms.Shino, game.Hunter.Feet) > 1.7f => MantisProject.Pass.Rooms.Shino,
         _ => null
     };
     private PlayerCommand Go()

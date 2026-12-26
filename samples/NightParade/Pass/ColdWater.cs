@@ -322,7 +322,7 @@ internal sealed class ColdWater : Hunt
             float far = Far(Flat(g.Feet), Flat(h.Feet));
             if (g.Mood == GuestMood.Kneels)
             {
-                if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); var wish = Right_(w) ? n.Wish : Verdict.Killed; if (g.Ticks < 240) return Look(g.Head, default, .06); if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(g.Feet, false) with { Held = None };
+                if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); var wish = Right_(w) ? n.Wish : Verdict.Killed; if (g.Ticks < 240) return Look(g.Head, default, .06); if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(g.Feet, false) with { Held = None };
                 return Look(g.Head, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire));
             }
             bool bait = skill > .66f, holds = skill > .33f; var away = h.Feet + Scale(Unit(Flat(h.Feet - g.Feet)), 3);

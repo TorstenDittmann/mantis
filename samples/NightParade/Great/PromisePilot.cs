@@ -25,7 +25,7 @@ internal static class PromisePilot
         if (it.Mood == Care.Lies) return it.Ticks < 110 ? Look(Roots.Grave, default, .08) : Uses("promise.earth", Roots.Grave + new Vector3(-1.75f, .2f, 0));
         if (it.Mood == Care.Stops)
         {
-            if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); if (it.Ticks < 100) return Look(it.Heart, default, .06);
+            if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); if (it.Ticks < 100) return Look(it.Heart, default, .06);
             if (n.Wish == Verdict.Settled) return w.Fact("roots.took") != "" && w.Fact("roots.paid") == "" && n.Plan++ > 200 ? Uses("promise.pay", Roots.Spade_ + new Vector3(0, -.45f, 0)) : Uses("promise.spade", Roots.Spade_); var by = it.Feet + new Vector3(1.2f, 0, .7f); if (far > 2.0f) return Drift(by, it.Heart); return n.Wish == Verdict.Bound ? Look(it.Heart, new(Held: Reload)) : Strike(it.Heart);
         }
         // Where to stand: in the south of the grave while she is in the wall, and later out of her way.

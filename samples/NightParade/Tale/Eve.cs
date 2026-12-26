@@ -10,7 +10,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal static class Eve
 {
-    private const int Calls = 3;
+    private const int Calls = 4;
     /// <summary>The great ones, and the fact in which each has left how it went.</summary>
     private static readonly string[] Great = ["hunt.ape", "hunt.satori", "hunt.sarugami", "hunt.tengu", "hunt.roots", "castle.end", "whale.end", "fox.end", "temple", "nozuchi", "wet"];
     private static bool Ended(ProjectGame w, string fact) => fact.StartsWith("hunt.") ? w.Fact(fact) is "killed" or "bound" or "settled" : w.Fact(fact) is not ("" or "awake" or "heard" or "met" or "1");
