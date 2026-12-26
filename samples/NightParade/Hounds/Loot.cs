@@ -79,7 +79,7 @@ internal sealed class Loot
             case Does.Gives:
                 float creeps = Far(_from, _at) < .6f ? .22f : 1.4f; bool back = Walks(creeps); Is(Way(creeps), back ? _since % 400 > 250 ? Lies : eyes : eyes, back ? "holds" : "glum"); break;
             case Does.Buries:
-                bool over = Walks(1.6f); int then = _since - (int)(Far(_from, _at) / 1.6f * 60); Is(Way(1.6f), over ? Heap(On) : _at, over ? "dig" : null); if (over && then % 26 == 5) w.Cue("dig", Heap(On), .45f); if (then == 170) { w.Facts.Remove("loot." + On); w.Facts["loot.brush"] = "left"; }
+                bool over = Walks(1.6f); int then = _since - (int)(Far(_from, _at) / 1.6f * 60); Is(Way(1.6f), over ? Heap(On) : _at, over ? "dig" : null); if (over && then % 26 == 5) w.Cue("dig", Heap(On), .45f); if (then == 170) w.Facts.Remove("loot." + On);
                 if (then > 200) { Lets(w); w.Cue("shake", d.Feet, .5f); } break;
         }
     }
@@ -120,7 +120,7 @@ internal sealed class Loot
         {
             if (w.Fact("loot.brush") != "") yield break; var lies = n.Lies + new Vector3(0, .06f, 0);
             yield return new("loot.brush", lies, "Take the brush", g => { g.Facts["loot.brush"] = "has"; g.Facts["astray.loot"] = "took"; g.Cue("cloth", lies, .4f); var t = Of(g); t.Lets(g); g.Cue("bark", g.Dog.Feet, .7f); }) { Reach = 2.4f };
-            yield return new("loot.leave", lies + new Vector3(0, -.05f, 0) + Scale(Unit(Flat(w.Dog.Feet - lies)), .5f), "Push it back to him", g => { g.Facts["astray.loot"] = "left"; g.Cue("sniff", g.Dog.Feet, .8f); var t = Of(g); t.Do(g, Does.Buries, t.Beyond(g, .66f)); }) { Reach = 2.6f };
+            yield return new("loot.leave", lies + new Vector3(0, -.05f, 0) + Scale(Unit(Flat(w.Dog.Feet - lies)), .5f), "Push it back to him", g => { g.Facts["astray.loot"] = g.Facts["loot.brush"] = "left"; g.Cue("sniff", g.Dog.Feet, .8f); var t = Of(g); t.Do(g, Does.Buries, t.Beyond(g, .66f)); }) { Reach = 2.6f };
             yield break;
         }
         if (holds < 0 || Far(h.Feet, Heap(holds)) > 2.4f) yield break; string what = Thing(w); if (what == "brush") yield break; var there = Heap(holds) + new Vector3(0, .06f, 0);
