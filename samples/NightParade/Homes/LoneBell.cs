@@ -210,7 +210,7 @@ internal static class LoneBell
         w.Facts["bell.left"] = (left - 1).ToString(); w.Facts["bell.next"] = (now + Apart).ToString(); w.Facts["bell.rang"] = now.ToString();
         // From the other end of the island it comes as if from behind the next hill.
         var from = far < 420 ? Middle : h.Eyes + Exact.Scale(Exact.Unit(Exact.Flat(Middle - h.Feet)), 400); w.Cue("lone-bell", from, 1); if (far < .6f && h.Eyes.Y > Middle.Y - .5f) h.Shake = MathF.Max(h.Shake, 1.2f);
-        if (far > 60 && w.Fact("bell.heard") == "") { w.Facts["bell.heard"] = "1"; w.Tell("Somewhere on the mountain a bell rings. In the houses somebody begins to count.", 420); }
+        if (far > 60 && w.Fact("bell.heard") == "" && !Tale.Quiet.Here(w)) { w.Facts["bell.heard"] = "1"; w.Tell("Somewhere on the mountain a bell rings. In the houses somebody begins to count.", 420); }
     }
 
     // ---------------------------------------------------------------- the picture
