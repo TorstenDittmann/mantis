@@ -105,6 +105,7 @@ public sealed partial class ProjectGame
         ("wary:crows@11", false, [20]),
         ("wary:hares:close@10", false, [20]),
         ("wary:boars:close@10", false, [20]),
+        ("wary:frogs@19", false, [40]),
         ("salt:day@20", false, [20]),
         ("umbrellas:shake@12.6", false, [20]),
         ("umbrellas:see@14.5", false, [20]),
