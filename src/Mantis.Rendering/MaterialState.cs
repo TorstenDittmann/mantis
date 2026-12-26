@@ -67,6 +67,14 @@ public readonly record struct MaterialState
     /// </summary>
     public int Order { get; init; }
 
+    // Hosts look pipelines up by this for every draw. The equality that a record gets asks a comparer for each field, and a browser
+    // interprets those.
+    public bool Equals(MaterialState other) => Blend == other.Blend && Cull == other.Cull && _noDepthTest == other._noDepthTest
+        && _noFog == other._noFog && DepthWrite == other.DepthWrite && Order == other.Order;
+
+    public override int GetHashCode() => ((int)Blend | (int)Cull << 8 | (_noDepthTest ? 1 << 16 : 0) | (_noFog ? 1 << 17 : 0)
+        | (DepthWrite is { } writes ? writes ? 1 << 18 : 1 << 19 : 0)) * 397 ^ Order;
+
     /// <summary>The blend a draw uses in the given pass, with Pass resolved to Mix.</summary>
     public MaterialBlend BlendIn(RenderPass pass) => Blend == MaterialBlend.Pass ? MaterialBlend.Mix : Blend;
 

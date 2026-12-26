@@ -78,6 +78,7 @@ public partial class GpuHost : IDisposable
     public GpuHost(int width, int height, string quality, IGpuWindow? window)
     {
         _window = window;
+        OrdersLater = window != null;
         _trace = new(Stopwatch.GetTimestamp());
         _pool = new();
         _family = [this];
