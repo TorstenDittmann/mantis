@@ -81,7 +81,7 @@ internal sealed class Mien
         "It is an honour", "I would not have run", "It is quiet now", "Dead, it said on the paper", "Stupid dreams", "I slept", "It is mostly rice", "A dry summer", "I count the bags", "It is polite", "I heard nothing at all", "“A rat,”", "In the loft"
     ];
     /// <summary>One sentence of a line: when it begins and ends, and whether it is true.</summary>
-    private readonly record struct Piece(float From, float To, bool Lie);
+    private readonly record struct Piece(float From, float To, bool Lie, Feeling Feels = Feeling.None);
     /// <summary>The sentences as they are heard. The mouth knows where they begin, for between them it rests.</summary>
     private static Piece[] Pieces(string text, MouthCue[] cues, float seconds, char[]? marks = null)
     {
@@ -93,7 +93,7 @@ internal sealed class Mien
             float a = done / letters; done += one.Length; float b = done / letters; int i = Math.Clamp((int)Round(a * open.Length), 0, open.Length - 1), j = Math.Clamp((int)Round(b * open.Length) - 1, i, open.Length - 1);
             // The longest rest near the place where it should begin is where it does begin.
             if (to.Count > 0) { int best = i; float most = 0; for (int k = Math.Max(1, i - open.Length / 8 - 1); k <= Math.Min(open.Length - 1, i + open.Length / 8 + 1); k++) if (open[k] - open[k - 1] > most) (best, most) = (k, open[k] - open[k - 1]); i = best; to[^1] = to[^1] with { To = open[i - 1] + .12f }; }
-            to.Add(new(open[i], MathF.Min(seconds, open[Math.Max(i, j)] + .12f), Lies.Any(lie => one.Contains(lie, StringComparison.Ordinal))));
+            to.Add(new(open[i], MathF.Min(seconds, open[Math.Max(i, j)] + .12f), Lies.Any(lie => one.Contains(lie, StringComparison.Ordinal)), Feelings.Of(one)));
         }
         return [.. to];
     }
@@ -214,6 +214,15 @@ internal sealed class Mien
                 if (_pieces[k].Lie) lies = Max(lies, Ease((since - _pieces[k].From + .22f) / .16f) * Ease((_pieces[k].To + .55f - since) / .25f));
             }
             lead *= Ease((_pieces[^1].To + .9f - since) / .7f);
+            for (int k = 0; k < _pieces.Length; k++)
+            {
+                // The feeling is there before the first word of its sentence, and stays until the next one takes over. The last one stays longest: what one keeps to oneself comes when the words are over.
+                if (_pieces[k] is not { Lie: false, Feels: not Feeling.None and var feels } piece) continue; bool last = k == _pieces.Length - 1; float ends = last ? piece.To + 1.5f : MathF.Max(piece.To + .15f, _pieces[k + 1].From - .10f);
+                float has = Ease((since - piece.From + .26f) / .30f) * Ease((ends - since) / (last ? .8f : .30f)); if (has <= 0) continue; float s = Chance(line_(text, k), 33) > .5f ? 1 : -1, talks = since < piece.To ? .62f : 1; var (shapes, eyes, head) = Feelings.Shape(feels, s);
+                foreach (var (shape, much) in shapes) Add(shape, much * has * (shape.StartsWith("mouth", StringComparison.Ordinal) ? talks : 1)); var held = Blind ? default : eyes * (has * (last && since > piece.To ? 1 : .8f) * Ease((ends - .5f - since) / .3f)); left += held.X; up += held.Y; lead += head * has;
+                if (feels == Feeling.Laughs) { float puff = Feelings.Chuckle(since - piece.To - .05f); Add("jawOpen", .22f * puff); lead.Y += .07f * puff; }
+            }
+            static int line_(string text, int k) => text.Length * 31 + k;
             // The nod of a stressed word comes before it as well.
             if (Heard(text) is { } ahead) lead.Y -= .055f * Math.Clamp(Loud(ahead, since + .13f) * 1.6f - .7f, 0, 1);
         }

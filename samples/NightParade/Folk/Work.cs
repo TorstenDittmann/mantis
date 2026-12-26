@@ -7,7 +7,7 @@ namespace MantisProject.Folk;
 using Bone = Mantis.Rendering.Bone;
 
 /// <summary>What hands do besides lying in the lap. Mends, Carves and Forges are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Wets throws water upwards from a bucket, once for each whole number. Broom is a slow stroke with a long broom. Heels, on the heels with a straight back, and Beads, sitting or standing, are for monks. Straps holds the bands of what is on the back, and Shoulders with the right hand a pole that lies on the shoulder: both walk. Edge sits on the edge of a veranda, with Feet on the edge of the boards, and does not take Sits. Hush lays a finger on the lips. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers, Forges, Whisks, Sips, Pastes, Wets, Broom, Heels, Edge, Beads, Hush, Straps, Shoulders }
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers, Forges, Whisks, Sips, Pastes, Wets, Broom, Heels, Edge, Beads, Hush, Straps, Shoulders, Eats }
 
 internal sealed partial class Likeness
 {
@@ -125,6 +125,13 @@ internal sealed partial class Likeness
             case Work.Leans: { var (_, up, grip) = Strokes.Staff; Hold(true, grip + up * .048f, up, new(-.35f, 0, .94f), 1, .75f); Hold(false, grip - up * .048f, up, new(.30f, 0, .95f), 1, .75f); break; }
             // Tea: the left hand keeps the cup, the right one beats what is in it. And both hands round a cup, from the lap at 0 to the mouth at 1.
             case Work.Whisks: { float beat = Sin(Beat * Tau); Hold(true, Works.Bowl_ + new Vector3(.066f, .036f, -.004f), new(.10f, .95f, .05f), new(-.45f, 0, .89f), .45f, .6f); Hold(false, Works.Bowl_ + new Vector3(.004f + .013f * beat, .100f, -.006f), new(.10f * beat, 1, .10f), new(.40f, -.05f, .90f), .95f, .7f); break; }
+            case Work.Eats:
+            {
+                // The bowl comes up to the mouth, the sticks go the last bit of the way, and then somebody chews and looks into the street.
+                float lifts = Smooth(.10f, .24f, turn) * (1 - Smooth(.50f, .64f, turn)), bite = Smooth(.24f, .32f, turn) * (1 - Smooth(.42f, .50f, turn)), picks = Sin(Smooth(0, .14f, turn) * PI * 2) * .012f; var bowl = Vector3.Lerp(new(.060f, .975f, .270f), new(.035f, 1.150f, .225f), lifts);
+                Hold(true, bowl + new Vector3(.052f, -.004f, 0), new(-.05f, .97f, .05f), new(-.62f, -.05f, .78f), .45f, .75f); var tip = Vector3.Lerp(bowl + new Vector3(-.005f, .035f + picks, .005f), new(.004f, 1.262f, .150f), bite); var from = Vector3.Normalize(Vector3.Lerp(new(-.62f, .62f, .30f), new(-.70f, .12f, .70f), MathF.Max(bite, lifts * .5f)));
+                Hold(false, tip + from * .165f, -from, new(.55f, -.45f, .55f), .9f, .7f); break;
+            }
             case Work.Sips: { float up = Math.Clamp(Beat, 0, 1); up = up * up * (3 - 2 * up); var mid = Vector3.Lerp(new(0, .925f, .285f), new(0, 1.262f, .205f), up); foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1; Hold(left, mid + new Vector3(s * .062f, 0, 0), new(0, .97f, .10f - .5f * up), new(-s * .42f, .05f + .3f * up, .90f), .45f, .75f); } break; }
             case Work.Claps: case Work.Clappers: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
             // The right palm lies against the side of the shell, the left one carries it from below.
@@ -291,6 +298,13 @@ internal static class Works
         Needle = new(() => new Shape().Rod(V(0, 0, -.060f), V(0, 0, .120f), v => .0105f * Pow(MathF.Max(0, Sin(PI * Math.Clamp(.10f + .90f * v, 0, 1))), .45f), (u, v) => Grain(V(.42f, .31f, .15f), u, v, 18), 10, 18, .22f).Rod(V(0, 0, -.052f), V(0, 0, .062f), v => .0092f * (v is < .01f or > .99f ? .4f : 1) + .0009f * Sin(v * 150), (u, v) => V(.16f, .10f, .06f) * (.7f + .3f * Sin(v * 150)), 10, 60, .55f).Done(.7f)),
         Knife = new(() => new Shape().Rod(V(0, 0, -.052f), V(0, 0, .040f), v => .0100f * (v is < .004f or > .996f ? 0 : 1) + .0007f * Sin(v * 60), (u, v) => Grain(V(.13f, .085f, .05f), u, v, 20), 10, 20, .8f).Rod(V(0, 0, .036f), V(.004f, 0, .125f), v => .0095f * (1 - Pow(v, 5)), (u, v) => V(.36f, .37f, .39f) * (Abs(u - .5f) < .12f ? 1.5f : .8f), 10, 14, .12f).Done(.35f)),
         // Turned out of one piece of pale wood, and cut by a child: one still sees every stroke.
+        Rice = new(() =>
+        {
+            // A lacquered bowl on its foot, with a heap of rice in it.
+            Vector3 Turned(float u, float r, float y) => V(r * Cos(Tau * u), y, r * Sin(Tau * u)); Vector3 red = V(.30f, .045f, .030f), white = V(.86f, .80f, .68f);
+            return new Shape().Sheet(18, 1, (u, v) => Turned(u, .029f - .002f * v, -.040f + .014f * v), (_, _) => red * .7f).Sheet(18, 6, (u, v) => Turned(u, .027f + .036f * Sin(v * PI / 2), -.028f + .062f * v * v), (_, _) => red).Sheet(18, 1, (u, v) => Turned(u, .063f - .005f * v, .034f - .006f * v), (_, _) => red * 1.3f).Sheet(18, 5, (u, v) => Turned(u, .058f * (1 - v), .024f + .024f * Sin(v * PI / 2) + .002f * Sin(u * 50) * (1 - v)), (u, v) => white * (.9f + .1f * Sin(u * 44 + v * 9))).Done(.45f);
+        }),
+        Sticks = new(() => new Shape().Rod(V(-.002f, .004f, -.070f), V(-.003f, .001f, .165f), v => .0036f * (v is < .002f or > .998f ? 0 : 1) * (1 - .45f * v), (_, _) => V(.34f, .10f, .06f), 6, 6).Rod(V(.007f, -.005f, -.070f), V(.004f, 0, .165f), v => .0036f * (v is < .002f or > .998f ? 0 : 1) * (1 - .45f * v), (_, _) => V(.34f, .10f, .06f), 6, 6).Done(.5f)),
         Ladle = new(() => { Vector3 Bowl(float u, float v, float r) => V(0, .010f, .245f) + V(Sin(Tau * u) * Sin(v * 1.62f), -Cos(v * 1.62f) * .72f, Cos(Tau * u) * Sin(v * 1.62f)) * (r * (1 + .012f * Sin(u * 80) * Sin(v * 17))); return new Shape().Rod(V(0, 0, -.115f), V(0, .012f, .205f), v => .0088f * (v < .003f ? 0 : 1) * (1 - .15f * v), (u, v) => Grain(V(.52f, .37f, .20f), u, v, 30), 9, 20, .85f).Sheet(28, 10, (u, v) => Bowl(u, v, .046f), (u, v) => Grain(V(.50f, .35f, .19f), u, v, 14)).Sheet(28, 10, (u, v) => Bowl(u, v, .040f), (u, v) => Grain(V(.56f, .41f, .24f), u, v, 14) * (.55f + .45f * v)).Sheet(28, 1, (u, v) => Bowl(u, 1, .040f + .006f * v), (_, _) => V(.58f, .42f, .24f)).Done(.7f, true); }),
         Pot = new(() => { Vector3 On(float u, float v, float off) { float h = v < .5f ? v * 2 : 1, r = v < .5f ? .094f * Sqrt(MathF.Max(0, 1 - Pow(1 - h, 2.6f))) : .094f + .008f * Sin((v - .5f) * TauHalf); return V(Sin(Tau * u) * (r - off), -.225f + (v < .5f ? .055f * h * h : .055f + (v - .5f) * 2 * .080f) + (v < .02f ? off : 0), Cos(Tau * u) * (r - off)); } Vector3 Soot(float u, float v) => V(.030f, .028f, .027f) * (.7f + .8f * Dice((int)(u * 30), (int)(v * 14))) + V(.035f, .016f, .007f) * MathF.Max(0, Sin(u * 19 + v * 6)); return new Shape().Sheet(32, 16, (u, v) => On(u, v, 0), Soot).Sheet(32, 16, (u, v) => On(u, v, .005f), (u, v) => Soot(u, v) * .6f).Sheet(14, 1, (u, v) => V((u - .5f) * .006f * 0 + Cos(PI * u) * .100f, -.095f + .105f * Pow(MathF.Max(0, Sin(PI * u)), .6f), (v - .5f) * .007f), (_, _) => V(.05f, .045f, .04f)).Done(.62f, true); }),
         Drum = new(() =>
@@ -419,6 +433,7 @@ internal static class Works
             case Work.Stirs: Put(Paddle, Along(Strokes.Stir(beat - Floor(beat))) * body); break;
             case Work.Leans: Put(Stave, Along(Strokes.Staff) * body); break;
             case Work.Pastes: Put(Paper, body); Put(Needle, Matrix4x4.CreateScale(2.2f, 2.2f, .8f) * right); break;
+            case Work.Eats: Put(Rice, Matrix4x4.CreateRotationX(PI / 2) * Matrix4x4.CreateTranslation(0, -.050f, 0) * left); Put(Sticks, right); break;
             case Work.Sews: Put(Small, body); Put(Needle, Matrix4x4.CreateScale(.32f, .32f, .55f) * right); break;
             case Work.Carves: Put(Ladle, left); Put(Knife, right); break;
             case Work.Drums: Put(Stick, left); Put(Stick, right); Put(Drum, body); break;
