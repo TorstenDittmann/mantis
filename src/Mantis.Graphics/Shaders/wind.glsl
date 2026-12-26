@@ -38,6 +38,12 @@ vec3 windAt(vec3 position, float time) {
     float speed = 1. + mantisWind[frame].z * (mantisWindGust(position, frame) - .5);
     return vec3(mean.x * speed, 0., mean.y * speed);
 }
+// The gust at a world position, from 0 in a lull to 1 at its peak, equal to WindField.Gust. Calm air gives .5, so that what
+// a gust does to a color leaves a scene without wind as it is.
+float windGust(vec3 position, float time) {
+    int frame = mantisWindFrame(time);
+    return mantisWind[frame].xy == vec2(0.) ? .5 : .5 + mantisWind[frame].z * (mantisWindGust(position, frame) - .5);
+}
 // WindField.Load: 1 at 10 units per second.
 float mantisWindLoad(float speed) {
     float x = speed * speed / 100.;

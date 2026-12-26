@@ -872,6 +872,8 @@ internal sealed partial class Ape : Foe
 
     private Vector3 _was;
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == Mood.Attack && Blow is { } b && !_landed && b.Name != "throw" && Wind(b) + (b.Name == "leap" ? b.Strike : b.Strike / 2) - Ticks is >= 0 and var left ? left : -1;
     /// <summary>Whether a fist reaches the hunter in this tick.</summary>
     public override void Touch()
     {

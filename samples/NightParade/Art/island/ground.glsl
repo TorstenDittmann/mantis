@@ -21,7 +21,7 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
     vec3 p = i.position; float far = smoothstep(6., 45., away);
     vec4 a = TILE(litter, p.xz, 1.25), b = TILE(mossy, p.xz, 1.1), d = TILE(shingle, p.xz, 1.8); float wide = cloud(p.xz * .23), fine = cloud(p.xz * 3.1);
     // The sea sorts its pebbles: fine ones at the water, larger ones the further back it had to throw them, in long low walls. Every size lies turned another way, so no row goes on.
-    float high_ = p.y + 12., beach = smoothstep(430., 445., p.z) * step(.004, share.w) * (1. - smoothstep(6., 9., high_)); vec3 sort = vec3(1., 0., 0.); vec2 pa = p.xz + .5 * vec2(cloud(p.xz * .37), cloud(p.xz * .37 + 7.)), pb = turned(pa) + 3.1, pc = turned(pb) + 8.7;
+    float high_ = p.y + 12., beach = max(smoothstep(430., 445., p.z), 1. - smoothstep(-260., -240., p.z)) * step(.004, share.w) * (1. - smoothstep(6., 9., high_)); vec3 sort = vec3(1., 0., 0.); vec2 pa = p.xz + .5 * vec2(cloud(p.xz * .37), cloud(p.xz * .37 + 7.)), pb = turned(pa) + 3.1, pc = turned(pb) + 8.7;
     if (beach > 0.) {
         float back = high_ + 1.5 * (cloud(p.xz * .21 + 3.) - .5) + .8 * (cloud(p.xz * .9 + 13.) - .5) + .30 * sin(high_ * 5.5); vec4 g0 = mix(texture(shingle, pa / .62), texture(shingle, pb / 2.9), .55 * far), g1 = mix(texture(shingle, pb / 1.7), texture(shingle, pc / 6.1), .45 * far), g2 = texture(shingle, pc / 4.3);
         sort = vec3(1. - smoothstep(.35, 1.1, back), 0., smoothstep(1.5, 2.6, back)); sort.y = max(1. - sort.x - sort.z, 0.); vec3 lift = (sort + .7 * vec3(g0.a, g1.a, g2.a)) * step(.004, sort); sort = max(lift - max(lift.x, max(lift.y, lift.z)) + .14, 0.); sort /= sort.x + sort.y + sort.z;

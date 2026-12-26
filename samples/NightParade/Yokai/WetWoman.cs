@@ -259,6 +259,8 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     private void Squeezes(Hunter h) { w.Cue("slam", h.Feet, 1); h.Throw(Unit(Flat(h.Feet - Feet)), .3f, 24); w.Once("The ring shuts. Cut it before it does.", 160); Again(); }
 
     public override void Tick() { }
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == Wets.Lunges && !_hit && Ticks <= Rears + 4 ? Rears + 4 - Ticks : -1;
     public override void Touch()
     {
         var h = w.Hunter; if (Mood != Wets.Lunges || _hit || Ticks is < Rears or > Darts + 2 || Far(Body[0].A, h.Feet) > .95f) return; _hit = true; var answer = h.Struck(20, Feet, true, "serpent"); if (answer == Answer.Parried) { Go(Wets.Reels); w.Cue("scream", Head, .6f); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f);

@@ -45,7 +45,7 @@ internal sealed class Enough : Hunt
 
     private static void End(ProjectGame w, Verdict verdict)
     {
-        w.Facts.Remove("castle.ice"); var n = Of(w); var it = n.It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", it.Heart, 1.4f); w.Cue("flesh", it.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); } else { w.Friends++; w.Cue("breath", it.Head, .8f); w.Facts["castle.fires"] = "abcdef"; w.Cue("kindle", it.Head, 1); }
+        w.Facts.Remove("castle.ice"); Blade.Hands.Learns(w, "guard", Blade.Hands.How(verdict)); var n = Of(w); var it = n.It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", it.Heart, 1.4f); w.Cue("flesh", it.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); } else { w.Friends++; w.Cue("breath", it.Head, .8f); w.Facts["castle.fires"] = "abcdef"; w.Cue("kindle", it.Head, 1); }
         if (verdict == Verdict.Bound) { it.Go(Order.Gone); w.Finish(verdict); } else { n.Close = verdict; it.Go(verdict == Verdict.Killed ? Order.Falls : Order.Remembers); }
         w.Speak(verdict switch
         {

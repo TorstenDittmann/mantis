@@ -16,6 +16,8 @@ namespace MantisProject.Great;
 /// </summary>
 internal sealed class Promise : Hunt
 {
+    /// <summary>What the scroll keeps of it. Tale.</summary>
+    public override (string Name, string Picture, string Said)? Page(string ending) => ("The root woman", "nurse", ending switch { "killed" => "The hill is hungry again.", "bound" => "On this page she still looks for her grave.", _ => "The promise was forty years late." });
     public override string Id => "roots";
     public override string Title => "What they promised";
     public override Place Where => Isle.Of("roots");
@@ -47,7 +49,7 @@ internal sealed class Promise : Hunt
     private static readonly string[] Names = ["“Sen.”", "“Kume. Denzo.”", "“Kyubei. Umeno.”", "“Otsugi, Rihei, Tora.”", "“Matsu. Yahachi.”", "“Kiku, Gohei, Ofuji.”", "“Tome. Shozo. Little Bun.”", "“Hatsu, Jubei, Ito.” Nineteen."];
     private static void End(ProjectGame w, Verdict verdict)
     {
-        var n = Of(w); var it = n.It!; n.Close = verdict; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("roots-cut", it.Heart, 1.4f); w.Cue("roots-tear", it.Heart, 1.2f); w.Quake(it.Feet, .7f); it.Go(Care.Falls); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); it.Go(Care.Gone); w.Finish(verdict); } else { w.Friends++; w.Facts["roots.grave"] = "closed"; it.Go(Care.Gone); w.Finish(verdict); }
+        var n = Of(w); var it = n.It!; n.Close = verdict; Blade.Hands.Learns(w, "rope", Blade.Hands.How(verdict)); if (verdict == Verdict.Killed) { w.Bones++; w.Cue("roots-cut", it.Heart, 1.4f); w.Cue("roots-tear", it.Heart, 1.2f); w.Quake(it.Feet, .7f); it.Go(Care.Falls); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); it.Go(Care.Gone); w.Finish(verdict); } else { w.Friends++; w.Facts["roots.grave"] = "closed"; it.Go(Care.Gone); w.Finish(verdict); }
         w.Speak(verdict switch { Verdict.Killed => "She does not hold up her hands. All through the hill something cracks, further and further away.", Verdict.Bound => "On the page an old woman looks down into something. The hollow is empty, and the grave is open.", _ => "You pat the earth with the back of the spade. For the first time in forty years nobody in this hall is hungry." }, 460);
     }
     public override bool Asks(ProjectGame w) => Of(w) is { It: { Mood: Care.Stops, Ticks: > 60 } };

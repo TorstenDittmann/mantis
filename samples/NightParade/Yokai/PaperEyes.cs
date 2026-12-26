@@ -24,6 +24,8 @@ internal enum Eyes_ { Shut, Wakes, Seeks, Winces, Answers, Stares, Beholds, Rush
 /// </summary>
 internal sealed class PaperEyes : Hunt
 {
+    /// <summary>What the scroll keeps of it. Tale.</summary>
+    public override (string Name, string Picture, string Said)? Page(string ending) => ("Mokumokuren", "mokumoku", ending switch { "killed" => "It is only a wall now, and the wind comes in.", "bound" => "Held against the light, this page looks back.", _ => "White won by three points, and both of them sleep." });
     public override string Id => "let"; public override string Title => "House to let";
     private static readonly Lazy<Place> Here_ = new(() => new("let-house", "Momiji", Region.Red, Home.At.X, Home.At.Z, 12, "hunt")); public override Place Where => Here_.Value;
     public override Step[] Steps { get; } = [new("night", Night)];
