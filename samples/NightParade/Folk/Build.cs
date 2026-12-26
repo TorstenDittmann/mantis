@@ -67,12 +67,14 @@ internal sealed partial class Likeness
         // Cloth hangs from the belt in a few folds that open toward the hem, round on the back and sharp in the valley, and no two of them are equal. Above the belt it bags, and runs in lines from the shoulders to the knot.
         // How many folds lie between the back and here. It only ever grows, so that every fold can be found again.
         float Along(float round, float d) => round * 9 / Tau + .26f * Sin(round * 2 + own) + .15f * Sin(round * 3 + own * 2.3f) + .14f * Sin(d * 5 + own + round);
+        // How deep each fold is. In the valley between two it is something between both, whichever side one asks from.
+        float Much(int k) => Mantis.Core.SeededNoise.At((k % 9 + 9) % 9 + seed % 50 * 9, 931);
         (float Out, float Open) Fold(Vector3 p)
         {
             float round = Atan2(p.X, p.Z - axis.Z), d = Belt - p.Y; if (d > 0 && !sits)
             {
-                float t = Math.Clamp(d / (Belt - floor), 0, 1), u = Along(round, d), each = Mantis.Core.SeededNoise.At((int)((Floor(u) % 9 + 9) % 9) + seed % 50 * 9, 931), ridge = Pow(Abs(Sin(PI * u)), .65f), deep = (.35f + .65f * each) * (.18f + .82f * Pow(t, .7f)) * Math.Clamp(d / .05f, 0, 1);
-                return (b.Folds * calm * 1.7f * deep * (ridge - .55f), 1 - 1.15f * MathF.Min(1, deep * 1.6f) * Pow(1 - ridge, 1.6f));
+                float t = Math.Clamp(d / (Belt - floor), 0, 1), u = Along(round, d), each = Lerp(Much((int)Floor(u - .5f)), Much((int)Floor(u - .5f) + 1), Smooth_(u - .5f - Floor(u - .5f))), ridge = Pow(Abs(Sin(PI * u)), .65f), deep = (.35f + .65f * each) * (.18f + .82f * Pow(t, .7f)) * Math.Clamp(d / .05f, 0, 1);
+                return (b.Folds * calm * 1.7f * deep * (ridge - .55f), 1 - 1.15f * MathF.Min(1, deep * 1.6f) * Pow(1 - Abs(Sin(PI * u)), 2.6f));
             }
             if (d > 0) return (0, 1); d = -d; float bag = Math.Clamp(d / .02f, 0, 1) * Exp(-(d - .035f) * (d - .035f) / .0011f), gather = Exp(-d / .055f) * Sin(round * 15 + 1.5f * Sin(round * 2 + own)), run = Sin((Abs(p.X) * .85f + d * .62f) * 40 + own) * Math.Clamp(d / .08f, 0, 1) * Math.Clamp((.44f - d) / .12f, 0, 1);
             return (calm * (.020f * bag + .008f * gather + .008f * run), 1 - .52f * MathF.Max(0, -gather) - .46f * MathF.Max(0, -run));
@@ -88,7 +90,7 @@ internal sealed partial class Likeness
             var old = silk.Mesh.Vertices.ToArray(); var hold = silk.Influences.ToArray(); float Arms(int i) { var w = hold[i]; float sum = 0; foreach (var (j, x) in ((int, float)[])[(w.A, w.Weights.X), (w.B, w.Weights.Y), (w.C, w.Weights.Z), (w.D, w.Weights.W)]) if (kind[silk.Palette[j]] == 1) sum += x; return sum; }
             bool[] low = [.. Enumerable.Range(0, old.Length).Select(i => old[i].Position.Y < Belt - .004f && Arms(i) < .06f)]; var ix = new List<uint>(); var cut = new List<uint>(); var all = silk.Mesh.Indices; for (int i = 0; i + 2 < all.Length; i += 3) { bool below = low[all[i]] && low[all[i + 1]] && low[all[i + 2]]; var to = below ? cut : ix; to.Add(all[i]); to.Add(all[i + 1]); to.Add(all[i + 2]); } if (cut.Count < 60) return silk;
             // How far out it hangs all the way round, at each height, without the folds that it had.
-            const int Round = 24, High = 12; float bottom = cut.Min(i => old[(int)i].Position.Y), top = Belt + .012f; var hem = new float[Round]; Array.Fill(hem, 9f); foreach (uint i in cut) { var p = old[(int)i].Position; int k = (int)((Atan2(p.X, p.Z - axis.Z) / Tau + 1) * Round) % Round; hem[k] = MathF.Min(hem[k], p.Y); } for (int k = 0; k < Round; k++) if (hem[k] > 8) hem[k] = bottom; hem = [.. Enumerable.Range(0, Round).Select(k => (hem[(k + Round - 1) % Round] + 2 * hem[k] + hem[(k + 1) % Round]) / 4)];
+            const int Round = 24, High = 12; float bottom = cut.Min(i => old[(int)i].Position.Y), top = Belt + .012f; var hem = new float[Round]; Array.Fill(hem, 9f); for (int i = 0; i < cut.Count; i++) for (int e = 0; e < 10; e++) { /* along the edges too, since far cloth has few corners */ var p = Vector3.Lerp(old[(int)cut[i]].Position, old[(int)cut[i % 3 == 2 ? i - 2 : i + 1]].Position, e / 10f); int k = (int)((Atan2(p.X, p.Z - axis.Z) / Tau + 1) * Round) % Round; hem[k] = MathF.Min(hem[k], p.Y); } for (int k = 0; k < Round; k++) if (hem[k] > 8) hem[k] = bottom; hem = [.. Enumerable.Range(0, Round).Select(k => (hem[(k + Round - 1) % Round] + 2 * hem[k] + hem[(k + 1) % Round]) / 4)];
             var out_ = new float[Round, High]; for (int k = 0; k < Round; k++) for (int j = 0; j < High; j++)
             {
                 float y = MathF.Max(hem[k] + .010f, Lerp(bottom, top - .025f, j / (High - 1f))), a = Tau * k / Round, far = 0; var o = new Vector3(axis.X, y, axis.Z); var d = new Vector3(Sin(a), 0, Cos(a));
@@ -112,6 +114,7 @@ internal sealed partial class Likeness
             for (int j = 0; j < rows; j++) for (int n = 0; n <= columns; n++)
             {
                 float down = Pow(j / (rows - 1f), .8f), want = n / steps.Length + steps[n % steps.Length], y = top, a = 0; for (int again = 0; again < 3; again++) { a = Turn(want, y); y = Lerp(top, Hem(a), down); }
+                a = Turn(want, y); // a hair beside the valley is no valley any more
                 var (v, w) = Corner(a, y, down, 0); at.Add(v); holds.Add(w);
             }
             // What is sewn onto the skirt or hangs before it follows the same folds.
@@ -121,7 +124,7 @@ internal sealed partial class Likeness
                 float At(float x) { float r = front ? .15f : -.15f, a = 0; for (int k = 0; k < 6; k++) { a = Atan2(x - axis.X, r); r = (front ? 1 : -1) * MathF.Max(.03f, Sqrt(MathF.Max(0, Pow(Wide_(a, mid), 2) - (x - axis.X) * (x - axis.X)))); } return a; }
                 // Behind the back the angle begins again, so it is counted on there.
                 float Fold_(float a) => Along(a, Belt - mid) - first; float f0 = Fold_(At(x0)), f1 = Fold_(At(x1)); if (f1 < f0) (f0, f1) = (f1, f0); if (!front && f1 - f0 > 4.5f) (f0, f1) = (f1, f0 + 9); var lines = new List<float> { f0 }; for (int k = (int)Floor(f0); k <= f1; k++) foreach (float t in steps) if (k + t > f0 + .06f && k + t < f1 - .06f) lines.Add(k + t); lines.Add(f1);
-                const int Rows = 6; var corners = new List<Vertex>(); var ties = new List<SkinWeights>(); var tri = new List<uint>(); for (int j = 0; j < Rows; j++) for (int n = 0; n < lines.Count; n++) { float y = Lerp(up, down, j / (Rows - 1f)); float a = lines[n] > 9 ? Turn(lines[n] - 9, y) : Turn(lines[n], y); y = MathF.Max(y, Hem(a) + .012f); var (v, w) = Corner(a, y, .5f, off); corners.Add(v with { UV = new(v.Position.X, v.Position.Y) }); ties.Add(w); if (j + 1 < Rows && n + 1 < lines.Count) { uint q = (uint)(j * lines.Count + n), u = q + (uint)lines.Count; tri.AddRange([q, u, u + 1, q, u + 1, q + 1]); } }
+                const int Rows = 6; var corners = new List<Vertex>(); var ties = new List<SkinWeights>(); var tri = new List<uint>(); for (int j = 0; j < Rows; j++) for (int n = 0; n < lines.Count; n++) { float y = Lerp(up, down, j / (Rows - 1f)); float a = lines[n] > 9 ? Turn(lines[n] - 9, y) : Turn(lines[n], y); y = MathF.Max(y, Hem(a) + .012f); a = lines[n] > 9 ? Turn(lines[n] - 9, y) : Turn(lines[n], y); var (v, w) = Corner(a, y, .5f, off); corners.Add(v with { UV = new(v.Position.X, v.Position.Y) }); ties.Add(w); if (j + 1 < Rows && n + 1 < lines.Count) { uint q = (uint)(j * lines.Count + n), u = q + (uint)lines.Count; tri.AddRange([q, u, u + 1, q, u + 1, q + 1]); } }
                 return new(piece.Name, new Mesh([.. corners], [.. tri]) { Shading = piece.Mesh.Shading! }, [.. silk.Palette], [.. silk.Palette.Select(b => Matrix4x4.Invert(rest[b], out var undo) ? undo : default)], [.. ties], []);
             };
             for (int j = 0; j + 1 < rows; j++) for (int n = 0; n < columns; n++) { uint q = start + (uint)(j * (columns + 1) + n), up = q + (uint)columns + 1; ix.AddRange([q, up, up + 1, q, up + 1, q + 1]); }
@@ -133,7 +136,7 @@ internal sealed partial class Likeness
         {
             cloth = part.Name is "silk" or "shade" or "apron" or "patch" or "bib"; const float E = .004f; var at = part.Mesh.Vertices.ToArray(); for (int i = 0; i < at.Length; i++)
             {
-                var v = at[i]; var p = Place(part, i, v.Position); var u = Vector3.Normalize(Vector3.Cross(v.Normal, Abs(v.Normal.Y) < .9f ? Vector3.UnitY : Vector3.UnitX)); var w = Vector3.Cross(v.Normal, u); var n = Vector3.Cross(Place(part, i, v.Position + u * E) - p, Place(part, i, v.Position + w * E) - p); at[i] = v with { Position = p, Normal = n.LengthSquared() > 1e-14f ? Vector3.Normalize(n) : v.Normal, Color = part.Name is "silk" or "apron" or "patch" ? v.Color with { X = v.Color.X * Shade(part, i, v.Position) } : v.Color };
+                var v = at[i]; var p = Place(part, i, v.Position); var u = Vector3.Normalize(Vector3.Cross(v.Normal, Abs(v.Normal.Y) < .9f ? Vector3.UnitY : Vector3.UnitX)); var w = Vector3.Cross(v.Normal, u); var n = Vector3.Cross(Place(part, i, v.Position + u * E) - Place(part, i, v.Position - u * E), Place(part, i, v.Position + w * E) - Place(part, i, v.Position - w * E)) /* on both sides, or the bottom of a fold looks to the left in one row and to the right in the next */; at[i] = v with { Position = p, Normal = n.LengthSquared() > 1e-14f ? Vector3.Normalize(n) : v.Normal, Color = part.Name is "silk" or "apron" or "patch" ? v.Color with { X = v.Color.X * Shade(part, i, v.Position) } : v.Color };
             }
             return part.Mesh.Shading != null ? new(at, [.. part.Mesh.Indices]) { Shading = part.Mesh.Shading } : new(at, [.. part.Mesh.Indices]) { Material = part.Mesh.Material };
         }

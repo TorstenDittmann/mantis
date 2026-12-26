@@ -24,7 +24,7 @@ internal static class Manners
     private static readonly Way Common = new(.80f), Monk = new(.25f, .2f, Sways: 14, Shift: .4f, Rests: s => Sleeves(s));
     private static readonly Dictionary<string, Way> Of = new()
     {
-        ["oyuki"] = new(.62f, .12f, Sways: 9, Rests: s => s.Arm(true, new(.050f, .925f, -.150f), new(-.75f, .10f, -.15f), new(.05f, 0, 1), .30f, new(1, -.2f, -.7f)).Arm(false, new(-.115f, .775f, .165f), new(.10f, -.85f, .40f), new(.05f, -.35f, -1), .15f), Shift: .6f, Own: true),
+        ["oyuki"] = new(.62f, .12f, Sways: 9, Rests: s => s.Hips(new(.010f, -.006f, -.020f), 0, .05f, .03f).Bend("spine", 0, .13f, -.02f).Bend("chest", .05f, .20f, -.03f).Bend("neck", 0, -.30f, .03f).Arm(true, new(.050f, .925f, -.150f), new(-.75f, .10f, -.15f), new(.05f, 0, 1), .30f, new(1, -.2f, -.7f)).Arm(false, new(-.115f, .775f, .165f), new(.10f, -.85f, .40f), new(.05f, -.35f, -1), .15f), Shift: .6f, Own: true),
         ["chiyo"] = new(.50f, .20f, true, 12, Hip, .4f, true),
         // His thumbs are in the belt. When he says something with a hand it is a fist that sets something down.
         ["genzo"] = new(.80f, .72f, Sways: 14, Rests: Belt, Shift: .3f, Own: true),
@@ -84,7 +84,7 @@ internal static class Manners
     {
         // His weight on the left leg, the other one put out, and both fists on the belt.
         Vector3 left = s.At("foot.L"), right = s.At("foot.R"); s.Hips(new(.032f, -.014f, 0), .10f, 0, .075f).Bend("spine", 0, -.03f, -.07f).Bend("chest", -.12f, -.05f, -.05f).Leg(true, left + new Vector3(.010f, 0, -.015f), new(.10f, 0, 1), new(.22f, 0, 1)).Leg(false, right + new Vector3(-.090f, 0, .075f), new(-.30f, 0, 1), new(-.62f, 0, 1));
-        s.Arm(true, new(.185f, .930f, .105f), new(-.60f, -.70f, .20f), new(-.45f, .05f, -.90f), .80f, new(1, -.10f, -.50f)).Arm(false, new(-.165f, .915f, .110f), new(.60f, -.70f, .20f), new(.45f, .05f, -.90f), .80f, new(-1, -.10f, -.50f));
+        s.Arm(true, new(.290f, .965f, .010f), new(-.50f, -.40f, .70f), new(-.70f, -.10f, -.60f), 1, new(1, -.05f, -.60f)).Arm(false, new(-.280f, .950f, .015f), new(.50f, -.40f, .70f), new(.70f, -.10f, -.60f), 1, new(-1, -.05f, -.60f));
     }
     private static void Belly(Stance s)
     {
