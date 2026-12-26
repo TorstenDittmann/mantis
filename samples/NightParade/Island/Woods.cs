@@ -93,7 +93,7 @@ internal sealed class Woods
         low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * Smooth(.50f, .68f, Patch(p, 19, 7))) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, maps, 110));
         ShaderMaterial fern = leaf.With("bend", FernBend).With("stem", new Vector4(.55f, 2.4f, 0, 0)), sasa = leaf.With("bend", SasaBend).With("stem", new Vector4(.8f, 2.9f, 0, 0)), still = leaf.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0));
         // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They come in groups, never evenly.
-        low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) ? 0 : Room(p) * Math.Clamp(Smooth(.44f, .68f, Patch(p, 9, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .45f, MaxScale = 1.25f },
+        low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .5f ? 0 : Room(p) * Math.Clamp(Smooth(.44f, .68f, Patch(p, 9, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .45f, MaxScale = 1.25f },
             new FoliageLevel(0, Undergrowth.Fern(fern, maps, 0)), new FoliageLevel(.014f, Undergrowth.Fern(fern, maps, 1))) { Reach = 62, Dense = .35f, Tilt = .55f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.55f, .64f, .52f), new(.98f, .82f, .46f), p.Rank * p.Rank) });
         low.Add(new(new TerrainScatter(71, .62f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.4f || path < 1.5f || Valley.Water(p.X, p.Z) < 1.2f ? 0 : Room(p) * Clear(p) * Smooth(.54f, .66f, Patch(p, 15, 23)) * .8f; }) { MinScale = .65f, MaxScale = 1.35f },
             new FoliageLevel(0, Undergrowth.Sasa(sasa, maps, 0)), new FoliageLevel(.02f, Undergrowth.Sasa(sasa, maps, 1))) { Reach = 66, Dense = .4f, Tilt = .4f, Sway = 1.4f * WindField.Reach(SasaBend.X, SasaBend.Y, SasaBend.Z, SasaBend.W, Gale), Tint = static p => new Vector3(.8f, .85f, .72f) * (.75f + .5f * p.Rank) });
@@ -239,8 +239,9 @@ internal sealed class Woods
     /// <summary>How much light falls between the trees, for grass.</summary>
     private static float Light(Vector3 p)
     {
+        if (Hounds.Wary.Tended(p)) return 0;
         float off = Path(p.X, p.Z), verge = Smooth(.5f, 1.5f, off) * (1 - .92f * Smooth(3.5f, 8, off)); if (Valley.Near(p).Off < 70) return .55f * verge;
-        float grove = SeededNoise.Value(new Vector2(p.X / 95, p.Z / 95), 31), open = Isle.At(p) switch { Region.Red => 1 - Smooth(.32f, .44f, grove), Region.Dark => 0, Region.Shut => .1f, _ => 1 - Smooth(.5f, .62f, grove) }; return Max(verge, .85f * open * Smooth(1, 3, off));
+        float grove = SeededNoise.Value(new Vector2(p.X / 95, p.Z / 95), 31), open = Isle.At(p) switch { Region.Red => 1 - Smooth(.32f, .44f, grove), Region.Dark => 0, Region.Shut => .1f, _ => 1 - Smooth(.5f, .62f, grove) }; return Max(Max(verge, .85f * open * Smooth(1, 3, off)), .8f * Hounds.Wary.Glade(p) * Smooth(1, 3, off));
     }
     /// <summary>Grass turns from green to straw in the red forest, and is fresh on the coast and in the spring valley.</summary>
     private static Vector3 Straw(ScatterPoint p)
@@ -249,7 +250,7 @@ internal sealed class Woods
     }
 
     /// <summary>Whether something may grow here that hides the view from a lookout.</summary>
-    private static float Clear(Vector3 p) { if (Wayside.Tended(p) || Orchard.Mown(p) || Homes.Seven.Tended(p) || Homes.Ridge.Tended(p) || Homes.FoxGate.Tended(p) || Great.Charcoal.Tended(p)) return 0; foreach (var place in Isle.Places) if (place.Kind == "view" && Exact.Far(p, place.At) is var far && far < 90) return Smooth(70, 90, far); return 1; }
+    private static float Clear(Vector3 p) { if (Wayside.Tended(p) || Orchard.Mown(p) || Homes.Seven.Tended(p) || Homes.Ridge.Tended(p) || Homes.FoxGate.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .4f) return 0; foreach (var place in Isle.Places) if (place.Kind == "view" && Exact.Far(p, place.At) is var far && far < 90) return Smooth(70, 90, far); return 1; }
 
     private static Vector3 Hue(ScatterPoint p)
     {
