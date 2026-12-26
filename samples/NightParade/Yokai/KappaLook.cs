@@ -98,9 +98,9 @@ internal static class ToadSkin
 {
     public static Atlas Draw(int size)
     {
-        var high = new float[size * size]; var pixels = new byte[size * size * 4]; Parallel.For(0, size, y => { for (int x = 0; x < size; x++) high[y * size + x] = High(x / (float)size, y / (float)size); });
+        var high = new float[size * size]; var pixels = new byte[size * size * 4]; Backstage.For(0, size, y => { for (int x = 0; x < size; x++) high[y * size + x] = High(x / (float)size, y / (float)size); });
         float steep = size * .16f * .035f;
-        Parallel.For(0, size, y =>
+        Backstage.For(0, size, y =>
         {
             for (int x = 0; x < size; x++)
             {

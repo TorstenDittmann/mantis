@@ -160,7 +160,7 @@ internal static class Tokowa
     /// <summary>All of it is made while one is still on the road, beside the game, or one part in every few pictures in a browser. See <see cref="Pass.Coming"/>.</summary>
     private static bool Come(float far)
     {
-        if (_ready) return true; if (!_asked) { if (far > Far) return false; _asked = true; if (!OperatingSystem.IsBrowser()) _coming = Task.Run(() => { foreach (var part in Parts()) part(); }); else _parts = Parts().GetEnumerator(); }
+        if (_ready) return true; if (!_asked) { if (far > Far) return false; _asked = true; if (!OperatingSystem.IsBrowser()) _coming = Backstage.Run(() => { foreach (var part in Parts()) part(); }); else _parts = Parts().GetEnumerator(); }
         if (_coming != null) { if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); _ready = _coming.IsCompleted; } else if (_parts != null && ++_pictures % 4 == 0 && !_parts.MoveNext()) (_parts, _ready) = (null, true); else if (_pictures % 4 == 0) _parts?.Current(); return _ready || far < 130;
     }
 

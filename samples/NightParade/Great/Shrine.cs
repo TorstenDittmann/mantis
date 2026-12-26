@@ -158,7 +158,7 @@ internal static class Shrine
     /// <param name="lamp">How bright the lamp burns.</param>
     public static void Draw(Canvas canvas, float open, float lamp)
     {
-        if (!_asked && Vector3.Distance(canvas.Eye, Middle) < 420) { _asked = true; if (!OperatingSystem.IsBrowser()) Task.Run(() => { while (Built.Ahead() || Lamps.Ahead()) { } }); }
+        if (!_asked && Vector3.Distance(canvas.Eye, Middle) < 420) { _asked = true; if (!OperatingSystem.IsBrowser()) Backstage.Run(() => { while (Built.Ahead() || Lamps.Ahead()) { } }); }
         if (!canvas.Sees(Middle, 11, 320)) return; Built.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); if (Vector3.Distance(canvas.Eye, Middle) > 60) return;
         if (open >= 0) { var at = Matrix4x4.CreateRotationY(.06f) * Matrix4x4.CreateTranslation(Chest); Box.Draw(canvas, at); Lid.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, Broad + .04f) * Matrix4x4.CreateRotationX(-1.75f * open) * Matrix4x4.CreateTranslation(0, High + .018f, -Broad - .04f) * at, moves: open is > 0 and < 1); }
         if (lamp > 0) Light(canvas, Lit, lamp);
