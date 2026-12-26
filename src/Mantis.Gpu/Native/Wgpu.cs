@@ -35,6 +35,9 @@ public static unsafe partial class Wgpu
         return NativeLibrary.TryLoad(name, assembly, path, out var handle) ? handle : 0;
     }
 
+    /// <summary>wgpu.h: WGPUNativeFeature_ShaderEarlyDepthTest.</summary>
+    internal const FeatureName ShaderEarlyDepthTest = (FeatureName)0x00030020;
+
     /// <summary>wgpu.h: process callbacks and optionally block until the queue drains.</summary>
     [LibraryImport(Library, EntryPoint = "wgpuDevicePoll")]
     public static partial uint DevicePoll(nint device, uint wait, ulong* submissionIndex);

@@ -44,6 +44,13 @@ set -- lit.frag lit.wgpu.frag post.frag post.wgpu.frag resolve.frag resolve.wgpu
 for shader in $shaders; do
     variant "$shader"
     [ -z "$append" ] || { cat "$source" $append > "$work/joined.$shader"; source="$work/joined.$shader"; }
+    # What only cards need changes here, because every surface that a game prepared holds a hash of lit.frag.
+    case "$shader" in impostor*.frag)
+        { sed -n 1p "$source"; echo 'float cardDepth();'
+          sed -n '2,/^layout(location=6) in vec4 cardPlace/p' "$source" | sed 's/gl_FragCoord\.z/cardDepth()/g; s/^const float keptSnow/float keptSnow/'
+          sed '1,/^layout(location=6) in vec4 cardPlace/d' "$source"; } > "$work/card.$shader"
+        source="$work/card.$shader" ;;
+    esac
     set -- "$@" "$source" "$work/$shader"
 done
 dotnet run ../../../tools/split_samplers.cs -- "$@"
