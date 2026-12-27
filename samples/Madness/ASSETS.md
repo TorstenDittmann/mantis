@@ -24,11 +24,7 @@ Everything is made by us: the shapes and the inside of the ice in `Ice/`, the sh
 
 ## People
 
-The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their heads are our own from the skull to the teeth: [form.py](Art/people/form.py) holds them as numbers, and `faces.py` says which numbers make which man. Their clothes, hair, loads, tools, skins, eyes and every movement are our own too, and their cloth comes from [the foundry](Art/foundry/README.md). One source lies underneath, CC0. After `finish.py`, `table.py` and `pack.py`, `mend.py` sews the cloth of their files together once.
-
-| Source | In the game |
-| --- | --- |
-| [MakeHuman base mesh and its shapes](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), through [MPFB](https://extensions.blender.org/add-ons/mpfb/) | the bare body below the clothes, Lake's bare arms, and the skeleton |
+The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their bodies, hands and skeleton are numbers in [body.py](Art/people/body.py): how long each bone is and how thick a man is around it. Their heads are our own from the skull to the teeth: [form.py](Art/people/form.py) holds them as numbers, and `faces.py` says which numbers make which man. Their clothes, hair, loads, tools, skins, eyes and every movement are our own too, and their cloth comes from [the foundry](Art/foundry/README.md). `body.py` runs first, and `man.py`, `table.py` and `pack.py` cut their clothes on what it leaves in the work folder. After `finish.py`, `table.py` and `pack.py`, `mend.py` sews the cloth of their files together once. There are no scans and no bodies from elsewhere.
 
 ## Story
 
