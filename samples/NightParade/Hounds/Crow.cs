@@ -11,20 +11,20 @@ namespace MantisProject.Hounds;
 /// </summary>
 internal static class Crow
 {
-    /// <summary>The nine shapes of a crow, first for the hand and then for the trees. The light ones cast the shadow of both.</summary>
-    private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[18];
+    /// <summary>The nine shapes of a crow, for the hand, for the trees and for the sky. The second ones cast the shadow of the first.</summary>
+    private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[27];
     /// <summary>They are made beside the game, while the first crow is still far away: all of them together take a tenth of a second.</summary>
     public static void Ahead() { for (int i = Shapes.Length; i-- > 0;) Of(i); }
-    private const float Close = 5;
-    private static Mesh? Shape(int i, bool light) { var made = Of(i + (light ? 9 : 0)); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); return made.IsCompleted ? made.Result : null; }
-    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i % 9, i >= 9)); }
-    private static Mesh Make(int i, bool light) => One(i switch { 0 or 1 => Body(i == 1), 2 or 3 => Head(i - 2), 4 or 5 => Arm(i - 4), 6 or 7 => Hand(i - 6), _ => Quill }, light);
+    private const float Close = 5, Speck = 26;
+    private static Mesh? Shape(int i, int step) { var made = Of(i + step * 9); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); return made.IsCompleted ? made.Result : null; }
+    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i % 9, i / 9)); }
+    private static Mesh Make(int i, int step) => One(i switch { 0 or 1 => Body(i == 1), 2 or 3 => Head(i - 2), 4 or 5 => Arm(i - 4), 6 or 7 => Hand(i - 6), _ => Quill }, Math.Min(step, i == 8 ? 1 : 2));
     private static Action<Craft> Quill => (c => c.Leaf(Stuff.Feather, V(0, 0, -.06f), V(0, 0, 1), Vector3.UnitY, .011f, .13f, .5f, .8f));
     private static readonly Vector3 Heart = new(0, .150f, 0), Nape = new(0, .035f, -.088f), Shoulder = new(.036f, .020f, -.045f), Wrist = new(.225f, .004f, -.050f);
     private const float Slope = .42f;
 
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
-    private static Mesh One(Action<Craft> make, bool light) { var c = light ? new Craft { Detail = .2f, Least = .06f } : new Craft { Detail = .45f }; make(c); return c.Done(); }
+    private static Mesh One(Action<Craft> make, int step) { var c = step == 2 ? new Craft { Detail = .1f, Broad = 1.45f, Least = .14f } : step == 1 ? new Craft { Detail = .2f, Least = .06f } : new Craft { Detail = .45f }; make(c); return c.Done(); }
 
     private static Action<Craft> Body(bool flies) => (c =>
     {
@@ -103,11 +103,11 @@ internal static class Crow
     /// <summary>All crows of one picture. Those that share a shape are drawn together.</summary>
     internal sealed class Many
     {
-        private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 18).Select(_ => new List<Instance>())];
+        private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 27).Select(_ => new List<Instance>())];
         /// <summary>Who looks at them. Without it they are all close.</summary>
         public Vector3? Eye; /// <summary>A bird that one should read from the road is larger than life.</summary>
         public float Size = 1;
-        private void Put(int i, Matrix4x4 at) => _lists[Eye is { } eye && Vector3.Distance(eye, at.Translation) > Close ? i + 9 : i].Add(new(at, Vector4.One));
+        private void Put(int i, Matrix4x4 at) => _lists[Eye is { } eye ? i + Vector3.Distance(eye, at.Translation) switch { var far when far > Speck * Size => 18, > Close => 9, _ => 0 } : i].Add(new(at, Vector4.One));
 
         /// <param name="look">Where the head turns against the body, right and up.</param>
         public void Sit(Vector3 at, float turn, float bow, Vector2 look, bool calls)
@@ -135,10 +135,10 @@ internal static class Crow
         {
             if (_lists.All(l => l.Count == 0)) return; Ahead(); for (int i = 0; i < 9; i++)
             {
-                var (close, far) = (_lists[i], _lists[i + 9]);
-                if (far.Count > 0 && Shape(i, true) is { } afar) scene.Batches.Add(new(afar, [.. far]) { Id = "crow" + i, Passes = RenderPass.Color });
-                if (close.Count > 0 && Shape(i, true) is { } plain) { scene.Batches.Add(new(Shape(i, false) ?? plain, [.. close]) { Id = "crow-close" + i, Passes = RenderPass.Color }); scene.Batches.Add(new(plain, [.. close]) { Id = "crow-shade" + i, Passes = RenderPass.Shadow, ShadowCascades = 1 }); }
-                close.Clear(); far.Clear();
+                var (close, far, speck) = (_lists[i], _lists[i + 9], _lists[i + 18]); if (speck.Count > 0 && Shape(i, 2) is { } dot) scene.Batches.Add(new(dot, [.. speck]) { Id = "crow-speck" + i, Passes = RenderPass.Color });
+                if (far.Count > 0 && Shape(i, 1) is { } afar) scene.Batches.Add(new(afar, [.. far]) { Id = "crow" + i, Passes = RenderPass.Color });
+                if (close.Count > 0 && Shape(i, 1) is { } plain) { scene.Batches.Add(new(Shape(i, 0) ?? plain, [.. close]) { Id = "crow-close" + i, Passes = RenderPass.Color }); scene.Batches.Add(new(plain, [.. close]) { Id = "crow-shade" + i, Passes = RenderPass.Shadow, ShadowCascades = 1 }); }
+                close.Clear(); far.Clear(); speck.Clear();
             }
         }
     }
