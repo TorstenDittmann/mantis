@@ -110,7 +110,7 @@ A frame that needs a pipeline that is still compiling is held: its uploads reach
 
 `createRenderer` does this with `background: true`, which the page sets unless it captures. Its `settle(draw)` repeats a draw until a complete frame shows. Capturing pages and `createRenderer` without the option block as before, so every frame they read is complete. The desktop compiles where a pipeline is first used and stalls only its own window.
 
-The page opens the device beside the download of the game, so the pipelines of an earlier visit compile while the runtime arrives. `openRenderer` in `webgpu.js` does this, and `createRenderer` waits for it. A browser without WebGPU says so before it downloads the game.
+The page opens the device beside the download of the game, so the pipelines of an earlier visit compile while the runtime arrives and the game sets itself up. `openRenderer` in `webgpu.js` does this. A pipeline the game asks for joins the compile that already runs, or moves to the front of the queue. Recorded pipelines the game has not asked for stop at its first request and go on one at a time once the first complete picture is out, so they never hold it back. A browser without WebGPU says so before it downloads the game.
 
 ## What is cached
 
@@ -120,9 +120,9 @@ A pipeline is recorded as a recipe: the SHA-256 of its vertex and fragment WGSL 
 | --- | --- | --- |
 | Desktop window | `~/.cache/Mantis/pipelines/<app>/<backend>-<vendor>-<device>/` on Linux, `~/Library/Caches/Mantis/...` on macOS, `%LOCALAPPDATA%\Mantis\...` on Windows. `index.json` holds the recipes, `shaders/` the WGSL by hash. | On |
 | Offscreen desktop host: review captures, `profile`, tests | Same layout under `MANTIS_PIPELINE_CACHE` | Off |
-| Browser page | IndexedDB database `mantis-pipelines`, per site origin: one record per adapter and one entry per WGSL text, so a new shader writes only itself | On for pages that present, off for capturing pages |
+| Browser page | IndexedDB database `mantis-pipelines`, per site origin: one record per game and adapter and one entry per WGSL text, so a new shader writes only itself | On for pages that present, off for capturing pages |
 
-`<app>` is the entry assembly's name and a hash of the folder it runs from, so each game keeps its own cache. Every game's desktop host is called `Desktop`, so the folder tells them apart; a game moved to another folder starts cold. Set `MANTIS_PIPELINE_CACHE` to a folder to cache in any desktop host, or to `0` to turn caching off. In the browser, pass `pipelineCache: false`, `{ keep: n }` or `{ defer: true }` to `createRenderer` in `webgpu.js`.
+`<app>` is the entry assembly's name and a hash of the folder it runs from, so each game keeps its own cache. Every game's desktop host is called `Desktop`, so the folder tells them apart; a game moved to another folder starts cold. In the browser the folder of the page and the name in its `mantis-game` tag, which the export takes from the project's folder, tell games of one site apart. Records nobody opened for 90 days are dropped. Set `MANTIS_PIPELINE_CACHE` to a folder to cache in any desktop host, or to `0` to turn caching off. In the browser, pass `pipelineCache: false`, `{ keep: n }` or `{ defer: true }` to `createRenderer` in `webgpu.js`.
 
 ## Invalidation
 
