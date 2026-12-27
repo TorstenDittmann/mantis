@@ -20,6 +20,8 @@ internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds,
     public float Bright { get; init; }
     /// <summary>How many days the moon is ahead of that of the first evening, see <see cref="Skies.Moon"/>, and how much of a ring thin ice draws around it.</summary>
     public float Moons { get; init; } public float Lit { get; init; } = 1; public float Halo { get; init; }
+    /// <summary>How much of a rainbow there is.</summary>
+    public float Bow { get; init; }
     /// <summary>The size of the moon under another compass, and how much of the haze and the clouds is swept away.</summary>
     public float Moon { get; init; } = 3.2f; public float Swept { get; init; }
     /// <summary>How far the wind has blown the haze out of the valley for somebody who stands high above it.</summary>
@@ -208,6 +210,7 @@ internal sealed class Heaven
         if (wet > 0) { scene.Batches[^1] = sky.Dome(MathF.Min(.35f, .9f * wet)); var glow = (sky.Radiance(new(1, .12f, 0)) + sky.Radiance(new(-1, .12f, 0)) + sky.Radiance(new(0, .12f, 1)) + sky.Radiance(new(0, .12f, -1))) / 4; scene.Batches.Add(Strip(sight.Eye, Vector3.Dot(glow, new(.25f, .65f, .10f)) * sky.Gain * 2.6f, MathF.Min(1, 1.7f * wet) * (1 - inside))); }
         // By night haze lies over the far water, or sea and sky would meet in a line as if drawn with a ruler.
         else if (dark > 0 && inside < 1) { var low_ = sky.Radiance(new(sight.Ahead.X, .02f, sight.Ahead.Z)); scene.Batches.Add(Strip(sight.Eye, Vector3.Dot(low_, new(.25f, .65f, .10f)) * sky.Gain * .80f, 2 + dark * (1 - inside))); }
+        if (sight.Bow > 0 && !sky.Moonlit) { var over_ = -sky.LightDirection with { Y = 0 }; Bow.Draw(scene, sight.Eye, -sky.LightDirection, Vector3.Dot(sky.Radiance(Vector3.Normalize(Vector3.Normalize(over_) + new Vector3(0, .35f, 0))), new(.25f, .65f, .10f)) * sky.Gain * 2.3f, sight.Bow * (1 - inside)); }
         Stars.Draw(scene, sky, dabs * (1 - inside) * (1 - Easing.Smooth((air.Clouds - .55f) / .35f)), sight.Seconds);
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
         // Without clouds the shadows are hard: more light from the moon and less from everything else.
