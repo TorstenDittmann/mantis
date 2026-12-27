@@ -353,7 +353,15 @@ public sealed class FrameTrace
         return ("unresolved", null);
     }
 
-    private static string Name<T>(T value) where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+    // Reuse the JSON keys across frames. Slot zero and unused slots keep their numeric names.
+    private static readonly string[] PhaseNames = Enumerable.Range(0, PhaseCount)
+        .Select(i => JsonNamingPolicy.CamelCase.ConvertName(((FramePhase)i).ToString())).ToArray();
+    private static readonly string[] ResultNames = Enum.GetNames<Result>().Select(JsonNamingPolicy.CamelCase.ConvertName).ToArray();
+    private static readonly string[] StageNames = Enumerable.Range(0, GPUTimingSlotCount)
+        .Select(i => JsonNamingPolicy.CamelCase.ConvertName(((FrameStage)i).ToString())).ToArray();
+    private static string Name(FramePhase phase) => PhaseNames[(int)phase];
+    private static string Name(Result result) => ResultNames[(int)result];
+    internal static string Name(FrameStage stage) => StageNames[(int)stage];
 
     /// <summary>The summary fields of the trace, without its frames, into the current JSON object.</summary>
     internal void WriteSummary(Utf8JsonWriter json)

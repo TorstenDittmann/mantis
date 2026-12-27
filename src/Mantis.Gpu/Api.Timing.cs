@@ -27,7 +27,6 @@ public static unsafe partial class Api
     private sealed class Timing
     {
         public readonly TimingFrame[] Frames = new TimingFrame[TimingFramesInFlight];
-        public readonly double[] Latest = new double[GPUTimingSlotCount];
         public readonly ulong[] LatestTicks = new ulong[GPUTimingSlotCount];
         public readonly ulong[] LatestOverlaps = new ulong[GPUTimingSlotCount];
         // False until a frame had every timestamp of the slot's passes, and how many frames did not, of all read ones.
@@ -40,10 +39,30 @@ public static unsafe partial class Api
         public long LatestSubmit;
         // Calibration: CPU submit time and first GPU tick of recent frames, oldest first.
         public readonly Queue<(long Cpu, ulong Gpu)> Samples = new();
+        public ulong LastGpu;
         public double TickNanoseconds;
         // Results by the frame number the host gave, oldest first, until it takes them.
         public readonly Queue<(long Frame, ulong[] Ticks)> Done = new();
-        public ulong[] Spare = [];
+        public readonly Stack<ulong[]> Spare = new();
+
+        // At most eight frames. Snapshot ready states once, preserving buffer order for equal submit times.
+        public int Ready(Span<int> indices)
+        {
+            int count = 0;
+            for (int i = 0; i < Frames.Length; i++)
+            {
+                var frame = Frames[i];
+                if (frame.State is not (TimingFrame.Mapped or TimingFrame.Failed)) continue;
+                int at = count++;
+                while (at > 0 && Frames[indices[at - 1]].SubmittedAt > frame.SubmittedAt)
+                {
+                    indices[at] = indices[at - 1];
+                    at--;
+                }
+                indices[at] = i;
+            }
+            return count;
+        }
 
         public TimingFrame? Take()
         {
@@ -212,7 +231,7 @@ public static unsafe partial class Api
         if (!timing.Done.TryDequeue(out var done)) return false;
         done.Ticks.CopyTo(ticks);
         frame = done.Frame;
-        timing.Spare = done.Ticks;
+        timing.Spare.Push(done.Ticks);
         return true;
     }
 
@@ -270,12 +289,14 @@ public static unsafe partial class Api
     private static void Collect(Device device, Timing timing)
     {
         ReadBackDrawn(device, timing);
-        var ready = timing.Frames.Where(f => f.State is TimingFrame.Mapped or TimingFrame.Failed)
-            .OrderBy(f => f.SubmittedAt).ToArray();
+        Span<int> ready = stackalloc int[TimingFramesInFlight];
+        int count = timing.Ready(ready);
+        if (count == 0) return;
         Span<ulong> sums = stackalloc ulong[GPUTimingSlotCount], overlaps = stackalloc ulong[GPUTimingSlotCount];
         Span<int> missing = stackalloc int[GPUTimingSlotCount];
-        foreach (var frame in ready)
+        foreach (int index in ready[..count])
         {
+            var frame = timing.Frames[index];
             if (frame.State == TimingFrame.Failed) { frame.State = TimingFrame.Free; continue; }
             var ticks = (ulong*)N.Wgpu.BufferGetConstMappedRange(frame.Readback, 0, (nuint)(16 * frame.Count));
             if (ticks != null && frame.SubmittedAt > timing.LatestSubmit)
@@ -299,8 +320,7 @@ public static unsafe partial class Api
                 {
                     // A host that never takes results reuses the oldest.
                     var ticksOf = timing.Done.Count >= 2 * TimingFramesInFlight ? timing.Done.Dequeue().Ticks
-                        : timing.Spare.Length > 0 ? timing.Spare : new ulong[GPUTimingSlotCount];
-                    if (ReferenceEquals(ticksOf, timing.Spare)) timing.Spare = [];
+                        : timing.Spare.TryPop(out var spare) ? spare : new ulong[GPUTimingSlotCount];
                     sums.CopyTo(ticksOf);
                     timing.Done.Enqueue((frame.Number, ticksOf));
                 }
@@ -383,7 +403,9 @@ public static unsafe partial class Api
     private static void Calibrate(Timing timing, long cpu, ulong gpu)
     {
         var samples = timing.Samples;
-        if (samples.Count > 0 && gpu <= samples.Last().Gpu) samples.Clear();
+        // Queue.Last would walk up to three seconds of samples on every frame.
+        if (gpu <= timing.LastGpu) samples.Clear();
+        timing.LastGpu = gpu;
         samples.Enqueue((cpu, gpu));
         long window = 3 * Stopwatch.Frequency;
         while (samples.Count > 2 && cpu - samples.Peek().Cpu > window) samples.Dequeue();

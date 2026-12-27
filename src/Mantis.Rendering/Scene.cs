@@ -55,6 +55,24 @@ public sealed class Mesh
     /// With Shading set, this reports the shader material's factors.
     /// </summary>
     public PbrMaterial? Material { get => Shading?.Factors ?? _material; init => _material = value; }
+
+    internal bool HasMaterial => _material.HasValue || Shading != null;
+
+    // Factors and the choice of separate maps are immutable. Packed regions also depend on
+    // both atlas dimensions. Publish them together because workers can share this mesh.
+    // Zero means unchecked, -1 means no atlas region. Valid packed regions need positive sizes.
+    private long _checkedSize;
+    internal void ValidateFactors(Atlas atlas)
+    {
+        long previous = Volatile.Read(ref _checkedSize);
+        if (previous == -1) return;
+        long size = ((long)atlas.Width << 32) | (uint)atlas.Height;
+        if (previous != 0 && previous == size) return;
+        var material = Material!.Value;
+        material.Validate(atlas, Maps != null);
+        Volatile.Write(ref _checkedSize, material.Region.HasValue ? size : -1);
+    }
+
     /// <summary>
     /// Optional project surface shader instance. It replaces Material for lighting. Wrap the same
     /// vertex and index arrays in several meshes to draw different instances without copying geometry.

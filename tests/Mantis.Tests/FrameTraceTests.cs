@@ -54,6 +54,27 @@ public sealed class FrameTraceTests
     }
 
     [Fact]
+    public void RecentFramesKeepStageAndPhaseNamesIncludingUnusedGpuSlots()
+    {
+        var run = new Run();
+        var phases = Enum.GetValues<FramePhase>();
+        run.Frame(phases: [.. phases.Select(p => (p, 1d))]);
+        var ticks = Enumerable.Repeat(1000UL, Mantis.Gpu.Api.GPUTimingSlotCount).ToArray();
+        run.Trace.Gpu(0, ticks, 1000);
+        var frame = run.Json()["recentFrames"]![0]!;
+        foreach (var phase in phases)
+        {
+            string key = JsonNamingPolicy.CamelCase.ConvertName(phase.ToString());
+            Assert.Equal(1d, frame["phaseMs"]![key]!.GetValue<double>(), 3);
+        }
+        for (int i = 0; i < ticks.Length; i++)
+        {
+            string key = JsonNamingPolicy.CamelCase.ConvertName(((Mantis.Rendering.FrameStage)i).ToString());
+            Assert.Equal(1d, frame["gpuStageMs"]![key]!.GetValue<double>());
+        }
+    }
+
+    [Fact]
     public void AStallKeepsItsCauseAndNeighborsAfterThousandsOfLaterFrames()
     {
         var run = new Run();

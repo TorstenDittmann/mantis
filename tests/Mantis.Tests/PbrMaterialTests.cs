@@ -20,6 +20,49 @@ public sealed class PbrMaterialTests
     }
 
     [Fact]
+    public void ReusingValidatedFactorsStillChecksTheCurrentSceneAndBatch()
+    {
+        var scene = Build(Copper);
+        var batch = scene.Batches[0];
+        RenderGraph.ForScene(scene);
+        scene.Lighting = null;
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.Lighting = new Lighting();
+        scene.Batches.Add(batch with { Passes = RenderPass.Overlay });
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.Batches.RemoveAt(1);
+        scene.Batches[0] = batch with { Data = new Vector4[2] };
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.Batches[0] = batch;
+        Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Opaque));
+
+        var invalid = Build(Copper with { Metallic = 2 });
+        for (int i = 0; i < 2; i++)
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(invalid));
+    }
+
+    [Fact]
+    public void PackedRegionValidityFollowsTheCurrentAtlasSize()
+    {
+        var scene = Build(Copper with { Region = new(0, 0, .5f, 1) });
+        var wide = new Atlas(8, 4, new byte[128]);
+        scene.Texture = wide;
+        RenderGraph.ForScene(scene);
+        scene.Texture = new Atlas(6, 4, new byte[96]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        scene.Texture = new Atlas(8, 3, new byte[96]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        scene.Texture = new Atlas(8, 8, new byte[256]);
+        RenderGraph.ForScene(scene);
+        scene.Texture = wide;
+        RenderGraph.ForScene(scene);
+
+        var empty = Build(Copper with { Region = new(0, 0, 1, 1) });
+        empty.Texture = new Atlas(0, 0, []);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(empty));
+    }
+
+    [Fact]
     public void TranslucencyStaysBetweenZeroAndOne()
     {
         RenderGraph.ForScene(Build(Copper with { Translucency = new(1, .5f, 0), TranslucencyDepth = 2 }));
