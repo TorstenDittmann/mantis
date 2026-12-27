@@ -31,6 +31,7 @@ public partial class GpuHost
     private nint _lensPipeline;
     private ViewTarget? _activeView;
     private CameraView? _activeCamera;
+    private int _activeResidentView = MainView;
 
     /// <summary>Render textures resident on the GPU. Each one drawn by a view also holds world attachments.</summary>
     public int RenderTextures => _views.Count;
@@ -155,8 +156,10 @@ public partial class GpuHost
         float exposure = Exposure(scene);
         try
         {
-            foreach (var view in scene.Views)
+            for (int slot = 0; slot < scene.Views.Count; slot++)
             {
+                var view = scene.Views[slot];
+                _activeResidentView = SecondaryView(slot);
                 var target = _activeView = _views[view.Target];
                 _activeCamera = view;
                 Render(commands, scene, RenderPass.Color, transparent);
@@ -170,6 +173,7 @@ public partial class GpuHost
         {
             _activeView = null;
             _activeCamera = null;
+            _activeResidentView = MainView;
         }
     }
 

@@ -151,7 +151,7 @@ public partial class GpuHost
         target.Visible = list.Visible.Ranges.Take(target.Survivors);
         target.Attributes = list.Attributes.Ranges.Take(target.HasData ? target.Survivors : 0);
         target.Compacted = 0;
-        target.Bytes = ArgumentBytes(page) + target.Survivors * (target.HasData ? 96L : 80L);
+        target.Bytes = CompactBytes(page, target.Survivors, target.HasData);
         long limit = GPUStorageBinding(_device);
         if (Fits(list.Sources.Buffer) && Fits(list.Blocks.Buffer) && Fits(list.Data.Buffer) &&
             Fits(list.Draws) && Fits(list.Visible) && Fits(list.Attributes)) return true;

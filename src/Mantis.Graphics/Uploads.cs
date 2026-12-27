@@ -187,7 +187,8 @@ public partial class GpuHost
                 ResidentScratchBytes += target.Bytes;
                 continue;
             }
-            if (target.View != MainView && _shadowPages.Contains(key.Page) &&
+            // Return unused secondary ranges immediately, even when the texture is still sampled.
+            if (target.View >= 0 && _shadowPages.Contains(key.Page) &&
                 ShadowScratchBytes + target.Bytes <= ShadowScratchLimit)
             {
                 Queue(key.Page.Blocks);

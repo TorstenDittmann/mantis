@@ -111,6 +111,8 @@ public partial class GpuHost
         ReuseDepthVertices = parent.ReuseDepthVertices;
         CullInstances = parent.CullInstances;
         GpuDriven = parent.GpuDriven;
+        GpuDrivenViews = parent.GpuDrivenViews;
+        ViewScratchLimit = parent.ViewScratchLimit;
         GpuDrivenShadows = parent.GpuDrivenShadows;
         ShadowScratchLimit = parent.ShadowScratchLimit;
         CaptureResidentCounts = parent.CaptureResidentCounts;
