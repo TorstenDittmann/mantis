@@ -148,6 +148,7 @@ public partial class GpuHost
         if (_cutoutPipeline != 0) ReleasePipeline(_cutoutPipeline);
         _cutoutPipeline = 0;
         ReleaseCulled(_cutoutCulled);
+        ReleaseCulled(_shadowCulled);
         ReleaseLocalAtlas();
         ReleaseLightData(_lightData);
         if (_noLightData != 0) ReleaseGPUTexture(_device, _noLightData);

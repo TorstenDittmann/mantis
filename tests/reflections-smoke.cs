@@ -27,6 +27,8 @@ Shot[] shots =
     new("trace", a, Reflections: true),
     new("seek", a, Reflections: true, Seek: true),
     new("trace-again", a, Reflections: true),
+    new("green-post", a, Reflections: true, GreenPost: true),
+    new("red-post", a, Reflections: true),
     new("offscreen-off", b),
     new("offscreen-reset", b, Reflections: true),
     new("offscreen", b, Reflections: true),
@@ -164,6 +166,15 @@ Dictionary<string, Picture> Verify(Frame[] frames, string name, string? output)
     Check.That(again <= 3, (name, "repeat", again));
     Check.That(Mean(Red(images["hdr"].Box(mirror))) >= .6, (name, "hdr mirror"));
 
+    // The post changes color for one frame. Its reflection must change exactly one frame later.
+    var post = Bounds(reports["trace"]["Pillar"]!);
+    Check.That(Mean(Red(images["green-post"].Box(post))) <= .05, (name, "post turns green"));
+    Check.That(Mean(Red(images["green-post"].Box(mirror))) >= .6, (name, "previous red reflection"));
+    Check.That(Mean(Red(images["red-post"].Box(post))) >= .6, (name, "post turns red"));
+    var greenMirror = images["red-post"].Box(mirror);
+    Check.That(Mean(Enumerable.Range(0, inside.Length).Select(p => greenMirror.At(p).G > greenMirror.At(p).R + 40)) >= .6,
+        (name, "previous green reflection"));
+
     // Offscreen fallback: with the post above the image its reflection comes from the probes and sky.
     var farBounds = Below(reports["offscreen"]);
     var far = images["offscreen"].Box(farBounds, 0);
@@ -245,7 +256,8 @@ static double Quantile(IEnumerable<double> values, double q)
 record Camera(double[] Eye, double[] Target);
 
 record Shot(string Name, Camera Camera, bool Occlusion = false, bool Reflections = false, bool Probes = false, double Shift = 0,
-    double[]? Occluder = null, bool Mirror = true, bool Hdr = false, bool Seek = false, bool Temporal = false, bool Half = false)
+    double[]? Occluder = null, bool Mirror = true, bool Hdr = false, bool Seek = false, bool Temporal = false, bool Half = false,
+    bool GreenPost = false)
 {
     public JsonObject Json() => new()
     {
@@ -254,7 +266,7 @@ record Shot(string Name, Camera Camera, bool Occlusion = false, bool Reflections
         ["Target"] = new JsonArray([.. Camera.Target.Select(v => JsonValue.Create(v))]),
         ["Occlusion"] = Occlusion, ["Half"] = Half, ["Reflections"] = Reflections, ["Probes"] = Probes, ["ProbeShift"] = Shift,
         ["Occluder"] = Occluder is null ? null : new JsonArray([.. Occluder.Select(v => JsonValue.Create(v))]),
-        ["Mirror"] = Mirror, ["Hdr"] = Hdr, ["Seek"] = Seek, ["Temporal"] = Temporal,
+        ["Mirror"] = Mirror, ["Hdr"] = Hdr, ["Seek"] = Seek, ["Temporal"] = Temporal, ["GreenPost"] = GreenPost,
     };
 }
 

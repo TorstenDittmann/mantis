@@ -13,7 +13,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 internal sealed record Shot(string Name, float[] Eye, float[] Target, bool Occlusion, bool Reflections, bool Probes,
-    float ProbeShift, float[]? Occluder, bool Mirror, bool Hdr, bool Seek, bool Temporal, bool Half);
+    float ProbeShift, float[]? Occluder, bool Mirror, bool Hdr, bool Seek, bool Temporal, bool Half, bool GreenPost);
 internal sealed record Study(int Width, int Height, Shot[] Shots);
 internal sealed record Report(string Name, Dictionary<string, float[]> Points, float[] Mirror, float[] Pillar,
     float ProbeWeight);
@@ -100,7 +100,7 @@ internal static partial class Program
             scene.ReflectionProbes.Add(new(_cool, new(0, 2, -3), new(14, 6, 14), 1));
         }
         scene.Add(shot.Mirror ? _floorMirror : _floorWet, Place(new(0, -.1f, -4), new(40, .2f, 40)), Vector4.One);
-        scene.Add(_pillar, Place(PillarCenter, PillarSize), Vector4.One);
+        scene.Add(shot.GreenPost ? _occluder : _pillar, Place(PillarCenter, PillarSize), Vector4.One);
         scene.Add(_block, Place(new(-3, .5f, -5), Vector3.One), Vector4.One);
         scene.Add(_wall, Place(new(0, 4, -9.2f), new(30, 8, .4f)), Vector4.One);
         scene.Add(_panel, Place(PanelCenter, new(1.4f, 1.4f, .1f)), Vector4.One);

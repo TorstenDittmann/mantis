@@ -448,7 +448,6 @@ public partial class GpuHost : IDisposable
                     case FrameStage.PostProcess:
                     {
                         float exposure = Exposure(scene);
-                        KeepReflectionHistory(commands);
                         nint world = _motionActive ? ResolveTemporal(commands, scene, exposure) : _postColor;
                         if (world != _postColor) _activeEffects.Add("temporal");
                         upscaled = TemporalUpscalingActive = _reconstruct && world != _postColor;
@@ -470,6 +469,7 @@ public partial class GpuHost : IDisposable
                                 Gain = new(grade[12], grade[13], grade[14], grade[15])
                             }, glow, scene.Lens, exposure: ExposureMap);
                         if (!upscaled) SmoothPicture(commands);
+                        SwapReflectionColor();
                         post = Elapsed(begin);
                         break;
                     }
@@ -904,7 +904,7 @@ public partial class GpuHost : IDisposable
                 ? SurfacePipeline(shading!.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
                     state, faces)
-                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps))
+                : maps != null ? MappedProgram(required, camera, batch, out maps)
                 : mesh.Impostor != null ? camera ? _prepassImpostorPipeline : _impostorPipeline : pipeline;
             if (mesh.Ui != null) wanted = UiPipeline;
             // A lightmap belongs to one bake. Its batch reads the probes of any other.

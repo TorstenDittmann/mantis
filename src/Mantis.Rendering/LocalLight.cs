@@ -249,7 +249,7 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     }
 
     // The last component of the third header vector. Camera views draw without an opaque copy.
-    private const int RefractionFlag = 11;
+    internal const int RefractionFlag = 11;
 
     /// <summary>Build the clusters for another camera, such as a <see cref="CameraView"/>.</summary>
     public void Update(Scene scene, Matrix4x4 viewProjection, Vector3 eye)

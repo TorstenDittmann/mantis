@@ -14,6 +14,7 @@ public partial class GpuHost
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.
     private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _farMotionPipeline, _temporalPipeline;
     private nint _impostorMotionPipeline;
+    private readonly nint[] _motionCulled = new nint[3];
     private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
     // The fastest motion in each tile of the render size, which lets still areas skip a search. taa.frag has the same size.
@@ -256,6 +257,7 @@ public partial class GpuHost
         }
         if (!pipelines) return;
         if (_motionPipeline != 0) ReleasePipeline(_motionPipeline);
+        ReleaseCulled(_motionCulled);
         if (_mappedMotionPipeline != 0) ReleasePipeline(_mappedMotionPipeline);
         if (_farMotionPipeline != 0) ReleasePipeline(_farMotionPipeline);
         if (_temporalPipeline != 0) ReleasePipeline(_temporalPipeline);
@@ -429,6 +431,32 @@ public partial class GpuHost
         public ImpostorUniforms Impostor;
     }
 
+    // Return the maps the motion program actually needs, independently of the mesh's material ID.
+    private nint MotionProgram(in Batch batch, bool lit, out SurfaceMaps? maps)
+    {
+        var mesh = batch.Mesh;
+        maps = mesh.Maps;
+        if (mesh.Shading is { } shading)
+        {
+            var faces = lit ? MaterialFaces(batch, shading.State) : GPUCullMode.None;
+            if (shading.Shader.Vertex != null || faces != GPUCullMode.None)
+                return SurfacePipeline(shading.Shader, SurfaceProgram.Motion, maps != null, cull: faces);
+        }
+        if (maps != null)
+        {
+            var cull = FacesOf(batch, maps);
+            if (!PlainCoverage(mesh, maps, cull)) return _mappedMotionPipeline;
+            maps = null;
+            if (cull == GPUCullMode.None) return _motionPipeline;
+            ref nint handle = ref _motionCulled[(int)cull];
+            if (handle == 0) handle = CreateMotionPipeline(false, cull: cull);
+            return handle;
+        }
+        if (mesh.Impostor == null) return _motionPipeline;
+        if (_impostorMotionPipeline == 0) _impostorMotionPipeline = CreateMotionPipeline(false, impostor: true);
+        return _impostorMotionPipeline;
+    }
+
     // Write velocity for the main camera. With a shared prepass, late Hi-Z survivors
     // load both attachments and keep the same current/previous frame pair.
     private void DrawMotion(nint commands, Scene scene, bool late = false)
@@ -484,7 +512,6 @@ public partial class GpuHost
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 instances = DataInstances.Of(batch);
-                var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
                 int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, CullInstances) : indirect.Empty && !_preparing ? 0 : 1;
@@ -494,13 +521,7 @@ public partial class GpuHost
                     continue;
                 }
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
-                // Skip the same faces as the color pass, so that the inside of a dome does not take the vectors of its outside.
-                var faces = mesh.Shading is { } shading && scene.Lighting.HasValue ? MaterialFaces(batch, shading.State) : GPUCullMode.None;
-                nint wanted = moved != null || faces != GPUCullMode.None
-                    ? SurfacePipeline(mesh.Shading!.Shader, SurfaceProgram.Motion, maps != null, cull: faces)
-                    : maps != null ? _mappedMotionPipeline
-                    : mesh.Impostor == null ? _motionPipeline
-                    : _impostorMotionPipeline = _impostorMotionPipeline != 0 ? _impostorMotionPipeline : CreateMotionPipeline(false, impostor: true);
+                nint wanted = MotionProgram(batch, scene.Lighting.HasValue, out var maps);
                 nint general = wanted;
                 bool cuts = Cuts(batch, scene.Lighting.HasValue);
                 var cut = cuts ? CutDraw.Motion : CutDraw.None;
@@ -512,9 +533,9 @@ public partial class GpuHost
                 }
                 SetDepthRange(pass, _firstPerson && batch.FirstPerson, ref firstPerson);
                 if (maps != null) BindMaterial(pass, maps, true);
-                uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
+                uniforms.Material = new(mesh.Maps != null ? SurfaceMaps.ShaderId
                     : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
-                    maps != null ? 1 : 0, MotionInDepthPass || cuts ? 1 : 0, 0);
+                    mesh.Maps != null ? 1 : 0, MotionInDepthPass || cuts ? 1 : 0, 0);
                 if (maps != null)
                 {
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);

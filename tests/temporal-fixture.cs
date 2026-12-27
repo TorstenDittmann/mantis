@@ -85,7 +85,7 @@ internal static partial class Program
     {
         _study = JsonSerializer.Deserialize(json, ProbeJson.Default.Study)!;
         World.Lighting = new Lighting(Matrix4x4.Identity, new(0, 0, 4, 0), new(0, 0, -1, 1), default, default);
-        Add(Quad(-8, 8, -5, 5, Glow(.05f, .07f, .16f)), Matrix4x4.CreateTranslation(0, 0, -2));
+        Add(Quad(-8, 8, -5, 5, Glow(.05f, .07f, .16f), new SurfaceMaps(DoubleSided: true)), Matrix4x4.CreateTranslation(0, 0, -2));
         var bar = Glow(2, 2, 2);
         for (int k = 0; k < 12; k++)
         {
@@ -110,7 +110,7 @@ internal static partial class Program
         _wavyRest = Quad(1.6f, 2.4f, -1.4f, -.8f, Glow(.8f, .1f, .7f)).Vertices;
         _wavy = new Mesh(_wavyRest.ToArray(), [0, 1, 2, 0, 2, 3]) { Material = Glow(.8f, .1f, .7f) };
         Add(_wavy, Matrix4x4.CreateTranslation(0, 0, .1f));
-        World.Batches.Add(Box.Bind(Quad(-.25f, .25f, -.25f, .25f, Glow(1.5f, .55f, .1f)), RenderPass.Color));
+        World.Batches.Add(Box.Bind(Quad(-.25f, .25f, -.25f, .25f, Glow(1.5f, .55f, .1f), new SurfaceMaps()), RenderPass.Color));
 
         Tower.Lighting = World.Lighting;
         Tower.Batches.Add(new(Quad(-.4f, .4f, -5, 5, Glow(.05f, .03f, .02f)), [new(Matrix4x4.Identity, Vector4.One)])

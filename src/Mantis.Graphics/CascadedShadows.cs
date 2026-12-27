@@ -83,6 +83,8 @@ public partial class GpuHost
     private ReadOnlySpan<byte> FragmentUniforms(ViewTarget? view = null, RenderPass pass = RenderPass.None)
     {
         (view?.Lights ?? _localLights).Data.CopyTo(_fragmentData, 0);
+        // Only transparent surfaces can transmit the opaque image. It is still being drawn in the color pass.
+        if (pass != RenderPass.Transparent) _fragmentData[LocalLightBuffer.RefractionFlag] = 0;
         (view?.Cascades ?? _cascades.Data).CopyTo(_fragmentData, LocalLightBuffer.Floats);
         int clouds = LocalLightBuffer.Floats + CascadeBuffer.Floats;
         _atmosphere.CloudShadow.CopyTo(_fragmentData, clouds);
