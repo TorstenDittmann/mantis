@@ -12,6 +12,8 @@ public partial class GpuHost
     private readonly ExposureHistory _exposureHistory = new();
     private readonly List<string> _activeEffects = [];
     private nint _effectsPipeline, _meterBlocks, _focusColor, _blurRows, _blurTiles, _blurColor;
+    // The graded picture for a screen function that reads its neighbors. See ScreenShader.ReadsPicture.
+    private nint _gradedColor, _gradePipeline;
     // Two 1 x 1 exposure targets swap each frame: the previous exposure and this frame's.
     private readonly nint[] _exposure = new nint[2];
     private int _exposureIndex;
@@ -37,6 +39,7 @@ public partial class GpuHost
     private long EffectBytes =>
         (_meterBlocks != 0 ? 8L * Blocks(RenderWidth, AutoExposure.Block) * Blocks(RenderHeight, AutoExposure.Block) + 16 : 0)
         + (_focusColor != 0 ? 8L * RenderWidth * RenderHeight : 0)
+        + (_gradedColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height : 0)
         + (_blurColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * (RenderHeight + Blocks(RenderHeight, MotionBlur.MaxPixels)) : 0);
 
     // The effects read exposed linear light, so like bloom they run only on an RGBA16F world.
@@ -46,6 +49,7 @@ public partial class GpuHost
         bool auto = active && scene.AutoExposure.HasValue;
         bool focus = active && scene.DepthOfField.HasValue && _sceneDepth != 0;
         bool blur = active && scene.MotionBlur.HasValue && plan.Has(FrameStage.Motion);
+        bool grade = active && Exposure(scene) > 0 && scene.Lens?.Screen is { Shader.ReadsPicture: true };
         // Motion blur runs on the picture that temporal anti-aliasing drew larger.
         (int w, int h) = _reconstruct ? (Width, Height) : (RenderWidth, RenderHeight);
         if (_effectsSize != (w, h) || _blurColor != 0 && _blurTileShape != (RenderWidth, RenderHeight)) ReleaseEffects(keepExposure: true);
@@ -70,6 +74,16 @@ public partial class GpuHost
             ReleaseTarget(_blurRows);
             ReleaseTarget(_blurTiles);
             _blurColor = _blurRows = _blurTiles = 0;
+        }
+        if (!grade && _gradedColor != 0)
+        {
+            ReleaseTarget(_gradedColor);
+            _gradedColor = 0;
+        }
+        if (grade && _gradedColor == 0)
+        {
+            if (_gradePipeline == 0) _gradePipeline = CreatePipeline("post", PostSamplers, post: true, format: FloatColor);
+            _gradedColor = Target(w, h, FloatColor, SampledColor);
         }
         if (!auto && !focus && !blur) return;
         try
@@ -106,9 +120,9 @@ public partial class GpuHost
     // The adapted exposure is one pixel at any render size, so a new size can keep it.
     private void ReleaseEffects(bool pipeline = false, bool keepExposure = false)
     {
-        foreach (var target in new[] { _meterBlocks, _focusColor, _blurRows, _blurTiles, _blurColor })
+        foreach (var target in new[] { _meterBlocks, _focusColor, _blurRows, _blurTiles, _blurColor, _gradedColor })
             ReleaseTarget(target);
-        _meterBlocks = _focusColor = _blurRows = _blurTiles = _blurColor = 0;
+        _meterBlocks = _focusColor = _blurRows = _blurTiles = _blurColor = _gradedColor = 0;
         _autoActive = false;
         if (!keepExposure)
         {
@@ -117,9 +131,10 @@ public partial class GpuHost
             _exposure[0] = _exposure[1] = 0;
             _exposureHistory.Stop();
         }
-        if (!pipeline || _effectsPipeline == 0) return;
-        ReleasePipeline(_effectsPipeline);
-        _effectsPipeline = 0;
+        if (!pipeline) return;
+        if (_effectsPipeline != 0) ReleasePipeline(_effectsPipeline);
+        if (_gradePipeline != 0) ReleasePipeline(_gradePipeline);
+        _effectsPipeline = _gradePipeline = 0;
     }
 
     // Depth of field, then motion blur, then metering. Returns the image that bloom and the
