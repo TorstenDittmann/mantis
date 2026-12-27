@@ -288,8 +288,12 @@ internal sealed partial class Abbot : Foe
     {
         // Over the ridge the lamps of the yard light him from below, so that one reads his wings against the night.
         if (Top && Flies && YardLamps.Lit(_w.Hour)) { var under = canvas.Between(Before[Chest].A, Body[Chest].A); canvas.Lights.Add(LocalLight.Point(under - new Vector3(0, 3.6f, 0) + Vector3.Normalize(Flat(canvas.Eye - under) + new Vector3(0, .01f, 0)) * 1.6f, new Vector3(1, .62f, .34f) * 6.5f, 11, false) with { Scatter = 0, Falloff = 1.2f }); }
-        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet), Top ? 2.3f : 1.7f); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
+        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet), Top ? 2.3f : 1.7f); int first = canvas.Scene.Batches.Count; Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
+        // At night the edge of his wings is pale, from behind him wherever one stands. It shines on him alone, or the snow round him would be as bright.
+        float night = MantisProject.Skies.Air.Night(_w); if (night < .05f) return; var all = canvas.Scene.Batches; for (int i = first; i < all.Count; i++) all[i] = all[i] with { Layers = all[i].Layers | Edged }; var neck = canvas.Between(_from, Feet) + new Vector3(0, 1.7f * Size, 0); var away = Vector3.Normalize((neck - canvas.Eye) with { Y = 0 } + new Vector3(0, 0, .001f)); var beside = new Vector3(-away.Z, 0, away.X);
+        foreach (int s in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(neck + (away * 1.0f + beside * (s * 2.1f) + new Vector3(0, 1.3f, 0)) * Size, new Vector3(.72f, .84f, 1) * (Edge * night * Size * Size), 6.5f * Size) with { Scatter = 0, Specular = .5f, Layers = Edged, ShadowLayers = 0 });
     }
+    private const int Edged = 1 << 7; private const float Edge = 14;
     /// <summary>The moon goes with him wherever he is. It stands behind him and above, as seen by whoever looks, so that one never loses a black bird in a black sky. In the hall of ice it is turquoise from behind and violet from the front.</summary>
     public static void Moon(Canvas canvas, Vector3 feet, float much = 1, bool ice = false)
     {

@@ -25,6 +25,12 @@ internal static partial class Castle
         _ => new(.66f, new(0, .46f), -.15f, new(.16f, .05f, .62f), new(-.16f, .10f, -.56f), new(.10f, 1.16f, .98f), new(-.10f, 1.06f, .48f), Arms.Spear, new(.05f, .1f, 1), -.15f)
     };
     private static readonly Lazy<House[]> Guards_ = new(() => [.. Enumerable.Range(0, Drills * 2).Select(i => new House("pass-castle-guard" + i, (m, fine, _) => { var man = new Man(0, 0, 0, FirstDrill + i % Drills, true, Captain: i >= Drills, Up: -Court); Soldier(m, fine, man, 71 + i / Drills); Rimed(m, new Snow(), man, 71 + i / Drills); }, 2.4f) { Casts = 0b0011, Joined = 0 })]);
+    /// <summary>Where the spear lies in one picture of the drill: the end of the shaft, the way to the point, and how long shaft and blade are together.</summary>
+    internal static (Vector3 End, Vector3 Way, float Long) Held(int drill)
+    {
+        var p = Drill(drill); var (_, up, across, _, neck) = Trunk(p); Vector3 Near(Vector3 h, int s) { var o = neck - up * .055f + across * (s * .185f * 1.08f); var d = h - o; return d.Length() > .57f ? o + Vector3.Normalize(d) * .57f : h; }
+        Vector3 l = Near(p.HandL, 1), r = Near(p.HandR, -1), way = Vector3.Normalize(l - r); return (r - way * .85f, way, 3.3f + .34f);
+    }
     /// <summary>One of them, in one picture of the drill.</summary>
     internal static House Guard(int drill, bool captain) => Guards_.Value[drill + (captain ? Drills : 0)];
 }
