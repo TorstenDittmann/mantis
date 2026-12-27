@@ -16,7 +16,7 @@ internal static class PromisePilot
 
     public static PlayerCommand Guide(ProjectGame w, Promise.Now n, SeededRandom random, float skill)
     {
-        var h = w.Hunter; if (n.It is not { } it) return default; if (n.Wait > 0 && it.Mood != Care.Lies) n.Wait--; float far = Far(it.Feet, h.Feet);
+        var h = w.Hunter; if (n.It is not { } it) return default; if (n.Quirk > 1) (n.Quirk, n.Off) = (random.Range(-.10f, .10f), random.Range(-.5f, .5f)); skill = Math.Clamp(skill + n.Quirk, .2f, .98f); if (n.Wait > 0 && it.Mood != Care.Lies) n.Wait--; float far = Far(it.Feet, h.Feet);
         PlayerCommand Look(Vector3 at, PlayerCommand c, double share = .20) { double most = .055 + .09 * skill; var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * share, -most, most), LookY = Math.Clamp((pitch - h.Pitch) * share, -.12, .12) }; }
         PlayerCommand Drift(Vector3 to, Vector3 eye, bool run = false) { var way = Unit(Flat(to - h.Feet)); var o = h.Feet - Roots.Middle; /* never into the grave */ var e = new Vector3(o.X / 1.7f, 0, o.Z / 2.5f); if (Length(e) < 1.12f && Dot(way, Unit(Flat(o))) < .2f) { var side = Right(Unit(new Vector3(o.X / 2.9f, 0, o.Z / 6.2f))); if (Dot(side, way) < 0) side = Scale(side, -1); way = Unit(side + Scale(Unit(Flat(o)), .35f)); } way = Scale(way, .98f); return Look(eye, new(MoveX: Dot(way, Right(h.Ahead)), MoveY: Dot(way, h.Ahead), Held: run ? Sprint : None)); }
         PlayerCommand Uses(string id, Vector3 at) => Far(at, h.Feet) > 1.7f ? Drift(at, at) : Look(at, w.Offer?.Id == id && w.Tick % 10 == 0 ? new(Held: Interact, Pressed: Interact) : default, .3);
@@ -28,8 +28,14 @@ internal static class PromisePilot
             if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); if (it.Ticks < 100) return Look(it.Heart, default, .06);
             if (n.Wish == Verdict.Settled) return w.Fact("roots.took") != "" && w.Fact("roots.paid") == "" && n.Plan++ > 200 ? Uses("promise.pay", Roots.Spade_ + new Vector3(0, -.45f, 0)) : Uses("promise.spade", Roots.Spade_); var by = it.Feet + new Vector3(1.2f, 0, .7f); if (far > 2.0f) return Drift(by, it.Heart); return n.Wish == Verdict.Bound ? Look(it.Heart, new(Held: Reload)) : Strike(it.Heart);
         }
+        // She asks not to be looked at. Whoever has not understood it stares at her, once.
+        if (it.Mood == Care.Feeds && Mind != 2)
+        {
+            if (it.Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } tied) return Strike(tied.Line[^Math.Min(2, tied.Line.Count)]); if (it.Ticks < 24 + 40 * (1 - skill)) return default; bool knows = skill > .5f || it.Gift.Caught > 0; if (!knows) return Look(it.Head, default, .10);
+            var from = Unit(Flat(h.Feet - it.Feet)); return Look(h.Eyes + Scale(from, 3) + new Vector3(0, -1.3f, 0), default, .14);
+        }
         // Where to stand: in the south of the grave while she is in the wall, and later out of her way.
-        bool late = it.Late; var stand = Roots.Bed(late && Mind == 0 && skill > .4f ? -.6f : 1.9f, late ? 4.0f : 3.4f); if (Mind == 2) { if (far > 1.8f) return Drift(it.Feet + new Vector3(0, 0, 1), it.Heart); return Strike(it.Heart); }
+        bool late = it.Late; var stand = Roots.Bed(late && Mind == 0 && skill > .4f ? -.6f : 1.9f + n.Off, (late ? 4.0f : 3.4f) + n.Off * .6f); if (Mind == 2) { if (far > 1.8f) return Drift(it.Feet + new Vector3(0, 0, 1), it.Heart); return Strike(it.Heart); }
         // Of what has come near one cuts the nearest, as late as one dares. A weak player notices it late.
         int late_ = (int)(30 * (1 - skill)); for (int i = 0; i < 6; i++) { var r = it.Roots_[i]; if (!r.Alive) { n.Aware[i] = 0; continue; } bool knows = Creeper.Sees(w, r.Tip, false, .70f) || r.Mood == Creeps.Holds, hears = Far(r.Tip, h.Feet) < 3; if (knows) n.Aware[i] = 100; else if (hears) n.Aware[i] = n.Aware[i] > 0 ? 100 : n.Aware[i] - 1 < -20 - late_ ? 100 : n.Aware[i] - 1; else if (n.Aware[i] > 0) n.Aware[i]--; }
         // Such a player knows only what stands before their eyes, what they have just seen, and what creaks close by, a moment later.
