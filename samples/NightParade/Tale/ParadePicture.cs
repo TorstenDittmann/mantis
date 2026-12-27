@@ -42,10 +42,12 @@ internal sealed class ParadePicture
     {
         if (n.Row < 4)
         {
-            Beacons.Draw(w, n, canvas);
+            Beacons.Draw(w, n, canvas); Bystanders.Draw(n, canvas);
             // The fog before them is blue, so that hats and lanterns stand before a cool ground, and the moon lies on their shoulders from one side.
-            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S + 11) + new Vector3(0, 15, 0), Parade.Hue(n.Row) * (n.Row == 3 ? 420 : n.Row > 0 ? 380 : 170), 32) with { Scatter = 1 });
-            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S - 3, -6.5f) + new Vector3(0, 5.2f, 0), new Vector3(.36f, .56f, 1) * 28, 13) with { Scatter = 0 });
+            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S + 11) + new Vector3(0, 15, 0), Parade.Hue(n.Row) * (n.Row > 0 ? 300 : 170), 34) with { Scatter = n.Row > 0 ? 0 : 1 });
+            // Behind the first outlines the fog itself has the colour of the row. Its light lies under the road, so that nobody sees where it comes from.
+            if (n.Row > 0) { float you = Parade.Find(canvas.Eye).S; foreach (var (ahead, side, much) in ((float, float, float)[])[(19, -5, .55f), (31, 5, 1), (46, -3, 1.5f)]) canvas.Lights.Add(LocalLight.Point(Parade.On(you + ahead, side) - new Vector3(0, 3.6f, 0), Parade.Hue(n.Row) * (300 * much), 24) with { Scatter = 1 }); }
+            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S - 3, -4.5f) + new Vector3(0, n.Row > 0 ? 8.5f : 5.2f, 0), new Vector3(.36f, .56f, 1) * 28, n.Row > 0 ? 15 : 13) with { Scatter = 0 });
         }
         else if (Parade.Wide(w) is > 0 and var clear)
         {
