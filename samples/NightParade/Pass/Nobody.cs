@@ -55,6 +55,8 @@ internal static class Nobody
 
     /// <summary>How far the eyes are closed, from 0 to 1.</summary>
     public static float Lid(ProjectGame w, float blend) => Games.TryGetValue(w, out var n) ? Easing.Smooth(float.Lerp(n.LidBefore, n.Lid, blend)) : 0;
+    /// <summary>The eyes are closed because the hunter closed them, and one press opens them.</summary>
+    public static bool Listens(ProjectGame w) => Games.TryGetValue(w, out var n) && n.Sits && n.Shuts;
     /// <summary>The heat of that water stays in the hands, long after everything else is cold again.</summary>
     public static bool Keeps(ProjectGame w) => Games.TryGetValue(w, out var n) && n.Keeps > 0;
     public static bool Warm(ProjectGame w, Vector3 at) => Vector3.Distance(at, Middle) < 3.6f && !Cold_(w);
