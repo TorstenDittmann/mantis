@@ -14,6 +14,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (night.y > .01) {
         vec3 p = i.position; float load = .55 * fract(dot(i.instance.rgb, vec3(317., 211., 97.))) + .45 * noise2(p.xz * 1.3 + p.y * vec2(1.7, 1.1)), kept = max(smoothstep(.38, .42, load), smoothstep(.8, .6, night.y));
         if (night.y < .97) { if (kept > .5) snowed(s, p, vec3(i.normal.x, abs(i.normal.y), i.normal.z), .22 + .95 * load + .30 * (1. - open), .05); else s.snow = 0.; s.translucency *= 1. - .85 * snowLies; }
-        else { s.snow *= kept; s.translucency *= 1. - .85 * kept; }
+        // Close by a load is a few heaps along the twig with green between them. A whole white leaf would show the comb of its needles.
+        else { float near = 1. - smoothstep(5., 11., distance(p, cameraPosition())); if (near > 0.) kept *= mix(1., smoothstep(.50, .56, noise2(p.xz * 3.3 + p.y * vec2(3.1, 2.3))), near); s.snow *= kept; s.translucency *= 1. - .85 * kept; }
     }
 }

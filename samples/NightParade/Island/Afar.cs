@@ -32,7 +32,8 @@ internal static class Afar
     public static bool Open(Vector3 p)
     {
         // Nothing grows between it and the point on the road from which one first sees it, for the last sixty metres.
-        if (Within(p, i => All[i].Clear)) return true; var o = new Vector2(p.X, p.Z);
+        // Two firs stood so close to the road east of Tokowa that their limbs hid the whole way.
+        if (p.Z is > 578 and < 583.5f && p.X is > -1428 and < -1419) return true; if (Within(p, i => All[i].Clear)) return true; var o = new Vector2(p.X, p.Z);
         for (int i = 0; i < Spots.Length; i++) { var to = Eyes[i] - Spots[i]; to /= MathF.Sqrt(to.X * to.X + to.Y * to.Y); var d = o - Spots[i]; float s = d.X * to.X + d.Y * to.Y, a = MathF.Abs(d.X * to.Y - d.Y * to.X); if (s is > 0 and < 60 && a < All[i].Clear * (1 - s / 90)) return true; } return false;
     }
     public static bool Bare(Vector3 p) => Within(p, i => All[i].Foot * 1.25f);
@@ -97,7 +98,7 @@ internal static class Afar
     }, 5) { Plain = 70, Casts = 0b0111 };
 
     /// <summary>A lantern of paper, as long as an arm, for the branches and the mast.</summary>
-    private static readonly House Lantern = new("afar-lantern", (m, _, _) =>
+    internal static readonly House Lantern = new("afar-lantern", (m, _, _) =>
     {
         m.Turned(Looks.Glow, new(0, -.95f, 0), [new(.20f, 0), new(.30f, .10f), new(.36f, .30f), new(.36f, .50f), new(.30f, .70f), new(.20f, .80f)], null, 14); m.Turned(Looks.Black, new(0, -.17f, 0), [new(.21f, 0), new(.21f, .06f), new(0, .07f)], null, 12); m.Turned(Looks.Black, new(0, -1.0f, 0), [new(0, 0), new(.21f, 0), new(.21f, .06f)], null, 12); m.Tube(Looks.Rope, [new(0, -.12f, 0), new(0, 1.2f, 0)], _ => .012f, null, 3);
     }, .6f) { Throws = false };
