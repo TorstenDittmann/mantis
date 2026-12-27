@@ -18,7 +18,7 @@ internal sealed partial class Cave
     private const int Opens_ = 40, Up = 230, Leaves = 2700; private int _comes, _answered, _goes, _side = 1; private string _answer = ""; private bool _visited; private string _says = "";
     /// <summary>Whether it is there and waits for an answer.</summary>
     public bool Asks => _comes > Up && _answer == "";
-    private Vector3 Beside => new(.94f * _side, .62f, -1.0f);
+    internal Vector3 Beside => new(.94f * _side, .62f, -1.0f);
 
     private bool Comes(ProjectGame w, Mine boat)
     {

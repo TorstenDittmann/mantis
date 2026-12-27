@@ -23,6 +23,8 @@ internal static class Bends
     /// <summary>Where to go first to get there. The same height over the ground as a marker has: a chest's.</summary>
     public static Vector3 Next(ProjectGame w, Vector3 to)
     {
+        // What lies above the hall of roots cannot be reached by walking under it.
+        if (Pass.Roots.Out(w, to) is { } up) to = up;
         var feet = w.Hunter.Feet; float far = Far(feet, to); if (far is < 1.6f or > Most || w.Hunter.Seated) return to; var n = Games.GetValue(w, _ => new());
         // It begins again when the goal is another one, or when one has gone some way since.
         if (Far(n.To, to) > .8f || MathF.Abs(n.To.Y - to.Y) > 1.5f) { n.To = to; n.Way = []; n.Seen = null; n.At = -9999; n.Corner = null; }
