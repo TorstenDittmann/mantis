@@ -129,6 +129,9 @@ internal static class Layers
         // A load of snow lets go on a roof, and lands.
         On("roof-slide", new Layer("roof_slides", .8f, 5, 70) { Vary = .05f }); On("roof-snow", new Layer("roof_lands", .95f, 6, 90) { Vary = .06f });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
+        // Sarugami holds you: much cloth, very near, a long breath, and then your own bones.
+        On("embrace", new Layer("cloth", 1) { Close = true }, new Layer("cloth_breathes", .8f) { Close = true }, new Layer("breath_let", .7f, 10) { Close = true });
+        On("embrace-press", new Layer("bast_creak", .9f) { Close = true, Vary = .06f }, new Layer("sub", .5f, 3, 30) { Dry = true, Close = true }, new Layer("heart", .8f, 6) { Dry = true, Close = true });
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
         // ---- The dog
