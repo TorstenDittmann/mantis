@@ -29,7 +29,10 @@ internal static class Scenes
     public static TextureMap Look(string file) => Pictures.GetOrAdd(file, static file =>
     {
         using var stream = Open("look/" + file)!;
-        return new(file.EndsWith(".png", StringComparison.Ordinal) ? Assets.ReadPng(stream) : Assets.ReadJpeg(stream), Anisotropy: 8);
+        var sheet = file.EndsWith(".png", StringComparison.Ordinal) ? Assets.ReadPng(stream) : Assets.ReadJpeg(stream);
+        if (file == "skin.jpg" && sheet is { Width: 2048, Height: 2048 }) Portrait.Skin(sheet);
+        if (file == "eyes.jpg" && sheet is { Width: 1024, Height: 1024 }) Portrait.Eyes(sheet);
+        return new(sheet, Anisotropy: 8);
     });
 
     /// <summary>A picture in a file of its own.</summary>

@@ -39,9 +39,9 @@ internal static class Climber
         ["strain"] = new([.. Both("browDown", .75f), .. Both("eyeSquint", .6f), .. Both("noseSneer", .35f), .. Both("mouthPress", .45f), .. Both("mouthStretch", .3f), .. Both("cheekSquint", .3f)]),
         // The sun stands right in front of her.
         ["dazzled"] = new([.. Both("eyeSquint", .8f), .. Both("cheekSquint", .45f), .. Both("browDown", .35f), ("browInnerUp", .2f), ("jawOpen", .06f)]),
-        ["breath"] = new([("jawOpen", .17f), .. Both("mouthLowerDown", .12f), ("browInnerUp", .25f), .. Both("eyeSquint", .15f)]),
-        ["wonder"] = new([("browInnerUp", .65f), .. Both("browOuterUp", .38f), .. Both("eyeWide", .28f), ("jawOpen", .11f), .. Both("mouthSmile", .14f)]),
-        ["smile"] = new([.. Both("mouthSmile", .62f), .. Both("cheekSquint", .5f), .. Both("eyeSquint", .32f), .. Both("mouthDimple", .25f), ("browInnerUp", .2f)]),
+        ["breath"] = new([("jawOpen", .065f), .. Both("mouthLowerDown", .12f), ("browInnerUp", .25f), .. Both("eyeSquint", .15f)]),
+        ["wonder"] = new([("browInnerUp", .65f), ("browOuterUpLeft", .45f), ("browOuterUpRight", .32f), .. Both("eyeWide", .28f), ("jawOpen", .11f), .. Both("mouthSmile", .14f)]),
+        ["smile"] = new([("mouthSmileLeft", .67f), ("mouthSmileRight", .56f), .. Both("cheekSquint", .5f), .. Both("eyeSquint", .32f), ("mouthDimpleLeft", .31f), ("mouthDimpleRight", .19f), ("browInnerUp", .2f)]),
     };
 
     private static AnimatorGraph Behavior()
@@ -152,7 +152,7 @@ internal static class Climber
     private static ShaderMaterial Skin(Assets assets) => assets.Surface("skin").CreateMaterial(new PbrMaterial(Vector4.One, 0, .45f)
     {
         Scatter = new(.52f, .21f, .12f), ScatterDepth = .0045f
-    }).With("look", new Vector4(.80f, .74f, .70f, 0)).With("portrait", Scenes.Look("skin.jpg"));
+    }).With("look", new Vector4(.76f, .68f, .66f, 0)).With("portrait", Scenes.Look("skin.jpg"));
 
     // ---- Hair
 
