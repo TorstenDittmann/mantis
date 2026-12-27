@@ -263,6 +263,10 @@ internal static class Layers
         for (int i = 0; i < 10; i++) On("harp-" + i, new Layer("harp_" + (char)('a' + i), 1, 7, 110) { Vary = 0, Hush = .4f, Clear = true, Priority = 3 }); On("harp-10", new Layer("harp_hair", 1, 7, 90) { Vary = 0, Hush = .5f, Clear = true, Priority = 3 });
         // The lord of the castle: a hundred small plates on silk, with ice between them. He is heavy, and the boards say so.
         On("armour", new Layer("plates_move", 1, 4.4f, 40) { Vary = .05f, Priority = 3 }, new Layer("cloth", .6f, 2.4f, 20) { Pitch = .65f });
+        // The guard of the frozen lord: eight spears come down, eight feet come down, and a head turns in its ice.
+        On("guard-spears", new Layer("ice_chip", .9f, 7, 60) { Vary = .10f, Priority = 5, Clear = true }, new Layer("plates_step", .8f, 7, 60) { After = .04f, Pitch = 1.12f }, new Layer("ice_chip", .7f, 7, 60) { After = .11f, Vary = .12f, Pitch = .86f });
+        On("guard-step", new Layer("plates_step", 1, 8, 70) { Priority = 5, Hush = .6f, Clear = true }, new Layer("plates_step", .8f, 8, 70) { After = .05f, Pitch = .88f }, new Layer("ape_step", .7f, 8, 60) { Pitch = .8f }, new Layer("sub", .5f, 4, 40) { Dry = true });
+        On("guard-sees", new Layer("ice_crack", .9f, 5, 60) { Priority = 5, Clear = true, Pitch = 1.1f, Hush = .5f }, new Layer("plates_step", .6f, 4, 40) { After = .08f, Pitch = 1.2f });
         On("armour-hit", new Layer("plates_hit", 1, 3, 50) { Vary = .04f, Priority = 5, Parts = .8f }, new Layer("cut_weight", .8f, 3, 40) { Dry = true, Close = true, Priority = 4, Hush = .5f }, new Layer("ice_chip", .5f, 2.4f, 26) { After = .14f, Vary = .1f });
         On("armour-step", new Layer("plates_step", 1, 3.6f, 50) { Vary = .04f, Priority = 4 }, new Layer("ape_step", .45f, 2.8f, 40) { Pitch = .9f });
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });

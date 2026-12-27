@@ -38,6 +38,11 @@ internal static class LordPilot
             if (far > 2.0f) return Past(Drift(it.Feet, it.Heart)); return n.Wish == Verdict.Bound ? Look(it.Heart, new(Held: Reload)) : Look(it.Heart, n.Wait > 0 ? default : Press(n.Wish == Verdict.Settled ? Interact : Fire));
         }
         if (it.Mood != n.Last) { n.Last = it.Mood; n.Plan = random.Value() < skill ? 1 : 0; }
+        // He gives the order: as still as they are. Who forgets it, runs on, and may still step aside.
+        if (it.Guard.Soon is >= 0 and < 9 && n.Plan == 1) return Look(it.Heart, new(MoveX: 1, Held: Jump, Pressed: Jump));
+        if (it.Mood == Order.Commands && n.Plan == 1 && it.Ticks > LordGuards.Warns - 16 && it.Guard.Soon < 0) return Look(it.Heart, default);
+        // Who has not understood it takes the chance to walk round him.
+        if (it.Mood == Order.Commands && n.Plan == 0 && it.Guard.Soon < 0 && it.Beat > 150) return Drift(h.Feet + Scale(Right(Unit(Flat(it.Feet - h.Feet))), 1.5f) + Scale(Unit(Flat(it.Feet - h.Feet)), far - 2.4f), it.Heart);
         // Never where something is about to land.
         float tall = h.Eyes.Y - h.Feet.Y + .1f; int soon = it.Beat; foreach (var s in it.Strokes) if (s.Lands >= 0) soon = 0; bool Bad(Vector3 p) => it.Strokes.Any(s => s.Gone < 0 && s.Holds(p, tall, .55f));
         int alarm = (int)(20 + 70 * skill);
