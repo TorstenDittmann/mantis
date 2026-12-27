@@ -137,7 +137,7 @@ internal static class Yunomori
         // The two near shadow maps end fifteen steps before the eye, so nothing of the yard reaches them from further than eighty.
         for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, RenderPass.Color); bool within = Rooms.Within(canvas); if (far < 80) { Add(casts, "yard-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); Add(heavy, "heavy-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); } if (far < 60 && !within) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, RenderPass.Color); if (far < 60 && !within) Add(close, "close-casts", RenderPass.Shadow, 0b0001); Add(snow, "loads", RenderPass.Color); float ice = ColdWater.Iced(game); foreach (var (mesh, id) in ((Mesh, string)[])[(floor, "floor"), (street, "street"), (water, "water")]) canvas.Scene.Batches.Add(new(mesh, [new(here, new Vector4(1, 1, 1, 1 - ice))]) { StaticTransforms = ice == 0, Id = "yunomori-" + id, Passes = RenderPass.Color, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
         if (far < 70 && !within && end == "settled" && Tale.Evening.Towel(game) is { } left) BathYard.Eleventh.Draw(canvas, here * Matrix4x4.CreateTranslation(-BathYard.Steams(BathYard.Frozen)) * Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(left)); if (far < 70 && !within && end != "settled" && game.Fact("water.towel") == "") (end == "killed" ? BathYard.Dry : BathYard.Eleventh).Draw(canvas, here);
-        Lights(game, canvas, lit, glow, ColdWater.Iced(game) > .12f); if (!within) Steams(canvas, ColdWater.Still(game), end switch { "killed" => 1.5f, "bound" => .45f, _ => 1 - ColdWater.Iced(game) }); People(canvas, game); Rooms.Draw(canvas, game);
+        Lights(game, canvas, lit, glow, ColdWater.Iced(game) > .12f); if (!within) Steams(canvas, ColdWater.Still(game), end switch { "killed" => 1.5f, "bound" => .45f, _ => 1 - ColdWater.Iced(game) }, lit ? Math.Clamp(glow * 1.6f, .30f, 1) : 0); People(canvas, game); Rooms.Draw(canvas, game);
     }
 
     /// <summary>Whether one stands here where the hands get warm: by the hot water, at the stove, or under a window in which a lamp burns.</summary>
@@ -160,7 +160,7 @@ internal static class Yunomori
         }
         // One lamp hangs beside the towel that nobody takes down.
         var hook = BathYard.Hook; (lit ? Lamp : Out).Draw(canvas, Matrix4x4.CreateScale(.62f) * Matrix4x4.CreateRotationZ(.05f * Sin(t * 1.3f)) * Matrix4x4.CreateTranslation(hook - new Vector3(0, .34f, 0)), RenderPass.Color, light: lit ? glow * .45f : 1);
-        if (lit) canvas.Lights.Add(LocalLight.Point(hook + new Vector3(-.05f, -.34f, .16f), new Vector3(1, .55f, .24f) * .058f * strong * (1 + .05f * Sin(t * 7.7f)), 5, false) with { Scatter = .1f, Falloff = 1.3f });
+        if (lit) canvas.Lights.Add(LocalLight.Point(hook + new Vector3(-.05f, -.34f, .16f), new Vector3(1, .55f, .24f) * .46f * strong * (1 + .05f * Sin(t * 7.7f)), 11, false) with { Scatter = .1f, Falloff = 1.3f });
         // The lamps of the hall shine up through the vent into its steam.
         if (lit) canvas.Lights.Add(LocalLight.Point(hall.On(0, Bath.Value.Roof(0) + .55f, 1.0f), new Vector3(1, .58f, .28f) * .045f * strong, 5, false) with { Scatter = .05f, Falloff = .9f, Specular = 0 });
         // Light through the paper of the hall lies on the snow before it.
@@ -173,14 +173,17 @@ internal static class Yunomori
     }
 
     /// <summary>Everything that breathes in the cold. Where each puff is follows from the time alone.</summary>
-    private static void Steams(Canvas canvas, float still, float much)
+    private static void Steams(Canvas canvas, float still, float much, float lamps)
     {
         if (much <= .01f) return;
         Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); int id = 0;
+        // Steam before a lamp has the colour of the lamp.
+        var hall = Bath.Value.At; Vector3[] shine = [BathYard.Hook - new Vector3(0, .34f, 0), BathYard.Light + new Vector3(0, .15f, 0), hall.On(-1.28f, 2.0f, 3.6f + Reach), hall.On(1.28f, 2.0f, 3.6f + Reach)];
+        Vector3 Tinted(Vector3 p) { float near = 0; if (lamps > 0) foreach (var one in shine) near += Exp(-Vector3.DistanceSquared(p, one) / 5.5f); return Vector3.Lerp(pale, new(1.25f, .74f, .38f), Min(.8f, near) * lamps); }
         void Rise(Vector3 from, float life, float high, float from_, float to, float cover, Vector3 blow, int own)
         {
             float clock = time / life + Dice(own * 7 + 1); int turn = (int)Floor(clock); float age = clock - turn, a = Dice(own * 31 + turn * 17), b = Dice(own * 37 + turn * 13); var p = from + new Vector3(0, high * (1 - Pow(1 - age, 1.6f)) * (1 - .94f * still), 0) + blow * (age * age * life * (1 - still)) + new Vector3(a - .5f, 0, b - .5f) * (.5f * from_ + age * to * .5f);
-            float size = float.Lerp(from_, to, Pow(age, .7f)), seen = cover * much * (1 - .45f * still) * Easing.Smooth(age * 5) * Easing.Smooth((1 - age) * 1.7f) * Easing.Smooth((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.4f); id++; if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, a, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
+            float size = float.Lerp(from_, to, Pow(age, .7f)), seen = cover * much * (1 - .45f * still) * Easing.Smooth(age * 5) * Easing.Smooth((1 - age) * 1.7f) * Easing.Smooth((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.4f); id++; if (seen > .01f) Steam.Add(new Puff(p, size, Tinted(p), seen, a, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
         }
         var wind = new Vector3(.16f, 0, .06f);
         for (int i = 0; i < 150; i++) { float a = Dice(i + 100) * Tau, r = Sqrt(Dice(i + 200)); Rise(On(BathYard.Pool.X + Cos(a) * r * 3.3f, BathYard.Pool.Y + Sin(a) * r * 2.4f, .25f), 6 + 4 * Dice(i + 300), 1.1f + 2.3f * Pow(Dice(i + 400), 2), .55f, 1.9f, .20f + .14f * Dice(i + 450), wind, i); }

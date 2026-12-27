@@ -17,8 +17,11 @@ void surface(inout Surface s, SurfaceInput i) {
     // It melts in broad tongues, no two alike.
     float tongue = .62 * noise2(p.xz * .72 + 17.) + .28 * noise2(p.xz * 1.65 + 41.) + .10 * clot, edge = melt + .72 * (tongue - .5), bare = smoothstep(.50, .56, edge), slush = smoothstep(.22, .50, edge) * (1. - bare); white = mix(white, vec3(.36, .42, .47), slush * .85);
     // Pebbles and earth that never dry, with water standing between them.
-    vec4 stones = texture(picture, p.xz / 1.9); float lies = smoothstep(.46, .60, wide + .25 * (.5 - stones.a)); vec3 earth = stones.rgb * vec3(.40, .37, .35) * (.6 + .6 * wide) * (1. - .55 * lies);
-    s.baseColor = mix(white, earth, bare); s.normal = mix(n, vec3(0., 1., 0.), bare * lies); s.roughness = mix(mix(mix(.78, .48, pressed), .22, slush), mix(.34, .05, lies), bare); s.metallic = 0.; s.alpha = 1.; s.puddles = 0.;
+    // Each pebble has a back of its own, so that a lamp finds one bright edge on it.
+    vec2 at = p.xz / 2.3; vec4 stones = texture(picture, at); float lies = smoothstep(.50, .66, wide + .30 * (.5 - stones.a)); vec2 falls = vec2(texture(picture, at + vec2(.012, 0.)).a, texture(picture, at + vec2(0., .012)).a) - stones.a;
+    // Slate and brown stones, each in one tone, dark joints, and hollows full of water that has the colour of the sky.
+    vec3 earth = mix(vec3(.30, .33, .41), vec3(.44, .34, .26), smoothstep(.40, .62, noise2(p.xz * 3.1 + 9.))) * (.55 + .5 * wide) * smoothstep(.12, .62, stones.a + .10) * 1.15; earth = mix(earth, vec3(.15, .23, .33), .75 * lies);
+    s.baseColor = mix(white, earth, bare); s.normal = normalize(mix(n, normalize(vec3(-falls.x, .30, -falls.y) * mix(vec3(1.), vec3(.12, 1., .12), lies)), bare)); s.roughness = mix(mix(mix(.78, .48, pressed), .22, slush), mix(.30, .10, lies), bare); s.metallic = 0.; s.alpha = 1.; s.puddles = 0.;
     // What was black and wet is white with rime. One still sees each pebble.
     float ice = 1. - i.instance.w; if (ice > .001) {
         float flower = clamp(feather(p.xz * 1.9), 0., 1.), over = smoothstep(0., .012, ice * 1.12 - clamp((-1439. - p.x) / 60., 0., 1.) - .10 * (clot - .5) - .03 * flower) * max(bare, slush);
