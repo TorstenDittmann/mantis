@@ -71,9 +71,9 @@ internal static class Amagaura
     private static void Beach(Canvas canvas, ProjectGame w, float t, float hour)
     {
         float far = Vector3.Distance(canvas.Eye, In(0, 0, 0)); if (far > 400) return; Roofed.Draw(canvas, Stand(default));
-        for (int bay = 0; bay < 6; bay++)
+        bool used = Folk.Bailed.Out(w); for (int bay = 0; bay < 6; bay++)
         {
-            if (bay == Shed.Kept && !Lend.Six_(w)) continue; float x = Shed.Middle(bay) + .10f * (Maker.Dice(bay, 960) - .5f), z = .35f + .7f * (Maker.Dice(bay, 961) - .5f), back = Low(x, -1.7f), front = Low(x, 1.5f);
+            if (bay == Shed.Kept && !Lend.Six_(w)) continue; if (used) { Folk.Bailed.Trestles.Draw(canvas, Stand(new(Shed.Middle(bay), Low(Shed.Middle(bay), 0), .3f), 0, MathF.Atan2(Low(Shed.Middle(bay), -1.7f) - Low(Shed.Middle(bay), 1.5f), 3.2f)), copy: bay); continue; } float x = Shed.Middle(bay) + .10f * (Maker.Dice(bay, 960) - .5f), z = .35f + .7f * (Maker.Dice(bay, 961) - .5f), back = Low(x, -1.7f), front = Low(x, 1.5f);
             Dry.Draw(canvas, Stand(new(x, back + .13f + (front - back) * (z + 1.7f) / 3.2f, z), .05f * (Maker.Dice(bay, 962) - .5f), MathF.Atan2(back - front, 3.2f)), copy: bay);
         }
         // Every evening somebody lights a lamp in the place where no boat is.
