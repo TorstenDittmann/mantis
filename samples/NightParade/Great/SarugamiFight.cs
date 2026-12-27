@@ -68,6 +68,9 @@ internal static class SarugamiFight
         }
         if (it.Mood != n.Last) { n.Last = it.Mood; n.Answer = random.Value() < skill ? 1 : 0; n.Late = (int)((1 - skill) * 50 * random.Value()); }
         if (it.Open && Mind != 2) return it.Ticks > 8 + n.Late ? Swing() : Look(low, default);
+        if (h.Act == Act.Held) return w.Tick % (int)(12 + 26 * (1 - skill)) == 0 ? new(Held: Fire, Pressed: Fire) : default;
+        if (n.Answer == 1 && it.Mood == Rite.Spreads && it.Ticks < 48 && Repairs.Bare(w)) return Drift(it.Feet + 2.6f * Unit(Flat(Repairs.Mirror - it.Feet)), low, true);
+        if (n.Answer == 1 && it.Mood == Rite.Spreads && it.Ticks is > 30 and < Sarugami.Opens + 14) return it.Ticks < 60 ? Drift(h.Feet + Unit(Flat(h.Feet - it.Feet)), low, true) : Look(low, new(MoveX: 1, Held: it.Ticks == 66 ? Jump : None, Pressed: it.Ticks == 66 ? Jump : None));
         // Blows: aside from the hand, low under the sleeve, away from the run.
         if (n.Answer == 1 && Mind != 3)
         {
