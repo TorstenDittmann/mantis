@@ -65,6 +65,18 @@ internal static class Eve
     /// <summary>In this night and after the last ending of all nobody goes along the mountain.</summary>
     internal static bool Out(ProjectGame w) => Cut(w) && w.Fact("parade.end") is "" or "dark";
 
+    /// <summary>As soon as the lord in the ice or the abbot has come to an end, some begin to speak of the old hut. They do not know more than that something is coming.</summary>
+    internal static bool Nears(ProjectGame w) => w.Fact("parade.end") == "" && !Cut(w) && (Called(w) || Ended(w, "castle.end") || Ended(w, "hunt.tengu"));
+    // Ine and Doan are asked together.
+    internal static readonly (string Who, string Says)[] Rumours =
+    [
+        ("tazu", "“From the pass I can see the old hut,” says Tazu. “It has light. Every evening a little earlier.”"),
+        ("ine", "“This year we do not take the road past the old hut,” says Doan. “My father did. Once.”"),
+        ("kinu", "“I sell lamp oil to the old hut,” says Kinu. “The money lies on the step. I have never seen anybody.”"),
+        ("genzo", "“My father shut the smithy for one night,” says the smith. “He never told me which.”"),
+    ];
+    internal static string? Rumour(ProjectGame w, string who) { if (w.Running != null || !Nears(w)) return null; foreach (var (id, text) in Rumours) if (id == who && w.Facts.TryAdd("eve." + who, "1")) { w.Facts["eve.spoken"] = "1"; return text; } return null; }
+
     /// <summary>When it is time, three people in the town have noticed something. Each says it once.</summary>
     internal static string? Says(ProjectGame w, string id)
     {

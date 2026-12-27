@@ -38,11 +38,11 @@ internal static class Throng
             default: Robe(1.40f, .36f, .22f); Head(1.50f, .05f, .14f, new(2, 1.9f, 1.8f)); m.Turned(cloth, new(0, 1.36f, 0), (Vector2[])[new(.27f, -.12f), new(.19f, .20f), new(0, .34f)], tint, 8); foreach (int s in (int[])[1, -1]) m.Tube(cloth, [new(s * .10f, 1.62f, .02f), new(s * .13f, 1.86f, .02f)], u => .055f * (1 - .9f * u), tint, 5); Eyes(1.51f, .185f, .055f, .02f); break;
         }
     }
-    private const int Kinds = 6;
+    internal const int Kinds = 6;
     private static House[] Made(bool dark) => [.. Enumerable.Range(0, Kinds).Select(k => new House((dark ? "throng-dark" : "throng") + k, (m, _, _) => Shape(m, k, dark), 1.4f))];
-    private static readonly House[] Lit = Made(false), Dark = Made(true);
+    internal static readonly House[] Lit = Made(false), Dark = Made(true);
     /// <summary>A long pole, and the paper hangs high over all heads: so the whole string shows above those who walk in front.</summary>
-    private static readonly House Light = new("throng-light", (m, _, _) =>
+    internal static readonly House Light = new("throng-light", (m, _, _) =>
     {
         m.Tube(Looks.Dark, [new(.24f, .85f, .12f), new(.30f, 2.4f, .22f), new(.32f, 3.45f, .36f), new(.33f, 3.52f, .62f)], _ => .020f, null, 4);
         m.Turned(Lantern, new(.33f, 2.78f, .62f), (Vector2[])[new(0, 0), new(.15f, .01f), new(.24f, .18f), new(.24f, .40f), new(.16f, .60f), new(0, .61f)], null, 9); foreach (float y in (float[])[2.75f, 3.37f]) m.Turned(Looks.Dark, new(.33f, y, .62f), (Vector2[])[new(0, 0), new(.17f, 0), new(.17f, .05f), new(0, .05f)], null, 8);
@@ -53,7 +53,7 @@ internal static class Throng
     /// <summary>Three hundred steps before the gate no branch hangs over the road, or one would walk the last piece of the way through needles and see no light at all.</summary>
     internal static bool Tended(Vector3 p)
     {
-        var gate = Gate.On(0, 0, 0); if (MathF.Abs(p.X - gate.X) > 280 || MathF.Abs(p.Z - gate.Z) > 280) return false; var (s, side) = Parade.Find(p); if (s < Ends.Value - 280 || s > Ends.Value - 3) return false;
+        if (Followers.Clear(p)) return true; var gate = Gate.On(0, 0, 0); if (MathF.Abs(p.X - gate.X) > 280 || MathF.Abs(p.Z - gate.Z) > 280) return false; var (s, side) = Parade.Find(p); if (s < Ends.Value - 280 || s > Ends.Value - 3) return false;
         return MathF.Abs(side) < 5.6f && Far(p, Parade.On(s, 0)) < 5.8f;
     }
     private static readonly Lazy<float> Ends = new(() => Parade.Find(Gate.On(0, 0, 0)).S);

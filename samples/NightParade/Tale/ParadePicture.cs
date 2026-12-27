@@ -42,6 +42,7 @@ internal sealed class ParadePicture
     {
         if (n.Row < 4)
         {
+            Beacons.Draw(w, n, canvas);
             // The fog before them is blue, so that hats and lanterns stand before a cool ground, and the moon lies on their shoulders from one side.
             canvas.Lights.Add(LocalLight.Point(Parade.On(n.S + 11) + new Vector3(0, 15, 0), new Vector3(.16f, .34f, 1) * (n.Row == 3 ? 420 : 170), 32) with { Scatter = 1 });
             canvas.Lights.Add(LocalLight.Point(Parade.On(n.S - 3, -6.5f) + new Vector3(0, 5.2f, 0), new Vector3(.36f, .56f, 1) * 28, 13) with { Scatter = 0 });
