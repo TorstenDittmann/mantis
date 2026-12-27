@@ -74,7 +74,7 @@ internal static class Goals
         // And from the hall of the drowned temple by its stair.
         if (goal is { At: { } dry } && Coast.Sunken.In(h.Feet) is { Z: > -14 and < 38, X: > -16 and < 16 } deep && deep.Y < Coast.Sunken.Brim - .6f && Coast.Sunken.In(dry) is var there && (there.Y > Coast.Sunken.Brim - .6f || Length(there) > 60)) goal = goal with { At = Coast.Sunken.On(0, Coast.Sunken.Brim + .9f, 39.6f), Near = true, Corner = true };
         // Whoever sits in a bath or in a chair first has to get up.
-        if (h.Seated && w.Rival == null && goal is { At: { } off } && Far(off, h.Feet) > 5 && w.Everything().FirstOrDefault(x => (x.Id.EndsWith(".out") || x.Id.EndsWith(".up") || x.Id == "nobody.open") && Far(x.At, h.Feet) < 3.6f && x.When?.Invoke(w) != false) is { } gets) goal = new(gets.Id, "[look] " + gets.Text, gets.At) { Near = true };
+        if (h.Seated && !Coast.Mine.Of(w).Aboard && w.Rival == null && goal is { At: { } off } && Far(off, h.Feet) > 5 && w.Everything().FirstOrDefault(x => (x.Id.EndsWith(".out") || x.Id.EndsWith(".up") || x.Id == "nobody.open") && Far(x.At, h.Feet) < 3.6f && x.When?.Invoke(w) != false) is { } gets) goal = new(gets.Id, "[look] " + gets.Text, gets.At) { Near = true };
         n.Goal = goal; if (goal?.At is not { } at) return; Lays(w, n, at, goal.Near || goal.Corner, goal.Corner);
         // Whoever comes nearer goes on, and so does whoever wounds what they fight with.
         float left = Left(w); if (left < n.Best - 6) (n.Best, n.Since) = (left, w.Tick); if (w.Rival is { } foe) { if (foe.Health < n.Foe - 3) (n.Foe, n.Since) = (foe.Health, w.Tick); } if (w.Reading || h.Act == Act.Down) n.Since = w.Tick;
@@ -162,6 +162,8 @@ internal static class Goals
         if (w.Rival != null && Hounds.Steps.Here(w) == "nozuchi" && Ask(w, "nozuchi") is { } blind) return blind with { Near = true }; // Against the blind snake no guard helps.
         if (w.Rival is { Hostile: true } foe) return new("fight", "Fight it, or run away from it", foe.Heart) { Near = true, Plain = foe.Soon >= 0 && !foe.CanTurn ? Aside : "[guard] Turn its blow away, then [fire] cut. [run] You can also run" };
         if (Coast.Ferry.Of(w) is { Aboard: true } reeds) return Ask(w, "ferry") ?? (reeds.Crosses ? new("ferry.stay", "Stay in the boat until it is across", null) : new("ferry.out", "[look] Step onto the landing", Coast.Ferry.Landing(reeds.East) + new Vector3(0, .25f, 0)) { Near = true });
+        // In one's own boat the nearest place on the water is asked for. Where nothing goes on for five minutes, the next one.
+        if (w.Running == null && w.Fact("goal.pick") == "" && Coast.Steps.Afloat(w) && Coast.Steps.Beside(w, false, id => Late(w, id)) is { } sea) { if (Stands(w) > 60 * 300 && Of(w).Goal?.Id.StartsWith(sea.Id + ".") == true) Later(w, sea.Id); return Put(w, sea.Id, (sea.Do, sea.At))! with { Near = true }; }
         if (Ask(w, "road") is { } stopped) return stopped with { Near = true }; if (w.Running == null && (First(w) == null || Chosen(w)) && Meets(w) is { } met) return met; // Somebody has stopped one on the road by night.
         return (w.Running is { } along ? Ask(w, along.Id) : null) ?? Open(w);
     }
@@ -194,8 +196,9 @@ internal static class Goals
         if (Homes.TwoHares.Next(w) is { } hare) return Put(w, "hares", hare)! with { Near = true };
         // A story of the land that one has begun and still stands beside.
         // One where nothing has gone on for three minutes is left alone until another one stands still.
-        bool looks = w.Fact("goal.open").StartsWith("place."); var by = Island.Steps.Beside(w, looks, w.Fact("goal.aside")); if (by is { } old && Stands(w) > 60 * 180 && Of(w).Goal?.Id.StartsWith(old.Id + ".") == true) { w.Facts["goal.aside"] = old.Id; by = Island.Steps.Beside(w, looks, old.Id); }
-        if (by is { } here) return Put(w, here.Id, (here.Do, here.At))! with { Near = true };
+        bool looks = w.Fact("goal.open").StartsWith("place."); var by = Near(w.Fact("goal.aside")); if (by is { } old && Stands(w) > 60 * 180 && Of(w).Goal?.Id.StartsWith(old.Id + ".") == true) { w.Facts["goal.aside"] = old.Id; by = Near(old.Id); }
+        (string Id, string Do, Vector3 At)? Near(string but) => Island.Steps.Beside(w, looks, but) ?? Coast.Steps.Beside(w, looks, id => id == but || Late(w, id));
+        if (by is { } here) return (Ask(w, here.Id) ?? Put(w, here.Id, (here.Do, here.At))!) with { Near = true };
         // The nearest one stays the goal until it is done, or until it can only be done at another time of the day and something else can be done now.
         var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Rest(w); string now = w.Fact("goal.open");
         // Where nothing has gone on for five minutes although one stands there, something else is asked for half a day.
@@ -290,6 +293,7 @@ internal static class Goals
         new("water", "Go to Yunomori and ask in the bath", _ => Spot("yunomori"), w => w.Fact("paper.yunomori") != "" || w.Fact("seen.yunomori") != "", w => Ended(w, "water")),
         new("seat", "Go into the first house in Amagaura in the evening", _ => Seat.Hearth, w => w.Fact("paper.amagaura") != "" || w.Fact("seen.amagaura") != "", w => w.Fact("hunt.seat") != "" && w.Running is not Seat) { Hours = (15.6f, 21.3f) },
         new("ladle", "Ask Isa in Amagaura what knocks", w => Coast.Neighbours.Of(w)["isa"] is { Feet: var isa } && isa.LengthSquared() > 1 ? isa + new Vector3(0, 1.4f, 0) : Spot("amagaura"), w => w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != "", w => Ended(w, "ladle")),
+        new("skiff", "Ask Isa in Amagaura whose boat lies at the pier", _ => Spot("amagaura"), Coast.Steps.Gives, _ => false),
         new("let", "Go to the last house behind the gardens", _ => Ground.On(Yokai.PaperHouse.Home.At), w => w.Fact("let") == "asked", w => Ended(w, "let")),
         new("leaves", "Go to the stall on the road into the wood", _ => Homes.Stall.Middle, w => w.Fact("leaves") == "asked", w => Ended(w, "leaves")),
         new("count", "Go to the silk house in the white valley", _ => Ground.On(Yokai.SilkHouse.Home.At), w => w.Fact("count") == "asked", w => Ended(w, "count")),

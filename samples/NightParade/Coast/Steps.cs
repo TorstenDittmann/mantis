@@ -11,10 +11,72 @@ internal static class Steps
 {
     public static readonly string[] All = ["ladle", "temple", "umbrellas", "salt", "rock", "net", "cave", "ferry"];
     /// <summary>Null when there is nothing to do there now.</summary>
-    public static (string Do, Vector3 At)? Next(ProjectGame w, string id) => w.Chapter != Chapter.Free ? null : Waits(w, id) is { } wait ? (wait.Say + " [look]", Tarry.At(w, wait.Seat)) : id switch
+    public static (string Do, Vector3 At)? Next(ProjectGame w, string id)
     {
-        "ladle" => Ladle(w), "temple" => Temple(w), "umbrellas" => Umbrella(w), "salt" => Pans(w), "rock" => Rock(w), "net" => Net(w), "cave" => Hall(w), "ferry" => Reeds(w), _ => null
+        if (Asks(w, id) is not { } step || Mine.Of(w).Aboard || Skiff.Of(w).Aboard || Ferry.Of(w).Aboard) return Asks(w, id);
+        // The pier is reached over its boards and not through the water, and left the same way.
+        var feet = w.Hunter.Feet; var from = Amagaura.On(0, 0, 0); var ahead = Unit(Flat(from - Lend.Shore)); float Along(Vector3 p) => Dot(Flat(p - from), ahead); Vector3 Boards(Vector3 p) => from + Scale(ahead, Math.Clamp(Along(p), 4 - Pier.Long, -.6f));
+        var on = Boards(step.At); bool there = Far(step.At, on) < 5 && step.At.Y < from.Y + 1.5f, here = Along(feet) > -Pier.Long - 1.5f && Far(feet, Boards(feet)) < 5.2f && Far(feet, from + Scale(ahead, Along(feet))) < (Along(feet) > -Pier.Head ? Pier.Wide : Pier.Half) + .4f;
+        if (!there) return here && Far(step.At, feet) > 4 ? ("Go back along the pier", Lend.Shore) : step; if (!here) return ("Go out onto the pier", Far(feet, Lend.Shore) < 2.2f ? Lend.Boards : Lend.Shore);
+        // What lies beside the boards is reached from the boards.
+        return Far(step.At, on) > 1.3f && Far(feet, on) > 1.6f && Far(feet, step.At) > 2.6f ? ("Go out onto the pier", on) : step;
+    }
+    private static (string Do, Vector3 At)? Asks(ProjectGame w, string id) => w.Chapter != Chapter.Free ? null : Waits(w, id) is { } wait ? (wait.Say + " [look]", Tarry.At(w, wait.Seat)) : id switch
+    {
+        "ladle" => Ladle(w), "temple" => Temple(w), "umbrellas" => Umbrella(w), "salt" => Pans(w), "rock" => Rock(w), "net" => Net(w), "cave" => Hall(w), "ferry" => Reeds(w), "skiff" => Gift(w), _ => null
     };
+
+    /// <summary>In one's own boat, or on the rock that only the boat leaves.</summary>
+    internal static bool Afloat(ProjectGame w) => Mine.Owned(w) && (Mine.Of(w).Aboard || Far(w.Hunter.Feet, DryStep.Middle) < 24);
+    /// <summary>What is the goal because of where one is. In one's own boat it is the nearest place on the water, however far. On land it is what one has begun and what lies within sight, and with "looks", for whoever has come to look round, also what one has not begun. The one that is already asked for stays until another is much nearer.</summary>
+    internal static (string Id, string Do, Vector3 At)? Beside(ProjectGame w, bool looks, Func<string, bool> not)
+    {
+        bool sails = Afloat(w); (string, string, Vector3)? best = null; float near = sails ? 9999 : 60; string now = Tale.Goals.Current(w)?.Id ?? "";
+        foreach (string id in sails ? Water : Land)
+            if ((!not(id) || Inside(w)) && (sails ? Inside(w) ? id == "cave" : Waits(w, id) == null : looks && !Water.Contains(id) || Begun(w, id)) && Next(w, id) is { } n && Far(sails && !Inside(w) ? id switch { "rock" => DryStep.Middle, "net" => Caught.Middle, _ => Cave.On(0, 0, 0) } : n.At, w.Hunter.Feet) is var far && (!sails && far >= 60 ? 9999 : (now.StartsWith(id + ".") ? far * .6f : far) + (sails && Errand(w, id) ? 999 : 0)) is var counts && counts < near) (best, near) = ((id, n.Do, n.At), counts);
+        // Whoever has nothing more to do out there now is told where one gets out. What waits for low water waits on the pier too.
+        var back = sails ? Mine.Of(w).Aboard ? Outs(w) : (Do: "Step into your boat [look]", At: Mine.Of(w).Waits(w)) : default; if (sails) best ??= ("ashore", back.Do, back.At);
+        // Under sail nobody stops beside a net or a stair.
+        if (sails && Mine.Of(w) is { Aboard: true, Rig.Up: true } boat && !Inside(w) && best is { } goes && Far(goes.Item3, w.Hunter.Feet) < 30 && Ends(w, goes.Item1) < 34) return (goes.Item1, "Take the sail down, you are nearly there [look]", boat.To(Rig.Cleat));
+        return best;
+    }
+    /// <summary>How far it still is to the place itself, and not only to the next stretch of open water.</summary>
+    private static float Ends(ProjectGame w, string id) => Far(w.Hunter.Feet, id == "ashore" || Errand(w, id) ? Amagaura.On(1.2f, 0, -9.5f) : id switch { "rock" => DryStep.Middle, "net" => Caught.Middle, _ => Cave.On(0, 0, 0) });
+    /// <summary>What goes on with somebody on land waits until there is nothing more to row to.</summary>
+    private static bool Errand(ProjectGame w, string id) => id == "net" && Has(w, "net.end") || id == "cave" && !Inside(w) && Tells(w);
+    /// <summary>The way out of the boat at the pier, and once it lies there the very place that the hands find.</summary>
+    private static (string Do, Vector3 At) Outs(ProjectGame w) { var pier = Amagaura.On(1.2f, .3f, -9.5f); return Far(pier, Mine.Of(w).To(default)) < 14 && Mine.Of(w).Lands(w, pier) is { } land && land.Y > Island.Isle.Sea + .9f ? ("Row back to the pier and climb out [look]", Up(land, .3f)) : ("Row back to the pier and climb out [look]", Course(w, pier)); }
+
+    /// <summary>Points of the open bay: before the hole in the west bank, before the red gate, and off the pier.</summary>
+    private static readonly Vector3[] Bay_ = [Cave.On(0, .5f, -24), DryStep.On(0, .5f, DryStep.Gate + 20), DryStep.On(16, .5f, 8), DryStep.On(-16, .5f, 8), Amagaura.On(0, .5f, 22), Amagaura.On(9, .5f, -9.5f)];
+    /// <summary>Where the bow has to look on the way there. Behind a hill or a rock it is the open water beside it first, so nobody rows against a bank because the marker shines through it.</summary>
+    private static Vector3 Course(ProjectGame w, Vector3 to)
+    {
+        var from = Mine.Of(w).To(default); var gate = DryStep.On(0, .5f, DryStep.Gate + 20);
+        // Between the stair and the red gate a boat cannot turn, so it goes out backwards the way it came.
+        var lies = DryStep.In(from); bool lane = MathF.Abs(lies.X) < 3.5f && lies.Z is > 6 and < 15, rock = Far(to, DryStep.Middle) < 14;
+        // Straight on only where the bow comes through between the two posts.
+        if (rock && lies.Z < 60 && (lane || lies.Z >= 15 && MathF.Abs(lies.X) * (DryStep.Gate - DryStep.Wet) / (lies.Z - DryStep.Wet) < 1.3f)) return to; if (lane) return gate with { Y = to.Y };
+        // Beside the rock the bow points at stone, so it is open water first, straight away from it.
+        if (!lane && Far(from, DryStep.Middle) < 11) return DryStep.On(lies.X < 0 ? -18 : 18, .5f, lies.Z) with { Y = to.Y };
+        if (rock) { if (Open(from, gate)) return gate with { Y = to.Y }; } else if (Far(from, to) < 14 || Open(from, to)) return to; var by = Bay_.Where(p => Far(p, from) > 7 && Open(from, p)).ToArray(); if (by.Length == 0) return Bay_.MinBy(p => Far(p, from)) with { Y = to.Y };
+        return by.MinBy(p => Far(from, p) + Far(p, to) + (Open(p, rock ? gate : to) ? 0 : 200)) with { Y = to.Y };
+    }
+    private static bool Open(Vector3 a, Vector3 b)
+    {
+        float far = Far(a, b); var side = Scale(Right(Unit(Flat(b - a))), 1.3f);
+        for (float s = 5; s < far - 8; s += 2) foreach (int k in (int[])[-1, 1]) { var p = Mix(a, b, s / far) + Scale(side, k); if (Ground.Floor(p with { Y = Island.Isle.Sea + 2 }) > Island.Isle.Sea - 1.4f) return false; }
+        return true;
+    }
+    private static readonly string[] Water = ["rock", "net", "cave"], Land = ["temple", "umbrellas", "salt", "ferry", .. Water];
+    private static bool Begun(ProjectGame w, string id) => id switch
+    {
+        "temple" => Has(w, "temple.heard") || Choir.Of(w).Sits, "umbrellas" => Has(w, "umbrellas") || Umbrellas.Of(w).Helps > 0, "salt" => Has(w, "salt.word") || Has(w, "salt.back") || Has(w, "salt.bowl"), "ferry" => Ferry.Of(w).Aboard || Has(w, "ferry.at"),
+        "rock" => Has(w, "rock.bowl") || Has(w, "rock.saw") || Far(w.Hunter.Feet, DryStep.Middle) < 24, "net" => Has(w, "net.end"), "cave" => Has(w, "cave.cloths") || Has(w, "cave.open"), _ => false
+    };
+    /// <summary>After the night in the boat Isa has one to give away. It leads to three places on the water, so it is a goal until one has stood in it once.</summary>
+    internal static bool Gives(ProjectGame w) => Mine.Owned(w) ? w.Fact("boat.at") == "" : Lend.Done(w) != "";
+    private static (string, Vector3)? Gift(ProjectGame w) => !Gives(w) ? null : Mine.Owned(w) ? ("Step into your boat [look]", Mine.Of(w).Waits(w)) : ("Ask Isa whose boat lies at the pier [look]", One(w, "isa"));
     private static bool Has(ProjectGame w, string fact) => w.Fact(fact) != "";
     private static Vector3 Up(Vector3 p, float by) => p + new Vector3(0, by, 0);
     /// <summary>Where somebody of the village is, or their place by day as long as the village is far away.</summary>
@@ -114,32 +176,35 @@ internal static class Steps
     // ---------------------------------------------------------------- the places on the water
 
     /// <summary>In the boat the marker shows the place, and on land the boat first.</summary>
-    private static (string, Vector3)? Sails(ProjectGame w, string goes, Vector3 at) => Mine.Of(w).Aboard ? (goes, at) : ("Step into your boat [look]", Mine.Of(w).Waits(w));
+    private static (string, Vector3)? Sails(ProjectGame w, string goes, Vector3 at) => Mine.Of(w).Aboard ? (goes, Course(w, at)) : ("Step into your boat [look]", Mine.Of(w).Waits(w));
+    /// <summary>The other way round: what is to be done on land begins at the pier for whoever is still in the boat.</summary>
+    private static (string, Vector3)? Ashore(ProjectGame w, string goes, Vector3 at) => Mine.Of(w).Aboard ? Outs(w) : Afloat(w) ? ("Step into your boat [look]", Mine.Of(w).Waits(w)) : (goes, at);
     private static (string, Vector3)? Rock(ProjectGame w)
     {
         if (!Mine.Owned(w)) return null; string bowl = w.Fact("rock.bowl"); bool there = Far(w.Hunter.Feet, DryStep.Middle) < 24 && !Mine.Of(w).Aboard; if (bowl == "top") return null;
-        if (!there && bowl == "hand") return Sails(w, "Step ashore and set the bowl down before the door [look]", DryStep.On(DryStep.Laid.X, DryStep.Laid.Y, DryStep.Laid.Z));
-        if (!there) return Sails(w, "Row to the red gate in the bay and step ashore [look]", DryStep.Bowl(0));
+        if (!there) { string goes = bowl == "hand" ? "Row back to the red gate with the bowl and step ashore [look]" : "Row through the red gate in the bay and step ashore on the stair [look]"; var foot = DryStep.On(0, .1f, DryStep.Wet); return Mine.Of(w).Aboard && Far(foot, Mine.Of(w).To(default)) < 9 && Mine.Of(w).Lands(w, foot) is { } land && DryStep.In(land) is { X: > -1.3f and < 1.3f, Z: > 1.7f } ? (goes, Up(land, .3f)) : Sails(w, goes, foot); }
         return bowl switch { "hand" => ("Set the bowl down before the door [look]", DryStep.On(DryStep.Laid.X, DryStep.Laid.Y, DryStep.Laid.Z)), "two" => ("Eat from the second bowl [look]", DryStep.Bowl(1)), _ => (Has(w, "rock.saw") ? "Carry the bowl up [look]" : "Look at the bowl on the lowest step [look]", DryStep.Bowl(0)) };
     }
 
     private static (string, Vector3)? Net(ProjectGame w)
     {
-        if (!Mine.Owned(w) || Has(w, "net.told")) return null; if (Has(w, "net.end")) return ("Show Genpachi the cord [look]", One(w, "genpachi")); var n = Caught.Of(w); var at = Caught.Middle with { Y = Tides.Level(w) + .3f };
-        if (n.Held) return n.Ripe ? ("Cut the cord [look]", at) : ("Hold and pull while the cord is slack, let go when it pulls back [look]", at); return Sails(w, "Row to the floats that go under, stop beside them and take hold of the net [look]", at);
+        if (!Mine.Owned(w) || Has(w, "net.told")) return null; if (Has(w, "net.end")) return Ashore(w, "Show Genpachi the cord [look]", One(w, "genpachi")); var n = Caught.Of(w); var at = Caught.Middle with { Y = Tides.Level(w) + .3f };
+        if (n.Held) return n.Ripe ? ("Cut the cord [look]", n.Knife(w)) : ("Hold and pull while the cord is slack, let go when it pulls back [look]", at); if (Has(w, "net.fish")) return null;
+        return Mine.Of(w).Aboard && Far(w.Hunter.Feet, Caught.Middle) < 26 ? ("Let the boat lie still beside the floats and take hold of the net [look]", Caught.Reaches(w)) : Sails(w, "Row to the floats that go under [look]", at);
     }
 
     /// <summary>Whether one still has to go into the cave, and whether only for the one that comes when the sea is full.</summary>
     private static bool Wants(ProjectGame w) => !Has(w, "cave.whole") && (!Has(w, "cave.cloths") || !Has(w, "cave.open") || w.Fact("cave.shell") == "star" || Meets(w)); private static bool Meets(ProjectGame w) => Has(w, "cave.cloths") && Has(w, "cave.open") && Has(w, "cave.told") && w.Fact("cave.twin") != "star";
-    private static bool Inside(ProjectGame w) => Mine.Of(w) is { Aboard: true } boat && Cave.Within(boat.To(default));
+    private static bool Inside(ProjectGame w) => Cave.Of(w).Lies || Mine.Of(w) is { Aboard: true } boat && Cave.Within(boat.To(default));
+    private static bool Tells(ProjectGame w) => Has(w, "cave.cloths") && Has(w, "cave.open") && !Has(w, "cave.told") || w.Fact("cave.twin") == "star" && w.Fact("cave.shell") != "star";
     private static (string, Vector3)? Hall(ProjectGame w)
     {
-        if (!Mine.Owned(w) || Has(w, "cave.whole")) return null; var n = Cave.Of(w); var eighth = Cave.On(Cave.Shelf.X + 1.75f, Cave.Shelf.Y + 1.2f, Cave.Shelf.Z); var mouth = Cave.On(0, .5f, -1); var deep = Cave.On(0, .4f, 17.5f); if (n.Lies) return ("Pull yourself along the rope [move]", w.Hunter.Eyes); bool low = Cave.Passes(w.Hour);
+        bool whole = Has(w, "cave.whole"); var n = Cave.Of(w); if (!Mine.Owned(w) || whole && !Inside(w) && !n.Lies) return null; var eighth = Cave.On(Cave.Shelf.X + 1.75f, Cave.Shelf.Y + 1.2f, Cave.Shelf.Z); var mouth = Cave.On(0, .5f, -1); var deep = Cave.On(Cave.Middle(18), .15f, 17.5f); if (n.Lies) return ("Pull yourself along the rope [move]", w.Hunter.Eyes); bool low = Cave.Passes(w.Hour);
         if (n.Asks) return ("Point at one of the seven stars that close [look]", Mine.Of(w).To(n.Beside + new Vector3(0, .60f, .75f)));
         // What Isa has to say comes between the first way in and the second. Whoever has given the wrong answer shows her that shell too, or goes back at once.
-        bool ask = Has(w, "cave.cloths") && Has(w, "cave.open") && !Has(w, "cave.told") || w.Fact("cave.twin") == "star" && w.Fact("cave.shell") != "star";
-        if (!Inside(w)) return ask ? (Has(w, "cave.told") ? "Show Isa the shell [look]" : "Ask Isa about the eighth cloth [look]", One(w, "isa")) : Sails(w, "Row to the low hole in the west bank and lie back [look]", mouth);
-        if (ask) return low ? ("Lie back and pull yourself out [look]", deep) : ("Wait in the boat until the sea falls [look]", deep);
+        bool ask = Tells(w);
+        if (!Inside(w)) return ask ? Ashore(w, Has(w, "cave.told") ? "Show Isa the shell [look]" : "Ask Isa about the eighth cloth [look]", One(w, "isa")) : Sails(w, "Row to the low hole in the west bank and lie back [look]", mouth);
+        if (ask || whole) return low ? ("Lie back and pull yourself out [look]", deep) : ("Wait in the boat until the sea falls [look]", deep);
         if (!Has(w, "cave.cloths")) return ("Look at the seven cloths [look]", Cave.On(Cave.Shelf.X - .9f, Cave.Shelf.Y + 1.1f, Cave.Shelf.Z)); if (!Has(w, "cave.open")) return ("Look at the eighth cloth [look]", eighth);
         return w.Fact("cave.shell") == "star" ? ("Make the last stitch [look]", eighth) : ("Wait in the boat until the sea falls [look]", deep);
     }

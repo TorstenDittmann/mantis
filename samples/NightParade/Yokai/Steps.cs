@@ -109,7 +109,7 @@ internal static class Steps
         if (light.Mood == SpiritMood.Out) return ("Step back. It is looking for another light", heart);
         if (light.Mood == SpiritMood.Lodge) return h.Lamp.Yours ? ("It is in your own lantern. Hold it up [lamp] and throw it [fire]", heart) : ("Step back from it", heart);
         if (light.Mood is SpiritMood.Gutter or SpiritMood.Fallen) return ("It is nearly out. Strike now [fire]", heart); if (lit && !light.Lodged) return ("It lives on your light. Put out your lantern [lamp]", heart);
-        return ("Turn its bite away [guard], step out of its fire [step], and cut the paper [fire]", heart);
+        return light.Open ? ("Cut now, it is weak [fire]", heart) : ("Turn its bite away [guard], step out of its fire [step]. Then it hangs open", heart);
     }
 
     // ---------------------------------------------------------------- house to let

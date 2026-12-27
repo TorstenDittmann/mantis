@@ -39,7 +39,7 @@ internal sealed class TheLid : Hunt
         public bool Sits; public int Good, Beat, Done = -1; public Verdict Close, Wish; public Matrix4x4 BellFrom; public int Flies = -1; public long Tick = -1;
         /// <summary>The rings that run over the water: from where, how wide now and a tick ago, how far they go, and whose they are.</summary>
         public readonly List<Ring> Rings = []; public int Stride; public void Sends(Vector3 at, float reach, bool own = false) { if (Rings.Count < 40) Rings.Add(new() { At = at, Reach = reach, Own = own }); }
-        public int Plan, Cuts, Dodge, Last; public Vector3 Spot;
+        public int Plan, Cuts, Dodge, Last; public bool Guards; public Vector3 Spot;
         public int Voices { get { int n = 0; for (int i = 1; i < Full.Length; i++) if (Full[i] > .7f) n++; return n; } }
         public int Lost { get { int n = 0; foreach (bool g in Gone) if (g) n++; return n; } }
         public void Mute(int i) => _dull[i] = 900; public bool Dull(int i) => _dull[i] > 0; public void Swallow(int i) { Gone[i] = true; }
