@@ -21,7 +21,7 @@ internal static class Manners
     /// <param name="Rests">Where the hands are in a talk when they have nothing to say.</param>
     private sealed record Way(float Big, float Closed = .10f, bool Left = false, float Sways = 7, Action<Stance>? Rests = null, float Shift = 1, bool Own = false);
 
-    private static readonly Way Common = new(.80f), Monk = new(.25f, .2f, Sways: 14, Shift: .4f, Rests: s => Sleeves(s));
+    private static readonly Way Common = new(.80f), Monk = new(.25f, .2f, Sways: 14, Shift: .4f);
     private static readonly Dictionary<string, Way> Of = new()
     {
         ["oyuki"] = new(.62f, .12f, Sways: 9, Rests: s => s.Hips(new(.010f, -.006f, -.020f), 0, .05f, .03f).Bend("spine", 0, .13f, -.02f).Bend("chest", .05f, .20f, -.03f).Bend("neck", 0, -.30f, .03f).Arm(true, new(.050f, .925f, -.150f), new(-.75f, .10f, -.15f), new(.05f, 0, 1), .30f, new(1, -.2f, -.7f)).Arm(false, new(-.115f, .775f, .165f), new(.10f, -.85f, .40f), new(.05f, -.35f, -1), .15f), Shift: .6f, Own: true),
@@ -29,21 +29,17 @@ internal static class Manners
         // His thumbs are in the belt. When he says something with a hand it is a fist that sets something down.
         ["genzo"] = new(.80f, .72f, Sways: 14, Rests: Belt, Shift: .3f, Own: true),
         ["miller"] = new(.95f, .10f, true, 6),
-        // One hand is always in the small of her back.
-        ["suma"] = new(.60f, .25f, Sways: 10, Rests: s => s.Arm(true, new(.055f, .905f, -.135f), new(-.75f, .10f, -.15f), new(.05f, 0, 1), .40f, new(1, -.3f, -.6f)), Shift: .7f),
-        // Whoever pours has the hands on the hips when there is nothing to pour.
-        ["otama"] = new(1.15f, .06f, Sways: 5, Rests: s => s.Arm(true, new(.170f, .900f, .040f), new(-.35f, -.25f, .85f), new(-1, -.10f, -.15f), .30f, new(1, -.15f, -.55f)).Arm(false, new(-.170f, .900f, .040f), new(.35f, -.25f, .85f), new(1, -.10f, -.15f), .30f, new(-1, -.15f, -.55f)), Shift: 1.3f),
-        // The left hand holds the right wrist before the belly, as somebody stands who is being looked at.
-        ["tadasuke"] = new(.85f, .08f, Sways: 8, Rests: s => s.Arm(false, new(.010f, .930f, .200f), new(.86f, -.40f, .15f), new(.05f, -.20f, -1), .40f).Arm(true, new(.015f, .950f, .235f), new(-.88f, -.30f, .10f), new(-.05f, -.20f, -1), .55f), Shift: .8f),
+        ["suma"] = new(.60f, .25f, Sways: 10, Shift: .7f),
+        ["otama"] = new(1.15f, .06f, Sways: 5, Shift: 1.3f),
+        ["tadasuke"] = new(.85f, .08f, Sways: 8, Shift: .8f),
         ["jinbei"] = new(.90f, .30f, Sways: 5, Shift: 1.5f),
         ["shichi"] = new(.75f, .15f, true, 6),
         ["suzu"] = new(1.10f, .05f, Sways: 2.6f, Shift: 1.5f), ["kichi"] = new(1.05f, .10f, true, 3, Shift: 1.5f), ["nami"] = new(1.05f, .15f, Sways: 3, Shift: 1.4f), ["koyuki"] = new(.7f, .3f, Sways: 4), ["mei"] = new(.6f, .2f, Sways: 3), ["umi"] = new(.6f, .2f, Sways: 3), ["sango"] = new(.6f, .2f, Sways: 3),
-        // Two neighbours: he has his hands in his sleeves, she holds her elbow, and the other hand is at her chin.
-        ["gonta"] = new(.75f, .45f, Sways: 9, Rests: Belly, Shift: .5f, Own: true), ["sada"] = new(1.05f, .10f, Sways: 5, Rests: s => s.Arm(false, new(-.045f, .945f, .205f), new(.92f, -.15f, .15f), new(.05f, .30f, -1), .45f).Arm(true, new(.055f, 1.245f, .175f), new(-.30f, .90f, .10f), new(-.55f, .10f, -.85f), .50f, new(.6f, -1, .1f)), Shift: 1.2f),
+        // He carries what is in front of him with both hands.
+        ["gonta"] = new(.75f, .45f, Sways: 9, Rests: Belly, Shift: .5f, Own: true), ["sada"] = new(1.05f, .10f, Sways: 5, Shift: 1.2f),
         ["donen"] = Monk, ["rosen"] = Monk with { Big = .15f }, ["eko"] = Monk, ["gyoku"] = Monk, ["shoan"] = Monk with { Big = .7f, Sways = 4, Shift = 1.1f }, ["monk"] = Monk, ["priest"] = Monk with { Big = .5f },
         ["tenzo"] = new(1, .35f, Sways: 6), ["muneji"] = new(.55f, .70f, Sways: 12, Shift: .7f), ["ferryman"] = new(.55f, .55f, true, 5, Shift: 1.4f), ["genpachi"] = new(.8f, .5f, Sways: 4, Shift: 1.4f), ["isa"] = new(1, .2f, Sways: 6), ["tokuji"] = new(1.15f, .1f, Sways: 5, Shift: 1.3f)
     };
-    private static void Sleeves(Stance s) => s.Arm(true, new(.030f, .985f, .195f), new(-.95f, .05f, .10f), new(0, -.10f, -1), .55f).Arm(false, new(-.030f, .975f, .215f), new(.95f, .05f, .10f), new(0, -.10f, -1), .55f);
 
     private enum Sign { None, Offers, Both, Breast, Refuses, Shows, Counts, Child, Sets, Chin }
     /// <summary>One sentence: from when to when, what the hand does with it, and which place of the island it is about.</summary>
@@ -76,15 +72,15 @@ internal static class Manners
     // Whoever has no way of their own has that of their kind, and the arms do what they have always done if there was something.
     private static Way Way_(string who) => Ways.GetOrAdd(who, name =>
     {
-        var own = Of.GetValueOrDefault(name, Common); if (own.Own || Bodies.Of(name) is not { } kind) return own; int seed = name.Sum(c => c); bool other = seed % 2 == 1; var arms = own.Rests ?? Bodies.Arms(kind, seed / 2); var (sways, shift) = Bodies.Weight(kind);
-        return own with { Own = true, Sways = own == Common ? sways : own.Sways, Shift = own == Common ? shift : own.Shift, Rests = s => { Bodies.Stands(kind, other, s); arms?.Invoke(s); } };
+        var own = Of.GetValueOrDefault(name, Common); if (own.Own || Bodies.Of(name) is not { } kind) return own; int seed = name.Sum(c => c); bool other = seed % 2 == 1; var (sways, shift) = Bodies.Weight(kind);
+        return own with { Own = true, Sways = own == Common ? sways : own.Sways, Shift = own == Common ? shift : own.Shift, Rests = s => Bodies.Stands(kind, other, s) };
     });
     // The four ways of standing, each a figure that one could draw in five lines.
     private static void Belt(Stance s)
     {
         // His weight on the left leg, the other one put out, and both fists on the belt.
         Vector3 left = s.At("foot.L"), right = s.At("foot.R"); s.Hips(new(.032f, -.014f, 0), .10f, 0, .075f).Bend("spine", 0, -.03f, -.07f).Bend("chest", -.12f, -.05f, -.05f).Leg(true, left + new Vector3(.010f, 0, -.015f), new(.10f, 0, 1), new(.22f, 0, 1)).Leg(false, right + new Vector3(-.090f, 0, .075f), new(-.30f, 0, 1), new(-.62f, 0, 1));
-        s.Arm(true, new(.290f, .965f, .010f), new(-.50f, -.40f, .70f), new(-.70f, -.10f, -.60f), 1, new(1, -.05f, -.60f)).Arm(false, new(-.280f, .950f, .015f), new(.50f, -.40f, .70f), new(.70f, -.10f, -.60f), 1, new(-1, -.05f, -.60f));
+        s.Arm(true, new(.205f, .890f, .020f), new(-.50f, -.40f, .70f), new(-.70f, -.10f, -.60f), 1, new(1, -.4f, -.75f)).Arm(false, new(-.200f, .880f, .025f), new(.50f, -.40f, .70f), new(.70f, -.10f, -.60f), 1, new(-1, -.4f, -.75f));
     }
     private static void Belly(Stance s)
     {
@@ -102,12 +98,13 @@ internal static class Manners
     /// <summary>What the body does now, or null when there is nothing to do.</summary>
     /// <param name="near">How close you are, from 0 to 1, for what is only done before somebody.</param>
     /// <param name="turn">Which way the body looks, as an angle.</param>
-    public static Action<Stance>? Hands(string who, string? says, float since, float time, float near, Vector3 feet, float turn, bool armsFree)
+    /// <param name="stands">What the arms do when they say nothing, what they did before, and how far they have come from there.</param>
+    public static Action<Stance>? Hands(string who, string? says, float since, float time, float near, Vector3 feet, float turn, bool armsFree, Posture stands = Posture.Hangs, Posture was = Posture.Hangs, float turned = 1)
     {
         var way = Way_(who); int seed = who.Sum(c => c); var pieces = says == null || !armsFree ? [] : Read(who, says); float over = pieces.Length == 0 ? 0 : Ease((pieces[^1].To + 1.6f - since) / 1.1f) * Ease((since + .5f) / .6f), rests = armsFree && way.Rests != null ? way.Own ? .999f : Max(over, near * .999f * Ease(near)) : 0;
         var (side, moving) = Foot(time, seed, way.Sways); return s =>
         {
-            Shift(s, side * way.Shift, moving); if (rests > .01f) s.Part(rests, way.Rests!);
+            Shift(s, side * way.Shift, moving); if (rests > .01f) s.Part(rests, q => { way.Rests!(q); if (Postures.Always(who) != null) return; if (turned < 1) q.Part(1 - turned, o => Postures.Does(was, o)); q.Part(turned, o => Postures.Does(stands, o)); });
             foreach (var p in pieces)
             {
                 if (p.Does == Sign.None) continue; float much = Ease((since - p.From + .32f) / .48f) * Ease((MathF.Min(p.To, p.From + 2.1f) + .30f - since) / .70f); if (much <= .001f) continue; float t = since - p.From; var to = p.Place == null ? Vector3.UnitZ : Toward(p.Place, feet, turn);
