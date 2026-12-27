@@ -94,7 +94,7 @@ public sealed partial class Impostor
         }
     }
 
-    // Every option but Shade. A stored file belongs to exactly these.
+    // Every option but Shade and Specular, which the images do not hold. A stored file belongs to exactly these.
     private static byte[] Describe(ImpostorOptions options)
     {
         using var bytes = new MemoryStream();
