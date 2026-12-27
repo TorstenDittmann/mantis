@@ -17,8 +17,8 @@ internal static class Cloud
     public static float Summit(Vector3 eye, float hour) => Smooth(128, 98, new Vector2(eye.X + 774, eye.Z - 150).Length()) * Smooth(4.8f, 6.2f, hour) * Smooth(19.2f, 17.8f, hour);
     public static float Top(Vector3 eye, float hour) => float.Lerp(Low, High, Summit(eye, hour));
     public static float Thins(Vector3 eye, float hour) => float.Lerp(.085f, .20f, Summit(eye, hour));
-    /// <summary>How much of it there is where somebody stands: 0 on the plain, and 1 on the mountain.</summary>
-    public static float Near(Vector3 eye) => Smooth(440, 350, new Vector2(eye.X - Isle.Middle.X, eye.Z - Isle.Middle.Z).Length()) * Smooth(27, 74, eye.Y);
+    /// <summary>How much of it there is where somebody stands: 0 on the plain, and 1 on the mountain. The monastery of the long wind keeps its yard free of it.</summary>
+    public static float Near(Vector3 eye) => Smooth(440, 350, new Vector2(eye.X - Isle.Middle.X, eye.Z - Isle.Middle.Z).Length()) * Smooth(27, 74, eye.Y) * Smooth(75, 135, new Vector2(eye.X + 507, eye.Z + 127).Length());
     /// <summary>How deep inside of it one is. Above it the sky is open.</summary>
     public static float Inside(Vector3 eye, float hour) => Near(eye) * Smooth(Top(eye, hour) + 10, Top(eye, hour) - 10, eye.Y);
     /// <summary>How far one has come out of it.</summary>
