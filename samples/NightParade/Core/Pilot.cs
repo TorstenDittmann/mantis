@@ -24,6 +24,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     });
     public static Replay<PlayerCommand> Recorded => Run.Value;
 
+    private static readonly bool NoRound = Environment.GetEnvironmentVariable("NOROUND") == "1", Learnt = Environment.GetEnvironmentVariable("LEARNT") == "1";
     private readonly SeededRandom _random = new(seed, 5);
     private double _yaw, _pitch;
     private int _answer, _wait, _stuck, _aside, _asked;
@@ -48,7 +49,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         while (game.Tick < most && over < 240)
         {
             // For tests: LEARNT=1 gives the hands the round cut from the beginning.
-            if (game.Tick == 60 && Environment.GetEnvironmentVariable("LEARNT") == "1") game.Facts["art.turn"] = "1";
+            if (game.Tick == 60 && Learnt) game.Facts["art.turn"] = "1";
             var command = pilot.Think();
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
@@ -83,7 +84,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private int _since; private bool _goesRound;
     private bool Rounds()
     {
-        var h = game.Hunter; if (Environment.GetEnvironmentVariable("NOROUND") == "1" && !game.Ape.Ends || !h.MayRound) { _since = 0; return false; }
+        var h = game.Hunter; if (NoRound && !game.Ape.Ends || !h.MayRound) { _since = 0; return false; }
         if (_since++ == 0) _goesRound = _random.Value() < (game.Ape.Ends ? .35f + .6f * skill : skill * .75f); return _goesRound && _since == 4 + (int)(8 * (1 - skill));
     }
 

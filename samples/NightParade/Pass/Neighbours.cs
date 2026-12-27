@@ -22,6 +22,7 @@ internal static class Neighbours
     {
         if (Bathers.Stokes(w)) yield return ("yasu", "Talk to the man at the stove", Bathers.Stoker + new Vector3(0, 1.5f, 0));
         if (Rooms.Counts(w)) yield return ("shino", "Talk to the woman who counts", Rooms.Shino + new Vector3(0, .85f, 0));
+        if (Rooms.Sits(w) && w.Running is not Tale.Evening) yield return ("isaku", "Talk to the old man at the fire", Rooms.AtFire + new Vector3(0, .85f, 0));
         if (Yunomori.Outside(w)) { bool sits = Footbath.Isaku(w), both = Footbath.Koyuki(w); yield return ("isaku", "Talk to the old man", sits ? Footbath.Old + new Vector3(0, 1.05f, -.25f) : Yunomori.Isaku + new Vector3(0, 1.45f, 0)); yield return ("koyuki", "Talk to the child", both ? Footbath.Child + new Vector3(0, .75f, -.2f) : (sits ? Yunomori.Asks : Yunomori.Koyuki) + new Vector3(0, 1.05f, 0)); }
     }
 

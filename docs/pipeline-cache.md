@@ -60,6 +60,13 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 }
 ```
 
+Showing every look at every start costs time that only the first start needs, because the next one finds the pipelines in the cache. Put the looks of the first minutes first and let `LooksEnough` become true after the last of them. `mantis play` and exported desktop games then stop there if an earlier start of the same build prepared all looks on this device and none so far needs a new pipeline. `KnowsLooks` and `RememberLooks` of the host keep that in the cache, for loading screens of your own. A new build, a new driver or a changed setting brings the full list back. `LooksDone` moves the loading bar meanwhile. Later starts of Night Parade need two thirds of the time.
+
+```csharp
+public override bool LooksEnough => _look >= FirstHour;
+public override float LooksDone => _look / (float)All;
+```
+
 To find the moments that need one, run `dotnet run tests/late-shaders.cs -c Release -- GAME`. It plays the recorded run of a sample and prints each tick that needs a new pipeline. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. If the looks need another state of the game, let a second instance that shares the drawing objects run ahead, as [The Crossing](../samples/Crossing/Game.cs) does. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
 
 ### Look ahead during play
@@ -163,7 +170,7 @@ Software rasterizers compile slowly, so they show the stall clearly, but they ca
 
 Set `MANTIS_STARTUP_FRAMES=N` to end `mantis play` after N frames reached the window. Its receipt then holds `measurements` for those frames: the median, p95, p99 and worst interval after the first one, and `stalls`, the frames longer than twice the median and a 60 Hz frame. Launch it three ways on the same machine: with a new cache folder in `MANTIS_PIPELINE_CACHE` (cold), again with the same folder (warm), and with `MANTIS_PIPELINE_CACHE=0` (no cache). In the browser, compare a fresh profile or `clearPipelineCache()` with a second load.
 
-`MANTIS_PIPELINE_WARMUP=deferred` tries the alternative to the default eager warm-up on the desktop: the host opens without compiling, compiles a pipeline the first frames ask for where it is used, and compiles the rest of the recorded pipelines on other threads. A frame spends about 2 ms at most on handing them over and never waits for one it does not draw with. In the browser, pass `pipelineCache: { defer: true }` to `createRenderer` to start the page while the recorded pipelines compile in the background. Eager stays the default until hardware runs show that deferring improves readiness without moving stalls into play.
+`MANTIS_PIPELINE_WARMUP=deferred` tries the alternative to the default eager warm-up on the desktop: the host opens without compiling, compiles a pipeline the first frames ask for where it is used, and compiles the rest of the recorded pipelines on other threads. A frame spends about 2 ms at most on handing them over and never waits for one it does not draw with. In the browser, pass `pipelineCache: { defer: true }` to `createRenderer` to start the page while the recorded pipelines compile in the background. Eager stays the default until hardware runs show that deferring improves readiness without moving stalls into play. `mantis play` and exported desktop games defer it too, because they have a loading bar: the window opens at once, the game loads while the recorded pipelines compile on other threads, and play begins when `PendingWarmup` is 0. With 260 pipelines on Lavapipe the first picture of the bar came after 3.7 seconds instead of 79. Set `GpuHost.DeferredPipelineWarmup` before the host opens to do the same behind a loading screen of your own.
 
 Outpost at 960 by 540 with the standard preset, 20 frames, on Lavapipe under Xvfb:
 
