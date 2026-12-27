@@ -91,7 +91,7 @@ internal static class Relief
     }
     private static Vector3 Stand(Vector3 at) { var o = BathYard.On(0, 0); return BathYard.Stand(at.X - o.X, at.Z - o.Z); }
     /// <summary>She shows how large it was.</summary>
-    private static void Tells(Stance s, float t)
+    internal static void Tells(Stance s, float t)
     {
         float much = Smooth(2, 3, t % 9) * Smooth(7.5f, 6.5f, t % 9), wide = .13f + .09f * Smooth(3.4f, 4.4f, t % 9); if (much <= 0) return;
         s.Part(much, b => b.Arm(true, new(wide, 1.02f + .02f * Sin(t * 5), .27f), new(.1f, .5f, .85f), new(-1, 0, 0), .15f).Arm(false, new(-wide, 1.02f + .02f * Sin(t * 5 + 1), .27f), new(-.1f, .5f, .85f), new(1, 0, 0), .15f));
@@ -110,20 +110,21 @@ internal static class Relief
         ReadOnlySpan<(float T, Vector3 At, Vector3 To)> way = [(0, hip, back), (1.2f, hip, back), (1.7f, high, over), (2.3f, high, over), (2.52f, low, front), (3.0f, low, front), (3.6f, side, wide), (4.0f, side, wide), (4.22f, past, gone), (4.8f, past, gone), (5.5f, high, over), (7.6f, high, over), (9.0f, low, front), (9.6f, low, front), (10.4f, hip, back), (Turn, hip, back)];
         int i = 0; while (i < way.Length - 2 && t > way[i + 1].T) i++; float k = Smooth(way[i].T, way[i + 1].T, t); return (Vector3.Lerp(way[i].At, way[i + 1].At, k), Vector3.Normalize(Vector3.Lerp(way[i].To, way[i + 1].To, k)));
     }
-    private static void Play(Canvas canvas)
+    private static void Play(Canvas canvas) { var (feet, way) = Before(1.02f); Hunts(canvas, "koyuki", feet, way, 0); }
+    /// <summary>A child with a stick who stands a step before something and is the hunter. Whoever comes near has seen it: the child turns round, and the stick is only a stick. Gives back how hard the thing was just hit.</summary>
+    internal static float Hunts(Canvas canvas, string who, Vector3 feet, Vector3 way, float later, bool spares = true)
     {
-        float t = canvas.Time % Turn; var (feet, way) = Before(1.02f); if (!canvas.Sees(feet, 2, 90)) return; float seen = Smooth(4.6f, 3.4f, Vector3.Distance(canvas.Eye, feet)); if (seen > .5f) t = 0; var (grip, tip) = Swings(t);
-        float down = Smooth(2.3f, 2.52f, t) * Smooth(3.4f, 3.0f, t) + Smooth(4.0f, 4.22f, t) * Smooth(5.2f, 4.7f, t), bows = seen > .5f ? 0 : .62f * Smooth(10.9f, 11.6f, t) * Smooth(13.4f, 12.6f, t), stands = Smooth(1.0f, 1.5f, t) * Smooth(10.4f, 9.6f, t), holds = Smooth(5.6f, 6.0f, t) * Smooth(7.6f, 7.2f, t); grip.X += .006f * holds * Sin(canvas.Time * 31);
-        // Whoever comes near has seen her: she turns round, and the stick is only a stick.
-        var to_ = canvas.Eye - feet; var faces = Vector3.Normalize(Vector3.Transform(way, Matrix4x4.CreateRotationY(seen * Near(Atan2(to_.X, to_.Z) - Atan2(way.X, way.Z)))));
-        var man = feet + way * 1.0f + new Vector3(0, .95f, 0);
-        People.Draw(canvas, new("koyuki/plays", feet, faces, seen > .5f ? canvas.Eye : man, Bow: bows, Idles: false, Stance: s =>
+        if (!canvas.Sees(feet, 2, 90)) return 0; float t = (canvas.Time + later) % Turn, seen = Smooth(4.6f, 3.4f, Vector3.Distance(canvas.Eye, feet)); if (seen > .5f) t = 0; else if (!spares && t > 7.6f) t = 2.3f + (t - 7.6f) is var falls and < 3.2f ? falls : t; var (grip, tip) = Swings(t); string id = who + "/plays";
+        float down = Smooth(2.3f, 2.52f, t) * Smooth(3.4f, 3.0f, t) + Smooth(4.0f, 4.22f, t) * Smooth(5.2f, 4.7f, t), bows = seen > .5f || !spares ? 0 : .62f * Smooth(10.9f, 11.6f, t) * Smooth(13.4f, 12.6f, t), stands = Smooth(1.0f, 1.5f, t) * Smooth(10.4f, 9.6f, t), holds = Smooth(5.6f, 6.0f, t) * Smooth(7.6f, 7.2f, t); grip.X += .006f * holds * Sin(canvas.Time * 31);
+        var to_ = canvas.Eye - feet; var faces = Vector3.Normalize(Vector3.Transform(way, Matrix4x4.CreateRotationY(seen * Near(Atan2(to_.X, to_.Z) - Atan2(way.X, way.Z))))); var man = feet + way * 1.0f + new Vector3(0, .95f, 0);
+        People.Draw(canvas, new(id, feet, faces, seen > .5f ? canvas.Eye : man, Bow: bows, Idles: false, Stance: s =>
         {
             s.Hips(new(0, -.07f * stands - .07f * down, .05f * down), 0, .06f * stands + .10f * down).Bend("spine", 0, .16f * down); if (stands > .02f) s.Part(stands, b => b.Leg(true, new(.10f, .06f, .20f), new(.10f, 0, 1), new(.10f, 0, 1)).Leg(false, new(-.12f, .06f, -.16f), new(-.25f, 0, 1), new(-.45f, 0, 1)));
-            var knuckles = Vector3.Cross(tip, Vector3.UnitX); s.Hold(false, grip + tip * .035f, tip, new(.45f, .1f, .85f), 1, new(-.6f, -.8f, -.1f)); s.Hold(true, grip - tip * .045f, tip, new(-.45f, .1f, .85f), 1, new(.6f, -.8f, -.1f));
+            s.Hold(false, grip + tip * .035f, tip, new(.45f, .1f, .85f), 1, new(-.6f, -.8f, -.1f)); s.Hold(true, grip - tip * .045f, tip, new(-.45f, .1f, .85f), 1, new(.6f, -.8f, -.1f));
         }));
-        if (!People.Has("koyuki")) return; var body = People.Place("koyuki/plays"); var (left, right) = People.Tools("koyuki/plays"); var to = Vector3.Normalize(right.Translation - left.Translation); var up = Vector3.Normalize(Vector3.Cross(to, Vector3.Normalize(body.Right()))); var x = Vector3.Cross(up, to); var mid = (left.Translation + right.Translation) / 2;
+        if (!People.Has(who)) return 0; var body = People.Place(id); var (left, right) = People.Tools(id); var to = Vector3.Normalize(right.Translation - left.Translation); var up = Vector3.Normalize(Vector3.Cross(to, Vector3.Normalize(body.Right()))); var x = Vector3.Cross(up, to); var mid = (left.Translation + right.Translation) / 2;
         Stick.Draw(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, up.X, up.Y, up.Z, 0, to.X, to.Y, to.Z, 0, mid.X, mid.Y, mid.Z, 1), moves: true);
+        static float Hit(float t, float at) => t < at ? 0 : Exp(-(t - at) * 2.4f); return Hit(t, 2.45f) + Hit(t, 4.15f);
     }
     private static float Near(float turn) => turn - Tau * Round(turn / Tau);
     private static Vector3 Right(this Matrix4x4 m) => new(m.M11, m.M12, m.M13);
