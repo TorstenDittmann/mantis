@@ -16,7 +16,7 @@ internal enum Order { Gone, Sits, Rises, Walks, Strikes, Shoves, Reels, Snuffs, 
 /// </summary>
 internal sealed class Lord : Foe
 {
-    private const int Edged = 1 << 7; public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Broad = .55f, Room = 1.35f; public const int Warns = 96, Out = 46;
+    private const int Edged = 1 << 7; public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Wide = .55f, Room = 1.75f; public const int Warns = 96, Out = 46;
     private readonly ProjectGame _w; private readonly SeededRandom _dice; public readonly List<IceStroke> Strokes = [];
     public Order Mood { get; private set; } = Order.Gone; public int Ticks { get; private set; } public int Age { get; private set; }
     /// <summary>The pieces of the winter that he still wears: 1 shoulders, 2 breast, 4 helmet. And how many ticks until the castle breathes.</summary>
@@ -41,6 +41,9 @@ internal sealed class Lord : Foe
         : Strokes.Where(s => s.Gone < 0).OrderBy(s => Far(s.Middle, Feet)).FirstOrDefault() is { } hangs ? ("Stand behind the stroke that hangs, so that he walks into it", Behind(hangs)) : ("Steel does not go through his ice. Let him strike, and step aside", Heart);
     /// <summary>On the other side of it, seen from him.</summary>
     private Vector3 Behind(IceStroke s) => (s.Middle + Scale(Unit(Flat(s.Middle - Feet)), 1.9f)) with { Y = Feet.Y + .3f };
+    public override bool Fills => Mood != Order.Sits;
+    public override Vector3 Striker => From(_pose.WristR);
+    private Vector3 From(Vector3 p) => Feet + Scale(Right(Ahead), p.X * Size) + new Vector3(0, p.Y * Size, 0) - Scale(Ahead, p.Z * Size);
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} ice {Ice} beat {Beat} own {Own} landed {Landed} hits {Hits} turned {Turned} melted {Melted} snuffed {Snuffed} breaths {Breaths} strokes {Strokes.Count} orders {Guard.Orders} caught {Guard.Caught} pierced {Guard.Pierced} awake {Guard.Awake}";
     public void Go(Order mood) => (Mood, Ticks, _met) = (mood, 0, false);
@@ -67,15 +70,17 @@ internal sealed class Lord : Foe
                 if (Breaths > 0 && Breaths - _ordered > (Warm ? 3 : 1) && Beat is > 260 and < 600 && Ticks > 6 && far > 1.9f && Guard.Over && Guard.Awake > 1) { _ordered = Breaths; Go(Order.Commands); break; }
                 // A fire is an insult. He goes to it before he does anything else.
                 if (_fire >= 0) { if (!Fires.Contains((char)('a' + _fire))) _fire = -1; else { goal = Castle.Hall + Castle.Basins[_fire]; if (Far(goal, Feet) < 1.75f && Beat > 70) { Go(Order.Snuffs); break; } speed *= 1.1f + .10f * Fires.Length; } }
-                if (_shoved > 0) _shoved--; if (far < 1.48f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
-                if (_fire < 0) { if (strikes && far < 2.75f && Ticks > 16) { Kind = _struck == 0 && _dice.Chance(.6f) ? Cuts.Cleave : (Cuts)_dice.Next(0, 3); Go(Order.Strikes); break; } if (far < (strikes ? 2.0f : 1.7f)) speed = 0; }
+                if (_shoved > 0) _shoved--; if (far < 1.90f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
+                if (_fire < 0) { if (strikes && far < 3.0f && Ticks > 16) { Kind = _struck == 0 && _dice.Chance(.6f) ? Cuts.Cleave : (Cuts)_dice.Next(0, 3); Go(Order.Strikes); break; } if (far < (strikes ? 2.6f : 2.2f)) speed = 0; }
                 // Chest to chest nobody can strike, and nobody can see. After the hilt he takes his distance again.
-                bool back = _fire < 0 && far < 1.75f && _shoved > 0; toward = Unit(Flat(goal - Feet)); if (back) { retreat = true; speed = 1.1f; }
+                bool back = _fire < 0 && far < 2.5f && _shoved > 0; toward = Unit(Flat(goal - Feet)); if (back) { retreat = true; speed = 1.1f; }
                 // Once a piece has gone he begins to remember where he struck. Then he looks at it, and goes round. What you have turned he does not know.
                 if (_wary && Beat < 190 && Strokes.FirstOrDefault(s => s.Gone < 0 && !s.Turned && s.Holds(Feet + Scale(toward, .9f), 1.9f, .5f)) is { } wall) { toward = Unit(Flat(Feet - wall.Middle) + Scale(Right(toward), .8f)); speed = MathF.Max(speed, 1.6f); }
                 break;
             case Order.Strikes:
-                turn = Ticks < Winds - 9 ? .06f : 0; if (Ticks == 6) _w.Cue("armour", Heart, .7f); if (Ticks == Winds - 2) _w.Cue("whoosh-big", Heart, 1); if (Ticks < Winds && far > 2.4f) speed = .7f;
+                turn = Ticks < Winds - 9 ? .06f : 0; if (Ticks == 6) _w.Cue("armour", Heart, .7f); if (Ticks == Winds - 2) _w.Cue("whoosh-big", Heart, 1); if (Ticks < Winds && far > 2.9f) speed = .7f; if (Blade.Room.Back(far, 2.6f, Winds - Ticks, 2.0f) is > 0 and var goes) { retreat = true; speed = goes; }
+                // What he has struck hangs there now, and he takes a step back from it. Then one sees both.
+                if (Ticks > Winds + 14 && Blade.Room.Back(far, 2.4f, 60, 1.0f) is > 0 and var leaves) { retreat = true; speed = leaves; }
                 if (Ticks == Winds) { Strokes.Add(New()); _struck++; _w.Cue("ice-grow", Strokes[^1].Middle, .8f); } if (Ticks > Winds + (Late ? 34 : 48)) Go(Order.Walks); break;
             // Whoever stands too close gets the hilt, and lands in what hangs behind him.
             case Order.Shoves: turn = Ticks < 20 ? .07f : 0; if (Ticks == 4) _w.Cue("armour", Heart, .7f); if (Ticks == 24) _w.Cue("whoosh", Heart, .9f); if (Ticks is > 25 and < 40 && _met) h.Shove(Scale(Ahead, .15f * (1 - (Ticks - 25) / 16f))); if (Ticks > 66) { _shoved = 150; Go(Order.Walks); } break;
@@ -92,13 +97,13 @@ internal sealed class Lord : Foe
         if (turn > 0) Ahead = Turn(Ahead, toward, turn);
         if (speed > 0)
         {
-            var step = Scale(Mood == Order.Strikes ? Ahead : toward, (retreat ? -speed : speed) / 60); if (_stuck > 0) { _stuck--; step = Scale(Unit(toward + Scale(Right(toward), 1.6f * (_number % 2 == 0 ? 1 : -1))), speed / 60); } var was = Feet; Feet = Ground.Walk(Feet, step, Broad); if (Far(Feet, was) < speed / 60 * .35f && _stuck == 0) _stuck = 50;
+            var step = Scale(Mood == Order.Strikes ? Ahead : toward, (retreat ? -speed : speed) / 60); if (_stuck > 0) { _stuck--; step = Scale(Unit(toward + Scale(Right(toward), 1.6f * (_number % 2 == 0 ? 1 : -1))), speed / 60); } var was = Feet; Feet = Ground.Walk(Feet, step, Wide); if (Far(Feet, was) < speed / 60 * .35f && _stuck == 0) _stuck = 50;
         }
         // Nobody stands so close that his armour is all one sees. You give way to him, and with a wall behind you he does.
-        if (Mood is Order.Kneels or Order.Remembers or Order.Falls) Feet = Aftermath.Apart(Feet, Ahead, h, Mood == Order.Kneels ? 2.9f : 3.3f, Mood == Order.Kneels ? 1.7f : 2.8f, Broad, Ticks);
+        if (Mood is Order.Kneels or Order.Remembers or Order.Falls) Feet = Aftermath.Apart(Feet, Ahead, h, Mood == Order.Kneels ? 2.9f : 3.3f, Mood == Order.Kneels ? 1.7f : 2.8f, Wide, Ticks);
         else if (Mood is not (Order.Sits or Order.Rises) && h.Act != Act.Held)
         {
-            var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Broad); }
+            var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Wide); }
         }
         Stand(); Shape();
     }
@@ -167,7 +172,7 @@ internal sealed class Lord : Foe
     {
         get
         {
-            Lands? best = Mood == Order.Shoves && !_met && Ticks <= 29 ? Blade.Lands.Fan(Feet, Ahead, 1.95f, .5f, 26 - Ticks, 26, Tone.Frost, 3) : Guard.Marks; int left = best?.In ?? 999, hangs = 0; bool under = best != null;
+            Lands? best = Mood == Order.Shoves && !_met && Ticks <= 29 ? Blade.Lands.Fan(Feet, Ahead, 2.35f, .5f, 26 - Ticks, 26, Tone.Frost, 3) : Guard.Marks; int left = best?.In ?? 999, hangs = 0; bool under = best != null;
             foreach (var s in Strokes)
             {
                 if (s.Gone >= 0 || s.Melts > 0) continue; int comes = s.Lands >= 0 ? s.Lands : Beat <= Warns ? Beat + 12 + (Late ? 26 : 2) * hangs++ : 999; if (comes > Warns) continue;
@@ -178,7 +183,7 @@ internal sealed class Lord : Foe
     }
     public override void Touch()
     {
-        var h = _w.Hunter; if (Mood != Order.Shoves || _met || Ticks is < 25 or > 29) return; var to = Flat(h.Feet - Feet); if (Length(to) > 1.95f || Dot(Unit(to), Ahead) < .5f) return; var a = h.Struck(11, Feet, true, "order.shove"); if (a == Answer.Miss) return; if (a == Answer.Parried) { _shoved = 200; Go(Order.Reels); } else { _met = true; Hits++; }
+        var h = _w.Hunter; if (Mood != Order.Shoves || _met || Ticks is < 25 or > 29) return; var to = Flat(h.Feet - Feet); if (Length(to) > 2.35f || Dot(Unit(to), Ahead) < .5f) return; var a = h.Struck(11, Feet, true, "order.shove"); if (a == Answer.Miss) return; if (a == Answer.Parried) { _shoved = 200; Go(Order.Reels); } else { _met = true; Hits++; }
     }
 
     private void Climbs()

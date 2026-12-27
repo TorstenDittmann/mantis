@@ -70,7 +70,7 @@ internal static class Steps
     private static (string, Vector3)? Otama_(ProjectGame w)
     {
         string now = w.Fact("hunt.otama"); if (now == "none") return null; var bench = Yokai.Otama.Bench; if (now == "" && w.Fact("otama") == "") return Paper("about a face at the windows", -.10f, 1.80f); var n = Yokai.Otama.Of(w); var h = w.Hunter;
-        if (now == "") { if (w.Fact("rest.otama") != "") return w.Hour is > 5.7f and < 18 ? ("Go back to the teahouse and talk to Otama", Yokai.Otama.Gap) : null; return Night(w) ? ("Go to the bench opposite the teahouse", bench) : Evening(w); }
+        if (now == "") { if (w.Fact("rest.otama") != "") return w.Hour is > 5.7f and < 18 ? ("Go back to the teahouse in Momiji and talk to Otama", Yokai.Otama.Gap) : null; return Night(w) ? ("Go to the bench opposite the teahouse in Momiji", bench) : Evening(w); }
         if (now == "night")
         {
             if (n.Neck is not { } neck) return n.Waits ? ("Stay seated until the lamps are out", Yokai.Otama.Gap) : ("Sit down on the bench and wait until the lamps are out [look]", bench);
@@ -78,7 +78,7 @@ internal static class Steps
             return h.Lamp is { Lit: true, Yours: true } ? ("Put out your lantern, or you frighten it [lamp]", neck.Head) : ("Follow the head along the street and look it in the face", neck.Head);
         }
         if (n.She is not { } she) return n.Waits ? ("Stay seated until it gets light", Yokai.Otama.Gap) : ("Sit down on the bench and wait for the morning [look]", bench);
-        var face = she.Feet + new Vector3(0, 1.62f, 0); if (n.Choice >= 0) return ("Listen to what follows", face); if (n.Said == 0) return ("Go to Otama before the teahouse and listen to her", face); bool knows = Yokai.Otama.Knows(w);
+        var face = she.Feet + new Vector3(0, 1.62f, 0); if (n.Choice >= 0) return ("Listen to what follows", face); if (n.Said == 0) return ("Go to Otama before the teahouse in Momiji and listen to her", face); bool knows = Yokai.Otama.Knows(w);
         if (n.Meal is { Sat: true } meal && meal.Ends is not { } && meal.Next(0) is { } bite) return bite.Id == "" ? ("Eat with her", bite.At) : ("Eat with her [look]", bite.At);
         if (n.Meal is { Sat: true, Ends: { } ends }) return knows ? ("Tell her what you saw, or drink your tea and say nothing [look]", ends.Tell) : ("Drink your tea and say nothing [look]", ends.Quiet);
         return knows ? ("Tell Otama what you saw, or write her name on the headman's strip [look]", face) : ("Say nothing to Otama, or write “the wind” on the headman's strip [look]", face - new Vector3(0, .52f, 0));

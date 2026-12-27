@@ -44,7 +44,7 @@ internal sealed class Hanzaki : Foe
     /// <summary>How long it lies there after a snap. With every cut in the neck there it gets up sooner; a voice lets it forget that.</summary>
     public bool Twice => Half && !_again && !_met && Since < 22 && !Patient;
     public int Lain => Math.Max(40, After - 15 * _wary); private bool _again; private int _wary, _empty; private Vector3 _lead;
-    public override bool Treads => false; public override float Force => Patient ? .7f : 1.4f; public override Vector3 Head => Mix(Body[Skull].A, Body[Skull].B, .5f); public override Vector3 Heart => Mix(Body[Throat].A, Body[Throat].B, .5f);
+    public override bool Treads => false; public override bool Fills => Mood is not (Deep.Dives or Deep.Bursts); public override float Force => Patient ? .7f : 1.4f; public override Vector3 Head => Mix(Body[Skull].A, Body[Skull].B, .5f); public override Vector3 Heart => Mix(Body[Throat].A, Body[Throat].B, .5f);
     public override bool Hard(int part) => part == Skull && Wears_ && !Bare;
     /// <summary>The bell covers its nape and not its neck. Whoever stands beside or behind the mouth of the bell cuts the neck, whoever stands before it strikes bronze.</summary>
     private bool Bare => Open && (Mood is Deep.Sings or Deep.Gulps or Deep.Reels || Dot(Flat(_w.Hunter.Feet - Head), Ahead) < .45f); public override bool Reachable => Mood is not (Deep.Gone or Deep.Waits or Deep.Home);
@@ -138,10 +138,10 @@ internal sealed class Hanzaki : Foe
             case Deep.Draws:
                 {
                     int most = _again ? 25 : high ? Quick : Draws_; _snaps = most + 4; if (Since < 6 && Ticks < most - 8) _aim = Sound + _lead; // Whoever runs straight on runs into it.
-                    Ahead = Turn(Ahead, Unit(Flat(_aim - Feet)), .03f); _up = Vector3.UnitY; Trail(Feet - Scale(Ahead, .008f), _up); float k = Easing.Smooth(Ticks / (float)most); side = .95f * k * (Dot(Unit(Flat(_aim - Feet)), Right(Ahead)) > 0 ? -1 : 1); up = .22f * k; open = Wears_ ? .05f : .55f * k; if (Ticks >= most) { _empty = 0; Go(Deep.Snaps); _w.Cue("lid-lunge", Head, 1); } break;
+                    Ahead = Turn(Ahead, Unit(Flat(_aim - Feet)), .03f); _up = Vector3.UnitY; Trail(Feet - Scale(Ahead, far < 2.6f ? .032f : .008f), _up); float k = Easing.Smooth(Ticks / (float)most); side = .95f * k * (Dot(Unit(Flat(_aim - Feet)), Right(Ahead)) > 0 ? -1 : 1); up = .22f * k; open = Wears_ ? .05f : .55f * k; if (Ticks >= most) { _empty = 0; Go(Deep.Snaps); _w.Cue("lid-lunge", Head, 1); } break;
                 }
             case Deep.Snaps:
-                { float k = MathF.Min(1, Ticks / (float)Blow); if (Ticks <= Blow) { var next = Feet + Scale(Ahead, MathF.Min(1.35f, MathF.Max(.2f, Far(_aim, Feet) - 1.1f)) / Blow); next = Clear(next, 2.5f); next.Y = Bed(next); Trail(next, Vector3.UnitY); } side = -.75f * Sine(k * 1.6f) * MathF.Sign(_side == 0 ? 1 : _side) * MathF.Max(0, 1 - Ticks / 30f); open = Wears_ ? 0 : k < 1 ? .95f : .0f; if (Ticks == Blow) { _w.Cue(Wears_ ? "lid-snap-bell" : "lid-snap", Head, 1); _w.Quake(Head, .3f); Drops(Head, 26, 1.0f, 3.4f); } // Without the bell it is quick. Whoever has leapt aside was loud, and it strikes once more, at where they leapt.
+                { float k = MathF.Min(1, Ticks / (float)Blow); if (Ticks <= Blow) { var next = Feet + Scale(Ahead, MathF.Min(2.1f, MathF.Max(.2f, Far(_aim, Feet) - 1.1f)) / Blow); next = Clear(next, 2.5f); next.Y = Bed(next); Trail(next, Vector3.UnitY); } side = -.75f * Sine(k * 1.6f) * MathF.Sign(_side == 0 ? 1 : _side) * MathF.Max(0, 1 - Ticks / 30f); open = Wears_ ? 0 : k < 1 ? .95f : .0f; if (Ticks == Blow) { _w.Cue(Wears_ ? "lid-snap-bell" : "lid-snap", Head, 1); _w.Quake(Head, .3f); Drops(Head, 26, 1.0f, 3.4f); } // Without the bell it is quick. Whoever has leapt aside was loud, and it strikes once more, at where they leapt.
                     if (Ticks == Blow + 8 && Twice && Far(Sound, Nose) < 3.6f) { _again = true; _aim = Sound; Go(Deep.Draws); _w.Cue("lid-draw", Head, 1); _w.Once("It has heard where you leapt.", 240); break; } if (Ticks > Lain + Blow) { _again = false; _slow = 30; Go(Deep.Listens); } break; }
             // It lays its head against a voice, and lifts its throat to hear it better.
             case Deep.Sings: rears = Easing.Smooth(MathF.Min(1, Ticks / (float)Lifts)); up = .15f * rears; side = .12f * Sine(Ticks * .05f); if (_n.Full[Voice] < .4f) { _spare = 90; Go(Deep.Listens); break; } if (Startled(loud)) break; if (Ticks > (Patient ? 330 : 240)) { _spare = 260; _n.Mute(Voice); Go(Deep.Listens); } break;
@@ -229,7 +229,7 @@ internal sealed class Hanzaki : Foe
         get
         {
             if (_met) return null; float broad = Body[Skull].Radius + .42f; Vector3 On(Vector3 p) => p with { Y = MathF.Max(Sunken.On(0, _n.Level, 0).Y, Ground.Floor(p)) }; int most = Math.Max(1, _snaps - 4);
-            if (Mood == Deep.Draws && Ticks > 0) return Blade.Lands.Lane(On(Body[Skull].A), Body[Skull].B + Scale(Ahead, MathF.Min(1.35f, MathF.Max(.2f, Far(_aim, Feet) - 1.1f)) + broad), broad, most + 4 - Ticks, most + 4, Tone.Water, 6);
+            if (Mood == Deep.Draws && Ticks > 0) return Blade.Lands.Lane(On(Body[Skull].A), Body[Skull].B + Scale(Ahead, MathF.Min(2.1f, MathF.Max(.2f, Far(_aim, Feet) - 1.1f)) + broad), broad, most + 4 - Ticks, most + 4, Tone.Water, 6);
             if (Mood == Deep.Snaps && Ticks <= Blow + 2) return Blade.Lands.Lane(On(Body[Skull].A), Body[Skull].B + Scale(Ahead, broad), broad, 4 - Ticks, most + 4, Tone.Water, Blow - 2);
             if (Mood == Deep.Rolls && Ticks < Rolls_ + 26) return Blade.Lands.Lane(On(Body[Tail - 1].B), Body[Trunk].A, Body[Trunk].Radius + .55f, Rolls_ + 6 - Ticks, Rolls_ + 6, Tone.Water, 20); return null;
         }

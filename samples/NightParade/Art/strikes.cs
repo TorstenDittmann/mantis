@@ -3,6 +3,7 @@
 // Usage: dotnet run -c Release --file samples/NightParade/Art/strikes.cs -- STAGE                          lists every blow of that fight: tick, what, by or at whom
 //        dotnet run -c Release --file samples/NightParade/Art/strikes.cs -- STAGE OUT.png TICK [every] [width]   draws eight pictures from four ticks before that tick
 // NIGHT_STAGE=STAGE as well lets those play who know how to answer one enemy, WET=refuses plays with the woman on the rainy road, and SEED=3 is another player.
+// SIGNS=1 lets somebody fight who only reads the screen, as in rounds.cs -- view.
 // AT=0,9,30,90 draws at these ticks after TICK, as for a last cut.
 // BEFORE=60 begins so many ticks before it instead, to see whether one can read a blow that comes.
 #:project ../Game.csproj
@@ -15,7 +16,12 @@ using MantisProject;
 
 int at = args.Length > 2 ? int.Parse(args[2]) : 0, step = args.Length > 3 ? int.Parse(args[3]) : 3, width = args.Length > 4 ? int.Parse(args[4]) : 800, height = width * 9 / 16, lead = int.Parse(Environment.GetEnvironmentVariable("BEFORE") ?? "4"), until = at > 0 ? at + 30 * step : 60 * 60 * 5;
 var g = new ProjectGame { Staged = args[0], Output = new(width, height) }; g.Reset(); var pilot = new Pilot(g, int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "11"), .8f);
-Foe? last_ = null; bool ends = Environment.GetEnvironmentVariable("ENDS") != null, stay = Environment.GetEnvironmentVariable("STAY") != null, near = Environment.GetEnvironmentVariable("NEAR") != null; var wet = Environment.GetEnvironmentVariable("WET") is { } how ? new MantisProject.Yokai.WetWomanGuide(how) : null; PlayerCommand Think() => stay && at > 0 && g.Tick >= at && (last_ ??= g.Hunter.Blows is [.., { Who: { Health: <= 0 } cut }] ? cut : g.Foes.MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet))) is { } done ? Goes(done, false) : near && g.Foes.Where(f => f.Here).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } to ? Goes(to) : wet == null ? pilot.Think() : wet.Press(g);
+var reads = Environment.GetEnvironmentVariable("SIGNS") != null ? new MantisProject.Blade.Reader("signs", int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "11")) : null; Foe? last_ = null; bool ends = Environment.GetEnvironmentVariable("ENDS") != null, stay = Environment.GetEnvironmentVariable("STAY") != null, near = Environment.GetEnvironmentVariable("NEAR") != null; var wet = Environment.GetEnvironmentVariable("WET") is { } how ? new MantisProject.Yokai.WetWomanGuide(how) : null; PlayerCommand Think()
+{
+    var press = Plays(); if (reads == null || g.Stage != Stage.Play || g.Hunter.Act == MantisProject.Blade.Act.Down || g.Reading) return press;
+    return g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } foe ? reads.Press(g, foe) : press;
+}
+PlayerCommand Plays() => stay && at > 0 && g.Tick >= at && (last_ ??= g.Hunter.Blows is [.., { Who: { Health: <= 0 } cut }] ? cut : g.Foes.MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet))) is { } done ? Goes(done, false) : near && g.Foes.Where(f => f.Here).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } to ? Goes(to) : wet == null ? pilot.Think() : wet.Press(g);
 // STAY=1 stands still after TICK and looks at what has been cut.
 // ENDS=1 is for whoever is hard to kill: at TICK the nearest foe takes a wound that ends it, if TICK is given.
 // NEAR=1 only walks up to the nearest foe, stops two steps before it and looks at it.
@@ -39,7 +45,7 @@ int[] when = Environment.GetEnvironmentVariable("AT") is { } list ? [.. list.Spl
 while (shot < when.Length)
 {
     if (g.Tick == at && ends && g.Foes.Where(f => f.Here).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } falls) { last_ = falls; falls.Wound(1, 9999, falls.Heart, "light"); }
-    g.StepCommand(Think()); if (g.Tick < when[0] - 20) continue;
+    g.StepCommand(Think()); if (g.Tick < when[shot] - 20) continue;
     if (g.Tick == when[0] - 20) { for (int i = 0; i < 25; i++) { g.DrawFrame(true, 16 / 9f, 0, 1); Thread.Sleep(80); } host.ResetHistory(); }
     host.Draw(g.DrawFrame(true, 16 / 9f, 0, 1), g.Tick == when[shot] ? Path.Combine(folder, $"{shot++}.png") : null);
 }

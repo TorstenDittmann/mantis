@@ -24,7 +24,7 @@ internal sealed class Promise : Hunt
     public override Step[] Steps { get; } = [new("wakes", Wakes), new("fight", Fight)];
     public override bool Ready(ProjectGame w) => w.Fact("roots.called") != "" && w.Fact("roots.grave") == "" && Far(w.Hunter.Feet, Roots.Middle) < (w.Fact("rest.roots") == "fight" ? 9 : 12) && w.Hunter.Feet.Y < Roots.Middle.Y + 3;
 
-    internal sealed class Now { public Nurse? It; public int Age, Wait, Strokes, Laid = -1, Pit; public Care Last; public int Cuts, Plan, Dodge; /* what this one player is like today, so that a hundred tested fights are not the same four */ public float Quirk = 9, Off; public readonly int[] Aware = new int[6]; public Verdict Wish, Close; public float Earth, EarthBefore; }
+    internal sealed class Now { public Nurse? It; public int Age, Wait, Strokes, Laid = -1, Pit, Patted; public Vector3 From; public long Threw = -9999; public Care Last; public int Cuts, Plan, Dodge; /* what this one player is like today, so that a hundred tested fights are not the same four */ public float Quirk = 9, Off; public readonly int[] Aware = new int[6]; public Verdict Wish, Close; public float Earth, EarthBefore; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>Her, from the end of the first step to the beginning of the second.</summary>
@@ -85,12 +85,20 @@ internal sealed class Promise : Hunt
         if (it.Hostile && o.Y < -.55f && MathF.Abs(o.X) < 1 && MathF.Abs(o.Z) < 1.8f) { if (++n.Pit % 70 == 60) { h.Bitten(5, h.Feet - h.Ahead, "root"); w.Cue("roots-grow", h.Feet, 1.2f); w.Once("“That is not your bed.”", 220); } } else n.Pit = 0;
         if (it.Mood == Care.Lies)
         {
-            n.Laid++; r.Snap = true; r.Light = n.Laid < 90 ? 0 : .42f; r.Rate = .10f; if (n.Laid == 50) { it.Down = true; it.Place(Roots.Grave + new Vector3(0, -1.16f, 1.12f), new(0, 0, -1), Care.Lies); w.Cue("cloth", Roots.Grave, 1); } n.Earth += (n.Strokes / 8f - n.Earth) * .06f; if (n.Strokes == 3 && n.Wait == 20) w.Tell("Her hand has come out once more, and has pulled the earth a little closer.", 300);
-            if (n.Strokes >= 8 && n.Wait <= 0) End(w, Verdict.Settled);
+            n.Laid++; r.Snap = true; r.Light = n.Laid < 90 ? 0 : .42f; r.Rate = .10f; if (n.Laid == 50) { if (Roots.Pit(w) is { } rim) h.Feet = rim; it.Down = true; it.Place(Roots.Grave + new Vector3(0, -1.16f, 1.12f), new(0, 0, -1), Care.Lies); w.Cue("cloth", Roots.Grave, 1); } n.Earth += (n.Strokes / 8f - n.Earth) * .06f; if (n.Strokes == 3 && n.Wait == 20) w.Tell("Her hand has come out once more, and has pulled the earth a little closer.", 300);
+            // The earth leaves the blade. With every name the hall gets a little brighter, and once, when her hand comes out, it holds its breath.
+            if (n.Wait == Spade.Stroke - Spade.Throws) { n.From = Spade.Blade_(w); n.Threw = w.Tick; w.Cue("dig", Roots.Grave, .7f); } if (n.Laid >= 90) r.Light = n.Strokes == 3 && n.Wait is > 2 and < 30 ? .08f : .34f + .085f * n.Strokes;
+            // Eight times earth, and then the back of the spade, twice, before one looks at it.
+            if (n.Strokes >= 8 && n.Wait <= 0) { n.Patted++; if (n.Patted is 20 or 62) w.Cue("dig", Roots.Grave, .5f); if (n.Patted > Spade.Pats) End(w, Verdict.Settled); }
         }
         if (it.Mood == Care.Falls) { r.Snap = true; r.Light = it.Ticks < 260 ? 0 : .10f; if (it.Ticks is 40 or 90 or 150 or 210) w.Cue("roots-tear", h.Feet + new Vector3(SinCos(it.Ticks).Sin * 9, 2, SinCos(it.Ticks).Cos * 9), 1.1f - it.Ticks / 300f); if (it.Ticks > 520) { it.Go(Care.Gone); w.Finish(n.Close); } }
     }
-    public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.It is { } it) RootsPicture.Crumbs(canvas, w, it); if (n.Earth > 0) RootsPicture.Fill(canvas, float.Lerp(n.EarthBefore, n.Earth, canvas.Blend)); }
+    public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.It is { } it) RootsPicture.Crumbs(canvas, w, it); if (Buries(w, canvas.Blend) is { } much) { RootsPicture.Fill(canvas, Math.Min(1, much / .78f)); RootsPicture.Thrown(canvas, n.From, (w.Tick - n.Threw + canvas.Blend) / 60, n.Strokes, float.Lerp(-1.42f, .02f, Math.Min(1, much / .78f))); } }
+    /// <summary>How much of the heap is in the grave, from 0 to 1. Null as long as nobody has taken the spade.</summary>
+    internal static float? Buries(ProjectGame w, float blend) => w.Running is Promise && Of(w) is { It.Mood: Care.Lies, Laid: > 50 } n ? float.Lerp(n.EarthBefore, n.Earth, blend) : null;
+    /// <summary>How many of the nineteen have been named, with the ticks since the last names.</summary>
+    internal static (int Named, float Since) Told(ProjectGame w, float blend) { if (w.Fact("roots.grave") == "closed") return (19, 9999); if (Buries(w, blend) == null) return default; var n = Of(w); return (Many[n.Strokes], n.Wait > 0 ? Spade.Stroke - n.Wait + blend : 9999); }
+    internal static readonly int[] Many = [0, 1, 3, 5, 8, 10, 13, 16, 19];
     /// <summary>Where her voice comes from.</summary>
     /// <summary>The names are read by the hunter, and not by anybody in front of him.</summary>
     internal static bool Reads(string text) => text.StartsWith("“Sen,” you read") || Names.Contains(text);

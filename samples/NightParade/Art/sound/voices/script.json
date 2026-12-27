@@ -2706,6 +2706,12 @@
   "text": "“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away."
  },
  {
+  "id": "e9418ac4",
+  "who": "-",
+  "says": "The hunter.",
+  "text": "“The hunter.” The stair beside it leads up to your room. The door is open, and a bowl for the dog stands ready."
+ },
+ {
   "id": "9a178f3e",
   "who": "monk-broom",
   "says": "Quietly. He likes a good answer.",
@@ -2950,6 +2956,118 @@
   "who": "-",
   "says": "hunter",
   "text": "A robe for the dead. The tag says “hunter”. Somebody is drawing the threads out of it again."
+ },
+ {
+  "id": "439ef5fb",
+  "who": "koyuki",
+  "says": "It is alone.",
+  "text": "“It is alone,” says Koyuki, and looks at the tray by the fire.",
+  "how": "quiet, sorry for it"
+ },
+ {
+  "id": "667ad7a4",
+  "who": "koyuki",
+  "says": "Yours is crying.",
+  "text": "“Yours is crying,” says Koyuki.",
+  "how": "matter of fact, quiet"
+ },
+ {
+  "id": "611afdae",
+  "who": "koyuki",
+  "says": "You have warm hands. I do not.",
+  "text": "“You have warm hands,” says Koyuki. “I do not.”",
+  "how": "friendly, simple"
+ },
+ {
+  "id": "4f373d33",
+  "who": "koyuki",
+  "says": "Yours has gone out. Wait.",
+  "text": "“Yours has gone out,” says Koyuki. “Wait.”",
+  "how": "quick, helpful, quiet"
+ },
+ {
+  "id": "2f852df2",
+  "who": "koyuki",
+  "says": "Yours had gone out. I made it again.",
+  "text": "“Yours had gone out,” says Koyuki. “I made it again.”",
+  "how": "a little proud, quiet"
+ },
+ {
+  "id": "d718ceda",
+  "who": "koyuki",
+  "says": "Now they can talk.",
+  "text": "“Now they can talk,” says Koyuki.",
+  "how": "content, quiet"
+ },
+ {
+  "id": "49fba242",
+  "who": "isaku",
+  "says": "Seven winters she sat by the door.",
+  "text": "“Seven winters she sat by the door,” says Isaku, and does not turn his head.",
+  "how": "very quiet, slow, to the fire"
+ },
+ {
+  "id": "a95b76ba",
+  "who": "koyuki",
+  "says": "They went in one night. Both of them.",
+  "text": "“They went in one night,” says Koyuki. “Both of them.”",
+  "how": "quiet, sad"
+ },
+ {
+  "id": "61283ae7",
+  "who": "koyuki",
+  "says": "It went in one night. I had not even gone to sleep.",
+  "text": "“It went in one night,” says Koyuki. “I had not even gone to sleep.”",
+  "how": "quiet, sad, surprised"
+ },
+ {
+  "id": "d7d6f24c",
+  "who": "koyuki",
+  "says": "They talk at night. I am not to tell what.",
+  "text": "“They talk at night,” says Koyuki. “I am not to tell what.”",
+  "how": "secretive, almost whispering"
+ },
+ {
+  "id": "09442422",
+  "who": "koyuki",
+  "says": "Yours has one ear that listens, and one that does not.",
+  "text": "“Yours has one ear that listens,” says Koyuki, “and one that does not.”",
+  "how": "serious, looks closely"
+ },
+ {
+  "id": "a0109e12",
+  "who": "koyuki",
+  "says": "It is not too hot for them. I asked.",
+  "text": "“It is not too hot for them,” says Koyuki. “I asked.”",
+  "how": "reassuring, serious"
+ },
+ {
+  "id": "834e167d",
+  "who": "koyuki",
+  "says": "Beside it. Quick.",
+  "text": "“Beside it,” says Koyuki. “Quick.”",
+  "how": "quick, low"
+ },
+ {
+  "id": "a059bc49",
+  "who": "koyuki",
+  "says": "Wait.",
+  "text": "“Wait,” says Koyuki.",
+  "how": "low, short"
+ },
+ {
+  "id": "5a6569cd",
+  "who": "koyuki",
+  "says": "It has nobody to talk to. Will you make another one? There is snow before the door.",
+  "text": "“It has nobody to talk to,” says Koyuki. “Will you make another one? There is snow before the door.”",
+  "how": "asking shyly, hopeful"
+ },
+ {
+  "id": "077632f9",
+  "who": "koyuki",
+  "says": "There is enough snow before the door.",
+  "text": "“There is enough snow before the door,” says Koyuki.",
+  "how": "matter of fact, friendly"
  },
  {
   "id": "234314bf",
@@ -3893,6 +4011,12 @@
   "text": "“I do not know where she is.”"
  },
  {
+  "id": "2283884e",
+  "who": "-",
+  "says": "Through.",
+  "text": "“Through.” On each of them stands the same word, and on each in another hand."
+ },
+ {
   "id": "601200c5",
   "who": "-",
   "says": "Ogami Maru.",
@@ -4002,6 +4126,24 @@
   "who": "-",
   "says": "Chidori Maru.",
   "text": "A board, wrapped in a child's coat. “Chidori Maru.” At one end the wood is worn smooth, as wide as a hand."
+ },
+ {
+  "id": "e2124cb5",
+  "who": "guest-1",
+  "says": "Is she heavy? Not this one.",
+  "text": "“Is she heavy?” asks somebody in front. “Not this one,” says somebody behind you.",
+  "parts": [
+   [
+    "guest-1",
+    "Is she heavy?"
+   ],
+   [
+    "door-man",
+    "Not this one."
+   ]
+  ],
+  "how": "very quiet, out of breath from carrying",
+  "gap": 0.8
  },
  {
   "id": "3e5506e9",
@@ -4159,6 +4301,12 @@
   "says": "Quiet. Now it is listening.",
   "text": "“Quiet. Now it is listening,” somebody whispers, as small as this stem is low. The stopper is still wet.",
   "how": "soft, whispering"
+ },
+ {
+  "id": "c8cab0ed",
+  "who": "-",
+  "says": "One for each child of the tea and of the silk. The small green one was born in the rain.",
+  "text": "“One for each child of the tea and of the silk. The small green one was born in the rain.”"
  },
  {
   "id": "7c6b0dca",
@@ -4683,17 +4831,11 @@
   "how": "very soft, very close, cool and even, without any breath, almost no voice, surprised, remembering"
  },
  {
-  "id": "e56a6599",
+  "id": "f8cd06cf",
   "who": "guest",
-  "says": "Ask him who heated the water.",
-  "text": "“Ask him who heated the water,” she says. You have nothing in your hand that he would know.",
-  "parts": [
-   [
-    "guest",
-    "Ask him ... who heated the water."
-   ]
-  ],
-  "how": "very soft, close, cool, bitter and calm, every word clear"
+  "says": "My comb lies where the water runs out.",
+  "text": "“My comb lies where the water runs out,” she says.",
+  "how": "very calm, quiet, sad"
  },
  {
   "id": "4523c1a7",
@@ -6681,6 +6823,48 @@
   "text": "“I have seen nothing,” says Sakubei."
  },
  {
+  "id": "57e5dac0",
+  "who": "isa",
+  "says": "Sit where you like. There is room now.",
+  "text": "“Sit where you like,” says Isa. “There is room now.”",
+  "how": "soft, tired, does not look up from her sewing"
+ },
+ {
+  "id": "25e5ae6c",
+  "who": "isa",
+  "says": "Do not put that bag down in here. And do not take it out in the rain.",
+  "text": "“Do not put that bag down in here,” says Isa. “And do not take it out in the rain.”",
+  "how": "soft at first, then firm, does not look up from her sewing"
+ },
+ {
+  "id": "d6b08aa9",
+  "who": "isa",
+  "says": "I still bail in my sleep. Then I wake up, and the mat is dry.",
+  "text": "“I still bail in my sleep,” says Isa. “Then I wake up, and the mat is dry.”",
+  "how": "soft, plain, almost to herself, does not look up from her sewing"
+ },
+ {
+  "id": "6f72c1c4",
+  "who": "denzo",
+  "says": "Payment in fruit. It is from before.",
+  "text": "“Payment in fruit,” says Denzo, and puts a dried persimmon into your hand. “It is from before.”",
+  "how": "warm, short, then quiet"
+ },
+ {
+  "id": "3fec4a4f",
+  "who": "denzo",
+  "says": "Payment in fruit. We have carried up ten baskets, and nobody was there. Take out what you like.",
+  "text": "“Payment in fruit,” says Denzo. “We have carried up ten baskets, and nobody was there. Take out what you like.”",
+  "how": "friendly, a little helpless"
+ },
+ {
+  "id": "b7108971",
+  "who": "denzo",
+  "says": "There was a pear before the door this morning. One. We cannot agree on who may cut it.",
+  "text": "“There was a pear before the door this morning,” says Denzo. “One. We cannot agree on who may cut it.”",
+  "how": "amused, puzzled, quiet"
+ },
+ {
   "id": "558f324d",
   "who": "-",
   "says": "His fire burns every night.",
@@ -7443,6 +7627,26 @@
   "who": "suma",
   "says": "That dog has eaten here before. So have you.",
   "text": "“That dog has eaten here before,” says Granny Suma. “So have you.”"
+ },
+ {
+  "id": "0685ae3b",
+  "who": "-",
+  "says": "Five in a row. No hurry.",
+  "text": "“Five in a row. No hurry.”"
+ },
+ {
+  "id": "36e8a9c4",
+  "who": "kinu",
+  "says": "A parasol beside the road, and nobody under it. I said good day all the same.",
+  "text": "“A parasol beside the road, and nobody under it,” says Kinu. “I said good day all the same.”",
+  "how": "cool, dry"
+ },
+ {
+  "id": "46fb9d16",
+  "who": "keeper",
+  "says": "Somebody has bought tea for two. He takes one cup along and leaves one standing.",
+  "text": "“Somebody has bought tea for two,” says Shichi. “He takes one cup along and leaves one standing.”",
+  "how": "low, amazed"
  },
  {
   "id": "b5cf2844",
@@ -9405,6 +9609,24 @@
   "who": "-",
   "says": "Mother.",
   "text": "A sleeping robe, folded. In its sleeve lies a letter that has only a beginning: “Mother,”."
+ },
+ {
+  "id": "abad8a53",
+  "who": "-",
+  "says": "the wind",
+  "text": "Say nothing to Otama, or write “the wind” on the headman's strip [look]"
+ },
+ {
+  "id": "8b6e013f",
+  "who": "-",
+  "says": "After you",
+  "text": "Say “After you” and let it pass [look]"
+ },
+ {
+  "id": "8000609e",
+  "who": "-",
+  "says": "House to let",
+  "text": "“House to let”"
  },
  {
   "id": "e00bda9f",
