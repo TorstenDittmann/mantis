@@ -91,6 +91,21 @@ internal record struct Beast
         Set(frame, turn, at, local, c + 2, Quaternion.Normalize(straight * Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist * .62f))); Set(frame, turn, at, local, c + 3, hand);
         Set(frame, turn, at, local, left ? Rig.CopL : Rig.CopR, Quaternion.Slerp(turn[c], turn[c + 1], .45f)); Set(frame, turn, at, local, left ? Rig.CouterL : Rig.CouterR, Quaternion.Slerp(turn[c + 1], straight, .5f)); Set(frame, turn, at, local, left ? Rig.Shield : Rig.Sword, left ? turn[c + 2] : hand);
         Fingers(frame, turn, at, local, left, grip);
+        if (frame == Frame.Strigoi)
+        {
+            int tail = left ? Frame.TailL : Frame.TailR;
+            var knot = at[c + 2] + Vector3.Transform(frame.Bind[tail].Translation, turn[c + 2]);
+            Set(frame, turn, at, local, tail, Linen(side, knot.Y));
+        }
+    }
+
+    // As the palm plants, the loose end of the bandage trails out beside it.
+    public static Quaternion Linen(float side, float height)
+    {
+        float drop = Math.Clamp((height - .035f) / .20f, -.90f, .96f);
+        var outwards = new Vector3(.8f * side, 0, -.6f);
+        var up = Vector3.UnitY * drop - outwards * Sqrt(1 - drop * drop);
+        return Turn.FrameYZ(up, new(.6f * side, 0, .8f));
     }
 
     /// <summary>Close the fingers around the palm. The hand itself must already be in place.</summary>

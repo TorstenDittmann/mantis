@@ -15,7 +15,7 @@ namespace Mantis.Probe;
 // A walk through a forest at eye height. "plain" submits every plant in ordinary batches with full detail, "exact"
 // draws the same with TerrainFoliage, and "tuned" adds detail levels, thinning and simple shadows. "tuned-direct" lets
 // the CPU select the plants. "background" is "tuned" placed by workers, and "swaying" is "tuned" with plants that may leave
-// their meshes. See foliage-smoke.cs.
+// their meshes, and "wide" is "tuned" with more plants per draw. See foliage-smoke.cs.
 public static partial class Program
 {
     private const int Width = 480, Height = 270;
@@ -80,7 +80,7 @@ public static partial class Program
         }
         Ground.Stream(default, 100);
         _ground ??= new(Ground, (_, n) => new(.35f, .3f * n.Y, .2f, 1)) { Material = Material };
-        _foliage ??= mode == "plain" ? null : new(Ground, mode switch { "exact" => Exact, "swaying" => [.. Tuned.Select(l => l with { Sway = .3f })], _ => Tuned }) { Background = mode == "background" };
+        _foliage ??= mode == "plain" ? null : new(Ground, mode switch { "exact" => Exact, "swaying" => [.. Tuned.Select(l => l with { Sway = .3f })], "wide" => [.. Tuned.Select(l => l with { PlantsPerDraw = 65536 })], _ => Tuned }) { Background = mode == "background" };
         float x = -45 + 12 * Math.Min(i, 3);
         var eye = new Vector3(x, Ground.Height(x, 0) + 1.7f, 0);
         Scene.ViewProjection = Matrix4x4.CreateLookAt(eye, eye + new Vector3(1, -.06f, -.08f), Vector3.UnitY)
@@ -178,10 +178,40 @@ public static partial class Program
             $"plants missing for at most {longest:0} ms, {foliage.Plants} plants");
     }
 
+    // Edit one spot of a dense meadow. Reports what a frame then spends on writing its draws again.
+    private static void MeasureEdit(int plants)
+    {
+        var meadow = new TerrainScatter(1, .4f);
+        var ground = new Terrain((x, z) => 0);
+        ground.Stream(default, 100);
+        using var foliage = new TerrainFoliage(ground, Tuned[0] with { Scatter = meadow, Reach = 95, PlantsPerDraw = plants });
+        var scene = new Scene { Lighting = new(Matrix4x4.Identity, new(0, 1.7f, 0, 0), new(0, 1, 0, 1), default, default) };
+        var times = new List<double>();
+        long written = 0;
+        HashSet<Instance[]> before = [];
+        for (int i = 0; i < 40; i++)
+        {
+            scene.Batches.Clear();
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            foliage.Append(scene);
+            if (i >= 10)
+            {
+                times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                written += scene.Batches.Where(b => !before.Contains(b.Instances)).Sum(b => b.Instances.Length * 84L);
+            }
+            before = [.. scene.Batches.Select(b => b.Instances)];
+            foliage.Invalidate(new(8), new(9));
+        }
+        times.Sort();
+        Console.WriteLine($"{plants} plants per draw: {foliage.Plants} plants in {scene.Batches.Count} draws, an edit takes {times[times.Count / 2]:0.0} ms " +
+            $"and writes {written / 30 / 1048576.0:0.0} MB");
+    }
+
     public static void Main(string[] args)
     {
         if (args[0] == "measure")
         {
+            foreach (int plants in new[] { 4096, 16384, 65536 }) MeasureEdit(plants);
             foreach (float speed in new[] { 20f, 60 })
                 foreach (var mode in new[] { "all", "one", "background" }) Measure(mode, speed);
             return;
