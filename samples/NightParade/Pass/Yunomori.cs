@@ -131,8 +131,8 @@ internal static class Yunomori
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 620 || !Coming.Ready(far)) return; float hour = game.Hour, glow = Homestead.Glow(canvas); bool lit = (hour is > 15.8f or < 7.2f) && !ColdWater.Dark(game); string end = game.Fact("hunt.water");
-        Bath.Value.Draw(canvas, lit, lit ? glow * .62f : glow); // On a dark day of snow three houses have lit their lamps at noon.
-        bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit && !(end == "bound" && i % 2 == 1) || dull && i is 0 or 1 or 8; Village.Value[i].Draw(canvas, lamp, lamp ? glow * .62f : glow); } if (far > 190) return; Field.Draw(canvas); if (far > 160) return;
+        Bath.Value.Draw(canvas, lit, lit ? glow * 1.1f : glow); // On a dark day of snow three houses have lit their lamps at noon.
+        bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit && Awake(i, hour) && !(end == "bound" && i % 2 == 1) || dull && i is 0 or 1 or 8; var one = Village.Value[i]; one.Draw(canvas, lamp, lamp ? glow * 1.4f : glow); if (lamp && lit && far < 90) AtHome.Draw(canvas, one.House, one.At); } if (lit && far < 90) { AtHome.Draw(canvas, Bath.Value.House, Bath.Value.At); AtHome.Fall(canvas); Threshold(canvas); } if (far > 190) return; Field.Draw(canvas); if (far > 160) return;
         var here = Matrix4x4.CreateTranslation(middle); var (near, fine, snow, floor, street, water, thaw, heavy, casts, close) = Yard.Value; void Add(Mesh mesh, string id, RenderPass passes = RenderPass.Both, int maps = Batch.AllCascades) => canvas.Scene.Batches.Add(new(mesh, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-" + id, Passes = passes, ShadowCascades = maps, Layers = id[0] != 'y' || mesh.Indices.Length > 40_000 ? Shades.Fine : 1 });
         // The two near shadow maps end fifteen steps before the eye, so nothing of the yard reaches them from further than eighty.
         for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, RenderPass.Color); bool within = Rooms.Within(canvas); if (far < 80) { Add(casts, "yard-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); Add(heavy, "heavy-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); } if (far < 60 && !within) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, RenderPass.Color); if (far < 60 && !within) Add(close, "close-casts", RenderPass.Shadow, 0b0001); Add(snow, "loads", RenderPass.Color); float ice = ColdWater.Iced(game); foreach (var (mesh, id) in ((Mesh, string)[])[(floor, "floor"), (street, "street"), (water, "water")]) canvas.Scene.Batches.Add(new(mesh, [new(here, new Vector4(1, 1, 1, 1 - ice))]) { StaticTransforms = ice == 0, Id = "yunomori-" + id, Passes = RenderPass.Color, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
@@ -140,13 +140,21 @@ internal static class Yunomori
         Lights(game, canvas, lit, glow, ColdWater.Iced(game) > .12f); if (!within) Steams(canvas, ColdWater.Still(game), end switch { "killed" => 1.5f, "bound" => .45f, _ => 1 - ColdWater.Iced(game) }, lit ? Math.Clamp(glow * 1.6f, .30f, 1) : 0); People(canvas, game); Rooms.Draw(canvas, game);
     }
 
+    /// <summary>Whether there is light in a house of the village. They light their lamps one after the other and go to bed one after the other. In the one at the edge of the fields nobody lives any more, and the first in the street has its fire all night.</summary>
+    private static bool Awake(int i, float hour) { if (i == 0) return true; if (i == 7) return false; float own = Dice(i + 5310), late = Dice(i + 5330); return hour > 15.8f + .9f * own && hour < 21.2f + 2.2f * late || hour > 4.9f + .8f * own && hour < 7.2f; }
+    /// <summary>The door of the fishers stands open for whoever comes in from the ice, and their fire lies on the step and on the road, with the posts and whoever stands in the door as shadows in it.</summary>
+    private static void Threshold(Canvas canvas)
+    {
+        var h = Fishers; float x = (Array.IndexOf(h.House.Front, Door) + .5f) * Townhouse.Ken - h.House.X; var from = h.At.On(x + .25f, 1.75f, h.House.Z - .9f); float far = Vector3.Distance(canvas.Eye, from); if (far > 45) return; float t = canvas.Time;
+        canvas.Lights.Add(LocalLight.Spot(from, new Vector3(1, .50f, .20f) * (4.5f * Math.Clamp((45 - far) / 8, 0, 1) * (1 + .07f * Sin(t * 8.3f) + .05f * Sin(t * 19.1f))), 11, Vector3.Normalize(h.At.On(-.25f, -.62f, 1) - h.At.On(0, 0, 0)), .30f, .85f, true) with { Falloff = 1.1f, Scatter = .25f, Specular = .2f });
+    }
     /// <summary>Whether one stands here where the hands get warm: by the hot water, at the stove, or under a window in which a lamp burns.</summary>
     public static bool Warm(ProjectGame game, Vector3 at)
     {
         var p = at - On(0, 0); if (p.X * p.X + p.Z * p.Z > 70 * 70) return false;
         if (BathYard.FromPool(p.X, p.Z) < 1.4f || Vector2.Distance(new(p.X, p.Z), BathYard.Stove) < 3.2f || Abs(p.X - Hall.X) < 6.5f && p.Z < Hall.Z + 7 && p.Z > Hall.Z - 5) return true;
         bool lit = game.Hour is > 15.8f or < 7.2f, dull = Skies.Air.Over(game, On(0, 0)).Snow > .30f;
-        for (int i = 0; i < Village.Value.Length; i++) if ((lit || dull && i is 0 or 1 or 8) && Vector3.Distance(Village.Value[i].At.At with { Y = at.Y }, at) < 6.2f) return true;
+        for (int i = 0; i < Village.Value.Length; i++) if ((lit && Awake(i, game.Hour) || dull && i is 0 or 1 or 8) && Vector3.Distance(Village.Value[i].At.At with { Y = at.Y }, at) < 6.2f) return true;
         return false;
     }
 
