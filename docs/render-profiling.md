@@ -137,7 +137,7 @@ await page.waitForFunction(() => window.mantisProfile?.tick === 69);
 const report = await page.evaluate(() => window.mantisProfile);
 ```
 
-Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. Browser clocks can round short durations to zero.
+Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. `recordAllocatedBytes` counts allocations on the managed thread during `GpuHost.Draw`, excluding the game’s scene construction, profile serialization and JavaScript heap. Browser clocks can round short durations to zero.
 
 The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. The browser host does not request timestamp queries yet: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
 

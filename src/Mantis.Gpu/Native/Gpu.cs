@@ -1,6 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
+#if MANTIS_BATCH_BENCHMARK
+using Render = Mantis.Gpu.Native.RenderBatch;
+#else
+using Render = Mantis.Gpu.Native.Browser;
+#endif
 
 namespace Mantis.Gpu.Native;
 
@@ -33,14 +38,14 @@ internal static unsafe partial class Gpu
     }
     public static void BindGroupRelease(nint bindGroup)
     {
-        if (IsBrowser) Browser.BindGroupRelease((nint)bindGroup);
+        if (IsBrowser) Render.BindGroupRelease((nint)bindGroup);
         else Wgpu.BindGroupRelease(bindGroup);
     }
     public static void* BufferGetConstMappedRange(nint buffer, nuint offset, nuint size) => Wgpu.BufferGetConstMappedRange(buffer, offset, size);
     public static Future BufferMapAsync(nint buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo callbackInfo) => Wgpu.BufferMapAsync(buffer, mode, offset, size, callbackInfo);
     public static void BufferRelease(nint buffer)
     {
-        if (IsBrowser) Browser.BufferRelease((nint)buffer);
+        if (IsBrowser) Render.BufferRelease((nint)buffer);
         else Wgpu.BufferRelease(buffer);
     }
     public static void BufferUnmap(nint buffer)
@@ -77,7 +82,7 @@ internal static unsafe partial class Gpu
     public static nint CommandEncoderFinish(nint commandEncoder, CommandBufferDescriptor* descriptor) => IsBrowser ? (nint)Browser.CommandEncoderFinish((nint)commandEncoder, (nint)descriptor) : Wgpu.CommandEncoderFinish(commandEncoder, descriptor);
     public static void CommandEncoderRelease(nint commandEncoder)
     {
-        if (IsBrowser) Browser.CommandEncoderRelease((nint)commandEncoder);
+        if (IsBrowser) Render.CommandEncoderRelease((nint)commandEncoder);
         else Wgpu.CommandEncoderRelease(commandEncoder);
     }
     public static nint CreateInstance(InstanceDescriptor* descriptor) => Wgpu.CreateInstance(descriptor);
@@ -161,57 +166,57 @@ internal static unsafe partial class Gpu
     }
     public static void RenderPassEncoderDraw(nint renderPassEncoder, uint vertexCount, uint instanceCount, uint firstVertex, uint firstInstance)
     {
-        if (IsBrowser) Browser.RenderPassEncoderDraw((nint)renderPassEncoder, (int)vertexCount, (int)instanceCount, (int)firstVertex, (int)firstInstance);
+        if (IsBrowser) Render.RenderPassEncoderDraw((nint)renderPassEncoder, (int)vertexCount, (int)instanceCount, (int)firstVertex, (int)firstInstance);
         else Wgpu.RenderPassEncoderDraw(renderPassEncoder, vertexCount, instanceCount, firstVertex, firstInstance);
     }
     public static void RenderPassEncoderDrawIndexed(nint renderPassEncoder, uint indexCount, uint instanceCount, uint firstIndex, int baseVertex, uint firstInstance)
     {
-        if (IsBrowser) Browser.RenderPassEncoderDrawIndexed((nint)renderPassEncoder, (int)indexCount, (int)instanceCount, (int)firstIndex, baseVertex, (int)firstInstance);
+        if (IsBrowser) Render.RenderPassEncoderDrawIndexed((nint)renderPassEncoder, (int)indexCount, (int)instanceCount, (int)firstIndex, baseVertex, (int)firstInstance);
         else Wgpu.RenderPassEncoderDrawIndexed(renderPassEncoder, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
     }
     public static void RenderPassEncoderDrawIndexedIndirect(nint pass, nint buffer, uint offset)
     {
-        if (IsBrowser) Browser.RenderPassEncoderDrawIndexedIndirect(pass, buffer, offset);
+        if (IsBrowser) Render.RenderPassEncoderDrawIndexedIndirect(pass, buffer, offset);
         else Wgpu.RenderPassEncoderDrawIndexedIndirect(pass, buffer, offset);
     }
     public static void RenderPassEncoderEnd(nint renderPassEncoder)
     {
-        if (IsBrowser) Browser.RenderPassEncoderEnd((nint)renderPassEncoder);
+        if (IsBrowser) Render.RenderPassEncoderEnd((nint)renderPassEncoder);
         else Wgpu.RenderPassEncoderEnd(renderPassEncoder);
     }
     public static void RenderPassEncoderRelease(nint renderPassEncoder)
     {
-        if (IsBrowser) Browser.RenderPassEncoderRelease((nint)renderPassEncoder);
+        if (IsBrowser) Render.RenderPassEncoderRelease((nint)renderPassEncoder);
         else Wgpu.RenderPassEncoderRelease(renderPassEncoder);
     }
     public static void RenderPassEncoderSetBindGroup(nint renderPassEncoder, uint groupIndex, nint group, nuint dynamicOffsetCount, uint* dynamicOffsets)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetBindGroup((nint)renderPassEncoder, (int)groupIndex, (nint)group, (nint)dynamicOffsetCount, (nint)dynamicOffsets);
+        if (IsBrowser) Render.RenderPassEncoderSetBindGroup((nint)renderPassEncoder, (int)groupIndex, (nint)group, (nint)dynamicOffsetCount, (nint)dynamicOffsets);
         else Wgpu.RenderPassEncoderSetBindGroup(renderPassEncoder, groupIndex, group, dynamicOffsetCount, dynamicOffsets);
     }
     public static void RenderPassEncoderSetIndexBuffer(nint renderPassEncoder, nint buffer, IndexFormat format, ulong offset, ulong size)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetIndexBuffer((nint)renderPassEncoder, (nint)buffer, (int)format, (long)offset, (long)size);
+        if (IsBrowser) Render.RenderPassEncoderSetIndexBuffer((nint)renderPassEncoder, (nint)buffer, (int)format, (long)offset, (long)size);
         else Wgpu.RenderPassEncoderSetIndexBuffer(renderPassEncoder, buffer, format, offset, size);
     }
     public static void RenderPassEncoderSetPipeline(nint renderPassEncoder, nint pipeline)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetPipeline((nint)renderPassEncoder, (nint)pipeline);
+        if (IsBrowser) Render.RenderPassEncoderSetPipeline((nint)renderPassEncoder, (nint)pipeline);
         else Wgpu.RenderPassEncoderSetPipeline(renderPassEncoder, pipeline);
     }
     public static void RenderPassEncoderSetScissorRect(nint renderPassEncoder, uint x, uint y, uint width, uint height)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetScissorRect(renderPassEncoder, (int)x, (int)y, (int)width, (int)height);
+        if (IsBrowser) Render.RenderPassEncoderSetScissorRect(renderPassEncoder, (int)x, (int)y, (int)width, (int)height);
         else Wgpu.RenderPassEncoderSetScissorRect(renderPassEncoder, x, y, width, height);
     }
     public static void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, uint slot, nint buffer, ulong offset, ulong size)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetVertexBuffer((nint)renderPassEncoder, (int)slot, (nint)buffer, (long)offset, (long)size);
+        if (IsBrowser) Render.RenderPassEncoderSetVertexBuffer((nint)renderPassEncoder, (int)slot, (nint)buffer, (long)offset, (long)size);
         else Wgpu.RenderPassEncoderSetVertexBuffer(renderPassEncoder, slot, buffer, offset, size);
     }
     public static void RenderPassEncoderSetViewport(nint renderPassEncoder, float x, float y, float width, float height, float minDepth, float maxDepth)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetViewport((nint)renderPassEncoder, x, y, width, height, minDepth, maxDepth);
+        if (IsBrowser) Render.RenderPassEncoderSetViewport((nint)renderPassEncoder, x, y, width, height, minDepth, maxDepth);
         else Wgpu.RenderPassEncoderSetViewport(renderPassEncoder, x, y, width, height, minDepth, maxDepth);
     }
     public static void RenderPipelineAddRef(nint renderPipeline)
@@ -221,7 +226,7 @@ internal static unsafe partial class Gpu
     }
     public static void RenderPipelineRelease(nint renderPipeline)
     {
-        if (IsBrowser) Browser.RenderPipelineRelease((nint)renderPipeline);
+        if (IsBrowser) Render.RenderPipelineRelease((nint)renderPipeline);
         else Wgpu.RenderPipelineRelease(renderPipeline);
     }
     public static void SamplerRelease(nint sampler)
