@@ -16,7 +16,7 @@ internal static class SatoriLook
         var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque };
         var skin = stock.Surface("great_satori").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f), solid with { Cull = MaterialCull.None }); var hair = stock.Surface("great_frost").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), solid);
         using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/satori-{Names[level]}.cast") ?? throw new InvalidDataException("Satori is missing under Assets/Great. Run Art/recipes.cs.");
-        return Models[level] = new([.. Cast.Load(file).Select(p => p.Name == "shade" ? p.Part(SatoriBones.At, null, null) : p.Name == "coat" ? p.Part(SatoriBones.At, hair, null) : p.Part(SatoriBones.At, skin, null))], SatoriBones.Rest, []);
+        return Models[level] = new([.. Cast.Load(file).Select(p => p.Name == "shade" ? p.Part(SatoriBones.At, null, null) : Toll.Name(p.Name) == "coat" ? p.Part(SatoriBones.At, hair, null) : p.Part(SatoriBones.At, skin, null))], SatoriBones.Rest, []);
     }
 
     /// <summary>Put it into the picture, between its last two ticks.</summary>
@@ -26,7 +26,7 @@ internal static class SatoriLook
         float far = Vector3.Distance(at + new Vector3(0, 1, 0), canvas.Eye); int level = detail ?? (far < 3.4f ? 0 : far < 11 ? 1 : 2); var model = Model(level); var pose = poses[level] ??= model.CreatePose(SkinningMode.Gpu);
         Span<float> face = stackalloc float[model.Morphs.Count]; for (int i = 0; i < SatoriFace.Shapes.Length; i++) face[model.FindMorph(SatoriFace.Shapes[i])] = float.Lerp(motion.FaceWas[i], motion.Face[i], canvas.Blend);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
-        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(at), Vector4.One);
+        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(at), Vector4.One); Toll.Bare(canvas, first, model, motion.Lost);
         for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = i == canvas.Scene.Batches.Count - 1 ? RenderPass.Shadow : RenderPass.Color };
     }
 

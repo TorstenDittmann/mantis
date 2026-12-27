@@ -30,7 +30,7 @@ internal static class SatoriBody
             limbs.Add(hand.Skin(.0040f * fine), p => hand.At(p, .0045f).Hold, (p, n) => { var q = Side(p, side) - B.Wrist; float y = Vector3.Dot(q, B.Along); return new(float.Lerp(-.6f + .3f * Knuckle(q), -1.6f, Smooth(.20f, .60f, Vector3.Dot(Side(n, side), B.Palm)) * Smooth(-.02f, .01f, y)), ApeBody.Light(hand, p, n, .0045f), Face.Skin, 0); }, (p, n) => { var q = Side(p, side) - B.Wrist; return new(Vector3.Dot(q, B.Across) + Vector3.Dot(q, B.Palm) * .6f, Vector3.Dot(q, B.Along) + 1); });
             limbs.Add(foot.Skin(.0056f * fine), p => foot.At(p, .006f).Hold, (p, n) => new(-.6f, ApeBody.Light(foot, p, n, .006f), Face.Skin, 0), (p, n) => new(p.X + 2, p.Z + p.Y)); Nails(limbs, side);
         }
-        parts.Add(limbs.Part("limbs").Less(Few(13000, 5200, 1700))); var shade = new Flesh(); parts.Add(SatoriCoat.Grow(head, body, fine, shade).Part("coat")); parts.Add(Shade(shade, head, body).Less(Few(6000, 4000, 2000))); return [.. parts];
+        parts.Add(limbs.Part("limbs").Less(Few(13000, 5200, 1700))); var shade = new Flesh(); parts.AddRange(SatoriCoat.Grow(head, body, fine, shade)); parts.Add(Shade(shade, head, body).Less(Few(6000, 4000, 2000))); return [.. parts];
     }
 
     internal static float Knuckle(Vector3 q)
