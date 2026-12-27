@@ -37,7 +37,7 @@ public partial class GpuHost
 {
     // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
     private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false,
-        bool KeepsDepth = false, CutDraw Cut = CutDraw.None)
+        bool Sharp = false, bool KeepsDepth = false, CutDraw Cut = CutDraw.None)
     {
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
@@ -65,6 +65,7 @@ public partial class GpuHost
         if (variant.LayeredSun) names = names.Append("MovingSunShadows");
         if (variant.Lightmap) names = names.Append("Lightmap");
         if (variant.Dissolve) names = names.Append("Dissolve");
+        if (variant.Sharp) names = names.Append("SharpTextures");
         if (variant.Cut != CutDraw.None) names = names.Append($"Cut{variant.Cut}");
         if (variant.KeepsDepth) names = names.Append("DepthDrawnBefore");
         string kept = string.Join(" + ", names);
@@ -110,6 +111,45 @@ public partial class GpuHost
             return $"const {m.Groups[2].Value}: bool = {(off ? "true" : "false")};";
         });
         return Encoding.UTF8.GetBytes(text);
+    }
+
+    // A world that several frames build at a larger size needs the texture detail of that size, or maps look soft and cutouts
+    // such as hair lose their thin parts. The programs of such a scene read finer levels at any scale, so a new scale needs
+    // no new program. Prepared materials get it too without another preparation.
+    private const string SharpBias = "-.8f";
+    private static readonly Regex MaterialTap = new(@"\btextureSample\(\s*(?!shadowMap|localShadowMap|refractionColor|sceneDepth|previousDepth|reflectionHistory|environmentMap|ambientOcclusion|localLightData)");
+    private bool _sharp;
+
+    internal static byte[] SharpenTextures(byte[] code)
+    {
+        string text = Encoding.UTF8.GetString(code);
+        var built = new StringBuilder(text.Length + 256);
+        int from = 0;
+        // Where the taps that are open end, innermost last. One can stand inside the coordinates of another.
+        var ends = new PriorityQueue<int, int>();
+        foreach (Match tap in MaterialTap.Matches(text))
+        {
+            int open = tap.Index + "textureSample".Length, depth = 0, end = open;
+            for (; end < text.Length; end++)
+                if (text[end] == '(') depth++;
+                else if (text[end] == ')' && --depth == 0) break;
+            CloseBefore(tap.Index);
+            built.Append(text, from, open - from).Append("Bias");
+            from = open;
+            ends.Enqueue(end, end);
+        }
+        CloseBefore(text.Length);
+        return Encoding.UTF8.GetBytes(built.Append(text, from, text.Length - from).ToString());
+
+        void CloseBefore(int at)
+        {
+            while (ends.TryPeek(out int end, out _) && end < at)
+            {
+                ends.Dequeue();
+                built.Append(text.AsSpan(from, end - from).TrimEnd([',', ' ', '\n', '\r', '\t'])).Append(", " + SharpBias);
+                from = end;
+            }
+        }
     }
 
     // Mirror the runtime checks in lit.frag on the fragment block this pass pushes. See FragmentUniforms.
@@ -171,7 +211,7 @@ public partial class GpuHost
     // A program that leaves pixels out and writes depth is tested after it ran, at least on some graphics cards. Drawn
     // says that the prepass has the depth of this draw, so its copy only compares and hidden pixels cost no light.
     private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false,
-        UnusedFeatures keep = UnusedFeatures.None, bool drawn = false, CutDraw cut = CutDraw.None)
+        UnusedFeatures keep = UnusedFeatures.None, bool sharp = false, bool drawn = false, CutDraw cut = CutDraw.None)
     {
         var variant = (depth ? default : _variant) with
         {
@@ -179,6 +219,7 @@ public partial class GpuHost
         };
         variant = cut is CutDraw.Depth or CutDraw.BesideMotion ? CutVariant(cut) with { Lightmap = lightmap, Dissolve = dissolve }
             : variant with { Unused = variant.Unused & ~keep, Cut = cut };
+        if (sharp) variant = variant with { Sharp = true };
         if (variant == default) return pipeline;
         if (!_specializable.TryGetValue(pipeline, out var create))
             // Without its copy both levels would fill every pixel.
@@ -197,32 +238,85 @@ public partial class GpuHost
             _richer.Add((pipeline, variant), handle);
             return handle;
         }
-        _specialized.Add((pipeline, variant), handle = create(variant));
+        // The cache of an earlier run has no program that a richer one stood in for there, so take that one as well.
+        if (RememberedFeatures(pipeline, variant) is { } features && features != variant.Unused)
+        {
+            var richer = variant with { Unused = features };
+            _specialized.Add((pipeline, richer), handle = create(richer));
+            _richer.Add((pipeline, variant), handle);
+            return handle;
+        }
+        handle = create(variant);
+        _specialized.Add((pipeline, variant), handle);
         return handle;
     }
 
-    // Features that every program with their code tests at run time, so it also draws without them.
-    private const UnusedFeatures Tested = UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
-        | UnusedFeatures.ContactShadows | UnusedFeatures.CloudShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows | UnusedFeatures.LiveReflections;
+    // The programs that an earlier run built for all looks of this game, once this run relies on them: for each general
+    // program and layout what its copies leave out.
+    private IReadOnlyDictionary<string, int[]>? _remembered;
 
-    // Specialized only finds a richer program that came first. When a loading screen prepares a plain title before the
-    // game behind it, each surface would compile twice. Drop the planned programs that a later one can stand in for.
+    private static string? CopiesOf(nint pipeline, ShaderVariant variant) =>
+        GetGPUPipelineRecipe(pipeline) is { } recipe ? $"{recipe} {variant with { Unused = UnusedFeatures.None }}" : null;
+
+    private Dictionary<string, int[]> Copies() => _specialized.Keys.Select(k => (Name: CopiesOf(k.Pipeline, k.Variant), Unused: (int)k.Variant.Unused))
+        .Where(c => c.Name != null).GroupBy(c => c.Name!).ToDictionary(g => g.Key, g => g.Select(c => c.Unused).Distinct().Order().ToArray());
+
+    // The copy that is in the cache and draws this one, itself if it is there, otherwise the plainest richer one.
+    private UnusedFeatures? RememberedFeatures(nint pipeline, ShaderVariant variant)
+    {
+        if (_remembered == null || CopiesOf(pipeline, variant) is not { } name || !_remembered.TryGetValue(name, out var copies)) return null;
+        UnusedFeatures? best = null;
+        foreach (int copy in copies)
+        {
+            var unused = (UnusedFeatures)copy;
+            if ((unused & ~variant.Unused) == 0 && (variant.Unused & ~unused & ~Tested) == 0
+                && (best == null || int.PopCount(copy) > int.PopCount((int)best))) best = unused;
+        }
+        return best;
+    }
+
+    // Features that every program with their code tests at run time, so it also draws without them.
+    private const UnusedFeatures Tested = UnusedFeatures.CloudShadows | UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
+        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows | UnusedFeatures.LiveReflections;
+
+    // The opening looks may each need something the others lack. Keep the union of their runtime-tested features,
+    // leaving out only what every look disables. The base program fixes the material, target and sample count.
+    // Keep every other variant choice exact, including the sun texture dimension and depth state.
     private void MergePlannedPrograms()
     {
-        foreach (var programs in _specialized.GroupBy(p => p.Key.Pipeline).Where(g => g.Skip(1).Any()).ToList())
-            // The plainest first, so that each one ends at a program that stays.
-            foreach (var (key, handle) in programs.OrderByDescending(p => int.PopCount((int)p.Key.Variant.Unused)).ToList())
+        var groups = _specialized.GroupBy(p => (p.Key.Pipeline, Variant: p.Key.Variant with
+        {
+            Unused = p.Key.Variant.Unused & ~Tested
+        }));
+        foreach (var group in groups.Where(g => g.Skip(1).Any()).ToList())
+        {
+            // Prefer an existing superset, even one the cache has already built. Only combine remaining requests
+            // that have draws in the queue. Never broaden a program that is in use or on a compiler thread.
+            var pending = group.Where(p => IsGPUPlannedPipeline(_device, p.Value)).ToList();
+            foreach (var candidate in pending.ToArray())
             {
-                var (pipeline, variant) = key;
-                nint richer = programs.Where(p => p.Key.Variant != variant && _specialized.ContainsKey(p.Key)
-                    && (p.Key.Variant.Unused & ~variant.Unused) == 0
-                    && p.Key.Variant with { Unused = variant.Unused } == variant
-                    && (variant.Unused & ~p.Key.Variant.Unused & ~Tested) == 0).Select(p => p.Value).FirstOrDefault();
-                if (richer == 0 || !ReplaceGPUPlannedPipeline(_device, handle, richer)) continue;
-                _specialized.Remove(key);
-                _richer[key] = richer;
-                foreach (var other in _richer.Where(r => r.Value == handle).Select(r => r.Key).ToList()) _richer[other] = richer;
+                var unused = candidate.Key.Variant.Unused;
+                var existing = group.FirstOrDefault(p => p.Value != candidate.Value && _specialized.ContainsKey(p.Key)
+                    && (p.Key.Variant.Unused & ~unused) == 0);
+                if (existing.Value == 0) continue;
+                Replace(candidate.Key, candidate.Value, existing.Value);
+                pending.Remove(candidate);
             }
+            if (pending.Count < 2) continue;
+            var (pipeline, variant) = group.Key;
+            var combined = variant with { Unused = pending.Select(p => p.Key.Variant.Unused).Aggregate((a, b) => a & b) };
+            nint richer = _specializable[pipeline](combined);
+            _specialized.Add((pipeline, combined), richer);
+            foreach (var (key, handle) in pending) Replace(key, handle, richer);
+        }
+
+        void Replace((nint Pipeline, ShaderVariant Variant) key, nint handle, nint richer)
+        {
+            if (!ReplaceGPUPlannedPipeline(_device, handle, richer)) return;
+            _specialized.Remove(key);
+            _richer[key] = richer;
+            foreach (var other in _richer.Where(r => r.Value == handle).Select(r => r.Key).ToList()) _richer[other] = richer;
+        }
     }
 
     // Destroy a program and any specialized copies of it. ReleasePipeline keeps it for a later request instead.

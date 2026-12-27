@@ -26,7 +26,7 @@ internal static class Loft
     public static Homestead Home => _home ??= Make(); private static Homestead? _home;
     private static Homestead Make()
     {
-        var (h, at) = Momiji.Tea; return new() { House = Made, At = at.On(-h.X + X, Dress.Rise, h.Z - Z), Turn = at.Turn, Aloft = true, Near = 9, Room = new(X, 0, Z), Walls = Boxes };
+        var (h, at) = Momiji.Tea; return new() { House = Made, At = at.On(-h.X + X, Dress.Rise, h.Z - Z), Turn = at.Turn, Aloft = true, Near = 9, Room = new(X, 0, Z), Daylit = .40f, Walls = Boxes };
     }
 
     // ---------------------------------------------------------------- the points for a scene, in the world
@@ -36,6 +36,16 @@ internal static class Loft
     public static Vector3 Landing => Home.On(-X - .62f, 0, (DoorFrom + DoorTo) / 2);
     /// <summary>In the door, on the floor. Out of it one goes along <see cref="West"/>.</summary>
     public static Vector3 Doorway => Home.On(-X, 0, (DoorFrom + DoorTo) / 2);
+    /// <summary>How far somebody is from the back wall of the room towards its door and the stair: below nought in the room, above it on the landing.</summary>
+    public static float Out(Vector3 p) => Vector3.Dot(p - Doorway, West) / West.Length();
+    private static Vector3 Sill_ => Doorway - Vector3.Normalize(West) * .7f;
+    /// <summary>The next point on the way up into the room or down out of it, or null where none lies between.</summary>
+    public static Vector3? Way(Vector3 p, bool rises)
+    {
+        bool high = p.Y > Middle.Y - .5f; float beside = MathF.Abs(Vector3.Dot(p - Doorway, Vector3.Cross(West, Vector3.UnitY))) / West.Length();
+        if (rises) return !high ? Vector2.Distance(new(p.X, p.Z), new(Foot.X, Foot.Z)) < 1.3f || p.Y > Foot.Y + .4f ? Landing : Foot : Out(p) < -.25f ? null : Sill_;
+        return !high ? p.Y > Foot.Y + .5f ? Foot + (Foot - Landing) with { Y = 0 } * .3f : null : Out(p) > .12f ? Foot : beside > .45f && Out(p) < -.4f ? Sill_ : Landing;
+    }
     public static Vector3 West => Home.On(-1, 0, 0) - Home.On(0, 0, 0);
     public static Vector3 Middle => Home.On(0, 0, 0);
     /// <summary>Where the head lies, and where the feet do. From the pillow one sees the mountain in the window.</summary>
@@ -158,6 +168,8 @@ internal static class Loft
             // A hairpin with a glass bead. It lies on a folded cloth.
             m.Box(Looks.Hemp, new(.11f, .010f, .075f), new Vector3(0, .005f, 0), new(.80f, .74f, .68f), .003f); m.Tube(Looks.Pillar, [new(-.062f, .0135f, .012f), new(0, .0145f, -.002f), new(.058f, .0155f, -.014f)], t => .0012f + .0026f * t, new(.75f, .24f, .15f), 9, null, 0, true); m.Turned(Looks.Bar, new(.060f, .010f, -.0145f), [new(0, 0), new(.006f, .002f), new(.0085f, .0075f), new(.006f, .013f), new(0, .015f)], null, 16);
         }, 1)),
+        // A tea kettle, no larger than a fist. It stays warm, and by morning it has turned round.
+        ("leaves", new("shelf-kettle", (m, _, _) => Yokai.SixStones.Shelf(m), 1)),
     ];
 
     private static IEnumerable<(Vector3 At, Vector3 Size, float Pitch, Vector3 Color)> Boxes()
@@ -170,6 +182,7 @@ internal static class Loft
 
     public static void Solids(Townhouse h, Homestead at, Plan plan)
     {
+        var board = Stake + new Vector3(0, 1.36f, 0); plan.Handles.Add(new("loft.sign", board, "Read the board", g => { g.Facts["loft.sign"] = "1"; g.Cue("rub", board, .3f); g.Tell("“The hunter.” The stair beside it leads up to your room. The door is open, and a bowl for the dog stands ready.", 340); }) { Reach = 2.4f, When = g => g.Fact("loft.sign") == "" });
         var (sx, sz) = Dress.Foot(h); const float up = Dress.Rise; float step = Dress.Run / Dress.Steps; for (int i = 0; i < Dress.Steps; i++) at.Solid(plan, sx, sz - (i + .5f) * step, .94f, step, -.2f, (i + 1) * up / Dress.Steps); at.Solid(plan, sx + .02f, sz - Dress.Run - .56f, 1.2f, 1.12f, up - .3f, up);
         // The rail keeps one on the stair, and on the landing.
         at.Solid(plan, sx - .50f, sz - Dress.Run - .56f, .08f, 1.12f, up, up + .95f); at.Solid(plan, sx, sz - Dress.Run - 1.15f, 1.1f, .08f, up, up + .95f);
@@ -181,10 +194,10 @@ internal static class Loft
 
     public static void Draw(Canvas canvas, ProjectGame game, float far)
     {
-        if (far > 120) return; Made.Draw(canvas, Home.Place); if (Waits(game)) Below(canvas); if (far > 45) return;
+        if (far > 120) return; Made.Draw(canvas, Home.Place); if (Waits(game)) Below(canvas); if (far > 45) return; Named.Draw(canvas, Matrix4x4.CreateRotationY(Momiji.Tea.At.Turn) * Matrix4x4.CreateTranslation(Stake));
         // It opens for whoever stands before it, unless a scene holds it shut.
         var door = Doorway; float near = Vector3.Distance(game.Hunter.Feet, door), open = Shut(game) ? 0 : Math.Clamp((2.1f - near) / .9f, 0, 1); float pass = Math.Clamp(canvas.Time - _seen, 0, 2) * 2.6f; _seen = canvas.Time; _open += Math.Clamp(open - _open, -pass, pass); Leaf.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, _open * .84f) * Home.Place, RenderPass.Both, true);
-        for (int i = 0; i < Kept.Length && far < 14; i++) if (game.Fact("hunt." + Kept[i].Hunt) is "killed" or "bound" or "settled") Kept[i].Thing.Draw(canvas, Matrix4x4.CreateTranslation(.08f + i * .30f, 1.1945f, -Z + .15f) * Home.Place, RenderPass.Color);
+        for (int i = 0; i < Kept.Length && far < 14; i++) if (game.Fact("hunt." + Kept[i].Hunt) is "killed" or "bound" or "settled" && (Kept[i].Hunt != "leaves" || game.Fact("hunt.leaves") == "bound")) Kept[i].Thing.Draw(canvas, Matrix4x4.CreateTranslation(.08f + i * .30f, 1.1945f, -Z + .15f) * Home.Place, RenderPass.Color);
         bool burns = Burns(game); Light.Draw(canvas, Home.Place, RenderPass.Color); if (!burns) return; float flicker = 1 + .05f * Sin(canvas.Time * 9) + .03f * Sin(canvas.Time * 23);
         if (far < 30) canvas.Lights.Add(LocalLight.Point(Flame, new Vector3(1, .58f, .26f) * .24f * flicker, 6.5f, far < 8) with { Scatter = .2f, Falloff = 1.5f });
     }
@@ -192,6 +205,13 @@ internal static class Loft
 
     /// <summary>Whether somebody has put a lamp at the foot of the stair for the hunter who comes home from the pond: as long as the first night up here is still ahead.</summary>
     public static bool Waits(ProjectGame game) => game.Hour is > 17 or < 6.4f && game.Fact("hunt.night") != "none" && game.Fact("hunt.mill") is "killed" or "bound" or "settled";
+    /// <summary>A stake beside the lowest step, with a board on it: 狩人, the hunter. Nobody else sleeps up there, and nothing else in the game says so.</summary>
+    private static readonly House Named = new("loft-sign", (m, fine, _) =>
+    {
+        var old = new Vector3(.60f, .53f, .46f); m.Timber(Looks.Cedar, new(0, -.25f, 0), new(.02f, 1.78f, 0), .085f, .075f, Vector3.UnitX, old, .004f); m.Timber(Looks.Cedar, new(-.24f, 1.80f, 0), new(.27f, 1.83f, 0), .13f, .045f, Vector3.UnitZ, old, .003f);
+        m.Timber(Looks.Cedar, new(.01f, 1.01f, .062f), new(.01f, 1.71f, .062f), .30f, .035f, Vector3.UnitX, new(1.45f, 1.22f, .92f), .003f); Brushed.Write(fine, "狩人", new(-.105f, 1.655f, .083f), new(.23f, 0, 0), new(0, -.265f, 0), .13f);
+    }, 1.3f);
+    private static Vector3 Stake { get { var (h, tea) = Momiji.Tea; var (x, z) = Dress.Foot(h); return Ground.On(tea.On(x - .78f, 0, z + .05f)); } }
     private static void Below(Canvas canvas)
     {
         var (h, tea) = Momiji.Tea; var (x, z) = Dress.Foot(h); var at = Ground.On(tea.On(x + .74f, 0, z + .20f)); float flicker = 1 + .05f * Sin(canvas.Time * 8) + .03f * Sin(canvas.Time * 21);

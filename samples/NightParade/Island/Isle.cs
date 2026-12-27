@@ -23,18 +23,18 @@ internal static class Isle
         [new(-10, -247), new(-24, -268), new(-60, -292), new(-118, -302), new(-190, -286), new(-262, -300), new(-352, -282)],
         // Red forest: from the town to the monastery, to the mill, to the northern shore, and west to the pass.
         [new(-352, -282), new(-398, -232), new(-446, -196), new(-507, -127)],
-        [new(-352, -282), new(-330, -352), new(-268, -410), new(-240, -486)],
+        [new(-352, -282), new(-330, -352), new(-268, -410), new(-240, -486), new(-264, -520), new(-246, -552)],
         [new(-352, -282), new(-300, -200), new(-236, -120), new(-210, -20), new(-196, 90), new(-160, 200), new(-180, 330), new(-240, 460), new(-282, 577)],
         [new(-352, -282), new(-450, -360), new(-590, -420), new(-740, -470), new(-900, -480), new(-1060, -440), new(-1220, -370), new(-1360, -330), new(-1478, -282)],
         // Rain coast.
-        [new(-282, 577), new(-380, 640), new(-480, 690), new(-577, 718)],
+        [new(-282, 577), new(-380, 640), new(-480, 690), new(-542, 721)],
         [new(-282, 577), new(-430, 540), new(-600, 560), new(-780, 600), new(-960, 610), new(-1120, 590), new(-1300, 600), new(-1478, 577)],
         // White valley and the shut pass.
         [new(-1478, 577), new(-1380, 660), new(-1211, 718)],
         [new(-1478, 577), new(-1530, 420), new(-1560, 260), new(-1540, 90), new(-1570, -80), new(-1478, -282)],
-        [new(-1478, -282), new(-1370, -210), new(-1267, -127)],
+        [new(-1478, -282), new(-1370, -210), new(-1338, -168), new(-1331, -132), new(-1317, -111)],
         // The way up the dark mountain, from the south.
-        [new(-780, 600), new(-800, 480), new(-730, 380), new(-820, 300), new(-740, 230), new(-774, 150)]
+        [new(-780, 600), new(-800, 480), new(-732, 434), new(-812, 392), new(-728, 350), new(-820, 300), new(-734, 264), new(-814, 226), new(-774, 150)]
     ];
 
     public static readonly Place[] Places =
@@ -50,19 +50,20 @@ internal static class Isle
         new("foxgate", "The fox gates", Region.Red, -236, -120, 18, "gates"),
         new("charcoal", "The charcoal burner", Region.Red, -108, 150, 12, "hut"),
         new("bell", "The bell that rings by itself", Region.Red, -446, -196, 12, "bell"),
-        new("northshore", "Driftwood shore", Region.Red, -240, -486, 14, "camp"),
+        new("northshore", "Driftwood shore", Region.Red, -246, -552, 14, "camp"),
         new("lanterns", "The road of lanterns", Region.Red, -190, -286, 12, "stones"),
         new("smithy", "The cold smithy", Region.Red, -590, -420, 14, "hut"),
         // Rain coast, summer.
         new("amagaura", "Amagaura", Region.Rain, -282, 577, 52, "village"),
-        new("temple", "The drowned temple", Region.Rain, -577, 718, 40, "great"),
-        new("salt", "The salt pans", Region.Rain, -160, 420, 16, "camp"),
+        new("temple", "The drowned temple", Region.Rain, -538, 722, 13, "great"),
+        new("salt", "The salt pans", Region.Rain, -226, 566, 16, "hut"),
         new("reeds", "The reed ferry", Region.Rain, -180, 330, 14, "hut"),
-        new("umbrellas", "The umbrella maker", Region.Rain, -430, 540, 14, "hut"),
+        new("umbrellas", "The umbrella maker", Region.Rain, -430, 530, 15, "hut"),
         new("whale", "The whale shrine", Region.Rain, -380, 640, 14, "shrine"),
-        new("fireflies", "Firefly marsh", Region.Rain, -330, 430, 16, "stones"),
+        new("fireflies", "Firefly marsh", Region.Rain, -281, 440, 40, "view"),
         new("wreck", "The guest from far away", Region.Rain, -420, 760, 14, "camp"),
         new("ropeway", "The two roofs", Region.Rain, -600, 560, 14, "hut"),
+        new("nozuchi", "The broken spout", Region.Rain, -704, 570, 6, "stones"),
         // White valley, spring.
         new("tokowa", "Tokowa", Region.White, -1478, 577, 52, "village"),
         new("roots", "The hall of roots", Region.White, -1211, 718, 40, "great"),
@@ -92,10 +93,13 @@ internal static class Isle
     private static readonly Dictionary<string, Place> Names = Places.ToDictionary(p => p.Id);
     public static Place Of(string id) => Names[id];
 
+    /// <summary>Where the wood of the dark mountain begins.</summary>
+    public static readonly Vector3 Foot = new(-797, 0, 462);
     /// <summary>The season that a point belongs to. The regions meet like slices around the mountain.</summary>
     public static Region At(Vector3 p)
     {
-        if (Far(p, Middle) < 300) return Region.Dark;
+        // It reaches down to the first gate.
+        if (Far(p, Middle) < 300 || Far(p, Foot) < 105) return Region.Dark;
         return p.X > Middle.X ? p.Z < Middle.Z ? Region.Red : Region.Rain : p.Z < Middle.Z ? Region.Shut : Region.White;
     }
 
@@ -115,8 +119,12 @@ internal static class Isle
         return best;
     }
 
+    /// <summary>Round knolls on the slopes, and torn edges round the crater.</summary>
+    private static float Crags(float x, float z, float r) { float n = MathF.Abs(Noise(x, z, 33, 29)), torn = Smooth(165, 120, r); return torn <= 0 ? n : Mix(n, .52f * MathF.Max(0, 1 - 3.4f * n) + .16f * MathF.Max(0, 1 - 3.0f * MathF.Abs(Noise(x, z, 14, 33))), torn); }
+
     /// <summary>The land before anybody built on it.</summary>
-    private static float Raw(float x, float z)
+    private static float Raw(float x, float z) => Cove.Dig(x, z, Coast.Bay.Dig(x, z, Slopes.Break(x, z, Smoothed(x, z), Smoothed, Planned)));
+    private static float Smoothed(float x, float z)
     {
         var p = new Vector3(x, 0, z);
         var out_ = Flat(p - Middle);
@@ -135,7 +143,7 @@ internal static class Isle
             float t = Math.Clamp((480 - r) / 410, 0, 1), spur = MathF.Abs(SeededNoise.Value(new Vector2(way.X * 4.2f + 30 + r * .004f, way.Z * 4.2f), 28) - .5f) * 2, jag = 1 - 2 * MathF.Abs(Noise(x, z, 95, 27)), wild = Smooth(24, 80, Planned(p));
             // In the middle every direction meets, so spurs begin some way out.
             spur = Mix(.4f, spur, Smooth(30, 130, r));
-            h += 262 * MathF.Sqrt(t) * t * (.90f + .28f * (spur - .4f) * wild) - Smooth(74, 24, r) * 58 + wild * (74 * jag * t * (1 - t) * 2.2f + MathF.Abs(Noise(x, z, 33, 29)) * 34 * t * Smooth(40, 150, r));
+            h += 262 * MathF.Sqrt(t) * t * (.90f + .28f * (spur - .4f) * wild) - Smooth(74, 24, r) * 58 + wild * (74 * jag * t * (1 - t) * 2.2f + Crags(x, z, r) * 34 * t * Smooth(40, 150, r));
         }
         // The ridge of a hundred lights stands over the woods, or nobody would see the town from it. To the west it falls away at once.
         float rx = x + 60, rz = z + 292, near = rx * rx / (rx < 0 ? 95 * 95 : 60 * 60) + rz * rz / (80 * 80);
@@ -178,8 +186,19 @@ internal static class Isle
                 }
             }
             _bed.Add(new(line[^1].X, MathF.Max(Sea + 1.2f, Flatted(line[^1].X, line[^1].Y)), line[^1].Y));
+            // On the dark mountain the road stays level where something stands. The slopes begin behind it.
+            void Hold() { foreach (var (at, radius, _) in Flats.Value) if (Far(at, Middle) < 420) for (int i = 0; i < _bed.Count; i++) if (Far(at, _bed[i]) < radius * .62f) _bed[i] = _bed[i] with { Y = at.Y }; }
             for (int round = 0; round < 14; round++)
+            {
                 for (int i = 1; i + 1 < _bed.Count; i++) _bed[i] = _bed[i] with { Y = (_bed[i - 1].Y + _bed[i].Y * 2 + _bed[i + 1].Y) / 4 };
+                Hold();
+            }
+            // Up there it climbs evenly from one of those places to the next, bends included, whatever the land does.
+            if (_bed.Any(p => Far(p, Middle) < 300)) for (int round = 0; round < 600; round++)
+            {
+                for (int i = 1; i + 1 < _bed.Count; i++) if (Far(_bed[i], Middle) < 330) { float before = Far(_bed[i - 1], _bed[i]), after = Far(_bed[i], _bed[i + 1]); _bed[i] = _bed[i] with { Y = Mix(_bed[i - 1].Y, _bed[i + 1].Y, before / MathF.Max(.01f, before + after)) }; }
+                Hold();
+            }
             // No road is steeper than a body with a load can walk.
             for (int round = 0; round < 40; round++)
                 for (int i = 0; i + 1 < _bed.Count; i++)
@@ -189,6 +208,7 @@ internal static class Isle
                     float half = (rise > 0 ? over : -over) / 2;
                     _bed[i] = _bed[i] with { Y = _bed[i].Y + half }; _bed[i + 1] = _bed[i + 1] with { Y = _bed[i + 1].Y - half };
                 }
+            Hold();
             _low = new(_bed.Min(p => p.X) - 24, _bed.Min(p => p.Z) - 24); _high = new(_bed.Max(p => p.X) + 24, _bed.Max(p => p.Z) + 24);
         }
         public (float Off, float Height) Near(float x, float z)
@@ -227,14 +247,17 @@ internal static class Isle
             float far = Far(at, new(x, 0, z));
             if (far < radius * 2) h = Mix(at.Y, h, Smooth(radius * .85f, radius * 2, far));
         }
-        return h;
+        // The flat ground of the village ends where the beach begins.
+        return Cove.Dig(x, z, Coast.Bay.Dig(x, z, h));
     }
 
     /// <summary>The land before there were fields and roads.</summary>
     public static float Before(float x, float z) => Flatted(x, z);
 
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
-    public static float Shape(float x, float z) => Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Built(x, z)));
+    public static float Shape(float x, float z) => Stranger.Dig(x, z, Graves.Dig(x, z, Great.Shrine.Level(x, z, Whole(x, z))));
+    /// <summary>The same before anybody dug graves into it.</summary>
+    internal static float Whole(float x, float z) => Sites.All.Dig(x, z, Pass.Castle.Dig(x, z, Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, White.Brook.Dig(x, z, Terraces.Raise(x, z, Built(x, z)))))))))));
     private static float Built(float x, float z)
     {
         float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;

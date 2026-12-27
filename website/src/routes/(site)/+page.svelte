@@ -21,17 +21,18 @@
     ["play", "Open it and reload assets as they change"],
     ["run", "Play recorded inputs without a window"],
     ["inspect", "Read any object at any tick"],
+    ["playtest", "Play the whole game and list its faults"],
     ["compare", "Find the first tick where two runs differ"],
     ["capture", "Save a frame, or one layer of it"],
     ["export", "Build for desktop and the browser"],
   ];
   const picks = [
     "oathbreaker",
+    "night-parade",
+    "madness",
+    "hush",
     "spanbreaker",
-    "first-light",
-    "rain",
-    "pelagic",
-    "wilderness",
+    "expedition",
   ].map((id) => G[id]);
 
   let shown = $state(0);
@@ -199,7 +200,7 @@
 
   <section class="inst w">
     <div class="it">
-      <h2>Install the beta</h2>
+      <h2>Install Mantis</h2>
       <p>You need a terminal and the .NET 11 SDK.</p>
       <a class="lk" href="start.html">All four steps</a>
     </div>

@@ -19,7 +19,7 @@ internal readonly record struct Decoy(long Tick, Vector3 From, Vector3 Past, Vec
 
 /// <summary>
 /// Between the false trail and the den it hunts you. It is above you, goes from tree to tree, and what falls beside you fell from the wrong side.
-/// The dog is never fooled: it looks to where it really is. Whoever looks at the right tree long enough drives it on, and the seventh time it comes down before his eyes.
+/// The dog is never fooled: it looks to where it really is. Whoever looks at the right tree long enough drives it on, and the fifth time it comes down before his eyes.
 /// Whoever holds the lantern up sees its eyes and is found sooner. Whoever stands still at a trunk in the dark makes it curious, and it comes within reach.
 /// It comes down once. One blow on each side, and it runs.
 /// </summary>
@@ -35,6 +35,8 @@ internal sealed partial class Ape
     public readonly List<Decoy> Decoys = [];
     /// <summary>How often you have found it.</summary>
     public int Found { get; private set; }
+    /// <summary>So often one has to find it until it is no use to hide. The line on top counts with it.</summary>
+    public const int Finds = 5;
     /// <summary>The one blow of this fight has bitten.</summary>
     public bool Bled { get; private set; }
 
@@ -62,15 +64,20 @@ internal sealed partial class Ape
 
     private bool Holds => Hunter.Lamp is { Lit: true, Where: LampAt.Hand };
 
+    /// <summary>Every cedar is higher than this, and every tree with leaves is lower.</summary>
+    private const float Cedars = 15.5f;
     /// <summary>A place at a trunk near a point, rather where nobody looks.</summary>
     private Vector3 Tree(Vector3 about, float near, float far, float high)
     {
         Vector3 best = Feet + new Vector3(0, high, 0); _next = new(Feet - Scale(Ahead, .6f), .3f, 20, Pillar.Trunk); float most = float.MinValue; int x = (int)MathF.Floor(about.X / 16), z = (int)MathF.Floor(about.Z / 16);
+        // Maples and oaks have their leaves where it would sit, and nobody keeps an eye on what he cannot see. So it takes the bare trunks of the cedars, and rather those with no crown before them.
+        var crowns = new List<Vector3>(); if (high > 3) for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) foreach (var p in Ground.In(x + i, z + k).Pillars) if (p.Kind == Pillar.Trunk && p.Height is > 5 and < Cedars) crowns.Add(p.Foot);
         for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) foreach (var p in Ground.In(x + i, z + k).Pillars)
         {
-            if (p.Kind != Pillar.Trunk || p.Radius < .17f || p.Height < 9) continue; float away = Far(p.Foot, about); if (away < near || away > far || Far(p.Foot, Feet) < 3.5f || Far(p.Foot, Hunter.Feet) < 3) continue;
+            if (p.Kind != Pillar.Trunk || p.Radius < .17f || p.Height < (high > 3 ? Cedars : 9)) continue; float away = Far(p.Foot, about); if (away < near || away > far || Far(p.Foot, Feet) < 3.5f || Far(p.Foot, Hunter.Feet) < 3) continue;
             // Driven, it goes home. Whoever finds it follows it to its den.
             float good = _random.Value() + (Found > 0 && !Curious && high < 5.2f && high > 3 ? 1.1f * Dot(Unit(Flat(p.Foot - Hunter.Feet)), Unit(Flat(Valley.Den - Hunter.Feet))) : 0) - .45f * Dot(Unit(Flat(p.Foot - Hunter.Feet)), Hunter.Ahead) - MathF.Abs(away - (near + far) / 2) * .05f; if (good <= most) continue;
+            foreach (var c in crowns) if (Ground.SegmentFar(c, Hunter.Feet, p.Foot) < 4.2f) good -= .7f; if (good <= most) continue;
             most = good; _next = p; float up = p.Foot.Y + high + (high > 3 ? 1.3f * SeededNoise.At(p.Seed & 1023, 6) : 0); best = (p.Foot + Scale(Unit(Flat(p.Foot - Hunter.Feet)), Bole(p, up) + Off)) with { Y = up };
         }
         return best;
@@ -140,8 +147,8 @@ internal sealed partial class Ape
         if (_stare > (Holds ? 26 : lamp is { Lit: true, Yours: true } ? 42 : 64))
         {
             Found++; _stare = 0; _runs = 2; Sounds("grunt", Head, 1); _game.Once("It has seen that you see it.", 120);
-            // The seventh time it is no use to hide. It comes down before your eyes.
-            if (Found >= 7) { _runs = 0; Comes(); } else { if (!_snuffed && Found >= 2) Hush(); Flit(); } return;
+            // The fifth time it is no use to hide. It comes down before your eyes.
+            if (Found >= Finds) { _runs = 0; Comes(); } else { if (!_snuffed && Found >= 2) Hush(); Flit(); } return;
         }
         // Whoever stands at a trunk and does not move is gone, for somebody up there.
         bool still = Far(Hunter.Feet, Hunter.FeetBefore) < .004f && !Holds && Ground.Around(Hunter.Feet).Any(p => p.Kind == Pillar.Trunk && Far(p.Foot, Hunter.Feet) < p.Radius + 1.1f);

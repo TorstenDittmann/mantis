@@ -44,7 +44,7 @@ internal sealed class Day
     /// <param name="calm">0 while something hunts near by.</param>
     public void Tick(ProjectGame w, float calm)
     {
-        Now.Clear(); _tick++; var feet = w.Hunter.Feet; if (_tick % 30 == 1) _there = Drift.Turned(Isle.At(feet), w.Season) == Region.Red ? Light(w) : 0;
+        Now.Clear(); _tick++; var feet = w.Hunter.Feet; if (_tick % 30 == 1) _there = Year.At(w, Isle.At(feet)) == Region.Red ? Light(w) : 0;
         // The pond itself is not quite silent. Whoever looks at it hears nothing. Whoever turns his back does.
         if (Pond(w, feet) < .5f && w.Rival == null && w.Foes.Count == 0 && Far(feet, Yokai.MillPond.Middle) is < 60 and var off && --_gulp <= 0)
         {

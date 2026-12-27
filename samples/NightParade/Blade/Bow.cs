@@ -15,6 +15,8 @@ internal sealed class Arrow
     public int Ticks, Since;
     /// <summary>It sticks: in the ground, in wood, or in somebody.</summary>
     public bool Sticks; public Foe? In; public int Part;
+    /// <summary>Where it sticks in the boat, which carries it along.</summary>
+    public Vector3? Aboard;
     /// <summary>It is of no more use to anybody.</summary>
     public bool Broken;
     // Where it sticks in a body: how far along the bone, and from there to the side, seen from how the body stands.
@@ -79,7 +81,8 @@ internal sealed class Bow(ProjectGame game)
         if (Drawn > 0 && ((input.Pressed & Aim) != 0 || h.Dodging || h.Act != Act.Ready || Drawn > Gives)) { Drawn = 0; _let = true; }
         else if (held && !_let && h.Act == Act.Ready && !h.Dodging)
         {
-            if (Arrows == 0) { if ((input.Pressed & Fire) != 0) game.Tell("No arrows. Some stick where you shot them.", 90); }
+            // With an empty quiver and something close by the hand goes to the sword by itself.
+            if (Arrows == 0) { if ((input.Pressed & Fire) != 0) { game.Tell("No arrows. Some stick where you shot them.", 90); if (game.Rival is { Here: true } near && Far(near.Feet, h.Feet) < 9) { Change = 1; game.Cue("steel", h.Eyes, .5f); } } }
             else if (Since >= Nocks) { Drawn++; if (Drawn == 3) game.Cue("bow-draw", h.Eyes, 1); if (Drawn == Full) game.Cue("ready", h.Eyes, .5f); }
         }
         else if (!held && Drawn > 0) { if (Drawn >= 14) Loose(h); Drawn = 0; }
@@ -115,6 +118,7 @@ internal sealed class Bow(ProjectGame game)
                 if (!foe.Here) { a.Broken = true; return; }
                 var b = foe.Body[a.Part]; a.At = Mix(b.A, b.B, a.Along) + Out_(foe, a.Off); a.Way = Unit(Out_(foe, a.Lean)); return;
             }
+            if (a.Aboard is { } on) a.At = Coast.Skiff.Of(game).To(on);
             // What lies about can be shot again.
             if (a.Since > 20 && Length(a.At - game.Hunter.Feet - new Vector3(0, .5f, 0)) < 1.3f && Arrows < Quiver) { Arrows++; a.Broken = true; game.Cue("wood", a.At, .35f); }
             return;
@@ -137,11 +141,14 @@ internal sealed class Bow(ProjectGame game)
             var at = Mix(a.At, next, first); var b = hit.Foe.Body[hit.Part]; var core = Mix(b.A, b.B, hit.Along); a.At = at;
             // The point is more than a hand's width deep, less in what is thin.
             (a.Sticks, a.In, a.Part, a.Along) = (true, hit.Foe, hit.Part, hit.Along); a.Off = In_(hit.Foe, core + Scale(Unit(at - core), b.Radius * .92f) + Scale(a.Way, MathF.Min(.09f, b.Radius * .5f)) - core); a.Lean = In_(hit.Foe, a.Way);
-            var out_ = core + Scale(Unit(at - core), b.Radius); if (!hit.Foe.Dry) Hits.Add(new(game.Tick, out_, Scale(a.Way, -1), 3.4f, false));
+            var out_ = core + Scale(Unit(at - core), b.Radius); if (!hit.Foe.Dry) Hits.Add(new(game.Tick, out_, Scale(a.Way, -1), 3.4f, false, Who: hit.Foe));
             if (game.Shot(hit.Foe, hit.Part, 3 + 8 * a.Pull, out_) <= 0) a.Broken = true; return;
         }
         a.At = next;
         if (first <= 1) { a.At = Mix(a.Before, next, first); a.Sticks = true; game.Cue("arrow-wood", a.At, 1); }
+        else if (Coast.Skiff.Of(game) is var boat && boat.Under(next) is { } boards) { (a.Aboard, a.Sticks) = (boards, true); game.Cue("arrow-wood", a.At, 1); }
+        // The sea keeps it.
+        else if (next.Y < Isle.Sea && boat.Inside(next) == null && Ground.Height(next.X, next.Z) < Isle.Sea - .3f) { a.Broken = true; game.Cue("splash", a.At, .3f); }
         else if (Ground.Floor(next with { Y = next.Y + .1f }) is var floor && next.Y <= floor) { a.At = next with { Y = floor + .02f }; a.Sticks = true; game.Cue("foot", a.At, .7f); }
         else if (a.Ticks > 400) a.Broken = true;
     }

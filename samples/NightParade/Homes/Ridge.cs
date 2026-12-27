@@ -25,8 +25,11 @@ internal static class Ridge
 
     private static readonly Lazy<Vector3> Rest = new(() => On(-3.9f, 3.4f));
     // It looks east, where one comes from. After the mill somebody has turned it round.
-    private const float Away = 1.93f; private static float Turn(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" ? Away + PI - .11f : Away;
+    private const float Away = 1.93f; private static float Turn(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && !Tale.After.Led(w) ? Away + PI - .11f : Away;
     private const float Long = 1.86f, Deep = .235f, Top = .43f, Sitter = -.30f;
+
+    /// <summary>A place on the ground before it, so far along the bench, and where it looks.</summary>
+    internal static (Vector3 At, Vector3 Ahead) Before(float x) { var turn = Matrix4x4.CreateRotationY(Away); return (Ground.On(Rest.Value + Vector3.Transform(new Vector3(x, 0, .52f), turn)), Vector3.Transform(Vector3.UnitZ, turn)); }
 
     /// <summary>The top of the split trunk: hollow where one person has sat, always the same place.</summary>
     private static float Hollow(float x, float z) { float a = (x - Sitter) / .25f, b = (z + .02f) / .17f, f = (x - Sitter) / .30f, g = (z - .235f) / .10f; return .021f * Exp(-a * a - b * b) + .017f * Exp(-f * f - g * g); }

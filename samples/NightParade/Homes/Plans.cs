@@ -4,19 +4,45 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Homes;
 
-/// <summary>What is built on each place. A place without a real plan gets a grey one from its kind.</summary>
+/// <summary>What is built on each place. A place without a real plan stays empty in the game. With NIGHT_GREY=1 it shows a grey one from its kind, to see how much room it needs.</summary>
 internal static class Plans
 {
-    /// <summary>The real ones, by the id of the place. Add yours in one line.</summary>
+    /// <summary>The older ones, by the id of the place. A new one goes into its own file in Sites.</summary>
     private static readonly Dictionary<string, Action<Plan>> Real = new()
     {
-        ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); }, ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); }, ["teahouse"] = Ruin.Solids, ["lanterns"] = Seven.Solids, ["ridge"] = Ridge.Solids, ["foxgate"] = FoxGate.Solids, ["charcoal"] = Great.Charcoal.Solids, ["yunomori"] = Pass.Yunomori.Solids,
+        ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); },
+        ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); Yokai.PaperHouse.Solids(p); },
+        ["teahouse"] = Ruin.Solids,
+        ["silk"] = Yokai.SilkHouse.Solids,
+        ["lanterns"] = Seven.Solids,
+        ["ridge"] = Ridge.Solids,
+        ["wolves"] = Pass.Wolves.Solids,
+        ["tunnel"] = Pass.Tunnel.Solids,
+        ["hermit"] = Mountain.Hermit.Solids,
+        ["foxgate"] = FoxGate.Solids,
+        ["charcoal"] = Great.Charcoal.Solids,
+        ["snowmen"] = Pass.Forty.Solids,
+        ["gatehouse"] = Pass.ShutGate.Solids,
+        ["bathhouse"] = Pass.Nobody.Solids,
+        ["icefall"] = Pass.Harp.Solids,
+        ["watch"] = Pass.Watch.Solids,
+        ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); Boiler.Solids(p); },
+        ["amagaura"] = p => { Coast.Amagaura.Solids(p); Coast.DryStep.Solids(p); Coast.Wedded.Solids(p); Harbour.Solids(p); },
+        ["reeds"] = Coast.Landings.Solids,
+        ["tokowa"] = White.Tokowa.Solids,
+        ["northshore"] = Island.Driftwood.Solids,
+        ["fireflies"] = Blade.Truce.Solids,
+        ["terraces"] = p => { Island.Terraces.Solids(p); Yokai.WetWoman.Solids(p); },
+        ["bamboo"] = Island.Hushed.Solids,
+        ["graves"] = Island.Graves.Solids,
     };
+
+    private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";
 
     public static Plan Build(Place place)
     {
         var plan = new Plan(place);
-        if (Real.TryGetValue(place.Id, out var build)) build(plan); else Grey(place, plan);
+        if (Real.TryGetValue(place.Id, out var build)) build(plan); else if (Sites.All.Of(place.Id)?.Solids is { } solids) solids(plan); else if (Greys) Grey(place, plan);
         return plan;
     }
 

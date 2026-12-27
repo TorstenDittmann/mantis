@@ -1,7 +1,7 @@
 // Draw leafy trees as meshes and as baked impostors from the same eyes: front lit, back lit, from above, under snow, at
 // night and in the wind with temporal anti-aliasing. Compare their outlines, colors, shadows and motion, on the desktop
 // and in the browser. Then check how much light two sheets reflect and pass on, and that the crowns of a hedge grow into
-// each other rather than cut each other along straight lines, and that no puddles stand on them.
+// each other rather than cut each other along straight lines, and that no puddles stand on them. Gusts must lighten the cards that ask for it.
 // Usage: dotnet run tests/impostor-smoke.cs -- [--out NEW_DIRECTORY]
 // CI scenes: Compare trees with their impostors and measure light through thin sheets on both backends
 #:project Support/Mantis.TestSupport.csproj
@@ -100,8 +100,12 @@ return await Check.Run(async () =>
         int pools = shots["impostor"][15].CountPixelsDifferingBy(shots["impostor"][16], 0), leaves = shots["mesh"][15].CountPixelsDifferingBy(shots["mesh"][16], 8);
         Console.WriteLine($"{host} puddles: {pools} pixels of the impostors change and {leaves} of the meshes");
         Check.That(pools == 0 && leaves > 100, (host, "puddles on impostors", pools, leaves));
+        // A gust lightens the cards in its way as WindField.Gust says.
+        int apart = shots["impostor"][18].CountPixelsDifferingBy(shots["impostor"][19], 2), lit = shots["impostor"][18].CountPixelsDifferingBy(shots["impostor"][20], 6);
+        Console.WriteLine($"{host} gusts: {lit} pixels change with the wind, {apart} differ from the same light in C#");
+        Check.That(apart < 40 && lit > 2000, (host, "gusts light the cards wrongly", apart, lit));
         // Snow lies on the leaves, unless the bake says that it slides off.
-        int[] white = [White(3), White(18)];
+        int[] white = [White(3), White(21)];
         Console.WriteLine($"{host} snow: {white[0]} white pixels on the leaves, {white[1]} on leaves that hold none");
         Check.That(white[0] > 500 && white[1] * 20 < white[0], (host, "the share of the snow", white[0], white[1]));
         int White(int shot)
@@ -115,6 +119,19 @@ return await Check.Run(async () =>
                 }
             return count;
         }
+        // Without its highlight a glossy card against the sun loses white light, as much of each color.
+        double[] lost = [0, 0, 0];
+        int dull = 0;
+        for (int y = 0; y < shots["empty"][1].Height; y++)
+            for (int x = 0; x < shots["empty"][1].Width; x++)
+            {
+                if (shots["impostor"][22].Pixel(x, y) == shots["empty"][1].Pixel(x, y) || shots["impostor"][23].Pixel(x, y) == shots["empty"][1].Pixel(x, y)) continue;
+                var (shiny, plain) = (Light(shots["impostor"][22].Pixel(x, y)), Light(shots["impostor"][23].Pixel(x, y)));
+                for (int c = 0; c < 3; c++) lost[c] += shiny[c] - plain[c];
+                dull++;
+            }
+        Console.WriteLine($"{host} highlight: cards without it are darker by {lost[0] / dull:0.0000}, {lost[1] / dull:0.0000} and {lost[2] / dull:0.0000}");
+        Check.That(dull > 2500 && lost.Min() / dull > .003 && lost.Max() < 2 * lost.Min(), (host, "the share of the highlight", dull, lost[0] / dull, lost[2] / dull));
         // Fog before the hedge ends at its leaves, in the camera depth too. With the depth of the sky it hides them.
         double[] dim = [Contrast("mesh"), Contrast("impostor")];
         Console.WriteLine($"{host} fog: the hedge stands out by {dim[0]:0.0} as meshes and {dim[1]:0.0} as impostors");

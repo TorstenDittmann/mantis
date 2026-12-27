@@ -16,6 +16,8 @@ var foliage = new TerrainFoliage(terrain,
         { Reach = 260, Shadow = far.Shadow, ShadowReach = 110, Sway = 1.2f });
 ```
 
+In a wood where thousands of cards are only a few pixels high, use `far.Distant` in place of `far.Mesh`, or as one more level behind it. It shows the same views with four triangles in place of twelve, and covers a little more empty space.
+
 Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs.
 
 ## Bake ahead of time
@@ -46,7 +48,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
 - wetness, snow, lightning and haze from the [weather](weather.md), but no puddles. Snow lies where the averaged normals face up. Leaves often have normals that lean up for softer light, and a hedge then turns white all over. Lower `ImpostorSample.Snow` for such samples in `Shade`, as a surface function does with `Surface.snow`.
-- `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root.
+- `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root. With `Gleam` a gust also lightens the card and a lull darkens it, so that a wave crosses a far wood.
 - `Scene.Season`, when `ImpostorOptions.Season` is set. [Leaves turn, fall and sprout](seasons.md#distant-trees) on the card as on the mesh.
 - the instance color, and motion vectors for temporal anti-aliasing
 
@@ -62,6 +64,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 | `Columns` | 16 | Directions around the tree. More blend less. |
 | `Rows`, `Elevation` | 3, 1 | Directions from the horizon up to this angle in radians. For a camera high above a wood, add rows up to 1.4. |
 | `Samples` | 3 | Samples along each side of a texel. They only cost time while baking. |
+| `Specular` | 1 | Share of the white highlight that the card keeps, like `Surface.specular`. |
 | `Season` | none | Lets leaves turn and fall with the [season](seasons.md#distant-trees). Falling leaves double the memory. |
 | `Shade` | none | Changes a sample before it is kept. |
 
@@ -69,7 +72,7 @@ The defaults take 9 MB for a wide tree and half of that for one twice as high as
 
 For trees that the camera only sees from the ground, `Rows = 1` is enough. A pixel then blends two views instead of three, and the images take a third of the memory.
 
-A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md). It starts from the factors, the vertex color, the base color map with its cutout and the occlusion map. Repeat in `Shade` what the function adds, except the instance color. [Ridgeway](../samples/Ridgeway/Plants.cs) does this for its pines and broadleaf trees.
+A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md). It starts from the factors, the vertex color, the base color map with its cutout and the occlusion map. Repeat in `Shade` what the function adds, except the instance color. If the function lowers `Surface.specular`, lower `ImpostorOptions.Specular` too: leaves whose normals lean up reflect the sky towards every eye on the ground, so a crown would turn paler and greyer where it becomes a card. [Ridgeway](../samples/Ridgeway/Plants.cs) does this for its pines and broadleaf trees.
 
 ## What it saves
 

@@ -92,6 +92,8 @@ public partial class GpuHost
         CullInstances = previous.CullInstances;
         Clusters = previous.Clusters;
         GpuDriven = previous.GpuDriven;
+        GpuDrivenViews = previous.GpuDrivenViews;
+        ViewScratchLimit = previous.ViewScratchLimit;
         GpuDrivenShadows = previous.GpuDrivenShadows;
         ShadowScratchLimit = previous.ShadowScratchLimit;
         CacheLocalShadows = previous.CacheLocalShadows;

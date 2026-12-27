@@ -44,33 +44,33 @@ static class Oven
         {
             var part = new Part(name, h); Parallel.For(0, h.At.Length, i =>
             {
-                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : row != null ? Near(row, p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
+                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : row != null ? Near(row, p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? (Who.Is.Painted ? Mane.Calm(p) : Mane.Thick(p)) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
                 // The neck bends over its length and stands on the chest.
                 float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
             });
             if (shapes) foreach (var (called, by) in Moves.All()) { if (few && !Seen(called)) continue; var all = new Vector3[h.At.Length]; float most = 0; for (int i = 0; i < all.Length; i++) { var v = lower == null ? by(h.At[i] * 1000) / 1000 : called == "jawOpen" ? Moves.Whole(h.At[i] * 1000) / 1000 : default; if (v.LengthSquared() > 1e-10f) all[i] = v; most = Max(most, all[i].LengthSquared()); } if (most > 1e-8f) part.Shapes.Add((called, all)); }
-            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift + (name == "skin" ? Who.Is.Askew(h.At[i]) : default); return part;
+            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift + (name == "skin" ? Who.Is.Askew(h.At[i]) + Bones.Closed(h.At[i]) : default); return part;
         }
         // Across a room one sees only the large moves of a face.
         static bool Seen(string shape) => shape is "jawOpen" or "browInnerUp" or "mouthPucker" or "mouthFunnel" || new[] { "eyeBlink", "eyeLookDown", "browDown", "mouthSmile", "mouthFrown", "mouthPress", "cheekSquint", "browOuterUp" }.Any(shape.StartsWith);
-        bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, .00055f, first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
-        var upper = Mesher.Cast(Inside.Row(true), .0006f, 1500); var under = Mesher.Cast(Inside.Row(false), .0006f, 1500); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1200);
+        bool first = Who.Is.Name == "oyuki" || Who.Is.Bony > 0; var full = Mesher.Cast(clay, Who.Is.Painted ? .0008f : .00055f, Who.Is.Painted ? 4_200 : Who.Is.Bony > 0 ? 30_000 : first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, Who.Is.Painted ? 2_000 : 5_000, Care); var far = Mesher.Cast(clay, .0022f, 850, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        var upper = Mesher.Cast(Inside.Row(true), .0006f, 300); var under = Mesher.Cast(Inside.Row(false), .0006f, 300); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 260);
         var throat = Dress.Throat();
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), Reducer.Thin(throat, 1600)]);
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 300), Reducer.Thin(Eyes(lift, bone), 500), Reducer.Thin(throat, 500)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), .. Who.Is.Painted ? Array.Empty<Part>() : [Crooked(Mane.Bristles(clay, lift, bone), lift)], Reducer.Thin(throat, 420)]);
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 120), false), 300), Reducer.Thin(Eyes(lift, bone), 320), Reducer.Thin(throat, 240)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 
     static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }
 
-    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, Who.Is.Hair == Cut.Crown ? [Mane.Grow(clay, lift, bone), .. Mane.Comb(lift, bone)] : [Mane.Grow(clay, lift, bone)]);
+    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, Who.Is.Hair == Cut.Crown ? [.. Mane.Grow(clay, lift, bone), .. Mane.Comb(lift, bone)] : Mane.Grow(clay, lift, bone));
 
     /// <summary>Two balls that stand still in the head. Their surface function turns the iris, so the lids can shade them. The coordinates are the direction from the middle.</summary>
     static Part Eyes(Vector3 lift, int bone)
     {
-        const int A = 36, B = 18; var at = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var paint = new List<Vector4>();
+        const int A = 22, B = 9; var at = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var paint = new List<Vector4>();
         foreach (float s in (float[])[1, -1])
         {
-            int start = at.Count; for (int j = 0; j <= B; j++) for (int i = 0; i <= A; i++) { float off = 1.75f * j / B, a = Tau * i / A; var w = new Vector3(Sin(off) * Cos(a), Sin(off) * Sin(a), Cos(off)); at.Add((Head.Eye with { X = Head.Eye.X * s } + w * Head.Ball) / 1000 + lift); n.Add(w); uv.Add(new(w.X * .5f + .5f, w.Y * .5f + .5f)); paint.Add(new(s > 0 ? 1 : 0, 1, 1, 1)); }
+            int start = at.Count; for (int j = 0; j <= B; j++) for (int i = 0; i <= A; i++) { float off = 1.75f * j / B, a = Tau * i / A; var w = new Vector3(Sin(off) * Cos(a), Sin(off) * Sin(a), Cos(off)); at.Add((Head.Eye with { X = Head.Eye.X * s } + w * Head.Ball) / 1000 + lift); n.Add(w); uv.Add(new(w.X * .5f + .5f, w.Y * .5f + .5f)); paint.Add(new(s > 0 ? 1 : 0, Math.Clamp(Who.Is.Open * .5f, 0, .95f), Math.Clamp(Who.Is.Under * .5f, 0, .95f), 1)); }
             for (int j = 0; j < B; j++) for (int i = 0; i < A; i++) { int q = start + j * (A + 1) + i; ix.AddRange([q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2]); }
         }
         var part = new Part("eyes", new() { At = [.. at], Normal = [.. n], Uv = [.. uv], Index = [.. ix] }) { Paint = [.. paint] }; return part.On(bone);
@@ -80,7 +80,7 @@ static class Oven
     public static void Pictures(string folder, string name, Clay clay, int w, int h)
     {
         var clock = Stopwatch.StartNew(); var d = Quick(clay); var skin = new Skin(clay, d); var at = new Vector3[w * h]; var high = new float[w * h]; var color = new byte[w * h * 3]; var facts = new byte[w * h * 3];
-        Parallel.For(0, h, y => { float last = .125f; for (int x = 0; x < w; x++) { float u = (x + .5f) / w * 2 - 1, a = Math.Sign(u) * Unbend(Abs(u)) * 180, m = Top - (y + .5f) / h * (Top - Low); var p = Head.Around(d, a, m, Min(.125f, last + .02f)); last = new Vector2(p.X, p.Z - Head.Axis(p.Y)).Length(); at[y * w + x] = p; high[y * w + x] = skin.Height(p); } });
+        Parallel.For(0, h, y => { float last = .125f; /* From both edges inward: a row that came out of the mouth would draw its corner too long on one side. */ for (int k = 0; k < w; k++) { int x = k < w / 2 ? k : w - 1 - (k - w / 2); if (k == w / 2) last = .125f; float u = (x + .5f) / w * 2 - 1, a = Math.Sign(u) * Unbend(Abs(u)) * 180, m = Top - (y + .5f) / h * (Top - Low); var p = Head.Around(d, a, m, Min(.125f, last + .02f)); last = new Vector2(p.X, p.Z - Head.Axis(p.Y)).Length(); at[y * w + x] = p; high[y * w + x] = skin.Height(p); } });
         Console.WriteLine($"  relief {clock.Elapsed.TotalSeconds:0.0} s");
         Parallel.For(0, h, y =>
         {
@@ -112,7 +112,7 @@ static class Oven
     }
 
     /// <summary>A flat card that names every picture, because the engine prepares pictures of scenes.</summary>
-    public static void Card(string folder, params string[] names)
+    public static void Card(string folder, string called, params string[] names)
     {
         var pictures = names.SelectMany(n => new[] { n + "_color.png", n + "_facts.png" }).ToArray(); byte[] data = new byte[4 * 32 + 12]; float[] p = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]; float[] q = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]; float[] t = [0, 0, 1, 0, 1, 1, 0, 1]; ushort[] x = [0, 1, 2, 0, 2, 3]; Buffer.BlockCopy(p, 0, data, 0, 48); Buffer.BlockCopy(q, 0, data, 48, 48); Buffer.BlockCopy(t, 0, data, 96, 32); Buffer.BlockCopy(x, 0, data, 128, 12);
         JsonObject View(int from, int size) => new() { ["buffer"] = 0, ["byteOffset"] = from, ["byteLength"] = size }; JsonObject Accessor(int view, int component, string type, int count) => new() { ["bufferView"] = view, ["componentType"] = component, ["type"] = type, ["count"] = count }; var place = Accessor(0, 5126, "VEC3", 4); place["min"] = new JsonArray(0, 0, 0); place["max"] = new JsonArray(1, 1, 0);
@@ -124,6 +124,6 @@ static class Oven
             ["textures"] = new JsonArray([.. pictures.Select((_, i) => (JsonNode)new JsonObject { ["source"] = i, ["sampler"] = 0 })]), ["samplers"] = new JsonArray(new JsonObject { ["magFilter"] = 9729, ["minFilter"] = 9987, ["wrapS"] = 10497, ["wrapT"] = 10497 }), ["images"] = new JsonArray([.. pictures.Select(f => (JsonNode)new JsonObject { ["uri"] = f })]),
             ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = data.Length, ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(data) }), ["bufferViews"] = new JsonArray(View(0, 48), View(48, 48), View(96, 32), View(128, 12)), ["accessors"] = new JsonArray(place, Accessor(1, 5126, "VEC3", 4), Accessor(2, 5126, "VEC2", 4), Accessor(3, 5123, "SCALAR", 6)),
         };
-        File.WriteAllText(Path.Combine(folder, "looks.gltf"), all.ToJsonString());
+        File.WriteAllText(Path.Combine(folder, called + ".gltf"), all.ToJsonString());
     }
 }

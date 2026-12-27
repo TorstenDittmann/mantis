@@ -19,9 +19,11 @@ internal static class MillPond
     public static float Dig(float x, float z, float land)
     {
         float far = Far(Middle, new(x, 0, z)); if (far > Yard + 12) return far < 44 ? DryBed.Dig(x, z, land) : land; float rough = SeededNoise.Value(new Vector2(x / 4.5f, z / 4.5f), 77) - .5f, fine = SeededNoise.Value(new Vector2(x / 1.7f, z / 1.7f), 78) - .5f, off = far + rough * 2.4f;
-        float mud = Level + .20f + .12f * rough + .07f * fine + .46f * Easing.Smooth(Math.Clamp(1.35f - Far(Knoll, new(x, 0, z)) / 2.4f, 0, 1)); if (off < Wide) return mud - 1.25f * Easing.Smooth(Math.Clamp((Wide - off) / 5, 0, 1));
+        float mud = Level + .20f + .12f * rough + .07f * fine + .46f * Easing.Smooth(Math.Clamp(1.35f - Far(Knoll, new(x, 0, z)) / 2.4f, 0, 1)); if (off < Wide) return Math.Min(mud - 1.25f * Easing.Smooth(Math.Clamp((Wide - off) / 5, 0, 1)), Pit(x, z));
         return Mix(Mix(mud, Level + .58f, Easing.Smooth(Math.Clamp((far - Yard) / 2, 0, 1))), land, Easing.Smooth(Math.Clamp((far - Yard - 2) / 9, 0, 1)));
     }
+    /// <summary>Before the hole in the bank the bed is deeper, and it ends there as at a wall. See <see cref="UnderDam"/>.</summary>
+    private static float Pit(float x, float z) { var q = UnderDam.In(new(x, 0, z)); float wide = MathF.Abs(q.Z), near = (3.0f - q.X) / 1.2f, far = (q.X - 6.4f) / .8f, side = (wide - 1.1f) / 1.1f; return Level - 1.62f + 2.4f * Math.Max(0, Math.Max(near, Math.Max(far, side))); }
     /// <summary>How deep the water is at a point, when the pond has risen by so much.</summary>
     public static float Depth(Vector3 p, float risen) => Far(p, Middle) > Yard + 2 ? 0 : Math.Max(0, Level + risen - Ground.Height(p.X, p.Z));
 }

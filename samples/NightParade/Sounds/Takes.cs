@@ -22,6 +22,9 @@ internal sealed class Takes
     /// <summary>One certain take, or null when the sounds have not been prepared.</summary>
     public static SoundClip? Get(string family, int take = 0) => Families.TryGetValue(family, out var clips) ? clips[Math.Clamp(take, 0, clips.Length - 1)] : null;
 
+    /// <summary>One take by its whole name, such as bed_drops_2, or the first of a family.</summary>
+    public static SoundClip? Named(string name) => Get(name) ?? (name.LastIndexOf('_') is > 0 and var i && int.TryParse(name.AsSpan(i + 1), out int take) ? Get(name[..i], take) : null);
+
     /// <summary>How long a take plays, in ticks.</summary>
     public static int Ticks(string family, int take = 0) => Get(family, take) is { } clip ? (int)(clip.Frames * 60L / clip.Rate) : 0;
 

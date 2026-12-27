@@ -38,7 +38,8 @@ If a scene draws with a pipeline that is still being built, that frame waits for
 
 - Prepare a scene as the game would draw it: the same effects, materials, lights and quality. Batches behind the camera and lamps out of view count too, and so do moving shadow casters and camera cuts. A batch without instances and a material that is not in the scene do not.
 - The order of the looks does not matter. A plain title before a game with reflections, lamps or rain adds no lit programs of its own, because the richer ones draw it too. This holds until the first `BuildPrepared`.
-- Water and glass that see through to the world behind them change the lit programs of the whole frame when they appear. Prepare one scene that holds them. It then also covers views without them.
+- If one look has rain and another has lamps, the same material can draw both and a rainy night with the lamps on. Before compilation the renderer combines features that already have runtime checks. It keeps the other choices separate, including sun texture dimensions, lightmaps, depth state, target formats and sample counts. A program already building or in use keeps its specialization.
+- Water and glass that see through to the world behind them need a copy of the opaque scene. Prepare one look that holds them. The transparent programs can then also draw views without refraction. Opaque draws leave transmission out.
 - With `CompactGeometry`, a terrain grid that moves between two levels has other pipelines than one that stands still. Preparing a `Terrain` in either state covers both.
 - With `SunShadows.ReuseTiles`, every lit program exists twice: with and without a second layer of sun depth for what moves. `LayeredDepth = false` copies the static depth instead and needs only one.
 - HDR and multisampling change the lit programs. If the game can turn `HdrExposure` or `Temporal` on and off, prepare a scene for each.
@@ -47,7 +48,9 @@ If a scene draws with a pipeline that is still being built, that frame waits for
 
 `BuiltPipelines` lists every pipeline built so far by name, with its time and whether it was prepared. Compare its length before and after a change to see what the change needed: `lit (rgba16f, Cascades + CloudShadows + Weather)` names the program, its target format and the features it keeps. The [frame trace](frame-traces.md) names the pipelines that slowed a frame down.
 
-Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on while pipelines build, and that a menu between lit frames, prepared weather, a turning camera and a change of antialiasing build nothing in play.
+Two builds with the same name can bind different textures or vertex layouts. Compare `FragmentSignature` and `VertexSignature` to distinguish them. Each texture slot uses one bit in each of four 16-bit masks, from low to high for unfilterable, volume, multisampled and depth array textures. The vertex signature also includes the geometry layout. Read `Drawn` from the list after playing to find builds that no draw bound. A native cache hit has no new build record.
+
+Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on while pipelines build, and that a menu between lit frames, prepared weather, a turning camera and a change of antialiasing build nothing in play. [The web check](../tests/shader-stalls-web.cs) compares the exported game's prepared transitions with fresh native captures. [The route benchmark](progress/2026-12-27-scale-06-shaders.md) reports compile counts and frame times for Courtyard and Undercroft.
 
 ### Let the standard hosts do it
 
@@ -58,6 +61,13 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 {
     foreach (int tick in new[] { 40, 280, 1960 }) yield return Preview(tick, aspect);
 }
+```
+
+Showing every look at every start costs time that only the first start needs, because the next one finds the pipelines in the cache. Put the looks of the first minutes first and let `LooksEnough` become true after the last of them. `mantis play` and exported desktop games then stop there if an earlier start of the same build prepared all looks on this device and none so far needs a new pipeline. `KnowsLooks` and `RememberLooks` of the host keep that in the cache, for loading screens of your own. A new build, a new driver or a changed setting brings the full list back. `LooksDone` moves the loading bar meanwhile. The shaders of these looks go before the rest of the warm-up, and the game begins as soon as they are ready. The rest follows in the background while one plays. A plain look can ask for a program that a richer one of a later look also draws. The cache notes which programs the full list ended with, and the next start takes those, although it never shows the later look. Later starts of Night Parade show 28 of its 165 looks.
+
+```csharp
+public override bool LooksEnough => _look >= FirstHour;
+public override float LooksDone => _look / (float)All;
 ```
 
 To find the moments that need one, run `dotnet run tests/late-shaders.cs -c Release -- GAME`. It plays the recorded run of a sample and prints each tick that needs a new pipeline. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. If the looks need another state of the game, let a second instance that shares the drawing objects run ahead, as [The Crossing](../samples/Crossing/Game.cs) does. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
@@ -163,7 +173,7 @@ Software rasterizers compile slowly, so they show the stall clearly, but they ca
 
 Set `MANTIS_STARTUP_FRAMES=N` to end `mantis play` after N frames reached the window. Its receipt then holds `measurements` for those frames: the median, p95, p99 and worst interval after the first one, and `stalls`, the frames longer than twice the median and a 60 Hz frame. Launch it three ways on the same machine: with a new cache folder in `MANTIS_PIPELINE_CACHE` (cold), again with the same folder (warm), and with `MANTIS_PIPELINE_CACHE=0` (no cache). In the browser, compare a fresh profile or `clearPipelineCache()` with a second load.
 
-`MANTIS_PIPELINE_WARMUP=deferred` tries the alternative to the default eager warm-up on the desktop: the host opens without compiling, compiles a pipeline the first frames ask for where it is used, and compiles the rest of the recorded pipelines on other threads. A frame spends about 2 ms at most on handing them over and never waits for one it does not draw with. In the browser, pass `pipelineCache: { defer: true }` to `createRenderer` to start the page while the recorded pipelines compile in the background. Eager stays the default until hardware runs show that deferring improves readiness without moving stalls into play.
+`MANTIS_PIPELINE_WARMUP=deferred` tries the alternative to the default eager warm-up on the desktop: the host opens without compiling, compiles a pipeline the first frames ask for where it is used, and compiles the rest of the recorded pipelines on other threads. A frame spends about 2 ms at most on handing them over and never waits for one it does not draw with. In the browser, pass `pipelineCache: { defer: true }` to `createRenderer` to start the page while the recorded pipelines compile in the background. Eager stays the default until hardware runs show that deferring improves readiness without moving stalls into play. `mantis play` and exported desktop games defer it too, because they have a loading bar: the window opens at once, the game loads while the recorded pipelines compile on other threads, and play begins when `PendingWarmup` is 0. With 260 pipelines on Lavapipe the first picture of the bar came after 3.7 seconds instead of 79. Set `GpuHost.DeferredPipelineWarmup` before the host opens to do the same behind a loading screen of your own.
 
 Outpost at 960 by 540 with the standard preset, 20 frames, on Lavapipe under Xvfb:
 

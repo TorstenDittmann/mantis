@@ -27,8 +27,7 @@ ivec2 topDown(int height) {
     return p;
 }
 
-// The world, motion and depth targets share a size. Clamp displaced coordinates once,
-// then use the same address for both textures.
+// Metering only reads in-bounds source pixels.
 float logLight(ivec2 p) {
     float l = dot(max(texelFetch(effectSource, p, 0).rgb, vec3(0.)), LUMA);
     return clamp(log2(max(l, 1e-30)), MIN_LOG, MAX_LOG);
@@ -147,35 +146,25 @@ vec2 streak(vec4 motion, ivec2 size) {
     return l > effectData[0].y ? v * (effectData[0].y / l) : v;
 }
 
-void consider(inout vec2 best, inout float longest, ivec2 p, ivec2 size) {
-    vec2 v = streak(texelFetch(effectAux, p, 0), size);
-    float l = dot(v, v);
-    if (l > longest) {
-        longest = l;
-        best = v;
-    }
-}
-
-// Step 3: the longest streak in each 32 x 32 tile of the motion vectors in effectAux.
-vec4 blurTile() {
+// Steps 3 and 5: the longest streak in each 32 x 32 tile of the motion vectors in effectAux, first along each row of a tile
+// and then down its rows, which hold the streaks already. One loop over a whole tile would wait for 1024 reads one after another.
+vec4 blurTile(bool rows) {
     ivec2 size = textureSize(effectAux, 0);
-    ivec2 tile = topDown(int(effectMode.y)) * BLUR_TILE;
+    ivec2 at = ivec2(gl_FragCoord.xy), stride = rows ? ivec2(1, 0) : ivec2(0, 1);
+    at *= stride * (BLUR_TILE - 1) + 1;
     vec2 best = vec2(0.);
     float longest = 0.;
-    ivec2 end = min(tile + BLUR_TILE, size);
-    // Overlap the reads in each row. A short final row repeats its last pixel, which
-    // cannot win a second time since ties keep the first streak.
-    for (int y = tile.y; y < end.y; y++)
-        for (int x = tile.x; x < end.x; x += 8) {
-            consider(best, longest, ivec2(x, y), size);
-            consider(best, longest, ivec2(min(x + 1, end.x - 1), y), size);
-            consider(best, longest, ivec2(min(x + 2, end.x - 1), y), size);
-            consider(best, longest, ivec2(min(x + 3, end.x - 1), y), size);
-            consider(best, longest, ivec2(min(x + 4, end.x - 1), y), size);
-            consider(best, longest, ivec2(min(x + 5, end.x - 1), y), size);
-            consider(best, longest, ivec2(min(x + 6, end.x - 1), y), size);
-            consider(best, longest, ivec2(min(x + 7, end.x - 1), y), size);
+    for (int k = 0; k < BLUR_TILE; k++) {
+        ivec2 p = at + k * stride;
+        if (p.x >= size.x || p.y >= size.y) break;
+        vec4 found = texelFetch(effectAux, p, 0);
+        vec2 v = rows ? streak(found, size) : found.xy;
+        float l = dot(v, v);
+        if (l > longest) {
+            longest = l;
+            best = v;
         }
+    }
     return vec4(best, 0., 1.);
 }
 
@@ -188,7 +177,10 @@ float cylinder(float gap, float speed) { return 1. - smoothstep(.95 * speed, 1.0
 vec4 blurGather() {
     ivec2 size = textureSize(effectSource, 0);
     ivec2 p = topDown(size.y);
-    ivec2 tile = p / BLUR_TILE;
+    // A world that temporal anti-aliasing drew larger has motion vectors at the size it was rendered.
+    ivec2 world = textureSize(effectAux, 0);
+    vec2 grow = vec2(size) / vec2(world);
+    ivec2 tile = ivec2(vec2(p) / grow) / BLUR_TILE;
     vec2 dominant = vec2(0.);
     ivec2 last = textureSize(effectExtra, 0) - 1;
     for (int y = -1; y <= 1; y++)
@@ -199,18 +191,19 @@ vec4 blurGather() {
             if (dot(v, v) > dot(dominant, dominant)) dominant = v;
         }
     vec4 center = texelFetch(effectSource, p, 0);
+    dominant *= grow;
     float reach = length(dominant);
     if (reach < .5) return center;
-    vec4 motion = texelFetch(effectAux, p, 0);
-    float speed = max(length(streak(motion, size)), .5);
+    vec4 motion = texelFetch(effectAux, clamp(ivec2((vec2(p) + .5) / grow), ivec2(0), world - 1), 0);
+    float speed = max(length(streak(motion, world) * grow), .5);
     float depth = motion.w > 0. ? motion.z : 0.;
     float total = 1. / speed;
     vec3 sum = center.rgb * total;
     for (int i = 0; i < BLUR_TAPS; i++) {
         float t = -1. + (2. * float(i) + 1.) / float(BLUR_TAPS);
         ivec2 q = clamp(p + ivec2(floor(dominant * t + .5)), ivec2(0), size - 1);
-        vec4 m = texelFetch(effectAux, q, 0);
-        float s = max(length(streak(m, size)), .5);
+        vec4 m = texelFetch(effectAux, clamp(ivec2((vec2(q) + .5) / grow), ivec2(0), world - 1), 0);
+        float s = max(length(streak(m, world) * grow), .5);
         float d = m.w > 0. ? m.z : 0.;
         float gap = abs(t) * reach;
         float front = d > depth ? 1. : 0., back = d < depth ? 1. : 0.;
@@ -227,6 +220,7 @@ void main() {
     if (mode == 0) pixel = meterBlock();
     else if (mode == 1) pixel = adapt();
     else if (mode == 2) pixel = focus();
-    else if (mode == 3) pixel = blurTile();
+    else if (mode == 3) pixel = blurTile(false);
+    else if (mode == 5) pixel = blurTile(true);
     else pixel = blurGather();
 }

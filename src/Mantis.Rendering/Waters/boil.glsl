@@ -21,5 +21,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.roughness = .8;
     s.metallic = 0.;
     s.emissive = vec3(0.);
-    s.alpha = clamp(white * finish.y, 0., 1.) * .95;
+    s.alpha = clamp(white * (finish.y > 1.5 ? finish.y - 2. : finish.y), 0., 1.) * .95;
 }

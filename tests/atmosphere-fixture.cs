@@ -24,6 +24,7 @@ internal static partial class Program
     internal const int SpotFog = 11, SpotClear = 12, LampClear = 13;
     // The lamp inside a ball of even smoke, which is stepped, and the lamp in fog with a volume too thin to see.
     internal const int SteppedLamp = 14, FaintVolume = 15, DenseLamps = 16;
+    internal const int DirectRow = 17, MaskedRow = 18;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.3f, .3f, .3f, 1), 0, 1)
@@ -46,14 +47,15 @@ internal static partial class Program
         int variant = f[0], steps = f[1], cascades = f[2], clouds = f[3], ticks = f[4], hdr = f[5];
         float seconds = ticks / 60f;
         bool half = f.Length > 6 && f[6] != 0;
+        var eye = variant >= DirectRow && ticks != 0 ? new Vector3(-4, 2, 5) : Eye;
         // An indoor scene has a zero sun direction. Its default-material wall also reads the cloud shadow.
         bool sunless = variant >= SunlessClear;
         var result = new Scene
         {
-            ViewProjection = Matrix4x4.CreateLookAt(Eye, new(0, 1.4f, 0), Vector3.UnitY)
+            ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 1.4f, 0), Vector3.UnitY)
                 * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, (float)width / height, .1f, 60),
             Lighting = new Lighting(Lighting.DirectionalShadow(new(0, 0, 0), ToSun, 30, 2048),
-                new(Eye, seconds), new(sunless ? default : ToSun, 1), default, default),
+                new(eye, seconds), new(sunless ? default : ToSun, 1), default, default),
             ClearColor = new(.2f, .25f, .3f, 1),
             HdrExposure = hdr != 0 ? 0 : null,
             Temporal = Warm(f) != 0 ? new TemporalAntialiasing() : null,
@@ -66,7 +68,7 @@ internal static partial class Program
             {
                 Density = variant == Smoke ? .01f : variant == SteppedLamp ? 0 : .06f, Falloff = variant == SpotFog ? .25f : 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
                 SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps, HalfResolution = half,
-                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter or SpotFog or SteppedLamp or FaintVolume or DenseLamps ? 1 : variant == HalfLights ? .5f : 0,
+                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter or SpotFog or SteppedLamp or FaintVolume or >= DenseLamps ? 1 : variant == HalfLights ? .5f : 0,
                 Volumes = variant == Smoke
                     ? [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }]
                     : variant == SteppedLamp ? [new FogVolume(new(2.5f, 1, 3), 3, .1f, new(.9f, .9f, .9f)) { Billows = 0 }]
@@ -77,7 +79,23 @@ internal static partial class Program
                     : null
             };
         }
-        if (variant == DenseLamps)
+        if (variant is DirectRow or MaskedRow)
+        {
+            // Same row across the doorway, with a shadowed lamp behind the wall. Put the lamps on
+            // both sides of channel and texel boundaries by interleaving lights on an unseen layer.
+            int[] slots = [0, 23, 24, 47, 48, 71, 72, 95, 96];
+            var row = Enumerable.Range(0, slots.Length).Select(i =>
+                LocalLight.Point(new(i - 4, 2, i == 8 ? -1 : 2), new(2, 1, .5f), i == 8 ? 8 : 2, shadows: i == 8)).ToArray();
+            result.LocalLights = row;
+            if (variant == MaskedRow)
+            {
+                var other = LocalLight.Point(eye, Vector3.One, 2) with { Layers = 2 };
+                var padded = Enumerable.Repeat(other, slots[^1] + 1).ToArray();
+                for (int i = 0; i < row.Length; i++) padded[slots[i]] = row[i];
+                result.LocalLights = padded;
+            }
+        }
+        else if (variant == DenseLamps)
             result.LocalLights = Enumerable.Repeat(LocalLight.Point(new(2.5f, 1, 3), new Vector3(4, 2, .6f) / 80, 4, false), 80).ToArray();
         else if (variant is Smoke or >= SunlessLamp)
             result.LocalLights = variant is SpotFog or SpotClear

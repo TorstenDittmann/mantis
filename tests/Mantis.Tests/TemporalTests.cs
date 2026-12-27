@@ -223,6 +223,8 @@ public sealed class TemporalTests
         {
             scene.Temporal = new TemporalAntialiasing { JitterScale = scale };
             Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+            scene.Temporal = new TemporalAntialiasing { Upscale = true, Detail = scale };
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
         }
     }
 

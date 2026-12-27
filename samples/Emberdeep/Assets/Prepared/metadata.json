@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "198c66001fd67eb241d89e7c49b84221533ab1277a52e3c8729c64a2eb41ae7d",
+  "fingerprint": "4d6a03abf7e866de721ae15a24bb5a0ea98162791399d10c45409eccfc08fa45",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original Mantis Emberdeep art, MIT",
@@ -42,6 +42,6 @@
     "Prepared/870af6a051c2ecde69f0f2debb08b9046d2caed6cf645a01a56cfcabdf8025ce.map": "870af6a051c2ecde69f0f2debb08b9046d2caed6cf645a01a56cfcabdf8025ce",
     "manifest.json": "1a8eba04eebdd4a35beb3a6fbb441bbcadccb2dd91fdfa92634c4e71e533fe9d"
   },
-  "toolVersion": "0.4.0-beta.13",
+  "toolVersion": "0.4",
   "target": "universal"
 }

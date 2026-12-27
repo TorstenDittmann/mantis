@@ -30,6 +30,9 @@ public sealed class LiveReflectionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Layers = 1 << 16);
         Assert.Equal(1, probe.LodError);
         foreach (float error in (float[])[.5f, 65, float.NaN]) Assert.Throws<ArgumentOutOfRangeException>(() => probe.LodError = error);
+        Assert.Equal((0, 1), (probe.Smallest, probe.Every));
+        foreach (float pixels in (float[])[-1, float.NaN]) Assert.Throws<ArgumentOutOfRangeException>(() => probe.Smallest = pixels);
+        foreach (int every in (int[])[0, 5]) Assert.Throws<ArgumentOutOfRangeException>(() => probe.Every = every);
 
         var scene = Lit();
         scene.LiveReflections.Add(probe);
@@ -306,5 +309,24 @@ public sealed class LiveReflectionTests
         plan.Next(needs, 7);
         Assert.Equal(6, plan.Turns.Count(t => t.Face < 6));
         Assert.Equal(new Turn(plan.Turns[0].Face, true), plan.Turns[0]);
+    }
+
+    [Fact]
+    public void AnEarlierPictureTakesTheJitterOfThisFrame()
+    {
+        Matrix4x4 lens = Matrix4x4.CreatePerspectiveFieldOfView(1, 1.6f, .1f, 100);
+        var now = Matrix4x4.CreateLookAt(new(1, 2, 3), new(0, 1, -4), Vector3.UnitY) * lens;
+        var wide = Matrix4x4.CreateScale(1 / LiveReflection.Margin, 1 / LiveReflection.Margin, 1);
+        // The jitter is a shift of the picture, wherever the point lies.
+        var shifted = now * new Matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, .003f, -.002f, 0, 1);
+        var earlier = Matrix4x4.CreateLookAt(new(1.1f, 2, 3.1f), new(0, 1, -4), Vector3.UnitY) * lens * wide;
+        var got = LiveReflection.Jittered(earlier, now, shifted);
+        foreach (var point in (Vector3[])[new(0, 0, -5), new(2, 1, -30)])
+        {
+            Vector4 plain = Vector4.Transform(point, earlier), moved = Vector4.Transform(point, got);
+            Assert.Equal(.003f / LiveReflection.Margin, moved.X / moved.W - plain.X / plain.W, 5);
+            Assert.Equal(-.002f / LiveReflection.Margin, moved.Y / moved.W - plain.Y / plain.W, 5);
+        }
+        Assert.Equal(earlier, LiveReflection.Jittered(earlier, now, now));
     }
 }

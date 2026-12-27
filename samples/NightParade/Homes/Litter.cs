@@ -25,12 +25,10 @@ internal static class Litter
         if (low > .3f || high < 1.2f || m.Coarse) return; int seed = (int)(x * 100 + z * 31) + 40;
         // Where hands held on, first the red is gone, then the black, in the middle there is wood.
         foreach (int s in (int[])[-1, 1]) for (int layer = 0; layer < 2; layer++) { int l = layer; float reach = (.105f - .040f * l) * (.75f + .5f * Maker.Dice(seed, (uint)(303 + s))); float Edge(float u, float v) { float across = (u - .5f) * 2, up = (v - .5f) * 2 * .15f; return Abs(up) / reach + .16f * across * across + .34f * Maker.Wave(across * 1.3f + seed, up * 30, (uint)(304 + s)) + .22f * Maker.Wave(across * 5 + seed, up * 95, (uint)(305 + s)); } Vector3 At(float u, float v) => new(x + (u - .5f) * .044f, grip + (v - .5f) * .30f, z + s * (.01345f + .00035f * l));
-            Cutout(m, l == 0 ? Looks.Under : Looks.Rubbed, At, new(0, 0, s), (u, v) => new(v * .30f, u * .044f + seed * .13f), (_, v) => new(l == 0 ? Vector3.One : new Vector3(.52f, .36f, .26f) * (.8f + .3f * Maker.Wave(v * 9, seed, 306)), 1), Edge, -9, .82f, 18, 96);
-            // Where the lacquer broke off, its edge is a thin bright line, and the lowest coat lies bare as a second one.
-            Cutout(m, l == 0 ? Looks.Bar : Looks.Under, (u, v) => At(u, v) + new Vector3(0, 0, s * .00022f), new(0, 0, s), (u, v) => new(v * .30f + .4f, u * .044f), (_, _) => new(l == 0 ? new(2.1f, 1.9f, 1.8f) : new(2.4f, 1.9f, 1.5f), 1), Edge, .80f, l == 0 ? .835f : .845f, 18, 96); }
+            Cutout(m, l == 0 ? Looks.Under : Looks.Rubbed, At, new(0, 0, s), (u, v) => new(v * .30f, u * .044f + seed * .13f), (_, v) => new(l == 0 ? Vector3.One : new Vector3(.52f, .36f, .26f) * (.8f + .3f * Maker.Wave(v * 9, seed, 306)), 1), Edge, -9, .82f, 7, 26); }
     }
 
-    private static void Stud(Maker m, Vector3 at, Vector3 out_, float r) { var turn = Vector3.Dot(out_, Vector3.UnitY) > .99f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)), PI / 2); m.Turned(Looks.Brass, at, [new(r, -.002f), new(r, .0015f), new(r * .8f, .003f), new(r * .55f, .0065f), new(0, .009f)], Gold, 14, turn); }
+    private static void Stud(Maker m, Vector3 at, Vector3 out_, float r) { var turn = Vector3.Dot(out_, Vector3.UnitY) > .99f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)), PI / 2); m.Turned(Looks.Brass, at, [new(r * 1.15f, -.002f), new(r * .8f, .005f), new(0, .009f)], Gold, 7, turn); }
 
     /// <summary>A side, seen as the one toward +Z.</summary>
     private static void Side(Maker m, int side)
@@ -39,7 +37,7 @@ internal static class Litter
         m.Timber(Looks.Ebony, new(-Half, Low, z), new(Half, Low, z), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); m.Timber(Looks.Ebony, new(-Half, High, z), new(Half, High, z), .080f, .055f, Vector3.UnitY, null, .001f, default, .006f);
         // A low board in a frame. Outside it has waves and a crane in gold, inside it is bare red.
         m.Timber(Looks.Red, new(-Half + .04f, .29f, z + .001f), new(Half - .04f, .29f, z + .001f), .16f, .016f, Vector3.UnitY, null, .0008f, default, .002f); m.Timber(Looks.Ebony, new(-Half, .385f, z), new(Half, .385f, z), .034f, .040f, Vector3.UnitY, null, .001f, default, .004f);
-        if (!m.Coarse) for (int row = 0; row < 3; row++) for (int i = 0; i < 12; i++) { float x = -.53f + i * .092f + row % 2 * .046f, y = .225f + row * .044f; for (int ring = 0; ring < 2; ring++) { float r = .042f - ring * .015f; var arc = new Vector3[9]; for (int k = 0; k <= 8; k++) { float a = PI * k / 8; arc[k] = new(x + r * Cos(a), y + r * .8f * Sin(a), z + .0098f); } m.Tube(Looks.Brass, arc, _ => .0014f, Gold, 4); } }
+        if (!m.Coarse) for (int row = 0; row < 2; row++) for (int i = 0; i < 6; i++) { float x = -.49f + i * .184f + row % 2 * .092f, y = .222f + row * .062f; for (int ring = 0; ring < 2; ring++) { float r = .080f - ring * .032f; var arc = new Vector3[8]; for (int k = 0; k <= 7; k++) { float a = PI * k / 7; arc[k] = new(x + r * Cos(a), y + r * .8f * Sin(a), z + .0098f); } m.Tube(Looks.Brass, arc, _ => .0036f, Gold, 3); } }
         _ = side;
     }
 
@@ -55,8 +53,8 @@ internal static class Litter
             m.Sheet(Looks.Silk, (u, v) =>
             {
                 // It falls from the rail, is gathered at the knot, and opens again below.
-                float y = float.Lerp(High - .05f, bottom + (torn ? .22f * Maker.Wave(u * 9 + seed, 3, 302) + .12f * u : .02f * Sin(u * 9)), v), knot = Exp(-Pow((y - .86f) / .13f, 2)), wide = float.Lerp(.235f, .045f, knot); float fold = Sin(u * 24 + seed) * (.016f - .010f * knot) + .006f * Sin(u * 61 + y * 3); return new(s * (Half - .055f - u * wide - .02f * knot), y, z - .042f + fold);
-            }, 44, 30, -Vector3.UnitZ, (u, v) => new(u * .5f, v * .95f), (u, v) => new(new Vector3(1, .94f, .9f) * (.72f + .28f * Sin(u * 24 + seed + .6f)), 1)); m.Lash(Looks.GoldCord, new(s * (Half - .10f), .86f, z - .042f), Vector3.UnitY, .026f, .0045f, 3);
+                float y = float.Lerp(High - .05f, bottom + (torn ? .22f * Maker.Wave(u * 9 + seed, 3, 302) + .12f * u : .02f * Sin(u * 9)), v), knot = Exp(-Pow((y - .86f) / .13f, 2)), wide = float.Lerp(.235f, .045f, knot); float fold = Sin(u * 15 + seed) * (.026f - .016f * knot); return new(s * (Half - .055f - u * wide - .02f * knot), y, z - .042f + fold);
+            }, m.Coarse ? 7 : 20, m.Coarse ? 5 : 11, -Vector3.UnitZ, (u, v) => new(u * .5f, v * .95f), (u, v) => new(new Vector3(1, .94f, .9f) * (.72f + .28f * Sin(u * 15 + seed + .6f)), 1)); m.Lash(Looks.GoldCord, new(s * (Half - .10f), .86f, z - .042f), Vector3.UnitY, .026f, .0045f, 3);
         }
         // A blind of split bamboo, rolled up under the rail and tied.
         for (int i = 0; i < 30; i++) { float a = i * 2.4f, r = .0052f * Sqrt(i); m.Tube(Looks.Bamboo, [new(-.52f, High - .078f + r * Cos(a), z - .062f + r * Sin(a)), new(.52f, High - .078f + r * Cos(a + .3f), z - .062f + r * Sin(a + .3f))], _ => .0032f, new(.72f, .58f, .38f), 5, null, 0, true); }
@@ -93,7 +91,7 @@ internal static class Litter
         // Under the roof: a ceiling in squares, red and gold.
         m.Sheet(Looks.Leaf, (u, v) => new((u - .5f) * 1.2f, 1.542f, (v - .5f) * 1.2f), 1, 1, -Vector3.UnitY, (u, v) => new(u * 1.2f, v * 1.2f)); for (int i = 0; i <= 5; i++) { float x = -.6f + i * .24f; m.Timber(Looks.Red, new(x, 1.532f, -.62f), new(x, 1.532f, .62f), .030f, .028f, Vector3.UnitX, null, .0006f, default, .004f); m.Timber(Looks.Red, new(-.62f, 1.533f, x), new(.62f, 1.533f, x), .028f, .026f, Vector3.UnitZ, null, .0006f, default, .004f); }
         foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Ebony, new(-.62f, 1.505f, s * .62f), new(.62f, 1.505f, s * .62f), .09f, .06f, Vector3.UnitY, null, .001f); m.Timber(Looks.Ebony, new(s * .62f, 1.505f, -.62f), new(s * .62f, 1.505f, .62f), .09f, .06f, Vector3.UnitY, null, .001f); }
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { int k = x * 5 + z; for (int p = 0; p < 5; p++) { float a = p * Tau / 5 + k; Vector3 c = new(x * .24f, 1.5405f, z * .24f), d = new(Cos(a), 0, Sin(a)); fine.Sheet(Looks.Flower, (u, v) => c + d * (.012f + v * .062f) + new Vector3(-d.Z, 0, d.X) * (u - .5f) * .055f * Sin(PI * Clamp01(v * .8f + .15f)) - new Vector3(0, .0008f, 0), 4, 5, -Vector3.UnitY, (u, v) => new(u * .05f, v * .06f), (u, v) => new(Vector3.One * (.65f + .5f * v), 1)); } }
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { int k = x * 5 + z; for (int p = 0; p < 5; p++) { float a = p * Tau / 5 + k; Vector3 c = new(x * .24f, 1.5405f, z * .24f), d = new(Cos(a), 0, Sin(a)); fine.Sheet(Looks.Flower, (u, v) => c + d * (.012f + v * .062f) + new Vector3(-d.Z, 0, d.X) * (u - .5f) * .055f * Sin(PI * Clamp01(v * .8f + .15f)) - new Vector3(0, .0008f, 0), 2, 3, -Vector3.UnitY, (u, v) => new(u * .05f, v * .06f), (u, v) => new(Vector3.One * (.65f + .5f * v), 1)); } }
         foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) Put(fine, Top(x * .84f, z * .84f) + new Vector3(0, .005f, 0), 0, q => Tassel(q, .20f));
         for (int i = 0; i < 5; i++) Put(fine, new(-.4f + i * .2f, 1.555f, .87f), i == 3 ? .5f : 0, q => Strip(q, .13f), i == 3 ? .35f : 0, i == 3 ? .55f : 0);
     }
@@ -103,7 +101,7 @@ internal static class Litter
     private static void Tassel(Maker m, float long_)
     {
         m.Cord(Looks.GoldCord, .004f, Vector3.Zero, new Vector3(.003f, -.06f, 0), new Vector3(0, -.10f, 0)); m.Turned(Looks.GoldCord, new(0, -.135f, 0), [new(0, 0), new(.014f, .004f), new(.018f, .018f), new(.012f, .032f), new(0, .036f)], null, 14);
-        for (int i = 0; i < 90; i++) { float a = Maker.Dice(i, 303) * Tau, r = Sqrt(Maker.Dice(i, 304)); m.Stalk(Looks.Thread, new(Cos(a) * .010f * r, -.128f, Sin(a) * .010f * r), new(Cos(a) * .021f * r, -.13f - long_ * (.92f + .08f * Maker.Dice(i, 305)), Sin(a) * .021f * r), .0017f, Vector3.One * (.7f + .5f * Maker.Dice(i, 306)), new(-Cos(a) * .006f * r, 0, -Sin(a) * .006f * r)); }
+        for (int i = 0; i < 22; i++) { float a = Maker.Dice(i, 303) * Tau, r = Sqrt(Maker.Dice(i, 304)); m.Stalk(Looks.Thread, new(Cos(a) * .010f * r, -.128f, Sin(a) * .010f * r), new(Cos(a) * .021f * r, -.13f - long_ * (.92f + .08f * Maker.Dice(i, 305)), Sin(a) * .021f * r), .0052f, Vector3.One * (.7f + .5f * Maker.Dice(i, 306)), new(-Cos(a) * .006f * r, 0, -Sin(a) * .006f * r)); }
     }
 
     /// <summary>Inside: a mat, a cushion, and what the last bride left between the boards.</summary>
@@ -161,7 +159,7 @@ internal static class Litter
         int n = 7 + (int)(wide * 60); var x = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(way, x);
         for (int i = 0; i < n; i++) { float a = Maker.Dice(seed * 41 + i, 311) - .5f, b = Maker.Dice(seed * 41 + i, 312) - .5f, l = .05f + .17f * Pow(Maker.Dice(seed * 41 + i, 313), 2); m.Stalk(Looks.Clean, at + x * a * thick * .9f + y * b * wide * .9f - way * .02f, at + (x * a * 1.4f + y * b * 1.3f) * thick + y * b * wide * .5f + way * l, Min(thick * .30f, .010f), new Vector3(1, .82f, .62f) * (.75f + .4f * Maker.Dice(i + seed, 314)), y * .006f * a); }
     }
-    private static House Piece(string name, Action<Maker, Maker> make, float size, bool lies = false) => new("litter-" + name, (shell, fine, _) => make(shell, fine), size) { Plain = lies ? 14 : float.PositiveInfinity, Casts = lies ? 0b0001 : Batch.AllCascades };
+    private static House Piece(string name, Action<Maker, Maker> make, float size, bool lies = false) => new("litter-" + name, (shell, fine, _) => make(shell, fine), size) { Plain = lies ? 14 : 4, Casts = lies ? 0 : 0b0011 };
     private static readonly House[] Pieces =
     [
         Piece("bar1", (m, _) => { m.Timber(Looks.Bar, new(-.42f, 0, 0), new(.10f, 0, 0), .052f, .026f, Vector3.UnitZ, null, .0008f, default, .005f); Torn(m, new(.10f, 0, 0), Vector3.UnitX, .05f, .024f, 1); }, 1),
@@ -203,8 +201,23 @@ internal static class Litter
         Lie(Hat, -.4f, 4.3f, .22f, 1.2f, 2.75f, .05f, 1.30f); Lie(Hat, 2.0f, 1.5f, .75f, .3f, 1.15f, .1f, 0.73f); Lie(Pole, -.6f, 3.3f, .30f, .8f, 0, .13f, 1.30f); Lie(Pole, 1.7f, 2.4f, .8f, 1.9f, 0, .42f, 0.91f);
     }
 
+    /// <summary>It stands somewhere and waits, whole.</summary>
+    public static void Stand(Canvas canvas, Matrix4x4 at) { Whole.Draw(canvas, at); for (int side = 0; side < 4; side++) Fourth.Draw(canvas, Matrix4x4.CreateRotationY(side * PI / 2) * at); }
+
+    /// <summary>The four who carried it. One sees them from behind. Jinbei climbs a cedar, and one meets him again there.</summary>
+    private static readonly string[] Bearers = ["jinbei", "heita", "jiro", "gonta"];
+    private static IEnumerator<Action>? _bodies; private static int _waits;
+    /// <summary>Their bodies are made while the title stands there: beside the game on a computer, and one piece in every few pictures in a browser.</summary>
+    private static void Come()
+    {
+        if (_bodies == null) { var all = Folk.People.Ahead([.. Bearers.Select(b => (b, Folk.Likeness.Kind.Out, false))]).ToArray(); _bodies = ((IEnumerable<Action>)all).GetEnumerator(); if (!OperatingSystem.IsBrowser() && !MantisProject.Show.Still) { while (_bodies.MoveNext()) { } Backstage.Run(() => { foreach (var piece in all) piece(); }); } }
+        if (OperatingSystem.IsBrowser() && ++_waits % 4 == 0 && _bodies.MoveNext()) _bodies.Current();
+    }
+
     public static void Draw(Canvas canvas, ProjectGame game)
     {
+        // Before that night it still stands in the town, and nothing lies here.
+        if (game.Chapter == Chapter.Free && Tale.Bride.Waits(game)) return;
         var at = Ground.On(Valley.Litter); if (!canvas.Sees(at, 12, 160)) return;
         Trodden.Draw(canvas, Matrix4x4.CreateTranslation(at - new Vector3(0, .054f, 0)));
         if (game.Stage != Stage.Title)
@@ -216,6 +229,7 @@ internal static class Litter
         }
         if (game.Chapter == Chapter.Litter || game.Stage == Stage.Title)
         {
+            Come();
             // It creaks and gives when a fist takes hold of it.
             var ape = game.Ape; float near = game.Chapter == Chapter.Litter ? Math.Clamp((3.0f - Exact.Far(ape.Feet, Valley.Litter)) / .8f, 0, 1) : 0, t = canvas.Time; var way = near > 0 ? Vector3.Normalize((ape.Feet - Valley.Litter) with { Y = 0 } + new Vector3(1e-4f, 0, 0)) : Vector3.UnitX; float give = near * (.010f + .007f * Sin(t * 2.7f) + .004f * Sin(t * 7.9f));
             var stand = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at); Whole.Draw(canvas, stand);
@@ -224,10 +238,10 @@ internal static class Litter
                 for (int i = 0; i < 4; i++)
                 {
                     // The bearers, running for their lives.
-                    float go = Max(0, game.Since + canvas.Blend - 40 - i * 9) / 60, run = Sin(go * 13 + i);
+                    float go = Max(0, game.Since + canvas.Blend - 40 - i * 9) / 60;
                     var b = Ground.On(new((i % 2 * 2 - 1) * .7f + i * .5f * go, 0, (i < 2 ? -2.4f : 2.4f) + (i < 2 ? 0 : 1) + go * 5.2f + (i < 2 ? -.6f : 0)));
                     if (Abs(b.X) < .9f && Abs(b.Z) < 1.2f) b.X = b.X < 0 ? -1.1f : 1.1f;
-                    if (b.Z < 40) canvas.Person(b, new(0, 0, 1), go > 0 ? run : 0, Canvas.Skin, go > 0 ? .25f : 0);
+                    if (b.Z < 40) Folk.People.Draw(canvas, new(Bearers[i] + "/runs", b, new(0, 0, 1), Speed: go > 0 ? 5.2f : 0, Bow: go > 0 ? .12f : 0, Idles: false));
                 }
             return;
         }

@@ -100,7 +100,7 @@ internal sealed class OtterMotion
             float to = s == 0 ? -1 : 1; Vector3 J(Vector3 v) => DogBody.Side(v, s); Vector3 From((Vector3 At, Quaternion Turn) hub, int bone, Vector3 p) => hub.At + Vector3.Transform(Vector3.Transform(J(p) - Bind[bone].At, Quaternion.Conjugate(Bind[bone].Turn)), hub.Turn);
             // A foot on the ground goes back as fast as the body goes ahead, so it stays where it is.
             (float Along, float High) Step(float phase, float duty, float reach, float lift) { phase -= Floor(phase); return phase < duty ? (reach * (phase / duty - .5f), 0) : (reach * (.5f - Smooth(0, 1, (phase - duty) / (1 - duty))), lift * Sin(PI * (phase - duty) / (1 - duty))); }
-            var gait = Step(_phase + (s == 0 ? .5f : 0), .58f, Min(.20f, .36f * .58f), .045f); var leap = Step(_phase + .60f + s * .05f, .34f, .30f, .06f); var land = Step(_phase + .16f + s * .09f, .34f, .30f, .07f);
+            var gait = Step(_phase + (s == 0 ? .5f : 0), .58f, Min(.20f, .36f * .58f), .045f); var leap = Step(_phase + .60f + s * .05f, .34f, .34f * 1.02f, .06f); var land = Step(_phase + .16f + s * .09f, .34f, .34f * 1.02f, .07f);
             var heel = Vector3.Lerp(J(new(.058f, .020f, .215f)) + new Vector3(0, leap.High * _go, leap.Along * _go), J(Legs[2]) + new Vector3(0, gait.High * _go, gait.Along * _go), up); float roll = up * _go * (gait.High > 0 ? -.45f : .25f * Smooth(.02f, .10f, gait.Along)) + four * _go * (leap.High > 0 ? -.9f : 0); heel.Y += Max(0, roll) * .06f;
             var toes = heel + Vector3.Transform(J(Legs[3]) - J(Legs[2]), Quaternion.CreateFromAxisAngle(Vector3.UnitX, roll > 0 ? -roll : -roll * .6f - .0f)); if (roll < 0 && four > .5f) toes = heel + Vector3.Transform(J(Legs[3]) - J(Legs[2]), Quaternion.CreateFromAxisAngle(Vector3.UnitX, roll));
             var hipAt = From(hip, Pelvis, Legs[0]); Two(Leg + s * 3, hipAt, ref heel, Legs, new Vector3(to * .55f, .35f, -1)); Set(Leg + s * 3 + 2, DogBody.Frame(heel, toes + (heel - heel), Vector3.UnitX), Vector3.One);
@@ -147,17 +147,17 @@ internal sealed class OtterMotion
 /// <summary>Draws the otter between two ticks.</summary>
 internal sealed class OtterSight(OtterMotion motion)
 {
-    private static readonly SkinnedModel?[] Models = new SkinnedModel?[Levels.Length];
-    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
-    private readonly SkinPose?[] _poses = new SkinPose?[Levels.Length];
+    private static readonly Stock Models = new(Levels.Length, Model);
+    private static SkinnedModel Model(int level) => DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), DogLook.Skin, OtterBody.Frame);
+    private readonly Stock.Poses _poses = Models.Own();
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        var place = motion.Stand_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 3.5f ? 0 : 1, false); Add(2, true);
+        var place = motion.Stand_(blend); Add(level >= 0 ? level : Pelts.Level(place.Translation, eye, 2.5f, 15), false); if (Vector3.Distance(place.Translation, eye) < 16) Add(2, true);
         void Add(int model, bool shadow)
         {
-            var pose = _poses[model] ??= Model(model).CreatePose(SkinningMode.Gpu); pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(1, 1, 0, 0));
-            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "otter-shade" : "otter", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
+            var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(11, 0, 0, 0));
+            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "otter-shade" : "otter", ShadowCascades = 0b0011, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }
 }

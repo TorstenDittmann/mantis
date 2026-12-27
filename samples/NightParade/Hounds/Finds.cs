@@ -13,7 +13,7 @@ namespace MantisProject.Hounds;
 internal static partial class Finds
 {
     /// <summary>In reach of a hand, across a clearing, between the trees, and what casts the shadow. Triangles at most, how small a thing may be, and up to which distance.</summary>
-    public static readonly (string Name, int Most, float Least, float Far)[] Levels = [("touch", 36000, 0, 5), ("near", 9000, .012f, 13), ("far", 3600, .05f, 1000), ("shade", 1500, .09f, 0)];
+    public static readonly (string Name, int Most, float Least, float Far)[] Levels = [("touch", 36000, 0, 1.6f), ("near", 9000, .012f, 8), ("far", 3600, .05f, 1000), ("shade", 1500, .09f, 0)];
     private static readonly ConditionalWeakTable<Sign, Batch[]> Known = [];
 
     /// <summary>All levels of a thing at its place. Its foot follows the land there.</summary>

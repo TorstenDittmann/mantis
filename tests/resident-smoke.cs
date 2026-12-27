@@ -55,7 +55,11 @@ static void Compare(bool web, string folder, JsonNode[] ordinary, JsonNode[] dir
             Check.Equal(visible * 12, (long)b["passes"]!["color"]!["triangles"]!);
         }
         if (i == 0)
-            Check.That((int)b["passes"]!["color"]!["drawCalls"]! * 10 < (int)a["passes"]!["color"]!["drawCalls"]!);
+        {
+            // Direct draws take each run of what is in view on its own. The GPU needs only a few draws for all of them.
+            int Draws(JsonNode result) => (int)result["passes"]!["color"]!["drawCalls"]!;
+            Check.That(Draws(b) < 10 && Draws(b) * 10 < Draws(a), (platform, Draws(a), Draws(b)));
+        }
         if (i == 5) Check.Equal(0, (int)b["uploadedBytes"]!);
     }
     Check.That(frames[3].CountPixelsDifferingBy(frames[4], 0) > 100);

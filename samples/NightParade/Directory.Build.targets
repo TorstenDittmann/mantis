@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- While .NET watches what runs often to compile it better a second time, everything is slower, and the start is long: 43 s with it, 31 s without. Afterwards a picture takes half a millisecond more. Art/loading.cs measures it. -->
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Lists of trees and grass come and go while one walks. Below 4 MB they are cleared away with the small things, which keeps about 2 GB less in memory. The host in obj/mantis finds this file by its place. -->
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="4194304" />
+  </ItemGroup>
+</Project>

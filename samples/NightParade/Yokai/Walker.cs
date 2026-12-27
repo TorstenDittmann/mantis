@@ -31,21 +31,23 @@ internal sealed class Walker
 
     private static readonly Lazy<Vector3[]> Bed = new(() => { var mill = Isle.Of("mill").At; return [.. Isle.Beds.Where(b => Far(b[0], Isle.Of("momiji").At) < 1).MinBy(b => b.Min(p => Far(p, mill)))!]; });
     /// <summary>A point of the road, so many metres from the middle of Momiji.</summary>
-    internal static Vector3 At(float s) { var b = Bed.Value; for (int i = 0; i + 1 < b.Length; i++) { float l = Far(b[i], b[i + 1]); if (s <= l || i + 2 == b.Length) return Ground.On(Mix(b[i], b[i + 1], Math.Clamp(s / l, 0, 1))); s -= l; } return b[0]; }
-    internal static (float S, float Off) On(Vector3 p)
+    internal static Vector3 At(float s) => At(Bed.Value, s); internal static (float S, float Off) On(Vector3 p) => On(Bed.Value, p);
+    /// <summary>The same on any road of the island.</summary>
+    internal static Vector3 At(IReadOnlyList<Vector3> b, float s) { for (int i = 0; i + 1 < b.Count; i++) { float l = Far(b[i], b[i + 1]); if (s <= l || i + 2 == b.Count) return Ground.On(Mix(b[i], b[i + 1], Math.Clamp(s / l, 0, 1))); s -= l; } return b[0]; }
+    internal static (float S, float Off) On(IReadOnlyList<Vector3> b, Vector3 p)
     {
-        var b = Bed.Value; float best = 999, at = 0, sum = 0;
-        for (int i = 0; i + 1 < b.Length; i++) { var d = Flat(b[i + 1] - b[i]); float l = Length(d), t = Math.Clamp(Dot(Flat(p - b[i]), d) / (l * l), 0, 1), off = Far(p, b[i] + Scale(d, t)); if (off < best) (best, at) = (off, sum + l * t); sum += l; }
+        float best = 999, at = 0, sum = 0;
+        for (int i = 0; i + 1 < b.Count; i++) { var d = Flat(b[i + 1] - b[i]); float l = Length(d), t = Math.Clamp(Dot(Flat(p - b[i]), d) / (l * l), 0, 1), off = Far(p, b[i] + Scale(d, t)); if (off < best) (best, at) = (off, sum + l * t); sum += l; }
         return (at, best);
     }
     /// <summary>Where it walks: out of sight of the town, and before the mill.</summary>
-    private static bool Stretch(float s) => s > 68 && s < On(Isle.Of("mill").At).S - 26;
+    internal static bool Stretch(float s) => s > 68 && s < On(Isle.Of("mill").At).S - 26;
 
     public void Reset() { Mood = WalkerMood.None; Ticks = 0; _trail.Clear(); Array.Clear(_pace); (_gap, _walked, _since, _still, _bow, _rest, Room) = (0, 0, 0, 0, 0, 0, false); }
 
     public void Tick(ProjectGame w)
     {
-        var h = w.Hunter; float moved = Far(h.Feet, h.FeetBefore);
+        var h = w.Hunter; float moved = Far(h.Feet, h.FeetBefore); Teahouse.Word(w); Teahouse.Lives(w);
         // The first night after the pond belongs to the one behind you. The lamp waits for the second.
         if (!Air.Dark(w) && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("mill.night") == "") w.Facts["mill.night"] = "over"; if (moved > 2) { Reset(); return; }
         Quiet = Here ? 0 : Quiet + 1; if (_rest > 0) _rest--; if (Mood == WalkerMood.None && (w.Fact("walker") != "" || !Air.Dark(w) || w.Rival != null || w.Running != null || _rest > 0)) { _walked = 0; return; }
@@ -102,7 +104,7 @@ internal sealed class Walker
         if (Mood != WalkerMood.Behind) return; w.Tell("“After you.”", 110); _s = On(Feet).S; float to = On(w.Hunter.Feet).S; _way = to > _s ? 1 : -1; _bow = 0; Go(WalkerMood.Passing);
     }
 
-    private bool Scared(ProjectGame w) { var h = w.Hunter; return h.JustSwung && Far(h.Feet, Feet) < 4.5f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .3f || h.Lamp.Burns > 140 && Far(h.Lamp.At, Feet) < 3.5f; }
+    private bool Scared(ProjectGame w) { var h = w.Hunter; return h.JustSwung && Far(h.Feet, Feet) < 4.5f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .3f || h.Lamp.Burns > h.Lamp.Lasts - 10 && Far(h.Lamp.At, Feet) < 3.5f; }
     private void Flee(ProjectGame w)
     {
         _s = On(Feet).S; _way = On(w.Hunter.Feet).S > _s ? -1 : 1; Go(WalkerMood.Fled); w.Cue("walker-gasp", Feet + new Vector3(0, .9f, 0), .7f); Keep(w, "chased", Feet);

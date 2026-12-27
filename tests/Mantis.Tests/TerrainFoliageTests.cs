@@ -246,6 +246,64 @@ public class TerrainFoliageTests
     }
 
     [Fact]
+    public void ACutTakesTheNearestTilesFromEveryProcessor()
+    {
+        // The workers have begun with the tiles around one place when the camera is suddenly at another one that shares some.
+        List<Vector3> Draw(bool background)
+        {
+            using var foliage = new TerrainFoliage(Load(200), new FoliageLayer(new TerrainScatter(5, 3), Levels) { Reach = 80 }) { Background = background };
+            if (background) foliage.Append(View(0, new DetailStream { Loads = 2 }), 1);
+            var scene = View(100);
+            foliage.Append(scene, 12);
+            return [.. scene.Batches.SelectMany(b => b.Instances).Select(i => i.Model.Translation).Where(p => MathF.Abs(p.X - 100) < 32 && MathF.Abs(p.Z) < 32).Distinct().OrderBy(p => (p.X, p.Z))];
+        }
+        var plain = Draw(false);
+        Assert.NotEmpty(plain);
+        Assert.Equal(plain, Draw(true));
+    }
+
+    [Fact]
+    public void FinishedTilesOfALayerComeTogether()
+    {
+        var terrain = Load(150);
+        FoliageLayer Layer(ulong seed) => new(new TerrainScatter(seed, 4), Levels) { Reach = 60 };
+        using var foliage = new TerrainFoliage(terrain, Layer(3), Layer(4)) { Background = true };
+        var details = new DetailStream { Loads = 16, Ahead = 0 };
+        foliage.Append(View(0, details), 0);
+        int all = foliage.Waiting, left = all, most = 0;
+        // Let the workers get ahead of the calls that take over their tiles. A busy machine may need more than one try.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (left > 0 && clock.Elapsed < TimeSpan.FromSeconds(60))
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                foliage.Append(View(0, details), 0);
+                Assert.Equal(left, foliage.Waiting);
+                Thread.Sleep(2);
+            }
+            foliage.Append(View(0, details), 1);
+            most = Math.Max(most, left - foliage.Waiting);
+            left = foliage.Waiting;
+        }
+        Assert.Equal(0, left);
+        Assert.InRange(most, 2, 8);
+        // Those that leave go together too: not at the first step out of their reach, but soon.
+        details.Wait = true;
+        foliage.Append(View(0, details));
+        int steps = 0, changes = 0, plants = foliage.Plants;
+        for (float x = 0; x <= 64; x += .5f, steps++)
+        {
+            foliage.Append(View(x, details));
+            if (foliage.Plants != plants) changes++;
+            plants = foliage.Plants;
+        }
+        Assert.InRange(changes, 1, steps / 3);
+        using var direct = new TerrainFoliage(terrain, Layer(3), Layer(4));
+        direct.Append(View(64));
+        Assert.InRange(foliage.Plants, direct.Plants, direct.Plants * 3);
+    }
+
+    [Fact]
     public void WaitingForNewTilesPreservesOrderAndPropagatesErrors()
     {
         var terrain = Load();
@@ -747,5 +805,116 @@ public class TerrainFoliageTests
         reads = 0;
         foliage.Append(View(.5f), 1);
         Assert.Equal(0, reads);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void IncrementalPlacementResumesInOrderAndRetainsTheLastCompletePatch(bool placed)
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(default);
+        int calls = 0;
+        var owner = Thread.CurrentThread;
+        ScatterSource source = placed ? new PlacedPlants([.. Enumerable.Range(0, 400).Select(i => new PlacedPlant(i % 20 + .5f, i / 20 + .5f))])
+            : new TerrainScatter(3, 1, (_, _) => { calls++; return 1; });
+        var layer = new FoliageLayer(source, new FoliageLevel(0, Fine))
+        {
+            Shadow = Coarse, ShadowReach = 100,
+            Tint = p => { calls++; Assert.Same(owner, Thread.CurrentThread); return p.Tint; }
+        };
+        using var live = new TerrainFoliage(terrain, layer) { Background = true, Incremental = true };
+        var stream = new DetailStream { TerrainSamples = 61, TerrainUploadBytes = 1 };
+        Scene Draw()
+        {
+            calls = 0;
+            var scene = View(0, stream);
+            live.Append(scene);
+            if (!stream.Wait) Assert.InRange(calls, 0, stream.TerrainSamples);
+            return scene;
+        }
+
+        Assert.Empty(Draw().Batches);
+        Assert.True(live.Waiting > 0);
+        terrain.Set(4, 4, 3);
+        Draw();
+        terrain.Unload(default);
+        Assert.Empty(Draw().Batches);
+        Assert.Equal(0, live.Waiting);
+        terrain.Load(default);
+        var scene = Draw();
+        bool split = false;
+        for (int n = 0; live.Waiting > 0; n++)
+        {
+            Assert.True(n < 100);
+            scene = Draw();
+            if (scene.Batches.Count == 1) split = true;
+        }
+        Assert.True(split);
+        using var direct = new TerrainFoliage(terrain, layer);
+        var expected = View(0);
+        direct.Append(expected);
+        Assert.Equal(direct.Plants, live.Plants);
+        Assert.Equal(expected.Batches.SelectMany(b => b.Instances), scene.Batches.SelectMany(b => b.Instances));
+        terrain.Deform(new(8, 8), 6, -4);
+        Assert.Equal(scene.Batches.Select(b => b.Instances), Draw().Batches.Select(b => b.Instances));
+        stream.Wait = true;
+        var complete = Draw();
+        Assert.Equal(0, live.Waiting);
+        Assert.Equal(Places(complete, RenderPass.Color), Places(complete, RenderPass.Shadow));
+        Assert.All(Places(complete, RenderPass.Color), p => Assert.Equal(terrain.Height(p.X, p.Z), p.Y));
+        live.MaxInstanceBytes = 0;
+        Assert.Empty(Draw().Batches);
+        Assert.Equal(0, live.InstanceBytes);
+    }
+
+    [Fact]
+    public void StationaryQueueTracksTheNextCameraNewTilesAndMemoryChanges()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(new(1, 0));
+        terrain.Load(new(2, 0));
+        var points = new PlacedPlants([new(4, 2), new(34, 2), new(66, 2)]);
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(points, new FoliageLevel(0, Fine)) { Reach = 24 })
+            { Background = true, Incremental = true };
+        var stream = new DetailStream { Ahead = 0 };
+        void Draw(int count)
+        {
+            foliage.Append(View(0, stream));
+            Assert.Equal(count, foliage.Plants);
+        }
+        Draw(0);
+        stream.TerrainPrefetch = View(60);
+        Draw(1); // Tile 2 would be visible there but lies outside the retention band.
+        terrain.Load(default);
+        Draw(2);
+        Draw(2);
+        foliage.MaxInstanceBytes = 0;
+        Draw(0);
+        foliage.MaxInstanceBytes = long.MaxValue;
+        Draw(2);
+        terrain.Unload(default);
+        Draw(1);
+    }
+
+    [Fact]
+    public void IncrementalPrefetchCanFinishBeyondTheWalkingMargin()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(new(1, 0));
+        var points = new PlacedPlants([.. Enumerable.Range(0, 200).Select(i => new PlacedPlant(34 + i % 10, i / 10))]);
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(points, new FoliageLevel(0, Fine)) { Reach = 24 })
+            { Background = true, Incremental = true };
+        var stream = new DetailStream { Ahead = 0, TerrainSamples = 23, TerrainPrefetch = View(45) };
+        for (int i = 0; i < 40; i++)
+        {
+            foliage.Append(View(i * .01f, stream));
+            Assert.Equal(0, foliage.Waiting);
+        }
+        Assert.Equal(200, foliage.Plants);
+        var cut = View(45, stream);
+        foliage.Append(cut);
+        Assert.Equal(200, Places(cut, RenderPass.Color).Count);
+        Assert.Equal(0, foliage.Waiting);
     }
 }

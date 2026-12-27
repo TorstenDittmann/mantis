@@ -16,6 +16,11 @@ public sealed class ImpostorTests
         new([.. Geometry.Cube.Vertices.Select(v => v with { Position = new(v.Position.X * 2, v.Position.Y * 4 + 2, v.Position.Z), Color = Vector4.One })],
             Geometry.Cube.Indices) { Material = material };
 
+    // A flat crown on top of the box, twice as wide as it.
+    private static Mesh Wide(PbrMaterial material) =>
+        new([.. Geometry.Cube.Vertices.Select(v => v with { Position = new(v.Position.X * 4, v.Position.Y * .8f + 3.4f, v.Position.Z * 3), Color = Vector4.One })],
+            Geometry.Cube.Indices) { Material = material };
+
     private static (byte R, byte G, byte B, byte A) Texel(Atlas atlas, int x, int y)
     {
         int at = 4 * (y * atlas.Width + x);
@@ -81,7 +86,7 @@ public sealed class ImpostorTests
         var plain = Impostor.Bake([Box(Red)], Small);
         Assert.Equal(0, plain.Uniforms.Sway.W);
         var impostor = Impostor.Bake([Box(Red)], Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Snow = s.Position.Y > 2 ? .2f : 1 });
-        Assert.Equal(1, impostor.Uniforms.Sway.W);
+        Assert.Equal(2, impostor.Uniforms.Sway.W);
         Assert.Equal((32, 64), (impostor.Material.Width, impostor.Material.Height));
         for (int y = 0; y < 32; y++)
             for (int x = 0; x < 32; x++) Assert.Equal(Texel(plain.Material, x, y), Texel(impostor.Material, x, y));
@@ -94,6 +99,23 @@ public sealed class ImpostorTests
             Assert.Equal(before.Level(level).ToArray(), chain.Level(level)[..half].ToArray());
             Assert.Equal(51, chain.Level(level)[half + 4 * ((4 >> level) * (32 >> level) + (4 >> level))]);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheShareOfTheHighlightTravelsBesideTheSnowAndLeavesTheImagesAlone(bool snow)
+    {
+        var options = Small with { Shade = snow ? static (Mesh _, ref ImpostorSample s) => s.Snow = .2f : null };
+        var plain = Impostor.Bake([Box(Red)], options);
+        var dull = Impostor.Bake([Box(Red)], options with { Specular = .25f });
+        // impostor.glsl takes 2 for a share of the snow and the rest for the highlight that is missing.
+        Assert.Equal(snow ? 2 : 0, plain.Uniforms.Sway.W);
+        Assert.Equal(snow ? 2.75f : .75f, dull.Uniforms.Sway.W);
+        Assert.Equal(plain.Color.Prepared!.Fallback.Data, dull.Color.Prepared!.Fallback.Data);
+        Assert.Equal(plain.Material.Prepared!.Fallback.Data, dull.Material.Prepared!.Fallback.Data);
+        // So a stored file stays current.
+        Assert.Equal(Impostor.InputHash(new("box", [Box(Red)], options)), Impostor.InputHash(new("box", [Box(Red)], options with { Specular = .25f })));
     }
 
     [Fact]
@@ -139,11 +161,31 @@ public sealed class ImpostorTests
     }
 
     [Fact]
+    public void TheDistantCardCoversTheFullOneWithAThirdOfTheTriangles()
+    {
+        // A stem under a wide crown, so that the strips differ much.
+        foreach (var impostor in new[] { Impostor.Bake([Box(Red)], Small), Impostor.Bake([Box(Red), Wide(Red)], Small) })
+        {
+            Mesh full = impostor.Mesh, coarse = impostor.Distant;
+            Assert.Same(coarse, impostor.Distant);
+            Assert.Same(impostor, coarse.Impostor);
+            Assert.Equal(4, coarse.Indices.Length / 3);
+            Assert.Equal((full.Vertices.Min(v => v.Position.Y), full.Vertices.Max(v => v.Position.Y)), (coarse.Vertices.Min(v => v.Position.Y), coarse.Vertices.Max(v => v.Position.Y)));
+            for (int row = 0; row <= 6; row++)
+            {
+                int k = Math.Min(row / 3, 1);
+                float half = float.Lerp(coarse.Vertices[2 * k + 1].UV.X, coarse.Vertices[2 * k + 3].UV.X, row / 3f - k);
+                Assert.InRange(half, full.Vertices[2 * row + 1].UV.X - .0001f, 1.0001f);
+            }
+        }
+    }
+
+    [Fact]
     public void InvalidBakesAndPassesFail()
     {
         Assert.Throws<ArgumentException>(() => Impostor.Bake([]));
         Assert.Throws<ArgumentException>(() => Impostor.Bake([new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)]));
-        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) } })
+        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) }, Small with { Gleam = -.1f }, Small with { Gleam = float.NaN }, Small with { Specular = 1.1f }, Small with { Specular = float.NaN } })
             Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([Box(Red)], bad));
         var impostor = Impostor.Bake([Box(Red)], Small);
         var scene = new Scene { Lighting = new Lighting() };
@@ -219,6 +261,7 @@ public sealed class ImpostorTests
         Assert.NotNull(Load(bake));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Rows = 1 })));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Sway = new(.5f, 4, 1) })));
+        Assert.Null(Load(new("box", bake.Meshes, Small with { Gleam = .3f })));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Season = new(Vector3.One) })));
         Assert.Null(Load(new("box", [.. bake.Meshes, Box(Red)], Small)));
         // Another machine can round differently, but a taller box is another box.

@@ -2,7 +2,7 @@
 #define SAMPLER(n) layout(set=2, binding=n)
 
 // Three passes for the cloud layer, chosen by the PASS setting: tileable noise for its shapes, the map of the shadows it
-// casts and the picture of the clouds at half resolution, which fog.frag blends over the sky.
+// casts and the picture of the clouds at half resolution, or a quarter for painted ones, which fog.frag blends over the sky.
 SAMPLER(0) uniform sampler2D sceneDepth;
 SAMPLER(1) uniform sampler3D cloudNoise;
 // Matches AtmosphereBuffer, as in fog.frag.
@@ -69,7 +69,7 @@ float gradient(vec3 p, int cells, uint seed) {
     return mix(mix(mix(corner[0], corner[1], s.x), mix(corner[2], corner[3], s.x), s.y),
         mix(mix(corner[4], corner[5], s.x), mix(corner[6], corner[7], s.x), s.y), s.z);
 }
-// Red holds the shape of clouds, green the wear at their edges and alpha where they stand.
+// Red holds the shape of clouds, green the wear at their edges, blue a number for each cell and alpha where they stand.
 vec4 noise(vec3 p) {
     float smooth1 = gradient(p, 4, 3u) + .5 * gradient(p, 8, 5u) + .25 * gradient(p, 16, 7u);
     float round1 = .625 * cellular(p, 4, 11u) + .25 * cellular(p, 8, 13u) + .125 * cellular(p, 16, 17u);
@@ -78,7 +78,7 @@ vec4 noise(vec3 p) {
     // Gradient noise joins the round cells into one mass.
     float mass = clamp(.5 + .75 * smooth1, 0., 1.);
     float shape = clamp((mix(round1, 1., mass * .55) - .35) / .6, 0., 1.);
-    return vec4(shape, clamp((wear - .15) / .7, 0., 1.), 0., clamp(.5 + .8 * place, 0., 1.));
+    return vec4(shape, clamp((wear - .15) / .7, 0., 1.), random3(ivec3(p * float(NOISE)), NOISE, 41u).x, clamp(.5 + .8 * place, 0., 1.));
 }
 
 // Optical depth toward the sun above four heights of the layer, for the point where the light leaves its base.
@@ -111,8 +111,10 @@ void main() {
         pixel = shadow(gl_FragCoord.xy);
         return;
     }
-    ivec2 size = textureSize(sceneDepth, 0), texel = 2 * ivec2(gl_FragCoord.xy);
-    vec2 ndc = (vec2(texel) + 1.) / vec2(size) * 2. - 1.;
+    // Painted clouds take one color for each stroke, which is wider than four pixels.
+    int part = CLOUD_FIELD.z > 0. ? 4 : 2;
+    ivec2 size = textureSize(sceneDepth, 0), texel = part * ivec2(gl_FragCoord.xy);
+    vec2 ndc = (vec2(texel) + .5 * float(part)) / vec2(size) * 2. - 1.;
     ndc.y = -ndc.y;
     vec4 far = fogMatrices[0] * vec4(ndc, 0., 1.);
     vec3 eye = EYE.xyz, ray = normalize(far.xyz / far.w - eye);
@@ -125,8 +127,8 @@ void main() {
     bool seen = false;
     for (int y = -4; y <= 5 && !seen; y += 3) {
         // Fetch the row together. Any sky texel admits this ray.
-        int row = clamp(texel.y + y, 0, size.y - 1);
-        ivec4 x = clamp(texel.x + ivec4(-4, -1, 2, 5), 0, size.x - 1);
+        int row = clamp(texel.y + y * part / 2, 0, size.y - 1);
+        ivec4 x = clamp(texel.x + ivec4(-4, -1, 2, 5) * part / 2, 0, size.x - 1);
         vec4 depths = vec4(texelFetch(sceneDepth, ivec2(x.x, row), 0).r, texelFetch(sceneDepth, ivec2(x.y, row), 0).r,
             texelFetch(sceneDepth, ivec2(x.z, row), 0).r, texelFetch(sceneDepth, ivec2(x.w, row), 0).r);
         seen = any(lessThanEqual(depths, vec4(SKY_DEPTH)));

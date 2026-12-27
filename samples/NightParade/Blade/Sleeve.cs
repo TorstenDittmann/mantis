@@ -39,16 +39,21 @@ internal sealed class Sleeve
     {
         var upper = bones[0].Rotation; var fore = upper * bones[1].Rotation; _arm[0] = bones[0].Translation; _arm[1] = _arm[0] + Vector3.Transform(new(0, 0, -Elbow), upper); _arm[2] = _arm[1] + Vector3.Transform(new(0, 0, -Wrist), fore);
         float went = time - _time; _time = time; if (went == 0) return;
-        if (!(went is > 0 and < .25f) || Vector3.Distance(_arm[1], _armWas[1]) > .5f) { Lay(down); _down = down; _arm.CopyTo(_armWas, 0); _arm.CopyTo(_from, 0); for (int i = 0; i < 150; i++) Tick(Step, down); Shade(); return; }
+        if (!(went is > 0 and < .25f) || Vector3.Distance(_arm[1], _armWas[1]) > .5f) 
+        {
+            // To hang anew takes as long as two whole pictures, so that happens once. Later the folds that it has turn with the arm.
+            bool hung = _hung; if (hung) Turned(down); else Lay(down); _hung = true; _down = down; _arm.CopyTo(_armWas, 0); _arm.CopyTo(_from, 0); for (int i = 0; i < (hung ? 10 : 150); i++) Tick(Step, down); Shade(); return;
+        }
         // No step may carry the arm further than its own half thickness, or it would leave the hose.
         float far = 0; for (int i = 0; i < 3; i++) { _from[i] = _armWas[i]; far = Max(far, Vector3.Distance(_arm[i], _armWas[i])); }
-        int n = Math.Clamp(Math.Max((int)Ceiling(went / Step), (int)Ceiling(far / .016f)), 1, 14); Span<Vector3> to = [_arm[0], _arm[1], _arm[2]]; var turned = _down;
+        // A slow computer has long pictures. It takes longer steps, or the cloth would make them longer still.
+        int n = Math.Clamp(Math.Max((int)Ceiling(went / (went > 1 / 40f ? Step * 2 : Step)), (int)Ceiling(far / .016f)), 1, 14); Span<Vector3> to = [_arm[0], _arm[1], _arm[2]]; var turned = _down;
         for (int i = 1; i <= n; i++) { float t = i / (float)n; for (int k = 0; k < 3; k++) _arm[k] = Vector3.Lerp(_from[k], to[k], t); Tick(went / n, Vector3.Normalize(Vector3.Lerp(turned, down, t))); _arm.CopyTo(_armWas, 0); }
         // It happens once in a thousand wild moves that the arm gets out of the hose. Then the cloth is laid over it again.
         _lost = Health().Lost > 2 ? _lost + 1 : 0; if (_lost > 4) { _lost = 0; Lay(down); for (int i = 0; i < 40; i++) Tick(Step, down); }
         _down = down; Shade();
     }
-    private int _lost;
+    private int _lost; private bool _hung;
 
     /// <summary>The bones of an arm that goes through three points.</summary>
     internal static Bone[] Arm(Vector3 shoulder, Vector3 elbow, Vector3 wrist)
@@ -86,6 +91,21 @@ internal sealed class Sleeve
         }
     }
 
+    // The cloth as it lay on the arm of the last picture, laid the same way on the arm of this one.
+    private void Turned(Vector3 down)
+    {
+        for (int part = 0; part < 2; part++)
+        {
+            var (along, up, side) = Axes(_armWas[part], _armWas[part + 1], _down); var (toAlong, toUp, toSide) = Axes(_arm[part], _arm[part + 1], down); var from = _armWas[1]; var to = _arm[1];
+            for (int r = 0; r < Rows; r++)
+            {
+                float t = Math.Clamp((Long * r / (Rows - 1) - Elbow) / .14f + .5f, 0, 1), much = part == 0 ? 1 - t : t;
+                for (int k = 0; k < Round; k++) { var d = _was[P(r, k)] - from; var at = to + toAlong * Vector3.Dot(d, along) + toUp * Vector3.Dot(d, up) + toSide * Vector3.Dot(d, side); _at[P(r, k)] = (part == 0 ? default : _at[P(r, k)]) + at * much; }
+            }
+        }
+        _at.CopyTo(_was, 0);
+    }
+
     private void Tick(float h, Vector3 down)
     {
         Span<Vector3> move = [_arm[0] - _armWas[0], _arm[1] - _armWas[1], _arm[2] - _armWas[2]]; float keep = Exp(-2.6f * h);
@@ -113,7 +133,7 @@ internal sealed class Sleeve
         var p = _at[i]; float best = float.MaxValue, thick = 0, share = 0; Vector3 on = default; int bone = 0;
         for (int b = 0; b < 2; b++)
         {
-            var d = _arm[b + 1] - _arm[b]; float t = Math.Clamp(Vector3.Dot(p - _arm[b], d) / d.LengthSquared(), 0, 1); var at = _arm[b] + d * t; float r = b == 0 ? .066f - .008f * t : .063f - .018f * t, far = Vector3.Distance(p, at) - r; if (far < best) (best, thick, on, share, bone) = (far, r, at, t, b);
+            var d = _arm[b + 1] - _arm[b]; float t = Math.Clamp(Vector3.Dot(p - _arm[b], d) / d.LengthSquared(), 0, 1); var at = _arm[b] + d * t; float r = b == 0 ? .066f - .004f * t : .067f - .020f * t, far = Vector3.Distance(p, at) - r; if (far < best) (best, thick, on, share, bone) = (far, r, at, t, b);
         }
         if (best >= 0) return; var out_ = p - on; float l = out_.Length(); if (l < 1e-5f) return; out_ /= l; _at[i] = on + out_ * thick; if (!last) return;
         var arm = Vector3.Lerp(move[bone], move[bone + 1], share); var slid = _at[i] - _was[i] - arm; slid -= out_ * Vector3.Dot(slid, out_); _was[i] += slid * .30f;

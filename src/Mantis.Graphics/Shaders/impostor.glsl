@@ -66,10 +66,11 @@ void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPo
 #ifdef IMPOSTOR
     vec4 shape = textureLod(impostorSurface, uv, lod);
     vec2 tilt = shape.rg * 2. - 1.;
-    // With a share of the snow, that follows the materials.
-    vec2 part = impostorSway.w > 0. ? vec2(1., .5) : vec2(1.);
+    // With a share of the snow, that follows the materials. See ImpostorUniforms for the parts of the number.
+    float bits = mod(impostorSway.w, 4.);
+    vec2 part = bits >= 2. ? vec2(1., .5) : vec2(1.);
     vec4 rough = textureLod(impostorMaterial, uv * part, max(lod - 1., 0.));
-    if (impostorSway.w > 0. && WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
+    if (bits >= 2. && WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
         snowShare += weight * (textureLod(impostorMaterial, uv * part + vec2(0., .5), max(lod - 1., 0.)).r - 1.);
     if (viewColumns.w + viewRows.w > 0.) {
         // Equal to seasonTint in season.glsl.
@@ -124,6 +125,7 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
     vec3 toward = ray / range;
 #ifdef IMPOSTOR
     snowShare = 0.;
+    keptSpecular = 1. - mod(impostorSway.w, 2.);
 #endif
     ImpostorPoint sum = ImpostorPoint(vec3(0.), 0., vec3(0.), vec4(0.), 0.);
     impostorView(view0, vec2(viewColumns.x, viewRows.x), toward, lod, sum);

@@ -38,20 +38,19 @@ Compare exits 0 for matching behavior, 1 for a difference, 2 for an invalid invo
 
 Use the [release guide](releases.md) to validate version tags, rehearse the build or publish a GitHub Release. For workflow changes run `dotnet run tests/release.cs` on Linux with Bash. A new matching version tag can publish the SDK automatically.
 
-## Developer beta
+## Build the kit
 
-[Beta checklist](beta.md) · [Packaged first session](beta-start.md) · [Compatibility](beta-compatibility.md)
+[Packaged first session](install.md) · [Changes](changes.md) · [Upgrades](upgrades.md)
 
-Use a full Git history including dev.20, .NET 11 and the [visual test dependencies](testing.md) for the complete trial. Run from the root on Linux with a fresh destination. The rebuild reads committed files from the named revision. Make changes before producing the candidate.
+Use .NET 11 and the [visual test dependencies](testing.md) for the complete trial. Run from the root on Linux with a fresh destination. The rebuild reads committed files from the named revision. Make changes before producing the candidate.
 
 ```sh
-dotnet run tools/reproduce_sdk.cs -- HEAD artifacts/beta-rebuild --emit-release
-dotnet run tools/beta_kit.cs -- artifacts/beta-rebuild artifacts/kits
+dotnet run tools/reproduce_sdk.cs -- HEAD artifacts/rebuild --emit-release
+dotnet run tools/kit.cs -- artifacts/rebuild artifacts/kits
 (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
 (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
-dotnet run tests/sdk-smoke.cs -- artifacts/beta-rebuild/release --web --desktop
-dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
-dotnet run tests/sdk-upgrade.cs -- artifacts/beta-rebuild/release --previous 0.4.0-dev.20
+dotnet run tests/sdk-smoke.cs -- artifacts/rebuild/release --web --desktop
+dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/session
 ```
 
 Set CHROMIUM_PATH if Playwright does not manage the browser. Keep the session report, review and independent tester feedback with the candidate record. The agent trial measures setup from the first doctor call through check and the first verified run. Its warm edit measurement covers the repaired run request. Use the separate [iteration benchmark](iteration.md) for comparable timings. Keep publishing and version tags separate from verification.

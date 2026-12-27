@@ -104,12 +104,15 @@ vec3 clipToBox(vec3 value, vec3 low, vec3 high) {
 }
 
 // The projection shifts geometry by sampleOffset render pixels. Look up the
-// current sample there, but reproject the unjittered output pixel into history.
+// current samples there, but reproject the unjittered output pixel into history.
 vec4 reconstruct(vec2 uv, ivec2 size) {
     vec2 pos = uv * vec2(size) + sampleOffset.xy;
     ivec2 p = ivec2(floor(pos));
-    vec3 lo = vec3(1e9), hi = vec3(-1e9), sum = vec3(0.);
-    float weight = 0.;
+    // Output pixels along a render pixel.
+    vec2 grow = vec2(textureSize(historyColor, 0)) / vec2(size);
+    if (blend.z > .5) grow = vec2(2.);
+    vec3 lo = vec3(1e9), hi = vec3(-1e9), wide = vec3(0.), sharp = vec3(0.), squares = vec3(0.);
+    float wideWeight = 0., sharpWeight = 0., closest = 0.;
     vec4 motion = vec4(0.);
     float nearest = -1.;
     for (int y = -1; y <= 1; y++)
@@ -119,35 +122,52 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
             vec3 c = neighbor(at, size);
             lo = min(lo, c);
             hi = max(hi, c);
-            // Smooth support across texel boundaries avoids ringing on silhouettes.
             vec2 delta = vec2(q) + .5 - pos;
-            float d = dot(delta, delta);
-            float t = max(0., 1. - d / 2.25);
-            float w = t * t * t;
-            sum += c * w;
-            weight += w;
+            // A pixel without history takes a wide filter, which leaves no stairs on silhouettes.
+            float t = max(0., 1. - dot(delta, delta) / 2.25), w = t * t * t;
+            wide += c * w;
+            wideWeight += w;
+            squares += c * c * w;
+            // Beside a history it takes one about as wide as an output pixel, so the picture gains detail from every offset.
+            delta *= grow;
+            w = exp(-2. * dot(delta, delta));
+            sharp += c * w;
+            sharpWeight += w;
+            closest = max(closest, w);
             vec4 m = texelFetch(motionVectors, at, 0);
             if (m.w > 0. && m.z > nearest) {
                 motion = m;
                 nearest = m.z;
             }
         }
-    vec3 now = clamp(sum / max(weight, 1e-4), lo, hi);
+    vec3 now = clamp(wide / max(wideWeight, 1e-4), lo, hi);
     vec2 prev = uv - motion.xy * vec2(.5, rowDirection);
     if (blend.z < .5 && (motion.w == 0. || motion.w >= .75) &&
         all(greaterThanEqual(prev, vec2(0.))) && all(lessThan(prev, vec2(1.)))) {
-        vec4 old = texelFetch(previousMotion, ivec2(prev * vec2(size)), 0);
-        // Reject uncovered edges and crossing objects without searching distant rings.
-        float mismatch = length((motion.xy - old.xy) * vec2(size) * .5);
-        float trust = 1. - smoothstep(.5, 3., mismatch);
-        if ((old.w > 0.) != (motion.w > 0.) || abs(old.z - motion.z) > .01) trust = 0.;
+        ivec2 origin = ivec2(prev * vec2(size));
+        vec4 old = texelFetch(previousMotion, origin, 0);
+        // Another motion at another distance is another surface: an uncovered edge or a crossing object. A camera that
+        // turns faster than a frame ago changes the motion of everything, and that keeps its history.
+        float changed = smoothstep(.25, 1.5, length((motion.xy - old.xy) * vec2(size) * .5)), trust = 1.;
+        if ((old.w > 0.) != (motion.w > 0.)) changed = 1.;
+        if (changed > 0.) {
+            // The pixel takes the motion of the nearest surface around it, so look for that surface around the old place.
+            float apart = 1.;
+            for (int k = 0; k < 9; k++) {
+                vec4 m = texelFetch(previousMotion, clamp(origin + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), size - 1), 0);
+                apart = min(apart, abs(m.z - motion.z) / max(motion.z, 1e-6));
+            }
+            trust = 1. - changed * smoothstep(.03, .12, apart);
+        }
         vec3 past = toYCoCg(toWeighted(history(prev, vec2(textureSize(historyColor, 0)))));
-        vec3 clipped = clamp(past, lo, hi);
-        // Prefer frames whose jitter location landed near this output pixel.
-        vec2 phase = fract(pos) - .5;
-        float fresh = (1. - blend.x) * mix(1.4, .65, smoothstep(0., .38, dot(phase, phase)));
+        // The bounds follow the wide filter, which changes evenly between render pixels, so clipping leaves no blocks.
+        vec3 mean = wide / max(wideWeight, 1e-4), spread = sqrt(max(squares / max(wideWeight, 1e-4) - mean * mean, vec3(0.))) * 2.;
+        vec3 clipped = clamp(past, mean - spread, mean + spread);
+        // Frames whose sample lies near this output pixel count for more.
+        float fresh = (1. - blend.x) * mix(.04, 2.4, closest);
         float reactive = smoothstep(.04, .2, abs(past.x - clipped.x));
-        now = mix(now, clipped, min(blend.x * 1.05, clamp(1. - fresh, 0., .97)) * trust * (1. - reactive));
+        float keep = clamp(1. - fresh, 0., .98) * trust * (1. - reactive);
+        now = mix(mix(now, sharp / max(sharpWeight, 1e-6), step(1e-5, sharpWeight) * smoothstep(.2, .7, trust * (1. - reactive))), clipped, keep);
     }
     float alpha = texelFetch(sceneColor, clamp(p, ivec2(0), size - 1), 0).a;
     return vec4(max(fromWeighted(fromYCoCg(now)), vec3(0.)), alpha);

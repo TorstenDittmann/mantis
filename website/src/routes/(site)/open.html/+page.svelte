@@ -3,19 +3,6 @@
   import Cta from "#lib/site/Cta.svelte";
   import Head from "#lib/site/Head.svelte";
   import { picture } from "#lib/site/media.ts";
-
-  // One picture for each release, of something it added.
-  const pictures: Record<string, [string, string]> = {
-    "0.4.0-beta.13": ["crosstown", "Street traffic in Crosstown"],
-    "0.4.0-beta.12": ["radu", "Oathbreaker"],
-    "0.4.0-beta.11": ["spanbreaker", "Spanbreaker"],
-    "0.4.0-beta.10": ["tinderbox", "Fire and smoke"],
-    "0.4.0-beta.9": ["ruin", "Breakable structures"],
-    "0.4.0-beta.7": ["c-daylight-460", "Climbing"],
-    "0.4.0-beta.6": ["b-poster", "The Bridge Wakes"],
-    "0.4.0-beta.5": ["c-rain-1860", "Rain"],
-    "0.4.0-beta.4": ["sunrise", "First Light"],
-  };
 </script>
 
 <Head
@@ -28,16 +15,19 @@
     <div class="w">
       <h2>Releases</h2>
       <ol>
-        {#each releases as release (release.v)}
-          {@const shot = pictures[release.v]}
+        {#each releases as release (release.version)}
           <li>
             <figure>
-              {#if shot}
-                <img src={picture(shot[0], true)} alt={shot[1]} loading="lazy" />
+              {#if release.picture}
+                <img
+                  src={picture(release.picture.name, true)}
+                  alt={release.picture.alt}
+                  loading="lazy"
+                />
               {/if}
             </figure>
             <div class="rv">
-              <a href={release.url}>{release.v.replace("0.4.0-", "")}</a>
+              <a href={release.url}>{release.version}</a>
               <time>{release.date}</time>
             </div>
             <ul>

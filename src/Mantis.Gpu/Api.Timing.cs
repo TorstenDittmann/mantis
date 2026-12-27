@@ -71,6 +71,8 @@ public static unsafe partial class Api
                 {
                     frame.State = TimingFrame.Recording;
                     frame.Count = 0;
+                    frame.NextTraceSlot = -1;
+                    frame.SplitTrace = false;
                     frame.Number = -1;
                     return frame;
                 }
@@ -83,6 +85,9 @@ public static unsafe partial class Api
         public const int Free = 0, Recording = 1, Drawing = 2, Drawn = 3, Mapping = 4, Mapped = 5, Failed = 6;
         public nint QuerySet, Resolved, Readback;
         public readonly int[] Slots = new int[TimedPassLimit];
+        public readonly int[] TraceSlots = new int[TimedPassLimit];
+        public int NextTraceSlot;
+        public bool SplitTrace;
         public int Count;
         public long Number = -1;
         // The newest timestamp this buffer has ever held. Anything up to it was not written since.
@@ -96,6 +101,8 @@ public static unsafe partial class Api
         {
             if (slot < 0 || Count >= TimedPassLimit) return null;
             Slots[Count] = slot;
+            TraceSlots[Count] = NextTraceSlot >= 0 ? NextTraceSlot : slot;
+            NextTraceSlot = -1;
             return (uint)(2 * Count++);
         }
 
@@ -203,6 +210,16 @@ public static unsafe partial class Api
     {
         if (slot >= GPUTimingSlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
         Get<CommandBuffer>(commandBuffer).TimingSlot = slot;
+    }
+
+    // Attribute just the next pass to a finer slot in the numbered trace. The stage totals, overlap and
+    // missing-timestamp counts keep using the original slot, with no additional queries or readbacks.
+    internal static void TraceNextGPUPass(nint commandBuffer, int slot)
+    {
+        if ((uint)slot >= GPUTimingSlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
+        if (Get<CommandBuffer>(commandBuffer).Timing is not { } timing) return;
+        timing.NextTraceSlot = slot;
+        timing.SplitTrace = true;
     }
 
     /// <summary>Number the frame a command buffer draws, so <see cref="TakeGPUFrameTicks"/> can say whose times it returns.</summary>
@@ -321,7 +338,9 @@ public static unsafe partial class Api
                     // A host that never takes results reuses the oldest.
                     var ticksOf = timing.Done.Count >= 2 * TimingFramesInFlight ? timing.Done.Dequeue().Ticks
                         : timing.Spare.TryPop(out var spare) ? spare : new ulong[GPUTimingSlotCount];
-                    sums.CopyTo(ticksOf);
+                    if (frame.SplitTrace)
+                        ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.TraceSlots.AsSpan(0, frame.Count), ticksOf);
+                    else sums.CopyTo(ticksOf);
                     timing.Done.Enqueue((frame.Number, ticksOf));
                 }
                 timing.LatestSubmit = frame.SubmittedAt;

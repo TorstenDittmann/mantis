@@ -134,9 +134,11 @@ public sealed class Zip
 
     /// <summary>
     /// Write stored (uncompressed) entries in order, with a DOS date and Unix attributes, as Python's zipfile does for
-    /// ZipInfo members. Duplicate names are written as given.
+    /// ZipInfo members. Duplicate names are written as given. deflate names the entries to compress, and attributes
+    /// gives an entry its own Unix attributes.
     /// </summary>
-    public static byte[] Write(IEnumerable<(string Name, byte[] Data)> entries, ushort date = 0x21, uint externalAttributes = 0)
+    public static byte[] Write(IEnumerable<(string Name, byte[] Data)> entries, ushort date = 0x21, uint externalAttributes = 0,
+        Func<string, bool>? deflate = null, Func<string, uint>? attributes = null)
     {
         using var output = new MemoryStream();
         var central = new MemoryStream();
@@ -146,31 +148,43 @@ public sealed class Zip
             var nameBytes = Encoding.UTF8.GetBytes(name);
             var flags = (ushort)(nameBytes.Length == name.Length ? 0 : 0x800);
             var crc = Crc32(data);
+            var packed = data;
+            var method = (ushort)0;
+            if (deflate?.Invoke(name) == true)
+            {
+                using var stream = new MemoryStream();
+                using (var compressor = new DeflateStream(stream, CompressionLevel.SmallestSize))
+                    compressor.Write(data);
+                packed = stream.ToArray();
+                method = 8;
+            }
             var offset = (uint)output.Position;
             var header = new byte[30];
             BinaryPrimitives.WriteUInt32LittleEndian(header, 0x04034b50);
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 20);
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), flags);
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), method);
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), date);
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(14), crc);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18), (uint)data.Length);
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18), (uint)packed.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(22), (uint)data.Length);
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), (ushort)nameBytes.Length);
             output.Write(header);
             output.Write(nameBytes);
-            output.Write(data);
+            output.Write(packed);
             var record = new byte[46];
             BinaryPrimitives.WriteUInt32LittleEndian(record, 0x02014b50);
             record[4] = 20;
             record[5] = 3; // Unix
             BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(6), 20);
             BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), flags);
+            BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(10), method);
             BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(14), date);
             BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(16), crc);
-            BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(20), (uint)data.Length);
+            BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(20), (uint)packed.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(24), (uint)data.Length);
             BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(28), (ushort)nameBytes.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(38), externalAttributes);
+            BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(38), attributes?.Invoke(name) ?? externalAttributes);
             BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(42), offset);
             central.Write(record);
             central.Write(nameBytes);

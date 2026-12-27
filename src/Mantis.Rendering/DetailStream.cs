@@ -41,6 +41,26 @@ public sealed class DetailStream
         set => field = value is >= 1 and <= 16 ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = 2;
 
+    /// <summary>Optional likely next camera. Live terrain uses its view and lights to warm weight maps.
+    /// Foliage uses its eye to prepare plants within the existing retention distance.</summary>
+    public Scene? TerrainPrefetch { get; set; }
+
+    /// <summary>Weight texels or scatter candidates per live call on the drawing thread, per terrain or
+    /// foliage set. A row of weights can finish. Complete-detail draws ignore this limit.</summary>
+    public int TerrainSamples
+    {
+        get;
+        set => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 2048;
+
+    /// <summary>Bytes of new weight maps or repacked plant pages per live call, per terrain or foliage set.
+    /// One larger upload can proceed alone. Does not include mesh changes or renderer cache misses.</summary>
+    public long TerrainUploadBytes
+    {
+        get;
+        set => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 2L << 20;
+
     /// <summary>
     /// How far ahead of the camera detail starts to load, in world units. Use at least the distance the camera covers
     /// while a detail loads. It applies to the ranges of a <see cref="ResidentScene"/> and to textures.

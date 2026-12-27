@@ -307,7 +307,9 @@ public sealed class WeatherTests
         Check(new Weather { Wetness = -.1f });
         Check(new Weather { Streaks = 1.5f });
         Check(new Weather { StreakWeight = 1.5f });
+        Check(new Weather { StreakDepth = 1.5f });
         Check(new Weather { FlakeVariety = -.1f });
+        Check(new Weather { Strokes = 1.1f });
         Check(new Weather { Flakes = float.NaN });
         Check(new Weather { Ripples = -.1f });
         Check(new Weather { DropColor = new(1, -1, 1) });

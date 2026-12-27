@@ -108,6 +108,8 @@ smoke.Draw(scene);
 | `Wear` | How far the puff has worn into wisps, times `PuffStyle.Erosion` |
 | `Start` | Scene seconds when the puff appeared. The gas boils from then on. |
 
+`PuffStyle.Strokes` makes the gas look painted, from 0 (default) to 1: large patches with an edge, a lit top and a cool underside. Thin gas gets smaller patches. At 1 it reads one sample of noise instead of two.
+
 The field sorts its puffs from the farthest to the nearest and draws them as one batch, with the same program as `ParticleLook.Puff`. `Add` returns false when the field is full. Use one field for all smoke that can overlap, and call `scene.SortTransparent(eye)` when other clouds are near it.
 
 ## Let smoke cast shadows

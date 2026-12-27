@@ -5,16 +5,19 @@ namespace MantisProject;
 
 /// <summary>
 /// The studio, for pictures of one thing or one place. NIGHT_STAGE chooses it, and a shipped game never sets it:
-/// "place:momiji@18.5" stands on a place at an hour, "at:-300,-250,90@6" stands anywhere and looks that many degrees from north, with an eel in the sleeve if ":eel" follows,
-/// "hunt:ID:STEP" begins a step, "walker:let", "walker:bow" and "walker:chased" go down the mill road with somebody behind, "back" is the road from the pond at night, "read:LEAF" opens the scroll, and "show:NAME" or "show:NAME@11" puts one thing on a turntable. NIGHT_EYE="x,y,z:x,y,z:degrees" moves the camera.
+/// "litter" begins with the hunt for the ape instead of the open island, "place:momiji@18.5" stands on a place at an hour, "at:-300,-250,90@6" stands anywhere and looks that many degrees from north, with an eel in the sleeve if ":eel" follows, with facts if ":smithy.end=fire+smithy.later=1" follows and with frozen hands after ":cold",
+/// "hunt:ID:STEP" begins a step, "mikoshi:up", "mikoshi:over", "mikoshi:cut" and "mikoshi:by" meet the monk below the ridge, "beans:still", "beans:fast", "beans:runs" and "beans:by" hear somebody wash beans beside the mill road, "walker:let", "walker:bow" and "walker:chased" go down the mill road with somebody behind, "back" is the road from the pond at night, "read:LEAF" opens the scroll, and "show:NAME" or "show:NAME@11" puts one thing on a turntable. NIGHT_EYE="x,y,z:x,y,z:degrees" moves the camera.
 /// </summary>
 internal static class Show
 {
     public static readonly string? Stage = Environment.GetEnvironmentVariable("NIGHT_STAGE");
+    /// <summary>One picture is asked for, so whatever belongs into it is made at once, however long it takes. In the game nothing waits.</summary>
+    public static bool Still => Stage != null || Eye != null;
     /// <summary>NIGHT_PAD=1 shows the buttons of a controller in every hint, for pictures.</summary>
     public static readonly bool Pad = Environment.GetEnvironmentVariable("NIGHT_PAD") == "1";
-    /// <summary>NIGHT_MENU=1 opens the title at the page with the keys.</summary>
-    public static readonly bool Menu = Environment.GetEnvironmentVariable("NIGHT_MENU") == "1";
+    /// <summary>NIGHT_MENU=controls or settings opens the title at that page, and NIGHT_LIGHT=0 to 10 sets the bar for brightness.</summary>
+    public static readonly string? Menu = Environment.GetEnvironmentVariable("NIGHT_MENU");
+    public static readonly int? Light = int.TryParse(Environment.GetEnvironmentVariable("NIGHT_LIGHT"), out int light) ? light : null;
     private static readonly Dictionary<string, Action<Canvas>> Things = [];
 
     /// <summary>Put a thing on the turntable at the point (0, 0, 0). It is asked to draw itself in every picture.</summary>
@@ -28,11 +31,11 @@ internal static class Show
     static Show()
     {
         // One line for each piece, so that its things are known: Blade.Things.Show(), and so on.
-        Folk.Likeness.Shows();
-        Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Yokai.LongNeckShow.Add();
+        Folk.Likeness.Shows(); Folk.Travellers.Shows();
+        Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Tale.ParadePicture.Shows(); Yokai.LongNeckShow.Add(); Yokai.MikoshiPicture.Add(); Yokai.Drowned.Shows(); Pass.Frost.Shows(); Coast.Lend.Shows();
         Homes.Matter.Shown();
-        DogShape.Shows();
+        DogShape.Shows(); Yokai.TanukiSight.Shows();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));
-        Great.ApeShow.Show(); Great.SatoriLook.Show();
+        Great.ApeShow.Show(); Great.SatoriLook.Show(); Blade.RankShape.Shows(); Hounds.MacaqueLook.Show();
     }
 }

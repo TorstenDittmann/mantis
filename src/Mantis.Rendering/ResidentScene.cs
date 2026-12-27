@@ -60,6 +60,8 @@ public sealed class ResidentScene
     /// <summary>Instances that share a page. Only a single registration may hold more. Fewer make an edit cheaper, more save draws.</summary>
     internal int PageLimit { get; init; } = PageCapacity;
 
+    internal bool StreamPages { get; init; }
+
     internal readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
         bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap,
         int Layers, bool ReceiveSunShadow);
@@ -71,7 +73,7 @@ public sealed class ResidentScene
         // Ordinary handles sort before the cells of a ResidentGroups, whose slots hold the group above the entry.
         public readonly SortedDictionary<long, Cell> Cells = [];
         public int Count, Blocks;
-        public Batch? Packed;
+        public Batch? Packed, Previous;
         public bool Fits(Cell cell, int limit) => Count + cell.Batch.Instances.Length <= limit && Blocks + cell.Blocks <= MaxBlocks;
     }
     private readonly Dictionary<Key, List<Page>> _pages = [];
@@ -168,7 +170,8 @@ public sealed class ResidentScene
         page.Count -= cell.Batch.Instances.Length;
         page.Blocks -= cell.Blocks;
         page.Cells.Remove(handle);
-        page.Packed = null;
+        // Never replay cells which have been evicted.
+        page.Previous = page.Packed = null;
         if (page.Count == 0)
         {
             var pages = _pages[page.Key];
@@ -261,6 +264,8 @@ public sealed class ResidentScene
         _drawn = null;
         page.Count += instances;
         page.Blocks += cell.Blocks;
+        // An addition may wait for the next frame. Everything in the previous page is still valid.
+        if (StreamPages) page.Previous ??= page.Packed;
         page.Packed = null;
         _locations.Add(handle, page);
     }
@@ -314,8 +319,33 @@ public sealed class ResidentScene
     /// <summary>Append pages, including offscreen ones, so the renderer retains their buffers.</summary>
     public void AppendTo(Scene scene)
     {
+        var unlimited = new UploadBudget(long.MaxValue);
+        AppendTo(scene, ref unlimited);
+    }
+
+    // Charge immutable pages, including edits to existing buffers. A page larger than the frame
+    // allowance goes alone. Once a page has to wait, give it first claim on the next frame.
+    internal struct UploadBudget(long bytes)
+    {
+        private long _used;
+        public int Pending;
+
+        public bool Take(long cost)
+        {
+            if (Pending != 0 || cost > bytes - _used && _used > 0)
+            {
+                Pending++;
+                return false;
+            }
+            _used += cost;
+            return true;
+        }
+    }
+
+    internal void AppendTo(Scene scene, ref UploadBudget budget)
+    {
         ArgumentNullException.ThrowIfNull(scene);
-        var drawn = Drawn();
+        var drawn = Drawn(ref budget);
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn))
             if (batch.Mesh.VertexRevision != 0)
                 throw new InvalidOperationException("A resident mesh changed. Replace it with immutable geometry.");
@@ -325,39 +355,53 @@ public sealed class ResidentScene
     }
 
     // The packed pages in draw order. Kept until an edit, so that a frame copies them in one piece.
-    private List<Batch> Drawn()
+    private List<Batch> Drawn(ref UploadBudget budget)
     {
         if (_drawn != null) return _drawn;
+        int before = budget.Pending;
         var drawn = _held;
         if (drawn == null)
         {
             var pages = Ordered();
             drawn = new(pages.Count);
-            // Foliage registers the same plants for several detail levels. Share their two large uploads
-            // when rebuilding those pages together. Each level still has its own bounds and visibility tests.
-            Dictionary<(Instance[], float[]), Page>? levels = null;
+            // Detail levels and parts of the same objects change together, and their pages hold the same instances.
+            // One copy of them and their reaches serves all, in memory and on the GPU. Each level still has its own
+            // bounds and visibility tests.
+            Dictionary<(Instance[], float[]?), Page>? levels = null;
             foreach (var page in pages)
             {
                 if (page.Packed == null)
                 {
+                    // A reach buffer is padded to a vector. Charge shared data at each level,
+                    // just as TerrainFoliage.InstanceBytes does, and include the culling blocks.
+                    long cost = page.Count * 80L + page.Blocks * 64L;
+                    if (page.Key.Passes == RenderPass.Color) cost += ((page.Count + 3) / 4) * 16L;
+                    if (!budget.Take(cost))
+                    {
+                        if (page.Previous is { } last) drawn.Add(last);
+                        continue;
+                    }
                     ResidentPage? shared = null;
                     bool sameBoxes = false;
-                    if (_pages.Count > 1 && page.Key.Passes == RenderPass.Color && page.Cells.Values.First() is { Reaches: { } reaches } first)
+                    if (_pages.Count > 1)
                     {
                         levels ??= [];
-                        var key = (first.Batch.Instances, reaches);
+                        var first = page.Cells.Values.First();
+                        var key = (first.Batch.Instances, first.Reaches);
                         if (levels.TryGetValue(key, out var other) && SamePlants(page, other, out sameBoxes))
                             shared = other.Packed!.Value.Resident;
                         else levels[key] = page;
                     }
                     page.Packed = Pack(page, shared, sameBoxes);
+                    page.Previous = null;
                 }
                 drawn.Add(page.Packed.Value);
             }
         }
         _drawnDistance = false;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn)) _drawnDistance |= batch.Resident!.UsesDistance;
-        return _drawn = drawn;
+        if (budget.Pending == before) _drawn = drawn;
+        return drawn;
     }
 
     // One matching cell is only a hint. Mesh parts can split across pages at different places.
@@ -444,7 +488,7 @@ public sealed class ResidentScene
         {
             Resident = new ResidentPage(this, packed, records, page.Blocks, new(low, high), Occluder,
                 (!key.Bounded || Slack > 0) && key.Mesh.Surface != Surface.Foliage
-                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), Slack, reaches, sameBoxes ? shared?.Spans : null)
+                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), Slack, reaches, sameBoxes && reaches != null ? shared?.Spans : null)
         };
     }
 }
@@ -643,26 +687,46 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         return true;
     }
 
+    // The longest gap between two runs that one draw covers, in instances and in triangles.
+    private const int MostBeside = 64, TrianglesBeside = 1500;
+
     // Direct reference path, also used for secondary cameras and shadow maps. A hidden caster can
     // still reach the camera. Always test the pass's own projection.
     internal int Visible(in Matrix4x4 volume, Vector3 eye, bool cull, Span<(int First, int Count)> runs,
-        in LodProjection lod = default)
+        in LodProjection lod = default, bool bridge = false)
     {
         int n = 0;
         // A block of plants can be far larger than the volume, so a block that reaches into it tests each instance.
         bool refine = cull && Refine;
         var (center, radius) = refine ? InstanceBlocks.LocalBounds(packed.Mesh) : default;
+        // A mirror has many small runs, where one more draw costs more than some instances beside the volume, which clipping
+        // drops. With bridge a run goes on over a short gap, but never over instances of another level: those would be drawn
+        // twice. Kept shadow maps need the exact runs, or a caster out of their reach would redraw them.
+        int gap = bridge ? Math.Min(MostBeside, 3 * TrianglesBeside / Math.Max(1, packed.Mesh.IndexCount)) : 0, beside = 0;
         foreach (ref readonly var block in Blocks.AsSpan(0, BlockCount))
         {
-            if (cull && !Geometry.Visible(block.Min, block.Max, volume)) continue;
+            if (cull && !Geometry.Visible(block.Min, block.Max, volume))
+            {
+                beside = Ranged ? gap + 1 : beside + block.Count;
+                continue;
+            }
             int step = PerInstance || refine ? 1 : block.Count;
             for (int first = block.First; first < block.First + block.Count; first += step)
             {
-                if (Ranged && !InRange(block, eye, lod, first)) continue;
-                if (refine && !InVolume(volume, packed.Instances[first].Model, center, radius)) continue;
-                if (n != 0 && runs[n - 1].First + runs[n - 1].Count == first)
-                    runs[n - 1].Count += step;
+                if (Ranged && !InRange(block, eye, lod, first))
+                {
+                    beside = gap + 1;
+                    continue;
+                }
+                if (refine && !InVolume(volume, packed.Instances[first].Model, center, radius))
+                {
+                    beside += step;
+                    continue;
+                }
+                if (n != 0 && beside <= gap && runs[n - 1].First + runs[n - 1].Count + beside == first)
+                    runs[n - 1].Count += beside + step;
                 else runs[n++] = (first, step);
+                beside = 0;
             }
         }
         return n;

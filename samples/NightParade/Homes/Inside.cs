@@ -7,7 +7,7 @@ namespace MantisProject.Homes;
 /// <summary>What is under the roof of the miller. The family sleeps round the hearth since the thing in the pond has bowed to the girl.</summary>
 internal static partial class Farmhouse
 {
-    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Shell(shell, fine); Rafters(shell, inside); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 12 };
+    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Hounds.Few.Steps(shell, fine, inside); Shell(shell, fine); Rafters(shell, inside, Roof, X, Z); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 12 };
 
     /// <summary>The middle of the hearth, on the floor boards, and half its width.</summary>
     public static readonly Vector3 Fire = new(.95f, Raised, .25f);
@@ -20,6 +20,8 @@ internal static partial class Farmhouse
         const float t = .09f;
         // The floors: earth, boards, veranda, and the stone to step up.
         Box(-X, X, -Z, Z, -.4f, .11f); Box(Step, X, -Z, Z, -.4f, Raised); Box(Step - .1f, X + .12f, Z, Z + .95f, -.4f, Raised - .02f); Box(-.42f, .72f, Z + 1.02f, Z + 1.58f, -.4f, .26f); Box(Step - .46f, Step, -1.5f, 1.5f, -.4f, .29f);
+        // The beaten earth round the house, higher than the yard. Nobody stands in it up to the knees.
+        Box(-7.2f, 7.2f, -5.0f, 5.12f, -.9f, .09f); Box(-7.55f, 7.55f, -5.35f, 5.48f, -.9f, -.20f);
         // The walls, with the great door and the first paper door open.
         Box(-X - t, X + t, -Z - t, -Z + t, 0, Plate); Box(-X - t, -X + t, -Z, Z, 0, Plate); Box(X - t, X + t, -Z, Z, 0, Plate);
         Box(-X, -X + Ken, Z - t, Z + t, 0, Plate); Box(-X + 2 * Ken, Step + t, Z - t, Z + t, 0, Plate); Box(Step + .98f, X, Z - t, Z + t, Raised, Plate);
@@ -56,7 +58,7 @@ internal static partial class Farmhouse
         foreach (int z in (int[])[-1, 1])
         {
             float y = Roof.Under(0, 1.85f) - .24f; m.Log(Looks.Smoked, new(-Roof.Top + .1f, y, z * 1.85f), new(Roof.Top - .1f, y, z * 1.85f), .085f, .07f, new(0, -.03f, 0), null, .06f, 10);
-            for (int i = 1; i < 7; i++) { float x = -X + i * Ken; m.Timber(Looks.Smoked, new(x, Plate + .44f, z * 1.85f), new(x, y - .05f, z * 1.85f), .11f, .10f, Vector3.UnitX, null, .006f); m.Lash(Looks.Rope, new(x, y, z * 1.85f), Vector3.UnitX, .082f, .009f, 4); }
+            for (int i = 1; i < 7; i++) { float x = -X + i * Ken; m.Timber(Looks.Smoked, new(x, Plate + .44f, z * 1.85f), new(x, y - .05f, z * 1.85f), .11f, .10f, Vector3.UnitX, null, .006f); m.Lash(Looks.Rope, new(x, y, z * 1.85f), Vector3.UnitX, .084f, .018f, 2, false); }
         }
         for (int i = 1; i < 7; i++) { float x = -X + i * Ken; m.Log(Looks.Smoked, new(x + .06f, Roof.Under(0, 1.1f) - .20f, -1.25f), new(x + .06f, Roof.Under(0, 1.1f) - .20f, 1.25f), .055f, .05f, default, null, .06f, 9); }
         m.Log(Looks.Smoked, new(-Roof.Top + .1f, Roof.Under(0, 0) - .25f, 0), new(Roof.Top - .1f, Roof.Under(0, 0) - .25f, 0), .09f, .075f, default, null, .05f, 10);
@@ -113,26 +115,36 @@ internal static partial class Farmhouse
 
     // ---------------------------------------------------------------- the great room
 
-    private static void Hearth(Maker m)
+    /// <summary>A square hearth in the boards, with embers, a hook that slides, and a kettle.</summary>
+    /// <param name="rise">How high above the floor the beam is on which the hook hangs, and where that beam runs if not over the fire.</param>
+    internal static void Pithole(Maker m, Vector3 f, float rise, float? beam = null)
     {
-        var f = Fire; float r = Pit; for (int k = 0; k < 4; k++) { float a = k * PI / 2; var o = new Vector3(Cos(a), 0, Sin(a)); var s = new Vector3(-Sin(a), 0, Cos(a)); m.Timber(Looks.Pillar, f + o * (r - .055f) - s * (r - (k % 2) * .11f) + new Vector3(0, .002f, 0), f + o * (r - .055f) + s * (r - (k % 2) * .11f) + new Vector3(0, .002f, 0), .11f, .075f, o, new(1.2f, 1.15f, 1.1f), .001f, default, .008f); m.Flat(Looks.Stove, f + o * (r - .11f) - s * r + new Vector3(0, -.30f, 0), s * r * 2, new(0, .28f, 0), -o, new(.5f, .46f, .42f), 6, 3, .008f); }
+        float high = rise - .20f;
+        const float r = Pit; for (int k = 0; k < 4; k++) { float a = k * PI / 2; var o = new Vector3(Cos(a), 0, Sin(a)); var s = new Vector3(-Sin(a), 0, Cos(a)); m.Timber(Looks.Pillar, f + o * (r - .055f) - s * (r - (k % 2) * .11f) + new Vector3(0, .002f, 0), f + o * (r - .055f) + s * (r - (k % 2) * .11f) + new Vector3(0, .002f, 0), .11f, .075f, o, new(1.2f, 1.15f, 1.1f), .001f, default, .008f); m.Flat(Looks.Stove, f + o * (r - .11f) - s * r + new Vector3(0, -.30f, 0), s * r * 2, new(0, .28f, 0), -o, new(.5f, .46f, .42f), 6, 3, .008f); }
         m.Sheet(Looks.Ash, (u, v) => { float x = (u - .5f) * (r - .10f) * 2, z = (v - .5f) * (r - .10f) * 2, d = Sqrt(x * x + z * z); return f + new Vector3(x, -.13f + .055f * Exp(-Pow((d - .20f) / .09f, 2)) - .02f * Exp(-d * d * 60) + .006f * Sin(d * 75) * Math.Clamp((d - .2f) * 8, 0, 1) + .007f * Maker.Wave(x * 14, z * 14, 191), z); }, 40, 40, Vector3.UnitY, (u, v) => new(u * .7f, v * .7f));
         for (int i = 0; i < 22; i++) { float a = Maker.Dice(i, 192) * Tau, d = .13f * Sqrt(Maker.Dice(i, 193)); bool hot = i % 2 == 0; var p = f + new Vector3(d * Cos(a), -.115f + .035f * Maker.Dice(i, 194), d * Sin(a)); var way = new Vector3(Cos(a * 3), .35f * Maker.Dice(i, 195), Sin(a * 3)); m.Tube(hot ? Looks.Ember : Looks.Coal, [p - way * .035f, p, p + way * .035f], _ => .012f + .007f * Maker.Dice(i, 196), null, 7, (t, turn) => 1 + .22f * Maker.Wave(turn * 2, t * 4 + i, 197), 0, true); }
         for (int i = 0; i < 4; i++) { float a = i * PI / 2 + .5f; var d = new Vector3(Cos(a), 0, Sin(a)); m.Log(Looks.Cedar, f + d * .07f + new Vector3(0, -.07f, 0), f + d * .34f + new Vector3(0, -.075f, 0), .024f, .030f, default, new(.5f, .4f, .32f), .1f, 8); }
         // The hook that slides: a cane, an iron rod in it, and a fish of wood that holds both. It is black as tar.
-        var top = f + new Vector3(0, 3.35f, 0); m.Cord(Looks.Rope, .010f, new Vector3(f.X, 4.05f, f.Z), new Vector3(f.X, 3.7f, f.Z), top); m.Lash(Looks.Rope, new(f.X, 3.92f + .06f, 0), Vector3.UnitX, .19f, .011f, 5); m.Bamboo(Looks.Cane, top, f + new Vector3(0, 1.05f, 0), .026f, new(.6f, .55f, .5f)); m.Tube(Looks.Iron, [f + new Vector3(0, 1.1f, 0), f + new Vector3(0, .62f, 0), f + new Vector3(.012f, .555f, 0), f + new Vector3(.034f, .545f, 0), f + new Vector3(.045f, .575f, 0)], _ => .0075f, null, 8, null, 0, true);
+        var top = f + new Vector3(0, high, 0); m.Cord(Looks.Rope, .010f, new Vector3(f.X, f.Y + high + .20f, f.Z), new Vector3(f.X, f.Y + high - .15f, f.Z), top); m.Lash(Looks.Rope, new(f.X, f.Y + high + .13f, beam ?? f.Z), Vector3.UnitX, .19f, .011f, 5); m.Bamboo(Looks.Cane, top, f + new Vector3(0, 1.05f, 0), .026f, new(.6f, .55f, .5f)); m.Tube(Looks.Iron, [f + new Vector3(0, 1.1f, 0), f + new Vector3(0, .62f, 0), f + new Vector3(.012f, .555f, 0), f + new Vector3(.034f, .545f, 0), f + new Vector3(.045f, .575f, 0)], _ => .0075f, null, 8, null, 0, true);
         m.Sheet(Looks.Pillar, (u, v) => { float x = (u - .52f) * .42f, a = v * Tau, body = .058f * Pow(Max(0, Sin(PI * Pow(u, .72f))), .7f) + (u > .86f ? (u - .86f) * .34f : 0) + .004f; return f + new Vector3(x, .92f + .035f * Sin(u * 4) + body * Cos(a), body * (u > .86f ? .22f : .44f) * Sin(a)); }, 40, 16, Vector3.UnitY, (u, v) => new(u * .4f, v * .2f), (u, v) => new(1.1f, 1, .9f, .7f + .3f * Abs(Sin(u * 50 + Sin(v * Tau) * 2))), (u, v, n) => { float a = v * Tau; return Vector3.Dot(n, new(0, Cos(a), Sin(a))) < 0 ? -n : n; });
         Put(m, f + new Vector3(.034f, .345f, 0), .5f, TeaKettle);
+    }
+    /// <summary>A shelf for the god of a house: a small shrine, a cord of straw with paper, and two flasks.</summary>
+    internal static void Altar(Maker q)
+    {
+        q.Timber(Looks.Hinoki, new(-.55f, 0, 0), new(.55f, 0, 0), .34f, .024f, Vector3.UnitZ, null, .001f); foreach (float x in (float[])[-.45f, .45f]) q.Timber(Looks.Hinoki, new(x, -.20f, -.15f), new(x, -.015f, .12f), .03f, .03f, Vector3.UnitX, null, .001f);
+        q.Box(Looks.Hinoki, new(.26f, .20f, .15f), new Vector3(0, .125f, -.03f)); q.Box(Looks.Dark, new(.10f, .13f, .01f), new Vector3(0, .115f, .045f)); foreach (int s in (int[])[-1, 1]) { q.Timber(Looks.Hinoki, new(s * .10f, .015f, .06f), new(s * .10f, .225f, .06f), .012f, .012f, null, null, .0004f); q.Timber(Looks.Cedar, new(-.19f, .300f, .002f + s * .004f), new(-.19f + .38f, .300f, .002f + s * .004f), .02f, .02f, null, null, .0004f); q.Flat(Looks.Cedar, new(-.18f, .305f, 0), new(.36f, 0, 0), new(0, -.09f, s * .14f), new(0, 1, s * .5f), null, 2, 2); }
+        q.Cord(Looks.Straw, .014f, new Vector3(-.5f, .44f, .10f), new Vector3(0, .37f, .13f), new Vector3(.5f, .44f, .10f)); for (int i = 0; i < 4; i++) Put(q, new(-.33f + i * .20f, .38f, .13f), 0, k => Strip(k, .10f)); foreach (float x in (float[])[-.30f, .30f]) q.Turned(Looks.Bowl, new(x, .012f, .06f), [new(0, 0), new(.022f, 0), new(.034f, .03f), new(.030f, .06f), new(.012f, .085f), new(.014f, .105f), new(.010f, .105f), new(.008f, .08f)], null, 20);
+    }
+
+    private static void Hearth(Maker m)
+    {
+        var f = Fire; Pithole(m, f, 3.55f, 0);
         // Three have eaten. The small tray has not been touched.
         Put(m, new(f.X - .80f, Raised, f.Z + .1f), .1f, Seat); Put(m, new(f.X + .85f, Raised, f.Z - .15f), .9f, Seat); Put(m, new(f.X + .05f, Raised, f.Z - .85f), 2, Seat); Put(m, new(f.X - .1f, Raised, f.Z + .92f), 2, Seat, 0, 0, .74f); Put(m, new(f.X - 1.02f, Raised, f.Z + .60f), 1.2f, q => Tray(q, false)); Put(m, new(f.X + .98f, Raised, f.Z + .52f), -1.4f, q => Tray(q, false)); Put(m, new(f.X + .36f, Raised, f.Z + .92f), .15f, q => { Tray(q, true); q.Turned(Looks.Bowl, new(-.062f, .150f, .055f), [new(0, .030f), new(.030f, .024f), new(.045f, .006f), new(.046f, 0)], new(1.2f, 1.2f, 1.18f), 20); });
         Put(m, new(.55f, Raised, -Z + .33f), 0, q => Chest(q, 1.25f, .98f, .44f)); Put(m, new(.12f, Raised + .98f, -Z + .33f), .3f, q => Jar(q, .17f, false)); Put(m, new(2.30f, Raised, -.62f), .2f, Lamp); Put(m, new(.98f, Raised + .985f, -Z + .33f), 0, q => { for (int i = 0; i < 4; i++) q.Box(Looks.Sheet, new(.20f, .012f, .27f), Matrix4x4.CreateRotationY(.12f * (Maker.Dice(i, 198) - .5f)) * Matrix4x4.CreateTranslation(0, .007f + i * .0125f, 0), i == 3 ? new(.22f, .27f, .42f) : null, .002f); });
         // The shelf of the house's own god, high on the wall, with a cord, paper and a little sake.
-        Put(m, new(1.95f, 2.42f, -Z + .22f), 0, q =>
-        {
-            q.Timber(Looks.Hinoki, new(-.55f, 0, 0), new(.55f, 0, 0), .34f, .024f, Vector3.UnitZ, null, .001f); foreach (float x in (float[])[-.45f, .45f]) q.Timber(Looks.Hinoki, new(x, -.20f, -.15f), new(x, -.015f, .12f), .03f, .03f, Vector3.UnitX, null, .001f);
-            q.Box(Looks.Hinoki, new(.26f, .20f, .15f), new Vector3(0, .125f, -.03f)); q.Box(Looks.Dark, new(.10f, .13f, .01f), new Vector3(0, .115f, .045f)); foreach (int s in (int[])[-1, 1]) { q.Timber(Looks.Hinoki, new(s * .10f, .015f, .06f), new(s * .10f, .225f, .06f), .012f, .012f, null, null, .0004f); q.Timber(Looks.Cedar, new(-.19f, .300f, .002f + s * .004f), new(-.19f + .38f, .300f, .002f + s * .004f), .02f, .02f, null, null, .0004f); q.Flat(Looks.Cedar, new(-.18f, .305f, 0), new(.36f, 0, 0), new(0, -.09f, s * .14f), new(0, 1, s * .5f), null, 2, 2); }
-            q.Cord(Looks.Straw, .014f, new Vector3(-.5f, .44f, .10f), new Vector3(0, .37f, .13f), new Vector3(.5f, .44f, .10f)); for (int i = 0; i < 4; i++) Put(q, new(-.33f + i * .20f, .38f, .13f), 0, k => Strip(k, .10f)); foreach (float x in (float[])[-.30f, .30f]) q.Turned(Looks.Bowl, new(x, .012f, .06f), [new(0, 0), new(.022f, 0), new(.034f, .03f), new(.030f, .06f), new(.012f, .085f), new(.014f, .105f), new(.010f, .105f), new(.008f, .08f)], null, 20);
-        });
+        Put(m, new(1.95f, 2.42f, -Z + .22f), 0, Altar);
         // Sandals: a man's, a woman's, and one that is as long as a finger. The other is missing.
         foreach (float d in (float[])[0, .11f]) { Put(m, new(Step - .28f, .302f, .55f + d), PI + .06f - d, q => Sandal(q, .25f)); Put(m, new(Step - .30f, .302f, .95f + d * .9f), PI - .05f + d, q => Sandal(q, .22f)); } Put(m, new(Step - .27f, .302f, 1.25f), PI + .5f, q => Sandal(q, .145f));
     }
@@ -160,7 +172,7 @@ internal static partial class Farmhouse
     /// <summary>Grass by the water, painted on a door with a wide brush: a few strokes that thin out.</summary>
     private static void Reeds(Maker m, Vector3 at, Vector3 along, Vector3 out_, int seed)
     {
-        for (int i = 0; i < 9; i++) { float x = (Maker.Dice(seed + i, 211) - .5f) * .55f, l = .35f + .75f * Maker.Dice(seed + i, 212), lean = (Maker.Dice(seed + i, 213) - .4f) * .5f, w = .004f + .006f * Maker.Dice(seed + i, 214); m.Sheet(Looks.Brush, (u, v) => at + along * (x + lean * v * v * l + (u - .5f) * w * (1.2f - v) * (.6f + Sin(PI * Min(1, v * 1.4f)))) + new Vector3(0, v * l * (1 - .25f * lean * lean * v), 0) + out_ * .0004f * i, 1, 14, out_, (u, v) => new(u * .02f, v * l), (u, v) => new(Vector3.One * (.7f + 1.6f * v), 1)); }
+        for (int i = 0; i < 9; i++) { float x = (Maker.Dice(seed + i, 211) - .5f) * .55f, l = .35f + .75f * Maker.Dice(seed + i, 212), lean = (Maker.Dice(seed + i, 213) - .4f) * .5f, w = .004f + .006f * Maker.Dice(seed + i, 214); m.Sheet(Looks.Brush, (u, v) => at + along * (x + lean * v * v * l + (u - .5f) * w * (1.2f - v) * (.6f + Sin(PI * Min(1, v * 1.4f)))) + new Vector3(0, v * l * (1 - .25f * lean * lean * v), 0) + out_ * .0004f * i, 1, 6, out_, (u, v) => new(u * .02f, v * l), (u, v) => new(Vector3.One * (.7f + 1.6f * v), 1)); }
     }
 
     /// <summary>A hanging picture: paper on brocade with a rod above and below. Its back is along Z.</summary>

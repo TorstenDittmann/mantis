@@ -89,6 +89,12 @@ Two is the default. At 1 the light at 40 meters is 1/40 of that at one meter ins
 
 A shadowed light hundreds of units away needs `Near`, the distance below which nothing casts its shadow. Set it just short of the first caster, so that the shadow stays fine enough in depth. [Lightning bolts](weather.md#lightning-bolts) do this.
 
+## Put a light inside its lamp
+
+A light in the middle of a flame or a glass is shut in by it: the mesh casts the shadow, and nothing around is lit. Give the flame and the glass a layer of their own and leave it out of `ShadowLayers`, as shown [below](#choose-what-a-light-reaches). Someone who stands right next to a lamp gets very bright, because the light grows with the square of the distance. Put the light a little above the flame, lower `Falloff`, or give people their own weaker light through `Layers`.
+
+How bright a lamp looks also depends on the exposure. `HdrExposure` is in stops, so 1 doubles the light and 0 leaves it. A `DaySky` sets it from the hour, and an intensity that fits a night scene with a fixed exposure burns white at dusk. Choose the hour first and the lamps after it, or hold the exposure down with [`Frame.Gain`](day-night.md#limits).
+
 ## Choose what a light reaches
 
 `Batch.Layers` puts a batch in one or more of sixteen layers, one bit each. Layer 1 is the default. `LocalLight.Layers` says which layers the light reaches, and `LocalLight.ShadowLayers` which layers cast into its shadow. Both are all layers by default.

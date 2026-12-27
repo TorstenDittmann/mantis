@@ -49,9 +49,11 @@ static class Glb
             var joint = new byte[n * 4]; var weight = new byte[n * 4]; for (int i = 0; i < n; i++) { var (a, b, c, d) = p.Joint[i]; (joint[i * 4], joint[i * 4 + 1], joint[i * 4 + 2], joint[i * 4 + 3]) = ((byte)a, (byte)b, (byte)c, (byte)d); var w = p.Weight[i] * 255; int y = (int)Round(w.Y), z = (int)Round(w.Z), v = (int)Round(w.W); (weight[i * 4], weight[i * 4 + 1], weight[i * 4 + 2], weight[i * 4 + 3]) = ((byte)Math.Clamp(255 - y - z - v, 0, 255), (byte)y, (byte)z, (byte)v); }
             var attributes = new JsonObject
             {
-                ["POSITION"] = Store(Even(h.At, 65536), 5126, "VEC3", n, false, true), ["NORMAL"] = Store(Even(h.Normal, 256), 5126, "VEC3", n), ["COLOR_0"] = Store(paint, 5123, "VEC4", n, true),
+                ["POSITION"] = Store(Even(h.At, 65536), 5126, "VEC3", n, false, true), ["NORMAL"] = Store(Even(h.Normal, 256), 5126, "VEC3", n), 
                 ["TEXCOORD_0"] = Store(h.Uv.Length == n ? [.. h.Uv.Select(u => new Vector2(Round(u.X * 8192), Round(u.Y * 8192)) / 8192)] : new Vector2[n], 5126, "VEC2", n), ["JOINTS_0"] = Store(joint, 5121, "VEC4", n), ["WEIGHTS_0"] = Store(weight, 5121, "VEC4", n, true),
             };
+            // Rows of points for hair have no colour, and white goes without saying.
+            if (p.Paint.Any(c => c != Vector4.One)) attributes["COLOR_0"] = Store(paint, 5123, "VEC4", n, true);
             var primitive = new JsonObject { ["attributes"] = attributes, ["indices"] = n < 65535 ? Store(h.Index.Select(i => (ushort)i).ToArray(), 5123, "SCALAR", h.Index.Length) : Store(h.Index.Select(i => (uint)i).ToArray(), 5125, "SCALAR", h.Index.Length) }; var mesh = new JsonObject { ["name"] = p.Name, ["primitives"] = new JsonArray(primitive) };
             if (p.Shapes.Count > 0) { primitive["targets"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)new JsonObject { ["POSITION"] = Few(s.By) })]); mesh["extras"] = new JsonObject { ["targetNames"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)s.Name)]) }; }
             meshes.Add(mesh); nodes.Add(new JsonObject { ["name"] = p.Name, ["mesh"] = meshes.Count - 1, ["skin"] = 0 });

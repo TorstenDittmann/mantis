@@ -94,7 +94,7 @@ public sealed partial class Impostor
         }
     }
 
-    // Every option but Shade. A stored file belongs to exactly these.
+    // Every option but Shade and Specular, which the images do not hold. A stored file belongs to exactly these.
     private static byte[] Describe(ImpostorOptions options)
     {
         using var bytes = new MemoryStream();
@@ -107,6 +107,8 @@ public sealed partial class Impostor
             foreach (float f in new[] { season.Autumn.X, season.Autumn.Y, season.Autumn.Z }) w.Write(f);
             w.Write(season.Falls);
         }
+        // Files from before it existed stay valid.
+        if (options.Gleam != 0) w.Write(options.Gleam);
         return bytes.ToArray();
     }
 

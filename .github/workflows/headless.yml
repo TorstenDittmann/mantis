@@ -108,8 +108,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
-    # Every sample adds to the 25 minutes this takes, and a slow runner needs ten more.
-    timeout-minutes: 45
+    # Every sample adds to the 25 minutes this takes, and a slow runner needs ten more. Without the cache below, the faces
+    # of Night Parade take another 25.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -130,9 +131,26 @@ jobs:
       # Two samples have pictures that the CLI can only convert with it.
       - name: Install Pillow for the CLI's PNG and JPEG conversion
         run: python3 -m pip install Pillow
+      # Night Parade grows its surfaces and faces from numbers. Each tool keeps what it made under a hash of its own source,
+      # so an older cache is safe to use, and only what has changed is made again.
+      - name: Restore what the tools of Night Parade have made
+        id: made
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/parade-foundry
+          key: parade-foundry-${{ hashFiles('samples/NightParade/Art/**/*.cs', 'samples/NightParade/Art/**/*.glsl', 'samples/NightParade/Art/recipes/**') }}
+          restore-keys: parade-foundry-
       # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
-        run: dotnet run tests/ci.cs -- headless
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # For the release list in tests/install.cs. Runners share their address limits.
+        run: MANTIS_FOUNDRY_CACHE=$HOME/.cache/parade-foundry dotnet run tests/ci.cs -- headless
+      - name: Keep what they made, also when a check has failed
+        if: always() && steps.made.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/parade-foundry
+          key: ${{ steps.made.outputs.cache-primary-key }}
 
   sdk-rebuild:
     needs: plan
@@ -181,10 +199,10 @@ jobs:
           RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
           tag="${RELEASE_TAG:-$(dotnet run tools/release_tag.cs)}"
-          dotnet run tools/beta_kit.cs -- artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
+          dotnet run tools/kit.cs -- artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
           (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
           (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/session
           echo "sha256=$(sha256sum artifacts/kits/*.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Keep the tested ZIP for the release workflow
         if: inputs.release-tag != ''
@@ -205,8 +223,8 @@ jobs:
           path: |
             artifacts/rebuild/report.json
             artifacts/rebuild/SHA256SUMS
-            artifacts/beta-session/session.json
-            artifacts/beta-session/tick-15.png
+            artifacts/session/session.json
+            artifacts/session/tick-15.png
             artifacts/kits/*.sha256
           if-no-files-found: warn
 
@@ -332,6 +350,10 @@ jobs:
         run: |
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
           dotnet run tests/sdk-smoke.cs -- artifacts/packages
+      - name: Install the newest release with the script and with mise, as a new user does
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet run tests/install.cs -- --mise
       - name: Verify Outpost without a display
         run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
       - name: Measure rigid-body contact quality and cost on this runtime

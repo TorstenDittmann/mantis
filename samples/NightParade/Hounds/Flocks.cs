@@ -17,6 +17,8 @@ internal sealed class Flocks
         /// <summary>Ticks since they flew up, 0 while they sit. Uneasy goes to 1 as somebody comes too near.</summary>
         public int Gone; public float Uneasy; public Vector3 From;
         public int Called;
+        /// <summary>Seconds that they live, faster the more uneasy they are. For the eye alone.</summary>
+        public float Lived, LivedBefore, UneasyBefore;
     }
 
     /// <summary>At the snapped tree, over the camp, at the end of the false trail, and before the den.</summary>
@@ -37,7 +39,7 @@ internal sealed class Flocks
         if (_woken && game.Chapter == Chapter.Den && game.Ape.Mood == Mood.Rest && game.Since > 40) { _woken = false; game.Ape.Go(Mood.Stalk); game.Cue("roar", game.Ape.Head, 1.3f); game.Dog.Go(Dogs.Fight); }
         for (int i = 0; i < All.Length; i++)
         {
-            var f = All[i]; if (f.Gone > 0) { f.Gone++; if (f.Gone is 34 or 95) game.Cue("caw", f.At + new Vector3(0, 9, 0) + Scale(Unit(Flat(f.At - f.From)), f.Gone * .1f), .8f); continue; }
+            var f = All[i]; (f.LivedBefore, f.UneasyBefore) = (f.Lived, f.Uneasy); f.Lived += (.55f + .75f * f.Uneasy) / 60; if (f.Gone > 0) { f.Gone++; if (f.Gone is 34 or 95) game.Cue("caw", f.At + new Vector3(0, 9, 0) + Scale(Unit(Flat(f.At - f.From)), f.Gone * .1f), .8f); continue; }
             if (game.Chapter == Chapter.Litter || game.Chapter == Chapter.Clearing) continue;
             float far = Far(f.At, hunter.Feet); if (far > 70) continue;
             float close = 3.6f + 8.5f * hunter.Noise, wary = Math.Clamp(1 - (far - close) / 7, 0, 1); f.Uneasy = Mix(f.Uneasy, wary, .08f);
@@ -77,7 +79,7 @@ internal sealed class Flocks
         _many.Eye = canvas.Eye;
         for (int k = 0; k < All.Length; k++)
         {
-            var f = All[k]; float gone = f.Gone == 0 ? 0 : (f.Gone - 1 + canvas.Blend) / 60, time = canvas.Time; if (gone > 9 || !canvas.Sees(f.At + new Vector3(0, 4, 0), f.Gone > 0 ? 40 : 6, 90)) continue;
+            var f = All[k]; float uneasy = float.Lerp(f.UneasyBefore, f.Uneasy, canvas.Blend), lived = float.Lerp(f.LivedBefore, f.Lived, canvas.Blend), gone = f.Gone == 0 ? 0 : (f.Gone - 1 + canvas.Blend) / 60, time = canvas.Time; if (gone > 9 || !canvas.Sees(f.At + new Vector3(0, 4, 0), f.Gone > 0 ? 40 : 6, 90)) continue;
             // The moon finds a dead tree more easily than a living one.
             if (f.Tree) { var from = f.At + new Vector3(5, 13, 6); canvas.Lights.Add(LocalLight.Spot(from, new Vector3(.50f, .68f, 1) * 150, 24, Vector3.Normalize(f.At + new Vector3(0, 3, 0) - from), .16f, .36f)); }
             for (int i = 0; i < f.Count; i++)
@@ -86,12 +88,12 @@ internal sealed class Flocks
                 if (f.Gone == 0 || t < 0)
                 {
                     // A head never turns slowly. It stands still, and the next moment it looks somewhere else.
-                    float pace = float.Lerp(.55f, 1.3f, f.Uneasy) * (.8f + .4f * Dice(id, 6)), clock = time * pace + Dice(id, 7) * 50; int now = (int)MathF.Floor(clock); float turned = Smooth(0, .10f, clock - now);
+                    float clock = lived * (.8f + .4f * Dice(id, 6)) + Dice(id, 7) * 50; int now = (int)MathF.Floor(clock); float turned = Smooth(0, .10f, clock - now);
                     Vector2 Look(int n) => new((Dice(id * 97 + n, 8) - .5f) * 2.4f, (Dice(id * 97 + n, 9) - .4f) * .5f); var look = Vector2.Lerp(Look(now - 1), Look(now), turned);
-                    var to = canvas.Eye - at; float eye = MathF.Atan2(to.X, -to.Z) - turn; eye -= MathF.Round(eye / MathF.Tau) * MathF.Tau; look = Vector2.Lerp(look, new(Math.Clamp(eye, -1.7f, 1.7f), .15f), Smooth(.35f, .7f, f.Uneasy + .2f * Dice(id, 10)));
+                    var to = canvas.Eye - at; float eye = MathF.Atan2(to.X, -to.Z) - turn; eye -= MathF.Round(eye / MathF.Tau) * MathF.Tau; look = Vector2.Lerp(look, new(Math.Clamp(eye, -1.7f, 1.7f), .15f), Smooth(.35f, .7f, uneasy + .2f * Dice(id, 10)));
                     // On the ground it pecks, in the tree it wipes its beak or calls.
-                    float bow = f.Tree && i < 2 ? .62f * Smooth(.30f, .55f, MathF.Sin(clock * 1.7f)) * (.6f + .4f * MathF.Abs(MathF.Sin(clock * 11))) * (1 - f.Uneasy) : .06f * MathF.Sin(time * 1.1f + id); float crouch = f.Gone > 0 ? .30f : .16f * f.Uneasy;
-                    bool calls = f.Uneasy > .5f && Dice(id * 31 + now, 11) > .6f && clock - now is > .2f and < .55f; _many.Sit(at, turn, bow + crouch + (calls ? .22f : 0), look, calls); continue;
+                    float bow = f.Tree && i < 2 ? .62f * Smooth(.30f, .55f, MathF.Sin(clock * 1.7f)) * (.6f + .4f * MathF.Abs(MathF.Sin(clock * 11))) * (1 - uneasy) : .06f * MathF.Sin(time * 1.1f + id); float crouch = f.Gone > 0 ? .30f : .16f * uneasy;
+                    bool calls = uneasy > .5f && Dice(id * 31 + now, 11) > .6f && clock - now is > .2f and < .55f; _many.Sit(at, turn, bow + crouch + (calls ? .22f : 0), look, calls); continue;
                 }
                 // Up and away from what comes, each its own way, then round between the crowns and out of sight.
                 var away = Vector3.Normalize(f.At - f.From + new Vector3(.01f, 0, 0)) with { Y = 0 }; float spread = (Dice(id, 12) - .5f) * 1.7f, curve = (Dice(id, 13) - .5f) * .55f;

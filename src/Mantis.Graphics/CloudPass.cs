@@ -16,7 +16,7 @@ public partial class GpuHost
     private bool _cloudNoiseDrawn, _cloudMapDrawn;
     private readonly float[] _drawnCloudMap = new float[CloudMapKey];
     private const int CloudMapKey = 17;
-    // The clouds without the world in front of them, one ray for each 2 x 2 pixels.
+    // The clouds without the world in front of them, one ray for each 2 x 2 pixels, or 4 x 4 for painted ones.
     private nint _cloudColor;
     private (int Width, int Height) _cloudShape;
 
@@ -49,7 +49,9 @@ public partial class GpuHost
     private void PrepareClouds()
     {
         bool clouds = _atmosphere.HasClouds;
-        var shape = ((RenderWidth + 1) / 2, (RenderHeight + 1) / 2);
+        // clouds.frag finds out in the same way.
+        int part = _atmosphere.Data[AtmosphereBuffer.CloudShapeOffset + 6] > 0 ? 4 : 2;
+        var shape = ((RenderWidth + part - 1) / part, (RenderHeight + part - 1) / part);
         if (_cloudColor != 0 && (!clouds || _cloudShape != shape)) ReleaseCloudColor();
         bool shadows = _atmosphere.CloudShadow[7] > 0;
         if (!shadows && _cloudMap != 0)
@@ -58,8 +60,8 @@ public partial class GpuHost
             _cloudMap = 0;
             _cloudMapDrawn = false;
         }
+        if ((clouds || _atmosphere.HasMist) && _cloudNoise == 0) _cloudNoise = NoiseVolume(CloudNoiseSide);
         if (!clouds) return;
-        if (_cloudNoise == 0) _cloudNoise = NoiseVolume(CloudNoiseSide);
         if (shadows && _cloudMap == 0) _cloudMap = Target(AtmosphereBuffer.CloudMapSide, AtmosphereBuffer.CloudMapSide, MapColor, SampledColor);
         if (_cloudColor == 0)
         {
@@ -73,7 +75,8 @@ public partial class GpuHost
     private void DrawCloudMap(nint commands)
     {
         CloudShadowsDrawn = false;
-        if (!_atmosphere.HasClouds) return;
+        // Mist takes its billows from the same noise.
+        if (!_atmosphere.HasClouds && !_atmosphere.HasMist) return;
         if (!_cloudNoiseDrawn)
         {
             const int side = CloudNoiseSide * CloudNoiseRow;

@@ -29,6 +29,11 @@ internal sealed class HandLamp(ProjectGame game)
     public int Winds { get; private set; } public int Since => _since;
     /// <summary>When a throw leaves the hand.</summary>
     public const int Leaves = 11;
+    /// <summary>The good oil of the lamp lighter is in it. One throw uses it up.</summary>
+    public bool Rich => game.Fact("lamp.oil") != "";
+    /// <summary>How long the oil burns that has run out, in ticks.</summary>
+    public int Lasts { get; private set; } = 150;
+    private void Spill() { Lasts = Rich ? 300 : 150; Burns = Lasts; game.Facts.Remove("lamp.oil"); }
     private Vector3 _go; private int _since; private bool _made;
 
     public bool Yours => Where is LampAt.Hip or LampAt.Hand;
@@ -37,12 +42,16 @@ internal sealed class HandLamp(ProjectGame game)
     private bool Hour() => game.Hour is > 6 and < 18.2f;
     public Vector3 Flame => At - new Vector3(0, Hangs * .83f, 0);
 
-    public void Reset() { Lifts = 0; (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (game.Fact("lamp.lost") != "" ? LampAt.Lost : LampAt.Hip, true, false, 0, 0, 0, default, false); }
+    public void Reset() { Lifts = 0; Hung = false; (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (game.Fact("lamp.lost") != "" ? LampAt.Lost : LampAt.Hip, true, false, 0, 0, 0, default, false); }
     /// <summary>It stands somewhere and burns, as the bearers dropped it.</summary>
     public void Leave(Vector3 floor) { Where = LampAt.Ground; Lit = true; At = Before = floor + new Vector3(0, Hangs, 0); _made = true; }
     /// <summary>It is broken. In the dark one sees little until somebody gives you another.</summary>
     public void Lose() { game.Facts["lamp.lost"] = "1"; Where = LampAt.Lost; Lit = Taken = false; Burns = 0; }
     public void Find() { game.Facts.Remove("lamp.lost"); Lit = true; Take(); }
+    /// <summary>It hangs from something, such as the bow of a boat, because both hands are needed. <see cref="Unhook"/> gives it back.</summary>
+    public void Hang(Vector3 hook) { if (!Yours || Taken) return; Hung = true; Where = LampAt.Ground; At = Before = hook; _made = true; Held = Winds = Lifts = 0; game.Cue("wood", hook, .3f); }
+    public void Unhook() { if (!Hung) return; Hung = false; Take(); }
+    public bool Hung { get; private set; }
     /// <summary>It walks by itself.</summary>
     public void Carry(Vector3 grip) { if (Where == LampAt.Ground) At = grip; }
     public void Take() { if (Yours) return; Where = LampAt.Hip; _made = false; _since = 0; game.Cue("wood", game.Hunter.Feet, .4f); }
@@ -86,14 +95,14 @@ internal sealed class HandLamp(ProjectGame game)
         _go -= new Vector3(0, 9.81f / 3600, 0); At += _go; float floor = Ground.Height(At.X, At.Z) + Hangs; bool hit = At.Y <= floor;
         foreach (var foe in game.Foes)
         {
-            if (!foe.Here || hit) continue; for (int i = 0; i < foe.Body.Length; i++) { var (_, _, d) = Closest(Before, Flame, foe.Body[i].A, foe.Body[i].B); if (d > foe.Body[i].Radius + .16f) continue; if (Lit) foe.Wound(i, 14, Flame, "fire"); hit = true; _go = default; break; }
+            if (!foe.Here || hit) continue; for (int i = 0; i < foe.Body.Length; i++) { var (_, _, d) = Closest(Before, Flame, foe.Body[i].A, foe.Body[i].B); if (d > foe.Body[i].Radius + .16f) continue; if (Lit) foe.Wound(i, Rich ? 28 : 14, Flame, "fire"); hit = true; _go = default; break; }
             if (hit) break;
         }
         if (Yokai.MillPond.Depth(At, 0) > .05f && At.Y <= Yokai.MillPond.Level + .3f) { Lit = false; At = At with { Y = Yokai.MillPond.Level + .3f }; Where = LampAt.Ground; game.Cue("splash", At, .7f); return; }
-        if (!hit) return; bool on = At.Y <= floor + .02f; if (!on) { _go = new(0, -.02f, 0); if (Burns == 0 && Lit) Burns = 150; return; }
-        At = At with { Y = floor }; Where = LampAt.Ground; _since = 0; if (Lit) Burns = 150; game.Cue("paper", At, 1); game.Cue("wood", At, .8f);
+        if (!hit) return; bool on = At.Y <= floor + .02f; if (!on) { _go = new(0, -.02f, 0); if (Burns == 0 && Lit) Spill(); return; }
+        At = At with { Y = floor }; Where = LampAt.Ground; _since = 0; if (Lit) if (Burns == 0) Spill(); else Burns = Lasts; game.Cue("paper", At, 1); game.Cue("wood", At, .8f);
     }
 
     /// <summary>It lies there, and you are close enough to take it up.</summary>
-    public bool Near => Where == LampAt.Ground && _since > 30 && !Taken && game.Chapter != Chapter.Litter && Far(At, game.Hunter.Feet) < 1.6f;
+    public bool Near => Where == LampAt.Ground && !Hung && _since > 30 && !Taken && game.Chapter != Chapter.Litter && Far(At, game.Hunter.Feet) < 1.6f;
 }

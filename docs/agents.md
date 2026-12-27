@@ -2,13 +2,13 @@
 
 Use a trusted checkout. The development client can build and run the desktop and browser projects. The game executables and exported site do not start the server.
 
-## First session with the beta
+## First session
 
-Start with the [installed tool](beta-start.md). New games contain a project-specific AGENTS.md. The MCP handshake returns the same exact package version as `mantis --version`, including prerelease labels. This version is independent of the negotiated protocol date.
+Start with the [installed tool](install.md). New games contain a project-specific AGENTS.md. The MCP handshake returns the same exact package version as `mantis --version`, including prerelease labels. This version is independent of the negotiated protocol date.
 
-On a project server call `doctor` with `{}` before building. Read `ready`, `engine`, `project`, `targets` and `issues` in the `mantis.doctor/1` report. A setup failure returns `isError: true` and the JSON report in text content. Follow its issue actions, then retry. Restart the server after changing its environment. No paths or environment values are returned. This preflight never builds the project. For a missing Game.csproj use `mantis doctor --project DIR --json` before server launch.
+On a project server call `doctor` with `{}` before building. Read `ready`, `engine`, `project`, `targets` and `issues` in the `mantis.doctor/1` report. A setup failure returns `isError: true` and the JSON report in text content. `targets` says what this computer can build, and `missing` what a phone build still needs. Follow the issue actions, then retry. Restart the server after changing its environment. No paths or environment values are returned. This preflight never builds the project. For a missing Game.csproj use `mantis doctor --project DIR --json` before server launch.
 
-Allow time for the first `check`, `run` or `export_web` when setting your MCP client's tool timeout. With the `wasm-tools` workload installed, `export_web` compiles ahead of time, which adds a minute or two to the first export of a project. The server can stay silent while .NET restores dependencies and compiles. The [independent trial](beta-record.md#independent-first-session) needed just over two minutes for its first check on a busy CPU. If a client times out, cancel the outstanding request before retrying.
+Allow time for the first `check`, `run` or `export_web` when setting your MCP client's tool timeout. With the `wasm-tools` workload installed, `export_web` compiles ahead of time, which adds a minute or two to the first export of a project. The server can stay silent while .NET restores dependencies and compiles. The [independent trial](progress/2026-12-17-beta-1-record.md#independent-first-session) needed just over two minutes for its first check on a busy CPU. If a client times out, cancel the outstanding request before retrying.
 
 For agent-authored models you can export GLB from Sculta directly and put that file in Art. Use a GLB recipe for independent builds. Use the external Sculta adapter below only for automatic rebuilds from text.
 
@@ -16,9 +16,15 @@ For agent-authored models you can export GLB from Sculta directly and put that f
 
 The tool carries the guides and [examples](../examples) of its own version, so an agent does not need a checkout, a network or its memory. Call `docs` with `{"search":"climb a ledge"}` for the sections that fit a question, with `{"topic":"physics#joints"}` for one section and with `{"topic":"example-walk"}` for a whole small game. A long guide answers with its introduction and a list of sections unless `all` is true. Without arguments the tool lists everything. It needs no project and also answers while the game does not build.
 
+The name of a class or one of its members works as a topic too: `{"topic":"CharacterCapsule"}` or `{"topic":"CameraDirector.Turn"}` gives the signatures with what their comments say, and the guides that use it. They are read from the engine source that the project builds with. When a search has a `note`, no guide fits the whole question. [Recipes](recipes.md) has short game code for what the engine leaves to a game.
+
 The commands `mantis docs`, `mantis docs search climb a ledge` and `mantis docs physics#joints` do the same in a terminal, with `--json` for programs. For the way from an idea to a game that is worth playing, read [Make a good game](making-games.md).
 
 ## Start the server
+
+A game made with `mantis new` is connected already. It has a `.mcp.json` for Claude Code and a `.codex/config.toml` for Codex, which start `mantis mcp --project .`. Open the agent in the game's folder and allow the server when it asks. Codex reads the file only in a project that you trust. `mantis` has to be on the `PATH` of the agent. For another client, or a game without these files, use the same command.
+
+The rest of this part is for work on the engine itself.
 
 Build from the repository root with `dotnet build src/Mantis.Cli -c Release`. Point a local MCP client at the resulting DLL. For Codex, a configuration entry looks like this. Replace the example directory with the absolute checkout path.
 
@@ -30,7 +36,7 @@ args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net11.0/mantis.dll", "mcp", 
 
 The transport is newline-delimited JSON-RPC over stdio. A client initializes the session and calls `tools/list` to obtain input schemas. The process listens on no network ports. Diagnostics go to stderr. The server serves one game. Without `--project` it takes the game in the folder where it starts, or says that there is none.
 
-The [packaged CLI](projects.md#install-a-packaged-build) can run project tools without an engine checkout. Set the MCP command to the absolute installed executable and set its arguments to `["mcp", "--project", "/absolute/path/to/game"]`.
+The [packaged CLI](projects.md#install-a-packaged-build) can run project tools without an engine checkout. Set the MCP command to `mantis` and set its arguments to `["mcp", "--project", "/absolute/path/to/game"]`.
 
 To install an optional project-local tool, run these commands once. This development package is built locally and the manifest is ignored by Git. Use the DLL while changing source frequently to avoid running a cached package.
 
@@ -52,13 +58,15 @@ cwd = "/path/to/mantis"
 ```
 
 1. Call `check` with `{}` to validate embedded assets and draw both views on the CPU. Read the returned object IDs. Inspect `renderGraph["3d"]` and `renderGraph["2d"]` for the [stage order and dependencies](render-graph.md) at tick zero. For lit scenes, `pbr["3d"]` lists the first 64 distinct [material factors and map regions](materials.md) and the full count. Use `mappedMaterials["3d"]` for [independent images, UV selection, alpha modes and sampler settings](surface-maps.md). `shaderMaterials["3d"]` lists [surface shader instances](surface-shaders.md) with their parameter values. Check `truncated` before assuming a material is missing. For [glTF scenes](gltf.md#inspect-a-scene-on-a-cpu), inspect `assets[].Diagnostics` for optional extensions and `assets[].Primitives` for draw count. `hdrExposure["3d"]` gives the requested [exposure in stops](hdr.md). Zero enables HDR and null disables it. `bloom["3d"]` repeats the [bloom settings](hdr.md#bloom) or null. `temporal["3d"]` gives the [temporal anti-aliasing](temporal-antialiasing.md) feedback and camera shot, or null. `reflections["3d"]` gives the [ambient occlusion, screen reflection and probe settings](reflections.md), or null. `postEffects["3d"]` repeats the [automatic exposure, grading, depth of field and motion blur](post-effects.md) settings, each null when off. A profile's `measurements.lastFrame.effects` lists the effects that ran. `liveLight["3d"]` counts the probes, objects and triangles of [live indirect light](live-light.md), or is null. Read `localLights["3d"]` for the [local sources](local-lights.md) at tick zero. Use `measurements.lastFrame.localShadowFaces` to count their active shadow projections. For a [lighting panorama](environment-lighting.md), check `environment["3d"]` for size and intensity and `measurements.lastFrame.textures.environmentBytes` for actual texture storage. Check `measurements.lastFrame.hdrStatus` in a profile to see whether the device honored the request.
-2. Call `run` with `{"verify":true,"expectComplete":true,"expect":"mission.extracted=true","seed":0}`. Each run builds the headless host, so a change to Game.cs takes effect without restarting MCP. After a successful build, `"noBuild":true` reuses the last compiled version.
+2. Call `run` with `{"verify":true,"expectComplete":true,"expect":"mission.extracted=true","seed":0}`. Each run builds the headless host, so a change to Game.cs takes effect without restarting MCP. After a successful build, `"noBuild":true` reuses the last compiled version. `run` and `play` build the headless host, `capture`, `sequence` and `playtest` the desktop one, so an edit has to be built for each. `diagnostics` says when a host is older than the source.
 3. Use the resulting ID as A. Call `inspect` with `{"runId":"A","objectId":"player","tick":102}` and `step` with `{"runId":"A","tick":102,"by":19}`. This reads the recorded interval from just after tick 102 through tick 121. The barricade changes from solid to breached.
 4. Call `capture` with `{"runId":"A","tick":178,"view":"3d"}` and `export_web` before editing if the report should include the old visuals. Record their capture and export IDs. A capture includes a PNG with `"includeImage":true`.
 5. Change the pulse radius in Game.cs. Run again, capture the same tick and export the new revision. Use `compare` on both run IDs and provide `beforeCaptureId`, `afterCaptureId`, `beforeWebId` and `webId` to `review` to pin the corresponding evidence. The web build verifies the supplied trace before playing it.
 6. To inspect motion, call `sequence` with `{"runId":"A","tick":168,"until":188,"stride":5,"width":640,"height":360}`. The project host verifies the trace, then writes five numbered PNGs and a JSON receipt under `artifacts/agent/sequences/`. The result includes the directory, tick range and stride. Add `"audio":true` to also mix the range's sound into `audio.wav` beside the frames, at 800 frames of 48 kHz stereo per tick. Add `"pass":"shadows"` or another [debug channel](render-debug.md) except motion to draw that channel on every frame. Choose the interval and dimensions with care on a CPU renderer.
 7. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
 8. For [render timings](render-profiling.md), call `profile` with `{"runId":"A","tick":168,"quality":"review","width":640,"height":360,"frames":12}`. Omit `runId` to follow the default replay. This requires the native WebGPU host with a Vulkan, Metal or Direct3D 12 device. Software Vulkan works for inspection. To inspect tick 69, send `{"tick":68,"frames":1,"quality":"review"}`. Read `measurements.lastFrame` for the actual tick, camera matrix, per-pass counts, uploads and texture sizes. Check `gpuStatus` before using any GPU durations. `capture` and `sequence` accept the same quality names.
+
+To try something as a player would, call `play` with `{"steps":[{"walkTo":"door"},{"press":["interact"]}]}`. It returns how each step ended, the state, the events and a picture. Give its `runId` to go on from there, and `"saveAs":"Assets/replay.json"` to make the way the replay of the game. See [play the game as an agent](agent-play.md).
 
 To [find faults in the whole game](playtest.md), call `playtest` with `{}`, or with `{"web":true}` to load the exported page as well. It returns `faults`, each with a tick, evidence and a way to fix it, and one sheet of pictures over time as an image. Read `skipped` to see which parts did not run.
 

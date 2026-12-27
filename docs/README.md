@@ -1,8 +1,8 @@
 # Mantis documentation
 
-New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). [Supported systems](supported-systems.md) lists the operating systems, browsers, controllers and graphics cards. To let a coding agent work on your game, [set up the MCP server](agents.md).
+New to Mantis? [Install Mantis](install.md), then read [Build your own game](projects.md). [Supported systems](supported-systems.md) lists the operating systems, browsers, controllers and graphics cards. To let a coding agent work on your game, [set up the MCP server](agents.md).
 
-[Make a good game](making-games.md) is the way from an idea to something worth playing. The [examples](../examples) are small games in one file each, about one subject each. `mantis docs` lists, searches and prints all of this from the installed tool, without a network.
+[Make a good game](making-games.md) is the way from an idea to something worth playing. The [examples](../examples) are small games in one file each, about one subject each. [Recipes](recipes.md) have the few lines for shots, health, items, doors, waves and a new try after death. `mantis docs` lists, searches and prints all of this from the installed tool, without a network.
 
 ## Gameplay and simulation
 
@@ -164,6 +164,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 
+- [Play as an agent](agent-play.md): walk to places and press buttons in a game without a window, see the result, and save the way as its replay
 - [Playtests](playtest.md) that play a whole game and report flicker, black pictures, surfaces facing the wrong way, broken sound, slow spots and a stuck player, with one sheet of pictures over time
 
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
@@ -190,5 +191,5 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 ## Project
 
-- [Beta compatibility](beta-compatibility.md), [known problems and reports](beta-feedback.md) and [releases](releases.md)
+- [Changes](changes.md), [upgrades](upgrades.md), [known problems and reports](feedback.md) and [releases](releases.md)
 - [Maintainer guide](maintainers.md) and [testing](testing.md)

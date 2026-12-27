@@ -8,17 +8,19 @@ namespace Mantis.Graphics;
 public partial class GpuHost
 {
     // Steps of effects.frag.
-    private const int MeterStep = 0, AdaptStep = 1, FocusStep = 2, TileStep = 3, GatherStep = 4;
+    private const int MeterStep = 0, AdaptStep = 1, FocusStep = 2, TileStep = 3, GatherStep = 4, RowStep = 5;
     private readonly ExposureHistory _exposureHistory = new();
     private readonly List<string> _activeEffects = [];
-    private nint _effectsPipeline, _meterBlocks, _focusColor, _blurTiles, _blurColor;
+    private nint _effectsPipeline, _meterBlocks, _focusColor, _blurRows, _blurTiles, _blurColor;
+    // The graded picture for a screen function that reads its neighbors. See ScreenShader.ReadsPicture.
+    private nint _gradedColor, _gradePipeline;
     // One RGBA32F row, aligned for a buffer-to-texture copy. Each workgroup writes one weighted mean.
     private const int MeterGroups = 16, MeterBytes = MeterGroups * 16;
     private nint _meterKernel, _meterBuffer, _meterMeans;
     // Two 1 x 1 exposure targets swap each frame: the previous exposure and this frame's.
     private readonly nint[] _exposure = new nint[2];
     private int _exposureIndex;
-    private (int Width, int Height) _effectsSize;
+    private (int Width, int Height) _effectsSize, _blurTileShape;
     private bool _autoActive;
 
     /// <summary>
@@ -41,7 +43,8 @@ public partial class GpuHost
         (_meterBlocks != 0 ? 8L * Blocks(RenderWidth, AutoExposure.Block) * Blocks(RenderHeight, AutoExposure.Block) + 16 : 0)
         + (_meterMeans != 0 ? 2 * MeterBytes : 0)
         + (_focusColor != 0 ? 8L * RenderWidth * RenderHeight : 0)
-        + (_blurColor != 0 ? 8L * RenderWidth * RenderHeight + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * Blocks(RenderHeight, MotionBlur.MaxPixels) : 0);
+        + (_gradedColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height : 0)
+        + (_blurColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * (RenderHeight + Blocks(RenderHeight, MotionBlur.MaxPixels)) : 0);
 
     // The effects read exposed linear light, so like bloom they run only on an RGBA16F world.
     private void PrepareEffects(RenderPlan plan, Scene scene)
@@ -50,9 +53,12 @@ public partial class GpuHost
         bool auto = active && scene.AutoExposure.HasValue;
         bool focus = active && scene.DepthOfField.HasValue && _sceneDepth != 0;
         bool blur = active && scene.MotionBlur.HasValue && plan.Has(FrameStage.Motion);
-        if (_effectsSize != (RenderWidth, RenderHeight)) ReleaseEffects(keepExposure: true);
+        bool grade = active && Exposure(scene) > 0 && scene.Lens?.Screen is { Shader.ReadsPicture: true };
+        // Motion blur runs on the picture that temporal anti-aliasing drew larger.
+        (int w, int h) = _reconstruct ? (Width, Height) : (RenderWidth, RenderHeight);
+        if (_effectsSize != (w, h) || _blurColor != 0 && _blurTileShape != (RenderWidth, RenderHeight)) ReleaseEffects(keepExposure: true);
         if (_outputResized) _exposureHistory.Invalidate();
-        _effectsSize = (RenderWidth, RenderHeight);
+        _effectsSize = (w, h);
         if (!auto && _exposure[0] != 0)
         {
             ReleaseMeter();
@@ -69,8 +75,19 @@ public partial class GpuHost
         if (!blur && _blurColor != 0)
         {
             ReleaseTarget(_blurColor);
+            ReleaseTarget(_blurRows);
             ReleaseTarget(_blurTiles);
-            _blurColor = _blurTiles = 0;
+            _blurColor = _blurRows = _blurTiles = 0;
+        }
+        if (!grade && _gradedColor != 0)
+        {
+            ReleaseTarget(_gradedColor);
+            _gradedColor = 0;
+        }
+        if (grade && _gradedColor == 0)
+        {
+            if (_gradePipeline == 0) _gradePipeline = CreatePipeline("post", PostSamplers, post: true, format: FloatColor);
+            _gradedColor = Target(w, h, FloatColor, SampledColor);
         }
         if (!auto && !focus && !blur) return;
         try
@@ -94,8 +111,10 @@ public partial class GpuHost
             if (focus && _focusColor == 0) _focusColor = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
             if (blur && _blurColor == 0)
             {
+                _blurRows = Target(Blocks(RenderWidth, MotionBlur.MaxPixels), RenderHeight, FloatColor, SampledColor);
                 _blurTiles = Target(Blocks(RenderWidth, MotionBlur.MaxPixels), Blocks(RenderHeight, MotionBlur.MaxPixels), FloatColor, SampledColor);
-                _blurColor = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
+                _blurColor = Target(w, h, FloatColor, SampledColor);
+                _blurTileShape = (RenderWidth, RenderHeight);
             }
         }
         catch (InvalidOperationException)
@@ -133,9 +152,9 @@ public partial class GpuHost
     private void ReleaseEffects(bool pipeline = false, bool keepExposure = false)
     {
         ReleaseMeter();
-        foreach (var target in new[] { _focusColor, _blurTiles, _blurColor })
+        foreach (var target in new[] { _focusColor, _blurRows, _blurTiles, _blurColor, _gradedColor })
             ReleaseTarget(target);
-        _focusColor = _blurTiles = _blurColor = 0;
+        _focusColor = _blurRows = _blurTiles = _blurColor = _gradedColor = 0;
         _autoActive = false;
         if (!keepExposure)
         {
@@ -147,7 +166,8 @@ public partial class GpuHost
         if (!pipeline) return;
         ReleaseGPUComputePipeline(_device, _meterKernel);
         if (_effectsPipeline != 0) ReleasePipeline(_effectsPipeline);
-        _meterKernel = _effectsPipeline = 0;
+        if (_gradePipeline != 0) ReleasePipeline(_gradePipeline);
+        _meterKernel = _effectsPipeline = _gradePipeline = 0;
     }
 
     // Depth of field, then motion blur, then metering. Returns the image that bloom and the
@@ -175,10 +195,8 @@ public partial class GpuHost
         if (scene.MotionBlur is { } blur && _blurColor != 0 && _motion != 0)
         {
             var data = new Vector4(blur.Shutter, MotionBlur.MaxPixels, 0, 0);
-            EffectStep(commands, _blurTiles, new EffectUniforms
-            {
-                Mode = new(TileStep, Blocks(RenderHeight, MotionBlur.MaxPixels), 0, 0), Data0 = data
-            }, world, _motion, world);
+            EffectStep(commands, _blurRows, new EffectUniforms { Mode = new(RowStep, 0, 0, 0), Data0 = data }, world, _motion, world);
+            EffectStep(commands, _blurTiles, new EffectUniforms { Mode = new(TileStep, 0, 0, 0), Data0 = data }, world, _blurRows, world);
             EffectStep(commands, _blurColor, new EffectUniforms { Mode = new(GatherStep, 0, 0, 0), Data0 = data },
                 world, _motion, _blurTiles);
             world = _blurColor;
