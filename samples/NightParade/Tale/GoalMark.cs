@@ -11,6 +11,13 @@ namespace MantisProject.Tale;
 internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
 {
     private Goal? _goal; private float _shown, _line, _x = float.NaN, _y; private readonly HashSet<string> _told = []; private float _hint; private string _hints = "";
+    /// <summary>In a fight the line above already says which key helps. Then nobody says it again below, and while a blow comes nobody says another one there.</summary>
+    internal static bool Has(ProjectGame w, string text)
+    {
+        if (!Goals.Shown || w.Rival is not { Hostile: true } foe || Goals.Current(w) is not { } goal) return false; if (foe.Soon >= 0 && goal.Do.StartsWith('[') && text.Contains('[')) return true;
+        for (int i = text.IndexOf('['); i >= 0; i = text.IndexOf('[', i + 1)) { int end = text.IndexOf(']', i); if (end < 0) return false; if (goal.Do.Contains(text[i..(end + 1)])) return true; }
+        return false;
+    }
     /// <summary>The mark goes ahead of one on the road by so many metres, and stops at the goal.</summary>
     internal const float Leads = 38;
 

@@ -37,6 +37,10 @@ internal abstract class Foe(int bones)
     public virtual Vector3? Lurks => null;
     public virtual Vector3 Head => Body[0].B;
     public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
+    /// <summary>It is so large that the eyes of whoever stands close would be inside it. Then it is kept out of them, see <see cref="Blade.Room"/>.</summary>
+    public virtual bool Fills => false;
+    /// <summary>What strikes: a hand, a blade, a jaw. For the tests that ask whether one can see it come, see Art/rounds.cs -- view.</summary>
+    public virtual Vector3 Striker => Head;
     /// <summary>In how many ticks a blow that has begun is there, or -1 while none is on its way. Whoever has the half second (<see cref="Blade.HalfSecond"/>) knows it 30 ticks before.</summary>
     public virtual int Soon => -1;
     /// <summary>The same for somebody who believes what they see: a false blow looks like a true one. For the tests, see Art/same.cs.</summary>
