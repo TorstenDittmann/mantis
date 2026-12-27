@@ -90,7 +90,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         // A plain copy throws the shadows: that of the walls into all maps, and that of small things and of what stands inside only into the nearest.
         bool copied = Plain < float.PositiveInfinity;
         // No picture waits for a house. It is made beside the game, and until then its plain copy stands there, or nothing if one is still some steps away.
-        bool close = far < MathF.Max(radius, Joined - 20) + Comes; if (!Show.Still && !OperatingSystem.IsBrowser() && !close && Missing(copied) && Afar(copied)) return;
+        bool close = far < MathF.Max(MathF.Max(radius, copied ? Plain : 0), Joined - 20) + Comes; if (!Show.Still && !OperatingSystem.IsBrowser() && !close && Missing(copied) && Afar(copied)) return;
         if (!Show.Still && !OperatingSystem.IsBrowser() && close && Missing(copied) && Beside())
         {
             var some = Volatile.Read(ref copied ? ref _joined : ref _whole);
