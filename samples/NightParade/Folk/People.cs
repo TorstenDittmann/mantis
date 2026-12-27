@@ -29,7 +29,7 @@ internal static class People
     private static readonly (string, float)[] Usual = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)], Calm = [("mouthSmileLeft", .10f), ("mouthSmileRight", .10f)];
     private sealed class Seen(string id)
     {
-        public readonly Likeness Body = new(id); public readonly int Seed = id.Sum(c => c); public Mien? Up, Down; public Vector3 Was; public float Step, Far, Turn, At = -1, Low, Still, Sleep, Lift, Lean, Hang, Knew = -1, Turned, Rest = 1, Met; public Vector3 Faced, Pull;
+        public readonly Likeness Body = new(id); public readonly int Seed = id.Sum(c => c); public Mien? Up, Down; public Vector3 Was; public float Step, Far, Turn, At = -1, Low, Still, Sleep, Lift, Lean, Hang, Knew = -1, Turned, Rest = 1, Met; public Vector3 Faced, Pull; public Rain.Cover? Over;
     }
     private static readonly Dictionary<string, Seen> Known = [];
     private static string _voice = ""; private static float _voiceAt;
@@ -63,7 +63,7 @@ internal static class People
     public static IEnumerable<Action> Ahead(params (string Id, Likeness.Kind Dressed, bool Sits)[] who)
     {
         foreach (var (id, dressed, sits) in who) if (Has(id)) foreach (var piece in Likeness.Ahead(Whose(id), dressed, sits)) yield return piece;
-        foreach (var (id, _, _) in who) foreach (var piece in Chores.Ahead(Whose(id))) yield return piece; foreach (var piece in Dusk.Ahead()) yield return piece;
+        foreach (var (id, _, _) in who) foreach (var piece in Chores.Ahead(Whose(id))) yield return piece; foreach (var piece in Dusk.Ahead()) yield return piece; foreach (var piece in Rain.Ahead()) yield return piece;
     }
 
     private static readonly Dictionary<(string, Likeness.Kind, bool), Task> Made_ = [];
@@ -127,7 +127,7 @@ internal static class People
             // First the work, over it whatever they do while they talk, and last the arm that keeps the thing.
             var over_ = now.Stance; float rest = seen.Rest * seen.Rest * (3 - 2 * seen.Rest), at = seen.Turned; now = now with { Stance = s => { if (rest < 1) s.Part(1 - rest, q => chore.Works(q, at)); if (rest > 0) { if (over_ != null) s.Part(rest, over_); s.Part(rest, chore.Rests); } } };
         }
-        mien.Glance = now.Asleep || seen.Still > .3f || far_ > 9 ? default : Manners.Glance(whose, now.Says, now.Since, canvas.Time, now.Hears ? 1 : close, now.Feet, seen.Turn); (mien.Still, mien.Asleep, mien.Blind) = (seen.Still, seen.Sleep, Whose(now.Id) is "setsu" or "ofuku"); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced, own); body.Rained = canvas.Scene.Weather is { Rain: > 0 } falls && !now.Within && !now.Bathes ? Math.Clamp(falls.Rain * 1.3f, 0, 1) * (Dry(falls, now.Feet) ? 0 : 1) : 0; body.Turn += new Vector3(0, -now.Nod, now.Id.StartsWith("genpachi") ? .15f : 0); if (now.Clings > 0 && now.Look is { } sees) body.Press(Vector3.Transform(sees, back) / body.Tall, now.Cheek, canvas.Time);
+        mien.Glance = now.Asleep || seen.Still > .3f || far_ > 9 ? default : Manners.Glance(whose, now.Says, now.Since, canvas.Time, now.Hears ? 1 : close, now.Feet, seen.Turn); (mien.Still, mien.Asleep, mien.Blind) = (seen.Still, seen.Sleep, Whose(now.Id) is "setsu" or "ofuku"); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced, own); body.Rained = canvas.Scene.Weather is { Streaks: > 0 and var strong } falls && !now.Within && !now.Bathes ? Math.Clamp(strong * 1.3f, 0, 1) * (Dry(falls, now.Feet) ? 0 : 1) * (1 - .85f * (seen.Over?.Up ?? 0)) : 0; body.Turn += new Vector3(0, -now.Nod, now.Id.StartsWith("genpachi") ? .15f : 0); if (now.Clings > 0 && now.Look is { } sees) body.Press(Vector3.Transform(sees, back) / body.Tall, now.Cheek, canvas.Time);
         if (!sits && low > .001f && now.Clings == 0) { var stood = now.Stance; float down = low / .55f, time = canvas.Time; bool arms = !now.Holds && now.Takes == null && !now.Lamp && now.Does == Work.None; now = now with { Stance = s => { stood?.Invoke(s); Manners.Down(s, down, old_, arms, time); } }; }
         if (now.Twist != 0) body.Wring(now.Twist, now.Look is { } wants ? Vector3.Transform(wants, back) / body.Tall : null); body.Takes = now.Takes is { } takes && now.Took > 0 ? Vector3.Transform(takes, back) / body.Tall : null; body.Took = now.Took; body.Years_ = now.Years; body.Lamp = now.Lamp; body.Headless = now.Headless; body.Does = now.Does; body.Stands = now.Stance; body.Beat = now.Beat ?? canvas.Time * pace + seen.Seed * .37f % 1; if (now.Bathes && !now.Sits) { Weight.Of("beside people", canvas.Scene); body.Bathe(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 5.2f + seen.Seed)); Weight.Of("people in the water", canvas.Scene); return true; }
         Weight.Of("beside people", canvas.Scene); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far * now.Treads, bow); Weight.Of(Vector3.Distance(canvas.Eye, now.Feet + new Vector3(0, 1, 0)) switch { < 2.4f => "people in a talk", < 10 => "people in the room", _ => "people far away" }, canvas.Scene); if (now.Lamp && !sits) Winter.Lamp(canvas, body.Hand); if (now.Does != Work.None) Works.Draw(canvas, now.Does, body.Tools.Left, body.Tools.Right, body.Place, body.Beat); chore?.Draws(canvas, new(body.Tools.Left, body.Tools.Right, body.Place, body.Waist, seen.Turned, seen.Rest * seen.Rest * (3 - 2 * seen.Rest))); return true;
@@ -136,7 +136,10 @@ internal static class People
     /// <summary>What somebody goes on with who has nothing else to do. They look up when one comes, wait some seconds for a word, and go on with it.</summary>
     private static Chore? Task(Canvas canvas, ref Moment now, Seen seen, float dt)
     {
-        if (!now.Idles || now.Does != Work.None || now.Sits || seen.Low > .01f || now.Asleep || now.Holds || now.Lamp || now.Takes != null || now.Clings > 0 || now.Stance != null || now.Bathes || now.Within || now.Headless || now.Still > .5f || now.Marches > 0 || now.Glides || Chores.Of(Whose(now.Id)) is not { } chore) { seen.Rest = 1; return null; }
+        if (!now.Idles || now.Does != Work.None || now.Sits || seen.Low > .01f || now.Asleep || now.Holds || now.Lamp || now.Takes != null || now.Clings > 0 || now.Stance != null || now.Bathes || now.Within || now.Headless || now.Still > .5f || now.Marches > 0 || now.Glides) { seen.Over?.Task(canvas, now.Feet, dt, false); seen.Rest = 1; return null; }
+        // Whoever stands in the rain has the left hand full, and leaves the work.
+        if (!now.Soaked && now.Marches == 0 && Outside(Whose(now.Id)) && (seen.Over ??= new(Whose(now.Id), seen.Seed)).Task(canvas, now.Feet, dt, true) is { } over) { seen.Rest = 1; return over; }
+        if (Chores.Of(Whose(now.Id)) is not { } chore) { seen.Rest = 1; return null; }
         float far = Vector3.Distance(canvas.Eye with { Y = now.Feet.Y }, now.Feet); if (far > 60) return null; if (Chores.Alone) far = 50; if (Abs(dt) < 1e-3f) dt = 0; bool jumps = dt is < 0 or > .5f; if (jumps) dt = 0;
         // Whoever goes away and comes back is somebody new.
         if (now.Says != null || now.Hears) seen.Met = 0; else if (far < Chores.Near) seen.Met += dt; else if (far > Chores.Near * 1.5f) seen.Met = 0;
@@ -147,7 +150,10 @@ internal static class People
         return chore;
     }
 
-    private static bool Dry(Weather falls, Vector3 at) => falls.Shelters.Any(s => at.X > s.Min.X && at.X < s.Max.X && at.Z > s.Min.Z && at.Z < s.Max.Z && at.Y + 1.4f < s.Max.Y);
+    private static bool Outside(string who) => Likeness.Straws(who) is "" or "shore" && !Yokai_.Contains(who);
+    // They like it, or do not feel it.
+    private static readonly HashSet<string> Yokai_ = ["drowned", "frozen", "bloodless", "washer", "kasaji", "warashi", "yuki", "nure", "wheel"];
+    internal static bool Dry(Weather falls, Vector3 at) => falls.Shelters.Any(s => at.X > s.Min.X && at.X < s.Max.X && at.Z > s.Min.Z && at.Z < s.Max.Z && at.Y + 1.4f < s.Max.Y);
 
     // Who says what is written on the screen, by the words around it.
     private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki"), ("says Tokuji", "tokuji"), ("says Genpachi", "genpachi"), ("this hot here", "tokuji"), ("with the net", "genpachi")];
