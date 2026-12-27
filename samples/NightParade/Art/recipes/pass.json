@@ -1,6 +1,7 @@
 {
   "surfaces": {
     "pass_snow": { "source": "pass/snow.generated.glsl", "textures": { "picture": "color" } },
+    "pass_raked": { "source": "pass/raked.generated.glsl" },
     "pass_ice": { "source": "pass/ice.glsl" },
     "pass_spring": { "source": "pass/spring.glsl" },
     "pass_bare": { "source": "pass/bare.glsl" },

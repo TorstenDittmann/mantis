@@ -10,7 +10,7 @@ internal static class LongYard
     public const float Gate = 23, Side = 21, South = -9, KitchenF = .42f;
     private static float Dice(int k) => Maker.Dice(k, 2710);
     private static readonly Look Wood = new("cedar", new Wear(.5f, .4f, .12f) { Uneven = 1, Tint = new(.46f, .40f, .35f, .6f) }, .9f), Shade = new("cedar", new Wear(.5f, .1f) { Tint = new(.27f, .23f, .20f, .6f) }), Bark = new("cedar", new Wear(.5f, .1f, .45f) { Uneven = 1, Relief = 1.4f, Tint = new(.42f, .36f, .31f, .5f) }),
-        Polished = new("floor", new Wear(.05f, .8f) { Uneven = .3f, Tint = new(1.05f, .92f, .78f, .8f) }), Swept = new("granite", new Wear(.10f, 0) { Uneven = .5f, Relief = 1.5f, Tint = new(1.02f, .97f, .90f, .75f) }, .42f), Grain = new("fieldstone", new Wear(.05f, 0) { Uneven = .6f, Tint = new(.95f, .89f, .81f, .7f) }, .3f), Habit = new("canvas", new Wear(.25f, .3f) { Uneven = .7f, Tint = new(.27f, .19f, .13f, .35f), Both = true });
+        Polished = new("floor", new Wear(.05f, .8f) { Uneven = .3f, Tint = new(1.05f, .92f, .78f, .8f) }), Swept = new("granite", default) { Own = () => Mantis.Game.Assets.Load(typeof(ProjectGame).Assembly).Surface("pass_raked").CreateMaterial(new Mantis.Rendering.PbrMaterial(Vector4.One, 0, .8f)) }, Habit = new("canvas", new Wear(.25f, .3f) { Uneven = .7f, Tint = new(.27f, .19f, .13f, .35f), Both = true });
 
     // ---------------------------------------------------------------- a small roof of bark with a ridge along X
 
@@ -74,7 +74,7 @@ internal static class LongYard
     /// <summary>The wall in one, or only a piece of the stones it stands on: they are many, and only those that are close need to be good.</summary>
     private static void Wall(Maker m, int only = -1, int part = 0, int parts = 1)
     {
-        int k = 0;
+        int k = 0; if (only < 0) foreach (var (at, size, turn) in Three) m.Stone(Looks.Field, Rocks + at, size, turn, .35f, new Vector3(.80f, .78f, .86f), 14);
         for (int run = 0; run < Runs.Length; run++)
         {
             if (only >= 0 && run != only) { k += 400; continue; } var (a, b) = Runs[run];
@@ -99,37 +99,17 @@ internal static class LongYard
     public static readonly Vector3[] Mats = [new(-3.6f, 0, -4.4f), new(-1.2f, 0, -4.4f), new(1.2f, 0, -4.4f), new(3.6f, 0, -4.4f), new(-4.8f, 0, -1.9f), new(-2.4f, 0, -1.9f), new(0, 0, -1.9f), new(2.4f, 0, -1.9f), new(4.8f, 0, -1.9f), new(0, 0, .7f)];
     private const float YardX = 19.6f, YardNear = 21.4f, YardFar = -11.2f;
 
-    private const float Ridge = .42f;
-    private static float Bent(float x, float z) { float o = .18f * Maker.Wave(x * .35f, z * .22f, 2741); foreach (var q in Mats) { float dx = x - q.X, dz = z - q.Z; o += dx * .62f * Exp(-(dx * dx + dz * dz) / 1.1f); } return o; }
-    private static float Feet(float x, float z) => Exp(-x * x / .9f) * Math.Clamp((z - 1.5f) / 2, 0, 1);
+    /// <summary>A group of three stones in the corner that nobody crosses. The lines of the brooms run round it in rings, as they do round the feet of the three fans: see Art/pass/raked.glsl.</summary>
+    public static readonly Vector3 Rocks = new(13.4f, 0, 16.4f);
+    private static readonly (Vector3 At, Vector3 Size, float Turn)[] Three = [(new(-.35f, .42f, .15f), new(1.55f, 1.75f, 1.15f), .4f), (new(1.05f, .16f, -.25f), new(1.30f, .72f, .95f), 1.3f), (new(-.55f, .06f, -1.05f), new(.80f, .42f, .62f), -.5f)];
     private static float Bed(float x, float z) { float edge = Min(Min(YardX - Abs(x), YardNear - z), z - YardFar); return .016f * Math.Clamp(edge * 1.6f, -.6f, 1) + .006f * Maker.Wave(x * .7f, z * .7f, 2740); }
-    private static float High(float x, float z) => .034f * (1 - .75f * Feet(x, z)) * Math.Clamp(Min(Min(YardX - Abs(x), YardNear - z), z - YardFar) * 1.6f, 0, 1);
-    /// <summary>Where a grain of gravel lies, or nothing outside of the gravel and on stones and mats. The grains roll into the grooves.</summary>
-    public static Vector3? Lies(float x, float z)
-    {
-        if (Abs(x) > YardX - .2f || z > YardNear - .2f || z < YardFar + .2f || Abs(x) < .78f && z > 2.6f) return null; foreach (var q in Mats) if (Abs(x - q.X) < .46f && Abs(z - q.Z) < .46f) return null;
-        float at = (x + Bent(x, z) + YardX) / Ridge; at -= Floor(at); float high = at < .13f ? .1f : at < .34f ? float.Lerp(.1f, .92f, (at - .13f) / .21f) : at < .6f ? .96f : float.Lerp(1, 0, (at - .6f) / .4f); return new(x, Bed(x, z) + High(x, z) * high, z);
-    }
-    /// <summary>A few grains of the gravel, for the ground right before one's feet.</summary>
-    public static readonly House Grains = new("long-grains", (m, _, _) => { for (int i = 0; i < 6; i++) { float a = i * 2.4f, r = .16f * Sqrt(Dice(i + 23200)), w = .014f + .018f * Dice(i + 23220) * Dice(i + 23240); m.Stone(Grain, new(Cos(a) * r, w * .12f, Sin(a) * r), new(w * 1.3f, w * .8f, w), a, .4f, Vector3.One * (.65f + .6f * Dice(i + 23260)), 5); } }, 1);
 
     private static void Yard(Maker m, Maker fine)
     {
-        // Every stroke of nine brooms goes to the hall. They bend around the mats, as water does around stones. The mesh follows the ridges, so that each of them has an edge.
-        int ridges = (int)(YardX * 2 / Ridge); (float At, float High)[] cut = [(0, 0), (.13f, .10f), (.34f, .92f), (.60f, 1), (.84f, .30f)]; const int inner = 24, outer = 12;
-        (float X, float High) Along(float u, float z)
-        {
-            float c = u * ridges * cut.Length; int k = Math.Min((int)c, ridges * cut.Length - 1), n = k % cut.Length; float t = c - k; var from = cut[n]; var to = n + 1 < cut.Length ? cut[n + 1] : (1, 0); float goal = (k / cut.Length + float.Lerp(from.At, to.Item1, t)) * Ridge - YardX, x = goal; for (int i = 0; i < 9; i++) x = goal - Bent(x, z); return (Math.Clamp(x, -YardX, YardX), float.Lerp(from.High, to.Item2, t));
-        }
-        float Z(float v) { float r = v * (inner + outer); return r < outer - 4 ? float.Lerp(YardNear, 2.6f, r / (outer - 4)) : r < outer - 4 + inner ? float.Lerp(2.6f, -6.6f, (r - outer + 4) / inner) : float.Lerp(-6.6f, YardFar, (r - outer + 4 - inner) / 4); }
-        Vector3 At(float u, float v) { float z = Z(v); var (x, high) = Along(u, z); return new(x, Bed(x, z) + High(x, z) * high, z); }
-        m.Sheet(Swept, At, ridges * cut.Length, inner + outer, Vector3.UnitY, (u, v) => { var q = At(u, v); return new(q.X, q.Z); }, (u, v) =>
-        {
-            float z = Z(v); var (x, high) = Along(u, z); float old = .5f + .5f * Maker.Wave(x * .23f, z * .23f, 2742), edge = Math.Clamp(Min(YardX - Abs(x), YardNear - z) / 1.2f, 0, 1), feet = Feet(x, z), low = (1 - high) * (1 - .75f * feet);
-            return new(new Vector3(1, .97f, .92f) * (.90f - .30f * low + .12f * old) * float.Lerp(.55f, 1, edge) * (1 - .16f * feet), 1);
-        });
+        // Every stroke of nine brooms goes to the hall, and bends round what stands in its way. The lines are painted, so the ground itself is one calm sheet.
+        m.Sheet(Swept, (u, v) => { float x = (u * 2 - 1) * YardX, z = float.Lerp(YardNear, YardFar, v); return new(x, Bed(x, z), z); }, 40, 34, Vector3.UnitY, (u, v) => new(float.Lerp(YardNear, YardFar, v), (u * 2 - 1) * YardX), (_, _) => Vector4.One);
         // Flat stones from the gate to the last mat.
-        for (int i = 0; i < 22; i++) { float z = 21.2f - i * .86f; m.Slab(Looks.Granite, new(.16f * (Dice(i + 2500) - .5f), .012f, z), new(1.25f + .25f * Dice(i + 2520), .13f, .74f), .08f * (Dice(i + 2540) - .5f), Vector3.One * (.70f + .2f * Dice(i + 2560)), 5, null, 16); }
+        for (int i = 0; i < 22; i++) { float z = 21.2f - i * .86f; m.Slab(Looks.Granite, new(.16f * (Dice(i + 2500) - .5f), .012f, z), new(1.25f + .25f * Dice(i + 2520), .13f, .74f), .08f * (Dice(i + 2540) - .5f), new Vector3(1.55f, 1.42f, 1.28f) * (.80f + .3f * Dice(i + 2560)), 5, null, 16); }
         for (int i = 0; i < 10; i++) { int me = i; float turn = .05f * (Dice(i + 2580) - .5f); Put(m, Mats[i] + new Vector3(0, .028f, 0), turn, q => { q.Sheet(Looks.Tatami, (u, v) => new((u - .5f) * .74f, .020f - .010f * Exp(-(Pow((u - .5f) * 4, 2) + Pow((v - .55f) * 4, 2))) * (me == 9 ? .1f : 1), (v - .5f) * .74f), 10, 10, Vector3.UnitY, (u, v) => new(u * .74f, v * .74f), (u, v) => new((me == 9 ? new Vector3(1.05f, 1, .80f) : new(.80f, .70f, .54f)) * (1 - (me == 9 ? 0 : .25f) * Exp(-(Pow((u - .5f) * 4, 2) + Pow((v - .55f) * 4, 2)))), 1)); foreach (int s in (int[])[-1, 1]) { q.Box(Looks.Border, new(.05f, .024f, .76f), new Vector3(s * .36f, .010f, 0)); q.Timber(Looks.Mat, new(-.37f, .009f, s * .375f), new(.37f, .009f, s * .375f), .012f, .022f, Vector3.UnitZ, null, .0005f); } }); }
         for (int i = 0; i < 170; i++) { float x = (Dice(i + 19000) * 2 - 1) * 18, z = float.Lerp(20.5f, -10, Pow(Dice(i + 19300), .8f)); Ruin.Leaf(fine, new(x, .05f, z), Dice(i + 19600) * Tau, .055f + .025f * Dice(i + 19900), i + 20200); }
         Poles(m);
@@ -253,7 +233,7 @@ internal static class LongYard
     {
         void Solid(float x, float z, float wide, float deep, float low, float high) => home.Solid(plan, x, z, wide, deep, low, high); void Inner(float x, float z, float wide, float deep, float low, float high) => kitchen.Solid(plan, x, z, wide, deep, low, high);
         foreach (int s in (int[])[-1, 1]) { Solid(s * 2.0f, Gate, .40f, .40f, -.3f, 3.4f); Solid(s * 1.86f, Gate - 1.0f, .40f, 2.0f, -.3f, 3.0f); Solid(s * (Side + 2.35f) / 2, Gate, Side - 2.35f, .48f, -1, 2.0f); Solid(s * Side, (Gate + South) / 2, .48f, Gate - South, -1, 2.0f); }
-        Solid(RackX, RackZ - 4.5f * Peg, .24f, 4.0f, -.2f, Pegs - .02f); foreach (float z in (float[])[1.95f, -1.95f]) Solid(RackX, RackZ - 4.5f * Peg + z, .14f, .14f, -.2f, 2.3f); Solid(3.1f, 19.6f, .95f, .72f, -.2f, .63f); foreach (float x in (float[])[LineA, LineB]) Solid(x, Line + .1f, .2f, .3f, -.2f, 2.1f); Solid(18.6f, 1.2f, .8f, .8f, -.2f, .45f); foreach (var p in Tall) Solid(p.X, p.Z, .16f, .16f, -.2f, 2.9f);
+        Solid(RackX, RackZ - 4.5f * Peg, .24f, 4.0f, -.2f, Pegs - .02f); foreach (float z in (float[])[1.95f, -1.95f]) Solid(RackX, RackZ - 4.5f * Peg + z, .14f, .14f, -.2f, 2.3f); Solid(3.1f, 19.6f, .95f, .72f, -.2f, .63f); foreach (float x in (float[])[LineA, LineB]) Solid(x, Line + .1f, .2f, .3f, -.2f, 2.1f); Solid(18.6f, 1.2f, .8f, .8f, -.2f, .45f); foreach (var p in Tall) Solid(p.X, p.Z, .16f, .16f, -.2f, 2.9f); Solid(Rocks.X + .1f, Rocks.Z - .1f, 2.3f, 1.3f, -.2f, 1.2f);
         Inner(0, -KZ, KX * 2 + .1f, .22f, -.3f, Plate); foreach (int s in (int[])[-1, 1]) Inner(s * KX, 0, .22f, KZ * 2, -.3f, Plate); Inner(-Ken, 0, .18f, KZ * 2, -.3f, Plate); Inner((KX - Ken) / 2, KZ, KX + Ken, .16f, -.3f, Plate); Inner((KX - Ken) / 2, KZ + .53f, KX + Ken + .1f, 1.06f, -.3f, KitchenF); Inner(-KX, KZ, .18f, .18f, -.3f, Plate);
         Inner(Fire.X, Fire.Z - .35f, 1.75f, 1.1f, -.2f, .64f); Inner(-KX + .34f, .9f, .60f, 2.4f, -.2f, 1.0f); Inner(0, 0, KX * 2 + 1.6f, KZ * 2 + 1.6f, 2.9f, 3.5f);
     }

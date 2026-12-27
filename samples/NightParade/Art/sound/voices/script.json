@@ -1930,6 +1930,18 @@
   "how": "soft, close behind one"
  },
  {
+  "id": "ef12c063",
+  "who": "lord",
+  "says": "Not one step ...",
+  "text": "“Not one step ...”"
+ },
+ {
+  "id": "823168b0",
+  "who": "lord",
+  "says": "Whoever moves ...",
+  "text": "“Whoever moves ...”"
+ },
+ {
   "id": "87c57b3d",
   "who": "oyuki",
   "says": "It never hurt us. It wanted somebody to laugh with.",
@@ -2004,6 +2016,24 @@
   "who": "nurse",
   "says": "It is late. I am going to bed.",
   "text": "“It is late,” she says. “I am going to bed.”"
+ },
+ {
+  "id": "0d33ece0",
+  "who": "nurse",
+  "says": "Do not look. Eat.",
+  "text": "“Do not look,” she says. “Eat.”"
+ },
+ {
+  "id": "f7df7386",
+  "who": "nurse",
+  "says": "Then not.",
+  "text": "“Then not,” she says."
+ },
+ {
+  "id": "01d9c873",
+  "who": "nurse",
+  "says": "I said, do not look.",
+  "text": "“I said, do not look.”"
  },
  {
   "id": "aedb9282",
@@ -2117,10 +2147,28 @@
   "text": "“Come. You are cold.”"
  },
  {
+  "id": "83330489",
+  "who": "ape",
+  "says": "Let me hold you.",
+  "text": "“Let me hold you.”"
+ },
+ {
   "id": "9d9fdb4f",
   "who": "ape",
   "says": "You did not see that.",
   "text": "“You did not see that.”"
+ },
+ {
+  "id": "a14c1c76",
+  "who": "ape",
+  "says": "You are so cold. Stay.",
+  "text": "“You are so cold. Stay.”"
+ },
+ {
+  "id": "e66f91d1",
+  "who": "ape",
+  "says": "Even you.",
+  "text": "“Even you.”"
  },
  {
   "id": "5ae520fd",
@@ -6471,6 +6519,48 @@
   "who": "kichi",
   "says": "A girl asked me what month it is. She had threads in her hair.",
   "text": "“A girl asked me what month it is,” says Kichi. “She had threads in her hair.”"
+ },
+ {
+  "id": "f5210e2b",
+  "who": "kichi",
+  "says": "I have found the fur of a hare, without a hare. It was dry. It had rained for three days.",
+  "text": "“I have found the fur of a hare, without a hare,” says Kichi. “It was dry. It had rained for three days.”"
+ },
+ {
+  "id": "08ed01c1",
+  "who": "kichi",
+  "says": "I have counted the hares by the coast road. When it rains there is one more.",
+  "text": "“I have counted the hares by the coast road,” says Kichi. “When it rains there is one more.”"
+ },
+ {
+  "id": "837b4227",
+  "who": "kichi",
+  "says": "The hares by the coast road do not sit together any more. Each of them has a bush.",
+  "text": "“The hares by the coast road do not sit together any more,” says Kichi. “Each of them has a bush.”"
+ },
+ {
+  "id": "76a1095f",
+  "who": "tazu",
+  "says": "From the pass I can see the old hut. It has light. Every evening a little earlier.",
+  "text": "“From the pass I can see the old hut,” says Tazu. “It has light. Every evening a little earlier.”"
+ },
+ {
+  "id": "af6b6929",
+  "who": "doan",
+  "says": "This year we do not take the road past the old hut. My father did. Once.",
+  "text": "“This year we do not take the road past the old hut,” says Doan. “My father did. Once.”"
+ },
+ {
+  "id": "a5e8cc7d",
+  "who": "kinu",
+  "says": "I sell lamp oil to the old hut. The money lies on the step. I have never seen anybody.",
+  "text": "“I sell lamp oil to the old hut,” says Kinu. “The money lies on the step. I have never seen anybody.”"
+ },
+ {
+  "id": "2605667c",
+  "who": "smith",
+  "says": "My father shut the smithy for one night. He never told me which.",
+  "text": "“My father shut the smithy for one night,” says the smith. “He never told me which.”"
  },
  {
   "id": "ec77738f",
