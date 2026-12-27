@@ -22,6 +22,8 @@ internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds,
     public float Moons { get; init; } public float Lit { get; init; } = 1; public float Halo { get; init; }
     /// <summary>How much of a rainbow there is.</summary>
     public float Bow { get; init; }
+    /// <summary>How much of the sign stands over the teacher's hut.</summary>
+    public float Sign { get; init; }
     /// <summary>The size of the moon under another compass, and how much of the haze and the clouds is swept away.</summary>
     public float Moon { get; init; } = 3.2f; public float Swept { get; init; }
     /// <summary>How far the wind has blown the haze out of the valley for somebody who stands high above it.</summary>
@@ -139,7 +141,7 @@ internal sealed class Heaven
         // The sun of autumn is up when a hunt ends, and then it takes its time: the ridge, the road of lanterns and the town lie in one light.
         float late = (sight.Hour - 17.2f) / .8f, slow = sight.Hour is < 3.5f or > 9.5f ? sight.Hour : sight.Hour < 6 ? float.Lerp(3.5f, 6.84f, (sight.Hour - 3.5f) / 2.5f) : sight.Hour < 7.8f ? float.Lerp(6.84f, 7.36f, (sight.Hour - 6) / 1.8f) : float.Lerp(7.36f, 9.5f, (sight.Hour - 7.8f) / 1.7f);
         double hour = Math.Floor((slow - .5f * MathF.Exp(-late * late)) * 120.0) / 120;
-        var weather = new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(.55f * air.Rain, .30f * air.Snow), (sight.Hour is > 5 and < 18.6f ? float.Lerp(.25f, .06f, Easing.Smooth((sight.Hour - 14.5f) / 2)) * air.Mist : 0) + .05f * air.Rain) { Storm = air.Storm };
+        var weather = new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(.55f * air.Rain, float.Lerp(.30f, 1, air.Thick) * air.Snow), (sight.Hour is > 5 and < 18.6f ? float.Lerp(.25f, .06f, Easing.Smooth((sight.Hour - 14.5f) / 2)) * air.Mist : 0) + .05f * air.Rain) { Storm = air.Storm };
         var sky = (sight.Compass is { } own ? Own(own, sight.Moon, hour, weather) : Of((int)MathF.Round(sight.Season) % 4, (int)MathF.Round(Math.Clamp(air.White * 1.1f, 0, 1) * 3), hour, weather, sight.Moons)).At(hour, weather, sight.Compass == null ? sight.Moons : 0);
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
         scene.LocalShadowSize = 512;
@@ -185,7 +187,7 @@ internal sealed class Heaven
         float day = Easing.Smooth((6.5f - MathF.Abs(sight.Hour - 12)) / 2), wet = day * air.Rain, white = day * air.White, gray = MathF.Max(air.Rain, air.Snow);
         scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - MathF.Min(.15f, .34f * wet), -.05f * wet, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 + .12f * wet) * (1 - .3f * MathF.Min(1, 3 * air.Snow)) * (1 - .30f * over - .12f * plain))
         {
-            DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.94f, .99f, 1.07f), wet), Vector3.Lerp(new(.95f, .985f, 1.05f), new(.985f, .98f, 1.06f), MathF.Min(1, 1.7f * air.Snow)), white)
+            DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.94f, .99f, 1.07f), wet), Vector3.Lerp(new(.95f, .985f, 1.05f), Vector3.Lerp(new(.985f, .98f, 1.06f), new(.88f, .97f, 1.13f), air.Thick), MathF.Min(1, 1.7f * air.Snow)), white)
         };
         // On the summit the day is thin and a little colder.
         if (Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above is > 0 and var cold && scene.Grading is { } grade) scene.Grading = grade with { Temperature = grade.Temperature - .05f * cold, Saturation = grade.Saturation * (1 - .10f * cold) };
@@ -212,6 +214,11 @@ internal sealed class Heaven
         else if (day * air.Snow * (1 - air.Thick) is > .02f and var bright) { var glow = (sky.Radiance(new(1, .12f, 0)) + sky.Radiance(new(-1, .12f, 0)) + sky.Radiance(new(0, .12f, 1)) + sky.Radiance(new(0, .12f, -1))) / 4; scene.Batches.Add(Strip(sight.Eye, Vector3.Dot(glow, new(.25f, .65f, .10f)) * sky.Gain * 1.9f, MathF.Min(.85f, 1.6f * bright) * (1 - inside))); }
         // By night haze lies over the far water, or sea and sky would meet in a line as if drawn with a ruler.
         else if (dark > 0 && inside < 1) { var low_ = sky.Radiance(new(sight.Ahead.X, .02f, sight.Ahead.Z)); scene.Batches.Add(Strip(sight.Eye, Vector3.Dot(low_, new(.25f, .65f, .10f)) * sky.Gain * .80f, 2 + dark * (1 - inside))); }
+        if (sight.Sign > 0)
+        {
+            var way = Mountain.Sign.Foot + new Vector3(0, 90, 0) - sight.Eye; way = Vector3.Normalize(Vector3.Normalize(way with { Y = 0 }) + new Vector3(0, .15f, 0));
+            float late_ = Easing.Smooth((sight.Hour < 12 ? 5.6f - sight.Hour : sight.Hour - 18.2f) / .7f); Mountain.Sign.Draw(scene, sight.Eye, sight.Seconds, sight.Sign * (1 - air.Thick) * (1 - .6f * MathF.Min(1, air.Rain)) * (1 - air.Row), Vector3.Dot(sky.Radiance(way), new(.25f, .65f, .10f)) * sky.Gain, late_, air.Wind);
+        }
         if (sight.Bow > 0 && !sky.Moonlit) { var over_ = -sky.LightDirection with { Y = 0 }; Bow.Draw(scene, sight.Eye, -sky.LightDirection, Vector3.Dot(sky.Radiance(Vector3.Normalize(Vector3.Normalize(over_) + new Vector3(0, .35f, 0))), new(.25f, .65f, .10f)) * sky.Gain * 2.3f, sight.Bow * (1 - inside)); }
         Stars.Draw(scene, sky, dabs * (1 - inside) * (1 - Easing.Smooth((air.Clouds - .55f) / .35f)), sight.Seconds);
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
@@ -237,8 +244,8 @@ internal sealed class Heaven
         // Water and paper mirror the sky as bright as it is. Only the shade is filled.
         if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill * (1 + .7f * air.Thick), Reflections = 1 / fill };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f + 1.6f * gone * (1 - full) * air.Clouds : .8f) * (1 + 1.4f * air.Thick) };
-        // The haze of a day with snow in the air is lilac.
-        if (MathF.Max(wet, .8f * day * MathF.Min(1, 2 * air.Snow)) is > 0 and var cool) { var o = scene.Atmosphere; scene.Atmosphere = o with { Ambient = Vector3.Lerp(o.Ambient, Vector3.Lerp(Slate, Lilac, MathF.Min(1, 2 * air.Snow)) * Vector3.Dot(o.Ambient, new(.25f, .65f, .10f)), MathF.Min(1, 1.2f * cool)) }; }
+        // The haze of a day with snow in the air is lilac, and a storm is cold and blue.
+        if (MathF.Max(wet, .8f * day * MathF.Min(1, 2 * air.Snow)) is > 0 and var cool) { var o = scene.Atmosphere; scene.Atmosphere = o with { Ambient = Vector3.Lerp(o.Ambient, Vector3.Lerp(Slate, Lilac, MathF.Min(1, 2 * air.Snow) * (1 - air.Thick)) * Vector3.Dot(o.Ambient, new(.25f, .65f, .10f)), MathF.Min(1, 1.2f * cool)) }; }
         // Where no moon shines, haze and mist are blue against the black wood.
         if (gone * (1 - full) is > 0 and var starlit) { var o = scene.Atmosphere; scene.Atmosphere = o with { Ambient = o.Ambient * Vector3.Lerp(Vector3.One, new(1.5f, 2.1f, 3.2f), starlit) }; }
         Try(scene);
