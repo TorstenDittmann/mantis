@@ -12,7 +12,7 @@ internal sealed class Onward(ProjectGame game)
     /// <summary>For how long one stands about before the dog goes by itself, in ticks, and how far one may wander meanwhile, in metres.</summary>
     private const int Patience = 40 * 60; private const float Round = 14;
     /// <summary>How far it runs ahead, and how close one has to come before it runs on.</summary>
-    private const float Ahead = 11, Near = 5.5f;
+    private const float Ahead = 7.5f, Near = 4;
     /// <summary>Whether it stands there and asks you to come.</summary>
     public bool Asks => _leads;
     private Vector3 _from, _to; private int _lost, _waits, _ignored; private bool _leads, _rang;
@@ -27,8 +27,13 @@ internal sealed class Onward(ProjectGame game)
         if (Tale.Goals.Current(w) is not { At: { } at } goal || goal.Do.Contains("[dog]") || Steps.Here(w) is { } own && (goal.Id == own || goal.Id.StartsWith(own + "."))) return null; return Tale.Goals.Left(w) > (w.Running == null ? 14 : 26) ? at : null;
     }
 
-    /// <summary>The next place on the way there, on the line of the drops. Null where that is no ground for a dog.</summary>
-    private static Vector3? Next(ProjectGame w) => Tale.Goals.Ahead(w, Ahead) is { } p && Ground.On(p) is var on && MathF.Abs(on.Y - w.Hunter.Feet.Y) < 7 ? on : null;
+    /// <summary>The next place on the way there: a step beside the line of the drops, so that neither hides the other. Null where that is no ground for a dog.</summary>
+    private static Vector3? Next(ProjectGame w)
+    {
+        if (Tale.Goals.Ahead(w, Ahead) is not { } on) return null; var way = Unit(Flat(on - w.Hunter.Feet));
+        foreach (float side in (float[])[1.1f, -1.1f, 0]) if (Ground.On(on + Scale(Right(way), side)) is var p && MathF.Abs(p.Y - w.Hunter.Feet.Y) < 5 && (side == 0 || MathF.Abs(p.Y - Ground.On(on).Y) < .5f && Ground.Around(p).All(q => Far(q.Foot, p) > q.Radius + .45f))) return p;
+        return null;
+    }
     internal static (float S, float Off) On(IReadOnlyList<Vector3> bed, Vector3 p)
     {
         float best = float.MaxValue, at = 0, sum = 0;

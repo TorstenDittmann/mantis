@@ -42,6 +42,9 @@ internal sealed class Spirit : Foe
     public override bool Treads => false;
     public override bool Reachable => Hostile && Mood is not (SpiritMood.Out or SpiritMood.Lodge);
     public override float Force => (.6f + .5f * Glow) * Fury;
+    /// <summary>It lives from light. Without yours it gutters.</summary>
+    public override (string Do, Vector3 At)? Helps => Mood is SpiritMood.Out ? null : Mood == SpiritMood.Lodge ? ("It sits in your lantern. Hold it up [lamp] and throw it [fire]", Yours.At) : !Lodged && Yours.Lit && Yours.Yours && !Yours.Taken ? ("[lamp] It feeds on your light. Put your lantern out", Heart)
+        : Open ? ("[fire] Cut now, it is weak", Heart) : ("[guard] Turn its bite away, then cut", Heart);
     public override Vector3 Head => Body[Mouth].B; public override Vector3 Heart => Mix(Body[Mouth].A, Body[Mouth].B, .4f);
     public const int Foot = 0, Mouth = 1, Lid = 2;
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} glow {Glow:F2} far {Far(Feet, _w.Hunter.Feet):F1}{(Lodged ? " in yours" : "")}";
@@ -177,7 +180,7 @@ internal sealed class Spirit : Foe
         if (Mood is SpiritMood.Out or SpiritMood.Lodge or SpiritMood.Plead or SpiritMood.Gone) return 0; if (Mood is SpiritMood.Lead or SpiritMood.Wait) { Anger(); }
         // Fire is no wound for a flame. It is a meal.
         if (how == "fire") { if (!Lodged) { Glow = Math.Min(1, Glow + .5f); _w.Teach("lantern-fire"); } return 0; }
-        bool open = Open; var push = Unit(Flat(Feet - _w.Hunter.Feet)); float cost = force * (open ? .95f : .42f) * (part == Lid ? .5f : part == Mouth ? 1.15f : 1); Health -= cost; Hurt[part] += cost; _motion.Push(Scale(push, .8f + .06f * force)); Glow = Math.Max(.02f, Glow - (open ? .04f : .025f)); _w.Cue("paper", at, 1.2f); _w.Cue("cut", at, .6f); if (part == Lid) _w.Cue("wood", at, .8f);
+        bool open = Open; var push = Unit(Flat(Feet - _w.Hunter.Feet)); float cost = force * (open ? .95f : .20f) * (part == Lid ? .5f : part == Mouth ? 1.15f : 1); Health -= cost; Hurt[part] += cost; _motion.Push(Scale(push, .8f + .06f * force)); Glow = Math.Max(.02f, Glow - (open ? .04f : .025f)); _w.Cue("paper", at, 1.2f); _w.Cue("cut", at, .6f); if (part == Lid) _w.Cue("wood", at, .8f);
         if (Mood == SpiritMood.Swallow && Ticks is > 22 and < Shuts) { float more = force * .5f; Health -= more; cost += more; Glow = .12f; _w.Cue("burn", Head, 1.2f); _w.Cue("paper", at, 1.2f); Go(SpiritMood.Fallen); } else if (Mood == SpiritMood.Snap && open && !_hit) _turned = true;
         if (!open && Mood == SpiritMood.Stalk && cost > 2.4f) Go(SpiritMood.Hurt);
         if (!Lodged && Health <= 50) { Health = 50; Go(SpiritMood.Out); _w.Stop(6); } else if (Health <= 0) Fall(true); return cost;
