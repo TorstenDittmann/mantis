@@ -10,6 +10,14 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
     float hand = dot(a, cross(b, n)) < 0. ? -1. : 1.;
     return normalize(n - hand * (normalize(u + 1e-12) * slope.x + normalize(v + 1e-12) * slope.y));
 }
+// The last soft brush over the picture wipes out what is thinner than itself, and that would be every brow and lid across a table. So what is dark on a face gets
+// broader with the distance, by about that brush, as somebody would paint it: the darkest of a few places round this one.
+vec3 firm(vec2 uv, float away, vec3 here) {
+    vec2 grows = clamp(2.3 * (abs(dFdx(uv)) + abs(dFdy(uv))) * vec2(.367, .320), vec2(.0014 * away), vec2(.0038 * away)) / vec2(.367, .320); vec3 best = here; float least = dot(here, vec3(.333));
+    for (int k = 0; k < 6; k++) { float a = float(k) * 1.0472; vec3 c = textureLod(portrait, uv + grows * vec2(.7 * cos(a), .7 * sin(a)), 0.).rgb; float l = dot(c, vec3(.333)); if (l < least) { least = l; best = c; } }
+    // Only ink, lids and lips do it. The large soft shades stay where they are.
+    return mix(here, best, smoothstep(.10, .22, dot(here, vec3(.333)) - least) * smoothstep(.8, 1.3, away));
+}
 float cloud(vec2 p) { return .54 * noise2(p) + .29 * noise2(p * 2.1 + 7.) + .17 * noise2(p * 4.3 + 19.); }
 // One round mark in each cell of a grid: which way its middle lies, how far away that is, and a number of its own.
 vec4 mark(vec2 p) {
@@ -32,6 +40,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float open = i.color.r, hair = i.color.g, years = flesh.w;
     // A painted face, see Bold.cs: the picture has said everything, and only what the hour does to it comes here.
     if (look.w < .05) {
+        float away = distance(i.position, cameraPosition()); if (away > .8 && away < 14. && uv.y > .25 && uv.y < .62 && abs(uv.x - .5) < .16) drawn = firm(uv, away, textureLod(portrait, uv, 0.).rgb);
         color = mix(drawn * look.rgb, flesh.rgb * vec3(.80, .74, .74), smoothstep(.80, .85, uv.y));
         float shorn = step(scalp.w, .6); color = mix(color, scalp.rgb * mix(.6, 1., shorn), mix(.9, .58, shorn) * smoothstep(mix(.35, .15, shorn), .75, hair) * step(moist.z, .5)); // What is shaved lets the skin through.
         // What somebody feels goes into the face in two or three broad strokes: red on cheeks, nose and brow, or the blood goes out of them and leaves them blue.

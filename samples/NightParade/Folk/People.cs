@@ -25,8 +25,6 @@ internal static class People
     /// <summary>Keeps lets somebody without such a thing have a stick or a bundle, or sit on the heels, see <see cref="Postures"/>. Idles gives whoever has nothing else to do the thing they always do, see <see cref="Chores"/>. Whoever tells a scene in which that would be wrong says no.</summary>
     internal static float Off(float trunk) => trunk + .15f;
 
-    // Most people frown a little without knowing it. She does not.
-    private static readonly (string, float)[] Usual = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)], Calm = [("mouthSmileLeft", .10f), ("mouthSmileRight", .10f)];
     private sealed class Seen(string id)
     {
         public readonly Likeness Body = new(id); public readonly int Seed = id.Sum(c => c); public Mien? Up, Down; public Vector3 Was; public float Step, Far, Turn, At = -1, Low, Still, Sleep, Lift, Lean, Hang, Knew = -1, Turned, Rest = 1, Met, Came = 1, Low_; public Posture? Stands; public Posture Stood; public Vector3 Faced, Pull; public Rain.Cover? Over;
@@ -106,7 +104,7 @@ internal static class People
         // Whoever gets up leans forward first. The knees come off the ground under the cloth, where nobody sees them.
         bool old_ = Manners.Old(Whose(now.Id)); float low = Manners.Stages(seen.Low, old_); bool sits = low > .55f; float bow = now.Bow + MathF.Max(0, seen.Far - 1) * .22f + (sits ? 1 - low : 0) * .40f + seen.Sleep * (sits ? 1.22f : .3f), up = sits && now.Id.StartsWith("oyuki") ? (1 - low) * .30f : 0; body.Rises = sits && up == 0 ? Math.Clamp((1 - low) / .45f, 0, 1) : 0;
         var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
-        var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f), Mood = Whose(now.Id) == "yuki" ? Calm : Usual };
+        var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f), Mood = Tempers.Of(Whose(now.Id)) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f), Mood = Tempers.Of(Whose(now.Id)) };
         // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.
         var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); Matrix4x4.Invert(place, out var back);
         // Nobody sees what is behind their back. The head goes to the front then, at its own pace, and does not snap.
