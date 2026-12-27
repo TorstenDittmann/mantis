@@ -159,6 +159,7 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White, f
 {
     private static readonly Stock[] Models = [.. Enum.GetValues<FoxCoat>().Select(c => new Stock(Levels.Length, i => Model(c, i)))];
     private static SkinnedModel Model(FoxCoat coat, int level) => DogCoat.Grow(CatSight.Painted(p => Paint(coat, p), Kept.Load("fox-" + Levels[level].Name)), DogLook.Skin, FoxBody.Frame);
+    public float Wet;
     private readonly Stock.Poses _poses = Models[(int)coat].Own();
     /// <summary>Makes it beside the game. True when it can be drawn without a stop.</summary>
     public static bool Ready(FoxCoat coat) => Models[(int)coat].Ready();
@@ -177,7 +178,7 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White, f
         var place = motion.Set_(blend) * Matrix4x4.CreateScale(size); Add(level >= 0 ? level : Pelts.Level(place.Translation, eye, 4, 17), false); if (Vector3.Distance(place.Translation, eye) < 16) Add(2, true);
         void Add(int model, bool shadow)
         {
-            var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, 0, motion.Pupil, 0));
+            var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, Wet, motion.Pupil, 0));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "fox-shade" : "fox", ShadowCascades = 0b0011, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }

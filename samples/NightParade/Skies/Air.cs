@@ -84,6 +84,8 @@ internal sealed class Air
         if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1 }, row);
         // On the inland road the rain comes in waves, and in between one hears every step.
         if (Region.Rain == Year.At(w, Region.Rain) && Hounds.Nozuchi.Over(w, at) is > 0 and var wave_) here = Spell.Mix(here, Spell.Mix(new(.78f, .10f, .20f, 0, .05f, new(.7f, .3f)) { Wet = 1 }, new(1, .28f, 1, 0, .35f, new(3.4f, 1.6f)) { Wet = 1 }, Hounds.Nozuchi.Roar(w)), wave_);
+        // It pours as long as somebody waits in the hollow cedar.
+        if (Hounds.Refuge.Rains(w, at) is > 0 and var pours) here = Spell.Mix(here, new(1, .42f, .85f, 0, 0, new(1.6f, .7f)) { Wet = 1 }, pours);
         // Two armies stand in the marsh by night, and nothing falls on them.
         if (Blade.Truce.Dry(w, at) is > 0 and var dry) here = Spell.Mix(here, here with { Rain = 0, Clouds = MathF.Min(here.Clouds, .45f) }, dry);
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;

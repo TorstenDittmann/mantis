@@ -33,7 +33,7 @@ internal sealed partial class Wary
     private void Look(ProjectGame w)
     {
         // Rain is loud on leaves and stands like a curtain. Whoever walks in it comes much nearer before an ear turns, and that is not always lucky.
-        if (w.Tick % 30 == 0) _rain = Skies.Air.Over(w, w.Hunter.Feet).Rain; float drowns = 1 - .55f * Math.Clamp(_rain * 1.3f, 0, 1), hides = 1 - .25f * Math.Clamp(_rain * 1.3f, 0, 1);
+        if (w.Tick % 30 == 0) _rain = Skies.Air.Over(w, w.Hunter.Feet).Rain; float drowns = 1 - .55f * Math.Clamp(_rain * 1.3f, 0, 1), hides = (1 - .25f * Math.Clamp(_rain * 1.3f, 0, 1)) * (_rain > .1f ? Refuge.Known(w) : 1);
         _stirs.Clear(); var h = w.Hunter; _still = h.Noise < .05f ? Math.Min(_still + 1, 900) : 0; _stirs.Add(new(h.Feet, h.Seated ? 3 : (h.Crouched ? 5 : 9) * (1 - .6f * _still / 900f) * hides + 20 * h.Noise * drowns, true)); if (w.Dog.Mood != Dogs.Away) _stirs.Add(new(w.Dog.Feet, 4 * hides + MathF.Min(6, Far(w.Dog.Feet, w.Dog.Before) * 60 * 1.6f) * drowns, true));
         foreach (var foe in w.Foes) if (foe.Here && foe is not Boars.Tusker) _stirs.Add(new(foe.Feet, foe.Hostile ? 26 : 18, false)); if (w.Ape.Here && !w.Foes.Contains(w.Ape)) _stirs.Add(new(w.Ape.Feet, 24, false));
         _stirs.AddRange(_told); _stirs.AddRange(_toldBefore); (_told, _toldBefore) = (_toldBefore, _told); _told.Clear();
