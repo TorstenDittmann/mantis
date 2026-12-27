@@ -1,34 +1,37 @@
 **[LAND-06](https://github.com/TorstenDittmann/mantis/issues/1647) · Live terrain and foliage preparation**
 
-[Terrain streaming](../terrain.md#streaming-weight-maps) now builds one weight map incrementally, including seam matching and mip filtering. Current views and shadows take priority over prefetch. Browser scatter, bucket counting and transforms resume in order. Live calls default to 2,048 sample units and 2 MiB of new maps or repacked pages per set. A row or one oversized upload can finish. An edit keeps the previous complete map or placement while work resumes. Eviction cancels work. A seek finishes the required detail synchronously.
+[Live draws](../terrain.md#streaming-weight-maps) budget weight rows, mip filtering, scatter, transforms and page uploads. On native, an opt-in worker builds one weight map from copied heights when masks are thread-safe. Browser work resumes on the drawing thread. An edit retains the previous complete map or placement until replacement. Eviction cancels preparation. A seek finishes all required detail synchronously.
 
-**Wilderness measurements**
+Profiling the first implementation found 20 cold maps at the ferns, repeated distance sorting during a stationary recovery and large tree pages repacked for small changes. Wilderness now predicts the nearest bookmark and uses 1,024-tree pages. The engine shares tile distances across layers, consumes the sorted queue while stationary and reuses unchanged edge selections. Moving the camera no longer restarts a valid partial placement every frame.
 
-Compared with `bf8023c7d` on Linux, .NET 11 Release and Chromium WebAssembly without AOT. Time `View.Draw` on the [recorded route](https://github.com/TorstenDittmann/mantis/issues/313) with seed 0 and 1920 × 1080 LOD. Warm at 1760, walk 1761–1960, hold bookmarks 0, 2, 1, 3, 0, 2, 1, 0 for ten calls each, then stream heights around (-47, -267) outside the timer and hold bookmark 4 until in-range work drains. Allow 3 ms between native calls for workers. These are scene construction times, excluding presentation and GPU execution.
+**Wilderness before → after**
 
-Nearest-rank ms before → after. Pool two runs per desktop build with default tiering. Web uses one run per build. Live combines walk, cuts and the entire jump recovery, so the sample lengths vary. Worst cut is the slowest first call at a bookmark.
+Compare with `72af54757` on Linux, .NET 11 Release and Chromium WebAssembly without AOT. Time `View.Draw` on [the recorded route](https://github.com/TorstenDittmann/mantis/issues/313) with seed 0 and 1920 × 1080 LOD. Warm at 1760, walk 1761–1960, hold bookmarks 0, 2, 1, 3, 0, 2, 1, 0 for ten calls each, then stream heights around (-47, -267) outside the timer and hold bookmark 4 until in-range work drains. Allow 3 ms between native calls for workers.
 
-| Live | Median | p95 | p99 | Worst cut | Tick 1937 | First jump | Calls to settle jump |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Desktop | 1.47 → 2.03 | 5.94 → 6.95 | 39.40 → 28.45 | 33.78 → 59.70 | 11.77–29.45 → 10.61–11.62 | 37.40–45.18 → 27.26–31.57 | 354–355 → 357–359 |
-| Web | 6.8 → 10.7 | 28.5 → 21.8 | 46.3 → 36.8 | 52.9 → 52.0 | 28.3 → 41.5 | 890 → 78.6 | 711 → 520 |
+Nearest-rank scene times in ms exclude simulation, presentation and GPU execution. Pool three desktop runs per build with default tiering. Web uses one run per build. Live includes the entire recovery, so sample lengths differ. Worst cut is the slowest first call at a repeated bookmark.
 
-The jump consumed 723 → 1,045 ms of scene time on average on desktop and 7,198 → 5,822 ms on web. Both drained to zero with 5,571 shadow instances. Desktop ended at 43,312–43,544 plants on both builds. Web ended at 43,312 → 43,544 including prefetch. In a separate native walk with tiering off, the cut at 1937 drained at 1948 → 2018. The old counter excludes maps and pages. With `DOTNET_TieredCompilation=0` the worst desktop bookmark changed from 28.90 to 6.92 ms but live p99 was 12.57 → 12.84 ms. One patched walk had a 95 ms GC pause.
+| Live | Median | p95 | p99 | Worst cut | First jump | Calls to settle jump |
+| --- | --- | --- | --- | --- | --- | --- |
+| Desktop | 1.27 → 0.86 | 5.29 → 3.32 | 19.10 → 13.45 | 46.82 → 20.35 | 31.40–43.17 → 14.19–16.02 | 355 → 356 |
+| Chromium | 7.0 → 6.4 | 28.6 → 15.8 | 45.4 → 28.8 | 45.4 → 42.4 | 963.3 → 60.8 | 711 → 520 |
 
-| Peak across live calls | Ground including weights and meshes, ms | Placement, ms | Packing and shadow selection, ms | GC pause, ms | Estimated changed maps and instances, MB |
+After the ferns cut at 1937, both builds of the patched sample drained in one additional call. The baseline took 11 more calls on desktop and was still pending after 23 in Chromium. The old counter covered placements only. The new one includes pending maps and pages. Desktop cut medians were 11.79 → 11.78 ms, with one 32.89 ms patched sample including a 13.04 ms GC pause. On web the cut took 26.3 → 28.8 ms. Jump recovery averaged 609 → 370 ms of scene work on desktop and 7,508 → 3,044 ms in Chromium. Both finished with 5,571 shadow instances. The ridge showed 43,312–43,544 plants including speculative tiles. With `DOTNET_TieredCompilation=0`, worst repeated desktop cuts were 38.73 → 7.45 ms and live p99 was 8.76 → 8.63 ms.
+
+| Peak live call | Ground including maps and meshes, ms | Placement, ms | Packing and shadows, ms | GC pause, ms | Estimated changed maps and instances, MB |
 | --- | --- | --- | --- | --- | --- |
-| Desktop | 42.88 → 37.84 | 13.56 → 15.45 | 48.37 → 50.49 | 47.36 → 45.07 | 4.11 → 2.05 |
-| Web | 870.5 → 59.1 | 39.4 → 11.9 | 16.6 → 23.4 | unavailable | 4.05 → 2.04 |
+| Desktop | 41.03 → 11.69 | 21.17 → 33.93 | 47.56 → 32.01 | 45.91 → 30.25 | 4.11 → 2.10 |
+| Chromium | 936.0 → 44.0 | 54.2 → 20.3 | 32.6 → 19.6 | unavailable | 4.05 → 2.06 |
 
-On a warmed mesh for tile (0, −3), regenerating a 65 × 65 weight chain took one → five calls. Over 100 maps the median slowest call fell from 1.20 to 0.59 ms and median total time rose from 1.20 to 1.28 ms. Worker times can overlap. The estimate counts changed weight chains and unique instance arrays between scenes. Separately, the native host submitted 1.20 → 1.20 MB at 1936, 2.90 → 2.44 MB at 1937 and 4.28 → 5.89 MB after 160 held calls without intermediate submissions. These totals include meshes and cache misses outside the per-set limits.
+On a warmed tile (0, −3), the drawing thread built the 65 × 65 map across five calls instead of one. Over 100 regenerations, median peak time fell from 1.07 to 0.25 ms. Worker placement times can overlap. The estimate counts changed weight chains and unique instance arrays between scenes. The 320 × 180 review host reported 1.20 → 1.32 MB at 1936, 2.91 → 2.57 MB at 1937 and 4.28 → 4.03 MB after 160 held calls without intermediate submissions. These include mesh changes and cache misses outside the per-set budget.
 
-**Complete detail** at tick 1937 after drawing from 1920 took 25.42–64.74 → 24.71–34.07 ms on desktop and 579.6 → 705 ms on web. Every run produced 53,051 plants with zero pending.
+**Complete detail** at tick 1937 after drawing from 1920 took 23.34–26.65 → 22.93–42.14 ms on desktop and 587.7 → 361.0 ms in Chromium. Every run produced 53,051 plants with zero pending. This change targets live stalls. Synchronous desktop seek times still vary.
 
 **Verification**
 
-- `dotnet test -c Release --no-build` passed all 2,842 tests, including the new interrupted placement, page budget, edit, eviction, prefetch and mip checks. Use a temporary directory inside ignored artifacts if the system temporary directory is itself a Git root.
-- `dotnet run tests/terrain-smoke.cs` passed seven frames on both backends including the deliberate crack. Repeat with `ground-smoke.cs`, `foliage-smoke.cs` and `resident-smoke.cs`. Ground differed by at most 1/255, tuned, direct and background foliage matched at 107,566 shadow triangles, and all nine resident frames matched.
-- Run `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Wilderness --verify --expect-complete --save route.json` on each revision. Replay comparison was equal through tick 20,075. `dotnet run tests/wilderness-smoke.cs -- --headless` passed with 394 loads and 394 evictions. At 1937 hashes of weight chains and sorted instance transforms and colors matched within both complete and settled live modes, including shadow instances.
-- SwiftShader review captures at 1937 matched exactly in Chromium (320 × 230). Desktop mean absolute channel differences at 320 × 180 were 0.31/255 complete and 0.41/255 settled live. Repeating the same patched desktop capture differed by 0.34/255. Native pixels were not bit-exact.
+- `dotnet test -c Release --no-build` passed all 2,866 tests. The 192 focused cases include cancellation, callback safety, budget changes, edits, eviction, a moving camera during partial placement and exact weight mips.
+- `dotnet run tests/wilderness-smoke.cs -- --headless` passed 20,075 ticks, 394 loads and 394 evictions. CLI replay comparison matched the original LAND-06 baseline. The optimized shade function matched 1,436,025 half-meter samples bit for bit.
+- At 1937 complete and settled live hashes matched their respective baselines for every weight chain, in-reach instance transform and color, and shadow caster. The settled live scene held 14 fewer color instances beyond their draw distance. No in-range detail was lost.
+- `dotnet run tests/terrain-smoke.cs` passed the seven frames including the deliberate crack. Repeat with `ground-smoke.cs`, `foliage-smoke.cs` and `resident-smoke.cs`. Ground differed by at most 1/255. Tuned, direct and background foliage matched at 107,566 shadow triangles. Ordinary, resident CPU and resident GPU draws matched across all nine frames on both backends.
+- SwiftShader review captures at tick 1937 matched pixel for pixel in Chromium (320 × 230). Native mean absolute channel differences at 320 × 180 were 0.34/255 for complete detail and 0.37/255 for settled live play. A repeated desktop capture of the earlier implementation also varied by 0.34/255.
 
-Cold jumps and default-tier live p99 improved. Median costs rose, and the worst desktop cut varied across runs. Keep LAND-06 open for profiling the remaining page and GC spikes, improving the time to full detail after the ferns cut, and checking present intervals on hardware and browser AOT.
+Check hardware present intervals and browser AOT separately. The software tests do not qualify GPU performance.
