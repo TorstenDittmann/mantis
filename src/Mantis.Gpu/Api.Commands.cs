@@ -342,12 +342,7 @@ public static unsafe partial class Api
         var stage = fragment ? commands.FragmentUniforms : commands.VertexUniforms;
         ref var block = ref stage.Slots[slot];
         // Many draws in a row push the block they already have.
-        if (block.Data != null && block.Length >= data.Length && data.SequenceEqual(block.Data.AsSpan(0, data.Length)) &&
-            !block.Data.AsSpan(data.Length).ContainsAnyExcept((byte)0)) return;
-        if (block.Data == null || block.Data.Length < data.Length) block.Data = new byte[Math.Max(data.Length, UniformFloor)];
-        data.CopyTo(block.Data);
-        block.Data.AsSpan(data.Length).Clear();
-        block.Length = Math.Max(block.Length, data.Length);
+        if (!block.Data.Push(data)) return;
         block.Placed = null;
         stage.Version++;
     }
@@ -403,7 +398,7 @@ public static unsafe partial class Api
             ref var slot = ref slots[pending[i]];
             var destination = commands.Uniforms!.Data.AsSpan((int)places[i], sizes[i]);
             // A slot that hasn't been pushed in this encoder must read as zero even on reuse.
-            var source = slot.Data.AsSpan(0, slot.Length);
+            var source = slot.Data.Bytes;
             source.CopyTo(destination);
             destination[source.Length..].Clear();
             (slot.Placed, slot.PlacedSize, slot.Offset) = (commands.Uniforms, sizes[i], places[i]);
