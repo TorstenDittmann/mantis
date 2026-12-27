@@ -40,8 +40,8 @@ internal static class Tarry
         {
             if (h.Wants && n.Since > 30 && n.Lid < 1) { Up(w, n); return; }
             n.Lid = MathF.Min(1, MathF.Max(0, (n.Since - 24) / (float)(Closes - 24))); if (n.LidWas < 1) return;
-            if (!n.Comes!() && n.Passed < Most) { w.Hour = (w.Hour + Pace) % 24; n.Passed += Pace; return; }
-            n.Opens = 1; return;
+            // The longer it takes, the faster it goes: even three days are over in five seconds of darkness.
+            for (int i = (int)(n.Passed / 6); i >= 0; i--) { if (n.Comes!() || n.Passed >= Most) { n.Opens = 1; return; } w.Hour = (w.Hour + Pace) % 24; n.Passed += Pace; } return;
         }
         n.Lid = MathF.Max(0, 1 - ++n.Opens / (float)Opening); if (n.Opens > Opening + 20 || h.Wants && n.Opens > Opening) Up(w, n);
     }
