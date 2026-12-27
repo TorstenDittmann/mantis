@@ -311,12 +311,16 @@ public sealed class BakedLightTests
         var expected = lit.Instances.Zip(lit.Lightmap!.Charts).ToDictionary(p => p.First.Model.Translation.X, p => p.Second);
         Assert.Equal(40, expected.Values.Distinct().Count());
         var scene = new Scene { ViewProjection = Matrix4x4.CreateOrthographic(200, 200, -100, 100), Lighting = new Lighting() };
-        new StaticGeometry([lit], 8).AppendVisible(scene);
+        var data = lit.Instances.Select(i => new Vector4(i.Model.Translation, 1)).ToArray();
+        new StaticGeometry([lit with { Data = data }], 8).AppendVisible(scene);
         Assert.True(scene.Batches.Count > 1);
         Assert.Equal(40, scene.Batches.Sum(b => b.Instances.Length));
         foreach (var batch in scene.Batches)
             for (int i = 0; i < batch.Instances.Length; i++)
+            {
                 Assert.Equal(expected[batch.Instances[i].Model.Translation.X], batch.Lightmap!.Charts[i]);
+                Assert.Equal(new Vector4(batch.Instances[i].Model.Translation, 1), batch.Data![i]);
+            }
     }
 
     [Fact]

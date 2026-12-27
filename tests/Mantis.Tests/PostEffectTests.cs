@@ -189,6 +189,22 @@ public sealed class PostEffectTests
     }
 
     [Fact]
+    public void DiskTapsKeepTheOriginalRoundingAcrossChangingRadii()
+    {
+        Span<Vector4> taps = stackalloc Vector4[DepthOfField.Taps];
+        foreach (float radius in new[] { 0, .5f, 1.25f, 7.2f, 10.79f, 32 })
+        {
+            DepthOfField.FillTaps(taps, radius);
+            for (int i = 0; i < taps.Length; i++)
+            {
+                double r = radius * Math.Sqrt((i + .5) / taps.Length), a = i * 2.399963229728653;
+                var expected = new Vector4((float)Math.Floor(Math.Cos(a) * r + .5), (float)Math.Floor(Math.Sin(a) * r + .5), (float)r, 0);
+                Assert.Equal(expected, taps[i]);
+            }
+        }
+    }
+
+    [Fact]
     public void DepthRowRecoversViewDepth()
     {
         var vp = Matrix4x4.CreateLookAt(new(1, 2, 3), new(0, 0, -10), Vector3.UnitY)

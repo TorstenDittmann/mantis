@@ -157,7 +157,7 @@ static void Rejected(string root, string source, JsonObject? parameters, string 
 
 static void Diagnostics(string root)
 {
-    Rejected(root, Source.Replace("return;\n    }\n    if (i.layer", "return\n    }\n    if (i.layer"), null, "Art/falls.glsl:");
+    Rejected(root, Source.Replace("if (i.layer.a < .01) return;", "if (i.layer.a < .01) return"), null, "Art/falls.glsl:");
     Rejected(root, "void screen(inout vec3 color, ScreenInput i) {}\n", null,
         "must define 'void resolve(inout vec4 color, ResolveInput i)'");
     Rejected(root, Source, new JsonObject { ["eye"] = new JsonArray(1) }, "Rename 'resolves.falls.parameters.eye'");

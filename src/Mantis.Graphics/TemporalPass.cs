@@ -556,7 +556,9 @@ public partial class GpuHost
                 bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
                 bindings[2] = batch.Clusters != null ? bindings[0] : new() { Buffer = PreviousVertexBuffer(mesh) };
-                bindings[3] = batch.StaticTransforms ? bindings[1]
+                // Resident pages are immutable and their visible transforms can be reordered.
+                // Direct draws can animate the data packed into a static transform's last row.
+                bindings[3] = batch.StaticTransforms && (indirect != null || instances == batch.Instances) ? bindings[1]
                     : new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = batch.Clusters != null ? bindings[0] : new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
