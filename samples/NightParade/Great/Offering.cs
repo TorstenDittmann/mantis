@@ -125,7 +125,7 @@ internal sealed class Offering : Hunt
     /// <summary>The hall is there for everybody. The chest is there when somebody has to be in it.</summary>
     public static void Place(Canvas canvas, ProjectGame w)
     {
-        var n = w.Running is Offering ? Of(w) : null; float t = n == null ? 0 : n.T + canvas.Blend; bool night = w.Hour is > 17.2f or < 6; Shrine.Draw(canvas, n == null ? Stands(w) ? w.Fact("hunt.sarugami") == "" ? 0 : 2 : -1 : n.It != null ? .55f : Open(n, t), n != null || night ? 1 : 0, n != null ? "" : w.Fact("hunt.sarugami") switch { "" => "asks", "killed" => "nuts", "settled" when w.Fact("orchard.pear") == "" => "pear", _ => "" }); if (n == null) return; if (n.It is { } it) { SarugamiFight.Draw(canvas, it); return; }
+        Repairs.Shows(canvas, w); var n = w.Running is Offering ? Of(w) : null; float t = n == null ? 0 : n.T + canvas.Blend; bool night = w.Hour is > 17.2f or < 6; Shrine.Draw(canvas, n == null ? Stands(w) ? w.Fact("hunt.sarugami") == "" ? 0 : 2 : -1 : n.It != null ? .55f : Open(n, t), n != null || night ? 1 : 0, n != null ? "" : w.Fact("hunt.sarugami") switch { "" => "asks", "killed" => "nuts", "settled" when w.Fact("orchard.pear") == "" => "pear", _ => "" }); if (n == null) return; if (n.It is { } it) { SarugamiFight.Draw(canvas, it); return; }
         Jump(canvas, n, t); if (n.T >= Climb) n.Troop.Draw(canvas, t - Climb); n.Sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend, "dog-in-the-chest"); if (n.Here && n.Hung) SaruLook.Draw(canvas, n.Body, n.Poses, Shrine.On(0, -1.35f, Shrine.Beam + .43f), MathF.PI, shine: .035f * Easing.Smooth((t - Face) / 90f) * (1 - Easing.Smooth((t - Goes) / 90f)));
     }
 

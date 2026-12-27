@@ -40,10 +40,10 @@ internal static partial class Things
         m.Turned(Looks.Cake, new(-.080f, .010f, 0), [new(0, 0), new(.014f, .004f), new(.017f, .010f), new(.010f, .016f), new(0, .018f)], new(.20f, .16f, .12f), 10); m.Sheet(Looks.Cake, (u, v) => new(.068f + .030f * v, .017f, (u - .5f) * (.008f + .040f * v)), 2, 2, Vector3.UnitY, (u, v) => new(u * .04f, v * .03f), (_, _) => new(.24f, .20f, .15f, 1));
     }
     /// <summary>A bowl of ash with three sticks of incense that burn down.</summary>
-    public static void Incense(Maker m)
+    public static void Incense(Maker m, bool lit = true)
     {
         m.Turned(Looks.Brass, default, [new(0, .02f), new(.03f, .016f), new(.036f, 0), new(.046f, 0), new(.048f, .018f), new(.072f, .036f), new(.082f, .070f), new(.078f, .092f), new(.084f, .100f), new(.076f, .100f), new(.070f, .070f), new(0, .068f)], new(.62f, .56f, .48f), 32); m.Turned(Looks.Ash, new(0, .068f, 0), [new(0, .014f), new(.04f, .010f), new(.073f, 0)], new(1.5f), 20);
-        for (int i = 0; i < 3; i++) { float a = i * 2.2f, h = .11f + .035f * i; var b = new Vector3(Cos(a) * .012f, .075f, Sin(a) * .012f); var t = b + new Vector3(Cos(a) * .010f, h, Sin(a) * .010f); m.Tube(Looks.Ash, [b, t], _ => .0017f, new(.42f, .30f, .20f), 5); m.Tube(Looks.Ember, [t, t + new Vector3(0, .004f, 0)], _ => .0021f, null, 5, null, 0, true); }
+        for (int i = 0; i < 3; i++) { float a = i * 2.2f, h = lit ? .11f + .035f * i : .012f + .008f * i; var b = new Vector3(Cos(a) * .012f, .075f, Sin(a) * .012f); var t = b + new Vector3(Cos(a) * .010f, h, Sin(a) * .010f); m.Tube(Looks.Ash, [b, t], _ => .0017f, new(.42f, .30f, .20f), 5); if (lit) m.Tube(Looks.Ember, [t, t + new Vector3(0, .004f, 0)], _ => .0021f, null, 5, null, 0, true); }
     }
     /// <summary>A stick for a candle, black, with the candle in it.</summary>
     public static void Candle(Maker m, float high = .34f, float burnt = 0) { float w = 1 - burnt; m.Turned(Looks.Black, default, [new(0, 0), new(.062f, 0), new(.066f, .010f), new(.030f, .022f), new(.011f, .05f), new(.010f, high * .45f), new(.018f, high * .5f), new(.010f, high * .55f), new(.011f, high - .02f), new(.044f, high - .006f), new(.046f, high), new(0, high)], null, 24); m.Turned(Looks.Cake, new(0, high, 0), [new(0, 0), new(.011f + .008f * burnt, 0), new(.013f + .003f * burnt, .03f * w), new(.017f, .078f * w), new(.012f, .082f * w), new(0, .078f * w)], new(.92f, .84f, .68f), 14); m.Tube(Looks.Brush, [new(0, high + .076f * w, 0), new(.001f, high + .076f * w + .018f, 0)], _ => .0014f, null, 4); }

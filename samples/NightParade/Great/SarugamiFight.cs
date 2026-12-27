@@ -84,6 +84,7 @@ internal static class SarugamiFight
             if (it.Mood is Rite.Reaches or Rite.Calls && it.Ticks > 24 + 2 * n.Late) return Offend(); n.Turned = 0; return Look(low, default);
         }
         n.Turned = 0;
+        if (it.Mood is Rite.Regards or Rite.Comes && far > 3.2f && !Repairs.Bare(w) && !Favour.None) return Far(Shrine.On(0, 2.35f), h.Feet) > .5f && Far(Repairs.Mirror, h.Feet) > 1.6f ? Drift(Shrine.On(1.2f, 2.35f), Repairs.Mirror, true) : Look(Repairs.Mirror, w.Offer?.Id == "orchard.mirror" && n.Wait == 0 ? Press(Interact) : default, .3);
         // It looks at you and the dog has it a moment ago: a bow turns it round once more, and that makes it dizzy.
         if (it.Mood is Rite.Comes or Rite.Regards && (it.Ticks > 40 + n.Late && skill > .5f && it.SinceBite is > 40 and < 420 || h.Health < 40)) return Bow();
         return far < 2.4f ? Drift(h.Feet + Unit(Flat(h.Feet - it.Feet)), low) : Look(low, default);

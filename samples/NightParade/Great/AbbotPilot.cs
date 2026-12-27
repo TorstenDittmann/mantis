@@ -45,6 +45,7 @@ internal static class AbbotPilot
         }
         if (it.Mood == Sermon.Pecks && it.Ticks > 28 && n.Answer == 1) return Mind == 1 ? Look(it.Head, new(Held: Aim, Pressed: h.Guarding ? None : Aim)) : Look(it.Heart, new(MoveX: aside, Held: it.Ticks == 31 ? Jump : None, Pressed: it.Ticks == 31 ? Jump : None));
         if (it.Mood == Sermon.Buffets && n.Answer == 1) return Drift(h.Feet + Unit(Flat(h.Feet - it.Feet)), it.Heart);
+        if (Mind == 0 && !Favour.None && !Repairs.Rings(w) && it.Mood is Sermon.Waits or Sermon.Crouches or Sermon.Rises or Sermon.Circles or Sermon.GetsUp or Sermon.Walks) { var cord = LongWind.Home.On(9.8f, 0, -9.9f); return Far(cord, h.Feet) > .5f ? Drift(cord, Repairs.Cord, true) : Look(Repairs.Cord, w.Offer?.Id == "wind.tongue" && n.Wait == 0 ? Press(Interact) : default, .3); }
         // One fan points against the roof, a second one nearly. The last touch comes when he has already chosen where to come from.
         if (Mind is 0 or 3 && skill > .3f && it.Mood is Sermon.Crouches or Sermon.Rises or Sermon.Circles or Sermon.Hangs or Sermon.GetsUp or Sermon.Walks or Sermon.Storm)
         {

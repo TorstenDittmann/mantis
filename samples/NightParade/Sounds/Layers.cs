@@ -212,6 +212,8 @@ internal static class Layers
         // ---- Stone, fire, paper that means something
         On("stone", new Layer("stone", .9f, 3, 70) { Priority = 2 }, new Layer("sub", .4f, 3, 30) { Dry = true, Least = 1.2f });
         On("burn", new Layer("burn", .9f, 3, 50) { Priority = 3 });
+        // Until Sound has a recording of its own for it: a fire that draws, deep and close.
+        On("kiln-roars", new Layer("burn", 1, 3, 60) { Priority = 3, Pitch = .7f }, new Layer("blow", .8f, 2, 40) { Pitch = .6f });
         On("bound", new Layer("bound", 1, 4, 80) { Priority = 4, Hush = .6f }, new Layer("sub", .6f, 3, 40) { Dry = true });
         On("cut", new Layer("cut_edge", .5f, 2, 20)); On("clash", new Layer("steel_block", .8f, 3, 60) { Priority = 3 });
 

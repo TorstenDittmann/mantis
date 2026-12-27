@@ -65,7 +65,7 @@ internal sealed class Satori : Foe
 
     private void Listen()
     {
-        var h = _w.Hunter; Evening();
+        var h = _w.Hunter; Evening(); if (Repairs.Loud(_w)) { if (_w.Tick % 150 == 0) _w.Cue("kiln-roars", Repairs.Mouth, .8f); if (_loud++ == 40) { _saidAt = -999; Says("“Too loud. Where are you?”"); } } else { if (_loud > 0) _w.Tell("The kiln is quiet. It hears you again.", 200); _loud = 0; }
         if (Bamboo is { } b)
         {
             // Whoever has just laid it there may look at it for a moment.
@@ -97,7 +97,7 @@ internal sealed class Satori : Foe
     }
     /// <summary>Whoever puts out a fire in the woods lets the evening in.</summary>
     private void Evening() { if (!Dark || ++_night > 1500) return; if (_night == 1) _dusk = _w.Hour; if (_w.Hour is > 12 and < 19.1f) _w.Hour = MathF.Max(_w.Hour, _dusk + (19.1f - _dusk) * Easing.Smooth(_night / 1500f)); }
-    private int _night; private float _dusk;
+    private int _night, _loud; private float _dusk;
     /// <summary>How far the evening has come, from 0 to 1.</summary>
     public float Late => Easing.Smooth(MathF.Min(1, _night / 1500f));
     /// <summary>The tick in which something burst in the fire, for the picture.</summary>
@@ -174,16 +174,17 @@ internal sealed class Satori : Foe
     public float Went { get; private set; } public long Doused { get; private set; } = -9999;
 
     private void Rest() { Go(Hears.Listens); _wait = (Dark ? 90 : 130) + _dice.Next(0, 110); }
-    private void Slip(int how) { var h = _w.Hunter; var away = Unit(Flat(Feet - h.Feet)); _way = Unit(Scale(away, .9f) + Scale(Right(away), .7f * _side)); Go(Hears.Slips); }
+    private void Slip(int how) { var h = _w.Hunter; var away = Unit(Flat(Feet - h.Feet)); _way = Unit(Scale(away, .9f) + Scale(Right(away), .7f * _side)); /* It does not let itself be driven out of its wood. */ var home = Flat(Charcoal.Fire - Feet); if (Length(home) > 13) _way = Unit(Unit(home) + Scale(Right(away), .5f * _side)); Go(Hears.Slips); }
 
     /// <summary>It knows how you strike. Twice the same, and the third time it stands beside the blow.</summary>
     private void Guess(Hunter h)
     {
-        if (!h.JustSwung) { if (h.Act != Act.Draw) _swung = false; else if (h.Heavy && !_swung && Mood == Hears.Listens && Far(Feet, h.Feet) < 3.4f) { _swung = true; Evade(h, "“You take so long.”"); } return; }
-        Way? guess = null; int n = _ways.Count; if (n >= 2 && _ways[^1] == _ways[^2]) guess = _ways[^1]; else if (n >= 3) for (int i = n - 2; i >= 1 && guess == null; i--) if (_ways[i] == _ways[^1] && _ways[i - 1] == _ways[^2]) guess = _ways[i + 1];
+        if (!h.JustSwung) { if (h.Act != Act.Draw) _swung = false; else if (h.Heavy && !_swung && !Repairs.Loud(_w) && Mood == Hears.Listens && Far(Feet, h.Feet) < 3.4f) { _swung = true; Evade(h, "“You take so long.”"); } return; }
+        // Beside a kiln that roars it hears nothing of you, and guesses as you do.
+        bool loud = Repairs.Loud(_w); Way? guess = null; int n = _ways.Count; if (loud) { } else if (n >= 2 && _ways[^1] == _ways[^2]) guess = _ways[^1]; else if (n >= 3) for (int i = n - 2; i >= 1 && guess == null; i--) if (_ways[i] == _ways[^1] && _ways[i - 1] == _ways[^2]) guess = _ways[i + 1];
         _ways.Add(h.Way); if (n > 12) _ways.RemoveAt(0); if (Mood != Hears.Listens || Far(Feet, h.Feet) > 3.2f) return;
         // Even what it has not guessed it hears two times out of three.
-        if (guess == h.Way) Evade(h, h.Way switch { Way.Left => "“From the left.”", Way.Right => "“From the right.”", Way.Down => "“From above, you think.”", _ => "“Straight ahead. As always.”" }); else if (_dice.Chance(.62f)) Evade(h, "");
+        if (guess == h.Way) Evade(h, h.Way switch { Way.Left => "“From the left.”", Way.Right => "“From the right.”", Way.Down => "“From above, you think.”", _ => "“Straight ahead. As always.”" }); else if (_dice.Chance(loud ? .40f : .62f)) Evade(h, "");
     }
     private void Evade(Hunter h, string says)
     {
@@ -192,7 +193,7 @@ internal sealed class Satori : Foe
         if (Accidents == 0 && Evades is 5 or 11) { _saidAt = -999; Says(Dark ? "“You cut. I know already.”" : "“Only the fire surprised me.”"); } else if (says != "") Says(says, 110);
     }
 
-    private static readonly string[] Quiet = ["“You are cold.”", "“You think I am lonely.”", "“You count your breaths.”", "“You want to go home.”", "“Nobody taught you this.”", "“You wonder who I was.”"], Night = ["“It is quiet in here.”", "“Do not think so loud.”", "“You listen for the bell.”", "“You are afraid of nothing. Nearly.”"];
+    private static readonly string[] Quiet = ["“It is good that the kiln sleeps.”", "“You are cold.”", "“You think I am lonely.”", "“You count your breaths.”", "“You want to go home.”", "“Nobody taught you this.”", "“You wonder who I was.”"], Night = ["“It is quiet in here.”", "“Do not think so loud.”", "“You listen for the bell.”", "“You are afraid of nothing. Nearly.”"];
     private void Idle() { if (Age - _saidAt > 560) { var from = Dark ? Night : Quiet; Says(from[_idle++ % from.Length]); } }
 
     // ---------------------------------------------------------------- blows
@@ -212,6 +213,8 @@ internal sealed class Satori : Foe
     {
         if (!Hostile) return 0; float cost = force * (part == Head_ ? 1.25f : part >= Legs ? .8f : 1); Hurt[part] += cost; _w.Cue("cut", at, .9f); _w.Cue("flesh", at, .6f);
         if (Open || Mood == Hears.Strikes && Ticks > 50) return Lose(cost, true);
+        // What it does not hear coming goes deep.
+        if (Repairs.Loud(_w)) { if (Mood == Hears.Listens) _bled = 0; float deep = Lose(cost * .22f, false); if (Hostile) Slip(1); return deep; }
         // A light cut in passing. It alone never brings it down.
         cost *= .32f; if (Health - cost < 60 || Dark && Health - cost < 14) cost = .1f; Health -= cost; Slip(1); return cost;
     }

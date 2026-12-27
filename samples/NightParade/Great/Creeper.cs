@@ -49,7 +49,7 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
             case Creeps.Grows:
                 Watched = Sees(w, Tip, dark); if (Watched) { _unseen = 0; if (Ticks % 3 == 0) Ticks--; return; } _unseen++; // The longer nobody looks, the faster it comes.
                
-                Next += Speed * pace * (Calm ? 1 : MathF.Min(gentle ? 1.7f : 2.5f, 1 + _unseen / 100f) * (dark ? 1.25f : 1)) / 60 / Each; if (--_creak <= 0) { float near = Far(Tip, h.Feet); _creak = near < 3 ? 34 : 80; w.Cue("roots-grow", Tip, near < 3 ? 1.1f : .6f); if (!dark && near < 9) Crumbs(); }
+                Next += Speed * pace * (Repairs.Smokes(w) ? .8f : 1) * (Calm ? 1 : MathF.Min(gentle ? 1.7f : 2.5f, 1 + _unseen / 100f) * (dark ? 1.25f : 1)) / 60 / Each; if (--_creak <= 0) { float near = Far(Tip, h.Feet); _creak = near < 3 ? 34 : 80; w.Cue("roots-grow", Tip, near < 3 ? 1.1f : .6f); if (!dark && near < 9) Crumbs(); }
                 if (Calm && Far(Tip, h.Feet) < 1.5f) { Next = MathF.Min(Next, .9f); return; } if (Next >= 1) { Next -= 1; NextBefore = 0; Line.Add(Grown(h.Feet)); } if (Long > Most) { Dies(false); return; } if (Far(Tip, h.Feet) < (Keen ? 1.10f : .85f) && h.Act is not (Act.Down or Act.Thrown)) { Go(Creeps.Rises); w.Cue("twig", Tip, 1); } return;
             // It rears up like something that wants to see over the edge of a table.
             case Creeps.Rises:
