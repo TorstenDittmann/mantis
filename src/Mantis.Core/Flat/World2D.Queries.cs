@@ -40,6 +40,9 @@ public sealed partial class World2D
                 ref readonly var b = ref bodies[part.Body];
                 if (b.Motion == RigidMotion.Static || b.Trigger || b.Disabled || !LayersMeet(area.Layer, b.Layer)) continue;
                 ulong pair = PairOf(trigger, part.Body);
+                // Add appends triggers in ID order and keeps each body's parts together. Only
+                // _order is rearranged by the broad phase. A match covers the remaining parts.
+                if (_inside.Count != 0 && _inside[^1] == pair) continue;
                 bool inside = false, crossed = false;
                 var way = b.Center - b.StartCenter;
                 for (int i = area.First; i < area.First + area.Count && !inside; i++)
@@ -47,18 +50,23 @@ public sealed partial class World2D
                     var zone = _parts[i];
                     inside = Boxes(zone, part, 0) && Apart(zone, part) < -Slop;
                     // A fast body may pass all the way through within one tick.
-                    crossed |= b.Solving && Length(way) > b.MinExtent
+                    if (!inside && !crossed) crossed = b.Solving && Length(way) > b.MinExtent
                         && Collision2D.Ray(zone.Points, zone.Normals, zone.Shape.Radius + .5f * b.MinExtent, b.StartCenter, way, out _, out _);
                 }
-                if (inside && !_inside.Contains(pair)) _inside.Add(pair);
-                else if (!inside && crossed && !_crossed.Contains(pair)) _crossed.Add(pair);
+                if (inside) _inside.Add(pair);
+                else if (crossed && (_crossed.Count == 0 || _crossed[^1] != pair)) _crossed.Add(pair);
             }
         }
-        _inside.Sort();
+        // Both lists are sorted by trigger and then body. Merge them in event order.
+        int old = 0;
         foreach (ulong pair in _inside)
-            if (_wasInside.BinarySearch(pair) < 0) Report(pair, true);
-        foreach (ulong pair in _wasInside)
-            if (_inside.BinarySearch(pair) < 0) Report(pair, false);
+        {
+            while (old < _wasInside.Count && _wasInside[old] < pair) Report(_wasInside[old++], false);
+            if (old < _wasInside.Count && _wasInside[old] == pair) old++;
+            else Report(pair, true);
+        }
+        while (old < _wasInside.Count) Report(_wasInside[old++], false);
+        if (_crossed.Count == 0) return;
         foreach (ulong pair in _crossed)
         {
             if (_inside.BinarySearch(pair) >= 0 || _wasInside.BinarySearch(pair) >= 0) continue;
