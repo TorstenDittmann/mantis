@@ -22,7 +22,8 @@ internal static class TenguBody
 
         var trunk = body.Skin(.0220f * fine); var limbs = new Flesh(); for (int s = 0; s < 2; s++) { Hand(limbs, s, fine); Foot(limbs, s, fine); } parts.Add(limbs.Part("limbs").Less(Few(9000, 4200, 1400)));
         var robes = new Flesh(); TenguRobe.Sew(robes, body, fine); TenguRobe.Wind(robes, body, trunk); parts.Add(robes.Part("robe"));
-        var plumes = new Flesh(); Face.Tufts(plumes, fine); Ruff(plumes, fine); parts.Add(plumes.Part("plume"));
+        // Half of his collar goes with the first loss, and the other half and the white tufts with the second.
+        var plumes = new[] { new Flesh(), new Flesh() }; Face.Tufts(plumes[1], fine); Ruff(plumes, fine); parts.Add(plumes[0].Part(Toll.Part("plume", 0, 0))); parts.Add(plumes[1].Part(Toll.Part("plume", 0, 1)));
         var shade = new Flesh(); var skull = head.Skin(.014f, p => p.Y > B.Head.Y - .18f); shade.Add(skull, p => head.At(p, .013f).Hold, (_, _) => default, (_, _) => default); Face.Parts(shade, 4); TenguRobe.Sew(shade, body, 2.4f); for (int s = 0; s < 2; s++) { Hand(shade, s, 3); Foot(shade, s, 3); } shade.Add(body.Skin(.022f), p => body.At(p, .02f).Hold, (_, _) => default, (_, _) => default); parts.Add(shade.Part("shade").Less(Few(6000, 4000, 1800))); return [.. parts];
     }
 
@@ -30,14 +31,14 @@ internal static class TenguBody
     public static Func<float, float, float, Vector4> Feather(float age, float open) => (more, x, t) => new(.5f + .45f * x, Math.Clamp(open * (.35f + .65f * Smooth(.05f, .5f, t)) + more, .05f, 1), t, 2 + age);
 
     /// <summary>Where a man has the collar of his coat he has three rows of broad black feathers. They stand out over the shoulders, so that he is broadest there.</summary>
-    private static void Ruff(Flesh flesh, float fine)
+    private static void Ruff(Flesh[] halves, float fine)
     {
         int rings = fine > 3 ? 3 : fine > 1.5f ? 4 : 6; float dice = .3f;
         foreach (var (count, y, wide, length, broad, lift, shift) in ((int, float, float, float, float, float, float)[])[(15, 1.300f, .128f, .230f, .105f, .30f, 0), (13, 1.345f, .100f, .205f, .096f, .45f, .5f), (11, 1.390f, .074f, .150f, .076f, .75f, 0)])
             for (int i = 0; i < count; i++)
             {
                 dice = (dice + .618f) % 1; float a = (i + shift + .25f * (dice - .5f)) / count * Tau; var (sin, cos) = SinCos(a); float side = Abs(sin), front = Max(0, cos); var axis = Vector3.Lerp(B.Top, Vector3.Lerp(B.Top, B.Head, .45f), Smooth(1.30f, 1.40f, y)); var out_ = Vector3.Normalize(new Vector3(sin, 0, -cos)); float neckly = Smooth(1.32f, 1.39f, y);
-                ApeCoat.Leaf(flesh, rings, new(axis.X + sin * wide * 1.2f, y - .03f * front, axis.Z - cos * wide), Vector3.Normalize(out_ + new Vector3(0, .9f, 0)), Vector3.Normalize(out_ * (.45f + .75f * side) + new Vector3(0, -.75f, 0)), lift, .35f, (dice - .5f) * .5f, length * (.85f + .45f * side + .20f * dice), broad, dice, Feather(.05f + .80f * dice, 1), new(S.Chest, 1 - neckly, S.Neck, neckly), new(S.Chest, 1 - .5f * neckly, S.Neck, .5f * neckly));
+                ApeCoat.Leaf(halves[sin > -.1f ? 0 : 1], rings, new(axis.X + sin * wide * 1.2f, y - .03f * front, axis.Z - cos * wide), Vector3.Normalize(out_ + new Vector3(0, .9f, 0)), Vector3.Normalize(out_ * (.45f + .75f * side) + new Vector3(0, -.75f, 0)), lift, .35f, (dice - .5f) * .5f, length * (.85f + .45f * side + .20f * dice), broad, dice, Feather(.05f + .80f * dice, 1), new(S.Chest, 1 - neckly, S.Neck, neckly), new(S.Chest, 1 - .5f * neckly, S.Neck, .5f * neckly));
             }
     }
 

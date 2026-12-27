@@ -44,7 +44,7 @@ internal static class WingBody
     /// <param name="fine">1 up close, 2 across a yard and 4 far away.</param>
     public static Cast[] Build(float fine)
     {
-        int Few(int near, int middle, int far) => fine > 3 ? far : fine > 1.5f ? middle : near; var long_ = new Flesh(); var small = new Flesh(); var skin = new Flesh();
+        int Few(int near, int middle, int far) => fine > 3 ? far : fine > 1.5f ? middle : near; var long_ = new Flesh(); /* what the right wing loses first, and then the left one: the long feathers in two gaps */ var falls = new[] { new Flesh(), new Flesh() }; var small = new Flesh(); var skin = new Flesh();
         for (int s = 0; s < 2; s++)
         {
             int first = s * W.Side_; Vector3 M(Vector3 v) => Side(v, s); (Vector3 At, Vector3 Y, Vector3 Z) B(int bone) { var (at, turn) = W.Bind[first + bone]; return (at, Vector3.Transform(Vector3.UnitY, turn), Vector3.Transform(Vector3.UnitZ, turn)); }
@@ -54,7 +54,7 @@ internal static class WingBody
                 var (_, _, length, wide) = W.Plan[i]; int bone = first + W.Feather + i * 2; var (root, way, face) = B(W.Feather + i * 2); var front = i < W.Primaries ? Vector3.Normalize(tip * .6f - Vector3.UnitZ) : Vector3.Normalize(tip); float finger = Smooth(6.5f, 4f, i), old = Dice.NextSingle() * .88f; length *= .97f + .06f * Dice.NextSingle();
                 // Two have broken off in three hundred years, and one on the left has grown back white.
                 if (s == 1 && i == 13 || s == 0 && i == 4) length *= .74f; if (s == 0 && i == 12) old = .945f;
-                Quill(long_, root - way * .03f, way, face, front, length, wide * 1.32f, i < W.Primaries ? .30f : .38f, finger, .030f + .02f * (1 - finger), .22f, Few(4, 2, 2), Few(9, 6, 4), t => { float k = Smooth(W.Bends - .22f, W.Bends + .22f, t); return new(bone, 1 - k, bone + 1, k); }, t => .35f + .65f * Smooth(.10f, .55f, t), 1, old, .0035f);
+                Quill(i is 2 or 3 or 4 or 7 or 8 or 10 or 11 ? falls[1 - s] : long_, root - way * .03f, way, face, front, length, wide * 1.32f, i < W.Primaries ? .30f : .38f, finger, .030f + .02f * (1 - finger), .22f, Few(4, 2, 2), Few(9, 6, 4), t => { float k = Smooth(W.Bends - .22f, W.Bends + .22f, t); return new(bone, 1 - k, bone + 1, k); }, t => .35f + .65f * Smooth(.10f, .55f, t), 1, old, .0035f);
                 // Four rows of short ones over its root, and two below.
                 var (at, go, up) = B(W.Covert + i * W.Rows); int row1 = first + W.Covert + i * W.Rows, row2 = row1 + 1; int next = Math.Min(i + 1, W.Feathers - 1); float grows = length / 1.3f;
                 void Short(Vector3 from, Vector3 way, Vector3 up, float length, float wide, Hold hold, float open) => Quill(small, from, Vector3.Normalize(way + tip * ((length < .2f ? .42f : .10f) * (Dice.NextSingle() - .5f))), up, front, length * (.92f + .16f * Dice.NextSingle()), wide, .46f, 0, .06f, .30f, 2, Few(5, 4, 2), _ => hold, t => open * (.45f + .55f * Smooth(.15f, .75f, t)), 2, Dice.NextSingle() * .9f, .0014f);
@@ -81,6 +81,6 @@ internal static class WingBody
             var joints = new[] { M(new(.03f, -.02f, .06f)), W.Bind[first + W.Upper].At, W.Bind[first + W.Fore].At, W.Bind[first + W.Hand].At, W.Bind[first + W.Hand].At + B(W.Hand).Y * W.HandLong }; int[] bones = [W.Root, first + W.Upper, first + W.Fore, first + W.Hand]; float[] thick = [.085f, .072f, .056f, .040f, .012f];
             for (int k = 0; k < 4; k++) { int n = k; Vector3 from = joints[k], to = joints[k + 1], y = Vector3.Normalize(to - from), x = Vector3.Normalize(Vector3.Cross(y, Vector3.UnitY)), z = Vector3.Cross(x, y); skin.Sheet(Few(12, 8, 5), Few(6, 4, 2), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); return Vector3.Lerp(from, to, v) + (x * cos + z * (sin * .72f)) * float.Lerp(thick[n], thick[n + 1], v); }, (_, v) => v < .3f && n > 0 ? new(bones[n], .5f + v / .6f, bones[n - 1], .5f - v / .6f) : new(bones[n], 1), (u, v) => new(.5f, .3f, v, 3.2f), new(.3f, .6f)); }
         }
-        return [long_.Part("long"), small.Part("small"), skin.Part("arm")];
+        return [long_.Part("long"), falls[0].Part(Toll.Part("long", 0, 0)), falls[1].Part(Toll.Part("long", 0, 1)), small.Part("small"), skin.Part("arm")];
     }
 }
