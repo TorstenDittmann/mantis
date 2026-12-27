@@ -191,6 +191,8 @@ foliage.Append(scene);
 
 With `Background`, worker threads place new tiles for scenes that have a [`DetailStream`](detail-streaming.md). Its `Loads` says how many at once and its `Ahead` how far before a tile comes into reach. The terrain must be loaded that far too. A tile shows no plants until its own are ready. Placing stops when the camera has moved away or the ground has gone. Edited ground is still placed again at once.
 
+After a cut the picture needs its surroundings at once. Leave `Scene.Details` empty for that one frame: with `Background`, the call then places the nearest `maxTiles` tiles on all processors before it returns, and does not wait for what the workers had begun elsewhere. Set `TerrainGeometry.Together` for it too, which makes all new tiles of the ground at the same time. The colors and masks then have to allow calls from several threads. In Night Parade a jump of 300 metres takes a third of the time.
+
 - **Densities and tints run on several threads at once.** They may read noise, paths and other data that never changes, but no game state. An exception in one comes out of a later `Append`.
 - **Replays and captures.** A frame with `DetailStream.Wait` places everything in reach before it draws, whatever `maxTiles` says.
 - **Loading screens.** `Waiting` counts the tiles in reach whose plants are still on their way. Gameplay must not read it. Collect the places it needs from the `TerrainScatter`.

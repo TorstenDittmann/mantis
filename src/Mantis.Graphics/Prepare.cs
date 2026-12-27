@@ -21,7 +21,12 @@ public partial class GpuHost
     /// them, and restarts temporal histories. The counters of the last draw describe the prepared scene until then.
     /// The count can fall, because a program that tests for reflections, lamps or rain also draws an earlier scene without.
     /// </summary>
-    public int Prepare(Scene scene)
+    /// <param name="scene">The look.</param>
+    /// <param name="known">
+    /// The pipelines of this look exist already, see <see cref="KnowsLooks"/>, so only its meshes and images matter. That
+    /// takes a quarter of the time. Pipelines of its first frame that are missing all the same still count.
+    /// </param>
+    public int Prepare(Scene scene, bool known = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(scene);
@@ -34,7 +39,7 @@ public partial class GpuHost
         {
             BeginClusters(scene);
             BeginDetails(scene);
-            for (int frame = 0; frame < PlannedFrames; frame++)
+            for (int frame = 0; frame < (known ? 1 : PlannedFrames); frame++)
             {
                 _planMovers = frame >= 2;
                 if (frame == 3) ResetHistory();
