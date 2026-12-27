@@ -22,7 +22,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     public void Tick(ProjectGame w)
     {
         Before = Feet;
-        var goal = Tale.Quiet.Out(w, id) ?? Dusk.Seat(w, id) ?? (Stands != null ? Stands(w) : Where(w.Hour));
+        var goal = Tale.Quiet.Out(w, id) ?? Dusk.Seat(w, id) ?? Answers.Plays(w, this) ?? (Stands != null ? Stands(w) : Where(w.Hour));
         // Whoever has a name in this town sits at the wake as long as it lasts.
         if (Yokai.MillHouse.Hides(w, id) || Hounds.Grave.Out(w, id) || Hounds.Fort.Out(w, id) || Tale.Doors.Gone(w, id) || Tale.Again.Has(w, id) || place == "momiji" && (w.Running is Tale.Wake || Tale.Wake.Leaving(w).Count > 0) || id == "oyuki" && w.Running is Tale.Homecoming || id == "suzu" && w.Running is Tale.Basket || id is "otama" or "tadasuke" && w.Running is Yokai.Otama || id == "otama" && Homes.Kitchen.Open(w)) { Here = false; return; }
         // In the evening they walk to their door, and only then they are gone.

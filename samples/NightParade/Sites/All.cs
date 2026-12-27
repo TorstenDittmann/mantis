@@ -51,7 +51,7 @@ internal static partial class All
         Tea,
         Temple,
         Travellers,
-        Lane, Beach, Snowed,
+        Lane, Beach, Snowed, Bowed, Sacks,
         After, Letter, Sixtieth, Shoes,
         Umbrellas,
         Under,

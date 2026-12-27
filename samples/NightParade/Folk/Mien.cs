@@ -97,7 +97,7 @@ internal sealed class Mien
         }
         return [.. to];
     }
-    private Piece[] _pieces = [];
+    private Piece[] _pieces = []; private float _warm, _flushed;
     /// <summary>How long ago somebody began to lie with this line, or null as long as it is true.</summary>
     public static float? Lied(string? text, float since)
     {
@@ -202,7 +202,7 @@ internal sealed class Mien
         across += aside * (Chance(turn, 4) > .5f ? .30f : -.26f); high += aside * (Chance(turn, 5) * .30f - .24f);
         left += aside * (Chance(turn, 4) > .5f ? .30f : -.26f); up += aside * (Chance(turn, 5) * .30f - .24f);
         // The head goes before the word: it is on its way while the mouth is still shut, and each sentence has its own place for it. After the last one it comes back.
-        var lead = Vector3.Zero; float lies = 0;
+        var lead = Vector3.Zero; float lies = 0, warms = 0; var bears = Vector3.Zero;
         if (soon != null) { lead = Placed(soon, 0) * Ease((since + .30f) / .42f); Add("jawOpen", .05f * Ease((since + .25f) / .2f)); Add("browOuterUpLeft", .10f * Ease((since + .25f) / .2f)); }
         if (text != null && !playing && _pieces.Length > 0)
         {
@@ -218,14 +218,16 @@ internal sealed class Mien
             {
                 // The feeling is there before the first word of its sentence, and stays until the next one takes over. The last one stays longest: what one keeps to oneself comes when the words are over.
                 if (_pieces[k] is not { Lie: false, Feels: not Feeling.None and var feels } piece) continue; bool last = k == _pieces.Length - 1; float ends = last ? piece.To + 1.5f : MathF.Max(piece.To + .15f, _pieces[k + 1].From - .10f);
-                float has = Ease((since - piece.From + .26f) / .30f) * Ease((ends - since) / (last ? .8f : .30f)); if (has <= 0) continue; float s = Chance(line_(text, k), 33) > .5f ? 1 : -1, talks = since < piece.To ? .80f : 1; var (shapes, eyes, head) = Feelings.Shape(feels, s);
-                foreach (var (shape, much) in shapes) { bool lids = shape.StartsWith("eyeB", StringComparison.Ordinal) || shape == "jawOpen"; Add(shape, much * has * (shape.StartsWith("mouth", StringComparison.Ordinal) ? talks : 1) * (lids ? 1 : Feelings.Strong)); if (!lids && _body.Full.FindMorph(shape) is >= 0 and var i_) _strong[i_] = Max(_strong[i_], 1 + (Feelings.Strong - 1) * has); } var held = Blind ? default : eyes * (has * (last && since > piece.To ? 1 : .8f) * Ease((ends - .5f - since) / .3f)); left += held.X; up += held.Y; lead += head * has;
+                float has = Ease((since - piece.From + .26f) / .30f) * Ease((ends - since) / (last ? .8f : .30f)); if (has <= 0) continue; float s = Chance(line_(text, k), 33) > .5f ? 1 : -1, talks = since < piece.To ? .80f : 1; var (shapes, eyes, head, body, warm) = Feelings.Shape(feels, s); bears += body * has; warms += warm * has;
+                foreach (var (shape, much) in shapes) { float more = Feelings.Strong(shape); Add(shape, much * has * more * (shape.StartsWith("mouth", StringComparison.Ordinal) ? talks : 1)); if (more > 1 && _body.Full.FindMorph(shape) is >= 0 and var i_) _strong[i_] = Max(_strong[i_], 1 + (more - 1) * has); } var held = Blind ? default : eyes * (has * (last && since > piece.To ? 1 : .8f) * Ease((ends - .5f - since) / .3f)); left += held.X; up += held.Y; lead += head * has;
                 if (feels == Feeling.Laughs) { float puff = Feelings.Chuckle(since - piece.To - .05f); Add("jawOpen", .22f * puff); lead.Y += .07f * puff; }
             }
             static int line_(string text, int k) => text.Length * 31 + k;
             // The nod of a stressed word comes before it as well.
             if (Heard(text) is { } ahead) lead.Y -= .055f * Math.Clamp(Loud(ahead, since + .13f) * 1.6f - .7f, 0, 1);
         }
+        // Blood comes and goes more slowly than a face moves.
+        float pass_ = Math.Clamp(time - _flushed, 0, .1f); _flushed = time; _warm += (warms - _warm) * (1 - Exp(-pass_ * 3)); _body.Warm = _warm; _body.Bears = bears;
         if (lies > 0)
         {
             // Down and to the side, a little further than one looks when one only thinks. The mouth is careful, and the lids come down once more than they need to.
