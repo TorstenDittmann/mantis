@@ -585,7 +585,7 @@ early?.catch(() => {});
 let assets = null;
 
 // Upload and compile what the game says it will show, so its first appearance does not stall play.
-async function prepareLooks(game, resize) {
+async function prepareLooks(game, resize, renderer) {
     resize();
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     // Browsers hold the timers of a hidden page back to one a second. A message is not, so a game also gets ready
@@ -613,9 +613,11 @@ async function prepareLooks(game, resize) {
         await turn();
     }
     if (total === 0) return;
+    // A call takes about 8 ms to ask for shaders. Ask again at once while there are more to ask for, so that the
+    // graphics card never runs out of them, and otherwise when one may be ready.
     while ((left = game.BuildLooks()) > 0) {
-        shaders(total - left, total);
-        await pause(50);
+        shaders(Math.max(0, total - left), total);
+        await (left > renderer.pending ? turn() : Promise.race([renderer.compiled(), pause(50)]));
     }
 }
 
@@ -623,7 +625,7 @@ async function prepareLooks(game, resize) {
 // the same on each visit. A running scene starts with previews and sharpens as it plays.
 async function present(game, renderer, resize, draw, complete, redraw = () => {}) {
     // Captures draw one picture and a live page starts often. Neither waits for what comes later.
-    if (!capturing && !live) await prepareLooks(game, resize);
+    if (!capturing && !live) await prepareLooks(game, resize, renderer);
     renderer.restored(redraw);
     await renderer.settle(draw, shaders);
     // The first frame can load more textures. Forget frames that were drawn with previews.
@@ -741,7 +743,7 @@ async function start() {
     // before it has downloaded the game.
     const graphics = import('./webgpu.js');
     graphics.then(({ openRenderer }) => openRenderer({ capture: capturing, background: !capturing })).catch(fail);
-    const [{ dotnet }, { createRenderer, compileState }, trace] = await Promise.all([
+    const [{ dotnet }, { createRenderer }, trace] = await Promise.all([
         import('./_framework/dotnet.js'), graphics, readTrace()
     ]);
     // A page has 2 GB. The collector would let a large game grow by a third before it looks for garbage again.
@@ -821,14 +823,9 @@ async function start() {
         ? `${params.get('budget') ?? ''}|${params.get('scale') ?? ''}` : '';
     // hdr=1 and smooth-edges=1 are MANTIS_HDR and MANTIS_SMOOTH_EDGES on the desktop.
     const hdr = params.get('hdr') === '1', smoothEdges = params.get('smooth-edges') === '1';
-    // Shaders of earlier visits may still compile.
-    const waiting = setInterval(() => {
-        const { started, finished } = compileState();
-        if (finished < started) shaders(finished, started);
-    }, 100);
     const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused, hdr, smoothEdges,
         // A capture waits for each frame instead, so every frame it reads is complete.
-        background: !capture }).finally(() => clearInterval(waiting));
+        background: !capture });
     window.mantisRenderer = stats;
     // The slowest frames so far and where their time went. trace-frames=1 adds pose changes. See docs/frame-traces.md.
     if (params.get('trace-frames') === '1') Mantis.Web.WebRenderer.EnableTracing();

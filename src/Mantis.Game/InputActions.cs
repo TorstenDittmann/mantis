@@ -173,55 +173,55 @@ public sealed class ActionMap
     }
 }
 
+internal struct ActionState
+{
+    public float Axis;
+    public bool Held, Pressed, Released;
+
+    // A context blocking a previous hold needs the edges and payloads after its release.
+    // Count only this action's payloads because higher layers may remove other actions.
+    public bool PressedAgain, ReleasedAgain;
+    public int EarlierTriggers;
+
+    public void Press()
+    {
+        Pressed = true;
+        if (!Held && Released) PressedAgain = true;
+    }
+
+    public void Release()
+    {
+        Released = true;
+        ReleasedAgain = PressedAgain;
+    }
+}
+
 /// <summary>What the actions did over one tick. <see cref="ActionInput.Sample(ActionFrame)"/> fills it.</summary>
 public sealed class ActionFrame
 {
-    private readonly bool[] _held, _pressed, _released;
-    private readonly float[] _axes;
-    private readonly List<ActionTrigger> _triggers = [];
+    internal ActionState[] States { get; }
+    internal List<ActionTrigger> TriggerList { get; } = [];
 
     public ActionFrame(int actions)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actions);
-        _held = new bool[actions];
-        _pressed = new bool[actions];
-        _released = new bool[actions];
-        _axes = new float[actions];
+        States = new ActionState[actions];
     }
 
-    public int Count => _held.Length;
+    public int Count => States.Length;
     /// <summary>Whether any control of a button action is down at the end of the tick.</summary>
-    public bool Held(int action) => _held[action];
+    public bool Held(int action) => States[action].Held;
     /// <summary>Whether a button action went down during the tick, even if it was released again before the sample.</summary>
-    public bool Pressed(int action) => _pressed[action];
+    public bool Pressed(int action) => States[action].Pressed;
     /// <summary>Whether a button action went up during the tick, even if it went down again before the sample.</summary>
-    public bool Released(int action) => _released[action];
+    public bool Released(int action) => States[action].Released;
     /// <summary>
     /// An axis action's value: absolute controls such as sticks and keys give their current value, relative
     /// controls such as the mouse give the movement since the previous sample. Button actions read 1 while held.
     /// </summary>
-    public float Axis(int action) => _axes[action];
+    public float Axis(int action) => States[action].Axis;
     /// <summary>Payloads of the presses during the tick, in order.</summary>
-    public IReadOnlyList<ActionTrigger> Triggers => _triggers;
-
-    internal void Clear()
-    {
-        Array.Clear(_held);
-        Array.Clear(_pressed);
-        Array.Clear(_released);
-        Array.Clear(_axes);
-        _triggers.Clear();
-    }
-
-    internal void Set(int action, bool held, bool pressed, bool released, float axis)
-    {
-        _held[action] = held;
-        _pressed[action] = pressed;
-        _released[action] = released;
-        _axes[action] = axis;
-    }
-
-    internal void Add(ActionTrigger trigger) => _triggers.Add(trigger);
+    public IReadOnlyList<ActionTrigger> Triggers => TriggerList;
 }
 
 /// <summary>
@@ -235,7 +235,7 @@ public sealed class ActionInput
     private readonly Dictionary<string, float> _values = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<int>> _byControl = new(StringComparer.Ordinal);
     private List<ActionBinding>[] _byAction = [];
-    private bool[] _held = [], _pressed = [], _released = [];
+    private ActionState[] _states = [];
     private readonly List<ActionTrigger> _triggers = [];
 
     /// <summary>Stick values below this magnitude read as zero, and the rest are rescaled to start at zero.</summary>
@@ -277,9 +277,7 @@ public sealed class ActionInput
             // Preserve declaration order, including the order of floating point additions on an axis.
             _byAction[_map.IndexOf(binding.Action)].Add(binding);
         }
-        _held = new bool[n];
-        _pressed = new bool[n];
-        _released = new bool[n];
+        _states = new ActionState[n];
         _values.Clear();
         _triggers.Clear();
     }
@@ -312,8 +310,9 @@ public sealed class ActionInput
             var binding = _map.Bindings[i];
             int action = _map.IndexOf(binding.Action);
             if (_map.Actions[action].Kind != ActionKind.Button || delta * binding.Scale <= 0) continue;
-            _pressed[action] = _released[action] = true;
-            if (binding.Payload != 0) _triggers.Add(new(action, binding.Payload));
+            _states[action].Press();
+            _states[action].Release();
+            if (binding.Payload != 0) Trigger(action, binding.Payload);
         }
         return true;
     }
@@ -350,40 +349,43 @@ public sealed class ActionInput
             int action = _map.IndexOf(binding.Action);
             if (_map.Actions[action].Kind != ActionKind.Button) continue;
             bool controlDown = _values.GetValueOrDefault(control) * MathF.Sign(binding.Scale) >= ButtonThreshold;
-            bool was = _held[action];
+            ref var state = ref _states[action];
             bool now = Down(action);
-            if (now && !was) _pressed[action] = true;
-            if (!now && was) _released[action] = true;
-            _held[action] = now;
+            if (now && !state.Held) state.Press();
+            if (!now && state.Held) state.Release();
+            state.Held = now;
             // Each control that goes down reports its payload, even while another control holds the action.
-            if (controlDown && binding.Payload != 0 && !_pressedControls.Contains((control, action)))
-                _triggers.Add(new(action, binding.Payload));
-            if (controlDown) _pressedControls.Add((control, action));
-            else _pressedControls.Remove((control, action));
+            if (!controlDown) _pressedControls.Remove((control, action));
+            else if (_pressedControls.Add((control, action)) && binding.Payload != 0) Trigger(action, binding.Payload);
         }
     }
 
     private readonly HashSet<(string, int)> _pressedControls = [];
 
+    private void Trigger(int action, int payload)
+    {
+        if (!_states[action].PressedAgain) _states[action].EarlierTriggers++;
+        _triggers.Add(new(action, payload));
+    }
+
     /// <summary>Fill <paramref name="frame"/> with the tick that just ended and start the next one.</summary>
     public void Sample(ActionFrame frame)
     {
         if (frame.Count != _map.Actions.Count) throw new ArgumentException("The frame was made for another action map.");
-        frame.Clear();
         for (int a = 0; a < _map.Actions.Count; a++)
         {
-            float axis = 0;
+            var state = _states[a];
             if (_map.Actions[a].Kind == ActionKind.Axis)
             {
                 foreach (var binding in _byAction[a])
-                    axis += _values.GetValueOrDefault(binding.Control) * binding.Scale;
+                    state.Axis += _values.GetValueOrDefault(binding.Control) * binding.Scale;
             }
-            else axis = _held[a] ? 1 : 0;
-            frame.Set(a, _held[a], _pressed[a], _released[a], axis);
+            else state.Axis = state.Held ? 1 : 0;
+            frame.States[a] = state;
+            _states[a] = new() { Held = state.Held };
         }
-        foreach (var trigger in _triggers) frame.Add(trigger);
-        Array.Clear(_pressed);
-        Array.Clear(_released);
+        frame.TriggerList.Clear();
+        frame.TriggerList.AddRange(_triggers);
         _triggers.Clear();
         for (int i = 0; i < InputControls.Relative.Count; i++) _values.Remove(InputControls.Relative[i]);
     }

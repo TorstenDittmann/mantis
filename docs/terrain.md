@@ -156,7 +156,7 @@ Plants share a draw per level with up to 4,096 others of their layer. So a dense
 | 16,384 | 30 | 2.6 MB |
 | 65,536 | 8 | 10.4 MB |
 
-Start with 16,384 for dense grass and go higher only where the ground stays as it is and the camera moves slowly. The picture stays the same. `dotnet run tests/foliage-smoke.cs -- --measure` prints these numbers.
+The picture stays the same. Keep 4,096 unless a measurement says otherwise. No Man's Village tried 32,768 for its dense grass on an RTX 5050 laptop. It took 140 fewer draws at the same frame rate, uploaded 356 instead of 222 KB per frame and had more slow frames of 13 to 21 ms. `dotnet run tests/foliage-smoke.cs -- --measure` prints these numbers.
 
 Plants also dissolve from one level into the next. Both levels draw for a while, each in its part of a fine pattern, so together they fill every pixel once. The finer level stays up to a fifth beyond its error, so the picture never gets coarser than `Scene.LodPixelError` allows. [Temporal anti-aliasing](temporal-antialiasing.md) averages the pattern into a smooth fade. Without it the pattern stands still and can be seen up close. Set `Blend = false` on a layer to switch at once, which halves its GPU lists. Prefer levels that are close in cost when the fine one is expensive, because it draws longer.
 

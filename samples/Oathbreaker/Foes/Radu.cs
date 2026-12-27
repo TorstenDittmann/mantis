@@ -14,7 +14,7 @@ internal static class Radu
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
     private static readonly Edge Sabre = new(Rig.Sword, V(0, -.01f, .14f), V(0, -.03f, 1.14f), .035f), Hand = new(Rig.HandL, V(0, .02f, 0), V(0, -.16f, 0), .10f), Shoulder = new(Rig.Chest, V(-.10f, -.20f, .20f), V(-.12f, .22f, .22f), .30f);
     // The left hand rests in the small of his back.
-    private static Key Lord(float at) => new(at) { Fist = V(.00f, 1.045f, -.175f), Board = V(.10f, 0, -1), BoardUp = V(0, -1, 0), ElbowL = 0 };
+    private static Key Lord(float at) => new(at) { Fist = V(.165f, 1.10f, -.265f), Board = V(.30f, 0, -1), BoardUp = V(0, -1, 0), ElbowL = 0 };
 
     // ------------------------------------------------------------------ the lesson
 
@@ -31,7 +31,7 @@ internal static class Radu
             new(38) { Hips = V(.01f, .875f, .14f), Pelvis = V(-10, 8, 0), Chest = V(-8, 14, 0), Grip = V(-.15f, 1.38f, .60f), Tip = V(-.12f, .12f, .99f) },
             new(41) { Hips = V(.02f, .850f, .17f), Pelvis = V(4, 11, 0), Chest = V(18, 23, -3), Grip = V(.12f, 1.02f, .52f), Tip = V(.62f, -.46f, .63f) },
             new(46) { Hips = V(.02f, .845f, .16f), Pelvis = V(10, 11, 0), Chest = V(32, 25, -4), Grip = V(.21f, .93f, .32f), Tip = V(.90f, -.40f, -.10f) },
-            new(56) { Hips = V(.02f, .860f, .13f), Chest = V(30, 21, -4), Grip = V(.20f, .97f, .28f), Tip = V(.88f, -.22f, -.28f) },
+            new(56) { Hips = V(.02f, .860f, .13f), Chest = V(30, 21, -4), Grip = V(.10f, 1.10f, .60f), Tip = V(.88f, -.22f, -.28f) },
         ],
     };
     /// <summary>The backhand, which comes from where the first one ended.</summary>
@@ -41,8 +41,8 @@ internal static class Radu
         Steps = [new(Foot.Right, 17, 27, -.13f, .38f, -14), new(Foot.Left, 42, 56, .13f, .22f, 6)],
         Keys =
         [
-            new(0) { Hips = V(.02f, .860f, .13f), Pelvis = V(10, 11, 0), Chest = V(30, 21, -4), Grip = V(.20f, .97f, .28f), Tip = V(.88f, -.22f, -.28f) },
-            new(14) { Hips = V(.05f, .905f, -.02f), Pelvis = V(22, 3, 0), Chest = V(54, 10, -6), Grip = V(.27f, 1.24f, .12f), Tip = V(.74f, .40f, -.54f), Still = true },
+            new(0) { Hips = V(.02f, .860f, .13f), Pelvis = V(10, 11, 0), Chest = V(30, 21, -4), Grip = V(.10f, 1.10f, .60f), Tip = V(.88f, -.22f, -.28f) },
+            new(14) { Hips = V(.05f, .905f, -.02f), Pelvis = V(22, 3, 0), Chest = V(54, 10, -6), Grip = V(.30f, 1.24f, .36f), Tip = V(.74f, .40f, -.54f), Still = true },
             new(22) { Hips = V(.04f, .900f, .02f), Pelvis = V(16, 5, 0), Chest = V(46, 11, -5), Grip = V(.29f, 1.22f, .24f), Tip = V(.98f, .18f, .02f) },
             new(27) { Hips = V(-.01f, .895f, .13f), Pelvis = V(-6, 6, 0), Chest = V(6, 11, 0), Grip = V(-.04f, 1.25f, .63f), Tip = V(.12f, .04f, .99f) },
             new(31) { Hips = V(-.03f, .900f, .13f), Pelvis = V(-22, 5, 0), Chest = V(-34, 6, 3), Grip = V(-.41f, 1.27f, .40f), Tip = V(-.88f, .10f, .46f) },
@@ -94,7 +94,7 @@ internal static class Radu
             new(18) { Hips = V(-.01f, .900f, .06f), Pelvis = V(-22, 5, 0), Chest = V(-34, 8, 2), Grip = V(-.40f, 1.28f, .28f), Tip = V(-.90f, .10f, .42f) },
             new(22) { Hips = V(.01f, .885f, .13f), Pelvis = V(-4, 7, 0), Chest = V(4, 12, 0), Grip = V(-.08f, 1.26f, .63f), Tip = V(.02f, .02f, 1) },
             new(26) { Hips = V(.02f, .885f, .13f), Pelvis = V(8, 7, 0), Chest = V(38, 11, -4), Grip = V(.23f, 1.20f, .40f), Tip = V(.93f, .02f, .36f) },
-            new(34) { Hips = V(.02f, .890f, .11f), Chest = V(44, 11, -4), Grip = V(.27f, 1.16f, .22f), Tip = V(.95f, -.02f, -.26f) },
+            new(34) { Hips = V(.02f, .890f, .11f), Chest = V(44, 11, -4), Grip = V(.27f, 1.16f, .32f), Tip = V(.95f, -.02f, -.26f) },
         ],
     };
     public static readonly Move Leaf2 = Swift(Answer with { Name = "leaf2", Then = [(Act.Light, "point"), (Act.Heavy, "late")] }, .82f, 11, Heft.Light);
@@ -104,7 +104,8 @@ internal static class Radu
         Next = 40, Free = 42, Aim = 15, Turn = 9, Reach = .95f, Then = [(Act.Light, "answer")], Cuts = [new(17, 23, 8, 30) { With = Hand, Heft = Heft.Heavy, Stop = 5, Push = 1.5f }], Way = [new(11, 0), new(21, .42f), new(30, .46f)], Steps = [new(Foot.Left, 12, 20, .15f, .30f, 10), new(Foot.Right, 28, 40, -.15f, -.18f, -44)],
         Keys =
         [
-            new(12) { Hips = V(.03f, .930f, -.04f), Pelvis = V(-8, 1, 0), Chest = V(-54, 0, 2), Grip = V(-.44f, 1.02f, -.02f), Tip = V(-.40f, -.60f, .60f), Fist = V(-.16f, 1.42f, .30f), Board = V(-.6f, .3f, 1), BoardUp = Vector3.UnitY, ElbowL = .7f, Still = true },
+            new(5) { Fist = V(.39f, 1.20f, .13f), Board = V(1, 0, .05f), BoardUp = Vector3.UnitY },
+            new(12) { Hips = V(.03f, .930f, -.04f), Pelvis = V(-8, 1, 0), Chest = V(-54, 0, 2), Grip = V(-.44f, 1.02f, -.02f), Tip = V(-.40f, -.60f, .60f), Fist = V(-.10f, 1.42f, .43f), Board = V(-.6f, .3f, 1), BoardUp = Vector3.UnitY, ElbowL = .7f, Still = true },
             new(19) { Hips = V(.01f, .910f, .10f), Pelvis = V(-10, 4, 0), Chest = V(0, 6, -1), Grip = V(-.48f, 1.00f, -.08f), Tip = V(-.50f, -.60f, .40f), Fist = V(.30f, 1.46f, .62f), Board = V(.3f, .2f, 1), BoardUp = Vector3.UnitY, ElbowL = .4f },
             new(24) { Hips = V(.01f, .915f, .10f), Chest = V(22, 4, -3), Fist = V(.66f, 1.40f, .30f), Board = V(1, .1f, .4f), BoardUp = Vector3.UnitY, ElbowL = .2f },
             new(34) { Chest = V(14, 3, -2), Fist = V(.60f, 1.24f, .20f), Board = V(1, .1f, .2f), BoardUp = Vector3.UnitY },
@@ -161,11 +162,12 @@ internal static class Radu
         [
             new(16) { Hips = V(0, .68f, -.08f), Pelvis = V(-16, 20, 0), Chest = V(-28, 44, 0), Grip = V(-.34f, .84f, .04f), Tip = V(-.52f, -.30f, -.80f) },
             new(27) { Hips = V(0, .64f, -.08f), Pelvis = V(-16, 22, 0), Chest = V(-30, 48, 0), Grip = V(-.34f, .82f, .00f), Tip = V(-.48f, -.30f, -.82f), Still = true },
-            new(40) { Hips = V(0, .98f, .02f), Pelvis = V(-12, -4, 0), Chest = V(-20, -18, 0), Grip = V(-.20f, 1.70f, .06f), Tip = V(-.10f, .52f, -.84f), ElbowR = .7f, ElbowL = .7f },
-            new(54) { Hips = V(0, .95f, .04f), Pelvis = V(-10, 6, 0), Chest = V(-16, -10, 0), Head = V(0, 16, 0), Grip = V(-.16f, 1.80f, .06f), Tip = V(-.04f, .50f, -.86f), ElbowR = .7f, ElbowL = .7f, Still = true },
-            new(61) { Hips = V(.01f, .86f, .12f), Pelvis = V(-2, 16, 0), Chest = V(-2, 24, 0), Grip = V(-.07f, 1.52f, .56f), Tip = V(0, .30f, .95f) },
-            new(66) { Hips = V(.01f, .60f, .12f), Pelvis = V(2, 26, 0), Chest = V(4, 56, 0), Grip = V(-.02f, .72f, .52f), Tip = V(.02f, -.48f, .88f) },
-            new(84) { Hips = V(.01f, .58f, .10f), Chest = V(4, 58, 0), Head = V(0, 36, 0), Grip = V(-.02f, .68f, .48f), Tip = V(.02f, -.48f, .88f), Still = true },
+            new(32) { Grip = V(-.48f, 1.20f, .13f), Tip = V(-.62f, .05f, -.78f) },
+            new(40) { Hips = V(0, .98f, .02f), Pelvis = V(-12, -4, 0), Chest = V(-20, -18, 0), Grip = V(-.27f, 1.77f, .18f), Tip = V(-.10f, .52f, -.84f), ElbowR = .7f, ElbowL = .7f },
+            new(54) { Hips = V(0, .95f, .04f), Pelvis = V(-10, 6, 0), Chest = V(-16, -10, 0), Head = V(0, 16, 0), Grip = V(-.24f, 1.86f, .21f), Tip = V(-.04f, .50f, -.86f), ElbowR = .7f, ElbowL = .7f, Still = true },
+            new(61) { Hips = V(.01f, .86f, .12f), Pelvis = V(-2, 16, 0), Chest = V(-2, 24, 0), Grip = V(-.07f, 1.52f, .71f), Tip = V(0, .30f, .95f) },
+            new(66) { Hips = V(.01f, .60f, .12f), Pelvis = V(2, 26, 0), Chest = V(4, 56, 0), Grip = V(-.06f, .78f, .54f), Tip = V(.02f, -.25f, .97f) },
+            new(84) { Hips = V(.01f, .58f, .10f), Chest = V(4, 58, 0), Head = V(0, 36, 0), Grip = V(-.06f, .76f, .51f), Tip = V(.02f, -.25f, .97f), Still = true },
             new(108) { Hips = V(0, .82f, .00f), Chest = V(-20, 24, 0), Grip = V(-.18f, 1.02f, .28f), Tip = V(.04f, .30f, .95f) },
         ],
     };
@@ -176,10 +178,10 @@ internal static class Radu
         Steps = [new(Foot.Left, 4, 14, .15f, -.34f, 10), new(Foot.Left, 25, 33, .12f, .44f, 4), new(Foot.Right, 32, 40, -.12f, .50f, -8), new(Foot.Left, 39, 47, .12f, .52f, 4), new(Foot.Right, 46, 54, -.12f, .50f, -8), new(Foot.Left, 53, 62, .14f, .46f, 6), new(Foot.Right, 62, 74, -.17f, -.06f, -36)],
         Keys =
         [
-            new(16) { Hips = V(-.02f, .80f, -.16f), Pelvis = V(24, 14, 0), Chest = V(48, 28, 0), Grip = V(-.16f, .98f, -.16f), Tip = V(-.52f, .10f, -.84f), Still = true },
-            new(25) { Hips = V(-.02f, .78f, -.18f), Pelvis = V(26, 15, 0), Chest = V(52, 31, 0), Grip = V(-.16f, .96f, -.18f), Tip = V(-.50f, .08f, -.86f), Still = true },
-            new(36) { Hips = V(0, .80f, .16f), Pelvis = V(24, 20, 0), Chest = V(50, 40, 0), Head = V(-20, 10, 0), Grip = V(-.18f, .96f, -.10f), Tip = V(-.62f, .00f, -.78f) },
-            new(56) { Hips = V(0, .80f, .16f), Pelvis = V(24, 20, 0), Chest = V(50, 40, 0), Head = V(-20, 10, 0), Grip = V(-.18f, .96f, -.10f), Tip = V(-.62f, .00f, -.78f) },
+            new(16) { Hips = V(-.02f, .80f, -.16f), Pelvis = V(24, 14, 0), Chest = V(48, 28, 0), Grip = V(.16f, 1.00f, .30f), Tip = V(-.96f, .10f, -.22f), Still = true },
+            new(25) { Hips = V(-.02f, .78f, -.18f), Pelvis = V(26, 15, 0), Chest = V(52, 31, 0), Grip = V(.16f, .98f, .28f), Tip = V(-.96f, .08f, -.22f), Still = true },
+            new(36) { Hips = V(0, .80f, .16f), Pelvis = V(24, 20, 0), Chest = V(50, 40, 0), Head = V(-20, 10, 0), Grip = V(.08f, .98f, .51f), Tip = V(-.98f, .00f, -.16f) },
+            new(56) { Hips = V(0, .80f, .16f), Pelvis = V(24, 20, 0), Chest = V(50, 40, 0), Head = V(-20, 10, 0), Grip = V(.08f, .98f, .51f), Tip = V(-.98f, .00f, -.16f) },
             new(70) { Hips = V(0, .74f, -.04f), Pelvis = V(10, 14, 0), Chest = V(24, 34, 0), Grip = V(-.24f, .90f, .10f), Tip = V(-.80f, -.20f, .30f) },
             new(94) { Hips = V(0, .76f, -.02f), Chest = V(4, 34, 0), Head = V(0, 20, 0), Grip = V(-.26f, .88f, .24f), Tip = V(-.30f, -.50f, .80f) },
         ],
@@ -193,7 +195,7 @@ internal static class Radu
     {
         static Vector3 Face(Vector3 hips, float pelvis, float chest) { pelvis *= PI / 180; chest *= PI / 180; return hips + V(0, .15f * Cos(pelvis) + .55f * Cos(chest), .15f * Sin(pelvis) + .55f * Sin(chest)); }
         var usual = Face(V(-.01f, .880f, -.05f), 12, 24);
-        return move with { Keys = [.. move.Keys.Select(k => k.Fist != null || k.Hips is not { } hips ? k : k with { Fist = V(.05f, 1.62f, .34f) + (Face(hips, k.Pelvis?.Y ?? 12, k.Chest?.Y ?? 24) - usual) with { X = 0 } })] };
+        return move with { Keys = [.. move.Keys.Select(k => k.Fist != null || k.Hips is not { } hips ? k : k with { Fist = V(.19f, 1.55f, .52f) + (Face(hips, k.Pelvis?.Y ?? 12, k.Chest?.Y ?? 24) - usual) with { X = 0 } })] };
     }
     // A longer breath at the top of a blow.
     private static Move Wait(Move move, float at, int more)
@@ -214,16 +216,16 @@ internal static class Radu
     private static readonly Pose Court = (Lord(0) with { Hips = V(-.01f, .950f, -.02f), Pelvis = V(-32, 0, 0), Chest = V(-46, -3, 0), Head = V(0, 0, 0), Grip = V(-.32f, 1.10f, .28f), Tip = V(.16f, .30f, .94f), Edge = V(.05f, -.95f, .3f) }).On(Stances.Base);
     private static readonly Pose Idle = (Lord(0) with { Hips = V(0, .975f, -.01f), Pelvis = V(-6, -1, 0), Chest = V(-9, -3, 0), Head = V(0, 4, 0), Grip = V(-.31f, .82f, .12f), Tip = V(-.12f, -.56f, .82f), Edge = V(0, -.85f, -.5f) }).On(Stances.Base);
     private static readonly Pose Parry = (Lord(0) with { Hips = V(-.01f, .925f, -.05f), Pelvis = V(-32, 1, 0), Chest = V(-44, 0, 1), Grip = V(-.26f, 1.46f, .44f), Tip = V(.76f, -.42f, .50f), Edge = V(-.4f, .2f, .9f), ElbowR = .35f }).On(Stances.Base);
-    private static readonly Pose Sweeps = (Lord(0) with { Hips = V(0, .930f, .02f), Pelvis = V(-14, 8, 0), Chest = V(-22, 14, 0), Grip = V(-.46f, .96f, -.06f), Tip = V(-.52f, -.30f, -.80f) }).On(Stances.Base);
-    private static readonly Pose Roof = new Key(0) { Hips = V(-.02f, .900f, -.05f), Pelvis = V(-32, 6, 0), Chest = V(-46, 12, 3), Head = V(-3, 6, 0), Grip = V(-.33f, 1.34f, .06f), Tip = V(-.14f, .84f, -.52f), ElbowR = .15f, ElbowL = .15f }.On(Stances.Base);
+    private static readonly Pose Sweeps = (Lord(0) with { Hips = V(0, .930f, .02f), Pelvis = V(-14, 8, 0), Chest = V(-22, 14, 0), Grip = V(-.40f, .99f, .07f), Tip = V(-.52f, -.30f, -.80f) }).On(Stances.Base);
+    private static readonly Pose Roof = new Key(0) { Hips = V(-.02f, .900f, -.05f), Pelvis = V(-32, 6, 0), Chest = V(-46, 12, 3), Head = V(-3, 6, 0), Grip = V(-.32f, 1.32f, .23f), Tip = V(-.22f, .97f, .12f), ElbowR = .15f, ElbowL = .15f }.On(Stances.Base);
     private static readonly Pose Bars = new Key(0) { Hips = V(-.01f, .880f, -.05f), Pelvis = V(-24, 6, 0), Chest = V(-28, 12, 2), Head = V(-4, 6, 0), Grip = V(-.22f, 1.44f, .40f), Tip = V(.66f, -.34f, .56f), Edge = V(-.4f, .3f, .85f), ElbowR = .3f, ElbowL = .3f }.On(Stances.Base);
     /// <summary>One arm before the face, against the window.</summary>
-    private static readonly Pose Blind = new Key(0) { Hips = V(-.01f, .880f, -.05f), Pelvis = V(-20, 12, 0), Chest = V(-26, 24, -3), Head = V(8, 10, 5), Grip = V(-.40f, 1.02f, .10f), Tip = V(-.10f, .30f, .94f), Fist = V(.05f, 1.62f, .34f), Board = V(.2f, .3f, 1), ElbowL = .55f }.On(Stances.Base);
+    private static readonly Pose Blind = new Key(0) { Hips = V(-.01f, .880f, -.05f), Pelvis = V(-20, 12, 0), Chest = V(-26, 24, -3), Head = V(8, 10, 5), Grip = V(-.40f, 1.02f, .10f), Tip = V(-.10f, .30f, .94f), Fist = V(.19f, 1.55f, .52f), Board = V(.2f, .3f, 1), ElbowL = .55f }.On(Stances.Base);
 
     /// <summary>The first of the three: he duels.</summary>
     public static readonly Kind Duel = new("radu")
     {
-        Scale = 1.183f, Health = 780, Might = .44f, Stance = 160, StanceBack = 13, Weight = 2, Skin = Stuff.Steel, ParryFor = 10, GuardArc = 75, BrokenFor = 130, Walk = 1.35f, Run = 3.3f, Sprint = 5.2f, Turning = 7, Weapon = Sabre, TwoEdged = false,
+        Scale = 1.183f, Plated = true, WeaponEnds = (-.26f, 1.15f), Health = 780, Might = .44f, Stance = 160, StanceBack = 13, Weight = 2, Skin = Stuff.Steel, ParryFor = 10, GuardArc = 75, BrokenFor = 130, Walk = 1.35f, Run = 3.3f, Sprint = 5.2f, Turning = 7, Weapon = Sabre, TwoEdged = false,
         Stand = Court, Calm = Idle, Guard = Parry, Dash = Sweeps, Feet = (V(.10f, .24f, 2), V(-.13f, -.24f, -52)), CalmFeet = (V(.10f, .02f, 12), V(-.10f, -.03f, -16)), Track = .07f,
         Moves = Kind.Book(Lesson, Answer, Point, Later, Glide, Leaf, Leaf2, Rebuke, Veil, Bow),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "lesson", [(Act.Heavy, When.Stand)] = "late", [(Act.SpecialA, When.Stand)] = "glide", [(Act.SpecialB, When.Stand)] = "leaf", [(Act.Bash, When.Stand)] = "rebuke", [(Act.Dodge, When.Stand)] = "veil", [(Act.Taunt, When.Stand)] = "bow" },
@@ -231,14 +233,14 @@ internal static class Radu
     /// <summary>The second: he fights to win, and the hall may fall.</summary>
     public static readonly Kind Fury = Duel with
     {
-        Paired = true, Span = -.165f, Weight = 3, Walk = 1.6f, Run = 3.8f, Turning = 6, Stand = Roof, Guard = Bars, Dash = Roof with { Hips = V(0, .86f, .02f), Chest = V(-.5f, .45f, 0) }, Feet = (V(.15f, .22f, 6), V(-.17f, -.24f, -44)), Track = .085f,
-        Moves = Kind.Book(Storm, Storm2, Gale, Ruin, Wings, Rush, Unveil, Rebuke with { Then = [] }, Veil),
+        Paired = true, Span = -.165f, Weight = 3, Walk = 1.6f, Run = 3.8f, Turning = 6, Stand = Roof, Calm = Roof with { Grip = V(-.16f, 1.06f, .33f), Blade = Pose.Edge(V(.15f, .52f, .84f), -Vector3.UnitY) }, Guard = Bars, Dash = Roof with { Hips = V(0, .86f, .02f), Chest = V(-.5f, .45f, 0) }, Feet = (V(.15f, .22f, 6), V(-.17f, -.24f, -44)), Track = .085f,
+        Moves = Kind.Book(Storm, Storm2, Gale, Ruin, Wings, Rush, Unveil, Rebuke with { Keys = Brothers.Pommel.Keys, Then = [] }, Veil),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "storm", [(Act.Heavy, When.Stand)] = "ruin", [(Act.SpecialA, When.Stand)] = "wings", [(Act.SpecialB, When.Stand)] = "gale", [(Act.SpecialC, When.Stand)] = "rush", [(Act.Dodge, When.Stand)] = "veil", [(Act.Taunt, When.Stand)] = "unveil" },
     };
     /// <summary>The last: he burns.</summary>
     public static readonly Kind Burning = Duel with
     {
-        Weight = 2, Walk = 1.8f, Run = 4.2f, Sprint = 6, Turning = 9, StanceBack = 6, Stand = Blind, Guard = Blind, CanGuard = false, Dash = Sweeps, Feet = (V(.15f, .20f, 6), V(-.16f, -.22f, -44)), Track = .085f,
+        Weight = 2, Walk = 1.8f, Run = 4.2f, Sprint = 6, Turning = 9, StanceBack = 6, Stand = Blind, Calm = Blind, Guard = Blind, CanGuard = false, Dash = Blind with { Chest = V(-.30f, .53f, 0), Grip = V(-.40f, .99f, .23f) }, Feet = (V(.15f, .20f, 6), V(-.16f, -.22f, -44)), Track = .085f,
         Moves = Kind.Book([.. new[] { Flare, Flare2, Flare3, Flare4, Plunge, Point, Later, Wings }.Select(Dazzled), Veil]),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "flare", [(Act.Heavy, When.Stand)] = "late", [(Act.SpecialA, When.Stand)] = "plunge", [(Act.SpecialB, When.Stand)] = "flare3", [(Act.SpecialC, When.Stand)] = "wings", [(Act.Dodge, When.Stand)] = "veil" },
     };

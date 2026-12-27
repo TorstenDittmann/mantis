@@ -332,7 +332,7 @@ public partial class GpuHost
                 // Only an owner's array with known contents can replay edits into this buffer.
                 if (source is Instance[] instances)
                 {
-                    if (baseline != 0 && instances.Length >= DynamicInstances.HistoryThreshold &&
+                    if (baseline != 0 && instances.Length >= DynamicInstances.MinTrackedCount &&
                         DynamicInstances.Owner(instances) is { } owner && owner.Revision == revision &&
                         PatchInstances(pass, handle, instances, owner, baseline)) continue;
                     InstanceUploadBytes += bytes;
@@ -492,7 +492,8 @@ public partial class GpuHost
 
     private bool PatchInstances(nint pass, nint handle, Instance[] values, DynamicInstances owner, ulong baseline)
     {
-        Span<InstanceRange> ranges = stackalloc InstanceRange[128];
+        // Limit copy commands on a small buffer. ChangesSince falls back to the whole buffer on overflow.
+        Span<InstanceRange> ranges = stackalloc InstanceRange[values.Length < DynamicInstances.LargeCount ? 4 : 128];
         int count = owner.ChangesSince(baseline, ranges);
         int changed = 0;
         foreach (var range in ranges[..count]) changed += range.Count;

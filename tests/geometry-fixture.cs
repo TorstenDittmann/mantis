@@ -200,6 +200,20 @@ internal static partial class Program
         for (int i = 1; i < 600; i++) Mark(i, 12, Vector4.One);
         Cached(3, 0, 0, 800_000, blue, green);
 
+        // A quarter-detail particle pool, with two live slots on either side of a wrap.
+        scene.ViewProjection = Matrix4x4.Identity;
+        scene.Batches.Clear();
+        crowd = new DynamicInstances(Enumerable.Repeat(hidden, 75).ToArray());
+        Mark(74, -.5f, new(1, 0, 0, 1));
+        Mark(0, .5f, new(0, 1, 0, 1));
+        scene.Batches.Add(crowd.Bind(marker));
+        Cached(3, 0, 0, 6000, red, green);
+        Mark(74, .5f, new(0, 0, 1, 1));
+        Mark(0, -.5f, new(0, 1, 0, 1));
+        Cached(3, 0, 0, 160, green, blue);
+        for (int i = 2; i <= 10; i += 2) Mark(i, 11, Vector4.One);
+        Cached(3, 0, 0, 6000, green, blue);
+
         // A lit scene draws triangles in vertex cache order. Ordering these would hold the first picture, so it draws them as
         // they come. Their indices go once more when the order is ready, and the picture stays the same.
         scene.ViewProjection = Matrix4x4.Identity;

@@ -183,16 +183,18 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
         File.Copy(Path.Combine(Repo.Root, "src", "Mantis.Gpu", "Browser", script), Path.Combine(site, script), true);
     File.Copy(Path.Combine(Repo.Tests, "pipeline-cache-probe.mjs"), Path.Combine(site, "probe.mjs"), true);
     File.WriteAllText(Path.Combine(site, "index.html"), "<!doctype html><canvas></canvas>");
+    // Another game on the same site.
+    File.WriteAllText(Path.Combine(site, "other.html"), "<!doctype html><meta name=\"mantis-game\" content=\"Other\"><canvas></canvas>");
     await using var server = await StaticSite.Start(site);
     using var playwright = await Playwright.CreateAsync();
     var profile = Path.Combine(root, "profile");
     var path = Environment.GetEnvironmentVariable("CHROMIUM_PATH");
 
-    async Task<JsonNode> Load(IBrowserContext context, string label, object request)
+    async Task<JsonNode> Load(IBrowserContext context, string label, object request, string address = "")
     {
         var page = await context.NewPageAsync();
         var errors = Browser.Errors(page);
-        await page.GotoAsync(server.Url);
+        await page.GotoAsync(server.Url.TrimEnd('/') + "/" + address);
         var json = await page.EvaluateAsync<string>(
             "async args => JSON.stringify(await (await import('./probe.mjs')).run(JSON.parse(args)))",
             System.Text.Json.JsonSerializer.Serialize(request));
@@ -276,6 +278,23 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
         Check.That((int)browserOnly["totals"]!["compiled"]! == compiled, browserOnly["totals"]!.ToJsonString());
         WebReport(coldSteps, warmSteps, Steps(browserOnly), cold["opened"]!, opened);
 
+        // A page that compiles in the background goes on at once. What it asks for joins the compile that already runs,
+        // so nothing compiles twice or blocks.
+        var joined = await Load(context, "joined", Request(original, background: true));
+        Check.That((int)joined["opened"]!["loaded"]! == entries && (int)joined["opened"]!["pending"]! > 0, joined["opened"]!.ToJsonString());
+        Check.That((int)joined["totals"]!["compiled"]! == 0 && (int)joined["totals"]!["hits"]! == compiled && (int)joined["blocking"]! == 0,
+            joined["totals"]!.ToJsonString());
+        Check.Equal(0, (int)joined["totals"]!["pending"]!);
+        Console.WriteLine($"browser: {(int)joined["opened"]!["pending"]!} of {entries} recorded pipelines still compiled when the page went on, and none compiled twice");
+
+        // Each game of a site keeps a record of its own. Another one compiles nothing of this one, and leaves it alone:
+        // the next load finds everything but its edited surface.
+        var small = original.DeepClone().AsObject();
+        small["Effects"] = new JsonArray(effects[0]);
+        var other = await Load(context, "other", Request(small), "other.html");
+        Check.That((int)other["opened"]!["loaded"]! == 0 && (int)other["totals"]!["compiled"]! is > 0 and < 10, other["totals"]!.ToJsonString());
+        Console.WriteLine("browser: another game on the site started with an empty record");
+
         // An edited surface misses for its own pipelines only.
         var changed = await Load(context, "edited", Request(edited, keep: 1));
         var changedSteps = Steps(changed);
@@ -293,7 +312,7 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
         // A different browser build or adapter driver discards the stored pipelines.
         var page = await context.NewPageAsync();
         await page.GotoAsync(server.Url);
-        // Every shader lies in the database once, and none that no recipe uses.
+        // Every shader of a game lies in the database once, and none that no recipe uses.
         var shaders = await page.EvaluateAsync<int[]>("""
             async () => {
                 const done = request => new Promise((resolve, reject) => {
@@ -302,10 +321,11 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
                 });
                 const store = await done(indexedDB.open('mantis-pipelines'));
                 const read = store.transaction(['adapters', 'shaders']);
-                const [records, keys] = await Promise.all([done(read.objectStore('adapters').getAll()), done(read.objectStore('shaders').getAllKeys())]);
+                const [records, names, keys] = await Promise.all([done(read.objectStore('adapters').getAll()), done(read.objectStore('adapters').getAllKeys()), done(read.objectStore('shaders').getAllKeys())]);
                 store.close();
-                const used = new Set(records.flatMap(r => r.entries.flatMap(([key]) => [JSON.parse(key).vertex.module, JSON.parse(key).fragment?.module])).filter(h => h));
-                return [used.size, keys.length, keys.filter(([, h]) => !used.has(h)).length];
+                const used = new Set(records.flatMap((r, i) => r.entries.flatMap(([key]) => [JSON.parse(key).vertex.module, JSON.parse(key).fragment?.module])
+                    .filter(h => h).map(h => names[i] + h)));
+                return [used.size, keys.length, keys.filter(([game, h]) => !used.has(game + h)).length];
             }
             """);
         Check.That(shaders[0] > 20 && shaders[1] == shaders[0] && shaders[2] == 0, string.Join(" ", shaders));
@@ -335,6 +355,12 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
         Check.That((string?)updated["opened"]!["invalidated"] == "driver" && (int)updated["opened"]!["warmed"]! == 0, updated["opened"]!.ToJsonString());
         Check.Equal(compiled, (int)updated["totals"]!["compiled"]!);
         Console.WriteLine($"browser: a changed driver stamp discarded the cache and all {compiled} pipelines compiled again");
+
+        // A visit that needs a few of the recorded pipelines draws without waiting for the others.
+        var part = await Load(context, "part", Request(small, background: true));
+        Check.That((int)part["opened"]!["loaded"]! == entries && (int)part["totals"]!["compiled"]! == 0 && (int)part["totals"]!["pending"]! > 0,
+            part["totals"]!.ToJsonString());
+        Console.WriteLine($"browser: a page that asked for {(int)part["totals"]!["hits"]!} pipelines drew while {(int)part["totals"]!["pending"]!} others had yet to compile");
     }
 }
 

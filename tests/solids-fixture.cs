@@ -19,6 +19,7 @@ public sealed class ProjectGame : Game
     [
         () => Solid.Box(new(1, 2, 3)), () => Solid.RoundedBox(new(1, .6f, 2), .1f), () => Solid.Plane(4, 6, 4),
         () => Solid.Sphere(.5f), () => Solid.Capsule(.3f, 1.8f), () => Solid.Cylinder(.5f, 1, 100), () => Solid.Cone(.5f, .2f, 1, 20), () => Solid.Torus(1, .25f),
+        () => Solid.Icosphere(.75f, 1), () => Solid.Icosphere(.75f, 2), () => Solid.Cone(1, .25f, 2, 15).Faceted(),
         () => Solid.Turned([new(.3f, 0), new(.5f, .4f), new(.2f, .9f), new(.35f, 1.2f)], 24, 60),
         () => Solid.Turned([new(0, 0), new(.6f, .1f), new(1, .6f), new(.9f, .6f), new(.5f, .2f), new(0, .1f)], 24),
         () => Solid.Stairs(7, 2, .18f, .28f), () => Solid.Arch(2, 1.5f, .3f, .5f),

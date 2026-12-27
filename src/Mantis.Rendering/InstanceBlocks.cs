@@ -185,8 +185,8 @@ public sealed class InstanceBlocks
         }
         else
         {
-            // Only large dynamic arrays keep an edit history.
-            if (revision != 0 && instances.Length >= DynamicInstances.HistoryThreshold) _mirroredByBlock ??= new byte[Count];
+            // Small pools track uploads too, but have at most four blocks to measure.
+            if (revision != 0 && instances.Length >= DynamicInstances.LargeCount) _mirroredByBlock ??= new byte[Count];
             if (_mirroredByBlock == null) _mirrored = 0;
             MeasureBlocks(instances, bounds, 0, Count);
             _groups = bounds.Empty ? null : BoundsGroup.Build(_blocks.AsSpan(0, Count), _groups);

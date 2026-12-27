@@ -57,7 +57,8 @@ public sealed record FoliageLayer(ScatterSource Scatter, params FoliageLevel[] L
     public int Layers { get; init; } = 1;
     /// <summary>
     /// Most plants that share a draw of a level, from 64 to 65,536. More save draws where plants are dense. Each tile that
-    /// comes, goes or changes then writes more plants again, because a draw keeps its plants in one buffer.
+    /// comes, goes or changes then writes more plants again, because a draw keeps its plants in one buffer. Measure before
+    /// raising it: fewer draws gave a dense meadow no higher frame rate.
     /// </summary>
     public int PlantsPerDraw { get; init; } = 4096;
     /// <summary>Linear RGB for each plant, or null for <see cref="ScatterPoint.Tint"/>. Surface shaders read it as i.instance.rgb.</summary>

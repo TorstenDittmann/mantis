@@ -294,7 +294,11 @@ class ShaderSource {
     }
 }
 const compiling = {
-    background: false, queue: [], running: 0, started: 0, finished: 0, waiting: [],
+    background: false, queue: [], running: 0, waiting: [],
+    // Pipelines the game waits for: requested and finished. A recorded one counts from when the game asks for it.
+    started: 0, finished: 0,
+    // Whether the first complete picture is out.
+    shown: false,
     // Whether the frame being recorded left out a draw, whether the last finished one did, and the pass doing so.
     skipped: false, held: false, pass: 0,
 };
@@ -305,9 +309,12 @@ const native = descriptor => ({
 });
 // Why a pipeline of a lost device never arrives. The renderer that asked for it goes too, so nobody reports it.
 const gone = new Error('The device was lost.');
+// Recorded pipelines fill the time in which the game asks for none. They stop when it asks for its first one, because
+// they would hold back the picture, and go on one at a time once the picture is out.
+const room = job => job.wanted || compiling.started === 0 ? COMPILE_LIMIT : compiling.shown ? 1 : 0;
 function pump() {
-    while (compiling.running < COMPILE_LIMIT && compiling.queue.length) {
-        const { create, resolve, reject } = compiling.queue.shift(), owner = device;
+    while (compiling.queue.length && compiling.running < room(compiling.queue[0])) {
+        const job = compiling.queue.shift(), { create, resolve, reject } = job, owner = device;
         const current = () => owner === device && !loss.lost;
         compiling.running++;
         // The descriptor is built here, so its shader modules are not created before their turn.
@@ -315,38 +322,94 @@ function pump() {
             pipeline => current() ? resolve(pipeline) : reject(gone),
             error => reject(current() ? error : gone)).finally(() => {
             compiling.running--;
-            compiling.finished++;
+            job.done = true;
+            if (job.wanted) compiling.finished++;
             pump();
             if (compiling.finished === compiling.started) for (const done of compiling.waiting.splice(0)) done();
         });
     }
 }
-const compile = create => new Promise((resolve, reject) => {
-    compiling.started++;
-    compiling.queue.push({ create, resolve, reject });
+// What the game asked for goes before what an earlier visit recorded.
+const enqueue = job => {
+    const at = job.wanted ? compiling.queue.findIndex(other => !other.wanted) : -1;
+    compiling.queue.splice(at < 0 ? compiling.queue.length : at, 0, job);
+};
+function launch(create, wanted) {
+    const job = { create, wanted, done: false };
+    job.pipeline = new Promise((resolve, reject) => Object.assign(job, { resolve, reject }));
+    if (wanted) compiling.started++;
+    enqueue(job);
     pump();
-});
+    return job;
+}
+const compile = create => launch(create, true).pipeline;
+// The game asks for a recorded pipeline whose compile has not finished.
+function want(job) {
+    if (!job.wanted && !job.done) {
+        job.wanted = true;
+        compiling.started++;
+        const at = compiling.queue.indexOf(job);
+        if (at >= 0) {
+            compiling.queue.splice(at, 1);
+            enqueue(job);
+            pump();
+        }
+    }
+    return job.pipeline;
+}
 
-/** Resolves once every pipeline requested so far has compiled. */
+// A handle that holds a pipeline once it has compiled.
+function later(work) {
+    const pending = new Pending(), id = put(pending);
+    work.then(pipeline => {
+        // C# may have released the handle meanwhile, and another object may use its number.
+        if (objects[id] === pending) objects[id] = pipeline;
+    }, error => {
+        if (error === gone) return;
+        // C# throws this at its next submit. Its draws stay left out without holding frames back.
+        pending.failed = true;
+        console.error('WebGPU:', error.message);
+        errors.push(error.message);
+    });
+    return id;
+}
+
+/** Resolves once every pipeline the game requested so far has compiled. */
 export const compiled = () => compiling.finished === compiling.started ? Promise.resolve()
     : new Promise(resolve => compiling.waiting.push(resolve));
+/** The first complete picture is out, so what earlier visits recorded and this one has not asked for may compile. */
+export function pictureShown() {
+    if (compiling.shown) return;
+    compiling.shown = true;
+    pump();
+}
 /** Background compilation: pipelines requested and finished, and whether the last frame was held back for one. */
 export const compileState = () => ({ started: compiling.started, finished: compiling.finished, held: compiling.held });
 
 // The pipeline cache, the browser half of Api.PipelineCache.cs. Every render pipeline the page creates is recorded
 // as a recipe: its state as JSON, with shader modules named by a hash of their WGSL and layouts by their entries.
-// The next page load on the same adapter and browser build compiles every recorded pipeline with
-// createRenderPipelineAsync before .NET starts, and hands it out when C# asks for the same recipe. The recipe is
-// the key, so an edited shader never matches a stale entry; entries no session uses again are pruned. A changed
-// adapter description, browser version or recipe format discards the whole cache. Records live in IndexedDB.
+// The next load of the same game on the same adapter and browser build compiles every recorded pipeline with
+// createRenderPipelineAsync, and hands it out when C# asks for the same recipe. A page that compiles in the background
+// goes on meanwhile, and a pipeline asked for early waits for the compile that already runs. The recipe is the key, so
+// an edited shader never matches a stale entry; entries no session uses again are pruned. A changed adapter
+// description, browser version or recipe format discards the whole cache. Records live in IndexedDB.
 // The WGSL lies beside the records, one entry per text, because all of it together is megabytes: a page that finds one
 // new shader during play then writes that one.
-const CACHE_FORMAT = 2;
+// Games on one site share the database, so each keeps a record of its own. Otherwise a small game would compile the
+// shaders of every other one. A game is known by its page's folder and the name that the export put into the page,
+// because two games can take turns at one local address.
+const CACHE_FORMAT = 3;
+const GAME = globalThis.document
+    ? location.pathname.replace(/[^/]*$/, '') + (document.querySelector('meta[name=mantis-game]')?.content ?? document.title) : '';
+// Records of games nobody opened for this long make room.
+const FORGET_MS = 90 * 24 * 3600 * 1000;
 const cache = {
     enabled: false, store: null, keep: 4, invalidated: null, error: null,
     loaded: 0, pruned: 0, warmed: 0, warmMs: 0, hits: 0, compiled: 0, modulesReused: 0, modulesCompiled: 0,
-    // Pipelines still compiling ahead of use while a deferred warm-up runs.
+    // Pipelines still compiling ahead of use while the page goes on.
     pending: 0, deferred: false,
+    // Recipe JSON -> the compile of a recorded pipeline that has not finished.
+    warming: new Map(),
     // Recipe JSON -> sessions since last use. Hash -> { code, module }. Recipe JSON -> compiled pipeline.
     entries: new Map(), modules: new Map(), warm: new Map(),
     // Recipe JSON of warmed pipelines the page asked for, at least once.
@@ -412,7 +475,7 @@ const shadersOf = key => IDBKeyRange.bound([key], [key, []]);
 
 const adapterKey = () => {
     const info = adapter.info ?? {};
-    return [info.vendor, info.architecture, info.device].map(part => part ?? '').join('|');
+    return [info.vendor, info.architecture, info.device, GAME].map(part => part ?? '').join('|');
 };
 
 async function openCache(keep, defer) {
@@ -460,33 +523,54 @@ async function openCache(keep, defer) {
     cache.enabled = true;
     cache.deferred = defer;
     cache.pending = cache.entries.size;
-    // Compile everything, a few at a time so other tabs keep drawing. A recipe that no longer compiles is dropped. A deferred warm-up lets the page
-    // start meanwhile; a pipeline asked for before its compile finished is compiled again where it is first used.
+    // Compile everything, a few at a time so other tabs keep drawing. A recipe that no longer compiles is dropped. A page
+    // that compiles in the background sets its game up meanwhile. In a deferred warm-up without that, a pipeline asked
+    // for before its compile finished is compiled again where it is first used.
     const warming = Promise.all([...cache.entries.keys()].map(async key => {
         const recipe = JSON.parse(key);
+        // A page that waits for all of them shows how many are left.
+        const work = launch(() => native({
+            ...recipe,
+            layout: device.createPipelineLayout({ bindGroupLayouts: recipe.layout.map(entries => device.createBindGroupLayout({ entries })) }),
+            vertex: { ...recipe.vertex, module: cache.modules.get(recipe.vertex.module).module },
+            fragment: recipe.fragment && { ...recipe.fragment, module: cache.modules.get(recipe.fragment.module).module },
+        }), !compiling.background);
+        cache.warming.set(key, work);
         try {
-            const pipeline = await compile(() => native({
-                ...recipe,
-                layout: device.createPipelineLayout({ bindGroupLayouts: recipe.layout.map(entries => device.createBindGroupLayout({ entries })) }),
-                vertex: { ...recipe.vertex, module: cache.modules.get(recipe.vertex.module).module },
-                fragment: recipe.fragment && { ...recipe.fragment, module: cache.modules.get(recipe.fragment.module).module },
-            }));
-            // A deferred warm-up keeps only pipelines nobody compiled at use in the meantime.
-            if (!cache.served.has(key)) cache.warm.set(key, pipeline);
+            const pipeline = await work.pipeline;
+            // Keep only pipelines nobody compiled at use in the meantime.
+            if (!cache.served.has(key)) {
+                cache.warm.set(key, pipeline);
+                cache.warmed++;
+            }
         } catch (error) {
             if (error === gone) return;
-            cache.entries.delete(key);
+            // A page that asked for it meanwhile compiles it itself and records it again.
+            if (!cache.served.has(key)) cache.entries.delete(key);
             cache.pruned++;
         } finally {
+            cache.warming.delete(key);
             cache.pending--;
         }
     })).then(() => {
-        cache.warmed = cache.warm.size;
         cache.warmMs = performance.now() - start;
         cache.dirty = true;
+        forgetGames().catch(() => {});
         return saveCache();
     });
-    if (!defer) await warming;
+    if (!defer && !compiling.background) await warming;
+}
+
+// Drop what games recorded that nobody opened for a long time.
+async function forgetGames() {
+    const transaction = cache.store.transaction(['adapters', 'shaders'], 'readwrite');
+    const adapters = transaction.objectStore('adapters');
+    const [keys, records] = await Promise.all([databaseRequest(adapters.getAllKeys()), databaseRequest(adapters.getAll())]);
+    keys.forEach((key, i) => {
+        if (key === cache.key || Date.now() - records[i].opened < FORGET_MS) return;
+        adapters.delete(key);
+        transaction.objectStore('shaders').delete(shadersOf(key));
+    });
 }
 
 // Write the record and the shaders it does not have yet when pipelines were recorded or used since the last write, and
@@ -500,7 +584,7 @@ function saveCache() {
         for (const h of [recipe.vertex.module, recipe.fragment?.module])
             if (h) used.add(h);
     }
-    const record = { format: CACHE_FORMAT, driver: cache.driver, entries: [...cache.entries] };
+    const record = { format: CACHE_FORMAT, driver: cache.driver, opened: Date.now(), entries: [...cache.entries] };
     const transaction = cache.store.transaction(['adapters', 'shaders'], 'readwrite');
     transaction.objectStore('adapters').put(record, cache.key);
     const shaders = transaction.objectStore('shaders');
@@ -744,6 +828,22 @@ const imports = {
             }
             return put(warm);
         }
+        const early = key && mayWait && compiling.background && cache.warming.get(key);
+        if (early) {
+            cache.hits++;
+            cache.entries.set(key, 0);
+            cache.dirty = true;
+            // One that no longer compiles is tried again with what the game asked for, which reports the reason.
+            return later(want(early).then(pipeline => {
+                cache.served.add(key);
+                return pipeline;
+            }, error => {
+                if (error === gone) throw error;
+                cache.entries.set(key, 0);
+                cache.compiled++;
+                return compile(() => native(descriptor));
+            }));
+        }
         cache.compiled++;
         if (key) {
             // Marks a recipe a deferred warm-up has not finished, so its late result is not kept as unused.
@@ -752,18 +852,7 @@ const imports = {
             cache.dirty = true;
         }
         if (!mayWait || !compiling.background) return put(device.createRenderPipeline(native(descriptor)));
-        const pending = new Pending(), id = put(pending);
-        compile(() => native(descriptor)).then(pipeline => {
-            // C# may have released the handle meanwhile, and another object may use its number.
-            if (objects[id] === pending) objects[id] = pipeline;
-        }, error => {
-            if (error === gone) return;
-            // C# throws this at its next submit. Its draws stay left out without holding frames back.
-            pending.failed = true;
-            console.error('WebGPU:', error.message);
-            errors.push(error.message);
-        });
-        return id;
+        return later(compile(() => native(descriptor)));
     },
     // Pipelines requested in the background that have not finished compiling.
     compilingPipelines: () => compiling.background ? compiling.started - compiling.finished : 0,
@@ -894,6 +983,7 @@ async function recover(info) {
     if (opened) {
         // Pipelines compile again where they are used. A record belongs to one adapter.
         cache.warm.clear();
+        cache.warming.clear();
         if (cache.key !== adapterKey()) cache.enabled = false;
         compiling.skipped = compiling.held = false;
         loss.generation++;
@@ -920,9 +1010,9 @@ export const currentDevice = () => device;
  * Open the adapter and device before .NET draws, then register the imports. Call once per page. A page may call
  * openDevice with the same options first, so that the device opens and recorded pipelines compile while it downloads.
  * pipelineCache: false turns the pipeline cache off; { keep: n } prunes entries unused for n page loads (default 4).
- * With the cache on, every pipeline an earlier load recorded is compiled before this returns, unless
- * { defer: true } lets them compile in the background while the page starts.
- * background: true compiles new pipelines without blocking the browser. The page must then draw again, after
+ * With the cache on, every pipeline an earlier load of this game recorded is compiled before this returns, unless
+ * { defer: true } or background: true lets them compile while the page starts.
+ * background: true compiles pipelines without blocking the browser. The page must then draw again, after
  * compiled() resolves, whenever compileState().held is true. Without it a frame waits for its pipelines.
  * Returns the device, or null when the browser has no WebGPU.
  */

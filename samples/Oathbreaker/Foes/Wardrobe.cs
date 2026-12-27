@@ -54,15 +54,44 @@ internal sealed class Wardrobe
         {
             var part = rig.Parts[k]; bool woven = _looks.ContainsKey(part.Name + "_hair") || part.Name.EndsWith("_hair") || part.Name == "foes_rope";
             int[] joints = [.. part.Palette.Select(b => Array.FindIndex(frame.Joints, j => j.Name == rig.Bones[b].Name))];
-            var weights = source.Meshes[k].Skin!.Weights; var used = new int[joints.Length]; var palette = new List<int>();
+            var weights = source.Meshes[k].Skin!.Weights; var used = new int[frame.Joints.Length]; var palette = new List<int>();
             // Keep only the bones that carry something, so that far away hands do not widen the bounds.
-            foreach (var w in weights) { Use(w.A, 1); Use(w.B, w.Weights.Y); Use(w.C, w.Weights.Z); Use(w.D, w.Weights.W); } void Use(int j, float share) { if (share > 0 && used[j] == 0) { palette.Add(joints[j]); used[j] = palette.Count; } }
-            int At(int j) => Math.Max(0, used[j] - 1);
+            int Use(int bone, float share = 1)
+            {
+                if (share == 0) return 0;
+                if (used[bone] == 0) { palette.Add(bone); used[bone] = palette.Count; }
+                return used[bone] - 1;
+            }
+            bool bandage = frame == Frame.Strigoi && part.Name == "foes_linen";
+            bool smock = frame == Frame.Plain && woven && !part.Name.StartsWith("foes_breeches");
+            var bound = new SkinWeights[weights.Length];
+            for (int i = 0; i < weights.Length; i++)
+            {
+                var w = weights[i]; int bone = joints[w.A];
+                // The kiln repeats the bone in all four slots for a rigid piece. Only the loose
+                // ends use a single forearm. The winding itself shares the wrist with the hand.
+                if (bandage && w.A == w.B && w.A == w.C && w.A == w.D)
+                    bone = bone switch { Rig.ForeL => Frame.TailL, Rig.ForeR => Frame.TailR, _ => bone };
+                // Lift the smock and streamers together with each knee. Blend across the middle and
+                // anchor at the belt so a long stride doesn't pull the other side through the leg.
+                if (smock && bone is Rig.Hips or Rig.Spine or Rig.ThighL or Rig.ThighR)
+                {
+                    var p = part.Mesh.Vertices[i].Position;
+                    if (p.Y < 1.01f)
+                    {
+                        float left = Turn.Smooth(-.06f, .06f, p.X), lift = Turn.Smooth(1.01f, .91f, p.Y);
+                        var blend = new Vector4(1 - lift, lift * left, lift * (1 - left), 0);
+                        bound[i] = new(Use(Rig.Hips, blend.X), Use(Rig.ThighL, blend.Y), Use(Rig.ThighR, blend.Z), 0, blend);
+                        continue;
+                    }
+                }
+                bound[i] = new(Use(bone), Use(joints[w.B], w.Weights.Y), Use(joints[w.C], w.Weights.Z), Use(joints[w.D], w.Weights.W), w.Weights);
+            }
             var mesh = new Mesh([.. part.Mesh.Vertices.Select(v =>
             {
                 float seat = Round(v.Color.W * 255) * 4 + v.Color.Y; return v with { Color = woven ? new(v.UV, v.Position.Y, seat) : new(v.Position, seat), UV = new(v.Color.X, v.Color.Z) };
             })], part.Mesh.Indices) { Shading = _looks[part.Name] };
-            parts[k] = new(part.Name, mesh, [.. palette], [.. palette.Select(b => Matrix4x4.CreateTranslation(-frame.Joints[b].At))], [.. weights.Select(w => new SkinWeights(At(w.A), At(w.B), At(w.C), At(w.D), w.Weights))]);
+            parts[k] = new(part.Name, mesh, [.. palette], [.. palette.Select(b => Matrix4x4.CreateTranslation(-frame.Joints[b].At))], bound);
         }
         var body = _bodies[name] = new(parts, frame.Bind, []); _assets.ReleaseRig(name);
         // The coarse body stands in for it across a room, and casts its shadow.
