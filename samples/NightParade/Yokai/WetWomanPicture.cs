@@ -88,7 +88,7 @@ internal sealed class WetWomanPicture
         return new([hair.Part("hair", Wet_, rest)], [.. rest.Select((b, i) => new Bone($"h{i}", -1, b.At, b.Turn, Vector3.One))], []);
     });
     private readonly Vector3[] _node = new Vector3[Chains * Nodes], _nodeWas = new Vector3[Chains * Nodes]; private readonly Bone[] _hairs = new Bone[Chains * Nodes]; private SkinPose? _hair; private bool _hung; private int _settles; private float _then = -1;
-    private Vector3 _drag;
+    private Vector3 _drag; private float _headAt;
     // They hang from a parting on the crown: most to the back and the sides, and nine straight over the face.
     private static float Round(int c) => c < 9 ? (c - 4) * .21f : 1.05f + (c - 9) * (Tau - 2.10f) / (Chains - 10);
     // Compiled well at once. Otherwise the runtime does it again while one walks past, and the picture waits 10 ms for it.
@@ -266,7 +266,13 @@ internal sealed class WetWomanPicture
         }
         // Before the hair flies it is gathered on one side, high up. Then it goes round in front of her.
         _drag = default; if (n.Mood == Wets.Sweeps && n.Ticks is > 8 and < WetWoman.Round_ + 8) { float round = float.Lerp(-1.75f, 1.75f, Smooth(WetWoman.Swings - 5, WetWoman.Swings + 7, n.Ticks + t)), hard = n.Ticks < WetWoman.Swings - 5 ? 26 * Smooth(8, 26, n.Ticks) : 95; _drag = (ahead * Cos(round) + Vector3.Cross(ahead, Vector3.UnitY) * Sin(round)) * hard + Vector3.UnitY * (n.Ticks < WetWoman.Swings ? 11 : 9); }
-        if (Strikes(n, t).Hood is > .05f and var opens) _drag = (Vector3.UnitY * 3 - ahead * 9) * opens;
+        // Wet hair is heavy: when the head comes down and forward it comes down with it and trails behind, and does not stay standing over it.
+        if (n.Mood == Wets.Lunges)
+        {
+            var (opens, flies) = Strikes(n, t); _drag = (Vector3.UnitY * 3 - ahead * 9) * opens - ahead * (14 * flies); float sinks = Math.Min(0, top.Translation.Y - _headAt);
+            if (_hung && flies > 0 && sinks > -1) for (int i = 0; i < _node.Length; i++) { _node[i].Y += sinks; _nodeWas[i].Y += sinks; }
+        }
+        _headAt = top.Translation.Y;
         Licks(canvas, top, tongue, time, reads); Arms(canvas, w, n, dt, time, ahead, high, holds, up, reads, fights); Falls(canvas, top, veil, Max(dt, .001f), n.Mood == Wets.Washes ? _grip : null); _posed = true;
         if (holds > .02f && n.Mood == Wets.Offers) { var chest = Chest(); var y = Vector3.Normalize(Vector3.UnitY - ahead * .35f); var x = Vector3.Normalize(Vector3.Cross(y, -ahead)); var z = Vector3.Cross(x, y); var at = Vector3.Transform(new(0, -.055f, -.36f), chest) ; Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); Reaches(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), n.Ticks + t - 60, 0, 1, false); }
         else if (n.Mood is Wets.Sits or Wets.Washes or Wets.Offers) { var chest = Chest(); var at = Vector3.Transform(n.Mood == Wets.Sits ? new(.02f, -.16f, -.19f) : new(-.16f, -.34f, -.12f), chest); var y = Vector3.Normalize(_z[1] + Vector3.UnitY * .8f); var x = Vector3.Normalize(_x[1] + Vector3.UnitY * .35f); x = Vector3.Normalize(x - y * Vector3.Dot(x, y)); var z = Vector3.Cross(x, y); Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); }
