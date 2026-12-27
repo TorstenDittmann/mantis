@@ -88,7 +88,7 @@ internal static class Charcoal
         m.Sheet(new Look("ash", new Wear(.3f, 0)), (u, v) => { float a = u * Tau; return P(Cos(a) * v * .28f, Sin(a) * v * .25f, .035f * (1 - v * v) + .01f * Maker.Wave(Cos(a) * v * 6, Sin(a) * v * 6, 835) + .012f); }, 14, 4, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * .4f, (_, v) => new(new Vector3(.75f - .4f * v), 1));
         for (int i = 0; i < 6; i++) { float a = i * Tau / 6 + .5f * Dice(i + 820); var o = new Vector3(Cos(a), 0, Sin(a)); m.Log(i % 2 == 0 ? Black : Pole, o * .25f + new Vector3(0, .05f, 0), o * .03f + new Vector3(0, .12f + .04f * Dice(i + 830), 0), .024f, .018f, default, new(.35f), .2f, 9); }
         // Sacks of straw with charcoal in them, one fallen over and open. Wood that waits for the kiln.
-        for (int i = 0; i < 3; i++) Put(m, P(2.35f + .10f * i, -2.0f + .62f * i, .01f), .3f + .4f * i, q => Bale(q), 0, i == 1 ? .08f : 0);
+        for (int i = 0; i < 3; i++) Put(m, P(2.35f + .10f * i, -2.85f + .62f * i, .01f), .3f + .4f * i, q => Bale(q), 0, i == 1 ? .08f : 0);
         Put(m, P(-3.05f, -1.55f, 0), .22f, q => Firewood(q, 1.5f, .85f, .8f)); Put(m, P(-2.5f, .55f, 0), 1.2f, q => Tub(q, .20f, .26f, true)); Put(m, P(-3.4f, .8f), 0, q => { q.Log(Pole, new(0, -.15f, 0), new(0, .48f, 0), .21f, .19f, default, new(.8f), .06f, 10); q.Log(Pole, new(.05f, .50f, .02f), new(.34f, .98f, .10f), .017f, .015f, default, new(1.4f, 1.2f, 1), .03f, 8); q.Box(Looks.Iron, new(.045f, .16f, .11f), new Vector3(.02f, .50f, 0), null, .008f, .3f); });
     }
 

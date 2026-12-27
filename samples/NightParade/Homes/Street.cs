@@ -188,7 +188,7 @@ Trunk(m, G(From - .62f, Channel, .30f), G(From + .30f, Channel, .235f)); m.Slab(
         var to = PI / 2; Put(m, At(6.1f, 0), to, q =>
         {
             q.Box(Looks.Hinoki, new(1.66f, .40f, .50f), new Vector3(0, .27f, 0), new(.8f, .7f, .6f)); q.Sheet(Looks.Linen, (u, v) => { float x = (u - .5f) * 1.86f, d = (v - .5f) * 1.50f, over = Max(0, Abs(d) - .30f), end = Max(0, Abs(x) - .87f); return new(x, .474f - over * .98f - end * 1.2f + .004f * Sin(x * 9 + d * 7), Math.Clamp(d, -.30f, .30f) + Sign(d) * (.012f + .022f * Sin(x * 13) * over * 2.4f)); }, 60, 28, Vector3.UnitY, (u, v) => new(u * 1.8f, v * 1.5f), (_, v) => new(Vector3.One * (1 - .25f * Abs(v * 2 - 1)), 1), (u, v, n) => Abs(v - .5f) > .21f ? Vector3.Dot(n, new(0, .2f, v - .5f)) < 0 ? -n : n : n);
-        }); Put(fine, At(6.1f, 0, .478f), to, q => { Put(q, new(.42f, 0, .10f), 0, Incense); Put(q, new(-.20f, 0, -.10f), 0, w => Flask(w, .15f, Looks.Celadon)); Put(q, new(.22f, 0, .16f), .3f, w => Dress.Five(w)); Put(q, new(-.18f, 0, .17f), 0, w => Cup(w)); });
+        }); Put(fine, At(6.1f, 0, .478f), to, q => { Put(q, new(.42f, 0, .10f), 0, w => Incense(w)); Put(q, new(-.20f, 0, -.10f), 0, w => Flask(w, .15f, Looks.Celadon)); Put(q, new(.22f, 0, .16f), .3f, w => Dress.Five(w)); Put(q, new(-.18f, 0, .17f), 0, w => Cup(w)); });
         Put(m, At(7.3f, 1.55f), to - .5f, Bier); foreach (int s in (int[])[-1, 1]) { m.Bamboo(Looks.Bamboo, At(6.6f, s * 1.12f), At(6.6f, s * 1.12f, 2.05f), .022f, null, 8); m.Timber(Looks.Cedar, At(6.72f, s * 1.12f, 1.98f), At(6.2f, s * 1.12f, 2.02f), .03f, .03f); }
         m.Slab(Looks.Field, At(6.6f, -1.12f, .03f), new(.34f, .20f, .30f)); m.Slab(Looks.Field, At(6.6f, 1.12f, .03f), new(.30f, .20f, .34f)); _ = turn;
     }
