@@ -113,6 +113,8 @@ internal sealed class Silk
         var p = In(h.Feet); if (!Torn && !CountToTen.Owned(w)) Bar(h, p);
         // If nobody comes in for a while she lights her lamp again.
         if (Mood == Reeling.Dark && !Torn && !Within(p) && Hears <= 0 && Ticks > 60 * 40) Go(Reeling.Reels);
+        // The torn paper is not the end of it: she pastes a new one and goes on, so that nobody has to guess that they must first go far away.
+        if (Mood == Reeling.Dark && Torn && !Within(p) && Ticks > 60 * 25) { Reset(); w.Tell("There is new paper in the front. The wheel turns again.", 240); }
         Lays(w, p); Holds(w, p); Weighs(w, p); Inside(w, p); Sounds(w, p);
     }
 
@@ -186,7 +188,7 @@ internal sealed class Silk
         if (inside && Mood is Reeling.Reels or Reeling.Dark && inside) { Hears += h.Noise * h.Noise * (Aloft(p) ? .011f : .008f); if (Mood == Reeling.Dark && Aloft(p)) Hears += .004f; if (Hears >= 1) { Comes(w); return; } } else if (!inside) Hears = MathF.Max(0, Hears - .0005f);
         // Blades are quick, and one sees afterwards what they went through.
         if (inside && Aloft(p) && h.JustSwung) for (int i = 0; i < 9; i++) if (State(w)[i] == 'w') { var b = Bundles[i]; var to = To(new(b.X, 0, b.Y)) - h.Feet; if (Length(Flat(to)) < 1.75f && Dot(h.Ahead, Unit(Flat(to))) > .75f) { Slashes(w, i); break; } }
-        if (Works < 0) return; var at = To(new(Bundles[Works].X, SilkHouse.Loft + 1.2f, Bundles[Works].Y)); if (Far(at, h.Feet) > 1.55f || h.Act != Act.Ready || Far(h.Feet, h.FeetBefore) > .03f && Ticks % 2 == 0 && Dot(h.Ahead, Unit(Flat(at - h.Feet))) < .3f) { Works = -1; return; }
+        if (Works < 0) return; var at = To(new(Bundles[Works].X, SilkHouse.Loft + 1.2f, Bundles[Works].Y)); if (Far(at, h.Feet) > 1.8f || h.Act != Act.Ready || Far(h.Feet, h.FeetBefore) > .03f && Ticks % 2 == 0 && Dot(h.Ahead, Unit(Flat(at - h.Feet))) < .3f) { Works = -1; return; }
         Open[Works] = MathF.Min(1, Open[Works] + 1f / Along); if (Mood != Reeling.Busy) Hears += .0011f; if (w.Tick % 46 == 0) w.Cue("silk-opens", at, .6f); if (Open[Works] < 1) return; int done = Works; Works = -1; Freed[done] = w.Tick; Set(w, done, 'o');
         if (Breathes(done))
         {
@@ -243,7 +245,7 @@ internal sealed class Silk
         if (p.Z > 3.6f) yield return new("silk.sandals", To(new(-.05f, .22f, 5.05f)), "Look at the sandals", g => { bool turned = g.Fact("silk") == "opened"; g.Facts["silk.sandals"] = "1"; g.Tell(turned ? "Somebody has turned them round. They point to the road." : Nights(g) > 0 ? "Ten pairs. All point into the house. The last pair is yours." : "Nine pairs, small and worn. All of them point into the house.", 300); }) { Reach = 2.0f };
         foreach (var s in SilkHouse.Looks_) if (Far(To(s), h.Feet) < 1.7f) yield return new("silk.skein", Yard(s.X, s.Z, s.Y), "Look at the silk", g => { bool first = g.Fact("silk.hair") == ""; g.Facts["silk.hair"] = "1"; g.Tell(first ? "It is not quite white. One long black hair runs through it." : "In this one too. One long black hair.", 280); }) { Reach = 1.7f };
         if (n.Works >= 0 || !Aloft(p) || n.Mood == Reeling.Comes) yield break; string state = State(w);
-        for (int i = 0; i < 9; i++) if (state[i] == 'w') { int k = i; yield return new("silk.open", To(new(Bundles[i].X, SilkHouse.Loft + 1.25f, Bundles[i].Y)), n.Open[i] > 0 ? "Go on along the thread" : "Open it along the thread", g => Of(g).Works = k) { Reach = 1.9f }; }
+        for (int i = 0; i < 9; i++) if (state[i] == 'w') { int k = i; yield return new("silk.open", To(new(Bundles[i].X, SilkHouse.Loft + 1.25f, Bundles[i].Y)), n.Open[i] > 0 ? "Go on along the thread" : "Open it along the thread", g => Of(g).Works = k) { Reach = 1.5f }; }
     }
 
     /// <summary>For the studio: silk:six with six threads on the boot, silk:torn with the paper open, silk:loft, silk:opened and silk:cut afterwards.</summary>

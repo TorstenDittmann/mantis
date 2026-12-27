@@ -159,6 +159,8 @@ internal static class ShutGate
     internal static (string Do, Vector3 At)? Next(ProjectGame w)
     {
         if (!There(w) || Open(w)) return null; Games.TryGetValue(w, out var n); if (n is { Forty: true }) return null; var him = n != null ? Mouth(w, n) : On(Post, 1.5f);
+        // Whoever comes from behind has the wall between: a few steps along it lies the hole that everybody uses.
+        if (n is { Busy: true, Out_: false } && w.Fact("gate.word") != "") return ("Listen to the guard", him); var p = In(w.Hunter.Feet); if (p.Y < -.3f && n is not { Door: > .5f } && Exact.Far(w.Hunter.Feet, Middle) < 120) return ("Go through the hole in the wall to the guard", Abs(p.X + 10.4f) > 1.2f ? On(-10.4f, -3, 1) : On(-10.4f, 2.5f, 1));
         if (w.Fact("gate.word") != "") return ("[look] Say the word to the guard", him - new Vector3(0, .62f, 0)); if (w.Fact("gate.met") == "") return ("[look] Talk to the guard at the gate", him);
         if (n is { Spear: Spear.Leans }) return ("[look] Unwind the red thread from his spear", On(Leans, 1.30f));
         return n is { Out_: true } ? ("Wait until the guard puts his spear down", him) : ("[look] Put snow on his fire, so that he fetches wood", On(Fire, .75f));

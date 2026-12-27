@@ -63,7 +63,7 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
 
     private void Mark(float w, float l, Vector3 at, float pass, float time)
     {
-        float left = Goals.Left(game); bool here = left <= Leads + 4; if (_goal!.Person != "" && left < 12 && game.Rival == null) return; // There the sign over the head takes over.
+        float left = Goals.Left(game); bool here = left <= Leads + 4; if (Folk.Needed.Hangs && left < 12 && game.Rival == null) return; // There the sign over the head takes over.
         var p = here ? at + new Vector3(0, .30f, 0) : (Goals.Ahead(game, Leads) ?? at) + new Vector3(0, 2.1f, 0); var (x, y, far, front) = On(p, w, l); const float Edge = 26;
         bool out_ = !front || x < Edge || x > w - Edge || y < 44 || y > l - 50; float side = 0;
         if (out_)
