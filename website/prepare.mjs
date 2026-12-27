@@ -24,6 +24,7 @@ const credits = await Promise.all(
     "../samples/Kerbside/ASSETS.md",
     "../samples/Madness/ASSETS.md",
     "../samples/Metropolis/ASSETS.md",
+    "../samples/NightParade/ASSETS.md",
     "../samples/Slipface/ASSETS.md",
     "../samples/Storm/ASSETS.md",
   ].map((path) => readFile(path, "utf8")),
