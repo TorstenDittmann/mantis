@@ -22,6 +22,32 @@ internal sealed class Followers
     private static readonly Lazy<(Vector3 A, Vector3 B, Vector3 C)> Corners = new(() => (Front.Down(18), Front.Down(Front.Bend), Front.Down(Front.Bend + 92)));
 
     private sealed class One { public Vector3 Feet, Before, Ahead; public float Lit = 1, LitBefore = 1, Up, UpBefore; public bool There; }
+    // Beside the road below the slope some stand and wait for a light. When it comes they bow, light their own, and walk along behind it. So there are always more of them.
+    private const int Joins = 13; private sealed class Waiter { public Vector3 Home, Feet, Before, Ahead; public float Bow, BowBefore, Lit, LitBefore; public int Since; }
+    private Waiter[]? _waiters; private float _more;
+    private void Waiting(ProjectGame w, Func<float, float, Vector3> at, float walked, float gone, bool dark, float dawn)
+    {
+        var h = w.Hunter; _waiters ??= [.. Enumerable.Range(0, Joins).Select(i => { float s = Front.Bend + 47 + i * 12.5f + 5 * Dice(i, 11), side = (Dice(i, 12) < .5f ? -1 : 1) * (3.5f + 1.1f * Dice(i, 13)); var on = Front.Down(s); var way = Unit(Flat(Front.Down(s + 1) - on)); var home = Ground.On(on + Scale(Right(way), side)); return new Waiter { Home = home, Feet = home, Before = home, Ahead = Unit(Flat(on - home)) }; })];
+        int come = 0; for (int i = 0; i < Joins; i++)
+        {
+            var o = _waiters[i]; (o.Before, o.BowBefore, o.LitBefore) = (o.Feet, o.Bow, o.Lit); float far = Far(o.Home, h.Feet); if (o.Since == 0 && (dark || far > 15 || dawn > .5f)) continue; o.Since++; if (o.Since == 1) w.Cue("cloth", o.Feet + new Vector3(0, 1, 0), 1); if (o.Since == 130) w.Cue("paper", o.Feet + new Vector3(0, 1.6f, 0), 1);
+            // It bows until the light has gone by.
+            bool passed = o.Since > 130 && (far > 7 || o.Since > 330); if (o.Since > 130 && !passed && o.Bow < .1f) o.Since = 130; o.Bow += Math.Clamp((o.Since < 110 ? 1 : 0) - o.Bow, -.022f, .022f); o.Lit += Math.Clamp((dark || o.Since < 130 || dawn > .35f + .03f * i ? 0 : 1) - o.Lit, -.05f, .02f);
+            if (!passed && o.Lit < 1) { var to = Flat(h.Feet - o.Feet); if (Length(to) > .5f) o.Ahead = Turn(o.Ahead, Unit(to), .06f); continue; } come++; float s = MathF.Max(1, gone - 10.8f - (Joins - i) * .2f - come * 1.5f); var goal = at(s, (i % 2 == 0 ? -1 : 1) * .7f); var way_ = Flat(goal - o.Feet); float left = Length(way_); if (left < .02f) continue; float step = MathF.Min(left, MathF.Min(left * .03f, 3.4f / 60)); o.Feet = Ground.On(o.Feet + Scale(way_, step / left)); o.Ahead = Turn(o.Ahead, Unit(left > 1.2f ? way_ : Flat(at(s + 1.5f, 0) - at(MathF.Max(0, s - 1), 0))), .07f);
+        }
+        _more += Math.Clamp(come * 1.5f - _more, -.02f, .02f);
+    }
+    private void Waiters(Canvas canvas, List<Instance>[] some, List<Instance> lamps)
+    {
+        if (_waiters == null) return; for (int i = 0; i < Joins; i++)
+        {
+            var o = _waiters[i]; var feet = canvas.Between(o.Before, o.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.5f, 0), 3, 60)) continue; float bow = Easing.Smooth(float.Lerp(o.BowBefore, o.Bow, canvas.Blend)), lit = float.Lerp(o.LitBefore, o.Lit, canvas.Blend), size = i % 4 == 1 ? 1.9f : .85f + .3f * Dice(i, 14), step = Far(o.Feet, o.Before) > .004f ? MathF.Sin(canvas.Time * 5.2f + i) : .3f * MathF.Sin(canvas.Time * .8f + i);
+            var place = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(.62f * bow) * Matrix4x4.CreateRotationZ(.05f * step) * Matrix4x4.CreateRotationY(MathF.Atan2(o.Ahead.X, o.Ahead.Z)) * Matrix4x4.CreateTranslation(feet); some[(i * 5 + 2) % Throng.Kinds].Add(new(place, Vector4.One)); if (lit < .05f) continue; var fire = Vector3.Transform(new Vector3(.33f, 3.08f, .62f), place);
+            lamps.Add(new(place * Matrix4x4.CreateTranslation(-fire) * Matrix4x4.CreateScale(lit) * Matrix4x4.CreateTranslation(fire), Vector4.One)); // On the road they walk close together, and so each of them gives less.
+            float walks = Math.Clamp(Far(o.Feet, o.Home) / 3, 0, 1); if (walks < 1 || i % 3 == 0) canvas.Lights.Add(LocalLight.Point(fire - new Vector3(0, .9f, 0), new Vector3(1, .43f, .13f) * ((30 - 17 * walks) * lit * Skies.Candle.Flicker(canvas.Time + i * 2.7f)), 8) with { Scatter = .15f - .10f * walks });
+        }
+    }
+
     private readonly One[] _all = [.. Enumerable.Range(0, Many).Select(_ => new One())]; private float _pace, _was; private int _seen, _waited; private bool _rose;
     /// <summary>Below the bend all their feet stop at once, until one has looked round. Nobody waits for longer than eight seconds.</summary>
     internal bool Waits { get; private set; } internal Vector3 Middle { get; private set; }
@@ -30,7 +56,7 @@ internal sealed class Followers
     internal void Tick(ProjectGame w, Func<float, float, Vector3> at, float walked, float gone, float since, bool dark, bool stands, float dawn)
     {
         // They come out of the gate and catch up, and where the road turns the whole row is on the slope.
-        float late = MathF.Max(0, walked - since + 12 - .75f * since), first = gone - 13 - late; _pace += (Math.Clamp(first - _was, 0, .1f) * 60 - _pace) * .1f; _was = first; float lit = dark ? 0 : 1, up = stands ? 1 : 0; int there = 0; Vector3 middle = default;
+        float late = MathF.Max(0, walked - since + 12 - .75f * since), first = gone - 13 - late - _more; Waiting(w, at, walked, gone, dark, dawn); _pace += (Math.Clamp(first - _was, 0, .1f) * 60 - _pace) * .1f; _was = first; float lit = dark ? 0 : 1, up = stands ? 1 : 0; int there = 0; Vector3 middle = default;
         for (int i = 0; i < Many; i++)
         {
             var o = _all[i]; (o.Before, o.LitBefore, o.UpBefore) = (o.Feet, o.Lit, o.Up); float s = first - i * Apart - 1.1f * Dice(i, 1); bool goes = dawn > .1f + .75f * (1 - i / (float)Many); bool before = o.There; o.There = s > 1; if (!o.There) continue;
@@ -65,7 +91,7 @@ internal sealed class Followers
             var fire = Vector3.Transform(new Vector3(.33f, 3.08f, .62f), place); float grow = MathF.Max(1.15f, far / 48) * lit; lamps.Add(new(place * Matrix4x4.CreateTranslation(-fire) * Matrix4x4.CreateScale(grow) * Matrix4x4.CreateTranslation(fire + new Vector3(0, .8f * up, 0)), Vector4.One));
             if (i % 3 == 0 && far < 140 && lights++ < 16) canvas.Lights.Add(LocalLight.Point(fire - new Vector3(0, .9f, 0), new Vector3(1, .43f, .13f) * (70 * lit * Skies.Candle.Flicker(time + i * 2.3f)), 12) with { Scatter = .12f });
         }
-        for (int k = 0; k < dark.Length; k++) if (dark[k].Count > 0) { Throng.Lit[k].Many(canvas, [.. dark[k]], "tail"); } for (int k = 0; k < edge.Length; k++) if (edge[k].Count > 0) Throng.Dark[k].Many(canvas, [.. edge[k]], "tail-edge"); if (lamps.Count > 0) Throng.Light.Many(canvas, [.. lamps], "tail");
+        Waiters(canvas, dark, lamps); for (int k = 0; k < dark.Length; k++) if (dark[k].Count > 0) { Throng.Lit[k].Many(canvas, [.. dark[k]], "tail"); } for (int k = 0; k < edge.Length; k++) if (edge[k].Count > 0) Throng.Dark[k].Many(canvas, [.. edge[k]], "tail-edge"); if (lamps.Count > 0) Throng.Light.Many(canvas, [.. lamps], "tail");
     }
 }
 

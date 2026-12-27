@@ -81,7 +81,7 @@ internal sealed class Air
         // The wet woman brings her own rain, and the ground stays soft for a while.
         if (Yokai.WetWoman.Rain(w, at) is { Soft: > 0 } hers) { here = Spell.Mix(here, new(.85f, .7f, 0, 0, .10f, new(1.4f, .6f)) { Wet = .8f }, hers.Soft); here = Spell.Mix(here, new(1, .8f, .75f, 0, .22f, new(2.4f, 1.1f)) { Wet = .8f }, hers.Falls); }
         // The parade brings its own dark along. One sees the row that one is in, and lights before it.
-        if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1 }, row);
+        if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1, Silver = Tale.Parade.Moon(w) }, row);
         // On the inland road the rain comes in waves, and in between one hears every step.
         if (Region.Rain == Year.At(w, Region.Rain) && Hounds.Nozuchi.Over(w, at) is > 0 and var wave_) here = Spell.Mix(here, Spell.Mix(new(.78f, .10f, .20f, 0, .05f, new(.7f, .3f)) { Wet = 1 }, new(1, .28f, 1, 0, .35f, new(3.4f, 1.6f)) { Wet = 1 }, Hounds.Nozuchi.Roar(w)), wave_);
         // It pours as long as somebody waits in the hollow cedar.
