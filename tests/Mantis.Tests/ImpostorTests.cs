@@ -81,6 +81,27 @@ public sealed class ImpostorTests
     }
 
     [Fact]
+    public void AShareOfTheSnowFollowsTheMaterials()
+    {
+        var plain = Impostor.Bake([Box(Red)], Small);
+        Assert.Equal(0, plain.Uniforms.Sway.W);
+        var impostor = Impostor.Bake([Box(Red)], Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Snow = s.Position.Y > 2 ? .2f : 1 });
+        Assert.Equal(-1, impostor.Uniforms.Sway.W);
+        Assert.Equal((32, 64), (impostor.Material.Width, impostor.Material.Height));
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 32; x++) Assert.Equal(Texel(plain.Material, x, y), Texel(impostor.Material, x, y));
+        Assert.Equal((51, 255), (Texel(impostor.Material, 4, 32 + 4).R, Texel(impostor.Material, 4, 32 + 12).R));
+        // Every level holds both parts.
+        var (chain, before) = (impostor.Material.Prepared!.Fallback, plain.Material.Prepared!.Fallback);
+        for (int level = 0; level < 3; level++)
+        {
+            int half = 4 * (32 >> level) * (32 >> level);
+            Assert.Equal(before.Level(level).ToArray(), chain.Level(level)[..half].ToArray());
+            Assert.Equal(51, chain.Level(level)[half + 4 * ((4 >> level) * (32 >> level) + (4 >> level))]);
+        }
+    }
+
+    [Fact]
     public void ASeasonAddsTheViewsWithoutLeaves()
     {
         // A box of leaves around a post.
@@ -250,6 +271,7 @@ public sealed class ImpostorTests
             Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Occlusion = .5f }),
             Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Occlusion = .4f }),
             Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Leaf = true }),
+            Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Snow = .5f }),
             Hash(Box(Red), Small with { Season = new(Vector3.One) }),
         ];
         Assert.Equal(hashes.Length, hashes.Distinct().Count());

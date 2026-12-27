@@ -9,6 +9,10 @@ void surface(inout Surface s, SurfaceInput i) {
     s.metallic = 0.; s.specular = .22; s.roughness = max(s.roughness, .62); s.alpha = 1.;
     // Far away a wet leaf is smaller than a pixel, and its glint would only flicker.
     s.wet *= 1. - .75 * smoothstep(12., 42., distance(i.position, cameraPosition()));
-    // Snow lies on some leaves and not on others, and rarely on half of one.
-    if (night.y > .01 && night.y < .97) { vec3 p = i.position * 1.6; snowed(s, i.position, vec3(i.normal.x, abs(i.normal.y), i.normal.z), .22 + .95 * noise2(p.xz * 6.3 + p.y * 4.1) + .30 * (1. - open), .05); }
+    // Snow lies on some plants and not on others. In deep snow every third one has bent and let its load slide off, and what carries one lets no light through. A brush stroke has one place for all of it, so finer spots than a plant would show its edges.
+    if (night.y > .01) {
+        vec3 p = i.position; float load = .55 * fract(dot(i.instance.rgb, vec3(317., 211., 97.))) + .45 * noise2(p.xz * 1.3 + p.y * vec2(1.7, 1.1)), kept = max(smoothstep(.38, .42, load), smoothstep(.8, .6, night.y));
+        if (night.y < .97) { if (kept > .5) snowed(s, p, vec3(i.normal.x, abs(i.normal.y), i.normal.z), .22 + .95 * load + .30 * (1. - open), .05); else s.snow = 0.; s.translucency *= 1. - .85 * snowLies; }
+        else { s.snow *= kept; s.translucency *= 1. - .85 * kept; }
+    }
 }

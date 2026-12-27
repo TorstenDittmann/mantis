@@ -38,6 +38,16 @@ internal static class Lean
         return (kept, less.Indices);
     }
 
+    /// <summary>For the far shadows: without every piece whose whole surface is smaller than <paramref name="least"/> square metres, like bars, pegs, cords and single stones.</summary>
+    public static Mesh Broad(Mesh mesh, float least)
+    {
+        var (points, corners) = (mesh.Vertices.ToArray(), mesh.Indices.ToArray()); var first = new Dictionary<Vector3, int>(points.Length); var of = new int[points.Length]; for (int i = 0; i < points.Length; i++) of[i] = first.TryGetValue(points[i].Position, out int was) ? was : first[points[i].Position] = i;
+        int Root(int i) { while (of[i] != i) i = of[i] = of[of[i]]; return i; } var area = new float[points.Length];
+        for (int i = 0; i < corners.Length; i += 3) { int a = Root((int)corners[i]); of[Root((int)corners[i + 1])] = a; of[Root((int)corners[i + 2])] = a; }
+        for (int i = 0; i < corners.Length; i += 3) { var p = points[corners[i]].Position; area[Root((int)corners[i])] += Vector3.Cross(points[corners[i + 1]].Position - p, points[corners[i + 2]].Position - p).Length() / 2; }
+        var kept = new List<uint>(); for (int i = 0; i < corners.Length; i += 3) if (area[Root((int)corners[i])] >= least) kept.AddRange([corners[i], corners[i + 1], corners[i + 2]]); return kept.Count < 3 ? mesh : new(points, [.. kept]);
+    }
+
     /// <summary>One plain mesh for the shadows of many, that lies nowhere further than <paramref name="off"/> from them.</summary>
     public static Mesh Shadow(IEnumerable<Mesh> all, float keep, float off)
     {

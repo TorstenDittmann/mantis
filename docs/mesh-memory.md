@@ -113,6 +113,10 @@ assets.ReleaseRig("knight");
 
 The garbage collector then frees whatever the new model does not share. Drop the copy of the new model as well, as [above](#drop-the-cpu-copy), if only the GPU deforms it. Models and poses made before stay intact. The next `assets.Rig("knight")` reads the file again. Rigs that share one file go together.
 
+## Draw a new mesh without a stutter
+
+The renderer sorts the triangles of a mesh when it first uploads it. That takes 20 to 100 ms for a mesh of 40,000 triangles, on the thread that draws. Call `GpuHost.Preload` for new meshes while the game shows a loading screen, above all for skinned ones, which `Stream` leaves out. Stream the static ones.
+
 ## Stream an area
 
 `GpuHost.Preload` uploads everything with the next draw. `Stream` spreads it:

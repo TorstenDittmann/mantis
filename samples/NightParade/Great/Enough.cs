@@ -68,6 +68,7 @@ internal sealed class Enough : Hunt
         var n = Of(w); n.Age++; if (n.It is not { } it) return; w.Dog.Go(Dogs.Away); var h = w.Hunter;
         if (it.Mood == Order.Sits)
         {
+            if (n.Age == 200 && !Favour.None && Castle.Day(w) > .5f) w.Once("Where the sun lies on the floor, the ice is wet.", 300);
             // He has sat there for four hundred years. Whoever goes out again finds him as he was.
             if (n.Age > 60 && Far(h.Feet, Castle.Hall) > 34) { w.Rest("wakes"); return; }
             int fires = w.Fact("castle.fires").Length; it.Wakes = Mix(it.Wakes, Math.Min(1, fires * .5f), .02f); if (fires > n.Lit) { n.Lit = fires; w.Cue(fires == 1 ? "ice-crack" : "ice-swell", it.Heart, 1); if (fires == 1) w.Once("Behind the ice an eye has moved.", 220); }

@@ -16,7 +16,7 @@ internal enum Order { Gone, Sits, Rises, Walks, Strikes, Shoves, Reels, Snuffs, 
 /// </summary>
 internal sealed class Lord : Foe
 {
-    public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Broad = .55f, Room = 1.35f; public const int Warns = 96, Out = 46;
+    private const int Edged = 1 << 7; public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Broad = .55f, Room = 1.35f; public const int Warns = 96, Out = 46;
     private readonly ProjectGame _w; private readonly SeededRandom _dice; public readonly List<IceStroke> Strokes = [];
     public Order Mood { get; private set; } = Order.Gone; public int Ticks { get; private set; } public int Age { get; private set; }
     /// <summary>The pieces of the winter that he still wears: 1 shoulders, 2 breast, 4 helmet. And how many ticks until the castle breathes.</summary>
@@ -55,7 +55,7 @@ internal sealed class Lord : Foe
         {
             case Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers: turn = Mood == Order.Kneels ? .02f : 0; if (Mood == Order.Rises) Climbs(); if (Ticks == 12 && Mood != Order.Sits) { _w.Cue("armour", Heart, 1); if (Mood != Order.Rises) _w.Quake(Feet, .25f); } if (Mood == Order.Rises && Ticks is 70 or 130) _w.Cue("armour", Heart, .7f); break;
             case Order.Walks:
-                int most = Late ? 4 : 3; bool strikes = _struck < most && Beat > Winds + 40; speed = Late ? 1.75f : 1.35f; if (Late && !strikes) speed = 2.1f;
+                int most = (Late ? 4 : 3) - (Warm ? 1 : 0); /* By day he has less winter to strike with. */ bool strikes = _struck < most && Beat > Winds + 40; speed = Late ? 1.75f : 1.35f; if (Late && !strikes) speed = 2.1f;
                 // A fire is an insult. He goes to it before he does anything else.
                 if (_fire >= 0) { if (!Fires.Contains((char)('a' + _fire))) _fire = -1; else { goal = Castle.Hall + Castle.Basins[_fire]; if (Far(goal, Feet) < 1.75f && Beat > 70) { Go(Order.Snuffs); break; } speed *= 1.1f + .10f * Fires.Length; } }
                 if (_shoved > 0) _shoved--; if (far < 1.48f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
@@ -104,8 +104,22 @@ internal sealed class Lord : Foe
     private int Nearest() => Fires.Select(c => c - 'a').MinBy(i => Far(Castle.Hall + Castle.Basins[i], Feet));
     private void Yields() { Health = 0; Strokes.RemoveAll(s => s.Gone < 0 && s.Lands < 0 && s.Melts == 0); foreach (var s in Strokes) if (s.Gone < 0) { s.Lands = -1; s.Melts = Math.Max(1, s.Melts); } _w.Hush(); _w.Facts["castle.fires"] = "cf"; _w.Cue("kindle", Castle.Hall + Castle.Basins[2], .8f); Go(Order.Kneels); }
 
+    private bool Warm => !Favour.None && Castle.Day(_w) > .5f;
+    /// <summary>What hangs in the light has half melted when it lands.</summary>
+    private bool Thaws(Vector3 at) => Warm && Castle.Falls(at);
+    private int _sun; private int _dripped = -999;
+    /// <summary>The day comes through the west windows. Where it falls on him his winter gets a crack, and then one of his own strokes is enough for that piece. He never stays in it longer than he must.</summary>
+    private void Sun()
+    {
+        if (!Warm || !Hostile || Ice == 0 || _cracked) { _sun = 0; return; }
+        if (!Castle.Falls(Feet + new Vector3(0, 1.5f, 0)) && !Castle.Falls(Feet + new Vector3(0, .4f, 0))) { if (_sun > 0) _sun--; return; }
+        if (Age - _dripped > 50) { _dripped = Age; _w.Cue("hiss", Heart, .4f); } if (++_sun < 45) return;
+        _sun = 0; _cracked = true; _w.Cue("ice-crack", Heart, 1.2f); _w.Once("The sun has stood on him, and his ice has a crack.", 300);
+    }
+
     private void Hangs(Hunter h)
     {
+        Sun();
         for (int i = Strokes.Count - 1; i >= 0; i--)
         {
             var s = Strokes[i]; s.Age++; if (s.Gone >= 0) { if (++s.Gone > 80) Strokes.RemoveAt(i); continue; }
@@ -116,7 +130,7 @@ internal sealed class Lord : Foe
             }
             if (s.Lands < 0 && Castle.Basins.Where((_, k) => Fires.Contains((char)('a' + k))).Any(b => Far(Castle.Hall + b, s.Middle) < IceStroke.Heat) || s.Melts > 0) { if (s.Melts++ == 0) _w.Cue("hiss", s.Middle, .5f); if (s.Melts > IceStroke.Lost) { Melted++; Strokes.RemoveAt(i); continue; } }
             if (s.Lands < 0 || --s.Lands >= 0) continue; s.Gone = 0; Landed++; _w.Cue("ice-burst", s.Middle, 1); _w.Quake(s.Middle, .25f);
-            if (s.Holds(h.Feet, Tall, .34f)) { var a = h.Struck(Late ? 25 : 30, h.Feet + s.N, false, "order.lands"); if (a != Answer.Miss) { Hits++; _w.Once("What he has struck lands when the castle breathes.", 260); } }
+            if (s.Holds(h.Feet, Tall, .34f)) { var a = h.Struck((Late ? 25 : 30) * (Thaws(s.Middle) ? .3f : 1), h.Feet + s.N, false, "order.lands"); if (a != Answer.Miss) { Hits++; _w.Once("What he has struck lands when the castle breathes.", 260); } }
             if (Hostile && _bare == 0 && (s.Holds(Feet, 1.9f, .62f) || s.Holds(Heart, .62f))) Struck(s);
         }
     }
@@ -199,7 +213,10 @@ internal sealed class Lord : Foe
 
     public override void Draw(Canvas canvas)
     {
-        if (Mood == Order.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); LordLook.Draw(canvas, _motion, canvas.Between(_from, Feet), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)), Ice, float.Lerp(_eyesWas, _eyes, canvas.Blend), _thaw);
+        if (Mood == Order.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); int first = canvas.Scene.Batches.Count; LordLook.Draw(canvas, _motion, canvas.Between(_from, Feet), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)), Ice, float.Lerp(_eyesWas, _eyes, canvas.Blend), _thaw);
+        // A cold edge along the helmet and the shoulders, from behind him wherever one stands. It is for him alone, or the wall behind him would be as bright.
+        var all = canvas.Scene.Batches; for (int i = first; i < all.Count; i++) all[i] = all[i] with { Layers = all[i].Layers | Edged }; var neck = canvas.Between(_from, Feet) + new Vector3(0, 1.62f * Size, 0); var away = Vector3.Normalize((neck - canvas.Eye) with { Y = 0 } + new Vector3(0, 0, .001f)); var beside = new Vector3(-away.Z, 0, away.X);
+        foreach (int side in (int[])[-1, 1]) canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(neck + (away * .85f + beside * (side * 1.0f) + new Vector3(0, .55f, 0)) * Size, (side < 0 ? new Vector3(.40f, .86f, 1) : new(.66f, .60f, 1)) * (side < 0 ? 5.0f : 3.4f) * Size * Size, 3.4f * Size) with { Scatter = 0, Specular = .5f, Layers = Edged, ShadowLayers = 0 });
         // The hall is dark, and he is black. What little light the ice has lies round him, and every stroke that hangs has some of its own.
         // The fires he has always blown out are allowed to shine on him now.
         if (_thaw > 0 && Mood is Order.Kneels or Order.Remembers or Order.Falls) canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(Feet + Ahead * 1.7f + Vector3.Cross(Ahead, Vector3.UnitY) * 1.3f + new Vector3(0, 1.7f, 0), new Vector3(1, .56f, .24f) * (1.25f + .10f * MathF.Sin(canvas.Time * 7.3f) * MathF.Sin(canvas.Time * 3.1f)) * _thaw, 5.5f, false) with { Falloff = 1.2f, Scatter = 0 });

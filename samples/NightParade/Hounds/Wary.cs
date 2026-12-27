@@ -29,10 +29,12 @@ internal sealed partial class Wary
     public void Notice(Vector3 at, float reach = 14) => _told.Add(new(at, reach, false)); private List<Stir> _told = [], _toldBefore = [];
 
     /// <summary>Whoever does not move for a quarter of a minute is forgotten, little by little.</summary>
-    private int _still;
+    private int _still; private float _rain;
     private void Look(ProjectGame w)
     {
-        _stirs.Clear(); var h = w.Hunter; _still = h.Noise < .05f ? Math.Min(_still + 1, 900) : 0; _stirs.Add(new(h.Feet, h.Seated ? 3 : (h.Crouched ? 5 : 9) * (1 - .6f * _still / 900f) + 20 * h.Noise, true)); if (w.Dog.Mood != Dogs.Away) _stirs.Add(new(w.Dog.Feet, 4 + MathF.Min(6, Far(w.Dog.Feet, w.Dog.Before) * 60 * 1.6f), true));
+        // Rain is loud on leaves and stands like a curtain. Whoever walks in it comes much nearer before an ear turns, and that is not always lucky.
+        if (w.Tick % 30 == 0) _rain = Skies.Air.Over(w, w.Hunter.Feet).Rain; float drowns = 1 - .55f * Math.Clamp(_rain * 1.3f, 0, 1), hides = 1 - .25f * Math.Clamp(_rain * 1.3f, 0, 1);
+        _stirs.Clear(); var h = w.Hunter; _still = h.Noise < .05f ? Math.Min(_still + 1, 900) : 0; _stirs.Add(new(h.Feet, h.Seated ? 3 : (h.Crouched ? 5 : 9) * (1 - .6f * _still / 900f) * hides + 20 * h.Noise * drowns, true)); if (w.Dog.Mood != Dogs.Away) _stirs.Add(new(w.Dog.Feet, 4 * hides + MathF.Min(6, Far(w.Dog.Feet, w.Dog.Before) * 60 * 1.6f) * drowns, true));
         foreach (var foe in w.Foes) if (foe.Here && foe is not Boars.Tusker) _stirs.Add(new(foe.Feet, foe.Hostile ? 26 : 18, false)); if (w.Ape.Here && !w.Foes.Contains(w.Ape)) _stirs.Add(new(w.Ape.Feet, 24, false));
         _stirs.AddRange(_told); _stirs.AddRange(_toldBefore); (_told, _toldBefore) = (_toldBefore, _told); _told.Clear();
     }
@@ -78,7 +80,7 @@ internal sealed partial class Wary
         if (Met(w, words) is { } met) return met;
         var kind = words[1] switch { "crows" => Wild.Crows, "cranes" => Wild.Cranes, "boars" => Wild.Boars, "hares" => Wild.Hares, _ => Wild.Deer }; int skip = words.Length > 2 && int.TryParse(words[2], out int n) ? n : 0; var some_ = Grounds.Value.Where(q => q.Kind == kind).ToArray(); var g = some_[skip % some_.Length]; var all = Of(w); all.Any = true; w.Facts["seen.ridge"] = "1"; var band = Come(g); all._bands.Add(band);
         if (band is Cranes some && (words.Contains("dance") || words.Contains("fly"))) some.Begin(words.Contains("fly") ? Cranes.Does.Fly : Cranes.Does.Dance);
-        if (band is Boars sow && words.Contains("dead")) sow.Falls = true;
+        if (band is Boars sow && words.Contains("dead")) sow.Falls = true; if (words.Contains("rain")) Blade.Drill.Rains = true; if (band is Boars runs && words.Contains("runs")) runs.Goes = true;
         var from = Ground.On(g.View); var to = band.Middle; if (words.Contains("close")) from = Ground.On(to + Scale(Unit(Flat(from - to)), 14)); return (from, Math.Atan2(-(to.X - from.X), -(to.Z - from.Z)));
     }
 }

@@ -12,7 +12,7 @@ namespace MantisProject.Hounds;
 /// </summary>
 internal sealed class Boars : Wary.Band
 {
-    internal enum Does { Root, Look, Warn, Charge, Brake, Leave, Dead }
+    internal enum Does { Root, Look, Warn, Charge, Brake, Dazed, Leave, Dead }
     public Does Now { get; private set; } public readonly Creature Sow; private readonly Creature[] _young; private readonly Vector3[] _spots; private Vector3 _what, _line, _away; private int _since, _calm, _charges; private bool _hit; private float _fear;
     public Boars(Wary.Ground_ home) : base(home)
     {
@@ -23,7 +23,7 @@ internal sealed class Boars : Wary.Band
     /// <summary>What a blade and an arrow find of her. The rest of her is in <see cref="Boars"/>.</summary>
     internal sealed class Tusker(Boars all) : Foe(3)
     {
-        public override bool Here => all.Now != Does.Dead && !all.Over; public override bool Hostile => Here && (all.Now is Does.Charge or Does.Brake || all.Now == Does.Warn && all._charges > 0); public override bool Hard(int part) => part == 0; public override Blade.Coat Wears(int part) => Blade.Coat.Hair;
+        public override bool Here => all.Now != Does.Dead && !all.Over; public override bool Hostile => Here && (all.Now is Does.Charge or Does.Brake or Does.Dazed || all.Now == Does.Warn && all._charges > 0); public override bool Open => all.Now == Does.Dazed; public override bool Hard(int part) => part == 0 && all.Now != Does.Dazed; public override Blade.Coat Wears(int part) => Blade.Coat.Hair;
         public override Vector3 Head => all.Sow.Head; public override Vector3 Heart => Mix(Body[1].A, Body[1].B, .7f); public override bool Reachable => false; public override bool Treads => false;
         public override void Tick() { Array.Copy(Body, Before, Body.Length); Set(); }
         public void Set()
@@ -37,7 +37,7 @@ internal sealed class Boars : Wary.Band
     {
         if (_w is not { } w || Now == Does.Dead) return 0; _hide.Hurt[part] += cost; _hide.Health -= cost; w.Cue("flesh", at, .8f); w.Cue("boar-squeal", Sow.Head, 1.2f); _what = w.Hunter.Feet; float far = Far(Sow.Feet, _what);
         if (_hide.Health <= 0) { w.Facts["sow." + Home.Seed] = "dead"; w.Foes.Remove(_hide); To(Does.Dead); w.Cue("leaves", Sow.Feet, 1); return cost; }
-        _limps |= _hide.Health < 20; if (Now is Does.Charge or Does.Brake or Does.Warn) return cost;
+        _limps |= _hide.Health < 20; if (Now is Does.Charge or Does.Brake or Does.Dazed or Does.Warn) return cost;
         // Nobody may stand behind her. From close by she turns round, and from far away she only takes them out of there.
         if (far < 9) { _charges = Math.Min(_charges, 2); To(Does.Warn); _since = 34; } else Lead(w); return cost;
     }
@@ -56,11 +56,22 @@ internal sealed class Boars : Wary.Band
     }
     private Vector3 Near(int i, int turn) { var (s, c) = SinCos(6.28 * Dice(i, 100 + turn * 2)); return Ground.On(Sow.Feet + new Vector3((float)s, 0, (float)c) * (1.3f + 3.6f * Dice(i, 101 + turn * 2))); }
     private void To(Does now) => (Now, _since) = (now, 0);
+    private float _wet; /// <summary>For counting: how often she slid, how far in all, and how often a tree stopped her.</summary>
+    public int Slid, Crashed; public float Slides;
+    /// <summary>For a look at it: she is already running.</summary>
+    public bool Goes; public void Runs(ProjectGame w) { To(Does.Charge); _hit = false; _charges = 1; _line = Unit(Flat(w.Hunter.Feet - Sow.Feet)); _what = w.Hunter.Feet; }
+    /// <summary>From a run against a trunk or a stone. That one feels it as well: its leaves come down.</summary>
+    private bool Crash(ProjectGame w)
+    {
+        var ahead = Sow.Feet + Scale(_line, .75f); bool stood = false; foreach (var p in Ground.Around(ahead)) stood |= p.Radius > .12f && Far(p.Foot, ahead) < p.Radius + .55f; if (!stood) return false;
+        Crashed++; _hide.Health = MathF.Max(1, _hide.Health - 8); Sow.Pace = 0; w.Cue("thud", Sow.Head, 1.3f); w.Cue("leaves", ahead + new Vector3(0, 2.5f, 0), 1.2f); w.Cue("boar-huff", Sow.Head, .8f); w.Quake(Sow.Feet, .35f); To(Does.Dazed); return true;
+    }
 
     public override void Tick(ProjectGame w, Wary all)
     {
         _since++; var h = w.Hunter; var worst = all.Most(Sow.Feet, .85f); float near = Far(h.Feet, Sow.Feet); foreach (var y in _young) { near = MathF.Min(near, Far(h.Feet, y.Feet)); if (all.Most(y.Feet, .85f) is var m && m.Much > worst.Much) worst = m; }
-        _fear = Mix(_fear, worst.Much, worst.Much > _fear ? .10f : .012f); foreach (var c in (Creature[])[Sow, .. _young]) { c.Begin(); c.Graze = c.Alert = c.Flight = 0; c.Watch = null; } bool gathers = Now is not (Does.Root or Does.Dead); _w = w;
+        _fear = Mix(_fear, worst.Much, worst.Much > _fear ? .10f : .012f); foreach (var c in (Creature[])[Sow, .. _young]) { c.Begin(); c.Graze = c.Alert = c.Flight = c.Skid = 0; c.Watch = null; } bool gathers = Now is not (Does.Root or Does.Dead); _w = w;
+        if (Goes) { Goes = false; Runs(w); }
         if (Falls) { Falls = false; Hit(1, 100, Sow.Feet); } if (Now == Does.Dead) Mourn(w); else if (!w.Foes.Contains(_hide)) { _hide.Set(); w.Foes.Add(_hide); }
         switch (Now)
         {
@@ -83,18 +94,23 @@ internal sealed class Boars : Wary.Band
                 if (near > 13.5f) { To(Does.Look); break; } if (_since > (_charges == 0 ? 88 : 56)) { To(Does.Charge); _hit = false; _charges++; _line = Unit(Flat(h.Feet - Sow.Feet)); w.Cue("boar-squeal", Sow.Head, 1.3f); } break;
             case Does.Charge:
                 // Straight on. She turns a little in the first steps, and after that not at all.
-                Sow.Alert = 1; if (_since < 13) _line = Exact.Turn(_line, Unit(Flat(h.Feet - Sow.Feet)), .020f); Sow.Walk(Sow.Feet + Scale(_line, 8), 8.6f, .12f); Yielding.Of(w).Touch(Sow.Feet, .5f, .9f); if (_since % 9 == 0) w.Cue("boar-hoof", Sow.Feet, 1);
+                Sow.Alert = 1; if (_since < 13) _line = Exact.Turn(_line, Unit(Flat(h.Feet - Sow.Feet)), .020f); var from = Sow.Feet; float fast = Sow.Pace; Sow.Walk(Sow.Feet + Scale(_line, 8), 8.6f, .12f); if (_since > 12 && fast > 5 && Far(from, Sow.Feet) < fast / 60 * .5f && Crash(w)) break; Yielding.Of(w).Touch(Sow.Feet, .5f, .9f); if (_since % 9 == 0) w.Cue("boar-hoof", Sow.Feet, 1);
                 if (!_hit && _since > 8 && Far(h.Feet, Sow.Feet + Scale(Sow.Ahead, .55f)) < .95f && Sow.Pace > 3 && h.Struck(24, Sow.Feet, false, "boar") is not Answer.Miss and var met) { _hit = true; if (met != Answer.Hit) To(Does.Brake); else if (!h.Flying) h.Throw(Scale(Sow.Ahead, 2.8f), .45f, 0); w.Cue("boar-huff", Sow.Head, 1.2f); }
                 bool past = Dot(Flat(h.Feet - Sow.Feet), _line) < -6f; if (past || _since > 150 || _since > 40 && Sow.Pace < 2) To(Does.Brake); break;
             case Does.Brake:
-                Sow.Halt(); Sow.Alert = 1; if (_since > 34) Sow.Face(h.Feet, .07f); if (_since < 80) break; if (_charges < 3 && near < 6.5f && _hide.Health > 14) To(Does.Warn); else Lead(w); break;
+                // On wet ground she does not stop where she wants to: past you with stemmed legs, and her flank comes round. If a tree stands there, she finds it.
+                if (_since == 1) { _wet = Sow.Pace > 4 ? Blade.Slick.At(w, Sow.Feet) : 0; if (_wet < .2f) _wet = 0; else { Slid++; w.Cue("slides", Sow.Feet, .6f + .5f * _wet); } }
+                bool slips = _wet > 0 && Sow.Pace > 0; if (slips) { var on = Sow.Feet; Sow.Skid = Math.Clamp(Sow.Pace / 2, 0, 1); Sow.Ahead = Exact.Turn(Sow.Ahead, Right(_line), .014f); bool runs = Sow.Pace > 3; if (!Sow.Slide(_line, .14f - .105f * _wet) && runs && Crash(w)) break; Slides += Far(on, Sow.Feet); Yielding.Of(w).Touch(Sow.Feet, .5f, .9f); } else Sow.Halt();
+                Sow.Alert = 1; int late = (int)(40 * _wet); if (_since > 34 + late) Sow.Face(h.Feet, .07f); if (_since < 80 + late) break; if (_charges < 3 && near < 6.5f && _hide.Health > 14) To(Does.Warn); else Lead(w); break;
+            case Does.Dazed:
+                Sow.Skid = _since < 120 ? .8f : 0; if (_since is 40 or 100) w.Cue("boar-huff", Sow.Head, .5f); if (_since < 165) break; if (_charges < 3 && near < 6.5f && _hide.Health > 14) To(Does.Warn); else Lead(w); break;
             case Does.Leave:
                 Sow.Walk(Sow.Feet + Scale(_away, 30), _limps ? 1.9f : 3.4f, .04f); Sow.Flight = .6f; if (_since % 15 == 0) w.Cue("boar-hoof", Sow.Feet, .5f); if (_since > 2400 || _since > 300 && Far(Sow.Feet, h.Feet) > 95) Over = true; break;
         }
         if (gathers) for (int i = 0; i < _young.Length; i++)
         {
             // Behind her, on the side where the danger is not. When she goes they follow in a line, each at the tail of the one before.
-            var y = _young[i]; if (_since < 6 + i * 7 && Now == Does.Look) { y.Halt(); y.Alert = 1; continue; } if (Now is Does.Charge or Does.Brake) { y.Halt(); y.Alert = 1; y.Watch = Sow.Feet; continue; }
+            var y = _young[i]; if (_since < 6 + i * 7 && Now == Does.Look) { y.Halt(); y.Alert = 1; continue; } if (Now is Does.Charge or Does.Brake or Does.Dazed) { y.Halt(); y.Alert = 1; y.Watch = Sow.Feet; continue; }
             if (Now == Does.Leave) { var lead = i == 0 ? Sow : _young[i - 1]; if (Far(lead.Feet, y.Feet) > .85f) y.Walk(lead.Feet - Scale(lead.Ahead, i == 0 ? .8f : .45f), Far(lead.Feet, y.Feet) > 2 ? 4.8f : 3.4f, .14f); else y.Halt(); y.Flight = 1; continue; }
             var behind = Unit(Flat(Sow.Feet - _what)); var to = Ground.On(Sow.Feet + Scale(behind, .75f + .32f * i) + Scale(Right(behind), (i % 2 == 0 ? .26f : -.26f))); if (Far(y.Feet, to) > .35f) y.Walk(to, 3.8f, .16f); else { y.Halt(); y.Face(_what, .08f); y.Alert = 1; }
         }

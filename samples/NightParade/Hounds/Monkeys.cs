@@ -271,21 +271,27 @@ internal sealed class Monkeys
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (Vector3.Distance(canvas.Eye, Middle) > 260) return; Steams(canvas); if (!canvas.Sees(Middle, 5, 130)) return;
+        if (Vector3.Distance(canvas.Eye, Middle) > 260) return; Steams(canvas); Moon(canvas, w); if (!canvas.Sees(Middle, 5, 130)) return;
         var n = Of(w); Set_.Draw(canvas, Its); var (water, snow) = Made.Value; canvas.Scene.Batches.Add(new(water, [new(Its, Vector4.One)]) { Id = "monkey-water", Passes = RenderPass.Color, StaticTransforms = true }); canvas.Scene.Batches.Add(new(snow, [new(Its, Vector4.One)]) { Id = "monkey-snow", Passes = RenderPass.Both, StaticTransforms = true });
         if (!n._begun) return; foreach (var a in n._all) if (!a.Gone && a.Begun) a.Look.Draw(canvas, a.Body, a.Place(canvas.Blend) * Its, a.Wet, .012f, a == n._all[Old] ? .10f : 0);
         if (!Has(w) || n._fear > 0) return; var thief = n._all[Thief]; var its = thief.Place(canvas.Blend) * Its; var hand = Vector3.Lerp(thief.Body.Now[SatoriBones.Hand].Translation, thief.Body.Now[SatoriBones.Hand + 1].Translation, .5f) + new Vector3(0, -.05f, -.10f);
         var held = Vector3.Transform(hand, its); var lies = On(Rock.X - .22f, Rock.Y + .01f, Rock.Z + .20f); float d = Easing.Smooth(Math.Clamp((n._down - .45f) / .4f, 0, 1)); Purse.Draw(canvas, Matrix4x4.CreateScale(.85f) * Matrix4x4.CreateRotationX(.35f * (1 - d)) * Matrix4x4.CreateTranslation(Vector3.Lerp(held - new Vector3(0, .04f, 0), lies, d)));
     }
 
+    /// <summary>At night the moon comes down through the clearing, and the steam holds it.</summary>
+    private static void Moon(Canvas canvas, ProjectGame w)
+    {
+        if (!Wary.Dark(w.Hour) || !canvas.Sees(Middle, 6, 90)) return; var from = Middle + new Vector3(6, 14, 5); canvas.Lights.Add(LocalLight.Spot(from, new Vector3(.50f, .68f, 1) * 400, 26, Vector3.Normalize(Middle - from), .15f, .34f));
+    }
     private static void Steams(Canvas canvas)
     {
         Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.44f, .50f, .58f); var wind = new Vector3(.13f, 0, .07f);
-        for (int i = 0; i < 95; i++)
+        for (int i = 0; i < 60; i++)
         {
             float a = Dice(i, 21) * MathF.Tau, r = MathF.Sqrt(Dice(i, 22)), life = 6 + 4 * Dice(i, 23), clock = time / life + Dice(i, 24); int turn = (int)MathF.Floor(clock); float age = clock - turn, high = .8f + 2.6f * MathF.Pow(Dice(i, 25), 2), one = Dice(i * 31 + turn * 17, 26);
             var p = On(MathF.Cos(a) * r * Wide * .9f, .05f, MathF.Sin(a) * r * Deep * .9f) + new Vector3(0, high * (1 - MathF.Pow(1 - age, 1.6f)), 0) + wind * (age * age * life) + new Vector3(one - .5f, 0, Dice(i * 37 + turn * 13, 27) - .5f) * .6f; float size = Mix(.40f, 1.5f, MathF.Pow(age, .7f));
-            float seen = (.12f + .10f * Dice(i, 28)) * Easing.Smooth(MathF.Min(1, age * 5)) * Easing.Smooth(MathF.Min(1, (1 - age) * 1.7f)) * Easing.Smooth(Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f - .5f) / 2.4f, 0, 1)); if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, one, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
+            // It never lies over the whole water: a window goes round, and through it one sees who sits there.
+            float open = .10f + .90f * Easing.Smooth(Math.Clamp(1.1f - 1.7f * MathF.Cos((a - time * .11f) * .5f) * MathF.Cos((a - time * .11f) * .5f), 0, 1)), seen = (.07f + .08f * Dice(i, 28)) * open * Easing.Smooth(MathF.Min(1, age * 5)) * Easing.Smooth(MathF.Min(1, (1 - age) * 1.7f)) * Easing.Smooth(Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f - .5f) / 2.4f, 0, 1)); if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, one, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
         }
         if (Steam.Count > 0) Steam.Draw(canvas.Scene);
     }
