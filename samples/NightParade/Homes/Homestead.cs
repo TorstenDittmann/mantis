@@ -20,6 +20,10 @@ internal sealed class Homestead
     /// <summary>How much of the moon comes through the paper of the front by night, for rooms whose lamp is out.</summary>
     public float Moonlit { get => _moon ?? Daylit; init => _moon = value; }
     private readonly float? _moon;
+    /// <summary>Where the light of the front comes in, for a room with one clear light: from there the day and the moon throw shadows, and what they do not reach is blue by day.</summary>
+    public Vector3? Window;
+    /// <summary>How much brighter its lamps burn once it is dark, for a wide room with dark boards.</summary>
+    public float Late = 1;
     public (Vector3 At, Vector3 Light, float Range, bool Shadows)[] Lamps = [];
 
     /// <summary>For a room that lies above the ground: At is the middle of its floor.</summary>
@@ -40,6 +44,9 @@ internal sealed class Homestead
         Lamps = [(Farmhouse.Fire + new Vector3(.02f, .13f, .02f), new Vector3(1, .50f, .20f) * .72f, 9, true), (new(2.30f, .5f + .36f, -.62f), new Vector3(1, .60f, .27f) * .16f, 7, false)]
     };
     internal static Homestead[] All => _all ??= [Mill, Loft.Home, Kitchen.Home, .. Three.All.Select(d => d.Home), .. Pass.Rooms.All, Coast.Isa.Home, Mountain.Hermit.Home, Yokai.SilkHouse.Home, Yokai.PaperHouse.Home, Pass.Castle.Room, Pass.Roots.Room]; private static Homestead[]? _all;
+
+    /// <summary>A room by its name, for pictures: Art/ and the stage "room".</summary>
+    internal static Homestead Named(string name) => name switch { "mill" => Mill, "loft" => Loft.Home, "kitchen" => Kitchen.Home, "lamps" => Three.All[0].Home, "washing" => Three.All[1].Home, "nobody" => Three.All[2].Home, "bath" => Pass.Rooms.All[0], "fishers" => Pass.Rooms.All[1], "isa" => Coast.Isa.Home, "hermit" => Mountain.Hermit.Home, "silk" => Yokai.SilkHouse.Home, "paper" => Yokai.PaperHouse.Home, "castle" => Pass.Castle.Room, "roots" => Pass.Roots.Room, _ => throw new ArgumentException($"There is no room {name}.") };
 
     public Matrix4x4 Place { get { var (s, c) = MathF.SinCos(Turn); return new Matrix4x4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(On(0, 0, 0)); } }
     /// <summary>Where a fire burns.</summary>
@@ -91,15 +98,23 @@ internal sealed class Homestead
                 var (s, c) = MathF.SinCos(home.Turn); var to = canvas.Eye - home.On(0, 0, 0); float deep = MathF.Min(home.Room.X + .3f - MathF.Abs(to.X * c - to.Z * s), home.Room.Z + .3f - MathF.Abs(to.X * s + to.Z * c)), day = Smooth(5.2f, 7.5f, game.Hour) * (1 - Smooth(17.2f, 19.4f, game.Hour));
                 if (to.Y is > 0 and < 5) {
                     // By night they get used to the fire instead: whoever steps in from the dark sees the room, and not a white hearth.
-                    if (home.Daylit > 0 && day > 0 && deep > 0) canvas.Lights.Add(LocalLight.Point(home.On(0, 1.55f + home.Rise, -home.Room.Z * .25f), new Vector3(1, .80f, .56f) * (home.Daylit * Glow(canvas) * day * Smooth(0, .5f, deep)), 8, false) with { Falloff = 1.1f });
-                    if (home.Moonlit > 0 && day < 1 && deep > -.8f) canvas.Lights.Add(LocalLight.Point(home.On(home.Room.X * .15f, 1.45f + home.Rise, home.Room.Z - 1.35f), new Vector3(.38f, .56f, 1) * (home.Moonlit * 5 * Glow(canvas) * (1 - day) * Smooth(-.8f, .2f, deep)), 9, false) with { Falloff = 1.1f });
+                    if (home.Window is { } pane)
+                    {
+                        float seen = Smooth(-.8f, .3f, deep), eyes = Glow(canvas) * seen; if (eyes * day > 0) canvas.Lights.Add(LocalLight.Point(home.On(pane.X, pane.Y, pane.Z), new Vector3(1, .84f, .60f) * (home.Daylit * 1.9f * eyes * day), 9, true) with { Falloff = 1.15f, Scatter = .1f });
+                        if (eyes * day > 0) canvas.Lights.Add(LocalLight.Point(home.On(-pane.X * .8f, 2.1f + home.Rise, -home.Room.Z * .5f), new Vector3(.34f, .50f, 1) * (home.Daylit * 1.3f * eyes * day), 7, false) with { Falloff = 1, Specular = 0 });
+                        if (home.Moonlit > 0 && day < 1) canvas.Lights.Add(LocalLight.Point(home.On(pane.X, pane.Y, pane.Z), new Vector3(.38f, .56f, 1) * (home.Moonlit * 5 * eyes * (1 - day)), 9, true) with { Falloff = 1.1f, Scatter = .1f });
+                    }
+                    else if (home.Daylit > 0 && day > 0 && deep > 0) canvas.Lights.Add(LocalLight.Point(home.On(0, 1.55f + home.Rise, -home.Room.Z * .25f), new Vector3(1, .80f, .56f) * (home.Daylit * Glow(canvas) * day * Smooth(0, .5f, deep)), 8, false) with { Falloff = 1.1f });
+                    if (home.Window == null && home.Moonlit > 0 && day < 1 && deep > -.8f) canvas.Lights.Add(LocalLight.Point(home.On(home.Room.X * .15f, 1.45f + home.Rise, home.Room.Z - 1.35f), new Vector3(.38f, .56f, 1) * (home.Moonlit * 5 * Glow(canvas) * (1 - day) * Smooth(-.8f, .2f, deep)), 9, false) with { Falloff = 1.1f });
+                    // The blue of the night lies on far hills. In a room it would lie on every wall like milk.
+                    if (canvas.Scene.Grading is { } tone) canvas.Scene.Grading = tone with { Lift = tone.Lift * (1 - .7f * Smooth(-.4f, .6f, deep)) }; if (canvas.Scene.Atmosphere is { } air) canvas.Scene.Atmosphere = air with { Density = air.Density * (1 - .7f * Smooth(-.4f, .6f, deep)) };
                     float into = Smooth(-1.2f, 1.6f, deep), open = (canvas.Scene.HdrExposure ?? 0) + 2.8f * day * into; canvas.Scene.HdrExposure = float.Lerp(open, MathF.Min(open, 4.3f), into);
                 }
                 if (deep > 0) Shades.Indoors = true;
                 if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128) { Layers = home.House.Within != 0 ? Shades.Around | Shades.Soil : Shades.Mirrored & ~(Yokai.LanternShape.Own | (home.Shut ? Shades.Soil : 0)), LodError = 4 }); canvas.Scene.LiveReflectionBudget = 1;
             }
             if (dark) continue; if (far < 20 && home.Hearth is { } hearth) foreach (var fire in home._fire ??= [new(EffectLibrary.Flames(.17f), 3, home.On(hearth.X, hearth.Y, hearth.Z), 0), new(EffectLibrary.Embers(.16f), 5, home.On(hearth.X, hearth.Y + .04f, hearth.Z), 0)]) { fire.Advance(canvas.Time); fire.Draw(canvas.Scene); }
-            int k = 0; foreach (var (at, light, full, inside) in home.Lamps) { bool shadows = inside && far < 11; float range = inside && !shadows ? full * .8f : full; float t = canvas.Time + k++ * 7.3f, flicker = 1 + (shadows ? .16f : .04f) * (MathF.Sin(t * 9.1f) * .5f + MathF.Sin(t * 23.7f) * .3f + MathF.Sin(t * 3.3f) * .4f); canvas.Lights.Add(LocalLight.Point(home.On(at.X, at.Y, at.Z), light * flicker, range, shadows) with { Scatter = .3f, Falloff = 1.3f }); }
+            int k = 0; foreach (var (at, light, full, inside) in home.Lamps) { bool shadows = inside && far < 11; float range = inside && !shadows ? full * .8f : full; float t = canvas.Time + k++ * 7.3f, flicker = 1 + (shadows ? .16f : .04f) * (MathF.Sin(t * 9.1f) * .5f + MathF.Sin(t * 23.7f) * .3f + MathF.Sin(t * 3.3f) * .4f); canvas.Lights.Add(LocalLight.Point(home.On(at.X, at.Y, at.Z), light * flicker * float.Lerp(home.Late, 1, Smooth(5.2f, 7.5f, game.Hour) * (1 - Smooth(17.2f, 19.4f, game.Hour))), range, shadows) with { Scatter = .3f, Falloff = 1.3f }); }
         }
     }
 }
