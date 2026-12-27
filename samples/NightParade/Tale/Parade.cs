@@ -162,6 +162,10 @@ internal sealed partial class Parade : Hunt
     /// <summary>How far every light around one has gone out.</summary>
     /// <summary>How loud the drums of the row are. They come nearer with the gate, and where everybody stands they have stopped.</summary>
     internal static float Drums(ProjectGame w) => w.Running is Parade && Of(w) is { Row: 4 } n && Reading.File(n) > 0 ? .25f + .75f * Math.Clamp(1 - (Far(w.Hunter.Feet, Mountain.Gate.On(0, 0, 0)) - 25) / 190, 0, 1) : 0;
+    /// <summary>Each row brings its own colour along: the wet ones green like a pond, those with the baskets the violet of frost, the small ones the red of an old cloth.</summary>
+    internal static Vector3 Hue(int row) => row switch { 1 => new(.10f, .72f, .62f), 2 => new(.44f, .38f, 1), 3 => new(.80f, .24f, .62f), _ => new(.16f, .34f, 1) };
+    /// <summary>The same for the moon.</summary>
+    internal static Vector3 Moon(ProjectGame w) => w.Running is Parade ? Of(w).Row switch { 1 => new(-.40f, .10f, -.18f), 2 => new(.16f, -.06f, .22f), 3 => new(.50f, -.16f, .02f), _ => default } : default;
     /// <summary>How clear the night is: on the way down to the first gate one has to see the lanterns that go ahead, and behind it the whole road.</summary>
     internal static float Wide(ProjectGame w) => w.Running is Parade ? Of(w) switch { { Row: 4 } n when Reading.File(n) > 0 => Math.Clamp(Far(w.Hunter.Feet, Mountain.Gate.On(0, 0, 0)) / 25 - .6f, 0, 1), { Row: 5 } => 1, _ => 0 } : 0;
     /// <summary>The same for the mist. At the gate some of it stays away too, or the last steps before the light would be the darkest of the way.</summary>
