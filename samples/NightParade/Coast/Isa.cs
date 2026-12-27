@@ -122,6 +122,9 @@ internal static class Isa
         if (k == 1) return; var b = Farmhouse.Front(-X + Ken, Z); float low = F + .37f, high = Lintel - F - .50f; m.Sheet(Looks.Lit, (u, v) => b.On(x + .032f + u * .836f, low + v * high, z - .0045f), 6, 8, b.Out, (u, v) => new(u * .84f, v * high), (u, v) => { float near = Exp(-Pow((b.On(x + u * .84f, 0).X - Fire.X + .9f) / 1.6f, 2)); return new(new Vector3(1, .86f, .70f) * (.10f + .55f * near) * (.40f + .7f * Exp(-Pow((v - .15f) * 1.5f, 2))), 1); });
     }), 4) { Layers = 1 << 5 };
 
+    /// <summary>What one sees through the bars of the window in the back: the wall of the room in the light of the fire.</summary>
+    private static readonly House Hatch = new("coast-isa-hatch", (m, _, _) => { var b = Farmhouse.Back(X - Ken, -Z); m.Sheet(Looks.Lit, (u, v) => b.On(u * Ken, F + 1.02f + v * .72f, -.05f), 8, 5, b.Out, (u, v) => new(u * Ken, v * .72f), (u, v) => new(new Vector3(1, .80f, .60f) * (.16f + .42f * Exp(-Pow((u - .55f) * 2.2f, 2) - v * v)), 1)); }, 4) { Layers = 1 << 5 };
+
     // ---------------------------------------------------------------- what stands and hangs outside
 
     private static void Around(Maker m, Maker fine)
@@ -259,6 +262,8 @@ internal static class Isa
     public static void Draw(Canvas canvas, float hour)
     {
         float far = Vector3.Distance(canvas.Eye, Home.On(0, F, 0)); if (far > 260) return; if (hour is > 16.4f or < 7) Panes.Draw(canvas, Home.Place, RenderPass.Color, light: Homestead.Glow(canvas));
+        // The boards of the floor have gaps, and her fire shines through them on the sand between the stilts. Through the window in the back it looks out toward the hills.
+        if (far < 60 && hour is > 17.2f or < 6) { float t = canvas.Time, flicker = 1 + .08f * Sin(t * 8.7f) + .06f * Sin(t * 20.3f), seen = Math.Clamp((60 - far) / 12, 0, 1); canvas.Lights.Add(LocalLight.Point(Home.On(Fire.X * .5f, .55f, -.4f), new Vector3(1, .46f, .17f) * (.8f * flicker * seen), 7.5f, false) with { Falloff = 1.2f, Scatter = .1f, Specular = .2f }); Hatch.Draw(canvas, Home.Place, RenderPass.Color, light: Homestead.Glow(canvas)); canvas.Lights.Add(LocalLight.Spot(Home.On(X - 1.5f * Ken, F + 1.4f, -Z - .25f), new Vector3(1, .52f, .21f) * (3f * flicker * seen), 11, Vector3.Normalize(Home.On(0, -.62f, -1) - Home.On(0, 0, 0)), .35f, .95f) with { Falloff = 1.1f, Scatter = .1f, Specular = .2f }); }
         if (far < 24) (hour is > 4.5f and < 6.2f ? Wet : hour is >= 6.2f and < 16.8f ? Turned : Waits).Draw(canvas, Matrix4x4.CreateTranslation(Spare) * Home.Place);
         if (far < 140) for (int i = 0; i < 2; i++) { var one = (_smoke ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.45f, .36f).Layers[0].Effect, 37 + (uint)s, Home.On(s * (Reed.Top - .1f), Reed.Gable + .5f, 0), 0))])[i]; one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
