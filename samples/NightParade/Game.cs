@@ -403,7 +403,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             if (Near is { } sign) Read(sign);
             else if (Hunter.Lamp.Near) Hunter.Lamp.Take();
-            else if (Offer is { } handle) handle.Use(this);
+            else if (Offer is { } handle) { handle.Use(this); Tale.Goals.Did(this, handle); }
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
         if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))

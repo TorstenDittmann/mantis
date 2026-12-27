@@ -25,10 +25,10 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     private void Says(float w, float pass)
     {
         float axis = ink.Axis; ink.Axis = w / 2; var g = _goal!; float strong = _shown * (.80f + .20f * Math.Clamp(1 - (Goals.Age(game) - 600) / 120f, 0, 1));
-        float foot = 27, wide = MathF.Min(420, Ink.Lay(g.Do, 10.5f).Width); ink.Pool(w / 2, foot + 4, wide * .62f, 34, .55f * strong); float top = ink.Middle(g.Do, foot, 10.5f, Ink.Paper with { W = strong * _line }, 420); if (top < 11) foot += 11 - top;
+        float foot = 27, wide = MathF.Min(420, Ink.Lay(g.Do, 10.5f).Width); ink.Pool(w / 2, foot, wide * .72f, 40, .80f * strong); float top = ink.Middle(g.Do, foot, 10.5f, Ink.Paper with { W = strong * _line }, 420); if (top < 11) foot += 11 - top;
         ink.Stroke(w / 2 - 17, foot + 2.2f, 34, 3.2f, _line, Ink.Vermilion with { W = strong });
         var (before, since) = Goals.Earlier(game); string hint = before != "" && since < 60 * 11 ? before : Hint(g);
-        if (hint != "") _hints = hint; _hint = Math.Clamp(_hint + (hint != "" && hint == _hints ? 2 : -2) * pass, 0, 1); if (_hint > 0 && _hints != "") { var rows = hint.Length > 0 ? hint : _hints; ink.Middle(rows, foot + 20 + (Ink.Lay(rows, 8.6f).Width > 420 ? 12 : 0), 8.6f, Ink.Faint with { W = .95f * _hint * _shown }, 420); }
+        if (hint != "") _hints = hint; _hint = Math.Clamp(_hint + (hint != "" && hint == _hints ? 2 : -2) * pass, 0, 1); if (_hint > 0 && _hints != "") { var rows = hint.Length > 0 ? hint : _hints; ink.Pool(w / 2, foot + 20, MathF.Min(420, Ink.Lay(rows, 8.6f).Width) * .72f, 26, .62f * _hint * _shown); ink.Middle(rows, foot + 20 + (Ink.Lay(rows, 8.6f).Width > 420 ? 12 : 0), 8.6f, Ink.Paper with { W = .95f * _hint * _shown }, 420); }
         ink.Axis = axis;
     }
     private string Hint(Goal g)

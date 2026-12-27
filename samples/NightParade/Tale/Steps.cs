@@ -1,4 +1,5 @@
 using System.Numerics;
+using MantisProject.Coast;
 using static MantisProject.Exact;
 
 namespace MantisProject.Tale;
@@ -11,7 +12,7 @@ internal static class Steps
     internal static Goal? Next(ProjectGame w, string id) => id switch
     {
         "ape" => Ape(w), "wake" => Wakes(w), "home" => Street(w), "suzu" => Basket_(w), "night" => Bed(w), "mill" => Mill(w), "roads" => Roads(w), "bath" => Bath(w), "seat" => Seats(w), "parade" => Row(w), "hermit" => Hut(w), "board" => Board(w),
-        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), _ => null
+        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), "temple" => Temple(w), _ => null
     };
 
     // ---------------------------------------------------------------- helpers
@@ -85,7 +86,7 @@ internal static class Steps
         }
         bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room in the Maple Rest and sleep until the evening" : "Go up to your room in the Maple Rest and sleep";
         if (up) return new("night.sleep", day ? "[look] Sleep until the evening" : "Lie down and sleep", loft) { Near = true };
-        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
+        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
     }
 
     // ---------------------------------------------------------------- the mill, until its owner says it better
@@ -158,6 +159,17 @@ internal static class Steps
         if (w.Running != null || Far(w.Hunter.Feet, Great.Shrine.Middle) > 9) return null; var all = w.Everything().ToArray(); return Hand(w, all, "sarugami.paper") ?? Hand(w, all, "sarugami.kneel", "Kneel down beside the chest and wait");
     }
 
+    private static Goal? Temple(ProjectGame w)
+    {
+        if (w.Running != null || Far(w.Hunter.Feet, Isle.Of("temple").At) > 70) return null; var all = w.Everything().ToArray(); bool awake = w.Fact("temple") == "awake"; Vector3 deep = Sunken.On(0, Sunken.Floor + .1f, 6);
+        if (Hand(w, all, "temple.strike", "Strike the drum when the bell lifts, twelve times") is { } drum) return drum; if (Hand(w, all, "temple.pull") is { } pull) return pull; if (awake) return At("temple.bell", "Go down the stair to the bell", deep);
+        return Coast.Choir.Of(w).Now switch
+        {
+            Coast.Choir.Tide.Out => (w.Fact("temple.heard") == "" ? Hand(w, all, "temple.listen") : Hand(w, all, "temple.sit", plain: "You can also untie the rope of the bell. Then what holds it comes")) ?? At("temple.down", "Go down the stair to the bell", deep),
+            Coast.Choir.Tide.Falls => At("temple.down", "Go down the stair. The water runs out", deep), _ => At("temple.up", "Go up the stair, the water comes back", Sunken.On(0, Sunken.Brim + .1f, 38.8f))
+        };
+    }
+
     // ---------------------------------------------------------------- the hut and the last night
 
     private static Goal? Hut(ProjectGame w)
@@ -167,15 +179,14 @@ internal static class Steps
         var all = hut.Plan.Handles.Where(x => x.When?.Invoke(w) != false).ToArray();
         if (Hand(w, all, "hermit.last") is { } last) return last; if (Hand(w, all, "hermit.wait") is { } wait) return wait; if (Hand(w, all, "hermit.stroke") is { } stroke) return stroke;
         if (w.Fact("hermit.tidy") == "") return Hand(w, all, "hermit.tea") ?? At("hermit.yard", "Go out into the yard for a moment", Mountain.Hermit.Home.On(1.6f, 0, 7.5f), "Go out of the hut and look away from it");
+        if (Eve.Called(w) && w.Hour is < 6 or > 23) return At("hermit.morning", Far(w.Hunter.Feet, Mountain.Hermit.Home.On(1.6f, 0, 6)) < 8 ? "[look] Sit down and wait until the morning" : "Wait before the hut until the morning", Mountain.Hermit.Home.On(1.6f, .3f, 6)) with { Hours = (6.02f, 23) };
         return null;
     }
 
     private static Goal? Row(ProjectGame w)
     {
-        var n = Parade.Of(w); if (n.Row > 3) return n.Row switch
-        {
-            4 => At("parade.gate", "Go on with them to the gate", null), 5 => At("parade.front", "Walk to the front of the row", null), 6 => At("parade.street", "Go from door to door", null), _ => At("parade.dark", "Keep them away from the light in your hand", null)
-        };
+        var n = Parade.Of(w); if (n.Row == 7) return w.Foes.Where(f => f.Here).MinBy(f => Far(f.Feet, w.Hunter.Feet) + (f.Hostile ? 0 : 50)) is { } one ? one.Hostile ? At("parade.dark", "Turn away whoever comes [guard], then cut [fire]", null, "One hears each of them before it strikes. Turn to where the sound is") : At("parade.last", "[fire] Go to each one that still stands there", one.Heart) : At("parade.dark", "Stay on your feet", null);
+        if (n.Row > 3) { var (what, to) = n.Row == 4 ? Reading.Next(w, n) : n.Row == 5 ? Front.Next(w, n) : Doors.Next(w, n); return At("parade.row" + n.Row, what, to); }
         var (s, _) = Parade.Find(w.Hunter.Feet); bool stands = n.V < .3f; string say = n.Row switch { 1 when Parade.Bars(n) => Parade.Fists(n) ? "Go past the hand while it is a fist" : "Wait until the hand is a fist", 2 when stands => "[low] Hold your breath while they stand", 3 when n.Lured => "Fetch your dog out of the row", 3 when n.Calls > 0 => "[dog] Whistle for your dog", _ => stands ? "Stand still while they stand" : "Walk in step with them, to the front" };
         return new("parade.row" + n.Row, say, n.Row == 3 && n.Lured ? w.Dog.Feet + new Vector3(0, .5f, 0) : Parade.On(s + 7) + new Vector3(0, 1.2f, 0)) { Near = true, Plain = "Go when they go, and stand still when the lanterns go up" };
     }

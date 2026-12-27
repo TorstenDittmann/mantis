@@ -191,6 +191,13 @@ internal static class Doors
 
     internal static (Vector3 At, Vector3 To) Begins => (On(-9.5f), On(From));
     /// <summary>A good player sees the four bowls at one door and carries three of them to where nothing stands. A middling one runs from door to door and holds. Without any skill one only looks.</summary>
+    /// <summary>What one does here, for <see cref="Goals"/>: a bowl from where there are two to where there is none, and a hand on the door that somebody pushes at.</summary>
+    internal static (string Do, Vector3? At) Next(ProjectGame w, Now n)
+    {
+        if (!Games.TryGetValue(n, out var l)) return ("Go from door to door", null); var bare = l.All.Where(x => !x.Opens && !x.Done && x.Bowls == 0 && !x.Lost).OrderBy(x => Array.FindIndex(Stops, s => s.Contains(x.Number))).ToArray(); if (bare.Length == 0) return ("Stay in the street until they have gone by", null); var suma = l.All.First(x => x.Number == 23);
+        if (l.Carries) return ("[look] Put the bowl down before the shut door", Slot(bare[0], 1) + new Vector3(0, .08f, 0)); if (bare.FirstOrDefault(x => x.Presses) is { } pushed) return ("[look] Hold this door shut", pushed.At + new Vector3(0, 1.25f, 0) - Scale(pushed.Out, .42f));
+        if (suma.Bowls > 1) return ("[look] Take a bowl from Granny Suma’s step", Slot(suma, 1) + new Vector3(0, .08f, 0)); return ("[look] Hold this door shut", bare[0].At + new Vector3(0, 1.25f, 0) - Scale(bare[0].Out, .42f));
+    }
     internal static PlayerCommand Guide(ProjectGame w, Now n, Func<Vector3, PlayerCommand, PlayerCommand> look, float skill)
     {
         if (!Games.TryGetValue(n, out var l) || skill < .1f) return default; var h = w.Hunter; PlayerCommand To(Vector3 at, float near, Vector3 sees, PlayerButtons press)

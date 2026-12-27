@@ -25,14 +25,14 @@ internal sealed record Goal(string Id, string Do, Vector3? At)
 /// The one place in the game that knows what the goal is now. Everybody who plays has exactly one at every moment: a line on the picture, a mark in the world with the way there, and the same mark on the map (GoalMark.cs draws all three).
 /// The first hour has a fixed order. After it the island is open: the nearest thing that can be done is the goal, and whoever wants something else chooses it on the map.
 /// The steps of a contract come from whoever has made it, see <see cref="Asked"/>. To add yours, add one line there.
-/// Facts: "goal.pick" the place that somebody has chosen on the map, "goal.open" what the open island asks now, "goal.did" what was done last.
+/// Facts: "goal.pick" the place that somebody has chosen on the map, "goal.open" what the open island asks now, "goal.did" what was done last, "goal.later" what did not go on and is asked last.
 /// </summary>
 internal static class Goals
 {
     /// <summary>Whether the player wants to see any of it. The menu turns it off.</summary>
     internal static bool Shown = true;
 
-    private sealed class Now { public Goal? Goal; public long At = -999, Since, Done; public string Did = "", Before = ""; public long Opened; public float Best = 1e9f, Foe = 1e9f; public List<Vector3> Way = []; public Vector3 To; public int Leg; public long Laid; public long Shut = -1; public float Until; }
+    private sealed class Now { public Goal? Goal; public long At = -999, Since, Done; public string Did = "", Before = ""; public long Opened; public float Best = 1e9f, Foe = 1e9f; public List<Vector3> Way = []; public Vector3 To; public int Leg; public long Laid; public long Shut = -1; public float Until; public readonly Dictionary<string, int> Had = []; public string Step = ""; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>A game begins. Whoever goes on with a saved one is told in one sentence where they were.</summary>
@@ -58,6 +58,7 @@ internal static class Goals
         var n = Of(w); if (w.Tick < n.At) { (n.At, n.Since, n.Done) = (-999, w.Tick, w.Tick); }
         if (n.Shut >= 0) { long t = w.Tick - n.Shut; w.Hunter.Feet = w.Hunter.FeetBefore; if (t == Closes + 20) { w.Hour = n.Until; w.Cue("breath", w.Hunter.Eyes, .3f); } if (t > Closes * 2 + 50 || w.Rival != null) n.Shut = -1; }
         if (w.Tick - n.At < 12) return; n.At = w.Tick; var goal = Find(w); var h = w.Hunter;
+        string step = w.Running is { } run ? run.Id + w.Fact("hunt." + run.Id) : ""; if (step != n.Step) { n.Step = step; n.Had.Clear(); }
         if (goal?.Id != n.Goal?.Id)
         {
             if (n.Goal is { } old && goal != null && w.Chapter == Chapter.Free && old.Id != "") w.Facts["goal.did"] = Bare(old.Do);
@@ -112,10 +113,11 @@ internal static class Goals
     /// <summary>The steps of everything that has a beginning and an end, from whoever has made it: a contract or a story by its name, and what it asks now. Null when it asks for nothing at the moment.</summary>
     private static readonly Func<ProjectGame, string, Goal?>[] Asked =
     [
+        (w, id) => Put(id, Pass.Steps.Next(w, id)),
         Steps.Next,
     ];
     /// <summary>The usual shape of an answer.</summary>
-    private static Goal? Put(string id, (string Do, Vector3 At)? step) => step is { } s ? new(id + "." + Bare(s.Do), s.Do, s.At) { Near = true } : null;
+    private static Goal? Put(string id, (string Do, Vector3 At)? step) => step is { } s ? new(id + "." + Bare(s.Do), s.Do, s.At) : null;
     internal static Goal? Ask(ProjectGame w, string id) { foreach (var one in Asked) if (one(w, id) is { } goal) return goal; return null; }
 
     private static Goal? Find(ProjectGame w)
@@ -134,9 +136,14 @@ internal static class Goals
     private static Goal? Any(ProjectGame w, Hunt hunt)
     {
         if (w.Rival is { Hostile: true } foe) return new(hunt.Id + ".fight", "[guard] Turn its blow away, then [fire] cut", foe.Heart) { Near = true, Plain = "[step] Step aside when nothing stops the blow. [dog] The dog helps" };
-        if (hunt.Handles(w).Where(x => x.When?.Invoke(w) != false && !x.Id.EndsWith(".out") && !x.Id.EndsWith(".up")).MinBy(x => Far(x.At, w.Hunter.Feet)) is { } hand) return new(hunt.Id + "." + hand.Id, "[look] " + hand.Text, hand.At) { Near = true };
-        return Far(hunt.Where.At, w.Hunter.Feet) > hunt.Where.Radius ? new(hunt.Id + ".there", "Go back to " + Named(hunt.Where), Ground.On(hunt.Where.At)) { Place = hunt.Where.Id } : null;
+        if (hunt.Handles(w).Where(x => x.When?.Invoke(w) != false && !x.Id.EndsWith(".out") && !x.Id.EndsWith(".up") && !Had(w, x)).MinBy(x => Far(x.At, w.Hunter.Feet)) is { } hand) return new(hunt.Id + "." + hand.Id, "[look] " + hand.Text, hand.At) { Near = true };
+        if (w.Foes.Where(f => f.Here && Far(f.Feet, w.Hunter.Feet) < 60).MinBy(f => Far(f.Feet, w.Hunter.Feet)) is { } quiet) return new(hunt.Id + ".foe", Far(quiet.Feet, w.Hunter.Feet) < 6 ? "[guard] Watch it, and be ready for its blow" : "Go nearer to it", quiet.Heart) { Near = true };
+        return Far(hunt.Where.At, w.Hunter.Feet) > hunt.Where.Radius ? new(hunt.Id + ".there", "Go back to " + Named(hunt.Where), Ground.On(hunt.Where.At)) { Place = hunt.Where.Id } : new(hunt.Id + ".wait", "Wait, and watch what happens", null);
     }
+    /// <summary>Doors and lamps are nobody's goal, and what one has done three times is not asked again.</summary>
+    private static bool Had(ProjectGame w, Handle x) => x.Id.EndsWith(".door") || x.Id.EndsWith(".lamp") || x.Id.EndsWith(".shut") || Of(w).Had.GetValueOrDefault(x.Id + x.Text) > 2;
+    /// <summary>The hands have done something.</summary>
+    internal static void Did(ProjectGame w, Handle x) { var n = Of(w); n.Had[x.Id + x.Text] = n.Had.GetValueOrDefault(x.Id + x.Text) + 1; n.At = -999; }
     internal static string Named(Place p) => p.Name.StartsWith("The ") ? "the " + p.Name[4..] : p.Name.StartsWith("Your ") ? "your " + p.Name[5..] : p.Name;
 
     // ---------------------------------------------------------------- the way through the game
@@ -148,7 +155,9 @@ internal static class Goals
         if (w.Fact("parade.end") == "" && (Eve.Cut(w) || Eve.Called(w))) return Hut(w);
         // The nearest one stays the goal until it is done, or until it can only be done at another time of the day and something else can be done now.
         var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Hut(w); string now = w.Fact("goal.open");
-        var one = all.FirstOrDefault(t => t.Id == now); if (one == null || one.Hours is { } when && !In(w.Hour, when) && Far(one.At(w), w.Hunter.Feet) > 120 && all.Any(t => t.Hours is not { } h || In(w.Hour, h)))
+        // Where nothing has gone on for five minutes although one stands there, something else is asked for half a day.
+        var one = all.FirstOrDefault(t => t.Id == now); if (one != null && Stands(w) > 60 * 300 && Far(one.At(w), w.Hunter.Feet) < 60) { w.Facts["goal.later"] = one.Id; one = null; } if (w.Fact("goal.later") is { Length: > 0 } late && all.Length > 1) all = all.Where(t => t.Id != late).ToArray();
+        if (one == null || one.Hours is { } when && !In(w.Hour, when) && Far(one.At(w), w.Hunter.Feet) > 120 && all.Any(t => t.Hours is not { } h || In(w.Hour, h)))
         {
             one = all.OrderBy(t => Far(t.At(w), w.Hunter.Feet) + (t.Great ? 0 : 260) + (t.Hours is { } h && !In(w.Hour, h) ? 700 : 0)).First(); w.Facts["goal.open"] = one.Id;
         }
@@ -157,7 +166,9 @@ internal static class Goals
     private static Goal Goes(ProjectGame w, Tale_ t)
     {
         if (Ask(w, t.Id) is { } step) return t.Hours is { } when && !In(w.Hour, when) ? step with { Hours = when, Do = Far(step.At ?? t.At(w), w.Hunter.Feet) < 30 ? "[look] " + Waits(when) : step.Do } : step;
-        var at = t.At(w); bool early = t.Hours is { } h && !In(w.Hour, h); string place = Isle.Places.MinBy(p => Far(p.At, at))!.Id;
+        // Whoever has come there does what lies there.
+        var at = t.At(w); if (Far(at, w.Hunter.Feet) < 14 && (t.Hours is not { } now || In(w.Hour, now)) && w.Everything().Where(x => x.Id.StartsWith(t.Id + ".") && !x.Id.EndsWith(".out") && x.When?.Invoke(w) != false && Far(x.At, at) < 16 && !Had(w, x)).MinBy(x => Far(x.At, w.Hunter.Feet)) is { } hand) return new("open." + hand.Id, "[look] " + hand.Text, hand.At) { Near = true, Hours = t.Hours };
+        bool early = t.Hours is { } h && !In(w.Hour, h); string place = Isle.Places.MinBy(p => Far(p.At, at))!.Id;
         return new("open." + t.Id, early && Far(at, w.Hunter.Feet) < 30 ? "[look] " + Waits(t.Hours!.Value) : t.Do, at) { Hours = t.Hours, Place = place, Near = Far(at, w.Hunter.Feet) < 45 };
     }
     /// <summary>Whoever has pointed at a place on the map goes there first.</summary>
@@ -202,7 +213,7 @@ internal static class Goals
         new("temple", "Go to the drowned temple", _ => Spot("temple"), _ => true, w => w.Fact("temple") == "sung" || w.Fact("temple.end") != "") { Great = true },
         new("water", "Go to Yunomori and ask in the bath", _ => Spot("yunomori"), w => w.Fact("paper.yunomori") != "" || w.Fact("seen.yunomori") != "", w => Ended(w, "water")),
         new("seat", "Go to Amagaura and sit with the women in the evening", _ => Spot("amagaura"), w => w.Fact("paper.amagaura") != "" || w.Fact("seen.amagaura") != "", w => w.Fact("hunt.seat") != "" && w.Running is not Seat) { Hours = (15.6f, 21.3f) },
-        new("ladle", "Ask Isa in Amagaura what knocks", _ => Spot("amagaura"), w => w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != "", w => Ended(w, "ladle")),
+        new("ladle", "Ask Isa in Amagaura what knocks", w => Coast.Neighbours.Of(w)["isa"] is { Feet: var isa } && isa.LengthSquared() > 1 ? isa + new Vector3(0, 1.4f, 0) : Spot("amagaura"), w => w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != "", w => Ended(w, "ladle")),
         new("let", "Go to the last house behind the gardens", _ => Ground.On(Yokai.PaperHouse.Home.At), w => w.Fact("let") == "asked", w => Ended(w, "let")),
         new("leaves", "Go to the stall on the road into the wood", _ => Homes.Stall.Middle, w => w.Fact("leaves") == "asked", w => Ended(w, "leaves")),
         new("count", "Go to the silk house in the white valley", _ => Ground.On(Yokai.SilkHouse.Home.At), w => w.Fact("count") == "asked", w => Ended(w, "count")),
