@@ -19,6 +19,8 @@ internal sealed record Layer(string Family, float Volume = 1, float Near = 3, fl
     public int Priority { get; init; }
     /// <summary>In the head or the hands of the player, wherever the cue comes from.</summary>
     public bool Close { get; init; }
+    /// <summary>For something close that others do as well: from three metres on it is heard where it happens. A deer does not step in one's own sandals.</summary>
+    public bool Others { get; init; }
     /// <summary>Nothing stands in its way. For a warning that one has to hear.</summary>
     public bool Clear { get; init; }
     /// <summary>It leaves no echo.</summary>
@@ -96,7 +98,7 @@ internal static class Layers
         On("old-laugh", new Layer("old_laugh", .8f, 2, 18) { Dull = 1200, Vary = .02f, Hush = .5f });
         On("drawer", new Layer("drawer", .55f, 1.6f, 14) { Dull = 1400 });
         On("page", new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Least = .95f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .86f, Least = .85f, Most = .949f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .72f, Most = .849f });
-        On("whoosh", new Layer("blade_swing", .34f) { Close = true, Parts = .85f });
+        On("whoosh", new Layer("blade_swing", .34f, 3, 30) { Close = true, Others = true, Parts = .85f });
         On("whoosh-big", new Layer("blade_swing", .85f) { Close = true, Pitch = .8f }, new Layer("arm_swing", .35f) { Close = true });
         On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f, Parts = .85f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });
         On("block", new Layer("steel_block", .9f, 3, 60) { Priority = 4 }, new Layer("cut_weight", .7f, 3, 40) { Dry = true, Priority = 4 });
@@ -118,12 +120,12 @@ internal static class Layers
         // ---- The hunter
         On("foot", new Layer("foot_leaves", .4f) { Close = true, Vary = .1f });
         On("foot-snow", new Layer("foot_snow", .6f) { Close = true, Vary = .1f, Pitch = .82f }); On("foot-packed", new Layer("foot_snow", .42f) { Close = true, Vary = .1f, Pitch = 1.12f });
-        On("foot-dirt", new Layer("foot_dirt", .42f) { Close = true, Vary = .1f }); On("foot-board", new Layer("foot_board", .5f) { Close = true, Vary = .08f }); On("foot-wet", new Layer("foot_wet", .6f) { Close = true, Vary = .1f });
+        On("foot-dirt", new Layer("foot_dirt", .42f, 3, 40) { Close = true, Others = true, Vary = .1f }); On("foot-board", new Layer("foot_board", .5f) { Close = true, Vary = .08f }); On("foot-wet", new Layer("foot_wet", .6f, 3, 34) { Close = true, Others = true, Vary = .1f });
         // Something heavy that cannot stop on wet ground.
         On("slides", new Layer("foot_wet", 1, 3.5f, 50) { Pitch = .42f, Vary = .05f, Priority = 4 }, new Layer("slam_dirt", .7f, 3, 40) { Pitch = .7f, After = .05f }, new Layer("foot_wet", .8f, 3, 40) { Pitch = .5f, After = .22f, Vary = .08f });
         On("slide", new Layer("foot_wet", .8f) { Close = true, Pitch = .72f }, new Layer("foot_dirt", .7f) { Close = true, Pitch = .6f, After = .04f });
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
-        On("brush", new Layer("cloth", .6f) { Close = true });
+        On("brush", new Layer("cloth", .6f, 1.5f, 12) { Close = true, Others = true });
         // The dog of heaven is heard long after it has gone, and from the whole sky.
         On("sky-dog", new Layer("sky_dog", .9f) { Close = true, Dry = true, Vary = .03f, Priority = 3, Hush = .35f });
         // A load of snow lets go on a roof, and lands.
@@ -198,7 +200,9 @@ internal static class Layers
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
         On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
-        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("monkey", new Layer("monkey_says", 1, 3.5f, 44) { Vary = .06f, Throat = true }); On("monkey-cry", new Layer("monkeys_cry", .95f, 6, 110) { Throat = true, Priority = 4, Hush = .3f }); On("comb", new Layer("hair_comb", .8f, 1, 9) { Vary = .05f, Dry = true }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
+        // What a village does at night: a beam gives, somebody sleeps behind the wall, a dog answers another one.
+        On("night-beam", new Layer("litter_creak", 1, 7, 60) { Pitch = .62f, Vary = .12f, Dull = 2400 }); On("night-snore", new Layer("wake_snore", .5f, 4, 32) { Vary = .05f, Dull = 1500 }); On("night-snow", new Layer("roof_slides", .7f, 5, 70) { Vary = .05f }, new Layer("roof_lands", .8f, 6, 90) { After = 1.1f, Vary = .06f }); On("night-dog", new Layer("bark_far", .8f, 20, 200) { Vary = .06f });
+        On("frog", new Layer("frog", .8f, 5, 46) { Until = 16, Vary = .03f, Dull = 5000 }, new Layer("frog", .7f, 5, 46) { From = 16, Rest = .55f, Vary = .03f, Dull = 5000 }); On("monkey", new Layer("monkey_says", 1, 3.5f, 44) { Vary = .06f, Throat = true }); On("monkey-cry", new Layer("monkeys_cry", .95f, 6, 110) { Throat = true, Priority = 4, Hush = .3f }); On("comb", new Layer("hair_comb", .8f, 1, 9) { Vary = .05f, Dry = true }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
         On("wheel-back", new Layer("wheel_back", 1, 14, 150) { Vary = .05f, Dull = 2600, Priority = 4 }); On("flood", new Layer("flood", 1, 9, 140) { Priority = 5 });
         On("wedge", new Layer("wedge", 1, 6, 120) { Priority = 5, Vary = .03f, Hush = .5f, Clear = true }, new Layer("sub", .35f, 3, 30) { Dry = true }); On("wheel-jam", new Layer("wheel_jam", 1, 12, 170) { Priority = 5, Hush = .35f, Clear = true, After = .04f }, new Layer("sub", .6f, 4, 50) { Dry = true });
         On("wheel-blade", new Layer("wheel_blade", 1, 42, 240) { Vary = .02f, Dull = 2200, Priority = 2 }); On("wheel-axle", new Layer("wheel_axle", .9f, 24, 180) { Vary = .03f, Dull = 1700 }); On("wheel-water", new Layer("wheel_water", .7f, 7, 90) { Vary = .06f, Dull = 2600 });
@@ -242,7 +246,7 @@ internal static class Layers
         On("monk-laugh", new Layer("monk_laugh", 1, 13, 160) { After = .35f, Dull = 3200, Priority = 6, Clear = true, Hush = .7f, Alone = .25f }); On("beans-fall", new Layer("beans_fall", 1, 3.5f, 34) { Dull = 4200, Priority = 4, Hush = .3f });
         // Off the roads: see Island/Finds.
         On("sand-bell", new Layer("sand_bell", 1, 6, 160) { Priority = 5, Hush = .6f, Dull = 2600 }); On("sea-bell", new Layer("sea_bell", 1, 22, 240) { Priority = 5, Clear = true, Hush = .8f, Dull = 1800 });
-        On("little-knock", new Layer("little_knock", .9f, 1.6f, 14), new Layer("walker_gasp", .7f, 1.8f, 12) { After = .75f, Pitch = 1.75f }, new Layer("lamp_out", .9f, 2, 12) { After = 1.15f, Pitch = 1.6f }); On("straw-turn", new Layer("straw_turn", 1, 6, 55) { Vary = .06f, Hush = .3f }); On("straw", new Layer("straw", .8f) { Close = true, Vary = .06f });
+        On("little-knock", new Layer("little_knock", .9f, 1.6f, 14), new Layer("walker_gasp", .7f, 1.8f, 12) { After = .75f, Pitch = 1.75f }, new Layer("lamp_out", .9f, 2, 12) { After = 1.15f, Pitch = 1.6f }); On("straw-turn", new Layer("straw_turn", 1, 6, 55) { Vary = .06f, Hush = .3f }); On("straw", new Layer("straw", .8f, 1.5f, 16) { Close = true, Others = true, Vary = .06f });
         // It is heard down in Momiji. Only its hum comes that far.
         On("lone-bell", new Layer("lone_bell", 1, 34, 620) { Priority = 6, Clear = true, Hush = .3f, Dull = 1500 }); On("scratch-bronze", new Layer("scratch_bronze", 1, 2, 14));
         On("chime", new Layer("chime", .8f, 3, 70) { Vary = .03f, Dull = 5200 });

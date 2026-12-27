@@ -43,6 +43,6 @@ internal sealed class Wheel
     {
         // It has no edge that one could point at. It comes from the pond, and it is already round one's feet.
         if (_swell > .01f) { var edge = Vector3.Lerp(MillPond.Middle, w.Hunter.Feet, .6f); at("bed_flood", edge with { Y = MillPond.Level + _risen }, .6f * _swell, 5, 70); }
-        if (_speed > .1f && Watermill.Turns(w)) at("bed_wheel", Watermill.Hub - new Vector3(0, 1.4f, 0), .6f * _speed, 5, 90);
+        if (_speed > .1f && Far(w.Hunter.Feet, Watermill.Hub) < 120 && Watermill.Turns(w)) at("bed_wheel", Watermill.Hub - new Vector3(0, 1.4f, 0), .6f * _speed, 5, 90);
     }
 }

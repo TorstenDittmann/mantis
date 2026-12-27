@@ -13,7 +13,7 @@ namespace MantisProject.Sounds;
 internal sealed class Night
 {
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
-    private SeededRandom _dice = new(11, 5); private int _tick, _owl, _tree, _twig, _stag, _creak; private float _insects = 1, _bells = 1, _air, _self, _dark;
+    private SeededRandom _dice = new(11, 5); private int _tick, _owl, _tree, _twig, _stag, _creak, _house; private float _insects = 1, _bells = 1, _air, _self, _dark;
 
     private float _street, _thaw; private readonly Wilds _wilds = new(); private readonly Narrows _narrows = new(); private readonly Hands _hands = new(); private readonly Streets _streets = new(); private readonly Roads _roads = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new(); private readonly Coast.Calm _coast = new();
 
@@ -22,7 +22,7 @@ internal sealed class Night
     /// <summary>How far one is under the hill, in the hall of roots, where the ground beats.</summary>
     private float _hill; private double _beat;
 
-    public void Reset() { (_marsh, _hill, _beat, _street, _thaw) = (0, 0, 0, 0, 0); _wilds.Reset(); _narrows.Reset(); _hands.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
+    public void Reset() { (_marsh, _hill, _beat, _street, _thaw) = (0, 0, 0, 0, 0); _wilds.Reset(); _narrows.Reset(); _hands.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak, _house) = (0, 300, 700, 420, 1500, 100, 500); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
 
     /// <summary>A point around the player that is no closer than this. The angle is free.</summary>
     private Vector3 Around(ProjectGame w, float from, float to, float up)
@@ -49,6 +49,13 @@ internal sealed class Night
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(1300, 2900); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }
         if (calm && wild && --_tree <= 0) { _tree = _dice.Next(900, 2100); Now.Add(("trunk", Around(w, 14, 34, 9), _dice.Range(.5f, 1))); }
         if (wild && --_twig <= 0) { _twig = _dice.Next(500, 1300); if (calm || w.Hunter.Seated) Now.Add(("twig", Around(w, 7, 18, 0), _dice.Range(.4f, 1))); }
+        // Where people sleep it is never quite still: a beam gives in the cold, somebody snores behind a wall, snow goes from a roof, and two dogs talk about it.
+        if (dark && calm && !wild && w.Rival == null && w.Chapter == Chapter.Free && w.Hour is > 20 or < 4.5f && w.Fact("hunt.wake") != "wake" && !Tale.Evening.Talks(w) && --_house <= 0)
+        {
+            _house = _dice.Next(420, 1150); int which = _dice.Next(0, 100); var by = Around(w, 9, 24, 1.4f); bool old = w.Here?.Id == "tokowa";
+            if (Skies.Year.At(w, Isle.At(w.Hunter.Feet)) == Region.Shut && which < 20) { by.Y += 2.5f; Now.Add(("night-snow", by, _dice.Range(.4f, .8f))); }
+            else if (which < 60 || old) Now.Add(("night-beam", by, _dice.Range(.5f, 1))); else if (which < 80) Now.Add(("night-snore", by, _dice.Range(.6f, 1))); else Now.Add(("night-dog", Around(w, 70, 150, 2), _dice.Range(.6f, 1)));
+        }
         if (dark && calm && autumn && --_stag <= 0) { _stag = _dice.Next(3000, 6000); Now.Add(("stag", Around(w, 120, 190, 10), 1)); }
         // In the litter: the boards answer to every breath one takes, and one hears oneself.
         if (w.Hunter.Seated && w.Chapter == Chapter.Litter && --_creak <= 0) { _creak = _dice.Next(170, 420); if (w.Smell != ProjectGame.Nose.Looks) Now.Add(("litter-creak", Around(w, .7f, 1, _dice.Range(-.6f, .4f)), _dice.Range(.3f, .8f))); }

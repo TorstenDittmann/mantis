@@ -68,13 +68,19 @@ static class Music
         Strings("tune_dawn", 1, 14, "0 A2 .6, 1.2 E4 .5, 2 F4 .55, 2.9 E4 .4, 4.6 C4 .45, 5.3 B3 .5 1, 7.6 ~A3 .4, 11.2 E3 .5");
         Strings("tune_dawn", 2, 12, "0 B3 .5, .9 C4 .4, 1.5 E4 .55, 3.4 F4 .5, 4 E4 .4, 4.7 C4 .35, 5.9 B3 .5, 7.8 E3 .5, 7.86 B2 .4, 9.8 E2 .45");
         Strings("tune_dawn", 3, 15, "0 E3 .45, 1.6 F3 .5, 2.4 A3 .45, 3.2 B3 .55, 5.6 E4 .5, 6.3 C4 .45, 7 B3 .4, 7.7 A3 .4, 8.6 F3 .45, 9.7 E3 .5, 11.8 A2 .45, 11.86 E3 .35");
+        Strings("tune_dawn", 4, 13, "0 E3 .5, 1.3 B3 .4, 1.36 E4 .45, 3.8 F4 .4, 4.5 E4 .5, 6.7 C4 .4, 7.3 B3 .45, 7.9 A3 .4, 10.2 E3 .5, 10.25 E2 .5");
+        Strings("tune_dawn", 5, 14, "0 A3 .5 1, 2.4 E3 .45, 3.1 F3 .45, 5.2 A3 .5, 5.8 B3 .4, 6.4 C4 .5, 9 E4 .55, 9.9 B3 .4, 12 A2 .5, 12.05 A3 .35");
         // In a town by day, where somebody practises behind a wall and begins again.
         Strings("tune_town", 0, 12, "0 E4 .5, .5 F4 .4, 1 E4 .4, 1.5 C4 .45, 2 B3 .5, 3 A3 .4, 3.5 B3 .45, 4 C4 .45, 4.5 E4 .5, 6 B3 .5, 6.02 E3 .4, 7.6 E4 .4, 8.1 F4 .4, 8.6 E4 .4, 9.1 C4 .4, 9.6 B3 .5, 9.63 E3 .4", .2);
         Strings("tune_town", 1, 12, "0 A3 .5, .5 B3 .45, 1 C4 .5, 1.75 B3 .4, 2 A3 .45, 3 F3 .5, 3.5 A3 .4, 4 E3 .55, 6 A3 .45, 6.5 B3 .45, 7 C4 .5, 7.5 E4 .55, 8.3 F4 .5, 8.6 E4 .45, 9.2 C4 .4, 10 B3 .5 1", .2);
         Strings("tune_town", 2, 11, "0 ~B3 .45, 3.4 C4 .5, 3.9 B3 .45, 4.4 A3 .45, 5.4 E3 .5, 5.43 A2 .4, 7.4 F3 .45, 7.9 E3 .45, 8.9 E2 .5", .2);
+        Strings("tune_town", 3, 12, "0 B3 .5, .5 C4 .4, 1 E4 .5, 2 F4 .45, 2.5 E4 .4, 3 C4 .45, 4 B3 .5, 4.03 E3 .4, 6 A3 .4, 6.5 B3 .4, 7 A3 .4, 7.5 F3 .45, 8 E3 .5, 9.5 B2 .4, 10 E3 .5", .2);
+        Strings("tune_town", 4, 13, "0 E3 .5, .02 E4 .4, 1.5 C4 .4, 2 B3 .45, 3.5 E3 .4, 3.52 C4 .4, 5 B3 .4, 5.5 A3 .45, 7 F3 .5, 7.5 A3 .4, 8 B3 .5 1, 10.5 E4 .4, 11 B3 .4, 11.5 E3 .45", .2);
+        Strings("tune_town", 5, 11, "0 F4 .5, .5 E4 .45, 1 F4 .4, 1.5 E4 .45, 2 C4 .4, 2.5 B3 .5, 4.5 F4 .4, 5 E4 .4, 5.5 C4 .4, 6 A3 .5, 7.5 ~E3 .4", .2);
         // Far away at night, on some ridge, and one never finds out who it is.
         void Far(int k, double seconds, string score) => book.Wide($"tune_night_{k}", d => { var x = Flute(score, seconds, d).High(220); return valley.Around(new(x, (double[])x.Clone()), .75, 3.6, .35); }, -27, 3);
         Far(0, 15, "E4 3.2 .6, F4 .7 .5, E4 2.6 .55, - .9, A4 2.1 .7, B4 3.4 .75"); Far(1, 16, "B4 3 .7, C5 .8 .7, B4 1.6 .6, A4 2.4 .6, - .8, F4 1.2 .5, E4 4 .6"); Far(2, 14, "E5 4.2 .75, C5 1 .6, B4 3 .6, - .7, A4 .7 .5, B4 3 .5"); Far(3, 15, "A4 2 .6, F4 1 .5, E4 3 .6, - 1, E4 1 .5, F4 1.4 .6, E4 4 .5");
+        Far(4, 15, "B4 1 .5, C5 .6 .5, E5 3.4 .7, - .8, C5 .8 .5, B4 1.2 .55, A4 4 .6"); Far(5, 14, "E4 4.4 .65, - 1.2, B4 .8 .5, A4 1 .55, F4 .8 .5, E4 3.4 .55"); Far(6, 16, "A4 3 .65, B4 .6 .5, A4 1.8 .6, - 1, E5 2.6 .7, C5 .8 .5, B4 3.6 .6"); Far(7, 15, "F4 .8 .5, E4 3.4 .6, - .7, E4 .7 .5, A4 1 .6, B4 4.6 .7, A4 .7 .4, E4 1.4 .5");
         // The page behind the hunt. Strings and flute meet for the first time.
         book.Wide("tune_page", d =>
         {
