@@ -83,9 +83,9 @@ internal sealed class Hares : Wary.Band
         var at = Vector3.Lerp(_was, _at, canvas.Blend); if (!canvas.Sees(at + V(0, .2f, 0), .6f, 110)) return; Pose(canvas.Scene, canvas.Eye, at, Vector3.Lerp(_aheadWas, _ahead, canvas.Blend), Now == Does.Run, float.Lerp(_wentWas, _went, canvas.Blend) / Stride, float.Lerp(_upWas, _up, canvas.Blend), MathF.Sin(canvas.Time * .7f + Home.Seed));
     }
     /// <param name="own">Tells hares apart that are drawn with one body.</param>
-    internal void Pose(Scene scene, Vector3 eye, Vector3 at, Vector3 ahead, bool runs, float phase, float up, float look, Vector4? tint = null, int own = 0)
+    internal void Pose(Scene scene, Vector3 eye, Vector3 at, Vector3 ahead, bool runs, float phase, float up, float look, Vector4? tint = null, int own = 0, float size = 1)
     {
-        foreach (var l in _lists) l.Clear(); var body = Matrix4x4.CreateRotationY(-MathF.Atan2(ahead.X, -ahead.Z)) * Matrix4x4.CreateTranslation(at); void Put(int i, Matrix4x4 m) => _lists[i].Add(new(m, tint ?? Vector4.One));
+        foreach (var l in _lists) l.Clear(); var body = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(-MathF.Atan2(ahead.X, -ahead.Z)) * Matrix4x4.CreateTranslation(at); void Put(int i, Matrix4x4 m) => _lists[i].Add(new(m, tint ?? Vector4.One));
         if (!runs)
         {
             // It rises on its forelegs, and the ears go up.
