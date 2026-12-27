@@ -49,7 +49,7 @@ internal static class Voices
         if (White.Neighbours.Voice(w, text) is { } ageless) return ageless;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
         // The first words of the game come through the wall of the litter, from the one who carries its front corner.
-        if (w.Hunter.Seated && text.Contains("says a bearer")) return w.Hunter.Eyes + Scale(w.Hunter.Ahead, .9f) + Scale(Right(w.Hunter.Ahead), .8f) + new Vector3(0, .35f, 0);
+        if (w.Hunter.Seated && (text.Contains("says a bearer") || text.Contains("asks somebody in front"))) return w.Hunter.Eyes + Scale(w.Hunter.Ahead, .9f) + Scale(Right(w.Hunter.Ahead), .8f) + new Vector3(0, .35f, 0);
         // She who has been with it longest stands next to it when it kneels.
         if (w.Chapter is Chapter.Judge or Chapter.Page && text.Contains("oldest bride")) return Head(Ground.On(w.Knelt + Scale(w.KneltTo, .3f) - Scale(Right(w.KneltTo), 1.9f)));
         // What speaks between the trees before one has seen it is nearer than one would like, and one learns only the direction.
@@ -80,6 +80,11 @@ internal static class Voices
         if (w.Walker.Here) return Head(w.Walker.Feet) - new Vector3(0, .5f, 0);
         if (id == "" && w.Rival is { } foe) return foe is Ape ape ? ape.Head : Head(foe.Feet) - new Vector3(0, .4f, 0);
         if (w.Running is Tale.Parting || Tale.Parting.Of(w).Sit) people = people.Concat(Tale.Parting.Of(w).Men.Where(m => !m.Gone).Select(m => (m.Id, Head(m.Body.Feet, m.Body.Sits))));
+        // Where two stand together the one speaks whose name follows the words. Names inside the words are only talked about.
+        string told = System.Text.RegularExpressions.Regex.Replace(text, "“[^”]*”", ""); bool Named(string who) => who.Length > 1 && told.Contains(char.ToUpperInvariant(who[0]) + who[1..], StringComparison.Ordinal);
+        if (id == "") id = people.Select(p => p.Id).FirstOrDefault(Named) ?? "";
+        // The people of Amagaura are not among the souls of the towns.
+        if ((id == "" || !people.Any(p => p.Id == id)) && Far(w.Hunter.Feet, Isle.Of("amagaura").At) < 90 && Coast.Neighbours.Of(w).All.FirstOrDefault(o => o.Here && (o.Id == id || Named(o.Id))) is { } shore) return Head(shore.Feet, shore.At?.Sits == true);
         var near = people.Where(p => id == "" || p.Id == id).OrderBy(p => Far(p.At, w.Hunter.Feet)).Take(1).ToArray(); return near.Length > 0 && Far(near[0].At, w.Hunter.Feet) < 30 ? near[0].At : null;
     }
 }
