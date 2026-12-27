@@ -241,6 +241,9 @@ internal sealed class Hanzaki : Foe
         else if (Mood == Deep.Bursts) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.2f, 0), Body[Skull].A, Body[Throat].B); if (d > .95f) return; if (h.Act is Act.Down || h.Dodging) return; _met = true; Blows++; var off = Flat(h.Feet - Feet); var out_ = Scale(Right(Ahead), Dot(off, Right(Ahead)) >= 0 ? 1 : -1); h.Throw(Scale(out_, 2.4f) + Scale(Ahead, 1.2f), .45f, 24); _w.Stop(5); }
     }
 
+    // The whole temple floor jumps up, and the rings run out to the pillars.
+    public override (Vector3 At, float Wide) RisesFrom => (Heart with { Y = Sunken.Middle.Y + MathF.Max(_n.Level, Sunken.Floor) }, 1.9f);
+    public override void AtLast() { Drops(Heart, 150, 2.8f, 5.5f); for (int i = 0; i < 9; i++) { var (sin, cos) = SinCos(i * MathF.Tau / 9); _n.Choir?.Splash(Feet + new Vector3(sin * 1.8f, 0, cos * 1.8f), 1.3f, .30f); } }
     public override Blade.Coat Wears(int part) => part == Skull && Wears_ ? Blade.Coat.Shell : Blade.Coat.None; public override Blade.Drift? Drifts => Blade.Drift.Water; public override float Recoils => .7f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
@@ -249,7 +252,7 @@ internal sealed class Hanzaki : Foe
             _w.Cue("lid-rings", at, 1); if (Deaf > 0) return 0; Deaf = 110; _w.Once("The bell rings, and for a moment it hears nothing else.", 280); if (Mood is Deep.Sings) { Voice = 0; _spare = 120; Go(Deep.Listens); } return .2f;
         }
         bool dries = TheLid.Ebbs(_w), open = Open && (part is Throat or Skull); float cost = open ? MathF.Min(force * (Stuck ? .50f : Half ? .95f : 1.02f), Half ? 8 : 9) * (dries ? 1.05f : 1) : part == Throat ? force * (dries ? .45f : .28f) : part == Skull ? force * (dries ? .45f : .35f) : force * (dries ? .14f : .08f); _w.Cue("cut", at, open ? 1 : .6f); if (open) { Throats++; _hits++; if (Stuck) _wary = Math.Min(3, _wary + 1); else if (Mood is Deep.Sings or Deep.Gulps) _wary = 0; } else if (dries) _w.Once("The sea is far out. Its skin has dried, and splits.", 300); else _w.Once("The skin is thick and gives way. Its throat would be another matter.", 300);
-        if (Patient) cost *= 1.3f; Health -= cost; if (!Half && Health <= 50) { Health = 50; Half = true; _w.Facts["lid.half"] = "1"; _w.Facts.Remove("lid.left"); Voice = 0; _hits = 0; Go(Deep.Shakes); _w.Stop(4); return cost; } if (Half && _dives == 1 && Health <= 22 && Health > 0) { _hits = 0; Voice = 0; Go(Deep.Dives); Sinks(); _w.Cue("flood", Head, 1); return cost; } if (Health <= 0) { Health = 0; Voice = 0; Wave = -1; Go(Deep.Stops); _w.Cue("lid-breath", Head, 1.4f); _w.Stop(6); return cost; }
+        if (Patient) cost *= 1.3f; Health -= cost; if (!Half && Health <= 50) { Health = 50; Half = true; _w.Facts["lid.half"] = "1"; _w.Facts.Remove("lid.left"); Voice = 0; _hits = 0; Go(Deep.Shakes); _w.Stop(4); return cost; } if (Half && _dives == 1 && Health <= 22 && Health > 0) { _hits = 0; Voice = 0; Go(Deep.Dives); Sinks(); _w.Cue("flood", Head, 1); return cost; } if (Health <= 0) { Health = 0; _w.Hush(); Voice = 0; Wave = -1; Go(Deep.Stops); _w.Cue("lid-breath", Head, 1.4f); _w.Stop(6); return cost; }
         Hears(_w.Hunter.Feet, true); if (open && _hits >= (Mood == Deep.Snaps ? 3 : 4)) { _hits = 0; _spare = 90; Voice = 0; Go(Deep.Listens); } else if (!open && Mood is Deep.Listens or Deep.Seeks or Deep.Comes && part >= Trunk && _rolls == 0) Go(Deep.Rolls); return cost;
     }
     private int _hits;

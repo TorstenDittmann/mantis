@@ -52,8 +52,10 @@ internal static class Give
             var ahead = Vector3.Normalize(foe.Ahead with { Y = 0 }); var bone = foe.Body[b.Part].A; if (b.Part < foe.Before.Length) bone = canvas.Between(foe.Before[b.Part].A, bone); var at = bone + (Exact.Right(ahead) * b.On.X + ahead * b.On.Z) * .8f + new Vector3(0, b.On.Y, 0);
             var seen = canvas.Eye - at; float far = seen.Length(); if (far is < .2f or > 12) continue; seen /= far; float closes = MathF.Sqrt(1 - age / Stays) * left, long_ = (b.Heavy ? .46f : .27f) * (b.Hard ? .55f : 1), wide = (b.Heavy ? .080f : .048f) * closes;
             // A torn edge, pale like bare canvas, and what is behind it. Without the edge a red cut is lost on a red robe.
-            at += seen * MathF.Min(.35f, far * .20f); float high = long_ * (.55f + .45f * closes); var edge = b.Ink * .35f + new Vector3(.62f, .52f, .40f);
-            canvas.Scene.Batches.Add(new(Gash, [new(Paint.Facing(at, seen, b.Way, wide * 1.9f, high * 1.18f), new(edge, 1)), new(Paint.Facing(at + seen * .012f, seen, b.Way, wide, high), new(b.Ink * .40f, 1))]) { Id = "cut", Passes = RenderPass.Color });
+            at += seen * MathF.Min(.35f, far * .20f); float fits = Math.Clamp((foe.Head.Y - foe.Feet.Y) / 3.2f, .42f, 1), slant = MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(Vector3.Dot(b.Way, seen), 2)));
+            // On a man it is a slit and on a giant a gash, and where the point went straight in it is short.
+            wide *= MathF.Max(.40f, fits * fits); float high = long_ * (.55f + .45f * closes) * fits * (.35f + .65f * slant); var edge = b.Ink * .20f + new Vector3(.40f, .33f, .26f);
+            canvas.Scene.Batches.Add(new(Gash, [new(Paint.Facing(at, seen, b.Way, wide * 1.45f, high * 1.12f), new(edge, 1)), new(Paint.Facing(at + seen * .012f, seen, b.Way, wide, high), new(b.Ink * .22f, 1))]) { Id = "cut", Passes = RenderPass.Color });
         }
     }
 

@@ -97,7 +97,7 @@ internal static class Tufts
                     bool lies = t >= o.Lands; float s = MathF.Min(t, o.Lands), spin = coat is Coat.Shell or Coat.Plate or Coat.Ice or Coat.Wood ? 17 : 5; var at = lies ? o.Rest : Way(o, coat, t);
                     // In the last moment it turns flat, so that it does not jump when it lies.
                     float flat = Math.Clamp((o.Lands - s) * 5, 0, 1); var turn = Matrix4x4.CreateFromYawPitchRoll(o.Turn + s * spin * .3f, MathF.Sin(o.Turn + s * spin) * 1.2f * flat, MathF.Cos(o.Turn * 2 + s * spin * .8f) * 1.1f * flat);
-                    var height = coat is Coat.Hair or Coat.Mane ? .30f + .70f * flat : 1; Lists[o.Shape].Add(new(turn * Matrix4x4.CreateScale(o.Size, o.Size * height, o.Size) * Canvas.Upright(Vector3.Lerp(o.Up, Vector3.UnitY, flat)) * Matrix4x4.CreateTranslation(at), tint));
+                    var height = coat is Coat.Hair or Coat.Mane ? .30f + .70f * flat : 1; float size = o.Size * Math.Clamp((Vector3.Distance(at, canvas.Eye) - .4f) / 1.1f, .05f, 1); Lists[o.Shape].Add(new(turn * Matrix4x4.CreateScale(size, size * height, size) * Canvas.Upright(Vector3.Lerp(o.Up, Vector3.UnitY, flat)) * Matrix4x4.CreateTranslation(at), tint));
                 }
             }
             var shapes = Shapes(coat);

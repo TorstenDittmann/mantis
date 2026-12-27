@@ -17,7 +17,7 @@ using MantisProject;
 int at = args.Length > 2 ? int.Parse(args[2]) : 0, step = args.Length > 3 ? int.Parse(args[3]) : 3, width = args.Length > 4 ? int.Parse(args[4]) : 800, height = width * 9 / 16, lead = int.Parse(Environment.GetEnvironmentVariable("BEFORE") ?? "4"), until = at > 0 ? at + 30 * step : int.Parse(Environment.GetEnvironmentVariable("UNTIL") ?? "18000");
 var g = new ProjectGame { Staged = args[0], Output = new(width, height) }; g.Reset(); var pilot = new Pilot(g, int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "11"), .8f);
 var reads = Environment.GetEnvironmentVariable("SIGNS") != null ? new MantisProject.Blade.Reader("signs", int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "11")) : null; Foe? last_ = null; bool ends = Environment.GetEnvironmentVariable("ENDS") != null, stay = Environment.GetEnvironmentVariable("STAY") != null, near = Environment.GetEnvironmentVariable("NEAR") != null; var wet = Environment.GetEnvironmentVariable("WET") is { } how ? new MantisProject.Yokai.WetWomanGuide(how) : null; // HEAVY=1 makes every cut a heavy one.
-int loads = 0; bool heavy = Environment.GetEnvironmentVariable("HEAVY") != null; PlayerCommand Loads(PlayerCommand c)
+var rush = Environment.GetEnvironmentVariable("RUSH") != null ? new MantisProject.Blade.Reader("strikes", 11) : null; int loads = 0; bool heavy = Environment.GetEnvironmentVariable("HEAVY") != null; PlayerCommand Loads(PlayerCommand c)
 {
     if (!heavy) return c; if ((c.Pressed & PlayerButtons.Fire) != 0 && loads <= 0) { loads = 26; return c; }
     return loads-- > 0 ? c with { Held = c.Held | PlayerButtons.Fire, Pressed = c.Pressed & ~PlayerButtons.Fire } : c with { Held = c.Held & ~PlayerButtons.Fire, Pressed = c.Pressed & ~PlayerButtons.Fire };
@@ -27,7 +27,8 @@ PlayerCommand Think()
     var press = Plays(); if (reads == null || g.Stage != Stage.Play || g.Hunter.Act == MantisProject.Blade.Act.Down || g.Reading) return press;
     return g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } foe ? reads.Press(g, foe) : press;
 }
-PlayerCommand Plays() => stay && at > 0 && g.Tick >= at && (last_ ??= g.Hunter.Blows is [.., { Who: { Health: <= 0 } cut }] ? cut : g.Foes.MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet))) is { } done ? Goes(done, false) : near && g.Foes.Where(f => f.Here).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } to ? Goes(to) : wet == null ? pilot.Think() : wet.Press(g);
+PlayerCommand Plays() => stay && at > 0 && g.Tick >= at && (last_ ??= g.Hunter.Blows is [.., { Who: { Health: <= 0 } cut }] ? cut : g.Foes.MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet))) is { } done ? Goes(done, false) : near && g.Foes.Where(f => f.Here).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } to ? Goes(to) : wet == null ? rush != null && g.Foes.FirstOrDefault(f => f.Here) is { } one ? rush.Press(g, one) : pilot.Think() : wet.Press(g);
+// RUSH=1 always strikes, as against the blind serpent.
 // STAY=1 stands still after TICK and looks at what has been cut.
 // ENDS=1 is for whoever is hard to kill: at TICK the nearest foe takes a wound that ends it, if TICK is given.
 // NEAR=1 only walks up to the nearest foe, stops two steps before it and looks at it.
