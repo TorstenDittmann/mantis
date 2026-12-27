@@ -12,7 +12,7 @@ The [Unreal Engine review](unreal-engine-review.md) motivated 19 changes in Mant
 | 4 | [Navigation edits](../src/Mantis.Core/NavMeshChanges.cs) | Above 32 dirty tiles, the mesh now records tight bounds in up to 16 spatial bins. This reduces needless path invalidation between distant edits. Agents in a touched bin can still replan, as can agents that missed the bounded history. |
 | 5 | [Solid.SpiralStairs](../src/Mantis.Rendering/SolidStairs.cs) | Pass tread count, inner radius, radial width, rise per tread and total signed degrees. A partial turn makes a curved stair. Each step spans at most 90 degrees and gets a matching convex hull. Check the space under the next turn against character height. |
 | 6 | [ProjectileStep.Sweep](../src/Mantis.Core/ProjectileStep.cs) | Sweep one fixed-orientation shape for a tick. Reflect by default or supply a velocity response for each hit. Stop on zero velocity, repeated zero progress or the impact cap. The result reports unused seconds. |
-| 7 | [InputContext](../src/Mantis.Game/InputContext.cs) | Process the menu first. Pass consumed action indices to `Filter` using a separate output frame per layer. Consumed held buttons remain hidden through the release frame. Use the filtered frame for commands and payloads. Reset after replacing the action map. |
+| 7 | [InputContext](../src/Mantis.Game/InputContext.cs) | Process the menu first. Pass consumed action indices to `Filter` using a separate output frame per layer. The previous hold and its release stay hidden. A fresh press after release reaches the next layer even within the same tick. Use the filtered frame for commands and payloads. Reset after replacing the action map. |
 | 8 | [Perception.SendNoise](../src/Mantis.Core/PerceptionSchedule.cs) | Call `Listen` at emission and queue its result with a unique delivery ID per listener. Arrival uses distance divided by speed, rounded up to whole 60 Hz ticks. Doors moving during flight do not change that observation. |
 | 9 | [Emitter limits](../src/Mantis.Game/SpatialAudio.cs) | Give related one-shots the same `Emitter` and a positive `EmitterLimit`. A full emitter rejects another sound before mixing or global voice selection. `EmitterDrops` is included in `Dropped`. Loops and gameplay noise events are independent. |
 | 10 | [CachedCondition](../src/Mantis.Core/BehaviorTree.cs) | Assign each pure condition a nonzero mask of facts. Pass the union of changed bits to `Tick(context, tick, changedFacts)`, including changes on inactive branches. The two-argument overload rechecks every fact. Actions and ordinary conditions stay live. Reset and restore invalidate the cache. |
@@ -29,13 +29,32 @@ For a replayable game, save the claims, status state, scheduled deliveries, sigh
 | 14 | [Assets.AcquireGroup](../src/Mantis.Game/Assets.Groups.cs) | Each consumer holds an `AssetLease` until it no longer needs the group. Await its `Task` or poll progress. Cancelling a lease withdraws only that consumer. Manual `LoadGroup` pins the group until `Unload` and its `Cancel` still stops the shared load. Use leases consistently for independently cancellable owners. |
 | 15 | [RootMotion.Approach](../src/Mantis.Rendering/RootMotion.cs) | For a travelling clip, pass the normalized interval within one cycle, remaining target displacement in local XZ and a correction limit in metres per step. Subtract the hand offset for a ledge. Recompute from the actual position after `motor.Follow` handles obstacles. A blocked or capped step can miss the target. |
 | 16 | [VisualPose](../src/Mantis.Rendering/VisualPose.cs) | Update the animator at full rate for root travel, hit detection and gameplay. `Sample(tick, 4, agentId % 4)` staggers visual work. Call `Apply` only when it returns true. First samples and state changes update immediately. Optional seconds per bone decay the last visible pose's offset. Reset after seeking. |
-| 17 | [DynamicInstances](../src/Mantis.Rendering/DynamicInstances.cs) | Edit through the indexer. Each consumer can call `ChangesSince` with its own saved revision. The [renderer](../src/Mantis.Graphics/Uploads.cs) merges adjacent edits. It falls back to a full upload for small buffers, more than 512 missed edits, over 128 runs, dense changes or buffers without a reusable prior pose. Check `InstanceUploadBytes` for traffic. |
+| 17 | [DynamicInstances](../src/Mantis.Rendering/DynamicInstances.cs) | Edit through the indexer. Each consumer can call `ChangesSince` with its own saved revision. The [renderer](../src/Mantis.Graphics/Uploads.cs) merges adjacent edits. For 64–255 instances it tracks up to 64 edits and copies up to four runs. At 256 or more it tracks 512 edits and copies up to 128 runs. Smaller buffers, stale revisions, excess runs, dense changes and missing prior poses get a full upload. Check `InstanceUploadBytes` for traffic. |
 | 18 | [UiScreen.CacheMeasurements](../src/Mantis.Rendering/Ui/UiScreen.cs) | Opt in on a retained tree. Built-in layout setters invalidate affected ancestors. Custom widgets call `InvalidateMeasure()` after a size-affecting change. Resize and theme changes remeasure as needed. Arrangement, scrolling, hit testing and painting still run. |
 | 19 | [IDeltaRewindGame](../src/Mantis.Game/TimeControl.cs) | Each live rewind delta refers directly to one full snapshot. `FullEvery` defaults to eight checkpoints. One disables deltas. Return null for a full snapshot. Encode removals and generations. [CheckpointDelta](../src/Mantis.Game/CheckpointDelta.cs) can replace changed 32-byte blocks of a fixed-size table. A missing base forces a full capture. Regular recording seeks and network formats are unchanged. |
 
 See the [gameplay tests](../tests/Mantis.Tests/EngineSystemsTests.cs), [animation tests](../tests/Mantis.Tests/AnimatorTests.cs), [widget tests](../tests/Mantis.Tests/UiTests.cs), [lease tests](../tests/Mantis.Tests/AssetPackTests.cs) and [rewind fixture](../tests/rewind-fixture.cs) for complete calls.
 
+## Follow-up measurements
+
+This pass compares [84be76c10](https://github.com/TorstenDittmann/mantis/commit/84be76c10) with the changes to input, command batching and particle uploads. The CPU tests used the same Release benchmark executables on both revisions, with tiered compilation off and one pinned CPU on the Linux machine described below. Each number is the median of five process medians, alternating which revision ran first. All benchmark checksums matched.
+
+| Workload | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Filter 64 actions with 32 triggers, consuming four | 0.404 µs | 0.185 µs | 54.2% |
+| Enqueue and drain 500 shuffled commands | 87.824 µs | 37.221 µs | 57.6% |
+| Enqueue and drain 500 ordered commands | 19.872 µs | 4.962 µs | 75.0% |
+| Desktop particle review, nine samples over 12 seconds | 1,884,760 B | 1,512,440 B | 19.8% |
+
+The filter copies one frame and adjusts only blocked or consumed actions. The [input benchmark](../benchmarks/engine-queries.cs) also measures individual button changes. Medians rose from 385.2 to 389.6 ns for eight actions and 359.0 to 372.0 ns for 64. Picket's complete sample and command went from 1.423 to 1.321 µs. The ranges overlap for these three measurements, so small differences may be noise.
+
+Ordered commands swap buffers on drain. Shuffled commands sort indices and copy each payload once. The command tests check all keys, stable ties and writes during consumption against the expected sequence.
+
+The [particle test](../tests/particles-smoke.cs) sums `UploadedBytes` at quarter detail. Full detail took 3,659,640 bytes in both runs. To reproduce the baseline total, use the same test script on both revisions so the earlier build also prints exact byte counts. The [geometry test](../tests/geometry-smoke.cs) independently checks actual browser copies and pixels. Two edits across the ends of a 75-slot pool copied 160 of 6,000 bytes. Five separate runs copied all 6,000 bytes to limit command overhead. See the [verification record](progress/2026-12-27-engine-systems-follow-up.md) for coverage.
+
 ## Measurements
+
+These numbers record the original implementation of the 19 systems. See the [follow-up](#follow-up-measurements) for updated costs for input and command batches.
 
 Linux x86-64, Intel Xeon Platinum 8573C cloud VM, .NET SDK 11.0.101, Release, tiered compilation off. Each process warmed one batch and took seven samples. CPU times are medians of three process medians on one pinned CPU, in microseconds per workload. Rendering tests used software Vulkan and Chromium WebGPU. The GPU measurements count transfer bytes. Actual frame rate and hardware GPU time depend on the game and device.
 
@@ -85,15 +104,17 @@ The lease workload confirmed a single shared load task, no premature unload when
 
 ### Reproduce
 
-Run from the repository root. On Linux, prefix the benchmark commands with `taskset --cpu-list 1` to use the same affinity if that CPU is available. Run each three times on an otherwise idle host. For navigation, use the [same workload](../benchmarks/navigation-edits.cs) on both revisions. CPU timings vary between machines.
+Run from the repository root. On Linux, prefix the benchmark commands with `taskset --cpu-list 1` to use the same affinity if that CPU is available. Run each three times for the original measurements or five times per revision for the follow-up on an otherwise idle host. For navigation, use the [same workload](../benchmarks/navigation-edits.cs) on both revisions. CPU timings vary between machines.
 
 ```sh
 export DOTNET_TieredCompilation=0
 dotnet run -c Release benchmarks/engine-systems.cs
+dotnet run -c Release benchmarks/engine-queries.cs
 dotnet run -c Release benchmarks/navigation-edits.cs
 unset DOTNET_TieredCompilation
 dotnet run -c Release tests/emitter-cap-smoke.cs
 dotnet run -c Release tests/geometry-smoke.cs
+dotnet run -c Release tests/particles-smoke.cs
 dotnet run -c Release tests/shadow-pool-smoke.cs
 dotnet run -c Release tests/temporal-smoke.cs
 dotnet run -c Release tests/fonts-smoke.cs
