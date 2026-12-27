@@ -7689,6 +7689,14 @@
       "path": "sound/made/tune_dawn_3.ogg",
       "stream": true
     },
+    "tune_dawn_4": {
+      "path": "sound/made/tune_dawn_4.ogg",
+      "stream": true
+    },
+    "tune_dawn_5": {
+      "path": "sound/made/tune_dawn_5.ogg",
+      "stream": true
+    },
     "tune_night_0": {
       "path": "sound/made/tune_night_0.ogg",
       "stream": true
@@ -7703,6 +7711,22 @@
     },
     "tune_night_3": {
       "path": "sound/made/tune_night_3.ogg",
+      "stream": true
+    },
+    "tune_night_4": {
+      "path": "sound/made/tune_night_4.ogg",
+      "stream": true
+    },
+    "tune_night_5": {
+      "path": "sound/made/tune_night_5.ogg",
+      "stream": true
+    },
+    "tune_night_6": {
+      "path": "sound/made/tune_night_6.ogg",
+      "stream": true
+    },
+    "tune_night_7": {
+      "path": "sound/made/tune_night_7.ogg",
       "stream": true
     },
     "tune_page": {
@@ -7723,6 +7747,18 @@
     },
     "tune_town_2": {
       "path": "sound/made/tune_town_2.ogg",
+      "stream": true
+    },
+    "tune_town_3": {
+      "path": "sound/made/tune_town_3.ogg",
+      "stream": true
+    },
+    "tune_town_4": {
+      "path": "sound/made/tune_town_4.ogg",
+      "stream": true
+    },
+    "tune_town_5": {
+      "path": "sound/made/tune_town_5.ogg",
       "stream": true
     },
     "twig_0": "sound/made/twig_0.ogg",
