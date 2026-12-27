@@ -15,7 +15,7 @@ internal sealed class AskGuide(string how, float skill = .9f, int seed = 1)
         var h = w.Hunter; var t = Nights.Of(w).Three; (_look, _pitch) = (0, 0); double x = 0, y = 0; PlayerButtons press = 0, hold = 0; if (h.Act == Act.Down || t.Mood == Asks.Away) return default; if (_cut > 0) _cut--; var one = t.Men[0]; float far = Far(h.Feet, one.Feet); var (s, side) = Hounds.Roadside.Along(t.Road, h.Feet); if (_s < 0) _s = s;
         void To(Vector3 at, float fast = 1) { var d = Flat(at - h.Feet); if (Length(d) < .3f) return; var u = Scale(Unit(d), fast); (x, y) = (Dot(u, Right(h.Ahead)), Dot(u, h.Ahead)); }
         void Cuts(Vector3 at, float reach) { if (Aim(h, at) < .4 && Far(h.Feet, at) < reach && _cut == 0) { press = PlayerButtons.Fire; _cut = 34; } }
-        void Parries() { foreach (var m in t.Men) if (m.Strikes) { int key = m.Age - m.Ticks; if (key != _seen) { _seen = key; _parries = _dice.Chance(skill); } Aim(h, m.Heart); int left = m.Now.Winds + 3 - m.Ticks; if (_parries && left is <= 5 and > -14) hold |= PlayerButtons.Aim; } }
+        void Parries() { foreach (var m in t.Men) if (m.Strikes) { int key = m.Age - m.Ticks; if (key != _seen) { _seen = key; _parries = _dice.Chance(skill); } Aim(h, m.Heart); int left = m.Now.Winds + 3 - m.Ticks; if (m.Feints ? !_parries && left is <= 5 and > 0 : _parries && left is <= 5 and > -14) hold |= PlayerButtons.Aim; } }
         switch (t.Mood)
         {
             case Asks.Waits: Aim(h, one.Heart); if (far > 3.2f) y = .8; break;

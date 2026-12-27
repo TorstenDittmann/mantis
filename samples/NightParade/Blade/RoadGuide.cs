@@ -22,7 +22,8 @@ internal sealed class RoadGuide(string how, float skill = .9f, int seed = 1)
         else if (m.Mood is Alone.Listens or Alone.Follows or Alone.Aids && how != "fight" || m.Mood == Alone.Posted) On(0);
         else
         {
-            Aim(h, m.Heart); bool strikes = m.Mood is Alone.Drills or Alone.Fights; int left = m.Winds_ + 2 - m.Ticks, key = m.Age - m.Ticks; if (strikes && key != _seen) { _seen = key; _parries = _dice.Chance(skill); }
+            Aim(h, m.Heart); if (m.Longs && how == "fight") { if (m.Age - m.Ticks != _seen) { _seen = m.Age - m.Ticks; _parries = _dice.Chance(skill); } if (_parries) { if (m.Ticks > 30 && far > 1.3f) (y, hold) = (1, PlayerButtons.Sprint); } else if (m.Ticks > 50) x = 1; return new(MoveX: x, MoveY: y, LookX: _look, LookY: _pitch, Held: hold); }
+            bool strikes = m.Mood is Alone.Drills or Alone.Fights; int left = m.Winds_ + 2 - m.Ticks, key = m.Age - m.Ticks; if (strikes && key != _seen) { _seen = key; _parries = _dice.Chance(skill); }
             if (strikes && _parries && left is <= 4 and > -8) hold |= PlayerButtons.Aim; if (far > 2.7f) y = far > 4 ? .8 : .35; else if (far < 2.0f && how != "fight") y = -.5;
             if (how == "fight") { if (m.Open || left > 24 || m.Mood == Alone.Drills && m.Ticks < 0) { y = far > 1.8f ? .9 : 0; if (far < 2.2f && _cut == 0) { press = PlayerButtons.Fire; _cut = 32; } } else if (far < 2.4f && left < 14 && !_parries) y = -.8; }
         }

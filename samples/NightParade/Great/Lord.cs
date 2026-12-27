@@ -31,6 +31,7 @@ internal sealed class Lord : Foe
     public bool Patient { get; init; }
 
     public Lord(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 59); Health = 100; Guard = new(w); }
+    public override bool Cuttable => false;
     public override Vector3 Ink => new(.10f, .40f, .88f); public override bool Here => Mood != Order.Gone;
     public override bool Hostile => Mood is not (Order.Gone or Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers);
     public override bool Open => Mood == Order.Bursts; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
