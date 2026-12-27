@@ -55,7 +55,7 @@ internal sealed class Lend : Hunt
     // ---------------------------------------------------------------- what one finds
 
     /// <summary>The place at the end of the pier where one waits, and where the ladles hang on the frame above the temple.</summary>
-    private static Vector3 Bench => Amagaura.On(.9f, .1f, -.55f);
+    internal static Vector3 Bench => Amagaura.On(.9f, .1f, -.55f);
     internal static readonly Vector3 Row = new(-10.2f, Sunken.Brim + 2.65f, 45.25f), Sixth = new(.95f, 2.02f, Workshop.Front + .10f);
     private static readonly (string Id, Func<Vector3> At, string Look, string Text, string Noted, float Reach)[] Clues =
     [
@@ -272,7 +272,7 @@ internal sealed class Lend : Hunt
     /// <summary>For whoever plays it through: which sign is next and from where one sees it, and at last the end of the pier. Whoever has to write the name first stays where they are.</summary>
     internal static Vector3? Goal(ProjectGame w) => Step_(w) != "signs" || w.Hunter.Seated ? null : Next(w) is { } next ? next.Stands() : w.Fact("ladle.name") == "" ? null : Bench;
     /// <summary>Where the pier begins, and whether somebody stands on it: beside it the water soon gets too deep to walk.</summary>
-    internal static Vector3 Shore => Amagaura.On(0, 0, -Pier.Long - 1.5f);
+    internal static Vector3 Shore => Amagaura.On(0, 0, -Pier.Long - 3);
     internal static Vector3 Boards => Amagaura.On(0, 0, -Pier.Long + 4);
     internal static bool Out(Vector3 p) => Far(p, Amagaura.On(0, 0, -Pier.Long * .5f)) < Pier.Long * .5f + 1;
     private static (string Id, Func<Vector3> Stands)? Next(ProjectGame w) { foreach (var c in Way) if (!Has(w, c.Id) || c.Id == "sixth" && w.Fact("ladle.kasa") == "") return c; return null; }

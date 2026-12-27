@@ -58,7 +58,11 @@ internal static class Steps
         if (step == "fight" && Lend.Of(w).Bout is { } b)
         {
             var theirs = boat.To(new(2.35f, .5f, .2f)); if (w.Running!.Asks(w)) return ("Decide what becomes of them", theirs); if (Lend.Of(w).Kneels >= 0) return ("Look to the side. They come up", theirs);
-            if (boat.Full > .30f) return ("Hang the lantern on the other side, then throw out the water [look]", boat.To(Skiff.Pegs(-b.Peg)));
+            // The other side is quiet for a few breaths, and in these one throws out the water. Nami's side is no place for the lantern.
+            int her = b.Comes <= 420 ? 0 : b.Round < MathF.PI / 2 ? 1 : -1; var over = boat.To(Skiff.Pegs(-b.Peg)); if (her == b.Peg) return ("Hang the lantern on the side away from Nami’s boat [look]", over);
+            // Whoever moves the light again at once fools nobody, so between two times one takes ladles away. Only a boat that is half full cannot wait.
+            if (b.Moved < 330 && boat.Full > .05f || boat.Full > .55f && (b.Moved < 600 || her == -b.Peg)) return ("Throw out the water, again and again [look]", w.Hunter.Feet + new Vector3(0, .35f, 0));
+            if (boat.Full > .30f && b.Moved >= 600 && her != -b.Peg) return ("Hang the lantern on the other side. They follow the light [look]", over);
             return w.Hunter.Hook.Out ? ("Pull each ladle that comes over the rail out of its hand [guard]", boat.To(new(b.Peg * 1.0f, .7f, .2f))) : ("Take the boat hook [look]", boat.To(Skiff.Beam));
         }
         if (!Has(w, "ladle.asked")) return Heard(w) ? ("Ask Isa what knocks [look]", One(w, "isa")) : ("Sit down with Isa at her fire", Isa.Home.On(.9f, Isa.Floor + .3f, 2.3f));

@@ -146,10 +146,10 @@ internal static class Steps
     private static Goal? Ladle(ProjectGame w)
     {
         if (w.Fact("hunt.ladle") != "signs" || w.Running is not Lend) return null; var all = w.Everything().ToArray();
-        if (Lend.Goal(w) is not { } stands) return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait");
+        if (Lend.Goal(w) is not { } stands) return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait"); string looks = Coast.Steps.Next(w, "ladle") is { } now ? Goals.Bare(Goals.Front(now.Do)) : LooksFor;
         // The pier is reached over its boards and not through the water.
-        var feet = w.Hunter.Feet; bool there = Lend.Out(stands), here = Lend.Out(feet); if (there != here) { var (from, on) = there ? (Lend.Shore, Lend.Boards) : (Lend.Boards, Lend.Shore); return new("ladle.look", LooksFor, Far(feet, from) < 2.2f || Far(feet, on) < Far(from, on) - 1 ? on : from) { Place = "amagaura" }; }
-        return all.Where(x => x.Id.StartsWith("ladle.") && x.Id is not ("ladle.wait" or "ladle.lend") && Far(x.At, stands) < 4).MinBy(x => Far(x.At, stands)) is { } sign ? Hand(w, all, sign.Id) : new("ladle.look", LooksFor, stands) { Place = "amagaura" };
+        var feet = w.Hunter.Feet; bool there = Lend.Out(stands), here = Lend.Out(feet); if (there != here) { var (from, on) = there ? (Lend.Shore, Lend.Boards) : (Lend.Boards, Lend.Shore); return new("ladle.look", looks, Far(feet, from) < 2.2f || Far(feet, on) < Far(from, on) - 1 ? on : from) { Place = "amagaura" }; }
+        return all.Where(x => x.Id.StartsWith("ladle.") && x.Id != "ladle.lend" && (x.Id != "ladle.wait" || w.Fact("ladle.name") != "" && Lend.Goal(w) == Lend.Bench) && Far(x.At, stands) < 4).MinBy(x => Far(x.At, stands)) is { } sign && (Far(feet, stands) < 1.6f || Vector3.Distance(sign.At, w.Hunter.Eyes) < sign.Reach) ? Hand(w, all, sign.Id) : new("ladle.look", looks, stands) { Place = "amagaura" };
     }
     private static Goal? Temple(ProjectGame w)
     {
