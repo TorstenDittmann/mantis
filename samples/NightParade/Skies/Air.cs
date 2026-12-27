@@ -40,6 +40,18 @@ internal sealed class Air
     /// <summary>How much of a ring stands around the moon: in the thin veil of spring, and in the frost over the snow.</summary>
     private static float Ring(ProjectGame w, Vector3 at, in Spell air) => Night(w) * (1 - MathF.Min(1, 4 * (air.Rain + air.Snow))) * Year.At(w, Isle.At(at)) switch { Region.White => .8f, Region.Shut => .55f, _ => 0 };
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), float> Groves = [];
+    /// <summary>How close the trees stand around a place, from 0 to 1. It changes softly on the way, because the light follows it.</summary>
+    private static float Trees(Vector3 at)
+    {
+        const float cell = 9; float x = at.X / cell, z = at.Z / cell; int i = (int)MathF.Floor(x), k = (int)MathF.Floor(z); x = Easing.Smooth(x - i); z = Easing.Smooth(z - k);
+        float Grove(int a, int b)
+        {
+            if (Groves.TryGetValue((a, b), out float known)) return known; float sum = 0; for (int n = 0; n < 9; n++) sum += Forest.Thick((a + (n % 3 - 1) * .8f) * cell, (b + (n / 3 - 1) * .8f) * cell); return Groves[(a, b)] = Easing.Smooth(sum / 9 / .42f);
+        }
+        return float.Lerp(float.Lerp(Grove(i, k), Grove(i + 1, k), x), float.Lerp(Grove(i, k + 1), Grove(i + 1, k + 1), x), z);
+    }
+
     /// <summary>The hours that have passed since the first noon.</summary>
     internal static float Clock(ProjectGame w) => (Moon.Night(w) + 13) * 24 + (w.Hour < 12 ? w.Hour + 24 : w.Hour);
     /// <summary>How hard it rains on the wet coast at an hour of <see cref="Clock"/>, from 0 to 1.</summary>
@@ -107,7 +119,7 @@ internal sealed class Air
         float free = Blade.WindStones.Free(w); if (free > 0) _spell = _spell with { Mist = _spell.Mist * (1 - .85f * free) };
         // Who moves the moon also sweeps the air before it.
         if (Sites.All.Sky(w) is { } made) _spell = _spell with { Mist = _spell.Mist * .3f * (1 - .7f * made.Swept), Clouds = _spell.Clouds * (1 - made.Swept) };
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Free = free, Wide = Tale.Parade.Thin(w), Moons = Moon.Ahead(w), Lit = Moon.Lit(w), Bow = Bow.Share(w, canvas.Eye), Sign = Mountain.Sign.Share(w), Halo = Ring(w, canvas.Eye, _spell), Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Free = free, Wide = Tale.Parade.Thin(w), Low = Tale.Parade.Low(w, canvas.Eye), Moons = Moon.Ahead(w), Lit = Moon.Lit(w), Bow = Bow.Share(w, canvas.Eye), Sign = Mountain.Sign.Share(w), Under = Trees(canvas.Eye), Halo = Ring(w, canvas.Eye, _spell), Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
     }

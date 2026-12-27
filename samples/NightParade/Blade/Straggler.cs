@@ -73,7 +73,10 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
             case Alone.Home:
                 // The drum of his side answers, he goes in, and the marsh takes him back. His fireflies go to the others.
                 look = Unit(Flat(Marsh.Middle - Feet)); level = Mix(level, 0, .12f); if (Ticks == 46) Knock(1); if (Ticks == 104) w.Cue("marsh-drum", Feet + Scale(look, 26), .8f); if (Ticks is > 150 and < 420) { goal = Feet + Scale(look, 2); speed = 1.3f; } if (Ticks > 560) { Leave(); return; } break;
-            case Alone.Falls: up = Math.Clamp(1 - Ticks / 34f, 0, 1); lean = .5f * (1 - up); if (Ticks == 20) w.Cue("geta", Feet, .7f); if (Ticks > 200) { Leave(); w.Facts["road.lost"] = "fell"; } break;
+            case Alone.Falls:
+                // It is a soldier. Struck for the last time it stands to attention, its lights leave through the neck, and then nothing holds the pieces together any more. What falls where is in RankShape.
+                level = Mix(level, 0, .22f); lean = Ticks < 9 ? -.20f : 0; if (Ticks == 24) Knock(1); if (Ticks == 40) w.Cue("breath", Heart, .5f); if (Ticks is 71 or 76) w.Cue("sleeve-falls", Feet, Ticks == 71 ? 1 : .7f); if (Ticks == 74) w.Cue("plates-fall", Feet, 1); if (Ticks == 86) w.Cue("hat-rolls", Feet - Scale(Ahead, 1.1f), 1); if (Ticks == 100) w.Cue("spear-falls", Feet + Right(Ahead), 1);
+                if (Ticks > 230) { var on = FormattableString.Invariant($"{Feet.X:F2}:{Feet.Z:F2}:{Ahead.X:F3}:{Ahead.Z:F3}:{(Short ? 1 : 0)}"); Leave(); w.Facts["road.lost"] = "fell"; w.Facts["road.pieces"] = on; } break;
         }
         var old = Feet; var way = Flat(goal - Feet); float left = Length(way); if (speed > 0 && left > .05f) Feet = Ground.Walk(Feet, Scale(way, MathF.Min(speed / 60, left * .2f) / left), .24f); else Feet.Y = Ground.Floor(Feet); if (Mood == Alone.Home) Feet.Y -= 1.75f * Easing.Smooth(Math.Clamp((Ticks - 290) / 250f, 0, 1)); if (Stands && far < .6f && far > .01f) Feet = Ground.Walk(Feet, Scale(toward, -(.62f - far) * .5f), .24f);
         if (Length(look) > .1f) Ahead = Turn(Ahead, Unit(Flat(look)), .08f); float went = Far(old, Feet), step = went > .003f ? (Pose.Step == 0 ? .01f : Pose.Step) + went * 3.9f : Mix(Pose.Step, 0, .2f) is var s && s < .05f ? 0 : s; if (went > .003f && MathF.Floor(step / 3.1416f) != MathF.Floor(Pose.Step / 3.1416f)) w.Cue("spear-step", Feet, .7f);
@@ -208,19 +211,27 @@ internal sealed class Nights
     }
 
     public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); AskersShape.Draw(canvas, w, n.Three); n.Moku.Draw(canvas); } }
+    private readonly RankShape _pieces = new();
+    /// <summary>What is left of it lies where it fell, for as long as the game lasts.</summary>
+    private void Pieces(Canvas canvas)
+    {
+        if (_w.Fact("road.pieces").Split(':') is not { Length: 5 } p) return; float F(int i) => float.Parse(p[i], CultureInfo.InvariantCulture); var feet = Ground.On(new(F(0), 0, F(1))); float away = Vector3.Distance(canvas.Eye, feet); if (away > 90 || !canvas.Sees(feet, 4, 90)) return; var ahead = Vector3.Normalize(new Vector3(F(2), 0, F(3)));
+        _pieces.Clear(); _pieces.Add(new(feet, ahead, 1, 0, 0, 0, 0, 0, ahead), 1, 93, p[4] == "1" ? Bears.Stump : Bears.Spear, false, feet.Y, RankShape.Seen(away), falls: 9999); _pieces.Show(canvas, "road-pieces");
+    }
     private void Show(Canvas canvas)
     {
-        var m = Lost; if (m.Mood == Alone.Away) return; var p = RankPose.Between(m.Was, m.Pose, canvas.Blend); float away = Vector3.Distance(canvas.Eye, p.Feet); if (away > 160 || !canvas.Sees(p.Feet, 4, 160)) return; float time = canvas.Time, dusk = Air.Dark(_w) ? 1 : 0; static float D(int k, uint s) => SeededNoise.At(k, seed: 2500 + s);
-        _shape.Clear(); var held = _shape.Add(p, 1, 93, m.Short ? Bears.Stump : Bears.Spear, false, Ground.Height(p.Feet.X, p.Feet.Z), RankShape.Seen(away)); _shape.Show(canvas, "road-lost"); if (dusk == 0) return;
+        Pieces(canvas); var m = Lost; if (m.Mood == Alone.Away) return; var p = RankPose.Between(m.Was, m.Pose, canvas.Blend); float away = Vector3.Distance(canvas.Eye, p.Feet); if (away > 160 || !canvas.Sees(p.Feet, 4, 160)) return; float time = canvas.Time, dusk = Air.Dark(_w) ? 1 : 0; static float D(int k, uint s) => SeededNoise.At(k, seed: 2500 + s);
+        _shape.Clear(); var held = _shape.Add(p, 1, 93, m.Short ? Bears.Stump : Bears.Spear, false, Ground.Height(p.Feet.X, p.Feet.Z), RankShape.Seen(away), falls: m.Mood == Alone.Falls ? m.Ticks + canvas.Blend : -1); _shape.Show(canvas, "road-lost"); if (dusk == 0) return;
         // He has kept the fireflies of his side, one flash in four seconds, and between two of them he is nearly dark. When the spear knocks on the ground they start.
-        bool falls = m.Mood == Alone.Falls || m.Mood == Alone.Home && m.Ticks > 330; int gone = m.Mood == Alone.Home ? m.Ticks - 330 : m.Ticks; float alive = falls ? 1 - Easing.Smooth(MathF.Min(1, gone / 30f)) : 1, knock = MathF.Max(0, 1 - (m.Age - m.Knocked + canvas.Blend) / 34f), beat = time / 4 - MathF.Floor(time / 4), flash = Easing.Smooth(Math.Clamp(beat / .16f, 0, 1)) * (1 - Easing.Smooth(Math.Clamp((beat - .24f) / .4f, 0, 1))), shine = .22f + .78f * MathF.Max(knock * .9f, m.Mood is Alone.Listens or Alone.Follows or Alone.Posted ? flash : flash * .3f);
+        bool falls = m.Mood == Alone.Falls || m.Mood == Alone.Home && m.Ticks > 330; int gone = m.Mood == Alone.Home ? m.Ticks - 330 : m.Ticks; bool ends = m.Mood == Alone.Falls; if (ends) gone -= 32; float alive = falls ? 1 - Easing.Smooth(Math.Clamp(gone / 26f, 0, 1)) : 1, knock = MathF.Max(0, 1 - (m.Age - m.Knocked + canvas.Blend) / 34f), beat = time / 4 - MathF.Floor(time / 4), flash = Easing.Smooth(Math.Clamp(beat / .16f, 0, 1)) * (1 - Easing.Smooth(Math.Clamp((beat - .24f) / .4f, 0, 1))), shine = .22f + .78f * MathF.Max(knock * .9f, m.Mood is Alone.Listens or Alone.Follows or Alone.Posted ? flash : flash * .3f);
+        if (ends) shine = MathF.Max(shine, Easing.Smooth(Math.Clamp((gone + 22) / 12f, 0, 1)));
         for (int i = 0; i < 14; i++)
         {
             float a = D(i, 1) * MathF.Tau; var sway = new Vector3(MathF.Sin(time * (1.7f + D(i, 2)) + a), MathF.Sin(time * (1.3f + D(i, 3)) + 2 * a), MathF.Cos(time * (1.5f + D(i, 4)) + a)); Vector3 on = i < 2 ? held.Head - new Vector3(0, .055f, 0) + p.Ahead * .10f + Exact.Right(p.Ahead) * ((i * 2 - 1) * .036f) + sway * .003f : i < 9 ? held.Heart + sway * .085f + new Vector3(0, .16f * (i - 5) / 3f, 0) : Vector3.Lerp(held.Hand, held.Tip, .08f + .21f * (i - 9)) + sway * .014f;
             Put(i, on, (.0085f + .0013f * away) * (.35f + .65f * (i < 2 ? .8f : shine)) * alive);
         }
         float since = falls ? gone + canvas.Blend : m.Age - m.Struck_.Age + canvas.Blend, life = falls ? 190 : 50;
-        for (int i = 0; i < 18; i++) { int k = i + 40; float s = since / 60, a = D(k, 5) * MathF.Tau, o = (falls ? .5f : 1.5f) * (.4f + D(k, 6)); bool flies = since >= 0 && since < life && (falls || i < 9); var from = falls ? held.Heart + new Vector3(0, .5f, 0) : m.Struck_.At; Put(14 + i, flies ? from + new Vector3(MathF.Sin(a) * o, falls ? 1.3f * (.5f + D(k, 7)) : .8f * (D(k, 7) - .3f), MathF.Cos(a) * o) * (1 - MathF.Exp(-1.6f * s)) : p.Feet, flies ? (.0065f + .001f * away) * (1 - since / life) : 0); }
+        for (int i = 0; i < 18; i++) { int k = i + 40; float s = since / 60, a = D(k, 5) * MathF.Tau, o = (ends ? .16f + .10f * s * s : falls ? .5f : 1.5f) * (.4f + D(k, 6)); bool flies = since >= 0 && since < life && (falls || i < 9); var from = ends ? p.Feet + new Vector3(0, 1.36f, 0) : falls ? held.Heart + new Vector3(0, .5f, 0) : m.Struck_.At; Put(14 + i, flies ? from + new Vector3(MathF.Sin(a) * o, ends ? 2.4f * (.35f + D(k, 7)) : falls ? 1.3f * (.5f + D(k, 7)) : .8f * (D(k, 7) - .3f), MathF.Cos(a) * o) * (1 - MathF.Exp(-1.6f * s)) : p.Feet, flies ? (.0065f + .001f * away) * (1 - since / life) : 0); }
         canvas.Scene.Batches.Add(new(Fireflies.One, _lights) { Passes = RenderPass.Color, Id = "road-lost-lights" }); if (away < 60 && alive > 0)
         {
             // While he draws the spear back they burn brighter, and on the ground one sees which way it will go.

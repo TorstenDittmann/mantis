@@ -163,11 +163,34 @@ internal sealed class RankShape
         if (t >= 1) return stands; if (t <= 0) return lies; var a = Quaternion.CreateFromRotationMatrix(lies); var b = Quaternion.CreateFromRotationMatrix(stands); return Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(a, b, t)) * Matrix4x4.CreateTranslation(Vector3.Lerp(lies.Translation, stands.Translation, t));
     }
 
+    // How an armour ends that nobody is in: it stands to attention once more, and then every piece falls for itself.
+    private const float Gone = 46;
+    /// <summary>One piece on its way down: it waits, falls, and knocks on the ground once.</summary>
+    private static Matrix4x4 Drops(in Matrix4x4 from, Matrix4x4 to, float t, float start, float takes)
+    {
+        if (t <= start) return from; float q = MathF.Min(1, (t - start) / takes), b = (t - start - takes) / 9, y = float.Lerp(from.M42, to.M42, q * q) + (b is > 0 and < 1 ? .045f * MathF.Sin(b * Pi) : 0); var a = Mixed(to, from, 1 - q); a.M42 = y; return a;
+    }
+    /// <summary>The hat comes down on its rim, rolls away from the hunter in a bow, and lies down turning.</summary>
+    private static Matrix4x4 Rolls(in Matrix4x4 from, Vector3 at, Vector3 way, Vector3 side, float t)
+    {
+        const float R = .335f, Down = Gone + 10, Lands = Down + 30; float u = Math.Clamp((t - Lands) / 84, 0, 1), gone = 2.1f * (1 - (1 - u) * (1 - u)), v = Easing.Smooth(Math.Clamp((t - Lands - 56) / 44, 0, 1)); var spot = at + way * (.25f + gone) + side * (.75f * u * u);
+        var axle = Vector3.Normalize(Vector3.Lerp(side - way * (.5f * u), Vector3.UnitY, v) + way * (.30f * MathF.Sin(v * 17) * v * (1 - v) * 3)); var spin = Vector3.Cross(axle, way); spin = spin.LengthSquared() > .001f ? Vector3.Normalize(spin) : Vector3.UnitZ; var on = Vector3.Cross(spin, axle); var (s, c) = At(gone / R); var z = on * c + spin * s; var x = Vector3.Cross(axle, z);
+        spot.Y = Ground.Height(spot.X, spot.Z) + .012f + R * MathF.Sqrt(MathF.Max(0, 1 - axle.Y * axle.Y)); return Drops(from, new(x.X, x.Y, x.Z, 0, axle.X, axle.Y, axle.Z, 0, z.X, z.Y, z.Z, 0, spot.X, spot.Y, spot.Z, 1), t, Down, Lands - Down);
+    }
+    /// <summary>In the marsh the last cut sends the hat up. It comes down on the water behind him and stays there.</summary>
+    private static Matrix4x4 Floats(Vector3 feet, Vector3 way, Vector3 side, float water, int seed, float t)
+    {
+        const float Up = 3.1f, High = 1.62f; float lands = (Up + MathF.Sqrt(Up * Up + 19.6f * High)) / 9.8f, s = MathF.Min(t / 60, lands), since = MathF.Max(0, t / 60 - lands), rocks = .16f * MathF.Exp(-since * .5f) + .035f, on = since > 0 ? 1 : 0; float turn = Dice(seed, 90) * 2 - 1;
+        var at = feet + way * ((1.0f + .7f * Dice(seed, 91)) * s / lands) + side * (turn * .8f * s / lands); at.Y = MathF.Max(water + .02f, feet.Y + High + Up * s - 4.9f * s * s) + on * .012f * MathF.Sin(since * 2.2f + seed); float flight = s / lands;
+        return Matrix4x4.CreateRotationX(on > 0 ? rocks * MathF.Sin(since * 3.1f) : MathF.Tau * flight * (1 - .02f)) * Matrix4x4.CreateRotationZ(on * rocks * MathF.Cos(since * 2.6f + seed) * .7f) * Matrix4x4.CreateRotationY(turn * (4 * flight + .10f * MathF.Min(since, 40))) * Matrix4x4.CreateTranslation(at);
+    }
+
     /// <summary>Lays all pieces of one soldier where they belong. The seed gives each his own place in the mud.</summary>
-    public Held Add(RankPose p, int side, int seed, Bears bears, bool officer, float ground, int step, float light = 1)
+    public Held Add(RankPose p, int side, int seed, Bears bears, bool officer, float ground, int step, float light = 1, float falls = -1, float hatOff = -1)
     {
         var up = Vector3.UnitY; var ahead = p.Ahead; var right = new Vector3(-ahead.Z, 0, ahead.X); int k = side < 0 ? 0 : 1; var all = _all[step]; float brace = p.Level, tall = 1.0f + .05f * (Dice(seed, 70) - .5f); var tint = new Vector4(light, light, light, 1);
         // First the hat comes out of the water, then the breast, then the rest.
+        bool dry = falls >= 0; var back = -ahead; Vector3 Land(int part, float far) { var spot = Mud(part, far) + back * .3f; if (dry) spot.Y = Ground.Height(spot.X, spot.Z) + .03f; return spot; }
         float T(float from, float to) => Easing.Smooth(Math.Clamp((p.Up - from) / (to - from), 0, 1)); float hatUp = T(0, .72f), chestUp = T(.12f, .85f), armUp = T(.35f, 1), legUp = T(.05f, .55f);
         Vector3 L(float x, float y, float z) => p.Feet + right * x + up * y + ahead * z;
         Vector3 Mud(int part, float far) { float a = Dice(seed * 7 + part, 71) * Tau, r = far * (.4f + .6f * Dice(seed * 7 + part, 72)); return new(p.Feet.X + MathF.Sin(a) * r, ground + .02f, p.Feet.Z + MathF.Cos(a) * r); }
@@ -175,23 +198,30 @@ internal sealed class RankShape
 
         // The body stands sideways behind its spear.
         float hip = (.84f - .10f * brace) * tall, turn = .55f * brace * (bears == Bears.Fan ? .3f : 1); var front = Vector3.TransformNormal(ahead, Matrix4x4.CreateRotationY(-turn)); var lean = Vector3.Normalize(up + ahead * (p.Lean + .12f * brace) + right * p.Sway); float bob = .018f * MathF.Abs(MathF.Sin(p.Step));
-        var hips = L(0, hip - bob, 0); var chest = Frame(hips, front - lean * Vector3.Dot(front, lean), lean); var chestLies = Matrix4x4.CreateRotationX(-1.35f + .5f * Dice(seed, 73)) * Matrix4x4.CreateRotationY(Dice(seed, 74) * Tau) * Matrix4x4.CreateTranslation(Mud(1, .45f) + new Vector3(0, .035f, 0)); chest = Mixed(chestLies, chest, chestUp); Put(officer ? Chiefs : Chest_, chest);
-        var look = Vector3.Normalize(Vector3.Lerp(front, p.Aim with { Y = 0 }, .85f)); var neck = Vector3.Transform(new Vector3(0, .50f, .01f), chest) + lean * .17f; var hat = Matrix4x4.CreateRotationX(.10f + .10f * brace) * Frame(neck, look - lean * Vector3.Dot(look, lean), lean); hat = Mixed(Matrix4x4.CreateRotationX(.35f + .9f * Dice(seed, 75)) * Matrix4x4.CreateRotationY(Dice(seed, 76) * Tau) * Matrix4x4.CreateTranslation(Mud(2, .9f) + new Vector3(0, .03f, 0)), hat, hatUp); Put(officer ? Chief : Hat_, hat);
+        var hips = L(0, hip - bob, 0); var chest = Frame(hips, front - lean * Vector3.Dot(front, lean), lean); var chestLies = Matrix4x4.CreateRotationX(-1.35f + .5f * Dice(seed, 73)) * Matrix4x4.CreateRotationY(Dice(seed, 74) * Tau) * Matrix4x4.CreateTranslation(Mud(1, .45f) + new Vector3(0, .035f, 0)); chest = dry ? Drops(chest, chestLies with { Translation = Land(1, .45f) + new Vector3(0, .02f, 0) }, falls, Gone + 5, 23) : Mixed(chestLies, chest, chestUp); Put(officer ? Chiefs : Chest_, chest);
+        var look = Vector3.Normalize(Vector3.Lerp(front, p.Aim with { Y = 0 }, .85f)); var neck = Vector3.Transform(new Vector3(0, .50f, .01f), chest) + lean * .17f; var hat = Matrix4x4.CreateRotationX(.10f + .10f * brace) * Frame(neck, look - lean * Vector3.Dot(look, lean), lean); var stood = hat; hat = Mixed(Matrix4x4.CreateRotationX(.35f + .9f * Dice(seed, 75)) * Matrix4x4.CreateRotationY(Dice(seed, 76) * Tau) * Matrix4x4.CreateTranslation(Mud(2, .9f) + new Vector3(0, .03f, 0)), hat, hatUp); if (dry) hat = Rolls(stood, p.Feet, back, right, falls); else if (hatOff >= 0) { var floats = Floats(p.Feet, back, right, MathF.Max(ground, Marsh.Level), seed, hatOff); hat = p.Up > 0 && hatOff > 60 ? Mixed(floats, stood, hatUp) : floats; } Put(officer ? Chief : Hat_, hat);
 
         // Both hands are on the shaft: the right one at the hip, the left one before the breast. A spear that is not needed stands beside the foot.
         var level = Vector3.Normalize(Vector3.Lerp(up + right * .04f, p.Aim - up * .06f, Easing.Smooth(brace))); var hand = Vector3.Lerp(L(.27f, 1.02f, .16f), L(.20f, .90f, -.02f) + p.Aim * p.Reach, brace); Vector3 other = Vector3.Lerp(L(-.25f, .74f, .06f), hand + level * .62f, Easing.Smooth(MathF.Min(1, brace * 1.6f)));
         if (bears == Bears.Fan) { hand = Vector3.Lerp(L(.26f, .80f, .14f), L(.30f, 1.62f, .30f), brace) + ahead * (p.Reach * .5f) - up * (MathF.Max(0, p.Reach) * .8f); level = Vector3.Normalize(Vector3.Lerp(ahead * .5f - up, up + ahead * .35f, brace) + ahead * (MathF.Max(0, p.Reach) * 2.2f)); other = L(-.24f, .80f, .10f); }
-        var staff = Frame(hand, level, MathF.Abs(level.Y) > .95f ? ahead : up); var lies = Matrix4x4.CreateRotationY(Dice(seed, 77) * Tau) * Matrix4x4.CreateTranslation(Mud(3, .5f) + new Vector3(0, .01f, 0)); staff = Mixed(lies, staff, armUp); Put(bears == Bears.Spear ? Spear_ : bears == Bears.Stump ? Stump : Fan_, staff);
+        var staff = Frame(hand, level, MathF.Abs(level.Y) > .95f ? ahead : up); var lies = Matrix4x4.CreateRotationY(Dice(seed, 77) * Tau) * Matrix4x4.CreateTranslation(Mud(3, .5f) + new Vector3(0, .01f, 0)); staff = Mixed(lies, staff, armUp);
+        if (dry)
+        {
+            // Its foot knocks on the road, then it stands by itself for a moment, and falls last.
+            float knocks = Easing.Smooth(Math.Clamp((falls - 14) / 10, 0, 1)), q = Math.Clamp((falls - Gone - 24) / 40, 0, 1); var foot = new Vector3(hand.X, 0, hand.Z); foot.Y = Ground.Height(foot.X, foot.Z) + .02f; var aside = Vector3.Normalize(right + back * .8f); var (s, c) = At(q * q * Pi * .5f);
+            var stands = foot + (up * c + aside * s) * Aft; staff = Frame(Vector3.Lerp(staff.Translation, stands, knocks), Vector3.Lerp(level, up * c + aside * s, knocks), ahead); if (knocks < 1) staff.Translation = Vector3.Lerp(hand, stands, knocks);
+        }
+        Put(bears == Bears.Spear ? Spear_ : bears == Bears.Stump ? Stump : Fan_, staff);
         foreach (int s in (int[])[-1, 1])
         {
             var shoulder = Vector3.Transform(new Vector3(-s * .275f, .40f, .0f), chest); var to = s > 0 ? hand : other; var d = to - shoulder; float far = MathF.Max(.05f, d.Length()), reach = .56f; if (far > reach) { to = shoulder + d * (reach / far); d = to - shoulder; far = reach; }
             // Where the elbow is: down and out.
             const float a = .28f, b = .285f; float x = (a * a - b * b + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, a * a - x * x)); var along = d / far; var pole = right * (s * .55f) - up - ahead * .25f; pole = Vector3.Normalize(pole - along * Vector3.Dot(pole, along)); var elbow = shoulder + along * x + pole * h;
             var outer = Vector3.Normalize(right * s + pole * .3f); var upper = Hang(shoulder, elbow, outer); var lower = Hang(elbow, to, Vector3.Normalize(outer + up * .6f)); var flat = Matrix4x4.CreateRotationX(1.5f) * Matrix4x4.CreateRotationY(Dice(seed * 3 + s, 78) * Tau);
-            Put(Upper, Mixed(flat * Matrix4x4.CreateTranslation(Mud(5 + s, .7f)), upper, armUp)); Put(Fore_, Mixed(flat * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(Mud(8 + s, .9f)), lower, armUp));
+            Put(Upper, dry ? Drops(upper, flat * Matrix4x4.CreateTranslation(Land(5 + s, .7f)), falls, Gone + 2 + s, 29) : Mixed(flat * Matrix4x4.CreateTranslation(Mud(5 + s, .7f)), upper, armUp)); Put(Fore_, dry ? Drops(lower, flat * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(Land(8 + s, .9f)), falls, Gone + s, 25) : Mixed(flat * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(Mud(8 + s, .9f)), lower, armUp));
             // Feet go one after the other. Braced, the left one stands before the right.
             float swing = MathF.Sin(p.Step + (s > 0 ? 0 : Pi)), lift = MathF.Max(0, MathF.Cos(p.Step + (s > 0 ? 0 : Pi))) * MathF.Min(1, p.Step > 0 ? 1 : 0); var foot = L(s * (.10f + .03f * brace), .09f * lift, (s > 0 ? -.26f : .24f) * brace + .19f * swing * (p.Step > 0 ? 1 : 0)); foot.Y += Ground.Height(foot.X, foot.Z) - p.Feet.Y; var shin = Frame(foot, front + ahead, Vector3.Normalize(Vector3.Lerp(hips - up * .1f, foot + up, .45f) - foot));
-            Put(Shin_, Mixed(Matrix4x4.CreateRotationX(1.45f) * Matrix4x4.CreateRotationY(Dice(seed * 5 + s, 79) * Tau) * Matrix4x4.CreateTranslation(Mud(11 + s, .6f)), shin, legUp));
+            var shinLies = Matrix4x4.CreateRotationX(1.45f) * Matrix4x4.CreateRotationY(Dice(seed * 5 + s, 79) * Tau); Put(Shin_, dry ? Drops(shin, shinLies * Matrix4x4.CreateTranslation(Land(11 + s, .6f)), falls, Gone + 9 + 2 * s, 12) : Mixed(shinLies * Matrix4x4.CreateTranslation(Mud(11 + s, .6f)), shin, legUp));
         }
         return new(hat.Translation, Vector3.Transform(new Vector3(0, .25f, 0), chest), staff.Translation, Vector3.Transform(new Vector3(0, 0, bears == Bears.Spear ? Fore : bears == Bears.Fan ? .3f : Short), staff));
     }

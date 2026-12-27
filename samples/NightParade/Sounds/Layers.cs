@@ -339,6 +339,9 @@ internal static class Layers
         // The child in the silk house. It laughs in another room, and one must know in which.
         On("child-laughs", new Layer("child_laugh", 1, 5, 46) { Throat = true, Priority = 5, Vary = .02f, Clear = true }); On("child-cries", new Layer("child_cry", .8f, 3, 40) { Throat = true, Priority = 4, Vary = .02f });
         On("shoji", new Layer("shoji", .8f, 3, 40) { Vary = .04f });
+        // An armour in which nobody is comes down piece by piece. The hat is the last that moves, and the spear the last that falls.
+        On("sleeve-falls", new Layer("sleeve_falls", .8f, 3, 30) { Vary = .05f }); On("plates-fall", new Layer("plates_fall", 1, 5, 60) { Priority = 4, Vary = .03f }); On("hat-rolls", new Layer("hat_rolls", 1, 4.5f, 60) { Priority = 4, Vary = .02f, Clear = true }); On("spear-falls", new Layer("spear_falls", 1, 5, 60) { Priority = 4, Vary = .03f });
+        On("hat-struck", new Layer("hat_struck", 1, 5, 70) { Priority = 4, Vary = .04f }); On("hat-water", new Layer("hat_water", 1, 5, 50) { Priority = 3, Vary = .05f });
         // What people do with their hands afterwards. Wood on wood carries over the water, a hoe does not carry over a field.
         On("mallet", new Layer("mallet_board", 1, 9, 130) { Vary = .03f, Dull = 3200 }); On("hoe", new Layer("hoe", .8f, 4, 46) { Vary = .05f }); On("door-shuts", new Layer("door_shuts", .9f, 5, 60) { Vary = .02f, Clear = true }); On("door-opens", new Layer("door_opens", .8f, 5, 60) { Vary = .02f, Clear = true });
         On("patter", new Layer("foot_small", 1, 5, 36) { Vary = .08f, Priority = 3 }); On("patter-earth", new Layer("foot_small", 1, 4, 30) { Pitch = .85f, Dull = 900, Vary = .08f, Priority = 3 }); On("ball", new Layer("silk_ball", .7f, 2.5f, 30) { Vary = .05f });
