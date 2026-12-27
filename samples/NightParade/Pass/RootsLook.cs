@@ -12,7 +12,7 @@ namespace MantisProject.Pass;
 internal static partial class Roots
 {
     internal static readonly Look Wood = new("cedarbark", default) { Own = Alive },
-        Dug = new("loam", new Wear(.2f, 0, 0, .15f) { Uneven = .8f, Tint = new(.80f, .54f, .38f, .8f) }, .8f), Callus = new("hinoki", new Wear(.45f, .35f) { Uneven = .8f, Relief = .6f, Tint = new(.46f, .25f, .17f, .55f) }, .5f), Pale = new("hinoki", new Wear(.15f, 0) { Uneven = .5f, Relief = .5f, Tint = new(1.15f, .86f, .70f, .4f), Thin = new(.42f, .20f, .11f) }, .4f), Sap = new("ash", new Wear(0, 0) { Glow = 1, Tint = new(1.75f, .66f, .20f, 0) }, .3f), Old = new("cedar", new Wear(.5f, .5f) { Tint = new(.50f, .46f, .42f, .8f) }), Ink = new("lacquer", default) { Plain = new(new(.012f, .011f, .010f, 1), 0, .85f) };
+        Dug = new("loam", new Wear(.2f, 0, 0, .15f) { Uneven = .8f, Tint = new(.80f, .54f, .38f, .8f) }, .8f), Callus = new("hinoki", new Wear(.45f, .35f) { Uneven = .8f, Relief = .6f, Tint = new(.46f, .25f, .17f, .55f) }, .5f), Pale = new("hinoki", new Wear(.15f, 0) { Uneven = .5f, Relief = .5f, Tint = new(1.15f, .86f, .70f, .4f), Thin = new(.42f, .20f, .11f) }, .4f), Sap = new("ash", new Wear(0, 0) { Glow = 1, Tint = new(1.75f, .66f, .20f, 0) }, .3f), Board = new("hinoki", new Wear(.25f, .15f) { Uneven = .5f, Relief = .4f, Tint = new(.62f, .58f, .54f, .8f) }), Ink = new("lacquer", default) { Plain = new(new(.012f, .011f, .010f, 1), 0, .85f) };
 
     private static readonly Look[] Slices = [.. Enumerable.Range(0, 4).Select(_ => new Look("cedarbark", default) { Own = Alive })];
     private static ShaderMaterial? _alive;
@@ -118,7 +118,7 @@ internal static partial class Roots
     private static void Things_(Maker m)
     {
         // The board with the names. A root has lifted it and holds it.
-        float y = Bowl(Head.X, Head.Z); m.Timber(Old, Head + new Vector3(0, y - .1f, 0), Head + new Vector3(.05f, y + 1.42f, -.08f), .34f, .045f, Vector3.UnitX, new(1.2f, 1.12f, 1.0f), .003f, default, .008f); if (!m.Coarse)
+        float y = Bowl(Head.X, Head.Z); m.Timber(Board, Head + new Vector3(0, y - .1f, 0), Head + new Vector3(.05f, y + 1.42f, -.08f), .34f, .045f, Vector3.UnitX, new(1.2f, 1.12f, 1.0f), .003f, default, .008f); if (!m.Coarse)
         {
             Vector3 P(float x, float h) => Head + new Vector3(x + .035f * h, y + h, -.056f * h + .026f); Brushed.Write(m, "約", P(-.055f, 1.36f), new(.11f, 0, 0), new(0, -.11f, .006f), .12f, Ink); Brushed.Write(m, "束", P(-.055f, 1.23f), new(.11f, 0, 0), new(0, -.11f, .006f), .12f, Ink);
             for (int i = 0; i < 19; i++) Brushed.Scrawl(m, P(-.14f + i % 5 * .058f, 1.05f - i / 5 * .20f), new(.040f, 0, 0), new(0, -.040f, .002f), 500 + i * 13, 3, .13f);
@@ -222,7 +222,7 @@ internal static partial class Roots
         // The morning mist lies in every hollow of the land, but not under a roof of roots.
         var p = canvas.Eye - middle; float under = Abs(p.X) < 18 && p.Z is > -13 and < 16 && p.Y < Land + 1.6f && Seen(p.X, p.Z) is var q && q.Edge < .6f ? S(8, 13, Min(q.Room, Min(q.Hollow, q.Sides)) < q.Down ? 20 : q.Along) : 0; if (under > 0 && canvas.Scene.Atmosphere is { } air) canvas.Scene.Atmosphere = air with { Density = air.Density * (1 - .75f * under), SunIntensity = air.SunIntensity * (1 - under), Mist = under > .98f || air.Mist is not { } mist ? null : mist with { Density = mist.Density * (1 - under) } };
         // The light of the sap itself: one place over the hollow, and four among the pillars.
-        float night = 1 + .9f * S(0, 1.4f, Abs(w.Hour - 12) - 6); void Shine(Vector3 at, float strong, float range, bool casts) => canvas.Lights.Add(LocalLight.Point(middle + at, new Vector3(1, .47f, .17f) * strong * 1.6f * night * (.06f + beat), range, casts) with { Scatter = .25f }); if (away < 24 || deep) { Shine(new(0, 2.6f, -6.8f), 2.6f, 14, true); Shine(new(8.4f, 2.6f, 1.2f), 1.3f, 9, false); Shine(new(-8.4f, 2.6f, -.8f), 1.3f, 9, false); Shine(new(1.2f, 4.4f, 2.2f), 1.2f, 10, false); Shine(new(-1.8f, 2.2f, 10.8f), .5f, 6, false); }
+        float night = 1 + .9f * S(0, 1.4f, Abs(w.Hour - 12) - 6); void Shine(Vector3 at, float strong, float range, bool casts) => canvas.Lights.Add(LocalLight.Point(middle + at, new Vector3(1, .47f, .17f) * strong * 1.6f * night * (.06f + beat), range, casts) with { Scatter = .25f }); if (away < 24 || deep) { canvas.Lights.Add(LocalLight.Point(middle + Head + new Vector3(.35f, 1.55f, .85f), new Vector3(1, .74f, .42f) * .16f * night, 2.6f, false)); Shine(new(0, 2.6f, -6.8f), 2.6f, 14, true); Shine(new(8.4f, 2.6f, 1.2f), 1.3f, 9, false); Shine(new(-8.4f, 2.6f, -.8f), 1.3f, 9, false); Shine(new(1.2f, 4.4f, 2.2f), 1.2f, 10, false); Shine(new(-1.8f, 2.2f, 10.8f), .5f, 6, false); }
         // Between two beats the room keeps its shape: along the walls lies a cold violet light, and every pillar stands dark before it.
         if (deep) foreach (var (x, y, z, much) in ((float, float, float, float)[])[(8.2f, 1.9f, 5.2f, 1), (-8.2f, 1.9f, 4.8f, 1), (8.6f, 2.4f, -3.4f, .8f), (-8.6f, 2.4f, -3.8f, .8f), (.4f, 4.2f, 6.2f, .5f)]) canvas.Lights.Add(LocalLight.Point(middle + new Vector3(x, y, z), new Vector3(.72f, .54f, .84f) * much * 2.0f * night * (1 - .45f * Min(1, beat)), 8.5f, false) with { Scatter = .12f, Falloff = 1.3f, Specular = .2f });
         // Whatever grows is as long as it is now.
