@@ -75,7 +75,7 @@ internal sealed class Nozuchi : Foe
     public override Vector3? Lurks => Mood is Blind.Lies or Blind.Listens or Blind.Feels or Blind.Near ? Spine[0] : null;
     public override bool Here => Mood != Blind.Dead; public override bool Hostile => Mood is Blind.Snaps or Blind.Curls or Blind.Rolls or Blind.Uncurls or Blind.Stunned && Far(Spine[0], _w.Hunter.Feet) < 26; public override bool Open => Mood == Blind.Stunned; public override bool Reachable => false; public override Vector3 Head => Spine[0]; public override Vector3 Heart => Spine[5];
     public static bool Done(ProjectGame w) => w.Fact("nozuchi") != "";
-    private void Go(Blind mood) => (Mood, Ticks, _hit) = (mood, 0, false);
+    private void Go(Blind mood) { (Mood, Ticks, _hit) = (mood, 0, false); if (mood != Blind.Feels) _side = null; }
     private void Lay(Vector3 head, Vector3 way) { _trail.Clear(); Ahead = Unit(Flat(way)); for (int i = 70; i >= 0; i--) _trail.Add(Ground.On(head - Scale(Ahead, i * .08f))); Feet = _trail[^1]; _look = Ahead; Shape(); Array.Copy(Spine, SpineBefore, Joints); Side = SideBefore = Right(Ahead); }
     private void Reset()
     {
@@ -128,12 +128,18 @@ internal sealed class Nozuchi : Foe
                 gape = 1; rears = 1; _sees(); if (Ticks < 45) break;
                 if (_w.Fact("nozuchi.spout") == "runs" && Far(Spine[0], Spring) < 3 && _knocks >= 2) { _round = 0; Go(Blind.Rounds); break; }
                 if (_sure > .55f) { Chooses(far); break; }
-                // It goes on while it cannot hear anything itself.
+                // It goes on while it cannot hear anything itself. Once the bamboo knocks it goes nowhere else, and there it waits for the next knock.
+                bool knocks = _w.Fact("nozuchi.spout") == "runs"; if (knocks && Far(Spine[0], Spring) < 3) break; if (knocks && Ticks > 200) { _to = Spring; Go(Blind.Feels); break; }
                 if (roar > .7f && Ticks > 200 || Ticks > 900) { if (_w.Tick - Heard < 1000) { _to = _heard; Go(Blind.Feels); break; } _spot = (_spot + 1 + (int)(_w.Tick / 97 % 2)) % Spots.Length; _to = Spots[_spot]; Go(Blind.Feels); }
                 break;
             case Blind.Feels:
-                gape = .45f; rears = .18f; if (fresh && _sure > .45f && Far(_heard, Spine[0]) > 7 && _rest == 0 && Ticks > 40) { Chooses(far); break; } if (fresh) _to = _heard;
-                float left = Far(_to, Spine[0]); if (left < 1.45f || Ticks > 1500) { Go(_w.Tick - Heard < 1200 && Far(_to, _heard) < .1f ? Blind.Near : Blind.Listens); break; }
+                gape = .45f; rears = .18f; if (_side == null && fresh && _sure > .45f && Far(_heard, Spine[0]) > 7 && _rest == 0 && Ticks > 40) { Chooses(far); break; } if (fresh && _side == null) _to = _heard;
+                float left = Far(_to, Spine[0]); if (Far(_to, Spring) < .3f && left < 2.7f && _side == null) { Go(Blind.Listens); break; } if (_side is { } side)
+                {
+                    _to = side; left = Far(side, Spine[0]); if (Ticks % 24 == 0) _w.Cue("nozuchi-crawl", Spine[4], 1);
+                    if (left < 1.3f || Ticks > 540) { _side = null; if (_w.Tick - Heard > 900) { Go(Blind.Listens); break; } Feet = Ground.On(Spine[6]); Ahead = Unit(Flat(Spine[0] - Spine[Joints - 1])); Go(Blind.Curls); break; } Crawls(side, 3.1f, far, h.Feet, .06f); break;
+                }
+                if (left < 1.45f || Ticks > 1500) { Go(_w.Tick - Heard < 1200 && Far(_to, _heard) < .1f ? Blind.Near : Blind.Listens); break; }
                 Crawls(_to, 1.75f, far, h.Feet); break;
             // It stands before the place where the last sound was, and waits for the next one.
             case Blind.Near:
@@ -143,14 +149,15 @@ internal sealed class Nozuchi : Foe
                 if (Ticks > 190) { _sure = 0; _rest = 60; var away = Unit(Flat(Spine[0] - h.Feet)); _spot = Enumerable.Range(0, Spots.Length).MaxBy(i => Dot(Unit(Flat(Spots[i] - Spine[0])), away) * 6 + (i == _spot ? -9 : 0)); _to = Spots[_spot]; Heard = -9999; Go(Blind.Feels); }
                 break;
             case Blind.Snaps:
-                gape = Ticks < 17 ? 1 : .15f; rears = Ticks < 14 ? .8f : .35f; if (Ticks == 1) _w.Cue("nozuchi-open", Spine[0], 1.2f); if (Ticks is > 15 and < 25) { _speed = 6.2f; Ahead = Turn(Ahead, _look, .12f); if (far > .95f) Moves(Scale(Ahead, _speed / 60)); } if (Ticks > 62) { _sure = .2f; Go(Blind.Listens); }
+                gape = Ticks < 17 ? 1 : .15f; rears = Ticks < 14 ? .8f : .35f; if (Ticks == 1) _w.Cue("nozuchi-open", Spine[0], 1.2f); if (Ticks is > 15 and < 25) { _speed = Learnt ? 8.4f : 6.6f; Ahead = Turn(Ahead, _look, .12f); if (far > .95f) Moves(Scale(Ahead, _speed / 60)); } // Whoever makes a sound while it shuts its mouth gets the second one, once it has learnt.
+                if (Learnt && !_twice && Ticks > 46 && _w.Tick - Heard < 24 && Far(_heard, Spine[0]) < 3.4f) { Go(Blind.Snaps); _twice = true; _w.Cue("nozuchi-roar", Spine[0], .8f); break; } if (Ticks > 62) { _sure = .2f; _twice = false; Go(Blind.Listens); }
                 break;
             // It takes its own end into its mouth. Until then one can still get out of the line.
             case Blind.Curls:
-                gape = .3f; curl = Ticks / 44f; if (Ticks < 30) Ahead = Turn(Ahead, Unit(Flat(_heard - Feet)), .05f); if (Ticks == 1) _w.Cue("nozuchi-curl", Feet, 1); if (Ticks >= 44) { Go(Blind.Rolls); _moves = 2.6f; _phase = 0; _w.Cue("nozuchi-roll", Feet, 1); } break;
+                gape = .3f; curl = Ticks / 44f; if (Ticks < 30) Ahead = Turn(Ahead, Unit(Flat(_heard - Feet)), .16f); if (Ticks == 1) _w.Cue("nozuchi-curl", Feet, 1); if (Ticks >= 44) { Go(Blind.Rolls); _moves = 2.6f; _phase = 0; _w.Cue("nozuchi-roll", Feet, 1); } break;
             case Blind.Rolls: gape = .3f; curl = 1; Rolls(); break;
-            case Blind.Uncurls: curl = 1 - Ticks / 32f; gape = .4f; if (Ticks >= 32) { Lay(Feet + Scale(Ahead, Long / 2), Ahead); _rest = 200; _sure = MathF.Min(_sure, .3f); Go(Blind.Listens); } break;
-            case Blind.Stunned: curl = MathF.Max(.16f, .8f - Ticks / 26f); belly = MathF.Min(1, Ticks / 20f); gape = .6f; if (Ticks % 70 == 10) _w.Cue("nozuchi-moan", Spine[0], .8f); if (Ticks > 330) { belly = 0; Lay(Feet + Scale(Ahead, Long / 2), Ahead); _rest = 200; Go(Blind.Listens); } break;
+            case Blind.Uncurls: curl = 1 - Ticks / 32f; gape = .4f; if (Ticks >= 32) { Lay(Feet + Scale(Ahead, Long / 2), Ahead); _rest = Learnt ? 70 : 200; _sure = MathF.Min(_sure, .3f); Go(Blind.Listens); } break;
+            case Blind.Stunned: curl = MathF.Max(.16f, .8f - Ticks / 26f); belly = MathF.Min(1, Ticks / 20f); gape = .6f; if (Ticks % 70 == 10) _w.Cue("nozuchi-moan", Spine[0], .8f); if (Ticks > Lies_) { belly = 0; Lay(Feet + Scale(Ahead, Long / 2), Ahead); _rest = Learnt ? 70 : 200; Go(Blind.Listens); } break;
             // Once around, and then it lies there.
             case Blind.Rounds:
                 gape = .4f; var (rs, rc) = SinCos(_round * .5 + .4); var next = Ground.On(Spring + new Vector3((float)rc * Round_, 0, (float)rs * Round_)); if (Far(next, Spine[0]) < .55f) _round++; Crawls(next, 1.2f, 99, h.Feet, .07f); if (_round > 16) { Go(Blind.Sleeps); _w.Facts["nozuchi"] = "heard"; _w.Hush(); } break;
@@ -165,7 +172,23 @@ internal sealed class Nozuchi : Foe
     private void Chooses(float far)
     {
         var to = _heard; float off = Far(to, Spine[5]), rise = Ground.Height(to.X, to.Z) - Ground.Height(Spine[5].X, Spine[5].Z); _to = to;
-        if (off > 7 && _rest == 0 && rise < .04f * off) { Feet = Ground.On(Spine[6]); Ahead = Unit(Flat(Spine[0] - Spine[Joints - 1])); Go(Blind.Curls); } else Go(Blind.Feels);
+        if (Learnt && off > 3.5f && Shields(Spine[5], to) && Round(to) is { } side) { (_side, _to) = (side, side); _w.Cue("nozuchi-sniff", Spine[0], 1.1f); Go(Blind.Feels); return; }
+        // With its brow at the stone it has no way to get up speed: it crawls back first.
+        if (Far(Spine[5], Rock) < Broad + 2.2f && Shields(Spine[5], to)) { if (Round(to) is { } back) (_side, _to) = (back, back); Go(Blind.Feels); return; }
+        if (off > (Learnt ? 5.5f : 7) && _rest == 0 && rise < .04f * off) { Feet = Ground.On(Spine[6]); Ahead = Unit(Flat(Spine[0] - Spine[Joints - 1])); Go(Blind.Curls); } else Go(Blind.Feels);
+    }
+    /// <summary>After half of it, it has learnt what stands in its way. A sound from behind the rock no longer draws it against the stone: it crawls round, loudly, until nothing lies between, and rolls from there. Whoever listens has gone round the rock as well by then.</summary>
+    public bool Learnt => Health <= 58 && _w.Fact("nozuchi") == ""; /// <summary>For how many ticks it lies on its back.</summary>
+    private int Lies_ => Learnt ? 230 : 330; private Vector3? _side; private bool _twice;
+    internal static bool Shields(Vector3 from, Vector3 to) { var way = Flat(to - from); float l = Length(way); if (l < .1f) return false; float t = Math.Clamp(Dot(Flat(Rock - from), way) / (l * l), 0, 1); return Far(from + Scale(way, t), Rock) < Broad + 1.1f; }
+    private Vector3? Round(Vector3 to)
+    {
+        Vector3? best = null; float least = 26; for (int i = 0; i < 16; i++)
+        {
+            var (s, c) = SinCos(i * .3927); var p = Ground.On(to + new Vector3((float)c * 9.5f, 0, (float)s * 9.5f)); if (Shields(p, to) || Far(p, Rock) < 3.4f || Ground.Height(to.X, to.Z) - p.Y > .3f || Ground.Around(p).Any(q => Far(q.Foot, p) < q.Radius + .8f)) continue;
+            float way = Far(p, Spine[0]) + (Shields(Spine[0], p) ? 5 : 0); if (way < least) (best, least) = (p, way);
+        }
+        return best;
     }
     private void Crawls(Vector3 to, float pace, float far, Vector3 you, float turns = .035f)
     {
@@ -189,8 +212,8 @@ internal sealed class Nozuchi : Foe
         // Downhill it gets faster, uphill slower, and nothing in the world turns it round.
         float here = Ground.Height(Feet.X, Feet.Z), next = Ground.Height(Feet.X + Ahead.X, Feet.Z + Ahead.Z), wet = Blade.Slick.At(_w, Feet); _moves = Math.Clamp(_moves + ((here - next) * 6.5f + (Ticks < 30 ? 5 : -.9f + .5f * wet)) / 60, 0, 9.2f); _speed = _moves;
         var was = Feet; var to = Ground.On(Feet + Scale(Ahead, _moves / 60)); _phase += _moves / 60 / (Ring + Thick); if (Ticks % 22 == 0) _w.Cue("nozuchi-roll", Feet, MathF.Min(1.2f, _moves / 7)); _w.Quake(Feet, _moves * .035f);
-        bool rock = Far(to, Rock) < Broad + .75f; float least = 0; if (!rock) foreach (var p in Ground.Around(to)) if (p.Radius > .13f && Far(to, p.Foot) < p.Radius + .45f && Dot(Flat(p.Foot - to), Ahead) > 0) least = MathF.Max(least, p.Radius);
-        if (rock || least > 0) { _w.Cue("nozuchi-crash", Feet, _moves / 6); _w.Quake(Feet, .8f); if (_moves > (rock ? 3.2f : 4.2f)) { Health -= rock ? 16 : 6; Go(Blind.Stunned); if (!rock) Ticks = 150; if (Health <= 0) Dies(); } else Go(Blind.Uncurls); return; }
+        bool rock = Far(to, Rock) < Broad + .75f && Dot(Flat(Rock - to), Ahead) > 0; float least = 0; if (!rock) foreach (var p in Ground.Around(to)) if (p.Radius > .13f && Far(to, p.Foot) < p.Radius + .45f && Dot(Flat(p.Foot - to), Ahead) > 0) least = MathF.Max(least, p.Radius);
+        if (rock || least > 0) { _w.Cue("nozuchi-crash", Feet, _moves / 6); _w.Quake(Feet, .8f); if (_moves > (rock ? 3.2f : 4.2f)) { Health -= rock ? 16 : 6; Go(Blind.Stunned); if (!rock) Ticks = Lies_ - 180; if (Health <= 0) Dies(); } else Go(Blind.Uncurls); return; }
         Feet = to; if (_moves < 1.3f && Ticks > 40 || Ticks > 420 || Ticks > 60 && Far(Feet, _heard) > 9 && Dot(Unit(Flat(_heard - Feet)), Ahead) < 0 && _moves < 4.5f) Go(Blind.Uncurls);
     }
 
@@ -201,11 +224,11 @@ internal sealed class Nozuchi : Foe
         var h = _w.Hunter; if (_hit) return;
         if (Mood == Blind.Rolls)
         {
-            var off = Flat(h.Feet - Feet); if (Length(off) > 1.25f || Math.Abs(Dot(off, Right(Ahead))) > Thick + .30f || h.Feet.Y > Feet.Y + 2) return; if (h.Struck(MathF.Min(38, 10 + _moves * 3.6f), Feet, false, "nozuchi-wheel") is var met && met == Answer.Miss) return; _hit = true; if (met != Answer.Hit) { _sure = 0; Go(Blind.Stunned); return; } if (!h.Flying) h.Throw(Scale(Ahead, 2.6f), .4f, 0);
+            var off = Flat(h.Feet - Feet); if (Length(off) > 1.25f || Math.Abs(Dot(off, Right(Ahead))) > Thick + .30f || h.Feet.Y > Feet.Y + 2) return; if (h.Struck(MathF.Min(56, 22 + _moves * 4.4f), Feet, false, "nozuchi-wheel") is var met && met == Answer.Miss) return; _hit = true; if (met != Answer.Hit) { _sure = 0; Go(Blind.Stunned); return; } if (!h.Flying) h.Throw(Scale(Ahead, 2.6f), .4f, 0);
         }
         else if (Mood == Blind.Snaps && Ticks is > 16 and < 27 && Far(h.Feet, Spine[0]) < 1.25f && Dot(Unit(Flat(h.Feet - Spine[1])), Ahead) > .35f)
         {
-            var answer = h.Struck(21, Spine[0], true, "nozuchi-bite"); if (answer == Answer.Miss) return; _hit = true; if (answer == Answer.Parried) { _sure = 0; Go(Blind.Stunned); Ticks = 210; Feet = Ground.On(Spine[6]); }
+            var answer = h.Struck(19, Spine[0], true, "nozuchi-bite"); if (answer == Answer.Miss) return; _hit = true; if (answer == Answer.Parried) { _sure = 0; Go(Blind.Stunned); Ticks = Lies_ - 120; Feet = Ground.On(Spine[6]); }
         }
     }
     public override bool Hard(int part) => Mood != Blind.Stunned;
