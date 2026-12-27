@@ -144,8 +144,8 @@ internal sealed partial class Abbot : Foe
             // He is so glad that all the fans turn at once.
             case Sermon.Storm:
                 if (Ticks % 26 == 4) { _w.Cue("abbot-beat", Heart, 1.3f); _w.Cue("whoosh-big", Heart, 1); } if (Ticks == 40) { for (int i = 0; i < 3; i++) LongWind.Turn(_w, i, 0); _last = _back = -1; Array.Clear(_fans); } if (Ticks > 20 && far < 9) h.Shove(Scale(toward, .030f * (1 - far / 10))); if (Ticks > 130) Go(Sermon.Crouches); break;
-            case Sermon.Kneels: turn = .03f; face = far < 8 ? toward : null; break;
-            case Sermon.Falls: face = null; if (Ticks == 40) { _w.Cue("thud", Heart, .8f); _w.Cue("leaves", Heart, 1.2f); } break;
+            case Sermon.Kneels: turn = .03f; face = far < 8 ? toward : null; if (!Top) Feet = Aftermath.Apart(Feet, Ahead, h, 2.8f, 1.6f, .45f, Ticks); break;
+            case Sermon.Falls: face = null; if (!Top) Feet = Aftermath.Apart(Feet, Ahead, h, 3.4f, 2.6f, .45f, Ticks); if (Ticks == 40) { _w.Cue("thud", Heart, .8f); _w.Cue("leaves", Heart, 1.2f); } break;
             case Sermon.Bows: turn = .04f; break;
         }
         if (face is { } look) Ahead = Turn(Ahead, look, turn); if (speed > 0) Feet = Ground.Walk(Feet, Scale(Ahead, speed / 60 * slow), .45f); if (Mood == Sermon.Crashes && Feet.Y > Yard + 1.1f) { } else if (!Flies) Feet.Y = Ground.Floor(Feet); else { float over = Roof(Feet); Feet.Y = MathF.Max(Feet.Y, over < Yard + 1.1f ? over : Mood is Sermon.Stalls or Sermon.Dives ? over : Mix(Feet.Y, over + 1.4f, .2f)); }

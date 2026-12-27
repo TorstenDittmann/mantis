@@ -169,7 +169,7 @@ internal sealed class Hanzaki : Foe
         if (Hostile && Mood is not (Deep.Dives or Deep.Waits) && Age % (Motion.Open > .25f ? 4 : 38) == 0) { var lip = Head + Scale(Right(Ahead), (_dice.Value() - .5f) * 1.2f); _n.Drift.Throw(lip - new Vector3(0, .15f, 0), Scale(Ahead, .3f), Motion.Open > .25f ? 3 : 1, .15f, .1f); }
         if (Wave >= 0) Runs();
         _side += (side - _side) * (Mood == Deep.Snaps && Ticks <= Blow ? .5f : .14f); _open += (open - _open) * (Mood == Deep.Snaps ? .45f : .12f); Motion.Side = _side; Motion.Open = _open; Motion.Up += (up - Motion.Up) * .12f; Motion.Rears += (rears - Motion.Rears) * .16f; Motion.Rolls += (rolls - Motion.Rolls) * .3f; Motion.Swims += (swims - Motion.Swims) * .1f;
-        Motion.Carries += ((Wears_ ? 1 : 0) - Motion.Carries) * .06f; Line(false); Shape(false); if (Hostile || Mood is Deep.Stops or Deep.Turns) Pushes(); if (Age % 5 == 0 && Length(Flat(Feet - _was)) > .008f && _n.Choir is { } water) { water.Splash(Feet, .5f, .16f * MathF.Min(1, Length(Feet - _was) * 24)); water.Splash(_line[6], .5f, .09f); }
+        Motion.Carries += ((Wears_ ? 1 : 0) - Motion.Carries) * .06f; Line(false); Shape(false); if (Hostile || Mood is Deep.Stops or Deep.Falls or Deep.Turns) Pushes(); if (Age % 5 == 0 && Length(Flat(Feet - _was)) > .008f && _n.Choir is { } water) { water.Splash(Feet, .5f, .16f * MathF.Min(1, Length(Feet - _was) * 24)); water.Splash(_line[6], .5f, .09f); }
     }
     private float _side_ = 1, _soft; public float Round { get; private set; } private Vector3 _l;
     public Vector3 Middle => _line[5];
@@ -204,7 +204,7 @@ internal sealed class Hanzaki : Foe
     /// <summary>Nobody stands inside it. It pushes you aside, and feels that.</summary>
     private void Pushes()
     {
-        var h = _w.Hunter; if (_shoves > 0) { _shoves--; h.Shove(_shove); } if (h.Dodging || h.Act is Act.Down or Act.Thrown || Mood is Deep.Rises && Ticks < 60) return; /* Once it lies there one steps over the end of it. */ for (int i = 1; i < (Mood == Deep.Stops ? 5 : Tail); i++) { var (_, t, _) = Closest(h.Feet, h.Feet + new Vector3(0, 1, 0), Body[i].A, Body[i].B); var c = Mix(Body[i].A, Body[i].B, t); if (MathF.Abs(c.Y - h.Feet.Y) > 1.3f) continue; var o = Flat(h.Feet - c); float d = Length(o), room = Body[i].Radius * .80f + .22f; if (d >= room) continue; h.Shove(Scale(d > .02f ? Scale(o, 1 / d) : Right(Ahead), MathF.Min(.06f, room - d))); if (Mood is Deep.Listens or Deep.Seeks or Deep.Comes && _bumped == 0) { _bumped = 90; Hears(h.Feet); } }
+        var h = _w.Hunter; if (_shoves > 0) { _shoves--; h.Shove(_shove); } if (h.Dodging || h.Act is Act.Down or Act.Thrown || Mood is Deep.Rises && Ticks < 60) return; /* Once it lies there one steps over the end of it. */ for (int i = 1; i < (Mood is Deep.Stops or Deep.Falls ? 5 : Tail); i++) { var (_, t, _) = Closest(h.Feet, h.Feet + new Vector3(0, 1, 0), Body[i].A, Body[i].B); var c = Mix(Body[i].A, Body[i].B, t); if (MathF.Abs(c.Y - h.Feet.Y) > 1.3f) continue; var o = Flat(h.Feet - c); float d = Length(o), room = Body[i].Radius * .80f + .22f + (Mood is Deep.Stops or Deep.Falls ? Ticks < Aftermath.Staggers || Mood == Deep.Falls ? 1.6f * MathF.Min(1, Ticks / 60f) : .35f : 0); if (d >= room) continue; h.Shove(Scale(d > .02f ? Scale(o, 1 / d) : Right(Ahead), MathF.Min(.06f, room - d))); if (Mood is Deep.Listens or Deep.Seeks or Deep.Comes && _bumped == 0) { _bumped = 90; Hears(h.Feet); } }
         if (Hostile && !h.Dodging) h.Yield(Head);
     }
 
