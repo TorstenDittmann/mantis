@@ -122,6 +122,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
+        Tale.Goals.Begins(this, saved != null);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
     }
 
@@ -257,6 +258,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Free) Wander(); else Story();
         Grips(); Blade.Lessons.Of(this).Tick(this);
         if (Rival == null && Hunter.Act != Act.Down) Hunter.Health = MathF.Min(100, Hunter.Health + .12f);
+        Tale.Goals.Tick(this);
         Listen();
     }
 
@@ -405,7 +407,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             if (Near is { } sign) Read(sign);
             else if (Hunter.Lamp.Near) Hunter.Lamp.Take();
-            else if (Offer is { } handle) handle.Use(this);
+            else if (Offer is { } handle) { handle.Use(this); Tale.Goals.Did(this, handle); }
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
         if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
@@ -491,6 +493,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         _leaf = go;
         if ((input.Pressed & (Reload | Inventory | Aim | Crouch)) != 0) { Reading = false; Cue("paper", Hunter.Eyes, .5f); return; }
+        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump)) != 0 && Leafed == Leaves.Map && Chapter == Chapter.Free && Leaves.Known(this) is { Length: > 0 } known) Tale.Goals.Picks(this, known[Math.Clamp(Spotted, 0, known.Length - 1)].Id);
         if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) != 0 && Leafed == Leaves.Names && riddle is { Bar: "" }) riddle.Write(Focus);
     }
     internal void Write(int name)
