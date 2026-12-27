@@ -13,7 +13,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal static class Throng
 {
-    private const int Bearers = 60, Watchers = 46; private const float Apart = 3.2f;
+    private const int Bearers = 60, Watchers = 46, Round = 38; private const float Apart = 3.2f;
     private static float Dice(int i, uint k) => Maker.Dice(i, 6200 + k);
 
     // ---------------------------------------------------------------- their outlines
@@ -68,7 +68,9 @@ internal static class Throng
     private static readonly Lazy<(Vector3 At, int Kind, float Size)[]> Trees = new(() =>
     {
         // Some along the way and more of them close to the gate, always a few steps behind the first trees.
-        var all = new List<(Vector3, int, float)>(); for (int i = 0; i < Watchers; i++) { float t = Dice(i, 5), s = Ends.Value - 6 - 235 * MathF.Pow(t, 1.4f); float off = (i % 2 == 0 ? 1 : -1) * (6.5f + 8 * Dice(i, 6)); var at = Parade.On(s, off); if (Ground.Slope(at.X, at.Z) < .9f) all.Add((at, (int)(Dice(i, 7) * Kinds), 1 + .7f * Dice(i, 8))); } return [.. all];
+        var all = new List<(Vector3, int, float)>(); for (int i = 0; i < Watchers; i++) { float t = Dice(i, 5), s = Ends.Value - 6 - 235 * MathF.Pow(t, 1.4f); float off = (i % 2 == 0 ? 1 : -1) * (6.5f + 8 * Dice(i, 6)); var at = Parade.On(s, off); if (Ground.Slope(at.X, at.Z) < .9f) all.Add((at, (int)(Dice(i, 7) * Kinds), 1 + .7f * Dice(i, 8))); }
+        // And round the gate they stand close together, in two loose rows, so that nowhere there is only dark.
+        for (int i = 0; i < Round; i++) { int side = i % 2 == 0 ? 1 : -1; float along = i / 2 / (Round / 2f - 1); var at = Ground.On(Gate.On(side * (5.6f + 5.5f * along + 2.6f * Dice(i, 13)), 0, 2.5f - 19 * along + 3 * (Dice(i, 14) - .5f))); if (Ground.Slope(at.X, at.Z) < 1.1f) all.Add((at, (i / 2 * 5 + side + 1) % Kinds, 1 + .45f * Dice(i, 15))); } return [.. all];
     });
 
     /// <param name="file">How far the known ones are along the road, or beyond the gate when they stand there.</param>
@@ -87,13 +89,19 @@ internal static class Throng
             var fire = Vector3.Transform(new Vector3(.33f, 3.08f, .62f), place);
             // Far away the paper grows a little, so that the last one is still a point of light.
             float grow = MathF.Max(1, far / 75); lamps.Add(new(place * Matrix4x4.CreateTranslation(-fire) * Matrix4x4.CreateScale(grow) * Matrix4x4.CreateTranslation(fire), Vector4.One)); if (stands || far > 120 || lamps.Count > 44) continue;
-            canvas.Lights.Add(LocalLight.Point(fire, new Vector3(1, .47f, .16f) * (8 * Skies.Candle.Flicker(time + i * 2.3f)), 10) with { Scatter = .10f });
+            // The nearest ones paint a warm pool round the feet of whoever carries them: their light hangs lower than the paper, so that it stays together.
+            bool near = lamps.Count <= 12; canvas.Lights.Add(LocalLight.Point(near ? fire - new Vector3(0, .9f, 0) : fire, new Vector3(1, .43f, .13f) * ((near ? 34 : 12) * Skies.Candle.Flicker(time + i * 2.3f)), near ? 8 : 10) with { Scatter = near ? .22f : .10f });
         }
+        // Blue mist hangs behind those who stand beside the gate, or one would see only their eyes.
+        if (gone <= 0) foreach (int side in (int[])[1, -1]) { var mist = Gate.On(side * 17, -3.4f, -4); if (canvas.Sees(mist, 18, 70)) canvas.Lights.Add(LocalLight.Point(mist, new Vector3(.18f, .36f, 1) * (side > 0 ? 230 : 100), 19) with { Scatter = .85f }); }
         for (int i = 0; i < Trees.Value.Length; i++)
         {
             var (at, kind, size) = Trees.Value[i]; float far = Vector3.Distance(canvas.Eye, at); if (gone > 3 + 3 * Dice(i, 10) || far < 5.5f || !canvas.Sees(at + new Vector3(0, 1.4f, 0), 3, 75)) continue;
+            // A few of them carry a small light in the hand.
+            bool lit = (i < Trees.Value.Length - Round ? i % 5 == 1 : i % 3 == 0) && gone <= 0;
             // They turn after whoever passes. Now and then one shuts its eyes, and for that moment it is not there.
-            if ((time + 9 * Dice(i, 11)) % 7 < .22f) continue; var to = canvas.Eye - at; dark[kind].Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(.03f * MathF.Sin(time * .8f + i)) * Matrix4x4.CreateRotationY(MathF.Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(at), Vector4.One));
+            if (!lit && (time + 9 * Dice(i, 11)) % 7 < .22f) continue; var to = canvas.Eye - at; var stood = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(.03f * MathF.Sin(time * .8f + i)) * Matrix4x4.CreateRotationY(MathF.Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(at); dark[kind].Add(new(stood, Vector4.One));
+            if (lit) { var hand = Vector3.Transform(new Vector3(.24f, .78f, .42f), stood); canvas.Glow(Matrix4x4.CreateScale(.045f, .075f, .045f) * Matrix4x4.CreateTranslation(hand)); canvas.Lights.Add(LocalLight.Point(hand + new Vector3(0, .1f, 0), new Vector3(1, .47f, .16f) * (1.6f * Skies.Candle.Flicker(time + i * 1.7f)), 4.5f) with { Scatter = .15f }); }
         }
         for (int k = 0; k < Kinds; k++) { if (some[k].Count > 0) Lit[k].Many(canvas, [.. some[k]], "row"); if (dark[k].Count > 0) Dark[k].Many(canvas, [.. dark[k]], "edge"); } if (lamps.Count > 0) Light.Many(canvas, [.. lamps], "row");
     }
