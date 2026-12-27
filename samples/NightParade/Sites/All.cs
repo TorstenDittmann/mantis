@@ -64,7 +64,7 @@ internal static partial class All
         WhiteRoads,
         WetWoman,
         Whale,
-        Wreck,
+        Wreck, Kite,
     ];
 
     private static readonly Lazy<Func<Vector3, bool>[]> _open = new(() => [.. Each.Select(s => s.Open).OfType<Func<Vector3, bool>>()]), _bare = new(() => [.. Each.Select(s => s.Bare).OfType<Func<Vector3, bool>>()]);
