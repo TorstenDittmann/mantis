@@ -141,6 +141,8 @@ internal sealed class Woods
         // And on the hill over the hall of roots, which is no part of the ground.
         low.Add(new(new PlacedPlants(Pass.Roots.Grass()), new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2))) { Reach = 110, Dense = .5f, Tilt = 0, Sway = 2 * sway, Layers = Shades.Plants, Tint = static p => Straw(p) });
 
+        low.Add(new(new PlacedPlants(Strandways.Tufts()), new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2))) { Reach = 90, Dense = .5f, Tilt = 0, Sway = 2 * sway, Layers = Shades.Plants, Tint = static p => Vector3.Lerp(new(.16f, .21f, .075f), new(.42f, .36f, .17f), p.Rank * p.Rank) });
+
         // The reeds of the ferry stand in the water, higher than whoever sits in the boat.
         var cane = leaf.With("bend", new Vector4(.20f, .035f, .012f, .30f)).With("stem", new Vector4(2.8f, 1.7f, 0, 0));
         trees.Add(new(new TerrainScatter(143, .78f, static (p, _) => Max(Reedy(p), Max(Lagoon.Reeds(p.X, p.Z), Blade.Marsh.Reeds(p.X, p.Z)))) { MinScale = .72f, MaxScale = 1.12f, Jitter = 1 }, new FoliageLevel(0, Undergrowth.Reeds(cane, broad, 0)), new FoliageLevel(.012f, Undergrowth.Reeds(cane, broad, 1)), new FoliageLevel(.035f, Undergrowth.Reeds(cane, broad, 2)), new FoliageLevel(.075f, Undergrowth.Reeds(cane, broad, 3)))
@@ -204,7 +206,7 @@ internal sealed class Woods
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
         };
         // Edges of ways and water need finer weights than moss does.
-        foreach (var p in Isle.Beds.SelectMany(b => b).Concat(Valley.Way.SelectMany((p, i) => i == 0 ? [p] : (Vector3[])[p, (p + Valley.Way[i - 1]) / 2])).Concat(Enumerable.Range(0, 11).Select(i => new Vector3(Valley.Sink + 16 * i, 0, Valley.StreamZ))))
+        foreach (var p in Isle.Beds.SelectMany(b => b).Concat(Valley.Way.SelectMany((p, i) => i == 0 ? [p] : (Vector3[])[p, (p + Valley.Way[i - 1]) / 2])).Concat(Enumerable.Range(0, 11).Select(i => new Vector3(Valley.Sink + 16 * i, 0, Valley.StreamZ))).Concat(Enumerable.Range(0, 9).Select(i => Isle.Of("amagaura").At + new Vector3(i % 3 * 32 - 32, 0, i / 3 * 32 - 32))))
             for (int dz = -6; dz <= 6; dz += 12) for (int dx = -6; dx <= 6; dx += 12) Floor.SetWeightDetail(new((int)MathF.Floor((p.X + dx) / 32), (int)MathF.Floor((p.Z + dz) / 32)), 2);
     }
 
@@ -255,10 +257,11 @@ internal sealed class Woods
     private static float Worn(float x, float z)
     {
         if (Blade.Marsh.Mud(x, z) is > 0 and var mud) return .72f * mud;
+        if (Strandways.Sand(x, z) is > .5f) return .74f * Strandways.Worn(x, z);
         if (Fields.In(x, z) is > 0 and var field) return .62f * field; var p = new Vector3(x, 0, z); if (Path(x, z) > 3 && Graves.Bare(p) <= 0 && Stranger.Bare(p) <= 0 && TwoRoofs.Worn(p) <= 0) return 0; float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = Max(.60f * Math.Clamp(1 - Town(p) / 3, 0, 1), .62f * Smooth(0, .7f, Math.Max(TwoRoofs.Worn(p), Math.Max(Graves.Bare(p), Stranger.Bare(p)))));
         float trail = x is > -120 and < 150 && z is > -260 and < 110 ? .50f * Math.Clamp(1 - Valley.Near(p).Off / 1.7f, 0, 1) : 0; return Max(Max(road, Square.Worn(x, z)), Max(town, trail));
     }
-    internal static float Shingle(float x, float z) => Max(z > -240 ? 0 : Strand(x, z, Ahead.Height(x, z)) * Smooth(1.0f, 2.2f, Path(x, z) + .8f * (Patch(new(x, 0, z), 1.6f, 37) - .5f)), Max(Max(1 - Smooth(0, 1.1f, White.Brook.Edge(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)), 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f))), Beach(x, z)));
+    internal static float Shingle(float x, float z) => Max(z > -240 ? 0 : Strand(x, z, Ahead.Height(x, z)) * Smooth(1.0f, 2.2f, Path(x, z) + .8f * (Patch(new(x, 0, z), 1.6f, 37) - .5f)), Max(Max(1 - Smooth(0, 1.1f, White.Brook.Edge(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)), 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f))), Strandways.Sand(x, z) > .5f ? Strandways.Loose(x, z) : Beach(x, z)));
     /// <summary>The still shore in the north, below the maples: stones and wet gravel from a little below the water to where the litter begins. From 0 to 1.</summary>
     private static float Strand(float x, float z, float y) { float up = y - Isle.Sea; return z > -240 || up is < -1.6f or > 3.4f ? 0 : Smooth(-1.6f, -.8f, up) * (1 - Smooth(1.0f, 2.2f, up + 1.5f * (Patch(new(x, 0, z), 6, 81) - .5f))); }
     /// <summary>Where a road runs over a dam or along that shore, grass has come up between the wheels' way and the stones.</summary>
