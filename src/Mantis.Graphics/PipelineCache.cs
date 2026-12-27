@@ -51,10 +51,18 @@ public partial class GpuHost
 
     /// <summary>
     /// True when MANTIS_PIPELINE_WARMUP=deferred: the cache compiles recorded pipelines a few per frame after each
-    /// submission instead of all of them before the first frame. The default, eager, compiles them when the host opens.
+    /// submission instead of all of them before the first frame. The default, eager, compiles them when the host opens,
+    /// unless a host that shows a loading screen sets this before it opens and then waits for <see cref="PendingWarmup"/>.
     /// </summary>
-    public static bool DeferredPipelineWarmup =>
-        string.Equals(Environment.GetEnvironmentVariable("MANTIS_PIPELINE_WARMUP"), "deferred", StringComparison.OrdinalIgnoreCase);
+    public static bool DeferredPipelineWarmup
+    {
+        get => Environment.GetEnvironmentVariable("MANTIS_PIPELINE_WARMUP") is { Length: > 0 } setting
+            ? setting.Equals("deferred", StringComparison.OrdinalIgnoreCase) : field;
+        set;
+    }
+
+    /// <summary>Recorded pipelines that a deferred warm-up still has to compile. Each frame hands some of them to other threads.</summary>
+    public int PendingWarmup => GetGPUPendingWarmup(_device);
 
     // Open the cache and compile what earlier runs on this device recorded, before any pipeline is created.
     private void OpenPipelineCache(bool windowed)

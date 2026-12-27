@@ -208,6 +208,13 @@ public static unsafe partial class Api
         return left;
     }
 
+    /// <summary>Recorded pipelines that <see cref="WarmGPUPipelines"/> has yet to finish.</summary>
+    public static int GetGPUPendingWarmup(nint device)
+    {
+        var owner = Get<Device>(device);
+        return (owner.Cache?.Pending.Count ?? 0) + owner.Builder.Warming.Count;
+    }
+
     private static void FinishWarm(Device device, PipelineCache cache, PipelineJob job)
     {
         device.Builder.Warming.Remove(job.Key!);
