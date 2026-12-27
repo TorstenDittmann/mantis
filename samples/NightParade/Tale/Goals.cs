@@ -42,8 +42,8 @@ internal static class Goals
 
     /// <summary>The goal of this moment, or null where nothing is asked: while a page is painted, or while the eyes are closed.</summary>
     internal static Goal? Current(ProjectGame w) => Of(w).Goal;
-    /// <summary>How much the hand prefers this, because the mark stands on it. Of two that lie side by side it is the nearer one.</summary>
-    internal static float Asks(ProjectGame w, Vector3 at) => Of(w).Goal is { At: { } it } g && g.Do.StartsWith("[look]") ? MathF.Max(0, .12f - .4f * Length(it - at)) : 0;
+    /// <summary>The mark stands on this, and a hand is needed there.</summary>
+    internal static bool Asks(ProjectGame w, Vector3 at) => Of(w).Goal is { At: { } it } g && Length(it - at) < .3f && g.Do.StartsWith("[look]");
     /// <summary>The person whom the goal needs now, or nothing.</summary>
     internal static string Person(ProjectGame w) => Of(w).Goal?.Person ?? "";
     /// <summary>For how many ticks nothing has gone on.</summary>
