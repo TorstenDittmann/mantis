@@ -246,17 +246,29 @@ void surface(inout Surface s, SurfaceInput i) {
         // Under a low sun or moon one band of light runs from the horizon to the eye, laid in few long strokes.
         vec2 toward = unitOr(vec3(sun.x, 0., sun.z), vec3(1., 0., 0.)).xz, beside = vec2(-toward.y, toward.x), here = p.xz - camera.xz;
         float low = smoothstep(.70, .35, sun.y) * step(.01, sun.y), ahead = dot(here, toward);
-        if (low > 0. && ahead > 0. && abs(dot(here, beside)) < .34 * ahead) {
+        // Water without waves has no crests that break the band, so a few strokes of it lie everywhere and come and go.
+        bool still = seaway.w <= 0.;
+        if (low > 0. && (still || ahead > 0. && abs(dot(here, beside)) < .34 * ahead)) {
             const float thin = 2.1;
             Dab line = paintAt(vec2(dot(p.xz, beside), dot(p.xz, toward) * thin), broad * 1.7);
             vec2 at = vec2(line.middle.x - dot(camera.xz, beside), line.middle.y / thin - dot(camera.xz, toward));
-            float band = smoothstep(.24, .02, abs(at.x) / max(at.y, .5));
+            float band = at.y > 0. ? smoothstep(.24, .02, abs(at.x) / max(at.y, .5)) : 0.;
+            if (still) band = max(band, .34 * smoothstep(-.25, .75, at.y / max(length(at), .5)) * smoothstep(.42, .72, noise2(line.middle * vec2(.35, .55) + seconds * .22)));
             s.emissive += step(line.one, band * .78) * (.45 + .55 * band) * (.6 + .6 * line.two) * low * (1. - white) * skyLight[0].rgb * .40;
         }
 #endif
     }
     s.metallic = 0.;
     s.occlusion = 1.;
+#ifndef MATERIAL_RIVER
+    if (painted() && seaway.w <= 0.) {
+        // Under a low sun or moon a painter shows what stands around still water in it, far more than a real pond does from above.
+        float shown = (1. - white) * near * smoothstep(.62, .35, sun.y);
+        s.emissive += s.baseColor * mediumLight() * shown * .92;
+        s.baseColor = mix(s.baseColor, vec3(.04 + .40 * (1. - facing)), shown);
+        s.metallic = .92 * shown;
+    }
+#endif
     // The last centimetres thin out, so the waterline has no hard edge.
     s.alpha = smoothstep(0., mix(.02, .06, baseFactor.a), max(shallow, path * .3));
     // From under water, a ray can leave through one wave and meet the top of the next. Little of that is left far away.
