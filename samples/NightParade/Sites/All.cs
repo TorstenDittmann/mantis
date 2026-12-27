@@ -68,6 +68,8 @@ internal static partial class All
         WhiteRoads,
         WetWoman,
         Whale,
+        Harbour,
+        Boiler,
         Wreck, Kite,
     ];
 
