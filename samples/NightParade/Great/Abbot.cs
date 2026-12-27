@@ -42,7 +42,7 @@ internal sealed partial class Abbot : Foe
     public bool Flies => Mood is >= Sermon.Rises and <= Sermon.Stalls;
     public override bool Treads => !Flies; public override bool Reachable => Mood is Sermon.Sprawls;
     /// <summary>Every good blow pleases him. What hurts him is the ground.</summary>
-    public override (string Do, Vector3 At)? Helps => _asks || Top ? null : Mood == Sermon.Carries ? ("[fire] He has you. Stab, until he lets go", Heart) : Open ? ("[fire] Run to him and cut, while he lies there", Heart) : Flies ? ("[step] Let him dive, and step aside at the last moment", Heart) : ("[step] Step aside from his beak, and cut while it is stuck", Heart);
+    public override (string Do, Vector3 At)? Helps => _asks || Top ? null : Mood == Sermon.Carries ? ("[fire] He has you. Stab, until he lets go", Heart) : Open ? ("[fire] Run to him and cut, while he lies there", Heart) : Flies && Repairs.AtHall(_w).FirstOrDefault() is { } bell ? ("[look] Pull the tongue up into the bell. Its sound throws him down", bell.At) : Flies ? ("[step] Let him dive, and step aside at the last moment", Heart) : ("[step] Step aside from his beak, and cut while it is stuck", Heart);
     public override bool Fills => true; public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override float Force => 1 + .12f * Math.Max(0, Pride - 2);
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} pride {Pride} answers {Answers} missed {Missed} silences {Silences} dropped {Dropped} stuck {Stucks} hits {Hits} taken {Taken} slid {Slid} helped {Helped}{(Top ? " top" : "")}{(Glad ? " glad" : "")}";

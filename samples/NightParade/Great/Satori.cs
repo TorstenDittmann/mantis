@@ -55,6 +55,7 @@ internal sealed class Satori : Foe
             var h = _w.Hunter; if (Open) return ("[fire] Cut now, it does not hear you", Heart); if (Repairs.Loud(_w)) return ("[fire] Cut it while the kiln is loud. It does not hear you", Heart);
             if (Bamboo is { } laid) return laid.Known ? ("It knows about the fire. Wait until the bamboo has burst", Heart) : ("Stay at the fire and look only at it, until the bamboo bursts", Heart);
             if (!Dark && Stock > 0) return ("[look] It hears every cut. Lay bamboo into the fire", Charcoal.Fire + new Vector3(0, .15f, 0));
+            if (Repairs.AtKiln(_w).FirstOrDefault() is { } kiln) return ("[look] Pull the moss out of the kiln, so that it hears nothing", kiln.At);
             return Boughs.Where(b => b.Fell < 0 && !b.Known).OrderBy(b => Far(b.At, h.Feet)).FirstOrDefault() is { } tree ? ("[fire] Stand at this tree and cut past it into the trunk. Do not look up", tree.At + new Vector3(0, 1.3f, 0)) : null;
         }
     }

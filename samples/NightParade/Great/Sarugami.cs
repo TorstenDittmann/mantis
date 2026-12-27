@@ -47,7 +47,7 @@ internal sealed class Sarugami : Foe
     /// <summary>It has eyes for one only, and steel does not bite what looks at it.</summary>
     public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut now, it does not look at you", Heart)
         : Holds && Gifts.Where(g => g.Fell < 0).OrderBy(g => Far(g.At, _w.Hunter.Feet)).FirstOrDefault() is { } gift ? ("[look] It holds your dog. Kick over a basket", gift.At + new Vector3(0, .4f, 0))
-        : Dogward ? ("It looks at your dog. Turn your back on it, that insults it", Heart) : ("Keep its eyes on you, until the dog bites it from behind", Heart);
+        : Dogward ? ("It looks at your dog. Turn your back on it, that insults it", Heart) : Repairs.AtShrine(_w).FirstOrDefault() is { } mirror ? ("[look] Take the cloth off the mirror. It cannot stop looking at itself", mirror.At) : ("[low] Bow to it. Its eyes go to the dog and back, until it is dizzy", Heart);
     public override bool Fills => Mood != Rite.Clasps;
     public override Vector3 Striker => Mood == Rite.Runs ? Head : From(_pose.WristR);
     private Vector3 From(Vector3 p) => Feet + Scale(Right(Ahead), p.X * Size) + new Vector3(0, p.Y * Size, 0) - Scale(Ahead, p.Z * Size);
