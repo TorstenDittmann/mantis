@@ -51,6 +51,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch || goal.Do.Contains("Hold") ? c with { Held = c.Held | press, Pressed = goal.Do.Contains("Hold") && game.Tick % 240 == 0 ? press : c.Pressed } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
         if (goal.Id == "temple.strike") { bool lifts = Coast.Choir.Of(game).Lifts; if (!lifts) _saw = 0; else if (++_saw == 14) return new(Held: Interact, Pressed: Interact); return default; } // It sees the bell lift.
         if (key == "guard" && Coast.Skiff.Of(game).Aboard) return _hands.Think(); // The boat hook needs hands that see a ladle come up.
+        if (Coast.Mine.Of(game) is { Aboard: true } mine) return Sculls(goal, mine, Press);
         if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
         var low = goal.Do.Contains(" low") || goal.Do.Contains("Crouch") ? new PlayerCommand(Held: Crouch) : default; // It stays low as long as the line says so.
         if (goal.Id.StartsWith("refuge") && far < 8 && Hounds.Refuge.Of(game) is { Fear: > .3f, Bolted: false }) return Look(at, low); // It sees the ears go up.
@@ -60,12 +61,27 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (h.Seated && far > (key == "look" ? 4.5f : 3)) return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
         // Whoever sits and is shown something in reach stays where they sit, looks at it, and only then presses the key.
         if (h.Seated && far <= 3 && (key == "" || offers || game.Tick - _still < 60 * 6)) { var c0 = Look(at, default); return key != "" && Math.Abs(c0.LookX) + Math.Abs(c0.LookY) > .0012 ? c0 : Look(at, Press(default)); }
-        if (key == "look" && offers && far < 4.5f && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && !game.Everything().Any(x => Length(x.At - at) < Math.Min(.5f, Length(game.Offer.At - at) - .02f)))) return Look(at, Press(low));
+        if (key == "look" && offers && (far < 4.5f || far < 6.5f && game.Offer != null && Length(game.Offer.At - at) < .06f) && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && !game.Everything().Any(x => Length(x.At - at) < Math.Min(.5f, Length(game.Offer.At - at) - .02f)))) return Look(at, Press(low));
+        // What lies lower than the edge one stands on, as a boat beside a pier, is looked at from there for a moment.
+        if (key == "look" && !offers && far < 2.4f && at.Y < h.Feet.Y - .4f && _out.Count == 0 && (game.Tick - _still) % 480 is > 60 and < 240) return Look(at, default);
         if (far < (goal.Corner ? .25f : key == "look" ? .9f : goal.Person != "" ? 2 : press != None ? goal.Do.Contains("nearer") ? 1.2f : 3.5f : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
         if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
         var to = Tale.Goals.Turn(game) ?? (far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at); float left = Tale.Goals.Left(game); if (goal.Id != _to || left < _best - .7f) (_to, _best, _bestAt) = (goal.Id, left, game.Tick); if (game.Tick - _bestAt > 60 * 6 && game.Tick % 60 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; _bestAt = game.Tick - 60 * 2; }
         var c = Walk(to, far > 5); if (goal.Do.Contains("slowly")) c = c with { MoveX = c.MoveX * .5, MoveY = c.MoveY * .45, Held = None }; return low.Held != None || press == Crouch ? c with { Held = Crouch } : c;
+    }
+
+    /// <summary>In one's own boat the feet hold still and the oar does the way: it turns the bow to the mark, holds the water where it comes too fast to turn, and takes what the hands are shown.</summary>
+    private PlayerCommand Sculls(Tale.Goal goal, Coast.Mine boat, Func<PlayerCommand, PlayerCommand> press)
+    {
+        if (Coast.Caught.Of(game) is { Held: true } net) return Look(goal.At ?? game.Hunter.Eyes, net.Ripe ? press(default) : net.Tug < .1f ? new(Held: Interact) : default);
+        if (goal.Do.StartsWith("[move]")) return new(MoveY: 1); if (goal.At is not { } at || game.Hunter.Seated && !Coast.Cave.Of(game).Asks) return default;
+        var bow = Unit(Flat(boat.To(new(0, 0, 1)) - boat.To(default))); var to = Flat(at - boat.To(goal.Id.StartsWith("net") ? new(0, 0, -2) : default)); float far = Length(to), side = far < .01f ? 0 : Dot(Unit(to), Right(bow)), front = far < .01f ? 1 : Dot(Unit(to), bow);
+        if (game.Offer is { } hand && Length(hand.At - at) < .1f && goal.Do.Contains("sail")) return Look(at, press(default)); if (goal.Do.Contains("Take the sail")) return Look(at, default);
+        if (game.Offer != null && game.Offer.Id is not ("boat.sail" or "line.out") && (far < 7 || Far(game.Offer.At, at) < 1.5f) && MathF.Abs(boat.Speed) < 1.1f && (game.Tick - _still) % 2400 < 1500) return Look(at, press(default));
+        if (_outs > 0) { _outs--; return new(MoveX: _aside > 0 ? 1 : -1, MoveY: -1); } if (far > 6 && MathF.Abs(boat.Speed) < .08f) { if (++_stuck > 60 * 6) (_stuck, _outs, _aside) = (0, 60 * 5, _random.Value() < .5f ? 1 : -1); } else _stuck = 0;
+        if (front < -.6f && far is > 6 and < 30) return Look(at, new(MoveX: Math.Clamp(side * 1.5f, -1, 1), MoveY: -1)); // What lies close behind it is reached backwards.
+        return Look(at, new(MoveX: front < 0 ? MathF.Sign(side) : Math.Clamp(side * 2.5f, -1, 1), MoveY: far < 3 ? 0 : boat.Speed > (far > 28 ? 9 : front < .7f ? .5f : far < 9 ? .9f : 2) ? -1 : 1));
     }
 
     private PlayerCommand Look(Vector3 at, PlayerCommand c)
