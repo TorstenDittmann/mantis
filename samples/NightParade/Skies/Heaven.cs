@@ -196,7 +196,7 @@ internal sealed class Heaven
         };
         // On the summit the day is thin and a little colder.
         if (Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above is > 0 and var cold && scene.Grading is { } grade) scene.Grading = grade with { Temperature = grade.Temperature - .05f * cold, Saturation = grade.Saturation * (1 - .10f * cold) };
-        scene.Temporal = new TemporalAntialiasing { ShareDepth = true, Upscale = true };
+        scene.Temporal = new TemporalAntialiasing { ShareDepth = true, Upscale = true, Detail = Detail };
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         if (sky.Moonlit) sky.Stars *= 1 + .9f * (1 - Easing.Smooth((air.Clouds - .06f) / .3f));
@@ -292,7 +292,9 @@ internal sealed class Heaven
     private const float Widest = 5;
     /// <summary>How wide the brush strokes of the clouds are, in radians: about as wide as those on the hills below them.</summary>
     private const float Stroke = .020f;
-    private static readonly string[] Tries = (Environment.GetEnvironmentVariable("NIGHT_TRY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    /// <summary>The painting is as wide as several pixels, so the world beneath it needs only three of four on each side. Single pictures ask for all with NIGHT_DETAIL=1.</summary>
+    private static readonly float Detail = float.TryParse(Environment.GetEnvironmentVariable("NIGHT_DETAIL"), System.Globalization.CultureInfo.InvariantCulture, out float all) ? all : .75f;
+    internal static string[] Tries = (Environment.GetEnvironmentVariable("NIGHT_TRY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
     /// <summary>For measuring: NIGHT_TRY=s20,lamps leaves parts of the air and of the picture out, so that a benchmark tells what each one costs.</summary>
     private static void Try(Scene scene)
     {

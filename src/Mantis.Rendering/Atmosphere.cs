@@ -255,6 +255,8 @@ public sealed class AtmosphereBuffer
     public GroundMist? Mist { get; private set; }
     /// <summary>True when it has a layer of clouds to draw.</summary>
     public bool HasClouds => Data[CloudOffset + 1] > 0;
+    /// <summary>True when it has mist on the ground.</summary>
+    public bool HasMist => Data[MistOffset + 6] > 0;
 
     /// <summary>Fill the buffer for a scene. Hosts then set the steps for their quality and the output flag.</summary>
     public void Update(Scene scene)

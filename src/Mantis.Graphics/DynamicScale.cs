@@ -69,12 +69,16 @@ public partial class GpuHost
         return ResolutionSettings.Parse(budget, scale, adapt ? new ResolutionSettings() : ResolutionSettings.Off);
     }
 
-    private void ApplyRenderScale()
+    private void ApplyRenderScale(Scene scene)
     {
-        if (!_rescale && MathF.Abs(_resolution.Scale - RenderScale) < 1e-4f) return;
+        float scale = _resolution.Scale;
+        // The controller keeps its own scale, so that every step it takes still changes the picture's size.
+        if (scene.Temporal is { Upscale: true, Detail: < 1 and var detail } && Reconstructs(scene))
+            scale = MathF.Max(scale * detail, _resolution.Settings is { Adapts: true, MinScale: var least } ? MathF.Min(scale, least) : 0);
+        if (!_rescale && MathF.Abs(scale - RenderScale) < 1e-4f) return;
         _keepHistory = !_rescale && !_outputResized;
         _rescale = false;
-        RenderScale = _resolution.Scale;
+        RenderScale = scale;
         var (width, height) = ResolutionSettings.Size(Width, Height, RenderScale);
         ResizeWorld(width, height);
         ResizeOutput();
