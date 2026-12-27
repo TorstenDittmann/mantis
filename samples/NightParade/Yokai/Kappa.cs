@@ -44,7 +44,7 @@ internal sealed partial class Kappa : Foe
     public override bool Hostile => Mood is not (KappaMood.Gone or KappaMood.Lurk or KappaMood.Rise or KappaMood.Kneel or KappaMood.Dead);
     public override bool Open => Mood is KappaMood.Dry or KappaMood.Stumble || Mood == KappaMood.Bow && Ticks > 70;
     public override bool Reachable => Hostile && Mood is not (KappaMood.Drag or KappaMood.Flood or KappaMood.Under);
-    public override float Force => (.55f + .55f * Motion.Full) * Fury * (1 - .20f * Mercy);
+    public override float Force => .92f * (.55f + .55f * Motion.Full) * Fury * (1 - .20f * Mercy);
     public override Vector3 Head => Motion.Now.Skull + new Vector3(0, .07f, 0);
     public override Vector3 Heart => Motion.Now.Heart;
     public override bool Bitten => Mood == KappaMood.Bitten;

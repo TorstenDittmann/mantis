@@ -36,7 +36,7 @@ internal sealed class Guest : Foe
     public override bool Open => Mood is GuestMood.Holds or GuestMood.Bitten;
     public override bool Dry => true;
     public override bool Treads => false;
-    public override float Force => Fury * (1 - .17f * Mercy);
+    public override float Force => .7f * Fury * (1 - .17f * Mercy);
     public override Vector3 Head => Feet + new Vector3(0, Mood == GuestMood.Kneels ? .95f : 1.52f, 0);
     public override Vector3 Heart => Feet + new Vector3(0, Mood == GuestMood.Kneels ? .65f : 1.2f, 0);
     public override bool Reachable => _dog == 0 && Mood is GuestMood.Holds or GuestMood.Seeks or GuestMood.Goes;
