@@ -170,7 +170,7 @@ internal static class Steps
         if (w.Fact("parade.end") != "") return null; if (Eve.Cut(w)) return new("hermit.night", "Wait before the hut until they come", Mountain.Hermit.Home.On(1.6f, 0, 6)) { Near = true, Hours = (19.1f, 3) };
         var all = hut.Plan.Handles.Where(x => x.When?.Invoke(w) != false).ToArray();
         if (Hand(w, all, "hermit.last") is { } last) return last; if (Hand(w, all, "hermit.wait") is { } wait) return wait; if (Hand(w, all, "hermit.stroke") is { } stroke) return stroke;
-        if (w.Fact("hermit.tidy") == "") return Hand(w, all, "hermit.tea") ?? At("hermit.yard", "Go out into the yard for a moment", Mountain.Hermit.Home.On(1.6f, 0, 7.5f), "Go out of the hut and look away from it");
+        if (w.Fact("hermit.tidy") == "") return Hand(w, all, "hermit.tea") ?? At("hermit.yard", "Go out into the yard for a moment", Mountain.Hermit.Home.On(1.6f, 0, 14), "Go out of the hut and look away from it");
         if (Eve.Called(w) && w.Hour is < 6 or > 23) return At("hermit.morning", Far(w.Hunter.Feet, Mountain.Hermit.Home.On(1.6f, 0, 6)) < 8 ? "[look] Sit down and wait until the morning" : "Wait before the hut until the morning", Mountain.Hermit.Home.On(1.6f, .3f, 6)) with { Hours = (6.02f, 23) };
         return null;
     }

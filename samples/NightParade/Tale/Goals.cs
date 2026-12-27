@@ -156,7 +156,7 @@ internal static class Goals
         if (Picked(w) is { } picked) return picked; if (First(w) is { } first) return first;
         if (w.Fact("parade.end") == "" && (Eve.Cut(w) || Eve.Called(w))) return Hut(w);
         // The nearest one stays the goal until it is done, or until it can only be done at another time of the day and something else can be done now.
-        var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Hut(w); string now = w.Fact("goal.open");
+        var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Eve.Called(w) ? Hut(w) : Unseen(w) ?? Nothing(w); string now = w.Fact("goal.open");
         // Where nothing has gone on for five minutes although one stands there, something else is asked for half a day.
         var one = all.FirstOrDefault(t => t.Id == now); if (one != null && Stands(w) > 60 * 300 && Far(one.At(w), w.Hunter.Feet) < 60) { w.Facts["goal.later"] = one.Id; one = null; } if (w.Fact("goal.later") is { Length: > 0 } late && all.Length > 1) all = all.Where(t => t.Id != late).ToArray();
         if (one == null || one.Hours is { } when && !In(w.Hour, when) && Far(one.At(w), w.Hunter.Feet) > 120 && all.Any(t => t.Hours is not { } h || In(w.Hour, h)))
@@ -164,6 +164,13 @@ internal static class Goals
             one = all.OrderBy(t => Far(t.At(w), w.Hunter.Feet) + (t.Great ? 0 : 260) + (t.Hours is { } h && !In(w.Hour, h) ? 700 : 0)).First(); w.Facts["goal.open"] = one.Id;
         }
         return Goes(w, one);
+    }
+    /// <summary>Nobody asks for anything, and it is too early for the last night: there are places that one has not seen.</summary>
+    private static Goal? Unseen(ProjectGame w)
+    {
+        bool New(Place p) => w.Fact("seen." + p.Id) == "" && w.Fact("goal.been." + p.Id) == "" && p.Id != "hermit"; string now = w.Fact("goal.open"); var to = Isle.Places.FirstOrDefault(p => "place." + p.Id == now && New(p)); if (to != null && Stands(w) > 60 * 300) { w.Facts["goal.been." + to.Id] = "1"; to = null; }
+        to ??= Isle.Places.Where(New).MinBy(p => Far(p.At, w.Hunter.Feet)); if (to == null) return null; w.Facts["goal.open"] = "place." + to.Id; if (Far(to.At, w.Hunter.Feet) < Math.Min(14, to.Radius)) w.Facts["goal.been." + to.Id] = "1";
+        return new("place." + to.Id, "Go to " + Named(to) + " and look round", Ground.On(to.At)) { Place = to.Id };
     }
     private static Goal Goes(ProjectGame w, Tale_ t)
     {
@@ -200,6 +207,8 @@ internal static class Goals
         return null;
     }
     private static Goal? Hut(ProjectGame w) => Ask(w, "hermit");
+    /// <summary>Whoever has seen and done all of it need not wait for the last night until enough minutes are over.</summary>
+    private static Goal? Nothing(ProjectGame w) { w.Facts["goal.none"] = "1"; return Hut(w); }
 
     /// <summary>One thing that can be done on the open island.</summary>
     private sealed record Tale_(string Id, string Do, Func<ProjectGame, Vector3> At, Func<ProjectGame, bool> May, Func<ProjectGame, bool> Over) { public bool Great { get; init; } public (float From, float To)? Hours { get; init; } }

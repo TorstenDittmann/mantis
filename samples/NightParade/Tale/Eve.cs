@@ -20,7 +20,7 @@ internal static class Eve
     /// <summary>The hut waits for whoever comes. It never waits in vain.</summary>
     internal static bool Called(ProjectGame w) => !Young(w) && (Met(w) >= Calls || Met(w) == Calls - 1 && Echo.Ended(w) >= Small) && w.Fact("hunt.wake") == "none" && w.Fact("parade.end") == "" && !Cut(w);
     /// <summary>The minutes since the game began. They are counted from the very beginning or not at all, so a game from before this rule waits for nothing.</summary>
-    private static bool Young(ProjectGame w) => int.TryParse(w.Fact("eve.lived"), out int minutes) && minutes < Early;
+    private static bool Young(ProjectGame w) => w.Fact("goal.none") == "" && int.TryParse(w.Fact("eve.lived"), out int minutes) && minutes < Early;
     private static void Lives(ProjectGame w)
     {
         if (!w.Facts.TryGetValue("eve.lived", out var lived)) { if (w.Fact("hunt.wake") == "" && w.Staged == null && Show.Stage == null) w.Facts["eve.lived"] = "0"; }
