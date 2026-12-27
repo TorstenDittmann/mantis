@@ -67,6 +67,8 @@ internal static partial class Castle
         new(.86f, new(0, -.10f), 0, new(.20f, .42f, .30f), new(-.14f, .10f, .16f), new(.30f, 1.20f, .50f), new(-.26f, .84f, .20f), Arms.None, default, .45f),
         // 12 kneels and has somebody's arm over his neck
         new(.44f, new(-.10f, .34f), 0, new(.18f, .05f, .30f), new(-.16f, .08f, -.40f), new(.30f, .86f, .34f), new(-.22f, .60f, .44f), Arms.None, default, .1f),
+        // and the guard of the hall, one picture of its drill after the other
+        .. Enumerable.Range(0, Drills).Select(Drill)
     ];
     private static readonly Man[] Men =
     [

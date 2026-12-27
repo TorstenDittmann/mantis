@@ -216,7 +216,7 @@ internal static partial class Castle
     }, 24) { Casts = 0 };
     /// <summary>When the ice has gone, there is paper in the windows as in any other house.</summary>
     private static readonly House Papers = new("pass-castle-papers", (m, _, _) => { for (int k = 1; k < 4; k++) { int q = k; In(m, WallAt(k), () => { foreach (var (x0, x1, y0, y1, _) in Holes(q)) { if (y0 < 1) continue; m.Quad(Looks.Lit, new(x0, y0, -.30f), new(x1, y0, -.30f), new(x1, y1, -.30f), new(x0, y1, -.30f), Vector3.UnitZ, Vector4.One, default, new(2, 0), new(2, 2.5f), new(0, 2.5f)); for (int i = 1; i < 5; i++) m.Timber(Looks.Smoked, new(float.Lerp(x0, x1, i / 5f), y0, -.27f), new(float.Lerp(x0, x1, i / 5f), y1, -.27f), .035f, .04f, Vector3.UnitX); for (int i = 1; i < 5; i++) m.Timber(Looks.Smoked, new(x0, float.Lerp(y0, y1, i / 5f), -.27f), new(x1, float.Lerp(y0, y1, i / 5f), -.27f), .035f, .04f, Vector3.UnitY); } }); } }, 24) { Throws = false };
-    private static IEnumerable<House> HallParts => [Papers, Sieve, Room.House, Throne, Casket, Basin, Leaf_, Cloths, Crept];
+    private static IEnumerable<House> HallParts => [Papers, Sieve, Room.House, Throne, Casket, Basin, Leaf_, Cloths, Crept, .. Guards_.Value];
     private static void HallSolids(Action<float, float, float, float, float, float> box)
     {
         // The middle in x and z, the foot, and how wide, high and deep, all from the middle of the floor.
