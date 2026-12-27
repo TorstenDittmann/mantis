@@ -25,7 +25,7 @@ internal static class Wolves
     private static float Turn(Vector2 way) => Atan2(way.X, way.Y);
     private const float Torii = 3.6f, Seats = 8.7f, Bowls = 10.9f, Large = 1.55f, Stand = .52f;
 
-    private static readonly Look Stone = new("granite", new Wear(.5f, .55f, .30f) { Uneven = .95f, Relief = .8f, Tint = new(.80f, .82f, .84f, .7f) }, .34f, true), Boulder = new("fieldstone", new Wear(.5f, .5f, .34f) { Uneven = 1, Tint = new(.62f, .64f, .66f, .6f) }, 1.4f, true),
+    internal static readonly Look Stone = new("granite", new Wear(.5f, .55f, .30f) { Uneven = .95f, Relief = .8f, Tint = new(.80f, .82f, .84f, .7f) }, .34f, true), Boulder = new("fieldstone", new Wear(.5f, .5f, .34f) { Uneven = 1, Tint = new(.62f, .64f, .66f, .6f) }, 1.4f, true),
         Raw = new("cedar", new Wear(.6f, .45f, .22f) { Uneven = 1, Tint = new(.66f, .60f, .56f, .8f) }), Rice = new("clay", new Wear(.1f, 0) { Tint = new(.95f, .50f, .42f, .8f) }, .1f, true), Bean = new("lacquer", new Wear(.1f, 0) { Tint = new(.22f, .035f, .03f, .7f) }), Cut = new("granite", new Wear(.6f, 0) { Tint = new(.16f, .15f, .13f, .5f) }, .5f);
 
     // ---------------------------------------------------------------- the wolves
@@ -109,7 +109,7 @@ internal static class Wolves
     }
     private static float Fract(float x) => x - Floor(x);
     /// <summary>A rope of three strands that one can follow with a finger.</summary>
-    private static void Twist(Maker m, Vector3[] path, float r, float turns)
+    internal static void Twist(Maker m, Vector3[] path, float r, float turns)
     {
         int n = path.Length, many = Math.Clamp((int)(turns * 9), n, 420); for (int s = 0; s < 3; s++)
         {
@@ -132,7 +132,7 @@ internal static class Wolves
     {
         m.Stone(Rice, at, new(.135f, .070f, .135f), 0, .1f, null, 18); for (int k = 0; k < 120; k++) { float a = k * 2.4f, r = .064f * Sqrt((k + .5f) / 120), up = .034f * Sqrt(Max(0, 1 - r * r / .0046f)); m.Stone(k % 6 == 0 ? Bean : Rice, at + new Vector3(Cos(a) * r, up, Sin(a) * r), k % 6 == 0 ? new(.011f, .009f, .008f) : new(.0085f, .0045f, .0042f), Dice(k + seed * 200) * 6, .1f, null, 6); }
     }
-    private static void Paper(Maker m, Vector3 at, float wide) { for (int k = 0; k < 4; k++) { float x = (k % 2 - .5f) * wide * .62f; m.Flat(Looks.Sheet, at + new Vector3(x - wide / 2, -k * wide * 1.05f, .004f * k), new(wide, 0, 0), new(0, -wide * 1.25f, .012f * (k % 2 == 0 ? 1 : -1)), Vector3.UnitZ, new(1.08f, 1.05f, .98f), 2, 2, .002f); } }
+    internal static void Paper(Maker m, Vector3 at, float wide) { for (int k = 0; k < 4; k++) { float x = (k % 2 - .5f) * wide * .62f; m.Flat(Looks.Sheet, at + new Vector3(x - wide / 2, -k * wide * 1.05f, .004f * k), new(wide, 0, 0), new(0, -wide * 1.25f, .012f * (k % 2 == 0 ? 1 : -1)), Vector3.UnitZ, new(1.08f, 1.05f, .98f), 2, 2, .002f); } }
 
     // ---------------------------------------------------------------- snow and prints
 
