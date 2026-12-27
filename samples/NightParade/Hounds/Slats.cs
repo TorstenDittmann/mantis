@@ -36,12 +36,14 @@ internal sealed class Slats
         if (_springs == 70) { _head = w.Hunter.Eyes + new Vector3(0, .16f, 0); _nut = 0; w.Cue("acorn", _head, 1); w.Hunter.Shake = MathF.Max(w.Hunter.Shake, .05f); if (_wrong == 3) w.Tell("The dog has sat down.", 200); else w.Once(_wrong == 1 ? "Something small hits your hat." : "The same place on the hat.", 200); _springs = -1; }
         if (_opens is >= 0 and < 900) { _opens++; if (_opens > 30) Lid = MathF.Min(1, Lid + .035f); if (_opens == 30) w.Cue("bar-grip", World(Slat(0)), .8f); if (_opens == 80) { w.Cue("paper", World(Slat(0)), .7f); w.Facts["astray.slats"] = "open"; w.Tell(w.Fact("slats.half") == "1" ? "“… always right.\n… never once swept the yard.”\nThe torn edge fits the one in the monastery." : "Half a paper, torn from top to bottom.\n“… always right.\n… never once swept the yard.”", 420); } }
     }
+    /// <summary>The slat that goes next: the one that hands have worn most.</summary>
+    internal static Vector3? Next(ProjectGame w) => Games.TryGetValue(w, out var n) && n._pushed < 4 && n._springs < 0 && n._opens < 0 ? World(Slat(Array.IndexOf(Worn, n._pushed))) : null;
     private void Push(ProjectGame w, int i)
     {
         w.Cue("wood", World(Slat(i)), .6f); _in[i] = true; if (Worn[i] == _pushed) { if (++_pushed == 4) _opens = 0; else w.Cue("knock", World(Slat(i)), .25f); return; } _wrong++; _springs = 0;
     }
     /// <summary>Where the other half hangs: on the post of the rack with the fans, at the height of the eyes.</summary>
-    private static Vector3 Half => LongWind.Home.On(LongYard.RackX + .075f, 1.62f, LongYard.RackZ + .33f);
+    internal static Vector3 Half => LongWind.Home.On(LongYard.RackX + .075f, 1.62f, LongYard.RackZ + .33f);
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Rival != null) yield break;

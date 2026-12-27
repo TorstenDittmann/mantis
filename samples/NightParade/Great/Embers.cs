@@ -19,7 +19,7 @@ public sealed partial class ProjectGame
         if (Chapter != Chapter.Den || Fire || !Ape.Dark) { Kindled = 0; return; }
         // Whoever stands in the dark and does not think of the fire is told that it is not quite dead: after a few seconds, and twice more, until it has burned again.
         if (Ape.Lift > 1 && LineTicks <= 0 && _glows < 3 && ++_blind > (_glows == 0 ? 200 : 900)) { (_glows, _blind) = (_glows + 1, 0); Tell("Under the ash something still glows.", 200); }
-        bool near = Far(Hunter.Feet, Embers) < 2.1f; if (near) Once("[use] Hold: blow on the embers", 200);
+        bool near = Far(Hunter.Feet, Embers) < 2.1f; if (near) Once("[look] Hold: blow on the embers", 200);
         if (!near || !held || Hunter.Act != Act.Ready) { Kindled = Math.Max(0, Kindled - 2); return; }
         if (++Kindled % 36 == 8) Cue("kindle", Ground.On(Embers, .2f), 1);
         if (Kindled < Kindles) return;

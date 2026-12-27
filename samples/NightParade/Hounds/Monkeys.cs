@@ -28,7 +28,7 @@ internal sealed class Monkeys
     private const float Base = 15.02f, Wide = 2.25f, Deep = 1.75f, Floor = -.44f, Water = -.02f;
     private static readonly Vector3 Middle = new(-1624, Base, -145);
     /// <summary>Where the hot water stands, for the ear.</summary>
-    internal static Vector3 Pool => Middle;
+    internal static Vector3 Pool => Middle; internal static Vector3 Beyond => On(0, 1.2f, -7); internal static Vector3 Stone => On(Rock.X, Rock.Y + .3f, Rock.Z);
     private static readonly Matrix4x4 Its = Matrix4x4.CreateRotationY(MathF.PI / 2 - .035f) * Matrix4x4.CreateTranslation(Middle), Back = Invert(Its);
     private static Matrix4x4 Invert(Matrix4x4 m) { Matrix4x4.Invert(m, out var i); return i; }
     private static Vector3 On(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), Its);
@@ -64,7 +64,7 @@ internal sealed class Monkeys
     public bool Sits => _sat >= 0;
     /// <summary>Where one of them is, for tests.</summary>
     public Vector3 Where(int i) => On(_all[i].At.X, _all[i].At.Y, _all[i].At.Z);
-    private static bool Has(ProjectGame w) => w.Fact("monkeys.has") != "";
+    internal static bool Has(ProjectGame w) => w.Fact("monkeys.has") != "";
     private static int Lies(ProjectGame w) => int.TryParse(w.Fact("monkeys.lies"), out int n) ? n : 0;
 
     /// <summary>What it stands or sits on at a point, seen from the middle of the pool.</summary>

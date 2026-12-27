@@ -245,9 +245,11 @@ public sealed class WebRoomTests
     [Fact]
     public async Task UnknownTicketsAndOtherBuildsAreRefusedForGood()
     {
-        await using var table = new Table(run: false);
-        using var stranger = table.Join(0, ticket: Invitation.NewTicket());
-        using var old = table.Join(0, policy: Policy with { BuildId = Guid.NewGuid() });
+        // Nobody may time out here. These two never step, and a client that ran out of time waits for a step before it asks again.
+        var patient = Policy with { HandshakeMs = 60000 };
+        await using var table = new Table(run: false, policy: patient);
+        using var stranger = table.Join(0, ticket: Invitation.NewTicket(), policy: patient);
+        using var old = table.Join(0, policy: patient with { BuildId = Guid.NewGuid() });
         await Until(() => stranger.Status == RoomStatus.Refused && old.Status == RoomStatus.Refused, "refusals");
         Assert.Contains("invitation", stranger.Problem);
         Assert.Contains("version", old.Problem);
@@ -257,7 +259,7 @@ public sealed class WebRoomTests
         var stats = table.Room.Stats;
         Assert.Equal((1, 1, 0, 0), (stats.Unauthorized, stats.ProtocolRejected, stats.Connected, stats.Inputs.Accepted));
         // The room still works for its players.
-        using var player = table.Join(0);
+        using var player = table.Join(0, policy: patient);
         await Until(() => player.Step(default), "a player joins");
     }
 
