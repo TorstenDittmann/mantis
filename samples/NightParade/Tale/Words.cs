@@ -12,7 +12,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
     /// <summary>The scroll in the hands. The arms draw it, and the words lie on it.</summary>
     public static readonly Scroll Scroll = new();
     private readonly Shelf _shelf = new();
-    private readonly Ink _ink = new(); private Pages? _pages;
+    private readonly Ink _ink = new(); private Pages? _pages; private GoalMark? _marks;
     private float _health = 1, _guard = 1, _lost = 1, _bars, _paper; private int _papers = -1;
     private string _line = "", _voice = "", _ask = "";
     private long _lineAt, _voiceAt, _askAt, _was;
@@ -21,7 +21,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
     private static float Shown(long since, int left) => Math.Clamp(since / 8f, 0, 1) * Math.Clamp(left / 24f, 0, 1);
 
     /// <summary>How far the eyes of the hunter are closed by whatever closes them, from 0 to 1. Whoever plays it through asks this too: eyes that stay closed are a black picture.</summary>
-    internal static float Closed(ProjectGame game) => MathF.Max(MathF.Max(MathF.Max(Evening.Lid(game, 1), Seat.Lid(game, 1)), Yokai.Silk.Lid(game, 1)), MathF.Max(Sites.All.Lid(game, 1), game.Hunter.Lid));
+    internal static float Closed(ProjectGame game) => MathF.Max(MathF.Max(MathF.Max(Evening.Lid(game, 1), Seat.Lid(game, 1)), MathF.Max(Yokai.Silk.Lid(game, 1), Goals.Lid(game, 1))), MathF.Max(Sites.All.Lid(game, 1), game.Hunter.Lid));
     /// <summary>How dark whoever lies on the ground sees it, and whoever has only just come to in the litter.</summary>
     private static float Falls(ProjectGame game) => game.Hunter.Act == Act.Down ? Math.Clamp((game.Hunter.Ticks - 60) / 80f, 0, 1) : 0;
     private static float Wakes(ProjectGame game) => game.Chapter == Chapter.Litter && game.Since < 110 ? Math.Clamp((110 - game.Since) / 70f, 0, 1) : 0;
@@ -53,6 +53,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
 
+        (_marks ??= new(game, scene, _ink)).Draw(w, l, pass, time);
         bool free = h.Act != Act.Down && (!h.Seated || game.Chapter == Chapter.Free), choice = free && game.Choosing;
         // Everything in the middle stands in the lowest fifth and grows upward: what one can do, what one sees, what somebody says.
         float bottom = l - 13, room = _bars > 0 ? 235 : 300; _ink.Axis = choice ? w / 2 : w / 2 - 58;
@@ -153,6 +154,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (game.Chapter == Chapter.Page) { _ink.Middle("[fire] Out onto the ridge", l - 13, 8.5f, Ink.Paper); return; }
         string first = "";
         if (game.Leafed == Leaves.Names && Leaves.Riddle(game) is { } riddle) first = riddle.Bar != "" ? riddle.Bar + " ~ " : riddle.Written == game.Focus ? "" : "[look] Write this name ~ ";
+        if (game.Leafed == Leaves.Map && Leaves.Known(game) is { Length: > 0 } known && game.Chapter == Chapter.Free) first = known[Math.Clamp(game.Spotted, 0, known.Length - 1)].Id == game.Fact("goal.pick") ? "[look] Not there now ~ " : "[look] Go there next ~ ";
         _ink.Middle(first + "[scroll] Roll it up", l - 13, 8.5f, Ink.Paper);
     }
 }

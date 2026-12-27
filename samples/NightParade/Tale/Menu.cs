@@ -85,7 +85,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     private enum Page { Main, Settings, Controls, Anew, Evening }
     private Page _page;
     private int _focus, _sound, _look, _light = 5;
-    private bool _invert, _fullscreen, _quit, _moving, _centered;
+    private bool _invert, _marks = true, _fullscreen, _quit, _moving, _centered;
     // Where the brush of the mouse is, in units of the picture, and whether the mouse was the last to move.
     private float _brushX, _brushY; private bool _brush;
     private JsonObject? _saved, _evening;
@@ -97,6 +97,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         _look = Math.Clamp((int?)kept?["look"] ?? 5, 1, 10);
         _light = Math.Clamp((int?)kept?["light"] ?? 5, 0, 10);
         _invert = (bool?)kept?["invert"] ?? false;
+        Tale.Goals.Shown = _marks = (bool?)kept?["marks"] ?? true;
         _fullscreen = (bool?)kept?["fullscreen"] ?? false;
         _saved = kept?["saved"]?.DeepClone() as JsonObject;
         _evening = kept?["evening"]?.DeepClone() as JsonObject;
@@ -150,7 +151,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
             (Page.Settings, _) =>
             [
                 ($"Sound  {_sound}", by => { Change(ref _sound, by, 0); Mix(); }), ($"Brightness  {_light}", by => Change(ref _light, by, 0)), ($"Look speed  {_look}", by => Change(ref _look, by, 1)),
-                ($"Invert look  {(_invert ? "on" : "off")}", _ => _invert = !_invert), .. OperatingSystem.IsBrowser() ? default(ReadOnlySpan<(string, Action<int>)>) : [($"Full screen  {(_fullscreen ? "on" : "off")}", _ => _fullscreen = !_fullscreen)], back
+                ($"Invert look  {(_invert ? "on" : "off")}", _ => _invert = !_invert), ($"Goal and marker  {(_marks ? "on" : "off")}", _ => Tale.Goals.Shown = _marks = !_marks), .. OperatingSystem.IsBrowser() ? default(ReadOnlySpan<(string, Action<int>)>) : [($"Full screen  {(_fullscreen ? "on" : "off")}", _ => _fullscreen = !_fullscreen)], back
             ],
             (Page.Controls, _) => [back],
             // There is one scroll, and a new hunt is painted over the old one.
@@ -212,7 +213,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     {
         if (progress) _saved = Keep();
         if (!Profile.Enabled) return;
-        var data = new JsonObject { ["sound"] = _sound, ["look"] = _look, ["light"] = _light, ["invert"] = _invert, ["fullscreen"] = _fullscreen, ["saved"] = _saved?.DeepClone(), ["evening"] = _evening?.DeepClone() };
+        var data = new JsonObject { ["sound"] = _sound, ["look"] = _look, ["light"] = _light, ["invert"] = _invert, ["marks"] = _marks, ["fullscreen"] = _fullscreen, ["saved"] = _saved?.DeepClone(), ["evening"] = _evening?.DeepClone() };
         // A full disk must not stop the game.
         try { Profile.SaveInBackground(data); }
         catch (Exception) { Emit(new("not-saved", "game")); }

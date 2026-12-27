@@ -203,6 +203,12 @@ internal static class Front
 
     internal static (Vector3 At, Vector3 To) From(string step) { var r = Roads.Value; return (Gate.On(.6f, 0, 2.5f), r.Home.On(16)); }
     /// <summary>A good player takes the lantern, walks, and goes far round whoever comes along the road. A bad one goes straight on. Without any skill one runs.</summary>
+    /// <summary>What one does here, for <see cref="Goals"/>.</summary>
+    internal static (string Do, Vector3? At) Next(ProjectGame w, Now n)
+    {
+        if (!All.TryGetValue(n, out var l)) return ("Go on with them", null); if (!l.Taken) return (Far(n.All[^1].Feet, w.Hunter.Feet) < 2.1f ? "[look] Take the lantern" : "Go to the front, to the one with the lantern", n.All[^1].Feet + new Vector3(0, 1.0f, 0));
+        if (l.Out) return ("[lamp] Light the lantern again", null); if (l.Trail.Waits) return ("Stand still until they have come up behind you", null); var lane = Roads.Value.Away; return ("Lead them down the road. Walk, and look after the light", lane.On(lane.Find(w.Hunter.Feet) + 9, 0) + new Vector3(0, 1.2f, 0));
+    }
     internal static PlayerCommand Guide(ProjectGame w, Now n, Func<Vector3, PlayerCommand, PlayerCommand> look, float skill)
     {
         if (!All.TryGetValue(n, out var l)) return default; var h = w.Hunter; if (!l.Taken)
