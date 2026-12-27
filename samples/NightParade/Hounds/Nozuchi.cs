@@ -175,8 +175,13 @@ internal sealed class Nozuchi : Foe
     /// <summary>How far one of its pieces lies on its back.</summary>
     public float Turned(int joint, float blend) { if (!_dying) return float.Lerp(BellyBefore, Belly, blend); float t = Ticks - 1 + blend, from = Down_ - 6 + joint * (Over_ - 14) / (Joints - 1f), over = Math.Clamp((t - from) / 16, 0, 1); return MathF.Max(_onBack * (1 - Soft(0, 24, t)), over * over * (1 + .12f * (1 - over))); }
     private float _onBack;
+    /// <summary>Where a piece of it comes down: at which tick, which joint, and how hard.</summary>
+    private static readonly (int At, int Joint, float Hard)[] Lands_ = [(Down_, 1, .9f), (Down_ + 26, 5, .55f), (Down_ + 50, 9, .4f), (Strikes, Joints - 1, .6f)];
+    /// <summary>The same for the picture: how long ago it was. Earth flies up there, see <see cref="Blade.Paint.Fling"/>.</summary>
+    public IEnumerable<(Vector3 At, float Age, float Wide, int Which)> Struck(float blend) { if (_dying && Ticks < 240) for (int i = 0; i < Lands_.Length; i++) if (Ticks - 1 + blend - Lands_[i].At is >= 0 and var age) yield return (Ground.On(Spine[Lands_[i].Joint]), age, .9f + 1.0f * Lands_[i].Hard, i); }
     private float Falls()
     {
+        foreach (var (at, joint, hard) in Lands_) if (Ticks == at) _w.Quake(Spine[joint], hard);
         float t = Ticks, fall = Math.Clamp((t - Up_) / (Down_ - Up_), 0, 1); _head = t < Up_ ? Mix(_reared, 1.25f, Soft(0, Up_ - 4, t)) : 1.25f * (1 - fall * fall);
         if (Ticks == Down_) { _w.Cue("thud", Spine[0], 1.5f); _w.Cue("leaves", Spine[0], .8f); } if (Ticks == Down_ + 26) _w.Cue("thud", Spine[5], 1.1f); if (Ticks == Down_ + 50) _w.Cue("thud", Spine[9], .9f); if (Ticks == Strikes) { _w.Cue("thud", Spine[Joints - 1], 1.3f); _w.Cue("leaves", Spine[Joints - 1], .7f); }
         return t < Down_ ? 1 : .5f;
