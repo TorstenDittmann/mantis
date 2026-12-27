@@ -17,6 +17,7 @@ internal static class Greets
     // From how far one greets, and how far one has to go before it happens again.
     private const float Hails = 12, Calls = 16, Nears = 8, Leaves = 20, Turns = 9;
     // Whoever lives on guests bows to everybody who comes down the street, whatever they think of them.
+    // Whoever gave a contract that is over does it too, until the first word about it has been said.
     private static readonly HashSet<string> Hosts = ["isaku", "shino", "otama", "tokuji", "goro", "tami"];
 
     private static float Up(float a, float b, float t) { t = Math.Clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
@@ -31,7 +32,7 @@ internal static class Greets
         // Whoever works, sits or walks only looks up and nods. The hands stay where they are.
         bool busy = now.Bathes || now.Sits || now.Holds || now.Stance != null || now.Speed > .1f || now.Does != Work.None;
         if (dt is < 0 or > .5f) dt = 0; float far = Far(canvas, now, state); var temper = Tempers.Now(who); bool child = Bodies.Of(who) == Figure.Child, waves = child && !busy && temper is (Temper.Glad or Temper.Warm);
-        var there = canvas.Eye - now.Feet; float eye = Atan2(there.X, there.Z), aside = IEEERemainder(eye - Atan2(now.Ahead.X, now.Ahead.Z), Tau); bool host = Hosts.Contains(who) && temper is not (Temper.Cold or Temper.Afraid), before = Abs(aside) < 1.7f || far < 4 || host;
+        var there = canvas.Eye - now.Feet; float eye = Atan2(there.X, there.Z), aside = IEEERemainder(eye - Atan2(now.Ahead.X, now.Ahead.Z), Tau); bool host = (Hosts.Contains(who) || Tempers.World is { } w && Tale.Givers.Waits(w, who)) && temper is not (Temper.Cold or Temper.Afraid), before = Abs(aside) < 1.7f || far < 4 || host;
         bool talks = now.Says != null; if (state.Waits && !talks && before && far < (host ? Calls : waves || temper is Temper.Glad ? Hails : Nears) && canvas.Sees(now.Feet + new Vector3(0, 1.2f, 0), 0, 30)) { state.Waits = false; state.Since = 0; }
         if (talks) state.Since = MathF.Max(state.Since, 90); state.Since += dt; float t = state.Since;
 

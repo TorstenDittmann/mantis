@@ -62,15 +62,20 @@ internal sealed partial class Ape
 
     private bool Holds => Hunter.Lamp is { Lit: true, Where: LampAt.Hand };
 
+    /// <summary>Every cedar is higher than this, and every tree with leaves is lower.</summary>
+    private const float Cedars = 15.5f;
     /// <summary>A place at a trunk near a point, rather where nobody looks.</summary>
     private Vector3 Tree(Vector3 about, float near, float far, float high)
     {
         Vector3 best = Feet + new Vector3(0, high, 0); _next = new(Feet - Scale(Ahead, .6f), .3f, 20, Pillar.Trunk); float most = float.MinValue; int x = (int)MathF.Floor(about.X / 16), z = (int)MathF.Floor(about.Z / 16);
+        // Maples and oaks have their leaves where it would sit, and nobody keeps an eye on what he cannot see. So it takes the bare trunks of the cedars, and rather those with no crown before them.
+        var crowns = new List<Vector3>(); if (high > 3) for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) foreach (var p in Ground.In(x + i, z + k).Pillars) if (p.Kind == Pillar.Trunk && p.Height is > 5 and < Cedars) crowns.Add(p.Foot);
         for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) foreach (var p in Ground.In(x + i, z + k).Pillars)
         {
-            if (p.Kind != Pillar.Trunk || p.Radius < .17f || p.Height < 9) continue; float away = Far(p.Foot, about); if (away < near || away > far || Far(p.Foot, Feet) < 3.5f || Far(p.Foot, Hunter.Feet) < 3) continue;
+            if (p.Kind != Pillar.Trunk || p.Radius < .17f || p.Height < (high > 3 ? Cedars : 9)) continue; float away = Far(p.Foot, about); if (away < near || away > far || Far(p.Foot, Feet) < 3.5f || Far(p.Foot, Hunter.Feet) < 3) continue;
             // Driven, it goes home. Whoever finds it follows it to its den.
             float good = _random.Value() + (Found > 0 && !Curious && high < 5.2f && high > 3 ? 1.1f * Dot(Unit(Flat(p.Foot - Hunter.Feet)), Unit(Flat(Valley.Den - Hunter.Feet))) : 0) - .45f * Dot(Unit(Flat(p.Foot - Hunter.Feet)), Hunter.Ahead) - MathF.Abs(away - (near + far) / 2) * .05f; if (good <= most) continue;
+            foreach (var c in crowns) if (Ground.SegmentFar(c, Hunter.Feet, p.Foot) < 4.2f) good -= .7f; if (good <= most) continue;
             most = good; _next = p; float up = p.Foot.Y + high + (high > 3 ? 1.3f * SeededNoise.At(p.Seed & 1023, 6) : 0); best = (p.Foot + Scale(Unit(Flat(p.Foot - Hunter.Feet)), Bole(p, up) + Off)) with { Y = up };
         }
         return best;

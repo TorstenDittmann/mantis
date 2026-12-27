@@ -100,6 +100,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     }
 
     /// <summary>Ticks until the blow is there.</summary>
+    public override Vector3 Striker => Body[Steel].A;
     public override int Soon => Mood == Bears_.Strikes && !Feints && Armed && !_hit && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : -1;
     public override int Seems => Feints && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : Soon;
     public override string NowComes => Feints ? "" : role == 0 ? "sword" : "short";
