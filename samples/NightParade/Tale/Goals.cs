@@ -19,6 +19,8 @@ internal sealed record Goal(string Id, string Do, Vector3? At)
     public (float From, float To)? Hours { get; init; }
     /// <summary>One can go straight to it, without the road.</summary>
     public bool Near { get; init; }
+    /// <summary>The point is already the next corner.</summary>
+    public bool Corner { get; init; }
 }
 
 /// <summary>
@@ -66,8 +68,8 @@ internal static class Goals
         }
         else if (goal?.Do != n.Goal?.Do) (n.Since, n.Best) = (w.Tick, 1e9f);
         // Out of the room above the teahouse one comes by its door and its stair.
-        var loft = Homes.Loft.Middle; if (goal is { At: { } far } && h.Feet.Y > Homes.Loft.Foot.Y + .5f && h.Feet.Y < loft.Y + 2 && Far(h.Feet, loft) < 6 && Far(far, loft) > 6 && Homes.Loft.Way(h.Feet, false) is { } down) goal = goal with { At = down + new Vector3(0, .3f, 0), Near = true };
-        n.Goal = goal; if (goal?.At is not { } at) return; Lays(w, n, at, goal.Near);
+        var loft = Homes.Loft.Middle; if (goal is { At: { } far } && h.Feet.Y > Homes.Loft.Foot.Y + .5f && h.Feet.Y < loft.Y + 2 && Far(h.Feet, loft) < 6 && Far(far, loft) > 6 && Homes.Loft.Way(h.Feet, false) is { } down) goal = goal with { At = down + new Vector3(0, .3f, 0), Near = true, Corner = true };
+        n.Goal = goal; if (goal?.At is not { } at) return; Lays(w, n, at, goal.Near || goal.Corner, goal.Corner);
         // Whoever comes nearer goes on, and so does whoever wounds what they fight with.
         float left = Left(w); if (left < n.Best - 6) (n.Best, n.Since) = (left, w.Tick); if (w.Rival is { } foe) { if (foe.Health < n.Foe - 3) (n.Foe, n.Since) = (foe.Health, w.Tick); } if (w.Reading || h.Act == Act.Down) n.Since = w.Tick;
         // A place that one has chosen and reached is no goal any more, unless there is something to do.
@@ -76,12 +78,12 @@ internal static class Goals
     private static string Bare(string text) => text.LastIndexOf(']') is >= 0 and var end && text.StartsWith('[') ? text[(end + 1)..].Trim() : text;
 
     /// <summary>Along the roads to where the goal is. It is laid anew when the goal moves or when somebody has left the way.</summary>
-    private static void Lays(ProjectGame w, Now n, Vector3 at, bool near)
+    private static void Lays(ProjectGame w, Now n, Vector3 at, bool near, bool bend)
     {
         var feet = w.Hunter.Feet; bool off = n.Leg < n.Way.Count && w.Tick - n.Laid > 240 && Beside(n, feet) > 24;
         if (n.Way.Count == 0 || Far(n.To, at) > (Far(at, feet) > 80 ? 25 : 2) || off || w.Tick - n.Laid > 60 * 40) { (n.Way, n.Leg, n.To, n.Laid) = (near || Far(at, feet) < 45 ? [at] : Wanderer.Way(feet, at), 0, at, w.Tick); if (n.Way.Count <= 1 && Pass.ShutGate.Detour(w, at) is { } round) n.Way = [round, at]; if (n.Way.Count == 0) n.Way = [at]; Joins(n, feet); }
         // The next corner on foot, where a wall stands between.
-        if (n.Way.Count <= 2 && Far(at, feet) < 55) { var corner = Bends.Next(w, at); n.Way = Length(corner - at) < .05f ? [at] : [corner, at]; n.Leg = 0; return; }
+        if (bend) { (n.Way, n.Leg) = ([at], 0); return; } if (n.Way.Count <= 2 && Far(at, feet) < 55) { var corner = Bends.Next(w, at); n.Way = Length(corner - at) < .05f ? [at] : [corner, at]; n.Leg = 0; return; }
         n.Way[^1] = at; while (n.Leg < n.Way.Count - 1 && (Far(n.Way[n.Leg], feet) < 5 || Dot(Flat(feet - n.Way[n.Leg]), Flat(n.Way[n.Leg + 1] - n.Way[n.Leg])) > 0 && Far(n.Way[n.Leg], feet) < 14)) n.Leg++;
     }
     /// <summary>A road begins where one stands and not at the point before it.</summary>
@@ -184,7 +186,7 @@ internal static class Goals
     }
     private static Goal? Told(ProjectGame w, Vector3 from, float far) => Small.Where(id => !Late(w, id) && (far < 1e6f || !Hard(id))).Select(id => Ask(w, id) is { At: not null } g ? (id, g) : default).Where(x => x.g != null && Far(x.g.At!.Value, from) < far).OrderBy(x => Far(x.g.At!.Value, w.Hunter.Feet) + (w.Fact("goal.open") == x.id ? -400 : 0)).FirstOrDefault() is { g: { } goal, id: var story } ? Holds(w, story, goal) : null;
     /// <summary>A small story stays the goal until it is over, or until nothing has gone on for five minutes.</summary>
-    private static Goal Holds(ProjectGame w, string story, Goal goal) { var n = Of(w); long spent = n.Spent[story] = n.Spent.GetValueOrDefault(story) + Math.Min(60, w.Tick - n.Told); n.Told = w.Tick; if (Stands(w) > 60 * 300 && n.Story == story || spent > 60 * 60 * 9) Later(w, story); n.Story = story; w.Facts["goal.open"] = story; return goal; }
+    private static Goal Holds(ProjectGame w, string story, Goal goal) { var n = Of(w); long spent = n.Spent[story] = n.Spent.GetValueOrDefault(story) + Math.Min(60, w.Tick - n.Told); n.Told = w.Tick; if (Stands(w) > 60 * 300 && n.Story == story || spent > 60 * 60 * 6) Later(w, story); n.Story = story; w.Facts["goal.open"] = story; return goal; }
     /// <summary>A small thing beside the road that one is in the middle of. Whoever only walks past is not held, and what one has left is not asked again.</summary>
     private static Goal? Meets(ProjectGame w)
     {
