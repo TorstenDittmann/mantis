@@ -41,6 +41,12 @@ internal static class ShutGate
         Vector2 a = In(from), b = In(to); if (a.Y > 0 == b.Y > 0) return []; float x = a.X + (b.X - a.X) * a.Y / (a.Y - b.Y); if (Abs(x) > 24) return [];
         var way = a.Y > 0 ? Round : [.. Round.Reverse()]; int near = Enumerable.Range(0, way.Length).Where(i => way[i].Y * a.Y > 0).MinBy(i => Vector2.Distance(way[i], a)); return [.. way.Skip(near).Select(p => On(p))];
     }
+    /// <summary>For a marker: the next point of the way round while one stands before the shut gate and the goal lies behind it. Nothing otherwise.</summary>
+    internal static Vector3? Detour(ProjectGame w, Vector3 goal)
+    {
+        var from = w.Hunter.Feet; if (Open(w) || Exact.Far(from, Middle) > 24) return null; Vector2 a = In(from), b = In(goal); if (a.Y > 0 == b.Y > 0) return null; var way = a.Y > 0 ? Round : [.. Round.Reverse()];
+        int near = Enumerable.Range(0, way.Length).Where(i => way[i].Y * a.Y >= 0).MinBy(i => Vector2.Distance(way[i], a)); if (Vector2.Distance(way[near], a) < 3.2f) near++; return On(way[Math.Min(near, way.Length - 1)], .6f);
+    }
     private static readonly Curve Path = Curve.Through([.. Round.Select(p => new Vector3(p.X, 0, p.Y))]);
     private static float FromPath(Vector2 p) { float best = 99; for (int i = 0; i + 1 < Round.Length; i++) best = Min(best, Ground.SegmentFar(new(p.X, 0, p.Y), new(Round[i].X, 0, Round[i].Y), new(Round[i + 1].X, 0, Round[i + 1].Y))); return best; }
     /// <summary>Whether something that grows there would come through the wall, or stand on the path.</summary>

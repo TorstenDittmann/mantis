@@ -52,6 +52,9 @@ internal static class Knots
     public static IEnumerable<Pillar> Solids() { for (int i = 0; i < Old.Length; i += Post) yield return new(Ground.On(Stake(i)), .09f, 1.1f, Pillar.Post); yield return new(Ground.On(new(Old[^1].X - .2f, 0, Old[^1].Z + 1.7f)), .42f, .5f, Pillar.Post); }
     private static Vector3 Stake(int i) => new(Old[i].X, 0, Old[i].Z);
     private static float Hangs(int i) { float t = i % Post / (float)Post; return .96f - .15f * 4 * t * (1 - t); }
+    /// <summary>Where the old rope goes on from here, a few stakes further.</summary>
+    internal static Vector3 On_(Vector3 feet, int more) => Rope(Math.Min(Nearest(Old, feet).K + more, Old.Length - 1));
+    internal static float Off(Vector3 feet) => Nearest(Old, feet).Off;
     private static Vector3 Rope(int i) => Ground.On(Stake(i)) + new Vector3(0, Hangs(i), 0);
     private static Vector3 Fresh(int i) { float t = Math.Clamp(i / 70f, 0, 1), y0 = Rope(Join).Y, y1 = Ground.Height(New[70].X, New[70].Z) + 1.0f; return new(New[i].X, Mix(y0, y1, t) - .34f * 4 * t * (1 - t), New[i].Z); }
 
