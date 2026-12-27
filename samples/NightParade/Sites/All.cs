@@ -16,6 +16,7 @@ internal static partial class All
         Castle,
         Charcoal,
         Dolls,
+        Empty,
         Faces,
         Fan,
         FirstGate,
