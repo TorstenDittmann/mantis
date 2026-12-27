@@ -8,6 +8,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
 {
     /// <summary>For large things: a plain copy of the outside for the distance, which also throws the shadow. From what distance.</summary>
     public float Plain = float.PositiveInfinity;
+    /// <summary>What was made and how long each took, for Art/loading.cs. Null as long as nobody asks.</summary>
+    internal static System.Collections.Concurrent.ConcurrentBag<(string Id, string What, double Ms, int Thousands)>? Took;
     /// <summary>From this distance on all its looks lie on one picture, so that it is one mesh instead of one for each look. Its shadow always is, when it has a plain copy.</summary>
     public float Joined = radius + 20;
     // Places that are still far away are made beside the game, so each copy is behind one reference, and all behind one lock.
@@ -20,6 +22,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         lock (this)
         {
             if (copy is { } now) return now.Meshes; long began = System.Diagnostics.Stopwatch.GetTimestamp(); Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); var ready = new Copy((shell.Done(far, casts), fine.Done(far, casts), inside.Done(far, casts))); foreach (var mesh in (Mesh[])[.. ready.Meshes.Shell, .. ready.Meshes.Fine, .. ready.Meshes.Inside]) if (casts) mesh.CompressCpuCopy(); else mesh.DropCpuCopy(); Volatile.Write(ref copy, ready); if (Weight.Took != null) Weight.Waited(id + " " + what, began);
+            Took?.Add((id, what, System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds, (shell.Triangles + fine.Triangles + inside.Triangles) / 1000));
             if (Show.Stage != null) Console.Error.WriteLine($"{id}, {what}: {shell.Triangles / 1000}k triangles outside, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside, {ready.Meshes.Shell.Length + ready.Meshes.Fine.Length + ready.Meshes.Inside.Length} draws"); return ready.Meshes;
         }
     }
@@ -64,6 +67,11 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         _coming ??= Backstage.Parts(Copies(), later: false); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return !_coming.IsCompleted;
     }
 
+    /// <summary>So many metres before its shapes are needed as they are close by they begin to be made. Whoever runs has twenty seconds until then, and most of them take less than one.</summary>
+    private const float Comes = 120; private Task? _afar;
+    /// <summary>The same for what one sees from further away than that. Of most of what stands on the island nobody ever comes closer.</summary>
+    private bool Afar(bool copied) { _afar ??= Backstage.Parts([() => _ = copied ? Simple : Whole, () => { if (copied && Dims) _ = Dim; }], later: false); if (_afar.IsFaulted) _afar.GetAwaiter().GetResult(); return Volatile.Read(ref copied ? ref _joined : ref _whole) == null; }
+
     // One copy after the other, so that between two of them somebody else gets a turn.
     private IEnumerable<Action> Copies() { bool more = true; while (more) yield return () => more = Ahead(); }
 
@@ -82,7 +90,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         // A plain copy throws the shadows: that of the walls into all maps, and that of small things and of what stands inside only into the nearest.
         bool copied = Plain < float.PositiveInfinity;
         // No picture waits for a house. It is made beside the game, and until then its plain copy stands there, or nothing if one is still some steps away.
-        if (!Show.Still && !OperatingSystem.IsBrowser() && Missing(copied) && Beside())
+        bool close = far < MathF.Max(radius, Joined - 20) + Comes; if (!Show.Still && !OperatingSystem.IsBrowser() && !close && Missing(copied) && Afar(copied)) return;
+        if (!Show.Still && !OperatingSystem.IsBrowser() && close && Missing(copied) && Beside())
         {
             var some = Volatile.Read(ref copied ? ref _joined : ref _whole);
             if (some != null) { Add(some.Meshes.Shell, "plain", RenderPass.Both); if (far < radius + 45) Add(some.Meshes.Fine, "far-fine", RenderPass.Color, layers: Within); if (far < radius + 28) Add(some.Meshes.Inside, "far-inside", RenderPass.Color, layers: Within); return; }
@@ -90,7 +99,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         }
         // While one stands outside, no lamp throws the shadow of bowls and shelves: it would draw the whole room for each of its sides.
         int still = far > radius + 1 && Layers == 1 ? Shades.Fine : 0;
-        Dimmed(); if (copied) { bool one = far > Joined || far <= Plain; Walls(one ? Simple.Shell : Looks.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow, layers: radius > 8 && far > radius + 4 && Layers == 1 ? Shades.Walls : 0); if (far > Plain && Plain > radius + 10) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001, still); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001, still); }
+        Dimmed(); if (copied) { bool one = far > Joined || far <= Plain; Walls(one ? Simple.Shell : Looks.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow, layers: radius > 8 && far > radius + 4 && Layers == 1 ? Shades.Walls : 0); if (far > Plain && (Plain > radius + 10 || !close)) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001, still); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001, still); }
         var (shell, fine, inside) = !copied && far > Joined ? Whole : Made; if (far <= Plain) Walls(shell, "shell", copied ? RenderPass.Color : RenderPass.Both, layers: Within != 0 && far < radius ? Shades.Around : 0);
         // From some steps away the plain copy of small things and of the room looks the same, for a quarter of the triangles.
         if (copied && far >= radius + 3 && far < radius + 45) Add(far > Joined ? Simple.Fine : Looks.Fine, "far-fine", RenderPass.Color, layers: Within); if (copied && far >= radius + 2 && far < radius + 28) Add(far > Joined ? Simple.Inside : Looks.Inside, "far-inside", RenderPass.Color, layers: Within);
