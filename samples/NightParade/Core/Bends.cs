@@ -39,7 +39,7 @@ internal static class Bends
         if (n.Corner is { } old && Far(old, feet) > .9f && Straight(w, feet, old, .3f)) return old + new Vector3(0, 1.2f, 0);
         // Of the whole way only the last point that one can walk to straight on.
         int near = 0; for (int i = 1; i < n.Way.Count; i++) if (Far(n.Way[i], feet) < Far(n.Way[near], feet)) near = i;
-        int next = Math.Min(near + 2, n.Way.Count - 1); for (int step = 24; step >= 3; step /= 2) { int i = Math.Min(near + step, n.Way.Count - 1); if (Straight(w, feet, n.Way[i], .3f)) { next = i; break; } }
+        int next = Math.Min(near + 1, n.Way.Count - 1); while (next < n.Way.Count - 1 && Far(n.Way[next], feet) < 1) next++; /* A mark at one's feet leads nobody on. */ for (int step = 24; step >= 3; step /= 2) { int i = Math.Min(near + step, n.Way.Count - 1); if (Straight(w, feet, n.Way[i], .3f)) { next = i; break; } }
         if (next == n.Way.Count - 1 && Far(n.Way[next], to) < 2.5f) { n.Corner = null; return to; } n.Corner = n.Way[next]; return n.Way[next] + new Vector3(0, 1.2f, 0);
     }
 
@@ -60,11 +60,12 @@ internal static class Bends
         {
             if (seen.Count > Nodes || !n.Open.TryDequeue(out var at, out _)) { done = true; break; }
             var (p, _, cost) = seen[at]; float left = Left(p, n.To); if (left < n.Least) (n.Least, n.Best) = (left, at); if (left < 1.2f) { done = true; break; }
+            // A step may end a little beside its point: a door is narrower than two points, and one is pushed into its middle.
             for (int d = 0; d < 9; d++)
             {
                 int x = d % 3 - 1, z = d / 3 - 1; var key = (at.Item1 + x, at.Item2 + z); if (d == 4 || seen.ContainsKey(key)) continue; var goal = new Vector3(n.From.X + key.Item1 * Cell, p.Y, n.From.Z + key.Item2 * Cell); var q = p;
                 for (int i = 0; i < 4; i++) { var by = Flat(goal - q); float far = Length(by); if (far < .03f) break; q = Ground.Walk(q, Scale(by, MathF.Min(.27f, far) / far), .36f); q = q with { Y = Ground.Floor(q) }; }
-                if (Far(q, goal) > .12f || Shut(w, p, q) || !Stands(q)) continue; float to = cost + (x != 0 && z != 0 ? 1.42f : 1) * Cell; seen[key] = (q, at, to); n.Open.Enqueue(key, to + 1.3f * Left(q, n.To));
+                if (Far(q, goal) > .26f || Shut(w, p, q) || !Stands(q)) continue; float to = cost + (x != 0 && z != 0 ? 1.42f : 1) * Cell; seen[key] = (q, at, to); n.Open.Enqueue(key, to + 1.3f * Left(q, n.To));
             }
         }
         if (!done) return; var way = new List<Vector3>(); for (var at = n.Best; at != (0, 0); at = seen[at].Before) way.Add(seen[at].At); way.Reverse(); (n.Way, n.Seen, n.At, n.Corner) = (way, null, w.Tick, null);
