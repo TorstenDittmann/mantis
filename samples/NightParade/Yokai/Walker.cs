@@ -104,7 +104,7 @@ internal sealed class Walker
         if (Mood != WalkerMood.Behind) return; w.Tell("“After you.”", 110); _s = On(Feet).S; float to = On(w.Hunter.Feet).S; _way = to > _s ? 1 : -1; _bow = 0; Go(WalkerMood.Passing);
     }
 
-    private bool Scared(ProjectGame w) { var h = w.Hunter; return h.JustSwung && Far(h.Feet, Feet) < 4.5f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .3f || h.Lamp.Burns > 140 && Far(h.Lamp.At, Feet) < 3.5f; }
+    private bool Scared(ProjectGame w) { var h = w.Hunter; return h.JustSwung && Far(h.Feet, Feet) < 4.5f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .3f || h.Lamp.Burns > h.Lamp.Lasts - 10 && Far(h.Lamp.At, Feet) < 3.5f; }
     private void Flee(ProjectGame w)
     {
         _s = On(Feet).S; _way = On(w.Hunter.Feet).S > _s ? -1 : 1; Go(WalkerMood.Fled); w.Cue("walker-gasp", Feet + new Vector3(0, .9f, 0), .7f); Keep(w, "chased", Feet);

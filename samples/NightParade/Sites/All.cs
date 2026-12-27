@@ -22,7 +22,7 @@ internal static partial class All
         FirstGate,
         Gatehouse,
         Hall,
-        Hares,
+        Hares, Reasons,
         Icefall,
         WindStonesSite,
         Ladle,
