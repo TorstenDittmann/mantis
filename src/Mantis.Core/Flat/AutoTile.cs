@@ -20,7 +20,7 @@ public sealed class AutoTile
     /// <summary>One tile of a terrain: on which sides the terrain goes on, and how often it is picked among equals.</summary>
     public readonly record struct Rule(TileSides Sides, int Tile, float Weight = 1);
 
-    private readonly (int[] Tiles, float[] Weights)[] _picks = new (int[], float[])[256];
+    private readonly (int[] Tiles, float[] Weights, float Total)[] _picks = new (int[], float[], float)[256];
 
     /// <param name="rules">The tiles. The ids are those that go into the layer.</param>
     /// <param name="cares">Which sides the set draws: all, or only <see cref="TileSides.Edges"/> or <see cref="TileSides.Corners"/>.</param>
@@ -32,10 +32,21 @@ public sealed class AutoTile
         foreach (var rule in known)
             if (rule.Tile is < 0 or > Tile.MaxId || !(rule.Weight >= 0) || !float.IsFinite(rule.Weight)) throw new ArgumentOutOfRangeException(nameof(rules));
         Tiles = known.Select(r => r.Tile).ToHashSet();
+        // Only 47 neighborhoods survive the corner test, and an edge set distinguishes just 16.
+        // Share the immutable choices of the first neighborhood with the same visible sides.
+        Span<int> first = stackalloc int[256];
+        first.Fill(-1);
+        var picks = new List<Rule>();
         for (int sides = 0; sides < 256; sides++)
         {
             int wanted = Seen(sides) & (int)cares, best = int.MaxValue;
-            var picks = new List<Rule>();
+            if (first[wanted] >= 0)
+            {
+                _picks[sides] = _picks[first[wanted]];
+                continue;
+            }
+            first[wanted] = sides;
+            picks.Clear();
             foreach (var rule in known)
             {
                 int wrong = wanted ^ Seen((int)rule.Sides, cares) & (int)cares;
@@ -46,8 +57,17 @@ public sealed class AutoTile
                 best = cost;
                 picks.Add(rule);
             }
-            if (picks.TrueForAll(r => r.Weight == 0)) picks = [.. picks.Select(r => r with { Weight = 1 })];
-            _picks[sides] = ([.. picks.Select(r => r.Tile)], [.. picks.Select(r => r.Weight)]);
+            var tiles = new int[picks.Count];
+            var weights = new float[picks.Count];
+            bool equal = picks.TrueForAll(r => r.Weight == 0);
+            float total = 0;
+            for (int i = 0; i < picks.Count; i++)
+            {
+                tiles[i] = picks[i].Tile;
+                weights[i] = equal ? 1 : picks[i].Weight;
+                total += weights[i];
+            }
+            _picks[sides] = (tiles, weights, total);
         }
     }
 
@@ -89,10 +109,8 @@ public sealed class AutoTile
     /// <summary>The tile for a cell. The seed and the cell choose among equal tiles.</summary>
     public int Pick(TileSides sides, int x = 0, int y = 0, uint seed = 0)
     {
-        var (tiles, weights) = _picks[(int)sides];
+        var (tiles, weights, total) = _picks[(int)sides];
         if (tiles.Length == 1) return tiles[0];
-        float total = 0;
-        foreach (float weight in weights) total += weight;
         float left = SeededNoise.At(x, y, 0x2D, seed) * total;
         for (int i = 0; i < tiles.Length; i++)
             if ((left -= weights[i]) < 0) return tiles[i];

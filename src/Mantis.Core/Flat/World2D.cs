@@ -78,6 +78,8 @@ public sealed partial class World2D
     private readonly Dictionary<Pair, int> _last = [];
     private readonly uint[] _meets = new uint[RigidWorld.LayerCount];
     private int[] _island = [];
+    private bool[] _awake = [];
+    private float[] _leastSleep = [];
 
     public World2D(Vector2? gravity = null)
     {
@@ -442,18 +444,29 @@ public sealed partial class World2D
     {
         if (!float.IsFinite(seconds) || seconds <= 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         FollowTiles();
+        bool dynamics = false;
         foreach (ref var b in CollectionsMarshal.AsSpan(_bodies))
         {
+            if (b.Motion == RigidMotion.Dynamic && !b.Disabled) dynamics = true;
             if (!b.Aimed) continue;
             b.Velocity = Scale(b.Target - b.Position, 1 / seconds);
             b.AngularVelocity = 0;
         }
-        Collide(seconds);
-        JoinIslands();
+        // Only a dynamic body can make contact. Kinematics still move and report trigger events.
+        if (dynamics)
+        {
+            Collide(seconds);
+            JoinIslands();
+        }
+        else
+        {
+            _contacts.Clear();
+            _knots.Clear();
+        }
         Solve(seconds);
         StopFast();
         FindTriggered();
-        Sleep(seconds);
+        if (dynamics) Sleep(seconds);
         Tick++;
     }
 
@@ -638,8 +651,16 @@ public sealed partial class World2D
     private void JoinIslands()
     {
         var bodies = CollectionsMarshal.AsSpan(_bodies);
-        if (_island.Length < bodies.Length) Array.Resize(ref _island, Math.Max(16, bodies.Length * 2));
+        if (_island.Length < bodies.Length)
+        {
+            int capacity = Math.Max(16, bodies.Length * 2);
+            _island = new int[capacity];
+            _awake = new bool[capacity];
+            _leastSleep = new float[capacity];
+        }
         for (int i = 0; i < bodies.Length; i++) _island[i] = i;
+        // With no contacts each body sleeps independently and none can wake another.
+        if (_contacts.Count == 0) return;
         foreach (ref readonly var c in CollectionsMarshal.AsSpan(_contacts))
         {
             ref var a = ref bodies[c.A];
@@ -653,7 +674,8 @@ public sealed partial class World2D
             else if (Moving(b) && b.Motion == RigidMotion.Kinematic) Wake(ref a);
         }
         // One that is awake wakes its island.
-        var awake = new bool[bodies.Length];
+        var awake = _awake.AsSpan(0, bodies.Length);
+        awake.Clear();
         for (int i = 0; i < bodies.Length; i++)
             if (bodies[i].Motion == RigidMotion.Dynamic && !bodies[i].Sleeping && !bodies[i].Disabled) awake[Root(i)] = true;
         for (int i = 0; i < bodies.Length; i++)
@@ -670,15 +692,16 @@ public sealed partial class World2D
     {
         var bodies = CollectionsMarshal.AsSpan(_bodies);
         float limit = .05f * PixelsPerMeter;
-        var least = new float[bodies.Length];
-        Array.Fill(least, float.PositiveInfinity);
+        var least = _leastSleep.AsSpan(0, bodies.Length);
+        least.Fill(float.PositiveInfinity);
         for (int i = 0; i < bodies.Length; i++)
         {
             ref var b = ref bodies[i];
             if (b.Motion != RigidMotion.Dynamic || b.Sleeping || b.Disabled) continue;
             float speed = Length(b.Velocity) + MathF.Abs(b.AngularVelocity) * b.MaxExtent;
             b.SleepTime = speed > limit ? 0 : b.SleepTime + seconds;
-            least[Root(i)] = MathF.Min(least[Root(i)], b.SleepTime);
+            int root = Root(i);
+            least[root] = MathF.Min(least[root], b.SleepTime);
         }
         for (int i = 0; i < bodies.Length; i++)
         {
@@ -707,10 +730,12 @@ public sealed partial class World2D
         var knots = CollectionsMarshal.AsSpan(_knots);
         float h = seconds / Substeps, hertz = MathF.Min(60, .25f / h);
         Softness soft = Softness.Make(hertz, 10, h), hard = Softness.Make(2 * hertz, 10, h);
+        bool moving = false;
         foreach (ref var b in bodies)
         {
             (b.StartCenter, b.StartRotation, b.Moved) = (b.Center, b.Rotation, default);
             b.Solving = Moving(b);
+            moving |= b.Solving;
         }
         foreach (ref var c in contacts)
         {
@@ -730,13 +755,15 @@ public sealed partial class World2D
                 p.Most = 0;
             }
         }
-        for (int step = 0; step < Substeps; step++)
+        var gravityStep = Scale(Gravity, h);
+        float linear = 1 / (1 + h * LinearDamping), angular = 1 / (1 + h * AngularDamping);
+        for (int step = 0; moving && step < Substeps; step++)
         {
             foreach (ref var b in bodies)
             {
                 if (!b.Solving || b.Motion != RigidMotion.Dynamic) continue;
-                b.Velocity = Scale(b.Velocity + Scale(Gravity, h), 1 / (1 + h * LinearDamping));
-                b.AngularVelocity *= 1 / (1 + h * AngularDamping);
+                b.Velocity = Scale(b.Velocity + gravityStep, linear);
+                b.AngularVelocity *= angular;
             }
             foreach (ref readonly var c in contacts)
             {

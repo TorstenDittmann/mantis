@@ -106,7 +106,7 @@ public sealed partial class World2D
         Vector2 low = new(MathF.Min(from.X, to.X), MathF.Min(from.Y, to.Y)), high = new(MathF.Max(from.X, to.X), MathF.Max(from.Y, to.Y));
         foreach (var part in _parts)
         {
-            if (part.Min.X > high.X || part.Max.X < low.X || part.Min.Y > high.Y || part.Max.Y < low.Y || !Sees(see, part.Body)) continue;
+            if (!Candidate(part, low, high, see)) continue;
             float t;
             Vector2 normal;
             if (part.Shape.Kind == Shape2DKind.Ledge) (t, normal) = (Crossing(part.Points[0], part.Points[1], part.Normals[0], from, d), part.Normals[0]);
@@ -145,14 +145,23 @@ public sealed partial class World2D
     public bool CastShape(in Shape2D shape, Vector2 from, Vector2 to, out RayHit2D hit, Rotation2D? rotation = null, RigidFilter? filter = null)
     {
         if (!Finite(from) || !Finite(to)) throw new ArgumentException("Expected finite points.");
-        var asked = Ask(shape, from, rotation);
+        var asked = new Query(shape, from, rotation, stackalloc Vector2[2 * Convex2D.MaxPoints]);
         var see = filter ?? new();
         var d = to - from;
         Vector2 min = new(asked.Min.X + MathF.Min(d.X, 0), asked.Min.Y + MathF.Min(d.Y, 0)), max = new(asked.Max.X + MathF.Max(d.X, 0), asked.Max.Y + MathF.Max(d.Y, 0));
-        Look(min, max, see);
+        GatherTiles(min, max, see, _found);
+        Span<Vector2> moved = stackalloc Vector2[asked.Points.Length];
         hit = new(-1, 1, to, default);
         foreach (ref readonly var solid in CollectionsMarshal.AsSpan(_found.Solids))
-            if (Sweep(asked, solid, d, hit.Fraction, out float t, out var point, out var normal)) hit = new(solid.Body, t, point, normal);
+            if (Sweep(asked, moved, _found.PointsOf(solid), _found.NormalsOf(solid), solid.Radius, solid.Ledge,
+                d, hit.Fraction, out float t, out var point, out var normal)) hit = new(solid.Body, t, point, normal);
+        // Keep the same order as Gather, but read body points in place. Ties depend on this order.
+        foreach (var part in CollectionsMarshal.AsSpan(_parts))
+        {
+            if (!Candidate(part, min, max, see)) continue;
+            if (Sweep(asked, moved, part.Points, part.Normals, part.Shape.Radius, part.Shape.Kind == Shape2DKind.Ledge,
+                d, hit.Fraction, out float t, out var point, out var normal)) hit = new(part.Body, t, point, normal);
+        }
         return hit.Body >= 0;
     }
 
@@ -161,38 +170,74 @@ public sealed partial class World2D
     {
         ArgumentNullException.ThrowIfNull(bodies);
         bodies.Clear();
-        var asked = Ask(shape, position, rotation);
-        Look(asked.Min, asked.Max, filter ?? new());
-        foreach (ref readonly var solid in CollectionsMarshal.AsSpan(_found.Solids))
-        {
-            if (solid.Ledge || bodies.Contains(solid.Body)) continue;
-            if (Collision2D.Distance(asked.Points, asked.Normals, asked.Shape.Radius, _found.PointsOf(solid), _found.NormalsOf(solid), solid.Radius, out _, out _) < -Slop)
-                bodies.Add(solid.Body);
-        }
-        bodies.Sort();
-        return bodies.Count;
+        return FindOverlaps(shape, position, rotation, filter ?? new(), bodies);
     }
 
     /// <summary>Whether a shape overlaps any body. See <see cref="Overlap"/>.</summary>
     public bool Overlaps(in Shape2D shape, Vector2 position, Rotation2D? rotation = null, RigidFilter? filter = null) =>
-        Overlap(shape, position, _overlapping, rotation, filter) > 0;
+        FindOverlaps(shape, position, rotation, filter ?? new(), null) > 0;
 
-    private readonly List<int> _overlapping = [];
     private readonly Solids2D _found = new();
 
-    private static Part Ask(in Shape2D shape, Vector2 position, Rotation2D? rotation)
+    private int FindOverlaps(in Shape2D shape, Vector2 position, Rotation2D? rotation, in RigidFilter see, List<int>? bodies)
     {
-        if (shape.Points == null || shape.Kind == Shape2DKind.Ledge) throw new ArgumentException("Expected a shape with an inside.", nameof(shape));
-        if (!Finite(position)) throw new ArgumentException("Expected a finite position.", nameof(position));
-        var part = new Part(-1, shape);
-        part.Pose(position, (rotation ?? Rotation2D.Identity).Normalized());
-        return part;
+        var asked = new Query(shape, position, rotation, stackalloc Vector2[2 * Convex2D.MaxPoints]);
+        GatherTiles(asked.Min, asked.Max, see, _found);
+        // Each tile body contributes a consecutive run of pieces, as does each body in _parts.
+        int last = -1;
+        foreach (ref readonly var solid in CollectionsMarshal.AsSpan(_found.Solids))
+        {
+            if (solid.Ledge || solid.Body == last) continue;
+            if (Collision2D.Distance(asked.Points, asked.Normals, asked.Radius, _found.PointsOf(solid), _found.NormalsOf(solid), solid.Radius, out _, out _) < -Slop)
+            {
+                if (bodies == null) return 1;
+                last = solid.Body;
+                bodies.Add(last);
+            }
+        }
+        bool tiles = last >= 0;
+        foreach (var part in CollectionsMarshal.AsSpan(_parts))
+        {
+            if (!Candidate(part, asked.Min, asked.Max, see) || part.Body == last || part.Shape.Kind == Shape2DKind.Ledge) continue;
+            if (Collision2D.Distance(asked.Points, asked.Normals, asked.Radius, part.Points, part.Normals, part.Shape.Radius, out _, out _) < -Slop)
+            {
+                if (bodies == null) return 1;
+                last = part.Body;
+                bodies.Add(last);
+            }
+        }
+        // The tile list and the part list each follow ID order. Only their combination can be out of order.
+        if (tiles) bodies?.Sort();
+        return bodies?.Count ?? 0;
     }
 
-    private void Look(Vector2 min, Vector2 max, in RigidFilter see) => Gather(min, max, see, _found);
+    // Query shapes have at most eight points and eight normals. The caller supplies both on its stack.
+    private readonly ref struct Query
+    {
+        public readonly ReadOnlySpan<Vector2> Points, Normals;
+        public readonly Vector2 Min, Max;
+        public readonly float Radius;
 
-    /// <summary>Collect convex pieces near a box: the shapes of bodies and the solid parts of tiles.</summary>
-    internal void Gather(Vector2 min, Vector2 max, in RigidFilter see, Solids2D into)
+        public Query(in Shape2D shape, Vector2 position, Rotation2D? rotation, Span<Vector2> storage)
+        {
+            if (shape.Points == null || shape.Kind == Shape2DKind.Ledge) throw new ArgumentException("Expected a shape with an inside.", nameof(shape));
+            if (!Finite(position)) throw new ArgumentException("Expected a finite position.", nameof(position));
+            var turn = (rotation ?? Rotation2D.Identity).Normalized();
+            var points = storage[..shape.Points.Length];
+            var normals = storage.Slice(points.Length, shape.Normals.Length);
+            for (int i = 0; i < points.Length; i++) points[i] = position + turn.Apply(shape.Points[i]);
+            for (int i = 0; i < normals.Length; i++) normals[i] = turn.Apply(shape.Normals[i]);
+            Points = points;
+            Normals = normals;
+            Radius = shape.Radius;
+            (Min, Max) = BoxOf(Points, Radius);
+        }
+    }
+
+    private bool Candidate(Part part, Vector2 min, Vector2 max, in RigidFilter see) =>
+        !(part.Min.X > max.X || part.Max.X < min.X || part.Min.Y > max.Y || part.Max.Y < min.Y) && Sees(see, part.Body);
+
+    private void GatherTiles(Vector2 min, Vector2 max, in RigidFilter see, Solids2D into)
     {
         into.Clear();
         foreach (int ground in _grounds)
@@ -201,26 +246,31 @@ public sealed partial class World2D
             var body = _bodies[ground];
             into.AddTiles(body.Tiles!, body.Center, ground, min, max);
         }
+    }
+
+    /// <summary>Collect convex pieces near a box: the shapes of bodies and the solid parts of tiles.</summary>
+    internal void Gather(Vector2 min, Vector2 max, in RigidFilter see, Solids2D into)
+    {
+        GatherTiles(min, max, see, into);
         foreach (var part in _parts)
         {
-            if (part.Min.X > max.X || part.Max.X < min.X || part.Min.Y > max.Y || part.Max.Y < min.Y || !Sees(see, part.Body)) continue;
+            if (!Candidate(part, min, max, see)) continue;
             into.Add(part.Body, part.Points, part.Normals, part.Shape.Radius, part.Shape.Kind == Shape2DKind.Ledge);
         }
     }
 
     // Shapes are convex, so the gap along the current normal closes at a steady speed and no step goes too far.
-    private bool Sweep(Part asked, in Solids2D.Solid solid, Vector2 d, float limit, out float t, out Vector2 point, out Vector2 normal)
+    private bool Sweep(in Query asked, Span<Vector2> points, ReadOnlySpan<Vector2> other, ReadOnlySpan<Vector2> faces,
+        float radius, bool ledge, Vector2 d, float limit, out float t, out Vector2 point, out Vector2 normal)
     {
         (t, point, normal) = (0, default, default);
-        var points = new Vector2[asked.Points.Length];
-        ReadOnlySpan<Vector2> other = _found.PointsOf(solid), faces = _found.NormalsOf(solid);
         float close = 1e-3f;
         for (int i = 0; i < 32; i++)
         {
             for (int p = 0; p < points.Length; p++) points[p] = asked.Points[p] + Scale(d, t);
-            float gap = Collision2D.Distance(other, faces, solid.Radius, points, asked.Normals, asked.Shape.Radius, out normal, out point);
+            float gap = Collision2D.Distance(other, faces, radius, points, asked.Normals, asked.Radius, out normal, out point);
             float speed = -Dot(normal, d);
-            if (solid.Ledge && (i == 0 && Lowest(points, faces[0], other[0]) - asked.Shape.Radius < -Slop || Dot(normal, faces[0]) < .5f)) return false;
+            if (ledge && (i == 0 && Lowest(points, faces[0], other[0]) - asked.Radius < -Slop || Dot(normal, faces[0]) < .5f)) return false;
             if (i == 0 && gap < -Slop) return true;
             if (speed <= 1e-9f) return false;
             if (gap <= close) return true;
