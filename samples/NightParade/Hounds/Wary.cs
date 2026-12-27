@@ -54,7 +54,7 @@ internal sealed partial class Wary
         public abstract void Tick(ProjectGame w, Wary all); public abstract void Draw(Canvas canvas); public abstract Vector3 Middle { get; }
         protected float Dice(int k, int salt = 0) => SeededNoise.At(Home.Seed * 64 + k, salt, 0, 9320);
     }
-    private readonly List<Band> _bands = []; private readonly Dictionary<Ground_, float> _gone = []; private float _day, _hour; internal IReadOnlyList<Band> Bands => _bands;
+    private readonly List<Band> _bands = []; private readonly Dictionary<Ground_, float> _gone = []; private float _day, _hour; internal IReadOnlyList<Band> Bands => _bands; internal void Adds(Band one) => _bands.Add(one);
     /// <summary>For stages: whatever lives here is there, at any hour.</summary>
     public bool Any;
 
@@ -133,13 +133,14 @@ internal sealed class Deer : Wary.Band
 /// <summary>A flock on a field. Heads up, one call, and all of them are in the air, away from what comes. They come down again elsewhere, until somebody has troubled them three times.</summary>
 internal sealed class Rooks : Wary.Band
 {
-    private readonly int _count; private Vector3 _from, _to; private int _gone, _flights, _called; private float _uneasy, _before, _lived, _livedBefore; private Vector3 _what; public bool Flies => _gone > 0; private const int Last = 960;
+    private readonly int _count; private Vector3 _from, _to; private int _gone, _flights, _called; private float _uneasy, _before, _lived, _livedBefore; private Vector3 _what; public bool Flies => _gone > 0; /// <summary>They have found something on the road and give it up only at the last moment.</summary>
+    public bool Bold { get; init; } private const int Last = 960;
     public Rooks(Wary.Ground_ home) : base(home) { _to = _from = home.Spot; _count = 8 + (int)(Dice(0, 5) * 6.99f); }
     public override Vector3 Middle => _to;
     public override void Tick(ProjectGame w, Wary all)
     {
         (_before, _livedBefore) = (_uneasy, _lived); _lived += (.5f + .8f * _uneasy) / 60; if (_gone > 0) { _gone++; if (_gone is 30 or 100 or 210) w.Cue("caw", Mix(_from, _to, _gone / 300f) + new Vector3(0, 9, 0), .9f); if (_gone == Last) { _gone = 0; _from = _to; if (_flights == 3) Over = true; } return; }
-        var most = all.Most(_to, .8f); _uneasy = Mix(_uneasy, Math.Clamp((most.Much - .42f) / .5f, 0, 1), .08f); if (_uneasy > .5f && _called == 0) { _called = 1; w.Cue("caw", _to + new Vector3(0, .4f, 0), .6f); } else if (_uneasy < .1f) _called = 0;
+        var most = all.Most(_to, Bold && _flights == 0 ? .26f : .8f); _uneasy = Mix(_uneasy, Math.Clamp((most.Much - .42f) / .5f, 0, 1), .08f); if (_uneasy > .5f && _called == 0) { _called = 1; w.Cue("caw", _to + new Vector3(0, .4f, 0), .6f); } else if (_uneasy < .1f) _called = 0;
         if (most.Much < 1 || _uneasy < .3f) return; _flights++; _gone = 1; _what = most.At; _from = _to; var away = Unit(Flat(_to - _what)); float worth = -1e9f; Vector3 best = default;
         // Where they come down it is open and flat, and nobody is there.
         for (int i = 0; i < 9; i++) { var way = Unit(away + Scale(Right(away), (Dice(i, 10 + _flights) - .5f) * 2.2f)); var at = Ground.On(_from + Scale(way, 42 + 34 * Dice(i, 20 + _flights))); if (at.Y < Isle.Sea + 1.5f) continue; float full = 0; foreach (var p in Ground.Around(at)) if (Far(p.Foot, at) < 5) full++; float good = -full - MathF.Abs(at.Y - _from.Y) * .15f - all.Most(at).Much * 4; if (good > worth) (worth, best) = (good, at); }

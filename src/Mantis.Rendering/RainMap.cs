@@ -90,7 +90,8 @@ public sealed class RainMap
 
     internal readonly Layer[] Layers = [new(), new()];
     // The heights of the version before, which the next redraw brings up to date and fills.
-    private readonly float[]?[] _spare = new float[]?[2];
+    // A redraw that found nothing to change gives its heights back, whatever they hold.
+    private readonly (float[]? Heights, bool Previous)[] _spare = new (float[]?, bool)[2];
     private readonly List<BatchBounds> _invalid = [];
     private Page[] _pages = [];
     // What a redraw works with, kept for the next one. Only one job is under way at a time.
@@ -210,11 +211,11 @@ public sealed class RainMap
             layer.Valid = true;
             if (work.Tiles == 0)
             {
-                _spare[work.Index] = work.Previous ? work.Heights : null;
+                _spare[work.Index] = (work.Heights, work.Previous);
                 continue;
             }
             DrawnTiles += work.Tiles;
-            _spare[work.Index] = layer.Heights.Length == 0 ? null : layer.Heights;
+            _spare[work.Index] = layer.Heights.Length == 0 ? default : (layer.Heights, true);
             layer.Heights = work.Heights;
             layer.Changed = work.Dirty;
             layer.Version++;
@@ -417,10 +418,10 @@ public sealed class RainMap
         public void Add(int index, Target target, Page[] pages, List<BatchBounds> invalid)
         {
             int size = _texels * _texels;
-            var spare = map._spare[index];
-            map._spare[index] = null;
+            var (spare, previous) = map._spare[index];
+            map._spare[index] = default;
             Works.Add(new(index, target, pages, spare ?? new float[size], new bool[_side * _side], map._blocks[index])
-                { Old = map.Layers[index], Invalid = [.. invalid], Previous = spare != null });
+                { Old = map.Layers[index], Invalid = [.. invalid], Previous = previous });
         }
 
         /// <summary>Draw until done or for a number of stopwatch ticks. True when done.</summary>

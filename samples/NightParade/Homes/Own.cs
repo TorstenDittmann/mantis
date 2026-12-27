@@ -55,7 +55,7 @@ internal static class Own
             if (n.Went > 0) return; n.From = to;
             if (!n.Down) { n.Up++; if (n.Up == 1) n.Went = Crosses; else n.Since = 0; } else { n.Up--; if (n.Up == 1) n.Went = Climbs; else Leave(w, n); } return;
         }
-        if (h.Wants && n.Since > 30) { n.Down = true; n.Went = Crosses; n.Up = 2; }
+        if (h.Wants && n.Since > 30 || Tight(w) && n.Since > 200) { n.Down = true; n.Went = Crosses; n.Up = 2; }
     }
     private static float Sin(float a) => SinCos(a).Sin;
     private static int Hole(ProjectGame w) => Math.Min(2, Roof(w) / 4);
@@ -177,7 +177,7 @@ internal static class Own
     // ---------------------------------------------------------------- what the hands do
 
     /// <summary>Before the board in Momiji lean the bundles of the carpenter, and a slip with the price.</summary>
-    private static readonly Lazy<Vector3> Offered = new(() => Tale.Wake.On(17.4f, 4.7f));
+    internal static readonly Lazy<Vector3> Offered = new(() => Tale.Wake.On(17.4f, 4.7f));
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!Yours(w)) yield break; var me = w.Hunter.Feet; var n = Of(w);

@@ -72,8 +72,8 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     // Folds are strokes, not clouds: light, a middle tone, and the violet shade in the valley, each with an edge.
     float shade = .42 * smoothstep(.60, .54, open) + .58 * smoothstep(.34, .28, open);
-    s.baseColor = c * mix(vec3(1.06, 1.03, .97), vec3(.33, .31, .48), shade);
+    s.baseColor = c * mix(vec3(1.06, 1.03, .97), vec3(.52, .47, .68), shade);
     // One sees both sides of cloth.
     s.normal = dot(i.normal, cameraPosition() - i.position) < 0. ? -i.normal : i.normal;
-    s.roughness = clamp(rough, .5, 1.); s.metallic = 0.; s.occlusion = mix(.45, 1., open);
+    s.roughness = clamp(rough, .5, 1.); s.metallic = 0.; s.occlusion = mix(.80, 1., open);
 }

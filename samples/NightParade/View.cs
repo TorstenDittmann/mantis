@@ -80,12 +80,12 @@ public sealed partial class ProjectGame
             if (!title && Yokai.UnderDam.Within(pose.Eye))
             {
                 Yokai.UnderDamPicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); SwimShape.Draw(_canvas, game); Yokai.UnderDamPicture.Dark(_canvas, game); _canvas.End(); Weight.Of("under the dam", Scene);
-                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
+                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Weight.Of("shades", Scene); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
             }
             if (!title && Coast.Cave.Within(pose.Eye))
             {
                 Coast.CavePicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); Coast.CavePicture.Dark(_canvas, game); _canvas.End(); Weight.Of("the cave", Scene);
-                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
+                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Weight.Of("shades", Scene); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
             }
             _land.Draw(_canvas, game); Weight.Of("land", Scene);
             Homestead.Draw(_canvas, game); Weight.Of("homes", Scene);
@@ -107,11 +107,12 @@ public sealed partial class ProjectGame
             if (Tale.Parade.Dark(game) is > 0 and var row) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - (1.4f - .5f * Tale.Parade.Wide(game)) * row - 2.6f * Tale.Parade.Lid(game, blend);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };
+            if (game.Chapter == Chapter.Free) Yokai.LastFlame.Draw(_canvas, game);
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
             _air.Cover(_canvas, game); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas); Weight.Of("prints", Scene);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
-            Shades.Choose(Scene, pose.Eye); Arms.Alone(_canvas); Weight.Tell(Scene);
+            Shades.Choose(Scene, pose.Eye); Weight.Of("shades", Scene); Arms.Alone(_canvas); Weight.Tell(Scene);
             if (Look != null) Scene.Lens = (Scene.Lens ?? new Mantis.Rendering.Lens()) with { Screen = Look, Time = time }; return Scene;
         }
 

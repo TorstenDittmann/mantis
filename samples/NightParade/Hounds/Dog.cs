@@ -72,6 +72,9 @@ internal sealed class Dog(ProjectGame game)
     private int _mannered;
     public void Leave() { if (_visit == null) return; _visit = null; Manner = null; Go(Dogs.Heel); }
 
+    /// <summary>In a fight: three barks and three more, and then once here and twice there. A dog that never pauses is not heard any more.</summary>
+    private static bool Barks(int t) => (t / 150 % 9, t % 150) is (0 or 1 or 6, 8 or 34 or 60) or (3, 21) or (4, 70 or 91) or (8, 45 or 72);
+
     /// <summary>Your whistle: find it, or hold it.</summary>
     public void Call()
     {
@@ -219,7 +222,7 @@ internal sealed class Dog(ProjectGame game)
                 goal = foe.Feet + Scale(off, 3.6f) + Scale(Right(off), 2 * _side);
                 want = 4.2f;
                 if (Ticks % 210 == 0) _side = -_side; if (Poised) { goal = Feet; want = 0; if (game.Rival!.Soon < 26 && game.Fact("dog.shows") != "") Call(); } // For pictures: ape:den@16@dog.shows=1
-                if (Ticks % 150 is 8 or 34 or 60) game.Cue("bark", Feet, 1);
+                if (Barks(Ticks)) game.Cue("bark", Feet, 1);
                 break;
             case Dogs.Spring:
                 if (foe == null) { Go(Dogs.Heel); break; }

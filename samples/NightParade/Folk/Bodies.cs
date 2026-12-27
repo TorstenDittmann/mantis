@@ -43,28 +43,4 @@ internal static class Bodies
             default: s.Hips(new(.016f * m, -.004f, .026f), .10f * m, -.12f, .05f * m).Bend("spine", 0, -.06f, -.05f * m).Bend("chest", -.12f * m, .08f).Bend("neck", 0, .06f, .08f * m); Feet(.018f, .060f, -.22f, .35f); break;
         }
     }
-
-    /// <summary>What the arms do meanwhile. There are two or three ways for each kind, and nothing means that they hang.</summary>
-    public static Action<Stance>? Arms(Figure kind, int way) => (kind, way % 3) switch
-    {
-        (Figure.Broad, 0) => Akimbo(.90f), (Figure.Broad, 1) => Crossed, (Figure.Broad, _) => One(true, .90f),
-        (Figure.Barrel, 0) => s => s.Arm(true, new(.100f, .985f, .245f), new(-.88f, -.25f, .10f), new(-.10f, -.45f, -.90f), .35f, new(1, -.6f, -.4f)).Arm(false, new(-.100f, .975f, .255f), new(.88f, -.25f, .10f), new(.10f, -.45f, -.90f), .35f, new(-1, -.6f, -.4f)),
-        (Figure.Barrel, 1) => Akimbo(.30f), (Figure.Barrel, _) => Behind,
-        (Figure.Thin, 0) => s => s.Arm(true, new(-.080f, .985f, .165f), new(-.90f, .15f, .10f), new(.05f, -.10f, -1), .45f), // the left hand holds the right elbow
-        (Figure.Thin, 1) => s => s.Arm(true, new(.030f, 1.060f, .190f), new(-.80f, .30f, .15f), new(-.10f, -.40f, -1), .55f).Arm(false, new(-.030f, 1.045f, .215f), new(.80f, .30f, .15f), new(.10f, .20f, -1), .55f), // the hands rub each other
-        (Figure.Thin, _) => null,
-        (Figure.Bent, 0) => Behind, (Figure.Bent, 1) => s => s.Arm(true, new(.050f, .925f, -.150f), new(-.75f, .10f, -.15f), new(.05f, 0, 1), .30f, new(1, -.2f, -.7f)), (Figure.Bent, _) => Low,
-        (Figure.Slim, 0) => s => s.Arm(true, new(.045f, .915f, .200f), new(-.92f, -.25f, .15f), new(-.05f, -.25f, -1), .45f).Arm(false, new(-.045f, .905f, .215f), new(.92f, -.25f, .15f), new(.05f, -.25f, -1), .45f),
-        (Figure.Slim, 1) => s => s.Arm(true, new(.060f, 1.180f, .150f), new(-.65f, .70f, .05f), new(.10f, -.05f, -1), .35f).Arm(false, new(-.020f, .960f, .200f), new(.95f, .05f, .10f), new(0, -.10f, -1), .40f), // a hand at the collar
-        (Figure.Slim, _) => Low,
-        (Figure.Sturdy, 0) => Akimbo(.25f), (Figure.Sturdy, 1) => One(false, .25f), (Figure.Sturdy, _) => Low,
-        (Figure.Tall, 0) => Sleeved, (Figure.Tall, 1) => Behind, (Figure.Tall, _) => Crossed,
-        (_, 0) => Behind, (_, 1) => s => s.Arm(true, new(.105f, .900f, .150f), new(-.10f, -.90f, .30f), new(-.50f, 0, -1), .60f), _ => null
-    };
-    private static Action<Stance> Akimbo(float closed) => s => { One(true, closed)(s); One(false, closed)(s); };
-    private static Action<Stance> One(bool left, float closed) => s => { float m = left ? 1 : -1; s.Arm(left, new(.180f * m, .925f, .060f), new(-.45f * m, -.40f, .75f), new(-.90f * m, -.05f, -.35f), closed, new(1 * m, -.12f, -.50f)); };
-    private static void Behind(Stance s) => s.Arm(true, new(.040f, .915f, -.155f), new(-.80f, -.15f, -.10f), new(.05f, 0, 1), .45f, new(1, -.4f, -.7f)).Arm(false, new(-.040f, .900f, -.175f), new(.80f, -.15f, -.10f), new(-.05f, 0, 1), .45f, new(-1, -.4f, -.7f));
-    private static void Low(Stance s) => s.Arm(true, new(.040f, .860f, .195f), new(-.70f, -.60f, .15f), new(-.05f, -.15f, -1), .40f).Arm(false, new(-.040f, .850f, .215f), new(.70f, -.60f, .15f), new(.05f, -.15f, -1), .40f);
-    private static void Crossed(Stance s) => s.Arm(true, new(-.045f, 1.100f, .205f), new(-.95f, .15f, -.10f), new(0, -.10f, -1), .50f, new(1, -.7f, .1f)).Arm(false, new(.045f, 1.075f, .235f), new(.95f, .15f, -.10f), new(0, -.10f, -1), .50f, new(-1, -.7f, .1f));
-    private static void Sleeved(Stance s) => s.Arm(true, new(.030f, .985f, .195f), new(-.95f, .05f, .10f), new(0, -.10f, -1), .55f).Arm(false, new(-.030f, .975f, .215f), new(.95f, .05f, .10f), new(0, -.10f, -1), .55f);
 }

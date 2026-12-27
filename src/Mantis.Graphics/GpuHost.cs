@@ -242,7 +242,7 @@ public partial class GpuHost : IDisposable
     private void DrawWorld(Scene scene, string? pngPath)
     {
         ApplySampleCap();
-        ApplyRenderScale();
+        ApplyRenderScale(scene);
         RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
         try
         {
@@ -463,7 +463,7 @@ public partial class GpuHost : IDisposable
                         if (graded) _activeEffects.Add("grading");
                         Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
                         PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
-                        DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, new(
+                        var uniforms = new PostUniforms(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
                             new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, _headroom, 0))
                             {
@@ -471,7 +471,15 @@ public partial class GpuHost : IDisposable
                                 Lift = new(grade[4], grade[5], grade[6], grade[7]),
                                 Gamma = new(grade[8], grade[9], grade[10], grade[11]),
                                 Gain = new(grade[12], grade[13], grade[14], grade[15])
-                            }, glow, scene.Lens, exposure: ExposureMap);
+                            };
+                        if (_gradedColor != 0 && upscaled == _reconstruct)
+                        {
+                            // Grade every pixel once. The screen function then reads finished colors, however many neighbors it wants.
+                            DrawPost(commands, world, _gradedColor, _gradePipeline, uniforms with { Lens = new Lens().Uniforms }, glow, exposure: ExposureMap);
+                            uniforms = new(new(1, 1, 1, 0), uniforms.Lens, new(0, 0, _headroom, 0));
+                            (world, glow) = (_gradedColor, 0);
+                        }
+                        DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, uniforms, glow, scene.Lens, exposure: ExposureMap);
                         if (!upscaled) SmoothPicture(commands);
                         post = Elapsed(begin);
                         break;

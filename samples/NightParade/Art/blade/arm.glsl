@@ -33,9 +33,12 @@ void surface(inout Surface s, SurfaceInput i) {
     color = mix(vec3(.014, .024, .062), vec3(.042, .072, .145), clamp(.25 + .9 * edge + .7 * (broad - .5), 0., 1.)); color = mix(color, vec3(.010, .009, .030), hollow * .8);
     float turn = atan(p.x, p.y / .87) / 6.2831853, sewn = stitch(leaf(vec2(turn * 7. * .046, p.z + .43), .046), .0140, .0016) * smoothstep(-.478, -.470, p.z); color = mix(color, vec3(.50, .49, .44) * mix(1., .55, hollow), sewn);
     } else if (stuff.x < 2.5) {
-    // The coat over it: brown from the juice of green persimmons, with a pale band at the hem.
-    color = mix(vec3(.075, .034, .019), vec3(.170, .082, .038), clamp(.2 + .8 * edge + .9 * (broad - .5), 0., 1.)); color = mix(color, vec3(.040, .018, .032), hollow * .85); float hem = smoothstep(.030, .028, p.z); color = mix(color, mix(vec3(.016, .024, .048), vec3(.038, .056, .096), edge), hem);
-    float around_ = atan(p.x, p.y) * .075; color = mix(color, vec3(.66, .62, .52), stitch(vec2(abs(p.z - .040), around_), .0170, .0017));
+    // The coat over it: brown from the juice of green persimmons and faded where the sun fell on it, woven in stripes that run down the arm, or from here it looks like a bare one. Folds go around it at a slant.
+    float turn = atan(p.x, p.y), hem = 1. - step(.034, p.z), fold = noise2(vec2(turn * 1.1 + p.z * 13., p.z * 24.)); color = mix(vec3(.070, .026, .024), vec3(.235, .108, .042), clamp(.12 + .75 * edge + .9 * (fold - .28), 0., 1.)); color = mix(color, vec3(.036, .016, .044), max(hollow * .85, .7 * smoothstep(.40, .24, fold)));
+    float lane = turn * 2.0690, side = abs(fract(lane) - .5), even = step(.5, fract(floor(lane) * .5 + .25)); color = mix(color, mix(vec3(.030, .050, .110), vec3(.43, .31, .16), even) * mix(.55, 1.25, fold), 1. - smoothstep(.07, .10, side));
+    // Where it wore through at the elbow a piece of another coat is sewn on, with small white crosses.
+    vec2 q = vec2(turn * .075 - .035, p.z - .165) / vec2(.050, .062), cell = abs(fract(vec2(q.x * 3.5, q.y * 4.3)) - .5); float patch_ = step(max(abs(q.x), abs(q.y)), 1. + .06 * (broad - .5)); color = mix(color, mix(vec3(.018, .034, .080), vec3(.050, .092, .170), fold), patch_); color = mix(color, vec3(.52, .50, .44), patch_ * step(min(cell.x, cell.y), .075) * step(max(cell.x, cell.y), .27));
+    color = mix(color, mix(vec3(.016, .024, .055), vec3(.045, .070, .130), clamp(edge + fold - .2, 0., 1.)), hem); float around_ = turn * .075; color = mix(color, vec3(.66, .62, .52), max(stitch(vec2(abs(p.z - .044), around_), .0170, .0019), stitch(vec2(abs(p.z - .018), around_ + .008), .0170, .0017)));
     } else if (stuff.x < 3.5) {
     // The cord is the only red that the hunter wears.
     color = mix(vec3(.150, .012, .012), vec3(.33, .034, .022), clamp(.3 + edge + .6 * (broad - .5), 0., 1.)); color = mix(color, vec3(.11, .004, .020), clamp(hollow + .6 * (1. - open), 0., 1.) * .8);

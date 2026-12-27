@@ -9,6 +9,8 @@ internal sealed partial class Likeness
 {
     /// <summary>How wide somebody is at the shoulders, the breast, the waist, the hips and the hem; how far the belly stands out and the upper back is bent, in metres; how thick the arms are, how wide the cuffs, how large the hands and the head. Then how deep the folds of the skirt fall, how far the years have bent somebody, how far the skirt is pulled up, whether the sleeves are tied back, and whether there is an apron of leather. The shoulders stand further out by Broad, in metres, the bags of the sleeves hang deeper by Bag, whoever is Folded never lets the hands hang, Leg says how thick the calves are, and whether they are Wound with cloth.</summary>
     private sealed record Build(float Shoulder = 1, float Breast = 1, float Waist = 1, float Hip = 1, float Hem = 1, float Belly = 0, float Hump = 0, float Arm = 1, float Cuff = 1, float Hand = 1.12f, float Head = 1.12f, float Folds = .040f, float Bent = 0, float Short = 0, bool Bare = false, bool Apron = false, float Broad = 0, float Bag = 0, bool Folded = false, float Leg = 1, bool Wound = true);
+    /// <summary>How far the ends of the shoulders lie below the neck of the robe as it was sewn, in metres.</summary>
+    private const float Slope = .050f;
     private static readonly Dictionary<string, Build> Builds = new()
     {
         // A wedge that stands on its point.
@@ -59,10 +61,19 @@ internal sealed partial class Likeness
         {
             float t = (y - hips) / (neck - hips); if (t < 0) return Lerp(b.Hip, b.Hem, Smooth_(Math.Clamp((hips - y) / (hips - floor), 0, 1))); (float T, float V)[] k = [(0, b.Hip), (.28f, b.Waist), (.62f, b.Breast), (.90f, b.Shoulder), (1.1f, Lerp(1, b.Shoulder, .55f))]; int i = 0; while (i + 2 < k.Length && t > k[i + 1].T) i++; return Lerp(k[i].V, k[i + 1].V, Smooth_(Math.Clamp((t - k[i].T) / (k[i + 1].T - k[i].T), 0, 1)));
         }
+        // The shoulders fall away from the neck. The arms come down with them when the body is drawn, see Body.
+        float Slopes(Vector3 p) => Slope * Smooth_(Math.Clamp((Abs(p.X) - .030f) / .120f, 0, 1)) * Smooth_(Math.Clamp((p.Y - .95f) / .16f, 0, 1));
+        // A sleeve lies on the arm above and beside it, and what is too much of it hangs down flat below the forearm. Nothing holds it out like a balloon.
+        Vector3 Slack(Vector3 way, Vector3 off, float t, float thick, bool upper)
+        {
+            var low = -Vector3.UnitY + way * way.Y; low = Vector3.Normalize(low); var side = Vector3.Cross(way, low); float a = Vector3.Dot(off, low), s = Vector3.Dot(off, side); var rest = off - low * a - side * s; float joins = upper ? Lerp(.45f, 1, Smooth_(Math.Clamp(t / .30f, 0, 1))) : 1;
+            static float Soft(float v, float most) => most * MathF.Tanh(v / most); thick = .5f + .5f * thick; float narrow = upper ? 1 : Lerp(1, .55f, Math.Clamp(a / .11f, 0, 1));
+            return rest + low * Lerp(a, a > 0 ? upper ? Soft(a, .058f * thick) : a : -Soft(-a, .050f * thick), joins) + side * Lerp(s, Soft(s, (upper ? .056f : .050f) * thick * narrow), joins);
+        }
         Vector3 Go(int bone, Vector3 p)
         {
-            if (kind[bone] == 1) { var (a, c, f, g) = ends[bone]; var way = c - a; float t = Math.Clamp(Vector3.Dot(p - a, way) / way.LengthSquared(), 0, 1); var on = a + way * t; var off = (p - on) * Lerp(f, g, t); if (cloth) { off.Y -= MathF.Max(0, -off.Y) * (.10f + b.Bag); float l = off.Length(); if (l > 1e-4f) off *= 1 + .013f * calm * Sleeve(bone, t, off) / MathF.Max(l, .03f); } return on + off; }
-            if (kind[bone] != 2) return p; if (cloth) { var out_ = new Vector3(p.X, 0, p.Z - axis.Z); p += out_ / MathF.Max(out_.Length(), .02f) * Fold(p).Out; } float w = Wide(p.Y), at = (p.Y - hips) / (neck - hips), front = Math.Clamp((p.Z - axis.Z) / .10f, -1, 1); return new(p.X * w, p.Y, axis.Z + (p.Z - axis.Z) * w + b.Belly * (sits ? .35f : 1) * MathF.Max(0, front) * Exp(-(at - .20f) * (at - .20f) / .07f) * (1 - .35f * Math.Clamp(Abs(p.X) / .2f, 0, 1)) - b.Hump * MathF.Max(0, -front) * Exp(-(at - .80f) * (at - .80f) / .05f));
+            if (kind[bone] == 1) { var (a, c, f, g) = ends[bone]; var way = c - a; float t = Math.Clamp(Vector3.Dot(p - a, way) / way.LengthSquared(), 0, 1); var on = a + way * t; var off = (p - on) * Lerp(f, g, t); if (cloth) { off.Y -= MathF.Max(0, -off.Y) * (.10f + b.Bag); float l = off.Length(); if (l > 1e-4f) off *= 1 + .013f * calm * Sleeve(bone, t, off) / MathF.Max(l, .03f); if (!sits) off = Slack(way / way.Length(), off, t, Lerp(f, g, t), from.Bones[bone].Name[0] == 'a'); } return on + off + (sits ? default : new Vector3(0, -Slopes(p) + Slope, 0)); }
+            if (kind[bone] != 2) return p; if (cloth) { var out_ = new Vector3(p.X, 0, p.Z - axis.Z); p += out_ / MathF.Max(out_.Length(), .02f) * Fold(p).Out; } float w = Wide(p.Y), at = (p.Y - hips) / (neck - hips); if (!sits) p.Y -= Slopes(p); float front = Math.Clamp((p.Z - axis.Z) / .10f, -1, 1); return new(p.X * w, p.Y, axis.Z + (p.Z - axis.Z) * w + b.Belly * (sits ? .35f : 1) * MathF.Max(0, front) * Exp(-(at - .20f) * (at - .20f) / .07f) * (1 - .35f * Math.Clamp(Abs(p.X) / .2f, 0, 1)) - b.Hump * MathF.Max(0, -front) * Exp(-(at - .80f) * (at - .80f) / .05f));
         }
         // Cloth hangs from the belt in a few folds that open toward the hem, round on the back and sharp in the valley, and no two of them are equal. Above the belt it bags, and runs in lines from the shoulders to the knot.
         // How many folds lie between the back and here. It only ever grows, so that every fold can be found again.
