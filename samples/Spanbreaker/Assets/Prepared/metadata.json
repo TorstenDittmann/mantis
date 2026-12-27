@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "7187e423eb36954e54d9fe1e4df4cd57d4de2a5511b48497c6749318ece9db70",
+  "fingerprint": "c1712b1f64a1139ce49c20282ad427afb42064aba7aaace5a1875770a60232f1",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original work for Mantis, MIT",
@@ -27,6 +27,6 @@
     "Prepared/e0e258884d8693693c1476e2457c558117658b4b0ee606268724f91aa3b8e113.ttf": "e0e258884d8693693c1476e2457c558117658b4b0ee606268724f91aa3b8e113",
     "manifest.json": "511a1603e7adae078a60c990feb948d0c1561990d34a8be5ebe92f7a11c2e1af"
   },
-  "toolVersion": "0.4.0-beta.12",
+  "toolVersion": "0.4.0-beta.13",
   "target": "universal"
 }

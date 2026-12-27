@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "80f1db01cd4a4e992f7cf90d54ef24f4bdc033aa8a5dc49886bcb3adfb883999",
+  "fingerprint": "0dd1dea0f585fae3bc4d74a88fa93ec004505ed95b188bceec476e25b05403b3",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions for The Metropolis, MIT",
@@ -74,6 +74,6 @@
     "Prepared/ca1c6875794336ccac535f8f9de917dc4127f4868a0484957f62f818b795a28c.surface": "90be890793661cc56d27c63eea3c9a92c8bb0d9004ba2e2269be23440984da4b",
     "manifest.json": "e3e4c7062b9adb7783321cea66e11f77bb6ac756f55654799fb6e5b16035c9d0"
   },
-  "toolVersion": "0.4.0-beta.12",
+  "toolVersion": "0.4.0-beta.13",
   "target": "universal"
 }
