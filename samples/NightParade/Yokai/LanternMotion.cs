@@ -61,6 +61,9 @@ internal record struct LanternPose
             case "gutter": p.Long = 1.10f + .03f * S(t * 5); p.Front = .24f; p.Open = .16f + .06f * S(t * 5 + 1); p.Tongue = .7f; p.Flame = .16f + .10f * Math.Max(0, S(t * 13)) * Math.Max(0, S(t * 3.1)); p.Shade = 0; p.Awake = .35f; p.Quick = .7f; break;
             // Out. An old thing made of paper.
             case "dark": p.Flame = 0; p.Shade = 0; p.Awake = 0; p.Front = .10f; p.Open = .05f; p.Quick = .5f; break;
+            // The flame has left it and the paper is off: the hoops sink into each other. Then an ember, and it looks up.
+            case "spent": p.Stand = 1; p.Long = .50f; p.Front = .34f; p.Open = .30f; p.Wrung = .35f; p.Flame = 0; p.Shade = 0; p.Awake = 0; p.Quick = .8f; break;
+            case "ember": p.Stand = 1; p.Long = .62f + .02f * S(t * 3); p.Front = .10f; p.Open = .34f; p.Wrung = .35f; p.Flame = .55f + .08f * S(t * 5); p.Shade = 0; p.Awake = .8f; p.Quick = .5f; break;
             case "lick": { float on = Hill(0, .5f, 2.4f, 3, t); p.Open = .5f * on; p.Tongue = on; p.Curl = .9f * S(t * 2.6) * on; p.Lick = S(t * 1.3) * on; p.Front = .18f * on; p.Shade = .5f; break; }
         }
         return p;
