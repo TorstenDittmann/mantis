@@ -34,7 +34,7 @@ internal sealed class Streets
         float h = w.Hour; bool wake = w.Fact("hunt.wake") == "wake";
         // When they have all gone home somebody sweeps, once. Then nobody begins with anything for a minute and a half, not even a hen.
         if (w.Told.Any(t => t.StartsWith("last-broom"))) _still = Pause; else if (_wake && !wake && _still == 0) { _still = Pause; Now.Add(("last-broom", Homes.Momiji.On(Homes.Street.Wake, 0) + new Vector3(0, .5f, 0), 1)); }
-        _wake = wake; if (_still > 0) _still--; bool quiet = wake || _still > 0;
+        _wake = wake; if (_still > 0) _still--; bool quiet = wake || _still > 0 || w.StreetQuiet;
         // Nine strokes and a pause, in which the iron goes back into the coals. Only one town has a smith.
         if (!quiet && _town.Id == "momiji" && Works(h, 7, 18) && --_iron <= 0) { if (_left <= 0) _left = _dice.Next(5, 11); bool last = --_left == 0; _iron = last ? _dice.Next(600, 1500) : _dice.Next(36, 41); Now.Add(("anvil", _smith, last ? .5f : _dice.Range(.75f, 1))); }
         if (!quiet && Works(h, 5.5f, 9.5f) && --_sweep <= 0) { if (_sweeps <= 0) _sweeps = _dice.Next(7, 16); bool last = --_sweeps == 0; _sweep = last ? _dice.Next(300, 900) : _dice.Next(62, 84); Now.Add(("broom", _broom, _dice.Range(.7f, 1))); }
@@ -45,7 +45,7 @@ internal sealed class Streets
 
     public void Loops(ProjectGame w, Action<string, Vector3, float, float, float> at)
     {
-        if (_town == null || _town.Id == "tokowa" || w.Rival != null || w.Fact("hunt.wake") == "wake" || _still > 0 || !Works(w.Hour, 9, 17.5f)) return; at("bed_children", _play, .5f, 10, 90);
+        if (_town == null || _town.Id == "tokowa" || w.Rival != null || w.Fact("hunt.wake") == "wake" || _still > 0 || w.StreetQuiet || !Works(w.Hour, 9, 17.5f)) return; at("bed_children", _play, .5f, 10, 90);
     }
 
     private void Find(ProjectGame w)

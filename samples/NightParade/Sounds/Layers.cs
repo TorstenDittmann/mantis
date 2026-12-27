@@ -75,6 +75,10 @@ internal static class Layers
         On("scream", new Layer("ape_scream", 1, 7, 190) { Wakes = true, Throat = true, Priority = 5, Hush = .8f });
         On("pain", new Layer("ape_pain", .95f, 5, 90) { Throat = true, Priority = 3 });
         On("grunt", new Layer("ape_grunt", .75f, 4, 70) { Throat = true, Priority = 3 });
+        // Behind a ridge there is no throat in it any more, only something large. Which of the three it is one cannot tell from here.
+        On("ape-before", new Layer("ape_roar", 1, 80, 460) { Dull = 1500, Pitch = .84f, Priority = 5, Clear = true, Hush = .6f }, new Layer("ape_roar", .5f, 80, 460) { Dull = 900, Pitch = .80f, After = .42f, Priority = 4, Clear = true });
+        On("quarry-breaks", new Layer("trunk", 1, 60, 340) { Dull = 2200, Pitch = .74f, Priority = 4, Clear = true }, new Layer("splinters", .9f, 50, 300) { Dull = 2400, Pitch = .8f, After = .3f, Clear = true }, new Layer("ape_fall", .7f, 50, 300) { Dull = 1000, After = .7f, Clear = true });
+        On("quarry-tread", new Layer("ape_step", 1, 44, 300) { Dull = 1100, Pitch = .86f, Vary = .06f, Priority = 4, Clear = true });
         On("laugh", new Layer("ape_laugh", 1, 40, 320) { From = 25, Dull = 1900, Hush = .5f }, new Layer("ape_laugh", .95f, 6, 60) { Until = 24.99f, Throat = true, Priority = 3 });
         On("whimper", new Layer("ape_whimper", .8f, 4, 60) { Throat = true, Priority = 3 });
         On("tread", new Layer("ape_step", .8f, 2.6f, 45), new Layer("leaves", .4f, 1.8f, 26) { After = .02f });

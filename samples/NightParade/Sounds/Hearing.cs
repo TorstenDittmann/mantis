@@ -19,7 +19,7 @@ public sealed partial class ProjectGame
     /// <summary>People who talk at a table, until they do not.</summary>
     internal readonly Crowd Table = new();
     /// <summary>The two who talk in the hot pool of Yunomori.</summary>
-    internal readonly Pool Pool = new(); private readonly Score _score = new(); private readonly Asked _asked = new(); private readonly Meets _meets = new(); private int _ended = -9999;
+    internal readonly Pool Pool = new(); private readonly Score _score = new(); private readonly Asked _asked = new(); private readonly Meets _meets = new(); private readonly Before _before = new(); private int _ended = -9999;
     private int _ear, _breath, _voiced; private float _parted, _still; private int _hold, _calm; private Chapter _heardChapter; private readonly AudioBus _throat, _tune; private readonly Dictionary<string, (int At, int Count)> _row = [];
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
@@ -31,7 +31,9 @@ public sealed partial class ProjectGame
     internal float Aloud => 1 - _still;
 
     /// <summary>What lives keeps its distance after the last blow. First the wind is there again, and three seconds later, one after another, everything that sings.</summary>
-    internal float Life => Math.Clamp((_ear - _ended - 270) / 300f, 0, 1);
+    internal float Life => _before.Quiet ? 0 : Math.Clamp((_ear - _ended - 270) / 300f, 0, 1);
+    /// <summary>The street has gone quiet, and nobody in it makes a sound.</summary>
+    internal bool StreetQuiet => _before.Quiet;
 
     public ProjectGame()
     {
@@ -42,7 +44,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _row.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); _asked.Reset(); _meets.Reset(); _ended = -9999; Table.Reset(); Pool.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, _calm, Hushed) = (0, 0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _row.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); _asked.Reset(); _meets.Reset(); _before.Reset(); _ended = -9999; Table.Reset(); Pool.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, _calm, Hushed) = (0, 0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -89,6 +91,8 @@ public sealed partial class ProjectGame
         float wall = mouth is { } at ? Running is Tale.Homecoming && Tale.Homecoming.Behind(this, text) != null ? .55f : _rooms.Between(this, at) : 0; var sound = new SpatialSound(clip, mouth, mouth == null ? .7f : 1, 5, 60, AudioGroup.Dialogue, 1) { Priority = 6, Occlusion = .5f * wall, DistanceLowPass = 5000 };
         // Nobody begins while the last sentence is still in the air, unless it lasts too long.
         int wait = Math.Clamp(_spoken - _ear + 12, 0, 150);
+        // After the last blow nobody finds a word at once.
+        if (Chapter == Chapter.Judge && (_heardChapter != Chapter.Judge || _ear - _ended < 155)) wait = Math.Max(wait, _heardChapter != Chapter.Judge ? 155 : 155 - (_ear - _ended));
         // What has only one throat cries first and speaks after it. While a foe speaks the world makes room for it.
         bool beast = mouth is { } lips && Foes.Any(f => f is Yokai.Kappa k && Length(k.Head - lips) < .6f); if (beast && _breath > _ear) wait = Math.Max(wait, Math.Min(100, _breath - _ear + 6));
         // So does a false voice: whoever does not hear it cannot fall for it.
@@ -119,7 +123,10 @@ public sealed partial class ProjectGame
         // When the ape becomes calm, and again before each of its questions, its breath is all there is.
         float still = _hold > 0 ? 1 : Ape.Calmed && !Ape.Finished && (_calm < 150 || Tick - Ape.Breathed < 42) ? .85f : Rival is Ape foe && (foe.Threat is > .76f and < 1 || foe.Dark && !Fire && foe.Wakes) || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
         if (_ear >= _from && _ear < _until) { still = MathF.Max(still, .42f); Hushed = MathF.Max(Hushed, .7f); } _still += Math.Clamp(still - _still, _ear - _ended < 600 ? -.011f : -.09f, .22f); _rooms.World(1 - _still);
-        _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
+        _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); var was = _heardChapter; _heardChapter = Chapter;
+        // The ape has gone down on its knees. A second of nothing, then its voice, and only then somebody else's.
+        if (Chapter == Chapter.Judge && was != Chapter.Judge && _ear > 9 && _ear - _ended > 120) Cue("last-blow", Ape.Heart); if (Chapter == Chapter.Judge && _ear - _ended == 105) Cue("whimper", Ape.Head, 1.2f);
+        _before.Tick(this); foreach (var (cue, at, strength) in _before.Now) Cue(cue, at, strength);
         if (_meets.Mute(this) is { } met) Cue("met-" + met, Hunter.Blows[^1].At); _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); Pool.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes); _asked.Tick(this); if (_asked.Now is { } asked) Cue(asked, Hunter.Eyes);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));
     }
