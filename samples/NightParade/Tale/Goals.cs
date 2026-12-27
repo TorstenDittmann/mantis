@@ -282,10 +282,10 @@ internal static class Goals
     private static Vector3 Spot(string place) => Ground.On(Isle.Of(place).At);
     private static readonly Tale_[] Tales =
     [
-        new("otama", "Go to the umbrella shop in Momiji in the evening", _ => Steps.Bench, w => w.Fact("otama") == "asked", w => w.Fact("hunt.otama") != "" && w.Fact("hunt.otama") is not ("night" or "morning")) { Hours = (18.4f, 3.9f) },
+        new("otama", "Go to the bench opposite the teahouse in Momiji in the evening", _ => Steps.Bench, w => w.Fact("otama") == "asked", w => w.Fact("hunt.otama") != "" && w.Fact("hunt.otama") is not ("night" or "morning")) { Hours = (18.4f, 3.9f) },
         new("satori", "Sit down at the fire of the charcoal burner", _ => Great.Charcoal.Fire, _ => true, w => Ended(w, "satori")) { Great = true, Hours = (19.4f, 4.2f) },
         new("tengu", "Go to the monastery of the long wind", _ => Spot("monastery"), _ => true, w => Ended(w, "tengu")) { Great = true },
-        new("sarugami", "Go to the shrine behind the orchard", _ => Great.Shrine.Seat, _ => true, w => Ended(w, "sarugami")) { Great = true, Hours = (19.4f, 4.2f) },
+        new("sarugami", "Go to the shrine behind the orchard without fruit", _ => Great.Shrine.Seat, _ => true, w => Ended(w, "sarugami")) { Great = true, Hours = (19.4f, 4.2f) },
         new("lord", "Go to the shut gate in the pass", _ => Spot("gatehouse"), _ => true, w => Ended(w, "lord") || w.Fact("castle.end") != "") { Great = true },
         new("roots", "Go down into the hall of roots", _ => Spot("roots"), _ => true, w => Ended(w, "roots") || w.Fact("roots.grave") != "") { Great = true },
         new("temple", "Go to the drowned temple", _ => Spot("temple"), _ => true, w => w.Fact("temple") == "sung" || w.Fact("temple.end") != "") { Great = true },

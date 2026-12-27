@@ -72,7 +72,7 @@ internal static partial class Steps
 
     private static (string, Vector3)? Spring(ProjectGame w)
     {
-        var h = w.Hunter; string end = w.Fact("nozuchi"), spout = w.Fact("nozuchi.spout"); if (end == "bound" || end != "" && w.Fact("nozuchi.bell") != "") return null; if (Far(h.Feet, Nozuchi.Middle) > 40) return ("Go to the old spring in the wood, where the rain comes in waves", Nozuchi.Spring);
+        var h = w.Hunter; string end = w.Fact("nozuchi"), spout = w.Fact("nozuchi.spout"); if (end == "bound" || end != "" && w.Fact("nozuchi.bell") != "") return null; if (Far(h.Feet, Nozuchi.Middle) > 40) return ("Go to the broken spout in the wood, where the rain comes in waves", Nozuchi.Spring);
         var n = Nozuchi.Of(w); var hands = NozuchiPlace.Handles(w).ToArray(); if (end != "") return Hand(hands, ("nozuchi.bell", "Pick up what fell out of its mouth")) ?? ("Look at what lies before its mouth", n.Spine[0]);
         float far = n.Spine.Min(p => Far(p, h.Feet)); switch (n.Mood)
         {
