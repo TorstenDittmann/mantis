@@ -100,7 +100,7 @@ internal sealed partial class Ape : Foe
     internal bool Visits;
     /// <summary>The first hunt of a life. It teaches, so what comes after it must not be easier.</summary>
     private bool First => _game.Hunt == 0 && !Visits;
-    public override float Force => (First ? .45f : .75f) * (1 - .28f * _slick) * (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
+    public override float Force => (First ? .30f : .75f) * (1 - .28f * _slick) * (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
     public override bool Here => Mood is not (Mood.Gone or Mood.Dead);
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
     public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;

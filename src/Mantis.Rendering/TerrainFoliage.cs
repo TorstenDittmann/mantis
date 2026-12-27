@@ -384,6 +384,20 @@ public sealed class TerrainFoliage : IDisposable
             foreach (var want in _missing) _keys.Add(want.Key);
             CollectionsMarshal.AsSpan(_keys).Sort(CollectionsMarshal.AsSpan(_missing));
             Fit();
+            // Who waits for tiles gets the first of them from every processor.
+            Dictionary<(int Kind, TerrainTile Tile), Plan>? plans = null;
+            if (Background && !workers && !OperatingSystem.IsBrowser() && Math.Min(maxTiles, _missing.Count) is > 1 and var first)
+            {
+                var made = new Plan?[first];
+                Parallel.For(0, first, i =>
+                {
+                    var (_, _, k, tile) = _missing[i];
+                    if (!_kinds[k].Jobs.TryGetValue(tile, out var job) || !job.Plan.IsCompleted) made[i] = Now(_kinds[k], tile);
+                });
+                plans = new(first);
+                for (int i = 0; i < first; i++)
+                    if (made[i] is { } plan) plans.Add((_missing[i].Kind, _missing[i].Tile), plan);
+            }
             for (int i = 0; i < _missing.Count;)
             {
                 var (later, _, k, tile) = _missing[i];
@@ -427,8 +441,11 @@ public sealed class TerrainFoliage : IDisposable
                 }
                 if (maxTiles-- <= 0) break;
                 _missing.RemoveAt(i);
-                kind.Jobs.Remove(tile);
-                Join(kind, tile, job?.Plan.GetAwaiter().GetResult() ?? Now(kind, tile));
+                // A worker may have a hundred other tiles to do before this one.
+                bool done = job is { Plan.IsCompleted: true };
+                if (done) kind.Jobs.Remove(tile);
+                else kind.Cancel(tile);
+                Join(kind, tile, (done ? job!.Plan.GetAwaiter().GetResult() : null) ?? plans?.GetValueOrDefault((k, tile)) ?? Now(kind, tile));
                 // This can take tiles after this one off the list.
                 Fit();
             }
