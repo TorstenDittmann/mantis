@@ -128,7 +128,7 @@ internal static class Goals
         if (w.Chapter != Chapter.Free) return Ask(w, "ape");
         if (w.Fresh != "" && w.FreshTicks < Pages.Stamps + 150) return null;
         if (w.Running is { } hunt && !Beside(hunt)) return Ask(w, hunt.Id) ?? Any(w, hunt);
-        if (w.Rival is { Hostile: true } foe) return new("fight", "[guard] Turn its blow away, then [fire] cut", foe.Heart) { Near = true, Plain = "[step] Step aside when it jumps. You can also run away from it" };
+        if (w.Rival is { Hostile: true } foe) return new("fight", "Fight it, or run away from it", foe.Heart) { Near = true, Plain = "[guard] Turn its blow away, then [fire] cut. [run] You can also run" };
         return (w.Running is { } along ? Ask(w, along.Id) : null) ?? Open(w);
     }
     /// <summary>What goes along with one while one does something else.</summary>
@@ -137,9 +137,9 @@ internal static class Goals
     /// <summary>What can be said of every contract: decide, fight, or do what lies nearest.</summary>
     private static Goal? Any(ProjectGame w, Hunt hunt)
     {
-        if (w.Rival is { Hostile: true } foe) return new(hunt.Id + ".fight", "[guard] Turn its blow away, then [fire] cut", foe.Heart) { Near = true, Plain = "[step] Step aside when nothing stops the blow. [dog] The dog helps" };
+        if (w.Rival is { Hostile: true } foe) return new(hunt.Id + ".fight", "Fight it until it goes down", foe.Heart) { Near = true, Plain = "[step] Step aside when nothing stops the blow. [dog] The dog helps" };
         if (hunt.Handles(w).Where(x => x.When?.Invoke(w) != false && !x.Id.EndsWith(".out") && !x.Id.EndsWith(".up") && !Had(w, x)).MinBy(x => Far(x.At, w.Hunter.Feet)) is { } hand) return new(hunt.Id + "." + hand.Id, "[look] " + hand.Text, hand.At) { Near = true };
-        if (w.Foes.Where(f => f.Here && Far(f.Feet, w.Hunter.Feet) < 60).MinBy(f => Far(f.Feet, w.Hunter.Feet)) is { } quiet) return new(hunt.Id + ".foe", Far(quiet.Feet, w.Hunter.Feet) < 6 ? "[guard] Watch it, and be ready for its blow" : "Go nearer to it", quiet.Heart) { Near = true };
+        if (w.Foes.Where(f => f.Here && Far(f.Feet, w.Hunter.Feet) < 60).MinBy(f => Far(f.Feet, w.Hunter.Feet)) is { } quiet) return new(hunt.Id + ".foe", Far(quiet.Feet, w.Hunter.Feet) < 6 ? "Watch it, and be ready for its blow" : "Go nearer to it", quiet.Heart) { Near = true };
         return Far(hunt.Where.At, w.Hunter.Feet) > hunt.Where.Radius ? new(hunt.Id + ".there", "Go back to " + Named(hunt.Where), Ground.On(hunt.Where.At)) { Place = hunt.Where.Id } : new(hunt.Id + ".wait", "Wait, and watch what happens", null);
     }
     /// <summary>Doors and lamps are nobody's goal, and what one has done three times is not asked again.</summary>

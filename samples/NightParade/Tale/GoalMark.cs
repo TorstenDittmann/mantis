@@ -24,21 +24,23 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     /// <summary>The line. Under it stands how one does it: the first time, and again after a minute in which nothing has gone on.</summary>
     private void Says(float w, float pass)
     {
-        float axis = ink.Axis; ink.Axis = w / 2; var g = _goal!; float strong = _shown * (.80f + .20f * Math.Clamp(1 - (Goals.Age(game) - 600) / 120f, 0, 1));
-        float foot = 27, wide = MathF.Min(420, Ink.Lay(g.Do, 10.5f).Width); ink.Pool(w / 2, foot, wide * .72f, 40, .80f * strong); float top = ink.Middle(g.Do, foot, 10.5f, Ink.Paper with { W = strong * _line }, 420); if (top < 11) foot += 11 - top;
+        float axis = ink.Axis; ink.Axis = w / 2; var g = _goal!; string line = Line(g); float strong = _shown * (.80f + .20f * Math.Clamp(1 - (Goals.Age(game) - 600) / 120f, 0, 1));
+        float foot = 27, wide = MathF.Min(420, Ink.Lay(line, 10.5f).Width); ink.Pool(w / 2, foot, wide * .72f, 40, .80f * strong); float top = ink.Middle(line, foot, 10.5f, Ink.Paper with { W = strong * _line }, 420); if (top < 11) foot += 11 - top;
         ink.Stroke(w / 2 - 17, foot + 2.2f, 34, 3.2f, _line, Ink.Vermilion with { W = strong });
         var (before, since) = Goals.Earlier(game); string hint = before != "" && since < 60 * 11 ? before : Hint(g);
         if (hint != "") _hints = hint; _hint = Math.Clamp(_hint + (hint != "" && hint == _hints ? 2 : -2) * pass, 0, 1); if (_hint > 0 && _hints != "") { var rows = hint.Length > 0 ? hint : _hints; ink.Pool(w / 2, foot + 20, MathF.Min(420, Ink.Lay(rows, 8.6f).Width) * .72f, 26, .62f * _hint * _shown); ink.Middle(rows, foot + 20 + (Ink.Lay(rows, 8.6f).Width > 420 ? 12 : 0), 8.6f, Ink.Paper with { W = .95f * _hint * _shown }, 420); }
         ink.Axis = axis;
     }
+    /// <summary>The key stands there only where it does something. Until then there are only the words.</summary>
+    private string Line(Goal g) => g.At != null && Goals.Left(game) > 4.5f && (g.Do.StartsWith("[look]") || g.Do.StartsWith("[fire]") || g.Do.StartsWith("[rope]")) ? g.Do[(g.Do.IndexOf(']') + 2)..] : g.Do;
     private string Hint(Goal g)
     {
         // Each way of doing something is told when it is needed for the first time, and then only to somebody who does not get on.
-        float left = Goals.Left(game); string kind = game.Rival is { Hostile: true } ? "fight" : g.At != null && left > 60 ? "road" : g.Do.StartsWith("[scroll]") ? "scroll" : g.Do.StartsWith("[look]") && left < 8 ? "hand" : "";
+        float left = Goals.Left(game); string kind = game.Rival is { Hostile: true } ? "" : g.At != null && left > 60 ? "road" : g.Do.StartsWith("[scroll]") ? "scroll" : g.Do.StartsWith("[look]") && left < 8 ? "hand" : "";
         bool first = kind != "" && !_told.Contains(kind); if (first && Goals.Age(game) > 60 * 14) _told.Add(kind); bool stands = Goals.Stands(game) > 60 * 60; if (!first && !stands) return ""; if (stands && g.Plain != "") return g.Plain;
         return kind switch
         {
-            "road" => "Follow the red drops along the road. [run] Run ~ [scroll] Map", "fight" => "[fire] Cut ~ [guard] Guard ~ [step] Step aside ~ [dog] Dog", "scroll" => "[scroll] opens and shuts the scroll. [look] writes a name",
+            "road" => "Follow the red drops along the road. [run] Run ~ [scroll] Map", "scroll" => "[scroll] opens and shuts the scroll. [look] writes a name",
             "hand" => "Stand close to the mark, look at it and press [look]", _ => stands && g.At != null ? "Go to the red mark. It stands exactly where this can be done" : ""
         };
     }
@@ -63,9 +65,9 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
 
     private void Mark(float w, float l, Vector3 at, float pass, float time)
     {
-        float left = Goals.Left(game); bool here = left <= Leads + 4; if (_goal!.Person != "" && left < 12 && game.Rival == null) return; // There the sign over the head takes over.
+        float left = Goals.Left(game); bool here = left <= Leads + 4; bool foe = game.Rival is { Hostile: true }; if (_goal!.Person != "" && left < 12 && game.Rival == null) return; // There the sign over the head takes over.
         var p = here ? at + new Vector3(0, .30f, 0) : (Goals.Ahead(game, Leads) ?? at) + new Vector3(0, 2.1f, 0); var (x, y, far, front) = On(p, w, l); const float Edge = 26;
-        bool out_ = !front || x < Edge || x > w - Edge || y < 44 || y > l - 50; float side = 0;
+        bool out_ = !front || x < Edge || x > w - Edge || y < 44 || y > l - 50; float side = 0; if (foe && !out_ && far < 16) return; // Whoever sees what they fight needs no mark on its face. It only shows where it has gone.
         if (out_)
         {
             // Behind one, or beside the picture: it waits at the edge on the side to which one turns.

@@ -15,7 +15,7 @@ internal sealed class Follower(ProjectGame game, int seed)
     private readonly Pilot _hands = new(game, seed, .75f, (seed % 3) switch { 0 => Verdict.Settled, 1 => Verdict.Killed, _ => Verdict.Bound }) { Further = true };
     private readonly Mantis.Core.SeededRandom _random = new(seed, 91);
     public List<string> Faults { get; } = []; public string Now { get; private set; } = "";
-    private int _falls, _saw; private readonly Dictionary<string, int> _often = []; private long _still, _helped; private int _aside, _stuck, _outs, _asked; private Vector3 _was; private List<Vector3> _out = []; private string _step = "", _last = "";
+    private int _falls, _saw; private readonly Dictionary<string, int> _often = []; private string _to = ""; private float _best; private long _bestAt; private long _still, _helped; private int _aside, _stuck, _outs, _asked; private Vector3 _was; private List<Vector3> _out = []; private string _step = "", _last = "";
 
     /// <summary>What counts as a step: another goal, a line of a contract, a word that was said, or thirty metres of road.</summary>
     private string Step(Tale.Goal? goal) => $"{goal?.Id}|{goal?.Do}|{game.Running?.Id}|{(game.Running is { } r ? game.Fact("hunt." + r.Id) : "")}|{(int)(Tale.Goals.Left(game) / 30)}|{game.Facts.Count}|{game.Falls}|{game.Voice}|{(int)((game.Rival?.Health ?? 0) / 8)}";
@@ -31,7 +31,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
-        if (game.Chapter is Chapter.Judge) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
+        if (game.Chapter is Chapter.Judge || game.Running?.Asks(game) == true && (game.Running.Choices(game) is not { } ends || ends[0].Do.StartsWith("[fire]"))) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
         return Does(goal);
     }
 
@@ -56,7 +56,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (far < (key == "look" ? .9f : goal.Person != "" ? 2 : press != None ? 3.5f : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
         if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
-        var to = far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at; if (game.Tick - _still > 60 * 7 && _stuck > 60 && game.Tick % 120 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; }
+        var to = far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at; float left = Tale.Goals.Left(game); if (goal.Id != _to || left < _best - .7f) (_to, _best, _bestAt) = (goal.Id, left, game.Tick); if (game.Tick - _bestAt > 60 * 6 && game.Tick % 60 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; _bestAt = game.Tick - 60 * 2; }
         var c = Walk(to, far > 5); return press == Crouch ? c with { Held = Crouch } : c;
     }
 

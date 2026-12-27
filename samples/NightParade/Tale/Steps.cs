@@ -29,7 +29,7 @@ internal static class Steps
         switch (w.Chapter)
         {
             case Chapter.Litter: return w.MayStab ? At("ape.stab", "[fire] Stab it below the jaw, now", ape.Head - new Vector3(0, .27f, 0)) : At("ape.still", "Sit still and look at it through the slats", null, "Do nothing. It comes to the front and looks in. When it holds still, press [fire]");
-            case Chapter.Clearing or Chapter.Ambush: return Fight(w, "Drive it off: ");
+            case Chapter.Clearing or Chapter.Ambush: return Fight(w, "Drive it off");
             case Chapter.Trail:
                 if (w.Camped && w.Named < 0) return At("ape.name", "[scroll] Open the scroll and write down what it is", null, "[scroll] opens the scroll. Go to the name that fits what you have found and press [look]");
                 var next = w.Trail.Signs.FirstOrDefault(s => !s.Read && s.Spoken && s != w.Trail.Trick && Valley.Near(s.From ?? s.At).Along > w.Trail.Reached - 14);
@@ -37,14 +37,14 @@ internal static class Steps
                 bool close = Far(next.At, h.Feet) < 9; return new("ape.sign" + w.Trail.Signs.IndexOf(next), close ? next == w.Trail.Camp ? "[look] Search the camp" : "[look] Look at what it left here" : "Follow its trail, the dog runs ahead", close ? next.At + new Vector3(0, .4f, 0) : w.Trail.Step(h.Feet, next)) { Near = true, Plain = "[dog] sends the dog on the trail. Go where the mark is" };
             case Chapter.Den:
                 if (ape.Mood == Mood.Rest) return w.Carried > 0 && w.Ropes.Count == 0 && Far(h.Feet, ape.Feet) < 16 ? At("ape.rope", "[rope] Lay the bell rope on the ground before it wakes", ape.Feet) : At("ape.creep", "[low] Creep up to it and strike while it sleeps [fire]", ape.Heart);
-                return Fight(w, "");
+                return Fight(w, "Fight it until it goes down");
             case Chapter.Judge: return Far(h.Feet, ape.Feet) > 3.6f ? At("ape.judge", "Go to it and decide how this ends", ape.Heart) : null;
         }
         return null;
     }
     private static Goal Fight(ProjectGame w, string before)
     {
-        var ape = w.Ape; bool up = ape.Mood is Mood.Perch or Mood.Climb && ape.Lift > .8f; return At("ape.fight", up ? before + "it is above you, look where the dog looks" : w.Hunter.Act == Act.Held ? "[fire] Stab, again and again, or it crushes you" : before + "[guard] turn its blow away, then [fire] cut", up ? ape.Head : ape.Heart, "[step] Step aside when both arms come down. [dog] The dog holds it for you");
+        var ape = w.Ape; bool up = ape.Mood is Mood.Perch or Mood.Climb && ape.Lift > .8f; return At("ape.fight", up ? "It is above you. Look where the dog looks" : w.Hunter.Act == Act.Held ? "[fire] Stab, again and again, or it crushes you" : before, up ? ape.Head : ape.Heart, "[step] Step aside when both arms come down. [dog] The dog holds it for you");
     }
 
     // ---------------------------------------------------------------- the first day in Momiji
