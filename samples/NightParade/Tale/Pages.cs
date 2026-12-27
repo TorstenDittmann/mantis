@@ -83,6 +83,8 @@ internal sealed class Pages(ProjectGame game, Ink ink)
             if (chosen) Hud.Image(new(p.X - 9, p.Y - 9, 18, 18), Strokes.Ring, tint: In(Ink.Vermilion));
             else if (seen[i].Kind is "town" or "village" or "great") { var name = Ink.Lay(signs, 10, brush: true); Hud.Text(name, p.X - name.Width / 2, p.Y + 3, In(Ink.Black, .8f)); }
         }
+        // Where the goal is: the same mark as in the world, on what one knows of the island.
+        if (Goals.Shown && Goals.Current(game) is { } goal && (goal.At ?? (goal.Place != "" ? Isle.Of(goal.Place).At : null)) is { } aim) { var g = Vector2.Clamp(At(Chart.On(aim)), new(x + 8, y + 12), new(x + side - 8, y + side - 12)); float beat = 7.5f + .8f * MathF.Sin(_time * 3.2f); Hud.Image(new(g.X - beat * 1.7f, g.Y - beat * 1.7f, beat * 3.4f, beat * 3.4f), Strokes.Soft, tint: In(new(1, .93f, .80f, .8f))); Hud.Image(new(g.X - beat, g.Y - beat, beat * 2, beat * 2), Strokes.Dot, tint: In(Ink.Vermilion)); Hud.Image(new(g.X - 2.6f, g.Y - 2.6f, 5.2f, 5.2f), Strokes.Dot, tint: In(Ink.Paper)); }
         // A small seal where one stands.
         var me = At(Chart.On(stand.At)); Hud.Image(new(me.X + 6, me.Y - 14, 10, 10), Strokes.Stamp, tint: In(Ink.Vermilion)); var i_ = Ink.Lay("我", 8, brush: true); Hud.Text(i_, me.X + 11 - i_.Width / 2, me.Y - 14.4f, In(new(1, .95f, .86f, 1)));
         var place = seen[focus]; string big = Written.Place(place.Id); bool heard = focus >= been; float right = x + side + 20, wide = mx + _wide - right, size = big.Length > 3 ? 27 : 34;

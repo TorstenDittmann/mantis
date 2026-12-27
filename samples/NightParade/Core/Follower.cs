@@ -1,0 +1,70 @@
+using System.Numerics;
+using Mantis.Game;
+using static Mantis.Game.PlayerButtons;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Somebody who knows nothing of the game but the mark in the world and the line at the top of the picture (Tale/Goals.cs). It walks to the mark, and there it presses the key that the line names. It never looks for anything itself.
+/// Only the hands of a fight are borrowed from <see cref="Pilot"/>, and so is the way round a wall, which a person sees. Where it stands for two minutes without a step there is a fault in the goal, and it says so in <see cref="Faults"/>.
+/// After such a fault it borrows the guide of the contract, so that one run finds all the gaps.
+/// </summary>
+internal sealed class Follower(ProjectGame game, int seed)
+{
+    private readonly Pilot _hands = new(game, seed, .75f, (seed % 3) switch { 0 => Verdict.Settled, 1 => Verdict.Killed, _ => Verdict.Bound }) { Further = true };
+    private readonly Mantis.Core.SeededRandom _random = new(seed, 91);
+    public List<string> Faults { get; } = []; public string Now { get; private set; } = "";
+    private int _falls; private long _still, _helped; private int _aside, _stuck, _outs, _asked; private Vector3 _was; private List<Vector3> _out = []; private string _step = "";
+
+    /// <summary>What counts as a step: another goal, a line of a contract, a word that was said, or thirty metres of road.</summary>
+    private string Step(Tale.Goal? goal) => $"{goal?.Id}|{goal?.Do}|{game.Running?.Id}|{(game.Running is { } r ? game.Fact("hunt." + r.Id) : "")}|{(int)(Tale.Goals.Left(game) / 30)}|{game.Facts.Count}|{game.Falls}|{game.Voice}|{(int)((game.Rival?.Health ?? 0) / 8)}";
+
+    public PlayerCommand Think()
+    {
+        game.Noticed ??= []; if (game.Stage != Stage.Play || game.Chapter == Chapter.Page) return _hands.Think();
+        if (game.Falls > _falls) { _falls = game.Falls; _hands.Learns(Math.Min(.97f, .75f + .06f * _falls)); } var goal = Tale.Goals.Current(game); string step = Step(goal); if (step != _step || game.Hunter.Act == Act.Down) (_step, _still) = (step, game.Tick);
+        Now = goal == null ? "-" : $"{goal.Id}: {goal.Do}{(goal.At == null ? " (no mark)" : "")}";
+        if (game.Tick - _still > 60 * 120) { Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: two minutes without a step at {game.Hunter.Feet:0} [{game.Running?.Id} {(game.Running is { } x ? game.Fact("hunt." + x.Id) : "")}] {Now}, {Tale.Goals.Left(game):0} m, offered: {game.Offer?.Id}"); _still = game.Tick; _helped = game.Tick + 60 * 150; }
+        if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
+        if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
+        if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
+        if (game.Chapter is Chapter.Judge) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
+        return Does(goal);
+    }
+
+    /// <summary>The scroll is open: the hands go through it as the hint under it says. Otherwise it is rolled up again.</summary>
+    private PlayerCommand Scroll(Tale.Goal? goal) => goal?.Do.StartsWith("[scroll]") == true ? _hands.Think() : game.Tick % 40 == 0 ? new(Held: Reload, Pressed: Reload) : default;
+
+    /// <summary>Somebody asks. It thinks for two seconds and takes one of the three keys.</summary>
+    private PlayerCommand Answer()
+    {
+        if (++_asked < 130 || _asked % 50 != 0) return default; var key = (int)_random.Range(0f, 2.99f) switch { 0 => Interact, 1 => Reload | Inventory, _ => Use }; return new(Held: key, Pressed: key);
+    }
+
+    private PlayerCommand Does(Tale.Goal goal)
+    {
+        var h = game.Hunter; int beat = (int)(game.Tick % 30); string key = goal.Do.StartsWith('[') ? goal.Do[1..goal.Do.IndexOf(']')] : ""; PlayerButtons press = key switch { "look" => Interact, "scroll" => Reload, "fire" => Fire, "dog" => Vault, "charm" => Use, "rope" or "lamp" => Prone, "low" => Crouch, _ => None };
+        PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch ? c with { Held = c.Held | Crouch } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
+        if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
+        // Whoever sits and is told to go somewhere stands up.
+        if (h.Seated && far > 3 && key != "look") return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
+        if (key == "look" && offers && far < 4.5f && (game.Near != null || Far(game.Offer!.At, at) < .3f || far < 1.2f)) return Look(at, Press(default));
+        if (far < (key == "look" ? .9f : 2) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
+        // It goes round walls as a person does who sees them.
+        if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
+        var to = far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at; if (game.Tick - _still > 60 * 7 && _stuck > 60 && game.Tick % 120 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; }
+        var c = Walk(to, far > 5); return press == Crouch ? c with { Held = Crouch } : c;
+    }
+
+    private PlayerCommand Look(Vector3 at, PlayerCommand c)
+    {
+        var to = at - game.Hunter.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z));
+        return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - game.Hunter.Yaw, Math.Tau) * .12, -.09, .09), LookY = Math.Clamp((pitch - game.Hunter.Pitch) * .12, -.08, .08) };
+    }
+    private PlayerCommand Walk(Vector3 to, bool runs)
+    {
+        var h = game.Hunter; bool hangs = Far(_was, h.Feet) < .012f; _stuck = hangs ? _stuck + 1 : Math.Max(0, _stuck - 1); _was = h.Feet; if (_stuck % 90 == 40 && hangs) _aside = (int)((_random.Value() - .5f) * 200);
+        double side = Math.Sign(_aside); _aside -= Math.Sign(_aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: runs ? Sprint : None));
+    }
+}
