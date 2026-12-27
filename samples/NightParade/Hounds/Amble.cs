@@ -128,7 +128,9 @@ internal sealed class Amble(ProjectGame game)
         if (game.Chapter != Chapter.Free || game.Rival != null || _walks < 240) { Smells = false; _left = 0; (_toAlong, _toSide) = (1.5f + MathF.Min(1.6f, pace * .4f), _side < 0 ? -1.25f : 1.25f); }
         else if (--_left <= 0) Next(feet);
         else if (Smells && Dot(h.Feet - _spot, _way) > 6) { Smells = false; _left = 200; }
-        if (Notice(feet) is { } wood) return wood;
+        // Near something that everything else keeps away from it lets you go first.
+        if (Great.Dread.Dog(game, feet) is { } stays) { Smells = false; _left = 60; (_toAlong, _toSide) = (-1.9f, _side < 0 ? -.6f : .6f); if (stays) return (feet, 0); }
+        else if (Notice(feet) is { } wood) return wood;
         _along = Mix(_along, _toAlong, .03f); _side = Mix(_side, _toSide, .03f);
         if (Smells) { float to = Far(feet, _spot); return (_spot, to > .45f ? MathF.Min(4, 1.2f + to * 1.4f) : 0); }
         var goal = h.Feet + Scale(Right(_way), _side) + Scale(_way, _along);
