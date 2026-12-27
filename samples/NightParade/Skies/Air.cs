@@ -61,7 +61,7 @@ internal sealed class Air
         {
             Region.Red => Spell.Mix(Spell.Clear, new(.06f, .35f, 0, 0, 0, new(.7f, .3f)) { Silver = new(.06f, .03f, 0) }, night),
             Region.Rain => Spell.Mix(Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(.52f, .45f, 0, 0, 0, new(3.6f, 1.6f)) { Wet = .9f, Silver = new(-.12f, .08f, -.03f) }, night), new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, rain) is var wet_ && bow > 0 ? wet_ with { Rain = MathF.Max(wet_.Rain, .10f * bow), Clouds = MathF.Min(wet_.Clouds, float.Lerp(1, .22f, bow)) } : wet_,
-            Region.Shut => Spell.Mix(Spell.Mix(new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = .85f }, new(.10f, .15f, 0, 0, 0, new(.3f, -.1f)) { White = 1, Silver = new(.02f, .02f, .08f) }, night), new(.9f, .5f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
+            Region.Shut => Spell.Mix(Spell.Mix(new(.20f, .30f, 0, .05f, 0, new(.4f, -.2f)) { White = .85f }, new(.10f, .15f, 0, 0, 0, new(.3f, -.1f)) { White = 1, Silver = new(.02f, .02f, .08f) }, night), new(.60f, .30f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
             Region.White => Spell.Mix(new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), new(.28f, .9f, 0, 0, 0, new(.4f, .1f)) { Silver = new(.16f, .05f, 0) }, night), _ => Spell.Mix(new(.8f, .9f, 0, 0, 0, new(1.1f, .4f)), Spell.Mix(new(.28f, .35f, 0, 0, 0, new(1.6f, .5f)), new(.08f, .25f, 0, 0, 0, new(1.2f, .4f)) { Silver = new(.05f, .05f, .02f) }, night), Mountain.Cloud.Above(at, w.Hour))
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
@@ -84,6 +84,8 @@ internal sealed class Air
         if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1 }, row);
         // On the inland road the rain comes in waves, and in between one hears every step.
         if (Region.Rain == Year.At(w, Region.Rain) && Hounds.Nozuchi.Over(w, at) is > 0 and var wave_) here = Spell.Mix(here, Spell.Mix(new(.78f, .10f, .20f, 0, .05f, new(.7f, .3f)) { Wet = 1 }, new(1, .28f, 1, 0, .35f, new(3.4f, 1.6f)) { Wet = 1 }, Hounds.Nozuchi.Roar(w)), wave_);
+        // It pours as long as somebody waits in the hollow cedar.
+        if (Hounds.Refuge.Rains(w, at) is > 0 and var pours) here = Spell.Mix(here, new(1, .42f, .85f, 0, 0, new(1.6f, .7f)) { Wet = 1 }, pours);
         // Two armies stand in the marsh by night, and nothing falls on them.
         if (Blade.Truce.Dry(w, at) is > 0 and var dry) here = Spell.Mix(here, here with { Rain = 0, Clouds = MathF.Min(here.Clouds, .45f) }, dry);
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;

@@ -21,7 +21,8 @@ internal static class Frog
             if (leaps) clay.Rod(0, V(s * .010f, .017f, .020f), V(s * .017f, .015f, .040f), .0062f, .0048f, 1, .004f).Rod(0, V(s * .017f, .015f, .040f), V(s * .011f, .014f, .064f), .0044f, .0024f, 1, .002f).Rod(0, V(s * .011f, .014f, .064f), V(s * .016f, .012f, .086f), .0022f, .0016f, 1, .001f).Rod(0, V(s * .011f, .016f, -.010f), V(s * .017f, .009f, .010f), .0036f, .0020f, 1, .002f);
             else clay.Rod(0, V(s * .012f, .015f, .018f), V(s * .023f, .013f, -.002f), .0066f, .0050f, 1, .003f).Rod(0, V(s * .023f, .013f, -.002f), V(s * .021f, .005f, .024f), .0044f, .0024f, 1, .002f).Rod(0, V(s * .021f, .004f, .024f), V(s * .028f, .0022f, .001f), .0022f, .0018f, 1.4f, .001f).Rod(0, V(s * .011f, .017f, -.012f), V(s * .018f, .009f, -.012f), .0036f, .0026f, 1, .002f).Rod(0, V(s * .018f, .009f, -.012f), V(s * .015f, .0022f, -.021f), .0025f, .0018f, 1, .001f);
         }
-        var c = new Craft(); c.Carve(clay, .0016f, (p, n) => (Stuff.Frog, .5f + .6f * n.Y + .1f, 1));
+        // It is as long as a thumb, and nobody comes closer than a knee is high.
+        var c = new Craft { Detail = .62f }; c.Carve(clay, .0021f, (p, n) => (Stuff.Frog, .5f + .6f * n.Y + .1f, 1));
         foreach (float s in (float[])[-1, 1])
         {
             c.Place = Matrix4x4.CreateTranslation(s * .0118f, .0332f, -.0210f); c.Carve(new Clay().Egg(0, default, V(.0026f, .0028f, .0030f), .001f), .0009f, (_, _) => (Stuff.Black, 1, 1)); c.Place = Matrix4x4.Identity;

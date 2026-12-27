@@ -22,6 +22,11 @@ internal sealed class Words(ProjectGame game, Scene scene)
 
     /// <summary>How far the eyes of the hunter are closed by whatever closes them, from 0 to 1. Whoever plays it through asks this too: eyes that stay closed are a black picture.</summary>
     internal static float Closed(ProjectGame game) => MathF.Max(MathF.Max(MathF.Max(Evening.Lid(game, 1), Seat.Lid(game, 1)), Yokai.Silk.Lid(game, 1)), MathF.Max(Sites.All.Lid(game, 1), game.Hunter.Lid));
+    /// <summary>How dark whoever lies on the ground sees it, and whoever has only just come to in the litter.</summary>
+    private static float Falls(ProjectGame game) => game.Hunter.Act == Act.Down ? Math.Clamp((game.Hunter.Ticks - 60) / 80f, 0, 1) : 0;
+    private static float Wakes(ProjectGame game) => game.Chapter == Chapter.Litter && game.Since < 110 ? Math.Clamp((110 - game.Since) / 70f, 0, 1) : 0;
+    /// <summary>How much of the picture is covered by anything that lies over all of it. What is laid over the picture in <see cref="Draw"/> belongs in here, so that <see cref="Onlooker"/> notices when it stays.</summary>
+    internal static float Covered(ProjectGame game) => MathF.Max(MathF.Max(Closed(game), Parade.Lid(game, 1)), MathF.Max(game.Hunter.Shut(0), MathF.Max(Falls(game), Wakes(game))));
 
     public void Draw(float aspect, float hurt, float time)
     {
@@ -39,12 +44,12 @@ internal sealed class Words(ProjectGame game, Scene scene)
         float low = Math.Clamp((45 - h.Health) / 45, 0, 1);
         _ink.Edges(new(.24f, .008f, .006f, Math.Clamp(hurt * .38f + low * (.55f + .12f * MathF.Sin(now * .11f)), 0, .95f)));
         if (h.Choke > 0) _ink.Edges(new(0, .004f, .006f, Math.Clamp(1.1f * h.Choke + .10f * MathF.Sin(now * .16f) * h.Choke, 0, 1))); if (h.Shut(0) is > 0 and var shut) hud.Fill(new(0, 0, w, l), new(.004f, .006f, .006f, shut));
-        if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
+        if (Falls(game) is > 0 and var falls) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, falls));
         // Between the street and the forest lies the way there, behind a curtain. One hears the bearers before one sees anything.
         if (Closed(game) is > 0 and var lid) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, lid));
         // In the parade a lantern still comes through closed eyes, a little.
         if (Parade.Lid(game, 1) is > 0 and var eyes) hud.Fill(new(0, 0, w, l), new(.022f, .008f, .010f, .93f * eyes));
-        if (game.Chapter == Chapter.Litter && game.Since < 110) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((110 - game.Since) / 70f, 0, 1)));
+        if (Wakes(game) is > 0 and var wakes) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, wakes));
         if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
 

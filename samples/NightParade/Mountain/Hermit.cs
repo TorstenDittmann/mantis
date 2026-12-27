@@ -86,6 +86,8 @@ internal static class Hermit
         bool night = w.Hour is > 19 or < 4.6f; if (night && far < 27 && w.Fact("hermit.out") == "" && !Own.Burns(w)) { w.Facts["hermit.out"] = "1"; _out = w.Tick; w.Cue("lamp-out", Home.On(1.8f, F + .5f, .5f), .55f); } if (!night && w.Fact("hermit.out") != "") w.Facts.Remove("hermit.out");
         // Bamboo that fills, tips over and strikes the stone.
         if (far < 60 && w.Tick % Fills == 0) w.Cue("wood", Home.On(Bowl_.X - .30f, .55f, Bowl_.Y), .42f);
+        // Whoever is called already when they come for the first time need not go away for half a night: whoever has drunk the tea and looks away from the hut out in the yard finds it done, and so does whoever closes their eyes here.
+        if (w.Tick % 60 == 0 && w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") == "" && w.Fact("hermit.tea") != "" && Tale.Eve.Called(w) && (far > 3.6f && Vector3.Dot(w.Hunter.Ahead, Vector3.Normalize(Home.At - feet)) < .35f || Own.Lid(w, 1) >= 1)) w.Facts["hermit.tidy"] = "1";
         if (far > 80 && w.Tick % 60 == 0) { w.Facts.Remove("hermit.ash"); if (!Tale.After.First(w)) w.Facts.Remove("hermit.tea"); if (w.Fact("hermit.stroke") != "") w.Facts["hermit.tidy"] = "1"; }
     }
     private static int _out = int.MinValue / 2; private const int Fills = 1020;

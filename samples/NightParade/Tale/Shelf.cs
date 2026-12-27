@@ -26,6 +26,8 @@ internal sealed class Shelf
 
     private void See(bool voice, string text, int left, ref (string Text, int Left) was, int went, long now)
     {
+        // Who asks something waits very long for the answer. Once something else is said the question goes as soon as one has read it, and at once when somebody goes on without a word: it does not stand there to the end of the night.
+        if (left > 0 && was.Left > 0 && was.Text != "" && was.Text != text) { string asked = was.Text; foreach (var r in Rows) if (r.Text == asked) r.Until = Math.Min(r.Until, text == "" ? now : now + Need(asked)); }
         // It began anew if it is another text, or if it has more time than before.
         if (left > 0 && text != "" && (text != was.Text || left > was.Left))
         {
