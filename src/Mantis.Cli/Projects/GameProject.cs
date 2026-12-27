@@ -91,6 +91,7 @@ internal sealed partial class GameProject
                 else File.Copy(from, to);
             }
             File.WriteAllText(Path.Combine(stage, ".gitignore"), "bin/\nobj/\nartifacts/\nMantis.local.props\n");
+            Connect(stage);
             if (root == InstalledSdk.Source)
                 root = Path.Combine(dir.FullName, Path.GetRelativePath(stage, InstalledSdk.Prepare(stage)));
             InstalledSdk.Hint(root).Save(Path.Combine(stage, "Mantis.local.props"));
@@ -102,6 +103,34 @@ internal sealed partial class GameProject
         }
         output.WriteLine(JsonSerializer.Serialize(new { title, template, directory = dir.FullName, entry = "Game.cs" }));
         return 0;
+    }
+
+    /// <summary>
+    /// The settings with which a coding agent that opens the project finds the tools: .mcp.json for Claude Code and
+    /// .codex/config.toml for Codex. They name the command and no path, so they work for everyone who has the project.
+    /// The first build and a playtest take longer than the minute that Codex waits by itself.
+    /// </summary>
+    private static void Connect(string project)
+    {
+        File.WriteAllText(Path.Combine(project, ".mcp.json"), """
+            {
+              "mcpServers": {
+                "mantis": {
+                  "command": "mantis",
+                  "args": ["mcp", "--project", "."]
+                }
+              }
+            }
+
+            """.ReplaceLineEndings("\n"));
+        Directory.CreateDirectory(Path.Combine(project, ".codex"));
+        File.WriteAllText(Path.Combine(project, ".codex", "config.toml"), """
+            [mcp_servers.mantis]
+            command = "mantis"
+            args = ["mcp", "--project", "."]
+            tool_timeout_sec = 600
+
+            """.ReplaceLineEndings("\n"));
     }
 
     /// <summary>
@@ -207,6 +236,9 @@ internal sealed partial class GameProject
             if (status != 0) return status;
             return project.Export(export, output, error, token);
         }
+        // Steps are played without a window. The run and the route are the only things they write.
+        if (args[0] == "play" && args.Contains("--steps"))
+            return project.Invoke("headless", args, output, error, token);
         if (args[0] is "play" or "capture" or "sequence" || (args[0] == "benchmark" && !args.Contains("--headless")))
             Finishes.Ensure(path, "desktop", token);
         if (args[0] == "play" && args.Contains("--watch"))

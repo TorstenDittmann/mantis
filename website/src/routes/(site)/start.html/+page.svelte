@@ -29,11 +29,12 @@
       <div class="agent-setup">
         <h2>Connect a coding agent</h2>
         <p>
-          Every new game has an <code>AGENTS.md</code> file. Add the Mantis
-          server to your agent's MCP settings and replace the paths with your
-          own. A Codex entry looks like this.
+          Every new game has an <code>AGENTS.md</code> file and the settings
+          that connect Claude Code and Codex to the Mantis tools. Open your
+          agent in the folder of the game and allow the server when it asks.
+          For another agent, add this server to its MCP settings.
         </p>
-        <Code text={agentConfig} lang="toml" />
+        <Code text={agentConfig} lang="json" />
         <p>
           Then try this prompt on the starter game. The first difference is one
           more rescue at tick 15.

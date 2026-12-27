@@ -11,6 +11,7 @@ namespace Mantis.Cli;
 /// </summary>
 internal static partial class Guides
 {
+    private const string Usage = "docs [GUIDE[#SECTION] | TYPE[.MEMBER] | search WORDS] [--all] [--json]";
     /// <summary>A longer guide answers with its introduction and its sections, unless the caller asks for all of it.</summary>
     internal const int Long = 12000;
     private const int Hits = 8;
@@ -25,7 +26,7 @@ internal static partial class Guides
     {
         bool json = Take("--json"), all = Take("--all");
         if (args.FirstOrDefault(a => a.StartsWith("--", StringComparison.Ordinal)) is { } unknown)
-            throw new ArgumentException($"Unknown option '{unknown}'. Expected docs [GUIDE[#SECTION] | search WORDS] [--all] [--json].");
+            throw new ArgumentException($"Unknown option '{unknown}'. Expected {Usage}.");
         switch (args)
         {
             case []:
@@ -33,16 +34,17 @@ internal static partial class Guides
                 return 0;
             case ["search", .. var words] when words.Length > 0:
                 var found = Search(string.Join(' ', words));
-                Write(new { found = found.Select(f => new { topic = f.Topic, title = f.Title, excerpt = f.Excerpt }) }, found.Length == 0
-                    ? "Nothing found. Try other words, or run docs without arguments for the whole list."
-                    : string.Join("\n\n", found.Select(f => $"{f.Topic}\n  {f.Title}\n  {f.Excerpt}")));
+                string? note = Doubt(string.Join(' ', words));
+                string results = string.Join("\n\n", found.Select(f => $"{f.Topic}\n  {f.Title}\n  {f.Excerpt}"));
+                Write(note == null ? new { found = found.Select(Hit) } : new { note, found = found.Select(Hit) },
+                    string.Join("\n\n", new[] { note, results }.Where(t => !string.IsNullOrEmpty(t))));
                 return found.Length > 0 ? 0 : 1;
             case [var topic]:
                 string text = Read(topic, all);
                 Write(new { topic, text }, text);
                 return 0;
             default:
-                throw new ArgumentException("Expected docs [GUIDE[#SECTION] | search WORDS] [--all] [--json].");
+                throw new ArgumentException($"Expected {Usage}.");
         }
 
         bool Take(string option)
@@ -52,12 +54,13 @@ internal static partial class Guides
             return at >= 0;
         }
         void Write(object data, string text) => output.WriteLine(json ? JsonSerializer.Serialize(data) : text);
+        static object Hit((string Topic, string Title, string Excerpt) f) => new { topic = f.Topic, title = f.Title, excerpt = f.Excerpt };
         static object Entry(Guide g) => new { name = g.Name, summary = g.Summary };
     }
 
     private static string List()
     {
-        var text = new StringBuilder("Read one with 'mantis docs NAME', find one with 'mantis docs search WORDS'.\n\nExamples, each a whole game in one file:\n");
+        var text = new StringBuilder("Read one with 'mantis docs NAME', find one with 'mantis docs search WORDS'. The name of a class works too.\n\nExamples, each a whole game in one file:\n");
         foreach (var g in All.Where(g => g.Example)) text.Append($"  {g.Name,-28} {g.Summary}\n");
         text.Append("\nGuides:\n");
         foreach (var g in All.Where(g => !g.Example)) text.Append($"  {g.Name,-28} {g.Title}\n");
@@ -72,8 +75,9 @@ internal static partial class Guides
         var guide = All.FirstOrDefault(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (guide == null)
         {
+            if (Api.Read(topic, all) is { } type) return type;
             var near = Search(name).Select(f => f.Topic).Take(3).ToArray();
-            throw new ArgumentException($"No guide named '{name}'." + (near.Length > 0 ? $" Did you mean {string.Join(", ", near)}?" : "")
+            throw new ArgumentException($"No guide or type named '{name}'." + (near.Length > 0 ? $" Did you mean {string.Join(", ", near)}?" : "")
                 + " Run docs without arguments for the whole list.");
         }
         if (parts.Length == 2)
@@ -116,15 +120,46 @@ internal static partial class Guides
             if (matched > 0) found.Add((score * matched / words.Length, entry));
         }
         // Several sections of one guide would hide the others.
+        var types = Api.Search(words, 3);
         return [.. found.OrderByDescending(f => f.Score).ThenBy(f => f.Entry.Guide.Name, StringComparer.Ordinal)
-            .GroupBy(f => f.Entry.Guide).SelectMany(g => g.Take(2)).OrderByDescending(f => f.Score).Take(Hits).Select(f =>
+            .GroupBy(f => f.Entry.Guide).SelectMany(g => g.Take(2)).OrderByDescending(f => f.Score).Take(Hits - types.Length).Select(f =>
             {
                 var (guide, section) = (f.Entry.Guide, f.Entry.Section);
                 bool top = section == guide.Sections[0];
                 return (top ? guide.Name : $"{guide.Name}#{section.Id}", top ? guide.Title : $"{guide.Title}: {section.Heading}",
                     guide.Example ? guide.Summary : Excerpt(section.Text, words));
-            })];
+            }), .. types];
     }
+
+    /// <summary>The sections and examples that name a type most often.</summary>
+    internal static string[] Mentions(string type)
+    {
+        var word = new Regex($@"\b{Regex.Escape(type)}\b");
+        return [.. All.SelectMany(g => g.Sections.Select(s => (Topic: s == g.Sections[0] ? g.Name : $"{g.Name}#{s.Id}", Count: word.Count(s.Text), g)))
+            .Where(m => m.Count > 0).GroupBy(m => m.g).Select(g => g.MaxBy(m => m.Count)).OrderByDescending(m => m.Count).Take(5).Select(m => m.Topic)];
+    }
+
+    /// <summary>
+    /// Says so when the results miss the point of a question: a word that no guide has, or no section that has most of the
+    /// words. Otherwise an agent takes the nearest guide for an answer, or for a sign that the engine has nothing.
+    /// </summary>
+    internal static string? Doubt(string question)
+    {
+        string[] asked = [.. Words(question).Where(w => !Common.Contains(w)).Distinct()];
+        var index = Index.Value;
+        string[] Forms(string word) => Same.TryGetValue(word, out var others) ? [word, .. others] : [word];
+        if (Api.Search(asked, 1).Length > 0) return null;
+        string[] missing = [.. asked.Where(w => !Forms(w).Any(index.Rarity.ContainsKey))];
+        if (asked.Length == 0 || missing.Length == asked.Length)
+            return "Nothing found. Try other words, or run docs without arguments for the whole list.";
+        const string Next = " If the results below do not fit, Mantis may have no ready system for it, and a few lines of game code are the way. The guide recipes has some for common needs.";
+        if (missing.Length > 0) return $"No guide mentions {string.Join(" or ", missing.Select(m => $"'{Original(question, m)}'"))}.{Next}";
+        double most = index.Entries.Max(e => (double)asked.Count(w => Forms(w).Any(f => e.Body.ContainsKey(f) || e.Title.Contains(f) || e.Heading.Contains(f))));
+        return most / asked.Length <= .5 ? "No guide is about all of this." + Next : null;
+    }
+
+    private static string Original(string question, string stem) =>
+        Token().Matches(question).Select(m => m.Value).FirstOrDefault(w => Words(w).Contains(stem)) ?? stem;
 
     private sealed record Entry(Guide Guide, Section Section, HashSet<string> Title, HashSet<string> Heading, Dictionary<string, int> Body, int Length);
 
@@ -151,7 +186,7 @@ internal static partial class Guides
         "texture:map texture", "procedural generate generated random:seed code noise procedural", "roguelike dungeon:dungeon seed", "score hud:hud", "volume:volume mix",
         "music song soundtrack:music", "sfx:sound", "night dark:night lamp", "fps:person", "vehicle car:vehicle car", "destroy destruction:break breakable destruction",
         "ocean lake swim:water sea swim", "ladder ledge:climb ledge", "humanoid human person:figure person character", "sword melee punch attack hit:blow impact hit",
-        "multiplayer coop:multiplayer online", "checkpoint progress:save saves", "sidescroller tilemap:platformer tile", "bullet shoot gun:raycast ray",
+        "multiplayer coop:multiplayer online", "checkpoint progress:save saves", "respawn die death lose:death died restart", "life lives hitpoint hp:health", "loot collect collectible pickup coin:item pick", "backpack bag:inventory", "highscore leaderboard:score best", "spawn spawner wave:wave monster", "potion heal:health item", "unlock lock locked:key door", "sidescroller tilemap:platformer tile", "bullet shoot gun projectile weapon:shot shoot raycast", "charactercontroller:capsule character",
         "gravity jump:jump", "sunset sunrise:day sun", "atmosphere mood ambience ambiance:atmosphere fog ambience", "fun polish juice juicy:feel fun"
     }.SelectMany(line => line.Split(':')[0].Split(' ').Select(from => (From: Stem(from), To: line.Split(':')[1].Split(' ').Select(Stem).ToArray())))
         .DistinctBy(p => p.From).ToDictionary(p => p.From, p => p.To);
@@ -259,7 +294,7 @@ internal static partial class Guides
         return Outside().Replace(text, $"](https://github.com/TorstenDittmann/mantis/blob/v{Command.PackageVersion}/");
     }
 
-    private static string Sentence(string text) => End().Match(text) is { Success: true } end ? text[..(end.Index + 1)] : text;
+    internal static string Sentence(string text) => End().Match(text) is { Success: true } end ? text[..(end.Index + 1)] : text;
 
     // The anchors that GitHub gives to headings, which the guides already link to.
     private static string Slug(string heading) =>

@@ -21,13 +21,16 @@ On Windows use `./tools/mantis.exe`. Expect `0.4.0-beta.14`, then `ready: true`,
 
 ## Connect an agent
 
-Read the generated `Tidepool/AGENTS.md`. Configure a local stdio server in your MCP client. Replace both absolute paths below. Start the server in the extracted directory so the .NET host sees global.json. A Codex configuration looks like this.
+`mantis new` writes the settings that connect an agent. Open Claude Code or Codex in the `Tidepool` folder and allow the `mantis` server when it asks. Claude Code reads `.mcp.json` and Codex reads `.codex/config.toml`, once you trust the project. Both start the `mantis` command, so it has to be on your `PATH`.
 
-```toml
-[mcp_servers.tidepool]
-command = "/absolute/path/to/kit/tools/mantis"
-args = ["mcp", "--project", "/absolute/path/to/kit/Tidepool"]
-cwd = "/absolute/path/to/kit"
+For another agent, add a local stdio server with the command `mantis` and the arguments `mcp --project .`, started in the folder of the game. A game from an earlier version has no such files. Copy them from a new one, or add the server by hand:
+
+```json
+{
+  "mcpServers": {
+    "mantis": { "command": "mantis", "args": ["mcp", "--project", "."] }
+  }
+}
 ```
 
 Only open trusted games. Builds and game logic can execute code. The project directory is fixed for one server. The agent edits source in the workspace. MCP builds, runs, inspects and exports that project.
