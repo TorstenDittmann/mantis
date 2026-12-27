@@ -11,7 +11,7 @@ namespace MantisProject.Coast;
 /// Four seats lie around the fire. Three live here. Before the fourth stands a bowl of water, filled to the brim, and nobody says for whom.
 /// X runs along its front, Z out to the sea, and Y is 0 on the ground under its middle.
 /// </summary>
-internal static class Isa
+internal static partial class Isa
 {
     private const float Ken = Farmhouse.Ken, X = 2.5f * Ken, Z = 1.5f * Ken, F = .95f, Plate = F + 2.42f, Lintel = F + 1.92f, Out = 1.05f, Pit = .46f;
     /// <summary>The middle of the hearth, and the seat that is too many: the first one for who comes in from the sea.</summary>
@@ -240,7 +240,7 @@ internal static class Isa
     {
         // A wide pale bowl on a tray of its own, turned toward who will sit there. The water stands higher than the rim, and does not run over.
         const float r = .105f, high = .066f; m.Box(Looks.Black, new(.34f, .014f, .30f), new Vector3(0, .008f, 0), new(1.4f, 1.3f, 1.2f), .004f); foreach (int s in (int[])[-1, 1]) { m.Box(Looks.Black, new(.34f, .026f, .008f), new Vector3(0, .020f, s * .148f), null, .003f); m.Box(Looks.Black, new(.008f, .026f, .30f), new Vector3(s * .168f, .020f, 0), null, .003f); }
-        if (!full) { Put(m, new(0, .016f + high, 0), 0, q => Bowl(q, Looks.Bowl, r, high, new(1.5f, 1.46f, 1.38f)), PI); return; }
+        if (!full) { Ring(m); return; }
         Put(m, new(0, .016f, 0), 0, q => Bowl(q, Looks.Bowl, r, high, new(1.5f, 1.46f, 1.38f)));
         m.Sheet(Brim, (u, v) => { float a = u * Tau, d = v * r * .985f; return new(d * Cos(a), .016f + high + .0030f * Sqrt(Max(0, 1 - v * v * v * v)) - .0008f, d * Sin(a)); }, 48, 14, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(Vector3.Lerp(new(.30f, .33f, .34f), new(1, .97f, .92f), v * v * v), 1));
     }
@@ -257,14 +257,15 @@ internal static class Isa
     private static readonly House Turned = Made("turned", m => { Put(m, new(0, .045f, 0), 1.1f, Seat, PI - .02f); Put(m, Bowled, .05f, q => Water(q, false)); });
 
     /// <summary>Makes one part that is missing.</summary>
-    public static bool Ahead() => Home.House.Beside() || Panes.Beside() || Waits.Beside() || Wet.Beside() || Turned.Beside() || Heap.Beside();
+    public static bool Ahead() => Home.House.Beside() || Panes.Beside() || Waits.Beside() || Wet.Beside() || Turned.Beside() || Upturned.Beside() || Crab.Beside() || Heap.Beside();
 
-    public static void Draw(Canvas canvas, float hour)
+    public static void Draw(Canvas canvas, ProjectGame w)
     {
+        float hour = w.Hour;
         float far = Vector3.Distance(canvas.Eye, Home.On(0, F, 0)); if (far > 260) return; if (hour is > 16.4f or < 7) Panes.Draw(canvas, Home.Place, RenderPass.Color, light: Homestead.Glow(canvas));
         // The boards of the floor have gaps, and her fire shines through them on the sand between the stilts. Through the window in the back it looks out toward the hills.
         if (far < 60 && hour is > 17.2f or < 6) { float t = canvas.Time, flicker = 1 + .08f * Sin(t * 8.7f) + .06f * Sin(t * 20.3f), seen = Math.Clamp((60 - far) / 12, 0, 1); canvas.Lights.Add(LocalLight.Point(Home.On(Fire.X * .5f, .55f, -.4f), new Vector3(1, .46f, .17f) * (.8f * flicker * seen), 7.5f, false) with { Falloff = 1.2f, Scatter = .1f, Specular = .2f }); Hatch.Draw(canvas, Home.Place, RenderPass.Color, light: Homestead.Glow(canvas)); canvas.Lights.Add(LocalLight.Spot(Home.On(X - 1.5f * Ken, F + 1.4f, -Z - .25f), new Vector3(1, .52f, .21f) * (3f * flicker * seen), 11, Vector3.Normalize(Home.On(0, -.62f, -1) - Home.On(0, 0, 0)), .35f, .95f) with { Falloff = 1.1f, Scatter = .1f, Specular = .2f }); }
-        if (far < 24) (hour is > 4.5f and < 6.2f ? Wet : hour is >= 6.2f and < 16.8f ? Turned : Waits).Draw(canvas, Matrix4x4.CreateTranslation(Spare) * Home.Place);
+        if (far < 24) (hour is > 4.5f and < 6.2f ? Wet : Day(hour) ? Turned : Waits).Draw(canvas, Matrix4x4.CreateTranslation(Spare) * Home.Place); if (far < 24 && Day(hour)) Lifted(canvas, w);
         if (far < 140) for (int i = 0; i < 2; i++) { var one = (_smoke ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.45f, .36f).Layers[0].Effect, 37 + (uint)s, Home.On(s * (Reed.Top - .1f), Reed.Gable + .5f, 0), 0))])[i]; one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
     private static ParticleEmitter[]? _smoke;
