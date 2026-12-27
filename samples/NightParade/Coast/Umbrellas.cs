@@ -31,6 +31,7 @@ internal sealed class Umbrellas
     private sealed class One { public State Now; public int Since, Shakes = -1; public Vector3 At, Was, Way; public float Turn, Open, OpenWas; public int Hop, Of; }
     private readonly One[] _all = [.. Enumerable.Range(0, Count).Select(_ => new One())]; private bool _here, _wet; private int _helps, _lost, _next, _his, _drain = -1; private long _heard = -60; private readonly List<(Vector3 At, int Since)> _drops = [];
     public Vector3 Man => _feet; public bool Sits => _sits; public (int Yard, int Hung) Where => (_all.Count(a => a.Now == State.Stands), _all.Count(a => a.Now == State.Hangs));
+    internal Vector3? Thirsty { get { foreach (var a in _all) if (a.Shakes >= 0 && a.Now == State.Hangs) return a.At - new Vector3(0, .45f, 0); return null; } } internal static bool Wet(ProjectGame w) { var n = Of(w); return n._here ? n._wet : Air.Over(w, Middle).Rain > .12f; } internal Vector3 Keeper => _here ? _feet + new Vector3(0, _sits ? .8f : 1.4f, 0) : Workshop.On(Workshop.Work.X, 1.2f, Workshop.Work.Z);
     public int Shaking => _all.Count(a => a.Shakes >= 0); public int Lost => _lost; public int Helps => _helps; public int Away => _all.Count(a => a.Now is State.Hops or State.Falls or State.Gone);
     private static float Dice(int i, uint k = 0) => Maker.Dice(i, 1080 + k);
     private static Vector3 Hook(int i) => Workshop.On(Workshop.Hooks[i].X, Workshop.Hooks[i].Y, Workshop.Hooks[i].Z);
@@ -68,7 +69,7 @@ internal sealed class Umbrellas
             if (a.Now == State.Falls) { float low = Ground.Height(a.At.X, a.At.Z); a.At.Y = MathF.Max(low, a.At.Y - .0026f * a.Since); a.Open = Math.Clamp((a.Since - 14) / 12f, 0, 1); if (a.Since == 14) w.Cue("cloth", a.At, .4f); if (a.Since > 26 && a.At.Y <= low) { (a.Now, a.Since, a.Hop, a.Of) = (State.Hops, 0, 0, 24 + (int)(9 * Dice(i, 7))); w.Cue("geta", a.At, .5f); } continue; }
             if (a.Now == State.Hops) { Hops(w, a, i); continue; }
             // Nobody sees it when they change their places. One looks away, and there is one more of them in the yard.
-            var to = Rests(w, i); if (to == a.Now || _helps > 0 || _drain >= 0 || a.Since < 30 + 700 * Dice(i, 8)) continue; var there = to == State.Stands ? Places.Value[i].At : a.Now == State.Stands ? a.At : Hook(i); if (Seen(h, there) || Seen(h, Hook(i))) continue; Rest(i, to); if (Dice(i, 9) < .3f) w.Cue("geta", there, .35f);
+            var to = Rests(w, i); bool shut = Tarry.Shut(w); if (to == a.Now || _helps > 0 || _drain >= 0 || !shut && a.Since < 30 + 700 * Dice(i, 8)) continue; var there = to == State.Stands ? Places.Value[i].At : a.Now == State.Stands ? a.At : Hook(i); if (!shut && (Seen(h, there) || Seen(h, Hook(i)))) continue; Rest(i, to); if (Dice(i, 9) < .3f) w.Cue("geta", there, .35f);
         }
         for (int i = _drops.Count - 1; i >= 0; i--) { var d = _drops[i]; if (d.Since > 34) _drops.RemoveAt(i); else _drops[i] = (d.At, d.Since + 1); }
         Goes(w);

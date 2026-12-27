@@ -63,8 +63,11 @@ internal sealed class Promise : Hunt
             bool owes = w.Fact("roots.took") != "" && w.Fact("roots.paid") == ""; yield return new("promise.spade", Roots.Spade_, "Take the spade", g => { if (owes) { g.Cue("twig", Roots.Spade_, 1); g.Tell("The root does not let go of the handle. You have eaten here, and not asked.", 380); } else Lay(g); }) { Reach = 2.4f };
             if (owes) yield return new("promise.pay", Roots.Spade_ + new Vector3(0, -.45f, 0), "Give back what you took", g => { g.Facts["roots.paid"] = "1"; g.Hunter.Bitten(MathF.Min(33, g.Hunter.Health - 1), Roots.Spade_, "gift"); g.Cue("cut", g.Hunter.Eyes, .8f); g.Tell("You hold your arm over the root. It drinks for a moment, and then it lets go of the spade.", 420); }) { Reach = 2.4f };
         }
-        if (it.Mood == Care.Lies && n.Strokes < 8 && it.Ticks > 100) yield return new("promise.earth", Roots.Grave + new Vector3(-1.05f, .3f, 0), n.Strokes == 0 ? "Fill the grave" : "Go on", g => { if (n.Wait > 0) return; n.Wait = 44; g.Cue("dig", Roots.Grave, 1.1f); g.Speak(Names[n.Strokes++], 150); }) { Reach = 3.4f };
+        if (it.Mood == Care.Lies && n.Strokes < 8 && it.Ticks > 100) yield return new("promise.earth", Earth_, n.Strokes == 0 ? "Fill the grave" : "Go on", g => { if (n.Wait > 0) return; n.Wait = 44; g.Cue("dig", Roots.Grave, 1.1f); g.Speak(Names[n.Strokes++], 150); }) { Reach = 3.4f };
     }
+    /// <summary>What is left to do when the fight is over and the spade is out: eight times earth, and the grave is full. Null before that.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w) => w.Fact("hunt.roots") == "fight" && Of(w) is { It: { Mood: Care.Lies }, Strokes: < 8 } n ? ("[look] " + (n.Strokes switch { 0 => "Fill the grave", 7 => "Fill the grave, once more", _ => $"Fill the grave, {8 - n.Strokes} times more" }), Earth_) : null;
+    private static Vector3 Earth_ => Roots.Grave + new Vector3(-1.05f, .3f, 0);
     /// <summary>The light goes out once more, and when it comes back she has lain down.</summary>
     private static void Lay(ProjectGame w) { var n = Of(w); n.Laid = 0; w.Cue("wood", Roots.Spade_, 1); w.Cue("sap-stops", Roots.Middle, 1); n.It!.Go(Care.Lies); w.Facts["promise.spade"] = "1"; }
 

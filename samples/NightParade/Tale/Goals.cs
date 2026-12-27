@@ -75,7 +75,7 @@ internal static class Goals
         // A place that one has chosen and reached is no goal any more, unless there is something to do.
         if (w.Fact("goal.pick") is { Length: > 0 } pick && goal.Id == "place." + pick && Far(Isle.Of(pick).At, h.Feet) < Math.Min(14, Isle.Of(pick).Radius)) { w.Facts.Remove("goal.pick"); w.Facts["goal.been." + pick] = "1"; }
     }
-    private static string Bare(string text) => text.LastIndexOf(']') is >= 0 and var end && text.StartsWith('[') ? text[(end + 1)..].Trim() : text;
+    internal static string Bare(string text) => text.LastIndexOf(']') is >= 0 and var end && text.StartsWith('[') ? text[(end + 1)..].Trim() : text;
 
     /// <summary>Along the roads to where the goal is. It is laid anew when the goal moves or when somebody has left the way.</summary>
     private static void Lays(ProjectGame w, Now n, Vector3 at, bool near, bool bend)
@@ -123,6 +123,8 @@ internal static class Goals
     [
         (w, id) => Put(w, id, Pass.Steps.Next(w, id)), (w, id) => Put(w, id, Yokai.Steps.Next(w, id)), (w, id) => Put(w, id, Blade.Steps.Next(w, id)), (w, id) => Put(w, id, Hounds.Steps.Next(w, id)),
         Steps.Next,
+        // The coast answers after the lines above, which know the way over the boards of the pier and down the stair of the temple.
+        (w, id) => Put(id, Coast.Steps.Next(w, id)),
     ];
     /// <summary>Stories that nobody pays for. They are asked for when somebody has chosen their place on the map, and when nothing greater is left.</summary>
     private static readonly string[] Small = ["lantern", "wet", "silk", "gate", "watch", "nobody", "harp", "marsh", "saddle", "sister", "stones", .. Hounds.Steps.Ids.Where(id => id != "fox")];
@@ -136,7 +138,7 @@ internal static class Goals
         if (s.Do.StartsWith('[') || !s.Do.Contains("ait for the night") && !s.Do.Contains("ait until it is dark")) return goal; (float, float) when = (19.4f, 4.2f); return goal with { Hours = when, Do = !In(w.Hour, when) && Far(s.At, w.Hunter.Feet) < 6 ? "[look] " + Waits(when) : s.Do };
     }
     /// <summary>The key stands before the sentence, wherever its writer has put it, if there is only one.</summary>
-    private static string Front(string text) => text.EndsWith(']') && text.IndexOf('[') == text.LastIndexOf('[') && text.IndexOf('[') is > 0 and var at ? text[at..] + " " + text[..at].Trim() : text;
+    internal static string Front(string text) => text.EndsWith(']') && text.IndexOf('[') == text.LastIndexOf('[') && text.IndexOf('[') is > 0 and var at ? text[at..] + " " + text[..at].Trim() : text;
     internal static Goal? Ask(ProjectGame w, string id) { foreach (var one in Asked) if (one(w, id) is { } goal) return goal; return null; }
 
     private static Goal? Find(ProjectGame w)
@@ -259,7 +261,7 @@ internal static class Goals
         new("mill", "Tell the miller that the pond is quiet", _ => Spot("mill"), w => Ended(w, "mill") && w.Fact("mill.paid") == "", _ => false) { Great = true, Hours = (6.5f, 18) },
         new("water", "Go to Yunomori and ask in the bath", _ => Spot("yunomori"), w => w.Fact("paper.yunomori") != "" || w.Fact("seen.yunomori") != "", w => Ended(w, "water")),
         new("seat", "Go into the first house in Amagaura in the evening", _ => Seat.Hearth, w => w.Fact("paper.amagaura") != "" || w.Fact("seen.amagaura") != "", w => w.Fact("hunt.seat") != "" && w.Running is not Seat) { Hours = (15.6f, 21.3f) },
-        new("ladle", "Ask Isa in Amagaura what knocks", w => Coast.Neighbours.Of(w)["isa"] is { Feet: var isa } && isa.LengthSquared() > 1 ? isa + new Vector3(0, 1.4f, 0) : Spot("amagaura"), w => w.Fact("goal.pick") == "amagaura" && (w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != ""), w => Ended(w, "ladle")) /* only for whoever goes there of their own will, until the steps of the night in the boat are here */,
+        new("ladle", "Ask Isa in Amagaura what knocks", w => Coast.Neighbours.Of(w)["isa"] is { Feet: var isa } && isa.LengthSquared() > 1 ? isa + new Vector3(0, 1.4f, 0) : Spot("amagaura"), w => w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != "", w => Ended(w, "ladle")),
         new("let", "Go to the last house behind the gardens", _ => Ground.On(Yokai.PaperHouse.Home.At), w => w.Fact("let") == "asked", w => Ended(w, "let")),
         new("leaves", "Go to the stall on the road into the wood", _ => Homes.Stall.Middle, w => w.Fact("leaves") == "asked", w => Ended(w, "leaves")),
         new("count", "Go to the silk house in the white valley", _ => Ground.On(Yokai.SilkHouse.Home.At), w => w.Fact("count") == "asked", w => Ended(w, "count")),
