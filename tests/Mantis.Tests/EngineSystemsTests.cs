@@ -9,6 +9,45 @@ namespace Mantis.Tests;
 public sealed class EngineSystemsTests
 {
     [Fact]
+    public void SmallParticlePoolsTrackWraparoundAndFallBackForStaleReaders()
+    {
+        var pool = new DynamicInstances(75);
+        var mark = new Instance(Matrix4x4.Identity, Vector4.One);
+        ulong first = pool.Revision;
+        pool[74] = pool[0] = pool[1] = mark;
+        Span<InstanceRange> runs = stackalloc InstanceRange[3];
+        Assert.Equal(2, pool.ChangesSince(first, runs));
+        Assert.Equal(new InstanceRange(0, 2), runs[0]);
+        Assert.Equal(new InstanceRange(74, 1), runs[1]);
+        ulong second = pool.Revision;
+        for (int i = 2; i < 66; i++) pool[i] = mark;
+        Assert.Equal(1, pool.ChangesSince(second, runs));
+        Assert.Equal(new InstanceRange(2, 64), runs[0]);
+        Assert.Equal(1, pool.ChangesSince(first, runs));
+        Assert.Equal(new InstanceRange(0, 75), runs[0]);
+    }
+
+    [Fact]
+    public void DeferredCommandsKeepStableTiesAndExtremeKeysWhenBatchesAlternate()
+    {
+        var queue = new TickCommands<string>();
+        for (int round = 0; round < 10; round++)
+        {
+            var sequence = Enumerable.Range(0, round * 73 + 1).Select(i => new TickCommand<string>(
+                i % 2 == 0 ? int.MinValue : int.MaxValue, i % 3, i % 5 == 0 ? long.MaxValue : long.MinValue,
+                i % 7 - 3, $"{round}-{i}")).ToArray();
+            var sorted = sequence.OrderBy(c => c.Phase).ThenBy(c => c.Entity).ThenBy(c => c.Generation).ThenBy(c => c.Issuer).ToArray();
+            foreach (var c in round % 2 == 0 ? sequence : sorted) queue.Enqueue(c);
+            var batch = queue.Drain();
+            queue.Enqueue(new(0, 0, 0, 0, "later"));
+            Assert.Equal(sorted, batch.ToArray());
+            Assert.Equal("later", queue.Drain()[0].Value);
+        }
+        queue.Reset();
+        Assert.True(queue.Drain().IsEmpty);
+    }
+
+    [Fact]
     public void IndependentInstanceReadersCoalesceScatteredEditsAndRecoverAfterHistoryWraps()
     {
         var values = new DynamicInstances(10_000);
