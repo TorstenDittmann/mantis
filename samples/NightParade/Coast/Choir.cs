@@ -212,7 +212,7 @@ internal sealed class Choir
 
     private static readonly WaterLook Deep = WaterLook.River with { Absorption = new(.42f, .13f, .20f), Scatter = new(.004f, .012f, .009f), Turbidity = .42f, Foam = 0, Painted = true }, Stirred = Deep with { Absorption = new(1.5f, .75f, .95f), Scatter = new(.009f, .024f, .020f), Turbidity = 1.5f }, Within = Deep with { Absorption = new(.24f, .020f, .045f), Scatter = new(.001f, .020f, .014f), Turbidity = .025f, Caustics = .5f };
     private bool _dim; private Water? _water; private WaterGeometry? _drawn; private long _tick = -1; private Vector3 _legs;
-    private static LiveReflection Mirror(float level) { var one = LiveReflection.Floor(Sunken.On(0, level, 0), new(33, .3f, 33), 1, 1024); one.Layers = Shades.Mirrored; one.LodError = 5; return one; }
+    private static LiveReflection Mirror(float level) { var one = LiveReflection.Floor(Sunken.On(0, level, 0), new(33, .3f, 33), 1, 1024); one.Layers = Shades.Mirrored; one.LodError = 5; (one.Smallest, one.Every) = (8, 2); return one; }
     private readonly LiveReflection?[] _mirrors = new LiveReflection?[2];
     private void Water_(Canvas canvas, ProjectGame w, float level, float away, bool below)
     {

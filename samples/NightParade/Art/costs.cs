@@ -19,6 +19,7 @@ for (int i = 0; i < 90; i++) game.StepCommand(i == 29 ? new(Held: Mantis.Game.Pl
 for (int i = 0; i < 20; i++) { game.DrawFrame(true, size[0] / (float)size[1], 0, 1); Thread.Sleep(80); }
 FrameStage[] stages = [FrameStage.Shadow, FrameStage.Depth, FrameStage.Occlusion, FrameStage.Opaque, FrameStage.Transparent, FrameStage.Atmosphere, FrameStage.PostProcess];
 if (picture != "") { for (int i = 0; i < 24; i++) { game.StepCommand(default); host.Draw(game.DrawFrame(true, size[0] / (float)size[1], 0, 1), i == 23 ? picture : null); } return; }
+var parts = new Dictionary<string, List<double>>(); void Part(string name, double? ms) { if (ms is not { } some) return; if (!parts.TryGetValue(name, out var list)) parts[name] = list = []; list.Add(some); }
 var took = tries.ToDictionary(t => t, _ => stages.Select(_ => new List<double>()).ToArray());
 for (int round = -1; round < rounds; round++)
     foreach (string t in tries)
@@ -27,9 +28,11 @@ for (int round = -1; round < rounds; round++)
         for (int i = 0; i < frames; i++)
         {
             game.StepCommand(default); host.Draw(game.DrawFrame(true, size[0] / (float)size[1], 0, 1));
+            if (round >= 0 && i >= frames / 2 && t == "all") { var c = host.LastTimings; Part("all without waiting", c.SubmissionMs); Part("upload", c.UploadMs); Part("shadow", c.ShadowMs); Part("depth", c.DepthMs); Part("views", c.ViewsMs); Part("color", c.ColorMs); Part("transparent", c.TransparentMs); Part("draws", host.DrawCalls); Part("KB sent", host.UploadedBytes / 1024.0); }
             // The first pictures after a change still belong to the one before.
             if (round >= 0 && i >= frames / 2) for (int s = 0; s < stages.Length; s++) if (host.GpuStageMs(stages[s]) is { } ms) took[t][s].Add(ms);
         }
     }
 Console.WriteLine($"{args[0]} {size[0]} x {size[1]}, middle of {rounds} rounds in ms: " + string.Join(", ", stages));
 foreach (string t in tries) Console.WriteLine($"{t,-16}" + string.Join(" ", took[t].Select(v => { v.Sort(); return $"{(v.Count == 0 ? 0 : v[v.Count / 2]),8:F2}"; })));
+Console.WriteLine("the processor for one picture, in ms: " + string.Join(", ", parts.Select(p => $"{p.Key} {p.Value.Average():F2}")));
