@@ -9,7 +9,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float d = min(stroke, drop), soft = max(max(fwidth(d), i.instance.z * .7), .12), paper = max(.7, i.instance.z * .75);
     float ink = smoothstep(soft, -soft, d), all = smoothstep(soft, -soft, d - paper);
     // The one that stands in the picture is solid, so that the haze before it is only its own. It comes and goes grain by grain. The other shines faintly through what is before it.
-    if (i.instance.w > 5.) { if (all < .5 || i.instance.x < fract(52.9829 * fract(dot(i.pixel, vec2(.06711, .00584))))) discard; }
+    if (i.instance.w > 5.) { if (all < .5 || i.instance.x < fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))))) discard; }
     // Where the brush ran dry the paper shows in thin streaks, near by only.
     float dry = .8 * smoothstep(.27, .36, grain) * smoothstep(.45, .05, y) * step(.0, stroke == d ? 1. : 0.) * smoothstep(.5, .2, i.instance.z);
     vec3 red = mix(vec3(.42, .018, .006), vec3(.66, .050, .010), smoothstep(-3., 3.5, p.x * .5 + (y - .5) * 5.));
