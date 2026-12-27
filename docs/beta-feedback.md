@@ -17,9 +17,9 @@ This intentional change to the starter demonstrates the level of detail needed t
 - **Observed** — Both runs complete at tick 210. Compare exits 1. The first difference is `goal.rescued` at tick 15, expected 0, actual 1. Inspecting `duck-1` shows `rescued` changed from false to true. Reverting the radius restores the original timing.
 
 ```sh
-./tools/mantis compare before.json after.json
-./tools/mantis inspect before.json duck-1 --tick 15
-./tools/mantis inspect after.json duck-1 --tick 15
+mantis compare before.json after.json
+mantis inspect before.json duck-1 --tick 15
+mantis inspect after.json duck-1 --tick 15
 ```
 
 The comparison identifies the gameplay edit. A nonzero comparison exit is expected when the simulation changes.

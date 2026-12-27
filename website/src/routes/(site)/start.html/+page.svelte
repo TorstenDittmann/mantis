@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { agentConfig, agentPrompt, install } from "#lib/site.ts";
+  import { agentConfig, agentPrompt, install, setupPrompt } from "#lib/site.ts";
   import Code from "#lib/site/Code.svelte";
   import Head from "#lib/site/Head.svelte";
   import Starter from "#lib/site/Starter.svelte";
@@ -11,6 +11,19 @@
   lead="Mantis is in beta and free. You need a terminal and the .NET 11 SDK."
 />
 <main>
+  <section class="ag">
+    <div class="w">
+      <div class="agent-setup">
+        <h2>Let your agent do it</h2>
+        <p>
+          Paste this into Claude Code, Codex or another agent that can run
+          commands on your computer. It installs Mantis, creates a game and
+          connects itself. Or follow the steps below.
+        </p>
+        <Code text={setupPrompt} lang="text" wrap />
+      </div>
+    </div>
+  </section>
   <div class="w st">
     <ol class="steps">
       {#each install as step, i (step.t)}
@@ -19,6 +32,11 @@
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
           <p>{@html step.p}</p>
           {#if step.code}<Code text={step.code} />{/if}
+          {#each step.more ?? [] as part (part.p)}
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+            <p>{@html part.p}</p>
+            {#if part.code}<Code text={part.code} />{/if}
+          {/each}
           {#if i === 2}<Starter />{/if}
         </li>
       {/each}

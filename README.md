@@ -67,19 +67,30 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 ## Quickstart
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.14), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then the `mantis` command. On macOS and Linux:
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.14
-./tools/mantis new MyGame
-./tools/mantis play --project MyGame --watch
+curl -fsSL https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.ps1 | iex
+```
+
+Run it again to update. You can also [install with mise](docs/beta-start.md#install-with-mise), or [paste a prompt](docs/beta-start.md#let-an-agent-set-it-up) that lets a coding agent set everything up. Then create a game and play it.
+
+```sh
+mantis new MyGame
+mantis play --project MyGame --watch
 ```
 
 `new` creates a small playable game in `MyGame/Game.cs`. `play --watch` opens it in a desktop window and reloads assets as you edit them. When it's ready to share, export it.
 
 ```sh
-./tools/mantis export desktop --project MyGame --out desktop
-./tools/mantis export web --project MyGame --out web
+mantis export desktop --project MyGame --out desktop
+mantis export web --project MyGame --out web
 ```
 
 ## How it works
@@ -103,9 +114,9 @@ Hosts drive that class. The desktop and browser players feed it live input, and 
 Record a run, change the code and record it again. `compare` finds the first tick where the two differ and exits with code 1. For example, change `RescueRange` from 1 to 2 in the starter game between these two runs.
 
 ```sh
-./tools/mantis run --project MyGame --verify --save before.json
-./tools/mantis run --project MyGame --verify --save after.json
-./tools/mantis compare before.json after.json
+mantis run --project MyGame --verify --save before.json
+mantis run --project MyGame --verify --save after.json
+mantis compare before.json after.json
 ```
 
 `mantis review` puts both runs side by side on one timeline.
