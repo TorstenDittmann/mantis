@@ -34,6 +34,13 @@ void surface(inout Surface s, SurfaceInput i) {
     if (look.w < .05) {
         color = mix(drawn * look.rgb, flesh.rgb * vec3(.80, .74, .74), smoothstep(.80, .85, uv.y));
         float shorn = step(scalp.w, .6); color = mix(color, scalp.rgb * mix(.6, 1., shorn), mix(.9, .58, shorn) * smoothstep(mix(.35, .15, shorn), .75, hair) * step(moist.z, .5)); // What is shaved lets the skin through.
+        // What somebody feels goes into the face in two or three broad strokes: red on cheeks, nose and brow, or the blood goes out of them and leaves them blue.
+        float mood = i.instance.w > .55 ? (1. - i.instance.w) * 2.5 : (i.instance.w - .5) * 2.2; if (abs(mood) > .02) {
+            vec2 mm = vec2(abs(uv.x - .5) * 367., (.362 - uv.y) * 320.); float slant = .30 * (mm.x - 35.), stroke = 2.2 * sin(mm.x * .55 + mm.y * .21) + 1.3 * sin(mm.x * 1.3);
+            float cheek = smoothstep(1.12, .80, length(vec2((mm.x - 36.) / 21., (mm.y + 33. - slant + stroke * .6) / 12.5))), nose = smoothstep(1.1, .7, length(vec2(mm.x / 10., (mm.y + 37.) / 9.))), brow = smoothstep(1.1, .75, length(vec2(mm.x / 46., (mm.y - 41. + stroke * .5) / 15.)));
+            float where = mood > 0. ? max(cheek, max(.75 * nose, .55 * brow * smoothstep(.55, .85, mood))) : max(.85 * cheek, .75 * brow); where *= 1. - .9 * hair;
+            color *= mix(vec3(1.), mood > 0. ? vec3(1.10, .66, .58) : vec3(.70, .84, 1.06), min(1., 1.1 * abs(mood)) * where); if (mood < 0.) color = mix(color, vec3(dot(color, vec3(.33))) * vec3(.94, 1., 1.10), .40 * -mood * (1. - hair));
+        }
         s.baseColor = color * mix(vec3(.50, .36, .38), vec3(1.), smoothstep(.0, .62, open)) * mix(1., .80, 1. - i.instance.x);
         s.normal = i.normal; s.roughness = mix(.90, .40, max(1. - i.instance.x, .5 * moist.x)); s.metallic = 0.; s.occlusion = mix(.35, 1., open); s.scatter = vec3(.44, .17, .10); s.wet = 0.;
         return;

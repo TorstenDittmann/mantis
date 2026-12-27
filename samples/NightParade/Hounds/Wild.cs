@@ -46,6 +46,8 @@ internal sealed class Creature(Kin kin, int seed = 0)
     public string? Act; public int Since;
     /// <summary>What a hind or a serow does: it grazes, listens, or runs with its tail up.</summary>
     public float Graze, Alert, Flight;
+    /// <summary>How much she stems herself against the ground that does not hold her.</summary>
+    public float Skid;
     /// <summary>How far it has fallen on its side, from 0 to 1.</summary>
     public float Fallen; private float _fallen;
     private readonly DogMotion? _dog = kin == Kin.Wolf ? new(seed + 7) : null; private readonly HindMotion? _hind = kin == Kin.Wolf ? null : new(); private readonly float _size = Pelts.Size(kin) * (1 + .05f * ((seed * 7 % 5) - 2)); private float _went; private int _steps; private bool _swerves;
@@ -61,6 +63,11 @@ internal sealed class Creature(Kin kin, int seed = 0)
         if (Far(was, Feet) < Pace / 60 * .5f) { if (Pace > .3f) Ahead = Exact.Turn(Ahead, Scale(Right(Ahead), _swerves ? 1 : -1), .09f); } else if (Dot(Unit(way), Ahead) > .95f) _swerves = Dot(Right(Ahead), way) > 0; return true;
     }
     public void Halt() { Pace = Mix(Pace, 0, .14f); if (Pace < .05f) { Pace = 0; return; } Feet = Ground.On(Ground.Walk(Feet, Scale(Ahead, Pace / 60), .28f)); }
+    /// <summary>On along a line, whatever way she looks, a little slower in every tick. False when something stood in the way.</summary>
+    public bool Slide(Vector3 line, float loses)
+    {
+        Pace *= 1 - loses; if (Pace < .12f) { Pace = 0; return true; } var was = Feet; Feet = Ground.On(Ground.Walk(Feet, Scale(line, Pace / 60), .28f)); return Far(was, Feet) > Pace / 60 * .5f;
+    }
     /// <summary>Turn on the spot toward something.</summary>
     public void Face(Vector3 at, float turn = .03f) { if (Far(at, Feet) > .2f) Ahead = Exact.Turn(Ahead, Unit(Flat(at - Feet)), turn); }
 
@@ -68,7 +75,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
     public void Settle(ProjectGame w, bool heard = true)
     {
         Since++; float yaw = MathF.Atan2(Ahead.X, -Ahead.Z), k = _size; Vector3 Floor(Vector3 p) => Scale(Ground.On(Scale(p, k)), 1 / k); var feet = Scale(Feet, 1 / k); var watch = Watch is { } it ? Scale(it, 1 / k) : (Vector3?)null;
-        _dog?.Tick(new(feet, yaw, Act, Since, watch), Floor); _hind?.Tick(new(feet, yaw, Graze, Alert, Flight, watch), Floor);
+        _dog?.Tick(new(feet, yaw, Act, Since, watch), Floor); _hind?.Tick(new(feet, yaw, Graze, Alert, Flight, watch, Skid), Floor);
         float went = Far(Before, Feet); _went += went; if (went < 1 && Is == Kin.Wolf && _went > .52f) { _went = 0; Snowed.Of(w).Paw(w, Feet + Scale(Right(Ahead), _steps++ % 2 == 0 ? -.03f : .03f), Ahead, .105f, .75f); }
         if (_hind == null) return; foreach (var (at, right) in _hind.Landed) { var on = Ground.On(at * k); if (Snowed.Lies(w, on)) Snowed.Of(w).Paw(w, on, Ahead, .075f, .85f); if (heard && Far(on, w.Hunter.Feet) < 45) w.Cue("foot-dirt", on, Flight > .5f ? .8f : .3f); }
     }
@@ -104,10 +111,10 @@ internal sealed class Creature(Kin kin, int seed = 0)
             Show.Add(name, canvas =>
             {
                 c ??= new(kin); does(c); float k = c._size;
-                for (; done <= canvas.Time * 60; done++) { float turn = pace * done / 60 / 2f; var at = pace == 0 ? default : new Vector3(-MathF.Cos(turn), 0, -MathF.Sin(turn)) * 2f / k; c._dog?.Tick(new(at, turn, c.Act, done), p => p with { Y = 0 }); c._hind?.Tick(new(at, turn, c.Graze, c.Alert, c.Flight, null), p => p with { Y = 0 }); c.Feet = at * k; }
+                for (; done <= canvas.Time * 60; done++) { float turn = pace * done / 60 / 2f; var at = pace == 0 ? default : new Vector3(-MathF.Cos(turn), 0, -MathF.Sin(turn)) * 2f / k; c._dog?.Tick(new(at, turn, c.Act, done), p => p with { Y = 0 }); c._hind?.Tick(new(at, turn, c.Graze, c.Alert, c.Flight, null, c.Skid), p => p with { Y = 0 }); c.Feet = at * k; }
                 c.Draw(canvas);
             });
         }
-        One("wolf", Kin.Wolf, 0, c => c.Act = "wolf"); One("wolf-walk", Kin.Wolf, 1.5f, c => c.Act = "wolf"); One("wolf-howl", Kin.Wolf, 0, c => c.Act = "howl"); One("wolf-run", Kin.Wolf, 7, c => c.Act = "wolf"); One("serow", Kin.Serow, 0, c => c.Alert = 1); One("boar", Kin.Boar, 0, c => c.Alert = 1); One("boar-graze", Kin.Boar, 0, c => c.Graze = 1); One("boar-walk", Kin.Boar, 1.1f, _ => { }); One("boar-run", Kin.Boar, 6, c => c.Alert = 1); One("shoat", Kin.Shoat, 0, _ => { }); One("serow-walk", Kin.Serow, 1.2f, _ => { });
+        One("wolf", Kin.Wolf, 0, c => c.Act = "wolf"); One("wolf-walk", Kin.Wolf, 1.5f, c => c.Act = "wolf"); One("wolf-howl", Kin.Wolf, 0, c => c.Act = "howl"); One("wolf-run", Kin.Wolf, 7, c => c.Act = "wolf"); One("serow", Kin.Serow, 0, c => c.Alert = 1); One("boar-skid", Kin.Boar, 0, c => c.Skid = 1); One("boar", Kin.Boar, 0, c => c.Alert = 1); One("boar-graze", Kin.Boar, 0, c => c.Graze = 1); One("boar-walk", Kin.Boar, 1.1f, _ => { }); One("boar-run", Kin.Boar, 6, c => c.Alert = 1); One("shoat", Kin.Shoat, 0, _ => { }); One("serow-walk", Kin.Serow, 1.2f, _ => { });
     }
 }

@@ -438,6 +438,24 @@ internal static class Hall
         }
         if (far < 45) for (int i = 0; i < 3; i++) { float age = (t + i * 1.7f) % 5.1f; int k = (int)((t + i * 1.7f) / 5.1f) * 3 + i; if (age > 3.4f) continue; var p = P(Dice(k + 13300) * Tau, 1.25f * Sqrt(Dice(k + 13350)), F + .099f); float s = .06f + .42f * age; if (Sqrt(p.X * p.X + p.Z * p.Z) + s > Pool) continue; Wave.Draw(canvas, Matrix4x4.CreateScale(s, .007f * Exp(-age * 1.1f), s) * Matrix4x4.CreateTranslation(p) * here, moves: true, copy: 10 + i); }
         var (wx, wz) = Local(w.Hunter.Feet.X, w.Hunter.Feet.Z); if (Sqrt(wx * wx + wz * wz) is < Pool and var aside) for (int i = 0; i < 3; i++) { float age = (t * .9f + i * .5f) % 1.5f, s = Min(Pool - aside, .16f + .5f * age); if (s > .1f) Wave.Draw(canvas, Matrix4x4.CreateScale(s, .016f * Exp(-age * 2), s) * Matrix4x4.CreateTranslation(wx, F + .099f, wz) * here, moves: true, copy: 14 + i); }
-        Tale.Lights.Ring(w, canvas, Below, 32.5f);
+        Moons(canvas, w, n, here); Tale.Lights.Ring(w, canvas, Below, 32.5f);
     }
+
+    /// <summary>By night a moon lies in the pool and in every bowl that is full, also when there is none in the sky. Ours stays dark until somebody pours.</summary>
+    private static void Moons(Canvas canvas, ProjectGame w, Now n, Matrix4x4 here)
+    {
+        float hour = w.Hour > 12 ? w.Hour - 24 : w.Hour, night = Smooth(-5.4f, -4.4f, hour) * Smooth(5.4f, 4.6f, hour); if (night <= 0) return;
+        float light = Math.Clamp(1.0f * Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .02f, 2.4f); bool lost = w.Fact("hunt.ape") == "killed"; var all = new List<Instance>();
+        void Lay(Vector3 at, float wide, float share, int k) => all.Add(new(Matrix4x4.CreateScale(wide, 1, wide) * Matrix4x4.CreateTranslation(at) * here, new Vector4(night * share, light, canvas.Time, k)));
+        void Shine(Vector3 at, float strong, float reach) => canvas.Lights.Add(LocalLight.Point(Vector3.Transform(at, here), new Vector3(.52f, .74f, 1.15f) * (strong * night), reach));
+        Lay(new(.28f, F + .106f, -.22f), 1.35f, 1, 0); canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new(0, F + 2.4f, 0), here), new Vector3(.56f, .72f, 1.12f) * (1.5f * night), 20) with { Falloff = 1.2f });
+        for (int i = 0; i < 8; i++)
+        {
+            var (wide, high, off) = Bowls[i]; float full = i == Human ? float.Lerp(n.BowlBefore, n.Bowl, canvas.Blend) : i == Ape && lost ? 0 : 1; if (full < .02f) continue;
+            float level = high * (.25f + .75f * full); Lay(Of(i, 0, level + .004f, off), wide * .92f, Smooth(.5f, .95f, full), i + 1); Shine(Of(i, 0, level + .42f, off), .30f * Smooth(.5f, .95f, full), 4.5f);
+        }
+        canvas.Scene.Batches.Add(new(Moon, [.. all]));
+    }
+    private static Mesh Moon => field ??= new([.. ((Vector2[])[new(-1, -1), new(-1, 1), new(1, 1), new(1, -1)]).Select(q => new Vertex(new(q.X, 0, q.Y), Vector3.UnitY, Vector4.One, q))], [0, 1, 2, 0, 2, 3])
+        { Shading = Mantis.Game.Assets.Load(typeof(ProjectGame).Assembly).Surface("sky_pool").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Add, Fog = false }) };
 }

@@ -270,6 +270,7 @@ internal static class LongWind
             for (int i = -n_; i <= n_; i++) for (int j = -n_; j <= n_; j++) { int kx = cx + i, kz = cz + j, id = kx * 193 + kz * 7919; float x = (kx + Dice(id)) * cell, z = (kz + Dice(id + 1)) * cell, off = Sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez)), size = 1 - Smooth(reach * .6f, reach, off); if (size > .02f && LongYard.Lies(x, z) is { } at) grains.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(id % 63 * .1f) * Matrix4x4.CreateTranslation(at) * place, Vector4.One)); }
             LongYard.Grains.Many(canvas, [.. grains], "gravel");
         }
+        if (far < 90) Answers.Monastery(canvas, w, place);
         // The smoke of the kitchen leans as the trees do.
         var fire = Kitchen.On(LongYard.Fire.X, LongYard.Fire.Y, LongYard.Fire.Z); bool cooks = hour is > 5.8f and < 20.5f;
         if (cooks) { int q = Most(w); var wind = Way(Quarters[q]); var vent = Kitchen.On(-3.35f, 5.9f, 0); _smoke ??= [.. Enumerable.Range(0, 4).Select(k => { var way = Way(Quarters[k]); return new ParticleEmitter(EffectLibrary.Smoke(.60f, .42f).Layers[0].Effect with { Gravity = way * 1.15f + new Vector3(0, .22f, 0), Speed = new(.5f, .8f), Direction = Vector3.Normalize(way * .8f + Vector3.UnitY) }, 71 + (uint)k, vent, 0); })]; _smoke[q].Advance(t); _smoke[q].Draw(canvas.Scene); }

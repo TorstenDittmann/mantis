@@ -85,6 +85,7 @@ internal static class Dusk
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
+        Chores.Plays = Answers.Ball(w);
         for (int i = 0; i < 2; i++)
         {
             var (at, out_) = Mat(i); if (Vector3.Distance(at, canvas.Eye) > 60) continue; var place = Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(at); Straw.Draw(canvas, place); int mat = i;
