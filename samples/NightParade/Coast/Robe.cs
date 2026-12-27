@@ -49,8 +49,8 @@ internal static class Robe
     }
     private static Vector3 Lies(float x, float z, float up, float strength)
     {
-        const float from = .02f; float dz = z - from, far = Sqrt(x * x + dz * dz), turn = Atan2(x, Abs(dz) + .05f) * (dz < 0 ? -1 : 1); float warp = 1.1f * Wave(x * 4, z * 4, 1406), ridge = Pow(.5f + .5f * Sin(turn * 11 + warp * 2 + (dz < 0 ? 2 : 0)), 2.6f), small = Pow(.5f + .5f * Sin(turn * 27 + warp * 5), 2);
-        float high = (.006f + .070f * ridge * (.35f + .65f * Wave(x * 2.5f + 4, z * 2.5f, 1407) + .3f) + .010f * small) * Easing.Smooth(Math.Clamp(far / .16f, 0, 1)); high = Max(.004f, high * strength); return new(x, .003f + Max(0, .35f + .65f * up) * high * (up > -.4f ? 1 : 0) + (up > 0 ? .004f : 0), z);
+        const float from = .02f; float dz = z - from, far = Sqrt(x * x + dz * dz), turn = Atan2(x, Abs(dz) + .05f) * (dz < 0 ? -1 : 1); float warp = 1.1f * Wave(x * 4, z * 4, 1406), ridge = Pow(.5f + .5f * Sin(turn * 7 + warp * 3 + (dz < 0 ? 2 : 0)), 2.6f), small = Pow(.5f + .5f * Sin(turn * 27 + warp * 5), 2);
+        float high = (.006f + .115f * ridge * (.35f + .65f * Wave(x * 2.5f + 4, z * 2.5f, 1407) + .3f) + .010f * small) * Easing.Smooth(Math.Clamp(far / .16f, 0, 1)); high = Max(.004f, high * strength); return new(x, .003f + Max(0, .35f + .65f * up) * high * (up > -.4f ? 1 : 0) + (up > 0 ? .004f : 0), z);
     }
     private static Vector3 Sleeve(float side, float u, float v, float k)
     {
