@@ -144,7 +144,7 @@ internal sealed class TheLid : Hunt
     private static readonly ConditionalWeakTable<ProjectGame, HanzakiMotion> Dead = []; private static void Keep(ProjectGame w, Hanzaki it) => Dead.AddOrUpdate(w, it.Motion);
     public static void Rests(Canvas canvas, ProjectGame w)
     {
-        if (w.Fact("temple.end") != "killed" || w.Running is TheLid || Vector3.Distance(canvas.Eye, Sunken.Middle) > 90) return; if (!Dead.TryGetValue(w, out var lies)) { var it = new Hanzaki(w, new(), 1); it.Dies(); Dead.AddOrUpdate(w, lies = it.Motion); } lies.Now.CopyTo(lies.Was, 0); HanzakiLook.Draw(canvas, lies, Matrix4x4.Identity, false);
+        if (w.Fact("temple.end") != "killed" || w.Running is TheLid || Vector3.Distance(canvas.Eye, Sunken.Middle) > 90) return; if (!Dead.TryGetValue(w, out var lies)) { var it = new Hanzaki(w, new(), 1); it.Dies(); Dead.AddOrUpdate(w, lies = it.Motion); } lies.Now.CopyTo(lies.Was, 0); HanzakiLook.Draw(canvas, lies, Matrix4x4.Identity, false, angry: Hanzaki.Out);
     }
 
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill) => LidPilot.Guide(w, Of(w), random, skill);

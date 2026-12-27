@@ -84,10 +84,15 @@ public partial class GpuHost
     /// the pipeline cache has their pipelines. A loading screen then only needs the looks whose meshes and images come
     /// first. If one of those still queues a pipeline, a setting has changed, and the rest is worth preparing again.
     /// </summary>
-    public bool KnowsLooks(string build) => KnowsGPULooks(_device, build);
+    public bool KnowsLooks(string build)
+    {
+        if (!KnowsGPULooks(_device, build)) return false;
+        _remembered = GetGPULookNotes(_device);
+        return true;
+    }
 
     /// <summary>Remember for the next start that all looks of this <paramref name="build"/> are prepared and built.</summary>
-    public void RememberLooks(string build) => RememberGPULooks(_device, build);
+    public void RememberLooks(string build) => RememberGPULooks(_device, build, Copies());
 
     /// <summary>
     /// How many threads <see cref="BuildPrepared"/> uses at once: by default half of the processor's threads and at most

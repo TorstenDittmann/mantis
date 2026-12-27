@@ -224,11 +224,6 @@ public partial class GpuHost
         if (!_specializable.TryGetValue(pipeline, out var create))
             // Without its copy both levels would fill every pixel.
             return dissolve ? throw new InvalidOperationException("This program cannot dissolve.") : pipeline;
-        return Specialized(pipeline, variant, create);
-    }
-
-    private nint Specialized(nint pipeline, ShaderVariant variant, Func<ShaderVariant, nint> create)
-    {
         if (_specialized.TryGetValue((pipeline, variant), out var handle) || _richer.TryGetValue((pipeline, variant), out handle)) return handle;
 
         // A dry interval, the last light or water leaving the view or a player who
@@ -243,18 +238,41 @@ public partial class GpuHost
             _richer.Add((pipeline, variant), handle);
             return handle;
         }
-        handle = create(variant);
-        // An earlier run found a richer program for a later look and never compiled this one. Take the richer one now.
-        if (GetGPUReplacement(_device, handle) is { } features && features != (int)variant.Unused)
+        // The cache of an earlier run has no program that a richer one stood in for there, so take that one as well.
+        if (RememberedFeatures(pipeline, variant) is { } features && features != variant.Unused)
         {
-            ReleaseGPUGraphicsPipeline(_device, handle);
-            // That one may have been replaced as well, so ask again.
-            handle = Specialized(pipeline, variant with { Unused = (UnusedFeatures)features }, create);
+            var richer = variant with { Unused = features };
+            _specialized.Add((pipeline, richer), handle = create(richer));
             _richer.Add((pipeline, variant), handle);
             return handle;
         }
+        handle = create(variant);
         _specialized.Add((pipeline, variant), handle);
         return handle;
+    }
+
+    // The programs that an earlier run built for all looks of this game, once this run relies on them: for each general
+    // program and layout what its copies leave out.
+    private IReadOnlyDictionary<string, int[]>? _remembered;
+
+    private static string? CopiesOf(nint pipeline, ShaderVariant variant) =>
+        GetGPUPipelineRecipe(pipeline) is { } recipe ? $"{recipe} {variant with { Unused = UnusedFeatures.None }}" : null;
+
+    private Dictionary<string, int[]> Copies() => _specialized.Keys.Select(k => (Name: CopiesOf(k.Pipeline, k.Variant), Unused: (int)k.Variant.Unused))
+        .Where(c => c.Name != null).GroupBy(c => c.Name!).ToDictionary(g => g.Key, g => g.Select(c => c.Unused).Distinct().Order().ToArray());
+
+    // The copy that is in the cache and draws this one, itself if it is there, otherwise the plainest richer one.
+    private UnusedFeatures? RememberedFeatures(nint pipeline, ShaderVariant variant)
+    {
+        if (_remembered == null || CopiesOf(pipeline, variant) is not { } name || !_remembered.TryGetValue(name, out var copies)) return null;
+        UnusedFeatures? best = null;
+        foreach (int copy in copies)
+        {
+            var unused = (UnusedFeatures)copy;
+            if ((unused & ~variant.Unused) == 0 && (variant.Unused & ~unused & ~Tested) == 0
+                && (best == null || int.PopCount(copy) > int.PopCount((int)best))) best = unused;
+        }
+        return best;
     }
 
     // Features that every program with their code tests at run time, so it also draws without them.
@@ -270,11 +288,11 @@ public partial class GpuHost
             foreach (var (key, handle) in programs.OrderByDescending(p => int.PopCount((int)p.Key.Variant.Unused)).ToList())
             {
                 var (pipeline, variant) = key;
-                var (unused, richer) = programs.Where(p => p.Key.Variant != variant && _specialized.ContainsKey(p.Key)
+                nint richer = programs.Where(p => p.Key.Variant != variant && _specialized.ContainsKey(p.Key)
                     && (p.Key.Variant.Unused & ~variant.Unused) == 0
                     && p.Key.Variant with { Unused = variant.Unused } == variant
-                    && (variant.Unused & ~p.Key.Variant.Unused & ~Tested) == 0).Select(p => (p.Key.Variant.Unused, p.Value)).FirstOrDefault();
-                if (richer == 0 || !ReplaceGPUPlannedPipeline(_device, handle, richer, (int)unused)) continue;
+                    && (variant.Unused & ~p.Key.Variant.Unused & ~Tested) == 0).Select(p => p.Value).FirstOrDefault();
+                if (richer == 0 || !ReplaceGPUPlannedPipeline(_device, handle, richer)) continue;
                 _specialized.Remove(key);
                 _richer[key] = richer;
                 foreach (var other in _richer.Where(r => r.Value == handle).Select(r => r.Key).ToList()) _richer[other] = richer;

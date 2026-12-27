@@ -47,7 +47,7 @@ internal static class Wayside
     public static readonly Lazy<Pillar[]> Solids = new(() =>
     [
         .. Stones.Value.Select(s => new Pillar(s.At, .17f, .62f, Pillar.Post)), new(Ledge.Value, .34f, 1.9f, Pillar.Post), new(Bath.Value, .78f, .95f, Pillar.Post), new(Gold.Value, .8f * Grown, 12, Pillar.Post),
-        .. Finds.Solids(), .. Homes.Guidepost.Solids(), .. Hounds.Kihachi.Solids(), .. Hounds.Mail.Solids(), .. Hounds.Loot.Solids(), .. Hounds.Lost.Solids(), .. Hounds.Fort.Solids(), .. Hounds.Backchat.Solids(), .. Hounds.Knots.Solids(), .. Hounds.Bees.Solids(), .. Hounds.Five.Solids(), .. Hounds.Slats.Solids(), .. Hounds.Refuge.Solids(), .. Hounds.Monkeys.Solids(), .. Handrail.Solids(), .. Posts.Value.Select(p => new Pillar(p, .06f, 2.3f, Pillar.Post)), .. ((int[])[-1, 1]).SelectMany(x => ((int[])[-1, 1]).Select(z => new Pillar(Ground.On(Tower.Value + new Vector3(x * 1.45f, 0, z * 1.45f)), .16f, 8, Pillar.Post)))
+        .. Finds.Solids(), .. Great.DreadSigns.Solids(), .. Homes.Guidepost.Solids(), .. Hounds.Kihachi.Solids(), .. Hounds.Mail.Solids(), .. Hounds.Loot.Solids(), .. Hounds.Lost.Solids(), .. Hounds.Fort.Solids(), .. Hounds.Backchat.Solids(), .. Hounds.Knots.Solids(), .. Hounds.Bees.Solids(), .. Hounds.Five.Solids(), .. Hounds.Slats.Solids(), .. Hounds.Refuge.Solids(), .. Hounds.Monkeys.Solids(), .. Handrail.Solids(), .. Posts.Value.Select(p => new Pillar(p, .06f, 2.3f, Pillar.Post)), .. ((int[])[-1, 1]).SelectMany(x => ((int[])[-1, 1]).Select(z => new Pillar(Ground.On(Tower.Value + new Vector3(x * 1.45f, 0, z * 1.45f)), .16f, 8, Pillar.Post)))
     ]);
 
     /// <summary>Where no wild tree may stand: around each of them, and in the line of sight between the ridge and the light.</summary>
@@ -104,7 +104,7 @@ internal static class Wayside
 
     // ---------------------------------------------------------------- shapes
 
-    internal static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.52f, .030f, .018f, .45f), Thin = new(.62f, .050f, .016f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
+    internal static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.105f, .050f, .185f, .45f), Thin = new(.24f, .085f, .30f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
 
     /// <summary>As high as a knee, with a hollow for a dish of oil and a flat stone on top.</summary>
     private static readonly House Small = new("lamp-stone", (m, _, _) =>
@@ -124,7 +124,7 @@ internal static class Wayside
     }, 2) { Plain = 40 };
 
     private const int Ribs = 36; private const float Wide = .62f, High = 1.16f;
-    /// <summary>An umbrella of red paper with a white ring. Where the hand would be it stands on one wooden sandal.</summary>
+    /// <summary>An umbrella of plum paper with a white ring. It was red once, and in the first picture of the game it looked like a second mark for the goal. Where the hand would be it stands on one wooden sandal.</summary>
     private static readonly House Umbrella = new("kasa", (m, fine, _) =>
     {
         Vector3 Skin(float u, float v) { float a = u * MathF.Tau, r = Wide * v, sag = .012f * v * MathF.Abs(MathF.Sin(a * Ribs / 2)); return new(MathF.Cos(a) * (r - sag * .4f), High - .245f * MathF.Pow(v, 1.12f) - sag, MathF.Sin(a) * (r - sag * .4f)); }
