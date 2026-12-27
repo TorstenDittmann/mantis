@@ -29,6 +29,8 @@ internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds,
     /// <summary>How far the wind has blown the haze out of the valley for somebody who stands high above it.</summary>
     public float Wide { get; init; }
     public float Free { get; init; }
+    /// <summary>How close the trees stand around the eye, from 0 to 1.</summary>
+    public float Under { get; init; }
 }
 
 /// <summary>The weather of a moment. Each number runs from 0 to 1.</summary>
@@ -235,7 +237,9 @@ internal sealed class Heaven
         // Without a moon snow is still the brightest thing there is: it keeps the light of the stars, and trees and beings stand dark before it.
         float full = Moons(sight);
         float gone = Easing.Smooth((sight.Hour < 12 ? 4.3f - sight.Hour : sight.Hour - 18.4f) / .9f);
-        float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * air.White * float.Lerp(-.5f, 1, full)), gone) * (1 - .25f * hard) * (1 + gone * (1 - full) * (1.1f + .9f * air.Clouds) * (1 - .8f * air.White)) : float.Lerp(3.1f, 1.5f, MathF.Max(gray * day, air.White));
+        // Snow brightens a night so much that little has to be filled. Under thick trees none lies, and there the night is as dark as in any other wood.
+        float snowy = air.White * (1 - .92f * sight.Under * (1 - air.Thick));
+        float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * snowy * float.Lerp(-.5f, 1, full)), gone) * (1 - .25f * hard) * (1 + gone * (1 - full) * (1.1f + .9f * air.Clouds) * (1 - .8f * snowy)) : float.Lerp(3.1f, 1.5f, MathF.Max(gray * day, air.White));
         // Snow gives the light of the day back from below: whoever stands on it has no black side.
         fill *= 1 + .7f * day * air.White * (1 - air.Thick);
         // Above the cloud the sky is all around, and the white below throws light back up into the shade.
