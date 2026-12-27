@@ -2154,6 +2154,8 @@ if (args is ["curve", ..])
 {
     // rounds.cs -- curve [runs] [id ...]: how hard the game is from its first contract to its last. Three players go through every contract: one only strikes, one does what stands on the screen and leaves the strokes on the ground, one knows the foe and uses everything they have.
     // Outside the fight all three walk the same way. Prints what each fight costs, the mean of all runs: damage, how often one goes down, seconds, cuts that land. "never" counts the runs that were given up after eight falls or eight minutes of fighting.
+    // rounds.cs -- curve check: only the fights, four runs each, with wide limits. Fails if whoever follows the signs no longer gets through or is hurt twice as much as today, if one of the first fights becomes harder than a late one, or if only striking wins a fight after the second contract without falling twice.
+    bool checks = args is ["curve", "check"]; if (checks) args = ["curve", "4", "ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots"];
     string[] order = ["ape", "mill", "roads", "night", "otama", "lantern", "leaves", "let", "count", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "ladle", "seat", "parade"];
     int runs = args.Length > 1 ? int.Parse(args[1]) : 4; var ids = args.Length > 2 ? args[2..] : order; var tells = args.Contains("tell"); ids = [.. ids.Where(x => x != "tell")]; string[] players = ["strikes", "signs", "knows"];
     var found = new (float Hurt, int Falls, int Ticks, int Cuts, bool Never, string End)[ids.Length, 3, runs];
@@ -2174,7 +2176,19 @@ if (args is ["curve", ..])
     Console.WriteLine($"{"",-10}{string.Concat(players.Select(p => $"| {p,-34}"))}");
     Console.WriteLine($"{"contract",-10}{string.Concat(players.Select(p => $"| {"hurt",5} {"down",5} {"sec",5} {"cuts",5} {"never",6}     "))}");
     for (int a = 0; a < ids.Length; a++) Console.WriteLine($"{ids[a],-10}{string.Concat(Enumerable.Range(0, 3).Select(b => { var all = Enumerable.Range(0, runs).Select(c => found[a, b, c]).ToArray(); return $"| {all.Average(f => f.Hurt),5:0} {all.Average(f => f.Falls),5:0.0} {all.Average(f => f.Ticks / 60f),5:0} {all.Average(f => f.Cuts),5:0} {all.Count(f => f.Never),3}/{runs,-6} "; }))}| {string.Join(" ", Enumerable.Range(0, 3).Select(b => string.Join(",", Enumerable.Range(0, runs).Select(c => found[a, b, c].End))))}");
-    return 0;
+    if (!checks) return 0;
+    int wrong_ = 0; void Wrong(string what) { wrong_++; Console.WriteLine("WRONG " + what); }
+    float[] most = [160, 180, 200, 260, 340, 320, 340, 400, 400, 420]; // About twice what it was when they were set.
+    for (int a = 0; a < ids.Length; a++)
+    {
+        var signs = Enumerable.Range(0, runs).Select(c => found[a, 1, c]).ToArray(); var strikes = Enumerable.Range(0, runs).Select(c => found[a, 0, c]).ToArray(); float hurt = signs.Average(f => f.Hurt);
+        if (signs.Count(f => f.Never) > 1) Wrong($"{ids[a]}: whoever follows the signs does not get through ({signs.Count(f => f.Never)} of {runs})");
+        if (hurt > most[a]) Wrong($"{ids[a]}: whoever follows the signs takes {hurt:0}, more than {most[a]:0}");
+        if (a > 1 && strikes.Count(f => !f.Never && f.Falls < 2) > 1) Wrong($"{ids[a]}: only striking is enough");
+        if (Enumerable.Range(0, runs).Count(c => found[a, 2, c].Never) > 1) Wrong($"{ids[a]}: not even whoever knows it gets through");
+    }
+    float Hurt(int a) => Enumerable.Range(0, runs).Average(c => found[a, 1, c].Hurt); if (Hurt(0) + Hurt(1) + Hurt(2) > Hurt(7) + Hurt(8) + Hurt(9)) Wrong("the first three fights are harder than the last three");
+    Console.WriteLine($"{wrong_} wrong"); return wrong_ > 0 ? 1 : 0;
 }
 if (args is ["contract", var id, ..])
 {
@@ -2239,6 +2253,9 @@ sealed class Hands(string does, int seed)
         // The words on top, one kind after the other, as somebody does them who reads them for the first time.
         if (open && words.Contains("[fire]")) return Cuts(c, beat);
         if (words.StartsWith("[look]") && words.Contains("Hold:")) return Goes(at, 1.3f, at) with { Held = near < 1.8f ? PlayerButtons.Interact : 0 };
+        if (words.StartsWith("[look] Strike the drum")) { bool beats = g.Offer?.Id == "lid.drum" && g.Tick % 60 == 0; return Goes(at, 1.2f, at) with { Held = beats ? PlayerButtons.Interact : 0, Pressed = beats ? PlayerButtons.Interact : 0 }; }
+        if (words.StartsWith("[low] It goes")) { var to = Goes(at, 2, foe.Heart); return to with { Held = to.Held | PlayerButtons.Crouch }; }
+        if (words.StartsWith("[low] Kneel") || words.StartsWith("[low] Stay low")) return c with { Held = PlayerButtons.Crouch };
         if (words.StartsWith("[look]")) { bool takes = g.Offer is { } offer && System.Numerics.Vector3.Distance(offer.At, at) < .8f && g.Tick % 24 == 0; return Goes(at, 1.2f, at) with { Held = takes ? PlayerButtons.Interact : 0, Pressed = takes ? PlayerButtons.Interact : 0 }; }
         if (words.StartsWith("[charm]")) return g.Tick % 60 == 0 && faces ? Faces(at) with { Held = PlayerButtons.Use, Pressed = PlayerButtons.Use } : Faces(at) with { MoveY = far > 8 ? 1 : 0 };
         if (words.StartsWith("[dog]")) return Goes(at, 3, at) with { Held = g.Tick % 40 == 0 ? PlayerButtons.Vault : 0, Pressed = g.Tick % 40 == 0 ? PlayerButtons.Vault : 0 };
