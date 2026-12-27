@@ -74,7 +74,7 @@ internal static class Orchard
     private static Matrix4x4 Hangs(int k) => Matrix4x4.CreateRotationZ(.05f * (Dice(k, 10) - .5f)) * Matrix4x4.CreateTranslation(L(Rack.X, Rack.Y, 1.52f) + new Vector3((3 - k) * .275f, 0, -.055f));
     private static readonly Matrix4x4 Board = Matrix4x4.CreateRotationX(.12f) * Matrix4x4.CreateTranslation(L(Shrine.X, Shrine.Y, 1.63f) + new Vector3(0, 0, -.66f));
 
-    private sealed class Now { public long Hung = -1, Rose = -1, Rubbed = -1, Said; public int Which = -1, Greets; public string Text = ""; public bool Dog, Met; }
+    private sealed class Now { public long Hung = -1, Rose = -1, Rubbed = -1, Said; public int Which = -1, Greets; public bool Missed; public string Text = ""; public bool Dog, Met; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
     internal static void Forget(ProjectGame w) => Games.Remove(w);
@@ -99,7 +99,7 @@ internal static class Orchard
         {
             long t = w.Tick - n.Hung; bool right = n.Which == Right; var board = World(Board.Translation);
             if (t == 70) w.Cue(right ? "bell" : "leaves", board, right ? .5f : 1);
-            if (!right && t == 80) w.Cue("whoosh", board, .7f); if (!right && t == 130 && Awake(w)) Says(w, n, (n.Greets++ % 4) switch { 0 => "The priest says it aloud, and listens. “That is the one from over the hill,” he says.", 1 => "The priest says it aloud. A few petals fall. “They would have fallen anyway,” he says.", 2 => "The priest says it aloud. “That one was my aunt,” he says after a while.", _ => "The priest says it aloud, and nothing answers. “It is a good name for somebody else,” he says." });
+            if (!right && t == 80) n.Missed = true; if (!right && t == 80) w.Cue("whoosh", board, .7f); if (!right && t == 130 && Awake(w)) Says(w, n, (n.Greets++ % 4) switch { 0 => "The priest says it aloud, and listens. “That is the one from over the hill,” he says.", 1 => "The priest says it aloud. A few petals fall. “They would have fallen anyway,” he says.", 2 => "The priest says it aloud. “That one was my aunt,” he says after a while.", _ => "The priest says it aloud, and nothing answers. “It is a good name for somebody else,” he says." });
             if (!right && t == 330) { w.Cue("wood", board, .5f); n.Hung = -1; n.Which = -1; }
             if (right && t == 150) { w.Facts["orchard.end"] = "1"; n.Rose = w.Tick; n.Hung = -1; w.Cue("branch", World(L(Old.X, Old.Y, 3)), .8f); if (w.Rival == null) { w.Dog.Visit(On(-2.6f, 4.0f), On(Walk[0].X, Walk[0].Y)); n.Dog = true; } }
         }
@@ -117,6 +117,15 @@ internal static class Orchard
         return Next("priest", "“I greet him every morning,” says the priest. “It would be easier with a name.”", "“It has been in flower for forty years,” he says. “It waits until somebody says to whom it belongs. Then it can go on.”", "“These seven are left,” he says and nods at the tablets. “The others lie behind the tree. I write slowly, and he says no quickly.”", "“The oldest tree has known him longest,” he says. “But trees do not talk to priests.”");
     }
 
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; var n = Of(w); bool named = Named(w); if (named) return w.Fact("orchard.fruit") != "" ? null : Since(w, n) > 9 ? ("[look] Take a pear", World(Near.Value)) : ("Wait and watch the old tree", World(L(Old.X, Old.Y, 2))); if (n.Hung >= 0) return (Awake(w) ? "Wait and listen to what the priest says" : "Wait and see whether the tree takes the name", World(Board.Translation));
+        if (Awake(w) && w.Fact("said.priest") == "" && w.Fact("orchard.paper") == "" && Stands(w, n) is var stand) return ("[look] Talk to the priest", World(L(stand.X, stand.Y, 1.42f))); if (w.Fact("orchard.paper") == "" && Rubs(w) == 0) return ("[look] Take a sheet of paper and the ink from the table", World(L(Table.X, Table.Y, .62f)));
+        if (Rubs(w) < 3) return ("[look] Lay the paper on the scar of the old tree and rub, three times", World(Scar(.5f, .5f, .02f)));
+        // Whoever has hung a wrong name is shown the right one.
+        return ("[look] Hang the name that you rubbed from the tree on the shrine", World(Vector3.Transform(new Vector3(0, -.17f, 0), Hangs(n.Missed ? Right : Names.Length / 2))));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (Exact.Far(w.Hunter.Feet, Middle) > 34) yield break; var n = Of(w); int rubs = Rubs(w); bool named = Named(w); var stand = Stands(w, n);

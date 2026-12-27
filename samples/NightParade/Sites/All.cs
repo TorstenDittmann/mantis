@@ -9,6 +9,7 @@ internal static partial class All
     public static Site[] Each => _each ??=
     [
         Abbot,
+        Afar,
         Bathhouse,
         Bell,
         Child,

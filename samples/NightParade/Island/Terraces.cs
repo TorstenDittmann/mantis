@@ -128,9 +128,18 @@ internal static class Terraces
 
     /// <summary>Where his words come from, for the ears.</summary>
     internal static Vector3? Voice(ProjectGame w, string text) => (text.Contains("says the farmer") || text.Contains(" he says")) && By(w, Shed, 48) && Feet(w) is { } him ? him + new Vector3(0, Sits(w) ? .85f : 1.42f, 0) : null;
+    private static Vector3 Rest => Ground.On(Shed + new Vector3(1.0f, 0, 1.6f), .4f);
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; string end = End(w); if (end is "rice" or "weeds") return w.Fact("steps.thanks") != "" ? null : (end == "rice" ? "[look] Eat the rice in the farmer's shed" : "[look] Lift the hat in the shed", Ground.On(Shed + new Vector3(-.35f, 0, 1.0f), .62f)); if (end != "" || Feet(w) is not { } him) return null;
+        bool takes = Takes(w); var face = him + new Vector3(0, Sits(w) ? .85f : 1.42f, 0); if (takes && w.Fact("steps.night") == "") return ("[look] Speak to the farmer, who works in the dark", face); if (!takes && w.Fact("steps.talk") == "") return ("[look] Talk to the farmer", face);
+        if (w.Fact("steps.word") == "") return ("[look] Look behind the first post of the farmer's shed", Ground.On(First + new Vector3(.10f, 0, -.14f), .42f)); return takes ? ("[look] Sit down in the shed and wait for the morning", Rest) : ("[look] Tell the farmer that he is finished, or send him home", face);
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!By(w, Shed, 48)) yield break; string end = End(w); bool later = end is "rice" or "weeds";
+        if (end == "" && Takes(w) && By(w, Rest, 3.5f)) yield return Island.Steps.Morning("steps.morning", Rest, "Far down in the field water runs for a long time. Then it is light, and he stands where he stood yesterday.");
         var wall = Ground.On(Shed + new Vector3(.55f, 0, -1.2f), 1.35f); if (By(w, wall, 4)) yield return new("steps.count", wall, "Count the notches", g => { g.Cue("rub", wall, .3f); g.Tell(end switch { "rice" => "Fourteen thousand six hundred. Nobody has cut one since.", "weeds" => "Fourteen thousand six hundred, and one that stops halfway.", _ => "In tens, and tens of tens. Fourteen thousand six hundred. This morning's is still pale." }, 320); }) { Reach = 2.9f };
         var word = Ground.On(First + new Vector3(.10f, 0, -.14f), .42f); if (w.Fact("steps.word") == "" && By(w, word, 3)) yield return new("steps.word", word, "Look behind the first post", g => { g.Facts["steps.word"] = "1"; g.Cue("rub", word, .4f); g.Tell("One word, lower than the first notch and as grey as the wood. “Finished.” It is the same knife.", 380); }) { Reach = 2.6f };
         var basket = Ground.On(Own + new Vector3(-Ox - .9f, 0, 2.2f), .35f); if (!later && w.Fact("steps.basket") == "" && By(w, basket, 3)) yield return new("steps.basket", basket, "Look into the basket", g => { g.Facts["steps.basket"] = "1"; g.Cue("rub", basket, .4f); g.Tell("Seedlings for one field. Mud hangs between the roots. These have been planted before.", 320); }) { Reach = 2.7f };
