@@ -12,6 +12,66 @@ public sealed class WeatherTests
 {
     private static readonly WeatherKey Sunny = new(0) { Sun = 1, Temperature = 15 };
 
+    [Fact]
+    public void PlaybackAndSeeksAgreeWithIndividualSteps()
+    {
+        var keys = Enumerable.Range(0, 43).Select(i => new WeatherKey(37 + i * 113)
+        {
+            Wind = new((i % 7 - 2) * .7f, (i % 3 - 1) * 1.3f), Gusts = .6f, Storm = .9f,
+            Temperature = i % 9 - 4, Snow = i % 4 * .25f, Rain = i % 5 * .2f
+        }).ToArray();
+        var timeline = new WeatherTimeline(73, keys);
+        var states = new WeatherSurfaces[5200];
+        for (int i = 0; i < states.Length - 1; i++)
+        {
+            var c = timeline.Conditions(i);
+            var wind = timeline.Wind(i).At(Vector3.Zero);
+            Assert.Equal(new Vector2(wind.X, wind.Z), c.Wind);
+            states[i + 1] = timeline.Step(states[i], c);
+            Assert.Equal(states[i + 1], timeline.Surfaces(i + 1));
+        }
+        var direct = new WeatherTimeline(73, keys);
+        foreach (int tick in new[] { 5199, 599, 600, 601, 601, 0, 37, 4900, 77, 4900 })
+        {
+            Assert.Equal(states[tick], timeline.Surfaces(tick));
+            Assert.Equal(states[tick], direct.Surfaces(tick));
+        }
+    }
+
+    [Fact]
+    public void StormWindowsStayWithinTheTickRange()
+    {
+        var storm = new WeatherTimeline(3, new WeatherKey(0) { Storm = 1 });
+        List<WeatherEvent> all = [], positive = [];
+        storm.Events(int.MinValue, 6000, all);
+        storm.Events(-1, 6000, positive);
+        Assert.NotEmpty(positive);
+        Assert.Equal(positive, all);
+        Assert.Null(storm.Strike(long.MaxValue));
+        int last = int.MaxValue / WeatherTimeline.StrikeWindow;
+        for (int seed = 0; seed < 256; seed++)
+        {
+            var t = new WeatherTimeline(seed, storm.Keys.ToArray());
+            if (t.Strike(last) is { } s) Assert.InRange(s.Tick, last * WeatherTimeline.StrikeWindow, int.MaxValue);
+            Assert.Null(t.Strike(last + 1));
+        }
+    }
+
+    [Fact]
+    public void ReplacingARewoundTrackUsesTheNewSnowLevel()
+    {
+        var weather = new WeatherTimeline(4, new WeatherRates { SnowSeconds = 60 },
+            new WeatherKey(0) { Snow = 1, Temperature = -3 });
+        var tracks = new SnowTracks(weather, 256);
+        tracks.Press(new(100, default, default, .2f));
+        Assert.Equal(.5f, tracks.Depth(default, 1900), 4);
+        tracks.Rewind(0);
+        tracks.Press(new(1900, default, default, .2f));
+        Assert.Equal(1, tracks.Depth(default, 1900));
+        tracks.Update(1900, Vector3.Zero);
+        Assert.Equal(1, tracks.Levels[0].X - tracks.Renewed, 4);
+    }
+
     // Dry, a minute of heavy rain with a thunderstorm from tick 600, then sun from tick 4800.
     private static WeatherTimeline Storm(int seed = 3) => new(seed,
         Sunny,
