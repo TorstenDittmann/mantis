@@ -15,7 +15,7 @@ Environment.SetEnvironmentVariable("NIGHT_STAGE", "at:0,0,0");
 // What one hears everywhere is nothing: the wood, the wind and the own dog.
 string[] Common = ["foot", "paw", "twig", "trunk", "pant", "sniff", "whine", "cloth", "leaves", "howl-dog", "splash", "snow-gives", "shake", "bark", "snow-step", "dog-step"];
 bool whole = args.Length > 0 && args[0].Equals("All", StringComparison.OrdinalIgnoreCase); var region = Enum.Parse<Region>(args.Length > 0 && !whole ? args[0] : "Shut", true); string hour = args.Length > 1 ? args[1] : "10"; float most = args.Length > 2 ? float.Parse(args[2], CultureInfo.InvariantCulture) : 40;
-{ var first = new ProjectGame(); first.Reset(); foreach (float _ in first.Loading()) { } } const float speed = 4.4f; // Between a walk and a run, as people go who look around.
+{ var first = new ProjectGame(); first.Reset(); first.Rehearse(); } const float speed = 4.4f; // Between a walk and a run, as people go who look around.
 int road = -1; var gaps = new List<(float Long, string Text)>(); float total = 0;
 foreach (var line in Isle.Beds.Select(b => b.ToArray()))
 {

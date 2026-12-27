@@ -12,11 +12,11 @@ using MantisProject;
 int from = args.FirstOrDefault(a => a.StartsWith("--from=")) is { } f ? int.Parse(f[7..]) : 0; args = [.. args.Where(a => !a.StartsWith("--from="))]; int every = args.Length > 0 ? int.Parse(args[0]) : 30, to = args.Length > 1 ? int.Parse(args[1]) : 60 * 60 * 30;
 var clock = Stopwatch.StartNew(); var first = new ProjectGame { Output = new(160, 90) }; first.Reset(); using var host = new NativeHost(160, 90, true, "Night Parade", "auto"); string before = first.State.ToJsonString();
 if (!args.Contains("--cold")) { foreach (float _ in first.Loading()) { } Console.WriteLine($"loaded in {clock.Elapsed.TotalSeconds:F1} s"); }
-int known = host.Prepare(first.DrawFrame(true, 16f / 9, 0)), look = 0; Console.WriteLine($"title: {known} programs, {clock.Elapsed.TotalSeconds:F1} s");
-foreach (var scene in first.Looks(true, 16f / 9)) { double at = clock.Elapsed.TotalSeconds; int now = host.Prepare(scene); Console.WriteLine($"look {look++}: {now - known} new, {at:F1} s and {clock.Elapsed.TotalSeconds - at:F1} s"); known = now; }
+var brings = new Dictionary<string, int>(); int known = host.Prepare(first.DrawFrame(true, 16f / 9, 0)), look = 0; Console.WriteLine($"title: {known} programs, {clock.Elapsed.TotalSeconds:F1} s");
+foreach (var scene in first.Looks(true, 16f / 9)) { double at = clock.Elapsed.TotalSeconds; int now = host.Prepare(scene); if (now > known) brings[ProjectGame.LookedAt] = brings.GetValueOrDefault(ProjectGame.LookedAt) + now - known; else brings.TryAdd(ProjectGame.LookedAt, 0); Console.WriteLine($"look {look++} {ProjectGame.LookedAt}: {now - known} new, {at:F1} s and {clock.Elapsed.TotalSeconds - at:F1} s"); known = now; }
 Console.WriteLine($"{MantisProject.Homes.Sheet.Room.Used} of {MantisProject.Homes.Sheet.Room.Most} looks in the table of houses{(MantisProject.Homes.Sheet.Room.Used * 4 > MantisProject.Homes.Sheet.Room.Most * 3 ? ". WARNING: over three quarters full, make it larger in Homes/Sheet.cs" : "")}");
 if (first.Tick != 0 || first.State.ToJsonString() != before) { Console.WriteLine("The looks left the game changed."); return 1; }
-int built = 0, late = 0; if (args.Contains("--build")) { host.BuildPrepared(wait: true); built = host.BuiltPipelines.Count; Console.WriteLine($"built {built}, {clock.Elapsed.TotalSeconds:F0} s"); }
+int built = 0, late = 0; if (args.Contains("--build")) { host.BuildPrepared(wait: true); built = host.BuiltPipelines.Count; foreach (var b in host.BuiltPipelines) Console.WriteLine("NAME " + b.Name); Console.WriteLine($"built {built}, {clock.Elapsed.TotalSeconds:F0} s"); }
 void Watch(ProjectGame g)
 {
     if (g.Stage != Stage.Play || g.Tick < from || g.Tick % every != 0) return; int now = host.Prepare(g.DrawFrame(true, 16f / 9, 0)); if (now <= known) { known = Math.Min(now, known); return; }

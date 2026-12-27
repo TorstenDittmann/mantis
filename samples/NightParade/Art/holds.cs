@@ -10,7 +10,7 @@ using MantisProject;
 using MantisProject.Island;
 
 int from = args.Length > 0 ? int.Parse(args[0]) : 4, to = args.Length > 1 ? int.Parse(args[1]) : from; string hour = args.Length > 2 ? args[2] : "10"; var c = System.Globalization.CultureInfo.InvariantCulture; ProjectGame? game = null;
-Console.WriteLine($"before anything {Alive()} MB"); { var first = new ProjectGame(); first.Reset(); foreach (float _ in first.Loading()) { } foreach (var _ in first.Looks(true, 16 / 9f)) { } } Console.WriteLine($"behind the loading bar {Alive()} MB");
+Console.WriteLine($"before anything {Alive()} MB"); { var first = new ProjectGame(); first.Reset(); first.Rehearse(everything: true); } Console.WriteLine($"behind the loading bar {Alive()} MB");
 for (int r = from; r <= to; r++)
 {
     var bed = Isle.Beds.ElementAt(r).ToArray(); game = new ProjectGame { Staged = string.Create(c, $"at:{bed[0].X:F1},{bed[0].Z:F1},0@{hour}") }; game.Reset(); game.StepCommand(new(Held: Mantis.Game.PlayerButtons.Jump, Pressed: Mantis.Game.PlayerButtons.Jump)); var p = Ground.On(bed[0]);
