@@ -44,14 +44,14 @@ internal sealed class ParadePicture
         {
             Beacons.Draw(w, n, canvas);
             // The fog before them is blue, so that hats and lanterns stand before a cool ground, and the moon lies on their shoulders from one side.
-            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S + 11) + new Vector3(0, 15, 0), new Vector3(.16f, .34f, 1) * (n.Row == 3 ? 420 : 170), 32) with { Scatter = 1 });
+            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S + 11) + new Vector3(0, 15, 0), Parade.Hue(n.Row) * (n.Row == 3 ? 420 : n.Row > 0 ? 380 : 170), 32) with { Scatter = 1 });
             canvas.Lights.Add(LocalLight.Point(Parade.On(n.S - 3, -6.5f) + new Vector3(0, 5.2f, 0), new Vector3(.36f, .56f, 1) * 28, 13) with { Scatter = 0 });
         }
         else if (Parade.Wide(w) is > 0 and var clear)
         {
             // The same blue, over those who go ahead and over the road between them and you.
             float you = Parade.Find(w.Hunter.Feet).S; var ahead = n.Row == 4 ? Parade.On(Reading.File(n) + 3) : canvas.Eye + new Vector3(canvas.Front.X, 0, canvas.Front.Z) * 13;
-            canvas.Lights.Add(LocalLight.Point(ahead + new Vector3(0, 15, 0), new Vector3(.16f, .34f, 1) * (400 * clear * Parade.Dark(w)), 36) with { Scatter = n.Row == 4 ? 0 : .7f });
+            canvas.Lights.Add(LocalLight.Point(ahead + new Vector3(0, 15, 0), new Vector3(.16f, .34f, 1) * (400 * clear * Parade.Dark(w)), 36) with { Scatter = n.Row == 4 ? 0 : n.Row == 5 ? .28f : .7f });
             if (n.Row == 4) canvas.Lights.Add(LocalLight.Point(Parade.On(you + 7, -4) + new Vector3(0, 12, 0), new Vector3(.20f, .38f, 1) * (150 * clear), 28) with { Scatter = .6f });
         }
         Moves(w, n); Beheld.Draw(canvas, w); _ranks.Clear(); var kasa = new List<Instance>(); var balls = new List<Instance>(); var baskets = new List<Instance>();
