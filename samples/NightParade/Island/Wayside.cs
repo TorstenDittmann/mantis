@@ -81,6 +81,12 @@ internal static class Wayside
         if (now == "found" || Stop(w) == 6) w.Facts["kasa"] = "gone"; else if (far < 45) w.Facts["kasa.at"] = (Stop(w) + 1).ToString(); else return; w.Cue("geta", at, .9f);
     }
 
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; var up = new Vector3(0, .75f, 0); if (Kasa(w) is not { } kasa) return w.Fact("kasa") == "home" && w.Fact("kasa.thanks") == "" ? ("[look] Pick up the red paper under the maple with the sandals", Under.Value + new Vector3(0, .1f, 0)) : null;
+        return (w.Fact("kasa"), w.Fact("kasa.sandal")) switch { ("", _) => ("[look] Look under the umbrella that stands on the road", kasa + up), ("found", _) or (_, "down") => ("Walk a few steps away from the umbrella and do not look back", Ground.On(w.Hunter.Feet + Scale(Unit(Flat(w.Hunter.Feet - kasa) + new Vector3(.001f, 0, 0)), 9), .9f)), (_, "") => ("[look] Take the sandal without a partner from the golden maple", Single), _ => ("[look] Put the wooden sandal down before the umbrella", kasa + up) };
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!There(w)) yield break; foreach (var h in Finds.Handles(w)) yield return h; foreach (var h in Driftwood.Handles(w)) yield return h; foreach (var h in Handrail.Handles(w)) yield return h; foreach (var h in Terraces.Handles(w).Concat(Hushed.Handles(w)).Concat(Graves.Handles(w))) yield return h; var up = new Vector3(0, .75f, 0);
@@ -98,7 +104,7 @@ internal static class Wayside
 
     // ---------------------------------------------------------------- shapes
 
-    private static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.52f, .030f, .018f, .45f), Thin = new(.62f, .050f, .016f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
+    internal static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.52f, .030f, .018f, .45f), Thin = new(.62f, .050f, .016f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
 
     /// <summary>As high as a knee, with a hollow for a dish of oil and a flat stone on top.</summary>
     private static readonly House Small = new("lamp-stone", (m, _, _) =>

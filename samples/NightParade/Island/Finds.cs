@@ -62,6 +62,14 @@ internal static class Finds
         if (Number(w, "boat.down") is > 0 and < 100 and var down) w.Facts["boat.down"] = (down + 1).ToString();
     }
 
+    /// <summary>What to do now at the six stones, the little door or the boat, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w, string id)
+    {
+        if (id == "six") return w.Fact("six") switch { "" => ("[look] Take a hat from the rack", Hats.Value + new Vector3(-.35f, 1.42f, .1f)), "hat" => ("[look] Put the hat on the last of the six stone children", Little(5) + new Vector3(0, .62f, 0)), "south" or "north" => ("[look] Look into the bale of rice", Gift(w) + new Vector3(0, .3f, 0)), _ => null };
+        if (id == "door") { var knob = Ground.On(Door.Value + new Vector3(0, 0, 1.45f)) + new Vector3(0, .32f, 0); return w.Fact("door") switch { "" => ("[look] Knock at the little door in the root", knob), "dark" => ("Go away from the little door, and come back later", Ground.On(Door.Value + new Vector3(0, 0, 18))), "thanks" => ("[look] Pick up what lies before the little door", knob + new Vector3(.35f, -.05f, .2f)), _ => null }; }
+        int down = Number(w, "boat.down"); var rope = Tree.Value + new Vector3(-2.1f, 1.25f, -1.55f); if (down == 0) return ("[look] Pull the rope under the boat in the tree", rope); if (down < 100) return ("Wait until the basket is down", rope);
+        return w.Fact("boat.note") switch { "" => ("[look] Read the note in the basket", rope - new Vector3(.6f, .5f, 0)), "1" => ("[look] Give the dog the fish", rope - new Vector3(.6f, .5f, 0)), _ => null };
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (By(w, Hats.Value, 5))

@@ -20,7 +20,7 @@ internal static class Paint
     private static readonly Mesh[] Heats = [Drawn(new(.95f, .80f, .52f, 1), new(.15f, .070f, .012f)), Drawn(new(.80f, .42f, .08f, 1), new(.17f, .058f, .006f)), Drawn(new(.50f, .13f, .03f, 1), new(.07f, .012f, .002f))];
     private static readonly Mesh Stroke = Dabbed(), Light = Drawn(new(.98f, .92f, .74f, 1), new(.42f, .29f, .11f));
     /// <summary>For the loading bar.</summary>
-    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Heats, Light, Stroke, Blots[0].WithShading(Ink)];
+    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Heats, Light, Stroke, Earth, Pale_, Blots[0].WithShading(Ink)];
     /// <summary>The same ink around a body that bends, for the loading bar.</summary>
     public static Mesh Inked(Mesh mesh) => mesh.WithShading(Ink);
 
@@ -49,7 +49,7 @@ internal static class Paint
         return new([.. v], [.. f]) { Material = Thick };
     }
     // One thin pull of the brush, thickest a third behind its front and pointed at both ends. Along Y, one long and one wide.
-    private static Mesh Drawn(Vector4 paint, Vector3 shines)
+    internal static Mesh Drawn(Vector4 paint, Vector3 shines)
     {
         const int Many = 8; var v = new List<Vertex>(); var f = new List<uint>();
         for (int i = 0; i <= Many; i++)
@@ -72,7 +72,7 @@ internal static class Paint
         return new([.. v], [.. f]) { Material = Iron };
     }
     // A flat thing that is seen from the front, with its Y along a way.
-    private static Matrix4x4 Facing(Vector3 at, Vector3 seen, Vector3 way, float wide, float high)
+    internal static Matrix4x4 Facing(Vector3 at, Vector3 seen, Vector3 way, float wide, float high)
     {
         var y = way - seen * Vector3.Dot(way, seen); y = y.LengthSquared() < .01f ? Vector3.Normalize(Vector3.Cross(seen, Vector3.UnitX)) : Vector3.Normalize(y); var x = Vector3.Cross(y, seen);
         return new(x.X * wide, x.Y * wide, x.Z * wide, 0, y.X * high, y.Y * high, y.Z * high, 0, seen.X, seen.Y, seen.Z, 0, at.X, at.Y, at.Z, 1);
@@ -122,6 +122,24 @@ internal static class Paint
             hot[left > .66f ? 0 : left > .33f ? 1 : 2].Add(new(Facing(on, seen, flies, broad, long_), Vector4.One));
         }
         for (int k = 0; k < 3; k++) if (hot[k].Count > 0) scene.Batches.Add(new(Heats[k], [.. hot[k]]) { FirstPerson = true, Id = "spark", Passes = RenderPass.Color });
+    }
+
+    private static readonly Mesh Earth = Drawn(new(.33f, .24f, .15f, 1), default), Pale_ = Drawn(new(.46f, .56f, .62f, 1), new(.010f, .015f, .018f));
+    /// <summary>For how many ticks earth flies.</summary>
+    public const float Flung = 40;
+    /// <summary>Something heavy has come down here: earth jumps up around it in a few broad dabs, flies out in a ring and falls. On wet ground every other one is water.</summary>
+    /// <param name="wide">How wide the thing is that fell, in metres.</param>
+    public static void Fling(Canvas canvas, Vector3 at, float age, float wide, bool wet, int which)
+    {
+        if (age is < 0 or >= Flung || !canvas.Sees(at, wide + 2, 45)) return; float t = age / 60; List<Instance> earth = [], water = [];
+        // Eleven jets, unequal. In each the pieces fly one after the other: the first are small and fast, the last large and slow.
+        for (int jet = 0; jet < 11; jet++) for (int k = 0; k < 7; k++)
+        {
+            int one = jet + which * 11, own = 300 + one * 7 + k; float a = (jet + .7f * Any(one, 1)) / 11 * MathF.Tau + .22f * (Any(own, 1) - .5f), first = 1 - k / 7f, strong = .55f + .75f * Any(one, 2), up = (1.3f + 2.7f * first) * strong, out_ = (.7f + 1.5f * first) * (.7f + .6f * Any(one, 3)); var (sin, cos) = MathF.SinCos(a); var go = new Vector3(cos * out_, up - 9.8f * t, sin * out_);
+            var p = at + new Vector3(cos * (wide * .5f + out_ * t), .05f + up * t - 4.9f * t * t, sin * (wide * .5f + out_ * t)); if (p.Y < Ground.Height(p.X, p.Z) - .02f) continue; var seen = Vector3.Normalize(canvas.Eye - p); float size = (.012f + .026f * (1 - first) + .014f * Any(own, 5)) * Math.Clamp((Flung - age) / 12, 0, 1);
+            (wet && (jet + k) % 3 != 0 ? water : earth).Add(new(Facing(p, seen, go, size, size * (2.2f + .9f * go.Length())), Vector4.One));
+        }
+        if (earth.Count > 0) canvas.Scene.Batches.Add(new(Earth, [.. earth]) { Id = "fling", Passes = RenderPass.Color }); if (water.Count > 0) canvas.Scene.Batches.Add(new(Pale_, [.. water]) { Id = "fling", Passes = RenderPass.Color });
     }
 
     /// <summary>A blow that was only stopped: three short dabs without any gold, across the blade.</summary>

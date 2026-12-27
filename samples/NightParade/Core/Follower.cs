@@ -32,7 +32,8 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
         if (game.Chapter is Chapter.Judge) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
-        return Does(goal);
+        // Whoever reads "stay low" stays low, also while the hands do something else.
+        if (goal.Do.StartsWith("Keep still while")) return default; var does = Does(goal); return goal.Do.Contains("tay low") ? does with { Held = does.Held & ~Sprint | Crouch } : does;
     }
 
     /// <summary>The scroll is open: the hands go through it as the hint under it says. Otherwise it is rolled up again.</summary>
@@ -53,12 +54,14 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
         // Whoever sits and is told to go somewhere stands up.
         if (h.Seated && far > 3 && key != "look") return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
+        // Whoever sits and is shown something in reach stays where they sit, looks at it, and only then presses the key.
+        if (h.Seated && far <= 3 && (key == "" || offers || game.Tick - _still < 60 * 6)) { var c0 = Look(at, default); return key != "" && Math.Abs(c0.LookX) + Math.Abs(c0.LookY) > .0012 ? c0 : Look(at, Press(default)); }
         if (key == "look" && offers && far < 4.5f && (game.Near != null || Far(game.Offer!.At, at) < .3f || far < 1.2f)) return Look(at, Press(default));
         if (far < (key == "look" ? .9f : goal.Person != "" ? 2 : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
         if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
         var to = far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at; if (game.Tick - _still > 60 * 7 && _stuck > 60 && game.Tick % 120 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; }
-        var c = Walk(to, far > 5); return press == Crouch ? c with { Held = Crouch } : c;
+        var c = Walk(to, far > 5 && !goal.Do.Contains("slowly")); return press == Crouch ? c with { Held = Crouch } : c;
     }
 
     private PlayerCommand Look(Vector3 at, PlayerCommand c)

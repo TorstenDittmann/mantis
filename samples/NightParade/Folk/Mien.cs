@@ -64,7 +64,12 @@ internal sealed class Mien
     };
 
     /// <summary>What a face says without words, as shapes from 0 to 1. She frowns a little even when she is content.</summary>
-    public (string Shape, float Much)[] Mood { get; set; } = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)];
+    public (string Shape, float Much)[] Mood { get => _mood; set { if (ReferenceEquals(value, _mood)) return; if (_seen) (_was, _turns) = (_mood, float.NaN); _mood = value; } }
+    // A face that feels something else goes there in a second and a half, and does not jump.
+    private bool _seen; private float _turns; private (string Shape, float Much)[]? _was;
+    /// <summary>A feeling that is there also without words, and how much of it, see <see cref="Tempers.Lasts"/>.</summary>
+    public (Feeling Feels, float Much) Lasts { get; set; } private (Feeling Feels, float Much) _lasts; private float _lasted = -9;
+    private (string Shape, float Much)[] _mood = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)];
 
     /// <summary>From 0 to 1: how much somebody has gone rigid, because they stare at what cannot be there. And how deeply somebody sleeps.</summary>
     public float Still { get; set; } public float Asleep { get; set; }
@@ -172,7 +177,7 @@ internal sealed class Mien
     /// <param name="habit">What the face does by itself, see <see cref="Habits"/>.</param>
     public void At(float time, Vector3? look, string? text = null, float since = 0, Vector3? faced = null, (float Much, (string Shape, float Much)[] Face, Vector2 Eyes, Vector3 Head) habit = default)
     {
-        string? soon = since is < 0 and > -.4f ? text : null; if (since < 0) text = null; Array.Clear(_shapes); Array.Fill(_strong, 1); foreach (var (shape, much) in Mood) Add(shape, much); float breath = Sin(time * Tau / 4.6f), loud = 0;
+        string? soon = since is < 0 and > -.4f ? text : null; if (since < 0) text = null; Array.Clear(_shapes); Array.Fill(_strong, 1); if (float.IsNaN(_turns)) _turns = time; _seen = true; float to_ = _was == null || time < _turns ? 1 : Ease((time - _turns) / 1.5f); if (to_ >= 1) _was = null; else foreach (var (shape, much) in _was!) Add(shape, much * (1 - to_)); foreach (var (shape, much) in _mood) Add(shape, much * to_); float breath = Sin(time * Tau / 4.6f), loud = 0;
         if (text != null)
         {
             if (_line?.Text != text) { float seconds = Long(text); var cues = Cues(text, seconds); _pieces = Pieces(text, cues, seconds); _line = (text, _face.Speak("line", cues, seconds + .3f, .075f), seconds); }
@@ -227,13 +232,23 @@ internal sealed class Mien
             if (Heard(text) is { } ahead) lead.Y -= .055f * Math.Clamp(Loud(ahead, since + .13f) * 1.6f - .7f, 0, 1);
         }
         // Blood comes and goes more slowly than a face moves.
-        float pass_ = Math.Clamp(time - _flushed, 0, .1f); _flushed = time; _warm += (warms - _warm) * (1 - Exp(-pass_ * 3)); _body.Warm = _warm; _body.Bears = bears;
+        float pass_ = Math.Clamp(time - _flushed, 0, .1f); _flushed = time; _warm += (warms - _warm) * (1 - Exp(-pass_ * 3)); _body.Warm = _warm;
         if (lies > 0)
         {
             // Down and to the side, a little further than one looks when one only thinks. The mouth is careful, and the lids come down once more than they need to.
             float s = Chance(7, 31) > .5f ? 1 : -1; left += lies * s * .42f; up -= lies * .26f; lead.X += lies * s * .07f; lead.Y -= lies * .04f; Add("mouthPressLeft", .30f * lies); Add("mouthPressRight", .22f * lies); Add("mouthDimpleRight", .25f * lies); Add("browInnerUp", .18f * lies);
         }
+        // What stays after a contract. While somebody speaks, the feeling of the sentence comes first. Another one waits until the old one has gone.
+        float gone = time - _lasted; _lasted = time; if (gone is < 0 or > .5f) _lasts = Lasts; else if (_lasts.Feels != Lasts.Feels) { _lasts.Much -= gone / .8f; if (_lasts.Much <= 0) _lasts = (Lasts.Feels, 0); } else _lasts.Much += Math.Clamp(Lasts.Much - _lasts.Much, -gone / .8f, gone / .8f);
+        if (_lasts.Much > 0 && _lasts.Feels != Feeling.None && !playing && Asleep < .5f)
+        {
+            float has = Ease(_lasts.Much) * (text != null && since < Long(text) ? .35f : 1) * (1 - Still); var (shapes, eyes, head, body, _) = Feelings.Shape(_lasts.Feels, _seed % 2 == 0 ? 1 : -1);
+            foreach (var (shape, much) in shapes) { float more = Feelings.Strong(shape); Add(shape, much * has * more); if (more > 1 && _body.Full.FindMorph(shape) is >= 0 and var i_) _strong[i_] = Max(_strong[i_], 1 + (more - 1) * has); }
+            // The eyes come back to you every few seconds, and do not stay.
+            float back = Ease(MathF.Sin(time * .9f + _seed) * 2.2f + .3f); if (!Blind) { left += eyes.X * has * (1 - back); up += eyes.Y * has * (1 - back); } lead += head * has * (.75f - .30f * back); bears += body * has;
+        }
         if (habit.Much > 0) { foreach (var (shape, much) in habit.Face!) Add(shape, much * habit.Much * (text == null ? 1 : .6f)); float eyes_ = habit.Much * (text == null ? 1 : .35f); left += habit.Eyes.X * eyes_; up += habit.Eyes.Y * eyes_; lead += habit.Head * habit.Much; }
+        _body.Bears = bears;
         if (!playing) { left += Glance.Eyes.X; up += Glance.Eyes.Y; lead += Glance.Head; }
         // The head goes most of the way, slower than the eyes, and never lies still.
         float over = Math.Clamp(across * .62f, -.95f, .95f) + .035f * Drift(time * .45f, 6), nod = Math.Clamp(high * .55f, -.4f, .35f) + .028f * Drift(time * .6f, 7) - .05f * loud * (.5f + Chance((int)(time * 1.7f), 8)) + .006f * breath;

@@ -30,15 +30,21 @@ internal static class Postures
         [Figure.Slim] = [Posture.Low, Posture.Collar, Posture.Sleeved, Posture.Elbow, Posture.Bundle, Posture.Chin, Posture.Rubs], [Figure.Sturdy] = [Posture.One, Posture.Bundle, Posture.Akimbo, Posture.Chin, Posture.Low, Posture.Elbow, Posture.Aches],
         [Figure.Tall] = [Posture.Sleeved, Posture.Behind, Posture.Crossed, Posture.Chin, Posture.Staff, Posture.Low, Posture.Hangs], [Figure.Child] = [Posture.Squats, Posture.Behind, Posture.Collar, Posture.Nape, Posture.Hangs, Posture.One, Posture.Akimbo]
     };
+    // What a contract has done to somebody shows in the arms as well, from further away than a face can be read.
+    private static readonly Dictionary<Temper, Posture[]> Feels = new()
+    {
+        [Temper.Grieves] = [Posture.Low, Posture.Sleeved, Posture.Elbow], [Temper.Cold] = [Posture.Crossed, Posture.Behind, Posture.Sleeved], [Temper.Afraid] = [Posture.Collar, Posture.Rubs, Posture.Elbow]
+    };
     private static readonly Posture[] Every = Enum.GetValues<Posture>();
     /// <summary>Whoever has a way of standing that is theirs alone.</summary>
     public static Posture? Always(string who) => Own.TryGetValue(who, out var p) ? p : null;
 
     /// <summary>The first way that suits somebody and that nobody near has.</summary>
     /// <param name="things">Whether they may hold something or sit down on their heels for it.</param>
-    public static Posture Choose(string who, bool things, IReadOnlyCollection<Posture> taken)
+    public static Posture Choose(string who, bool things, IReadOnlyCollection<Posture> taken, Temper feels = Temper.Calm)
     {
         if (Always(who) is { } own) return own; if (Bodies.Of(who) is not { } kind) return Posture.Hangs; bool Free(Posture p) => !taken.Contains(p) && (things || p is not (Posture.Staff or Posture.Bundle or Posture.Squats));
+        if (Feels.TryGetValue(feels, out var felt)) foreach (var p in felt) if (Free(p)) return p;
         if (Likes.TryGetValue(who, out var likes) && Free(likes)) return likes; var suits = Suits[kind]; int first = who.Sum(c => c) % suits.Length; for (int i = 0; i < suits.Length; i++) if (Free(suits[(first + i) % suits.Length])) return suits[(first + i) % suits.Length];
         foreach (var p in Every) if (Free(p) && p is not (Posture.Belly or Posture.Squats)) return p; return suits[first];
     }

@@ -59,6 +59,12 @@ internal static class Hushed
 
     /// <summary>What comes out of the bamboo comes out of the stem at which one listens.</summary>
     internal static Vector3? Voice(ProjectGame w, string text) => text.Contains("It is your voice") || text.Contains("your teacher's voice") ? Ear.Value + new Vector3(0, 1.36f, 0) : text.Contains("as small as this stem") ? Ear.Value + Low + new Vector3(0, .52f, 0) : null;
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; bool kept = w.Fact("hush.kept") != "", heard = w.Fact("hush.heard") != ""; var ear = Ear.Value + new Vector3(0, 1.36f, 0); if (kept) return w.Fact("hush.thanks") == "" ? ("[look] Put your ear to the cut stem again", ear) : null; if (w.Fact("hush.said") != "") return null;
+        if (!heard && w.Fact("hush.pebble") == "") return ("[look] Take a pebble from the bowl at the edge of the grove", Boards.Value.MinBy(b => Far(b, w.Hunter.Feet)) + new Vector3(0, .62f, .16f)); return (heard ? "[look] Answer the voice in the bamboo" : "[look] Put your ear to the cut stem in the grove", ear);
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!By(w, Middle, 44)) yield break; string said = w.Fact("hush.said"); bool kept = w.Fact("hush.kept") != "", heard = w.Fact("hush.heard") != "";
