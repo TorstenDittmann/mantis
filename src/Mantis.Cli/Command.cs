@@ -27,7 +27,7 @@ public static class Command
                       [--width N] [--height N] [--bookmark NAME] (--x X --y Y | --map FILE) [--no-build]
           mantis bookmark --project DIR [NAME --tick N [--view 2d|3d] [--yaw R] [--width N --height N] | NAME --delete]
           mantis run --project DIR [--seed N] [--until TICK] [--stop EVENT] [--replay FILE]
-                     [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT.FIELD=JSON]
+                     [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT[.FIELD]=JSON]
                      [--json | --trace] [--no-build]
           mantis benchmark --project DIR --headless
           mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic] [--windowed] [--trace FILE.json]

@@ -129,7 +129,7 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 | `OnReset()` | Initialize all gameplay data, including clocks and random state. `Seed` is available here. |
 | `OnTick(GameInput)` | Apply one action and advance the simulation. The first tick is 1. An idle tick receives None. |
 | `Emit(new GameEvent(kind, objectId, reason))` | Record an ordered event. Use stable IDs. A non-null reason identifies a rejected action. |
-| `State` | Return a new JSON object mapping IDs to their fields. Include everything an agent needs to diagnose a divergence. Keep state construction outside gameplay logic. |
+| `State` | Return a new JSON object mapping IDs to their fields. A plain value, such as the number of foes left, is fine too: `--expect foes=0` checks it. Include everything an agent needs to diagnose a divergence. Keep state construction outside gameplay logic. |
 | `IsComplete` and `Succeeded` | Stop the game at a terminal state. Override Succeeded if losing is also terminal. |
 | `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports 36,000 ticks in a single file and 216,000 with `--segments DIR`. |
 | `Title` and `ActionLabel` | Name the game and its primary action in the player. |
