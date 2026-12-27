@@ -16,7 +16,8 @@ internal static partial class Steps
     public static readonly string[] Ids = ["fox", "nozuchi", "whale", .. Astray.All.Select(l => l.Name)];
 
     /// <summary>The next step of one of <see cref="Ids"/>, or nothing when there is nothing to do any more.</summary>
-    public static (string Do, Vector3 At)? Next(ProjectGame w, string id) => w.Chapter != Chapter.Free ? null : id switch { "fox" => Fox(w), "nozuchi" => Spring(w), "whale" => Bay(w), _ => Array.Find(Astray.All, l => l.Name == id) is { } lead ? Small(w, lead) : null };
+    public static (string Do, Vector3 At)? Next(ProjectGame w, string id) => On(w, id) is { } next ? Pass.ShutGate.Detour(w, next.At) is { } round ? ("The gate is shut. Go round it through the wood, as the tracks do", round) : next : null;
+    private static (string Do, Vector3 At)? On(ProjectGame w, string id) => w.Chapter != Chapter.Free ? null : id switch { "fox" => Fox(w), "nozuchi" => Spring(w), "whale" => Bay(w), _ => Array.Find(Astray.All, l => l.Name == id) is { } lead ? Small(w, lead) : null };
 
     /// <summary>Which of them one is in the middle of, for whoever shows only what is at hand: the fox when she is there, a place when one stands in it or when the dog leads there.</summary>
     public static string? Here(ProjectGame w)

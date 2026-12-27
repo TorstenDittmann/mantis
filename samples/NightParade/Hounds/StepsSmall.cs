@@ -11,7 +11,7 @@ internal static partial class Steps
 {
     private static (string, Vector3)? Small(ProjectGame w, Astray.Lead l)
     {
-        var h = w.Hunter; if (l.Name == "sled") { if (Letters(w) is { } letter) return Slot.Within(h.Feet) || Slot.In(h.Feet.X, h.Feet.Z) is (> 0 and < 37, > -4 and < 4) && h.Feet.Y < Slot.Base + 3 ? ("Walk out of the crack at its open end", Slot.At(40, .5f, Slot.Mid(31))) : letter; if (w.Fact("sled.box") == "empty") return null; } if (l.Name == "child" && Sandal(w) is { } sandal) return sandal; bool done = Astray.Done(w, l.Name); float far = Far(h.Feet, l.To);
+        var h = w.Hunter; if (l.Name == "sled") { if (Letters(w) is { } letter) return Slot.Within(h.Feet) || Slot.In(h.Feet.X, h.Feet.Z) is (> 0 and < 44, > -5 and < 5) && h.Feet.Y < Slot.Base + 3 ? ("Walk out of the crack at its open end", Slot.In(h.Feet.X, h.Feet.Z).L < 37 ? Slot.At(40, .5f, Slot.Mid(31)) : Slot.At(41, .5f, Slot.In(letter.Item2.X, letter.Item2.Z).Z > 0 ? 9 : -9)) : letter; if (w.Fact("sled.box") == "empty") return null; } if (l.Name == "child" && Sandal(w) is { } sandal) return sandal; bool done = Astray.Done(w, l.Name); float far = Far(h.Feet, l.To);
         if (l.Name == "slats" && w.Fact("astray.slats") == "open") return w.Fact("slats.hung") == "1" ? null : ("Hang your half of the paper beside the other one in the monastery [look]", Slats.Half);
         if (done && l.Name is not ("snare" or "grave" or "fort" or "five" or "loot" or "sled" or "monkeys") || done && far > l.Room + 30 || l == Astray.Grave && (Grave.Rested(w) || done && !Grave.Taken(w)) || l == Astray.Fort && !Fort.Open(w)) return null;
         // The road, the way and the place.
@@ -88,7 +88,7 @@ internal static partial class Steps
     {
         if (w.Fact("sled.box") != "empty") return null; var all = new List<(string, Vector3)>(); bool Has(string who) => w.Fact("letter." + who) == "has"; var up = new Vector3(0, 1.05f, 0);
         foreach (var (who, name) in ((string, string)[])[("otama", "Give Otama in Momiji her letter"), ("genzo", "Give Genzo, the smith in Momiji, his letter")]) if (Has(who)) all.Add(w.Souls.FirstOrDefault(s => s.Id == who) is { Here: true } soul ? (name + " [look]", soul.Feet + up) : (name + " by day", Isle.Of("momiji").At));
-        if (Has("tazu") && Travellers.Of(w, "tazu") is { There: true } tazu) all.Add(("Give Tazu, the salt carrier on the road, her letter [look]", tazu.Feet + up)); if (Has("kihachi")) all.Add(w.Fact("kihachi.seen") != "" ? ("Lay the last letter into Kihachi's hat [look]", Kihachi.Hat) : ("Look for Kihachi, the hunter who sits in the snow", Kihachi.Feet));
+        if (Has("tazu") && Travellers.Of(w, "tazu") is { There: true } tazu) all.Add(("Give Tazu, the salt carrier on the road, her letter [look]", tazu.Feet + up)); if (Has("kihachi")) all.Add(w.Fact("kihachi.seen") == "" && Far(Kihachi.Feet, w.Hunter.Feet) < 5 && Hunter_(w) is { } him ? him : w.Fact("kihachi.seen") != "" ? ("Lay the last letter into Kihachi's hat [look]", Kihachi.Hat) : ("Look for Kihachi, the hunter who sits in the snow", Kihachi.Feet));
         return all.Count == 0 ? null : all.MinBy(x => Far(x.Item2, w.Hunter.Feet));
     }
 }
