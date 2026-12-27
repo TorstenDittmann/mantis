@@ -23,7 +23,8 @@ internal sealed class TanukiSight(int seed = 0)
     /// <summary>The way from its own space into the world.</summary>
     public Matrix4x4 Place(float blend) => Fallen <= 0 ? Motion.Set_(blend) * Matrix4x4.CreateScale(Size) : Lies * Motion.Set_(blend) * Matrix4x4.CreateScale(Size);
     /// <summary>How far it has fallen on its side, all four legs stiff, from 0 to 1. It is not dead. It only wants you to think so.</summary>
-    public float Fallen;
+    public float Fallen; /// <summary>How wet its coat is.</summary>
+    public float Wet;
     private Matrix4x4 Lies => Matrix4x4.CreateTranslation(0, -.20f, 0) * Matrix4x4.CreateRotationZ(1.62f * Fallen) * Matrix4x4.CreateTranslation(0, .20f - .085f * Fallen, 0);
     /// <summary>The top of its head, where the leaf lies.</summary>
     public Matrix4x4 Crown(float blend)
@@ -38,7 +39,7 @@ internal sealed class TanukiSight(int seed = 0)
         if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Pelts.Level(place.Translation, eye, 3.2f, 16), false); if (Vector3.Distance(place.Translation, eye) < 20) Add(2, true);
         void Add(int model, bool shadow)
         {
-            var pose = _poses[model]; pose.Blend(Motion.Before, Motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(10, 0, 0, 0));
+            var pose = _poses[model]; pose.Blend(Motion.Before, Motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(10, Wet, 0, 0));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "tanuki-shade" : "tanuki", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }

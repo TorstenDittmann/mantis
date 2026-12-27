@@ -82,9 +82,10 @@ internal sealed class Hares : Wary.Band
     {
         var at = Vector3.Lerp(_was, _at, canvas.Blend); if (!canvas.Sees(at + V(0, .2f, 0), .6f, 110)) return; Pose(canvas.Scene, canvas.Eye, at, Vector3.Lerp(_aheadWas, _ahead, canvas.Blend), Now == Does.Run, float.Lerp(_wentWas, _went, canvas.Blend) / Stride, float.Lerp(_upWas, _up, canvas.Blend), MathF.Sin(canvas.Time * .7f + Home.Seed));
     }
-    private void Pose(Scene scene, Vector3 eye, Vector3 at, Vector3 ahead, bool runs, float phase, float up, float look)
+    /// <param name="own">Tells hares apart that are drawn with one body.</param>
+    internal void Pose(Scene scene, Vector3 eye, Vector3 at, Vector3 ahead, bool runs, float phase, float up, float look, Vector4? tint = null, int own = 0)
     {
-        foreach (var l in _lists) l.Clear(); var body = Matrix4x4.CreateRotationY(-MathF.Atan2(ahead.X, -ahead.Z)) * Matrix4x4.CreateTranslation(at); void Put(int i, Matrix4x4 m) => _lists[i].Add(new(m, Vector4.One));
+        foreach (var l in _lists) l.Clear(); var body = Matrix4x4.CreateRotationY(-MathF.Atan2(ahead.X, -ahead.Z)) * Matrix4x4.CreateTranslation(at); void Put(int i, Matrix4x4 m) => _lists[i].Add(new(m, tint ?? Vector4.One));
         if (!runs)
         {
             // It rises on its forelegs, and the ears go up.
@@ -97,7 +98,7 @@ internal sealed class Hares : Wary.Band
             var front = Matrix4x4.CreateRotationX(-.40f * fold + .08f) * Matrix4x4.CreateTranslation(0, .025f * fold, -.120f + .045f * fold) * whole; var rear = Matrix4x4.CreateRotationX(.75f * fold - .10f) * Matrix4x4.CreateTranslation(0, .030f * fold, .120f - .045f * fold) * whole;
             Put(Front, front); Put(Rear, rear); Put(Laid, Matrix4x4.CreateRotationX(.30f * fold - .05f) * Matrix4x4.CreateTranslation(0, .050f, -.135f) * front); Put(Hinds, Matrix4x4.CreateRotationX(1.05f - 2.15f * fold) * Matrix4x4.CreateTranslation(0, -.01f, .035f) * rear); Put(Fores, Matrix4x4.CreateRotationX(-1.15f + 2.0f * fold) * Matrix4x4.CreateTranslation(0, -.03f, -.055f) * front);
         }
-        float far = Vector3.Distance(eye, at); for (int i = 0; i < 7; i++) if (_lists[i].Count > 0) { var made = Of((Brown ? i + 7 : i) + (far > 28 ? 28 : far > 7 ? 14 : 0)); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); if (made.IsCompleted) scene.Batches.Add(new(made.Result, [.. _lists[i]]) { Id = (Brown ? "hare-brown" : "hare") + i, ShadowCascades = 1, Passes = far < 16 ? RenderPass.Both : RenderPass.Color }); }
+        float far = Vector3.Distance(eye, at); for (int i = 0; i < 7; i++) if (_lists[i].Count > 0) { var made = Of((Brown ? i + 7 : i) + (far > 28 ? 28 : far > 7 ? 14 : 0)); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); if (made.IsCompleted) scene.Batches.Add(new(made.Result, [.. _lists[i]]) { Id = (Brown ? "hare-brown" : "hare") + (i + 7 * own), ShadowCascades = 1, Passes = far < 16 ? RenderPass.Both : RenderPass.Color }); }
     }
     public static void Shows()
     {
