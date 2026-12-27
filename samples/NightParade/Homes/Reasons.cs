@@ -28,18 +28,20 @@ internal static class Reasons
 
     // ---------------------------------------------------------------- what the hands do
 
-    /// <summary>The drawing lies where one comes up from the earth floor, turned so that whoever comes in sees it upright.</summary>
-    private static readonly Vector3 Drawn = new(.02f, Farmhouse.Raised + .004f, 1.78f), Bundle = new(2.53f, .60f, .93f);
+    /// <summary>The drawing hangs over the chest, straight across from the door, where the light of the hearth falls. The stone lies on a stand between the door and the coals, and the oil stands under the board of the lamp lighter.</summary>
+    private static readonly Vector3 Drawn = new(.62f, 1.98f, -Farmhouse.Z + .125f); internal static readonly Vector3 Bundle = new(1.45f, Rooms.Raised + .43f, .20f);
+    /// <summary>Counted from the edge of the boards and from the back wall.</summary>
+    internal static readonly Vector3 Feast = new(1.12f, Dwelling.Earth + .62f, .34f);
     private static bool Near(Vector3 eye, Vector3 at, float far) => Vector3.DistanceSquared(eye, at) < far * far;
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Rival != null) yield break; var feet = w.Hunter.Feet; var mill = Homestead.Mill;
         if (Near(feet, mill.At with { Y = feet.Y }, 9))
         {
-            if (w.Fact("mill.drawing") == "") yield return new("mill.drawing", mill.On(Drawn.X, Drawn.Y + .02f, Drawn.Z), "Look at the drawing", g => { g.Facts["mill.drawing"] = "1"; g.Cue("paper", g.Hunter.Eyes, .5f); g.Tell("A child has drawn it. She bows, and the green one has to bow too. Its head is a bowl, and the water runs out.", 420); }) { Reach = 2.6f };
+            if (w.Fact("mill.drawing") == "") yield return new("mill.drawing", mill.On(Drawn.X, Drawn.Y, Drawn.Z + .02f), "Look at the drawing", g => { g.Facts["mill.drawing"] = "1"; g.Cue("paper", g.Hunter.Eyes, .5f); g.Tell("A child has drawn it. She bows, and the green one has to bow too. Its head is a bowl, and the water runs out.", 420); }) { Reach = 2.6f };
             if (w.Hunter.Health < 100) yield return new("mill.kettle", mill.On(Farmhouse.Fire.X, Farmhouse.Raised + .46f, Farmhouse.Fire.Z), "Drink from the kettle", g => { g.Hunter.Health = 100; g.Cue("pour", g.Hunter.Eyes, .7f); g.Cue("gulp", g.Hunter.Eyes, .5f); g.Tell("Barley, roasted nearly black. It goes down into your fingers, and nothing hurts any more.", 300); }) { Reach = 2.3f };
         }
-        var bath = Rooms.All[0]; if (!Warms(w) && Near(feet, bath.At with { Y = feet.Y }, 7)) yield return new("bath.stone", bath.On(Bundle.X, Bundle.Y + .10f, Bundle.Z), "Put a hot stone into your sleeve", g => { g.Facts["stone.warm"] = Stays.ToString(); g.Cue("stone", g.Hunter.Eyes, .5f); g.Cue("cloth", g.Hunter.Eyes, .7f); g.Tell("Each house takes one home at night. As long as it is warm, the snow does not get into your hands.", 360); }) { Reach = 2.2f };
+        var bath = Rooms.All[0]; if (!Warms(w) && Near(feet, bath.At with { Y = feet.Y }, 7)) yield return new("bath.stone", bath.On(Bundle.X, Bundle.Y + .12f, Bundle.Z), "Put a hot stone into your sleeve", g => { g.Facts["stone.warm"] = Stays.ToString(); g.Cue("stone", g.Hunter.Eyes, .5f); g.Cue("cloth", g.Hunter.Eyes, .7f); g.Tell("Each house takes one home at night. As long as it is warm, the snow does not get into your hands.", 360); }) { Reach = 2.2f };
     }
 
     /// <summary>At the lamp lighter's, where three jars stand on the bench.</summary>
@@ -50,7 +52,9 @@ internal static class Reasons
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         string which = words.Length > 1 ? words[1] : "oil"; var a = Three.All[0];
-        var (home, from, to) = which switch { "stone" => (Rooms.All[0], new Vector3(1.55f, .6f, 1.75f), Bundle), "drawing" => (Homestead.Mill, new(-.55f, Farmhouse.Raised, 2.75f), Drawn), "kettle" => (Homestead.Mill, new(-.30f, Farmhouse.Raised, 1.75f), Farmhouse.Fire), _ => (a.Home, new Vector3(a.Edge + .75f, Dwelling.Earth, .15f), new Vector3(a.X - .28f, 1, -1.45f)) };
+        var (home, from, to) = which switch { "stone" => (Rooms.All[0], new Vector3(1.0f, .6f, 1.65f), Bundle), "drawing" => (Homestead.Mill, new(.30f, Farmhouse.Raised, -1.35f), Drawn), "kettle" => (Homestead.Mill, new(-.30f, Farmhouse.Raised, 1.75f), Farmhouse.Fire), _ => (a.Home, new Vector3(a.Edge + .85f, Dwelling.Earth, -.30f), new Vector3(a.Edge + Feast.X, 1.1f, -a.Z + Feast.Z)) };
+        // "reasons:stone:door" and so on: the first look into the room, one step behind the threshold.
+        if (words.Contains("door")) (from, to) = which switch { "stone" => (new Vector3(.45f, .3f, Rooms.All[0].Room.Z - .45f), new Vector3(.9f, 1.3f, 0)), "oil" => (new(a.Left + .5f, Dwelling.Earth, a.Z - .45f), new(a.Left + .7f, 1.3f, -a.Z)), _ => (new(-.42f, Farmhouse.Raised, Farmhouse.Z + .55f), new(.3f, 1.5f, -Farmhouse.Z)) };
         var at = home.On(from.X, from.Y, from.Z); var way = home.On(to.X, 0, to.Z) - home.On(from.X, 0, from.Z); _tilt = -Atan2(from.Y + 1.55f - to.Y, new Vector2(way.X, way.Z).Length()); return (at, Atan2(-way.X, -way.Z));
     }
 
@@ -79,11 +83,19 @@ internal static class Reasons
         Stroke(black, .006f, (.064f, .040f), (.040f, .022f), (.030f, -.006f)); Stroke(blue, .013f, (.056f, .042f), (.030f, .026f), (.020f, -.006f), (.018f, -.040f)); foreach (var (x, y) in ((float, float)[])[(.012f, -.060f), (.026f, -.074f), (.008f, -.090f)]) Stroke(blue, .010f, (x, y + .008f), (x, y - .006f));
         // Beside them, in signs as large as a child writes them: bow.
         Stroke(black, .007f, (-.205f, .130f), (-.175f, .134f)); Stroke(black, .007f, (-.190f, .148f), (-.191f, .100f)); Stroke(black, .007f, (-.208f, .112f), (-.174f, .114f));
-    }, .5f) { Joined = 0 }, Wrapped = new("bath-stone", (m, _, _) => m.Turned(Looks.Indigo, default, [new(0, 0), new(.075f, .004f), new(.095f, .035f), new(.080f, .075f), new(.030f, .092f), new(.022f, .100f), new(.040f, .130f), new(0, .118f)], null, 22, null, .010f), .3f) { Casts = 1 };
+    }, .5f) { Joined = 0 }, Wrapped = new("bath-stone", (m, _, _) => Knotted(m, 1.45f, new(1.9f, 1.15f, .30f)), .4f) { Casts = 1 };
+
+    /// <summary>A stone in a cloth whose four corners are knotted on top.</summary>
+    internal static void Knotted(Maker m, float s, Vector3 tint)
+    {
+        m.Turned(Cloth, default, [new(0, 0), new(.072f * s, .004f), new(.096f * s, .032f * s), new(.084f * s, .070f * s), new(.034f * s, .092f * s), new(.024f * s, .100f * s), new(0, .104f * s)], tint, 26, null, .012f);
+        for (int k = 0; k < 4; k++) { float a = k * PI / 2 + .5f; var o = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-o.Z, 0, o.X); m.Sheet(Cloth, (u, v) => new Vector3(0, (.098f + .050f * Sin(v * 2.2f)) * s, 0) + o * (.090f * v * s) + side * ((u - .5f) * .075f * s * Sin(PI * Min(1, .25f + v * .8f)) * (1.05f - v)), 4, 8, Vector3.UnitY, (u, v) => new(u * .1f, v * .1f), (_, v) => new(tint * (.9f + .2f * v), 1)); }
+    }
+    private static readonly Look Cloth = new("canvas", new Wear(.10f, 0) { Both = true, Uneven = .4f });
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var mill = Homestead.Mill; if (Near(canvas.Eye, mill.At with { Y = canvas.Eye.Y }, 16)) Drawing.Draw(canvas, Matrix4x4.CreateScale(1.3f, 1, 1.3f) * Matrix4x4.CreateRotationY(-.46f) * Matrix4x4.CreateTranslation(Drawn) * mill.Place, RenderPass.Color);
+        var mill = Homestead.Mill; if (Near(canvas.Eye, mill.At with { Y = canvas.Eye.Y }, 16)) Drawing.Draw(canvas, Matrix4x4.CreateScale(1.9f, 1, 1.9f) * Matrix4x4.CreateRotationX(PI / 2) * Matrix4x4.CreateRotationZ(-.03f) * Matrix4x4.CreateTranslation(Drawn) * mill.Place, RenderPass.Color);
         var bath = Rooms.All[0]; if (!Warms(w) && Near(canvas.Eye, bath.At with { Y = canvas.Eye.Y }, 14)) Wrapped.Draw(canvas, Matrix4x4.CreateRotationY(1) * Matrix4x4.CreateTranslation(Bundle) * bath.Place);
     }
 }
