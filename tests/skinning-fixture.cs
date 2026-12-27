@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 // different joint order, and a rigid hat that follows the head. The body and the hat share a "puff" shape, and
 // the body has a "lean" shape whose normals follow from its triangles. "cpu" deforms each pose on the CPU, "gpu"
 // in the compute pass and "bind" leaves every pose at rest. The "check" scenario walks nine characters
-// through four frames under two cached sun cascades, ambient occlusion and temporal anti-aliasing, holds the
+// through six frames under two cached sun cascades, ambient occlusion and temporal anti-aliasing, holds the
 // third frame, and keeps a tenth character far outside every pass. Each character's instance array is reused
 // across frames, so a GPU pose would be kept in the static cascade cache if it were not a moving caster.
 // "crowd" draws hundreds of independently animated characters and reports their cost.
@@ -24,7 +24,8 @@ internal static partial class Program
 {
     private static SkinnedModel Rig = BuildRig();
     private static string Clip = "sway";
-    private static readonly float[] Times = [.3f, .45f, .45f, .6f];
+    // Hold one pose and then advance three times to exercise reuse of both deformed buffers.
+    private static readonly float[] Times = [.3f, .45f, .45f, .6f, .75f, .9f];
     private static readonly Mesh Ground = new([
         new(new(-40, 0, 40), Vector3.UnitY, Vector4.One, new(0, 0)), new(new(40, 0, 40), Vector3.UnitY, Vector4.One, new(1, 0)),
         new(new(40, 0, -40), Vector3.UnitY, Vector4.One, new(1, 1)), new(new(-40, 0, -40), Vector3.UnitY, Vector4.One, new(0, 1))

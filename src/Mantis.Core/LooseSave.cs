@@ -150,6 +150,7 @@ public sealed partial class LooseGround
         int count = BinaryPrimitives.ReadInt32LittleEndian(data[12..]);
         var next = new Dictionary<(int X, int Z), byte[]>();
         var moving = new List<Block>();
+        long addedUnits = 0;
         data = data[SaveHeader..];
         for (; count > 0; count--)
         {
@@ -161,6 +162,7 @@ public sealed partial class LooseGround
             if (!next.TryAdd((x, z), bytes)) throw Damaged();
             // Reading every block here finds damage before anything changes.
             var block = Unpack(x, z, bytes);
+            for (int i = 0; i < Area; i++) addedUnits += block.Amount[i] - block.Start[i];
             if (block.Active.AsSpan().ContainsAnyExcept(0u)) moving.Add(block);
             data = data[(BlockHeader + 4 + length)..];
         }
@@ -173,6 +175,7 @@ public sealed partial class LooseGround
         _pending.Clear();
         _last = null;
         _packed = next;
+        _addedUnits = addedUnits;
         foreach (var block in moving)
         {
             _packed.Remove((block.X, block.Z));

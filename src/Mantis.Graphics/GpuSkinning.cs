@@ -20,7 +20,7 @@ public partial class GpuHost
         public ulong Revision;
         public long Frame = -1;
         // True on a frame whose dispatch replaced a pose that was current on the previous frame.
-        // The motion pass then reads the previous pose from the copy.
+        // The motion pass then reads the previous pose from the other buffer.
         public bool Moved;
     }
 
@@ -62,6 +62,11 @@ public partial class GpuHost
         return target.Moved ? target.Previous : target.Output;
     }
 
+    private nint SkinBuffer(int size) => Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
+    {
+        Size = (uint)size, Usage = GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage
+    }));
+
     private void DeformSkins(nint commands, Scene scene, RenderPlan plan)
     {
         _skinFrame++;
@@ -87,14 +92,7 @@ public partial class GpuHost
             if (!_skins.TryGetValue(skin, out var target))
             {
                 int size = checked(skin.VertexCount * System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>());
-                target = new SkinTarget
-                {
-                    Bytes = size,
-                    Output = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
-                    {
-                        Size = (uint)size, Usage = GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage
-                    }))
-                };
+                target = new SkinTarget { Bytes = size, Output = SkinBuffer(size) };
                 _skins[skin] = target;
             }
             target.Moved = false;
@@ -116,24 +114,18 @@ public partial class GpuHost
         {
             // Keep the pose the previous frame drew for the motion vectors. A pose that was culled or new
             // has no previous image, so it reports no deformation motion.
-            nint copy = 0;
             foreach (var (_, target) in _dispatches)
             {
                 if (!motion || target.Frame != _skinFrame - 1) continue;
                 if (target.Previous == 0)
                 {
-                    target.Previous = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
-                    {
-                        Size = (uint)target.Bytes, Usage = GPUBufferUsageFlags.Vertex
-                    }));
+                    target.Previous = SkinBuffer(target.Bytes);
                     bytes += target.Bytes;
                 }
-                if (copy == 0) copy = Require(BeginGPUCopyPass(commands));
-                CopyGPUBufferToBuffer(copy, new GPUBufferLocation { Buffer = target.Output },
-                    new GPUBufferLocation { Buffer = target.Previous }, (uint)target.Bytes, false);
+                // The kernel overwrites every vertex. Leave last frame's output in place for motion.
+                (target.Output, target.Previous) = (target.Previous, target.Output);
                 target.Moved = true;
             }
-            if (copy != 0) EndGPUCopyPass(copy);
 
             _skinPipeline = _skinPipeline != 0 ? _skinPipeline : Kernel(ShaderText("skin.comp"), "main", 5, 1);
             var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));

@@ -163,22 +163,16 @@ public sealed partial class LooseGround
     /// The volume that was added to the ground since the start, less the volume that was taken away. Only <see cref="Pour"/>, <see cref="Dig"/> and
     /// a restore change it. Packed material counts with the height it had before.
     /// </summary>
-    public double Added
-    {
-        get
-        {
-            long sum = 0;
-            foreach (var block in _blocks.Values) sum += Sum(block);
-            foreach (var (key, data) in _packed) sum += Sum(Unpack(key.X, key.Z, data));
-            return sum * ((double)_cellArea / Units);
+    public double Added => _addedUnits * ((double)_cellArea / Units);
 
-            static long Sum(Block b)
-            {
-                long sum = 0;
-                for (int i = 0; i < Area; i++) sum += b.Amount[i] - b.Start[i];
-                return sum;
-            }
-        }
+    // Sum of Amount - Start over live and packed samples. Count each write in whole units,
+    // so transfers cancel exactly and even a partially completed edit has the right volume.
+    private long _addedUnits;
+
+    private void SetAmount(Block block, int i, ushort amount)
+    {
+        _addedUnits += amount - block.Amount[i];
+        block.Amount[i] = amount;
     }
 
     /// <summary>The squares of 32 × 32 samples where anything ever moved, in no particular order.</summary>
@@ -190,9 +184,8 @@ public sealed partial class LooseGround
     /// <summary>Copy how far a square of samples lies above the untouched surface.</summary>
     internal void Rises(int x0, int z0, int side, Span<float> to)
     {
-        for (int z = 0; z < side; z++)
-            for (int x = 0; x < side; x++)
-                to[z * side + x] = Peek(x0 + x >> 5, z0 + z >> 5) is { } b ? (float)b.Rise(Index(x0 + x, z0 + z)) / Units : 0;
+        to[..(side * side)].Clear();
+        AddRises(x0, z0, side, side, to);
     }
 
     /// <summary>
@@ -200,40 +193,65 @@ public sealed partial class LooseGround
     /// narrow ruts fade with distance instead of flickering. Heights are exact.
     /// </summary>
     /// <param name="x">First sample, in cells of <see cref="CellSize"/>.</param>
-    /// <param name="side">Samples per side to return.</param>
+    /// <param name="wide">Samples per row.</param>
+    /// <param name="deep">Rows to return.</param>
     internal void Gather(int x, int z, int step, int wide, int deep, Span<float> heights, Span<float> rises, Span<LooseSpot> spots)
     {
         for (int j = 0; j < deep; j++)
+        {
+            int sz = z + j * step, bx = int.MinValue;
+            Block? block = null;
             for (int i = 0; i < wide; i++)
             {
-                int sx = x + i * step, sz = z + j * step;
-                var block = Peek(sx >> 5, sz >> 5);
-                int at = Index(sx, sz);
-                rises[j * wide + i] = block is null ? 0 : (float)block.Rise(at) / Units;
-                heights[j * wide + i] = (block is null ? Height(sx, sz) : block.Exact[at]) + rises[j * wide + i];
-                var spot = At(block, sx, sz);
-                if (step > 1)
+                int sx = x + i * step, at = j * wide + i;
+                // Resolve a run in the same block once, including runs across untouched ground.
+                if ((sx >> 5) != bx)
                 {
-                    long rise = 0, pressed = 0, loosened = 0;
-                    for (int v = sz - step / 2; v < sz + step / 2; v++)
-                        for (int u = sx - step / 2; u < sx + step / 2; u++)
-                            if (Peek(u >> 5, v >> 5) is { } b)
-                            {
-                                int k = Index(u, v);
-                                (rise, pressed, loosened) = (rise + b.Rise(k), pressed + b.Pressed[k], loosened + b.Loosened[k]);
-                            }
-                    float all = step * step;
-                    spot = spot with { Rise = rise / (all * Units), Pressed = pressed / (all * Units), Loosened = loosened / (all * 255) };
+                    bx = sx >> 5;
+                    block = Peek(bx, sz >> 5);
                 }
-                spots[j * wide + i] = spot;
+                ref var spot = ref spots[at];
+                spot = At(block, sx, sz);
+                rises[at] = spot.Rise;
+                heights[at] = (block is null ? Height(sx, sz) : block.Exact[Index(sx, sz)]) + spot.Rise;
+                if (step > 1) spot = Average(spot, block, sx, sz, step);
             }
+        }
 
         float Height(int x, int z)
         {
+            // At a terrain vertex no interpolation is needed. This covers the entire coarsest grid.
+            if (((x | z) & (Detail - 1)) == 0) return _ground.Sample(x / Detail, z / Detail);
             Span<float> one = stackalloc float[1];
             Tops(x, z, 1, 1, one);
             return one[0];
         }
+    }
+
+    // A coarse sample overlaps at most four blocks. Untouched ground contributes zero to
+    // all three sums, but still counts toward the area of the average.
+    private LooseSpot Average(in LooseSpot spot, Block? center, int x, int z, int step)
+    {
+        int x0 = x - step / 2, x1 = x + step / 2, z0 = z - step / 2, z1 = z + step / 2;
+        long rise = 0, pressed = 0, loosened = 0;
+        for (int bz = z0 >> 5; bz <= (z1 - 1) >> 5; bz++)
+            for (int bx = x0 >> 5; bx <= (x1 - 1) >> 5; bx++)
+            {
+                var block = bx == (x >> 5) && bz == (z >> 5) ? center : Peek(bx, bz);
+                if (block == null) continue;
+                int left = Math.Max(x0, bx * Size), right = Math.Min(x1, (bx + 1) * Size);
+                int top = Math.Max(z0, bz * Size), bottom = Math.Min(z1, (bz + 1) * Size);
+                for (int v = top; v < bottom; v++)
+                    for (int u = left; u < right; u++)
+                    {
+                        int k = Index(u, v);
+                        rise += block.Rise(k);
+                        pressed += block.Pressed[k];
+                        loosened += block.Loosened[k];
+                    }
+            }
+        float all = step * step;
+        return spot with { Rise = rise / (all * Units), Pressed = pressed / (all * Units), Loosened = loosened / (all * 255) };
     }
 
     private readonly float _cellArea;
@@ -276,7 +294,13 @@ public sealed partial class LooseGround
     {
         if (_last is { } last && last.X == x && last.Z == z) return last;
         if (_blocks.TryGetValue((x, z), out var block)) return _last = block;
-        block = _packed.Remove((x, z), out var data) ? Unpack(x, z, data) : Create(x, z);
+        if (_packed.TryGetValue((x, z), out var data))
+        {
+            // A terrain callback can fail. Keep the packed material until its replacement is ready.
+            block = Unpack(x, z, data);
+            _packed.Remove((x, z));
+        }
+        else block = Create(x, z);
         _blocks.Add((x, z), block);
         return _last = block;
     }
@@ -348,6 +372,11 @@ public sealed partial class LooseGround
     internal void Read(int x0, int z0, int width, int depth, Span<float> to)
     {
         Tops(x0, z0, width, depth, to);
+        AddRises(x0, z0, width, depth, to);
+    }
+
+    private void AddRises(int x0, int z0, int width, int depth, Span<float> to)
+    {
         for (int bz = z0 >> 5; bz <= z0 + depth - 1 >> 5; bz++)
             for (int bx = x0 >> 5; bx <= x0 + width - 1 >> 5; bx++)
             {

@@ -199,7 +199,7 @@ public sealed partial class LooseGround
             _work += (double)material.Firmness * (b.Pressed[i] + .5 * down) * down * _cellArea / ((double)Units * Units);
             int packed = Math.Clamp((int)(b.Amount[i] * packing) - b.Packed[i], 0, (int)(down * MathF.Min(1, 2 * packing)));
             b.Packed[i] = (ushort)(b.Packed[i] + packed);
-            b.Amount[i] = (ushort)(b.Amount[i] - (down - packed));
+            SetAmount(b, i, (ushort)(b.Amount[i] - (down - packed)));
             b.Pressed[i] = (ushort)Math.Min(ushort.MaxValue, b.Pressed[i] + down);
             b.Loosened[i] = 0;
             aside += down - packed;

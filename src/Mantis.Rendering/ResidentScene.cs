@@ -602,9 +602,31 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
                     (block.Until < float.MaxValue && lod.Limit(span.Center, span.Radius) / span.Most * .999f > block.BlendUntil ||
                      lod.Most(span.Center, span.Radius) / span.Least * 1.001f < block.From)) continue;
             }
-            if (Geometry.Visible(block.Min, block.Max, volume)) return true;
+            if (!Geometry.Visible(block.Min, block.Max, volume)) continue;
+            if ((block.Metric == RangeMetric.WorldError || block.Parent != 0) && !MayShowWorldLevel(i, lod)) continue;
+            return true;
         }
         return false;
+    }
+
+    // A world-space threshold applies to the entire block, including when inherited from a coarser cell.
+    private bool MayShowWorldLevel(int index, in LodProjection lod)
+    {
+        while (true)
+        {
+            ref readonly var level = ref Blocks[index];
+            if (level.Metric == RangeMetric.WorldError)
+            {
+                var center = (level.Low + level.High) * .5f;
+                var radius = (level.High - level.Low) * .5f;
+                // Allow for cancellation near the camera when the GPU projects large coordinates.
+                radius += (Vector3.Abs(center) + radius) * .00001f;
+                if (level.Until < float.MaxValue && lod.Limit(center, radius) * .999f > level.BlendUntil ||
+                    level.From > 0 && lod.Most(center, radius) * 1.001f < level.From) return false;
+            }
+            if (level.Parent == 0) return true;
+            index = level.Parent;
+        }
     }
 
     /// <summary>What the scene used when RenderGraph.ForScene last found nothing wrong with this page.</summary>

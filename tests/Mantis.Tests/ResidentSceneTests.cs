@@ -290,6 +290,75 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void WorldDetailCanExcludeAWholePageButKeepsDissolvesAndThresholds()
+    {
+        var box = new BatchBounds(new(-.2f, -.2f, .25f), new(.2f, .2f, .75f));
+        var view = Matrix4x4.Identity;
+        var lod = LodProjection.Create(view, 200, 200, 1);
+        Assert.Equal(.01f, lod.AllowedError(box));
+        var fine = ResidentRange.Detail(box, 0, .009f);
+        var coarse = ResidentRange.Detail(box, .011f);
+        var middle = ResidentRange.Detail(box, .009f, .011f);
+        Assert.False(MayShow(fine));
+        Assert.False(MayShow(coarse));
+        Assert.True(MayShow(middle));
+        Assert.False(MayShow(middle, fine));
+        Assert.False(MayShow(new ResidentRange(box), middle, coarse));
+        Assert.True(MayShow(middle, fine with { Blend = true }));
+        Assert.True(MayShow(ResidentRange.Detail(box, 0, .01f)));
+        Assert.True(MayShow(ResidentRange.Detail(box, .01f)));
+
+        bool MayShow(params ResidentRange[] ranges)
+        {
+            var world = new ResidentScene();
+            world.Add(Cell(0), ranges);
+            var scene = new Scene();
+            world.AppendTo(scene);
+            return Assert.Single(scene.Batches).Resident!.MayShow(view, default, lod);
+        }
+    }
+
+    [Fact]
+    public void OneCellCrossingTheNearPlaneKeepsTheFinePage()
+    {
+        var world = new ResidentScene();
+        var box = new BatchBounds(new(-.2f, -.2f, .25f), new(.2f, .2f, .75f));
+        var crossing = new BatchBounds(-Vector3.One, Vector3.One);
+        world.Add(Cell(0), [ResidentRange.Detail(box, 0, .005f)]);
+        world.Add(Cell(.2f), [ResidentRange.Detail(crossing, 0, .005f)]);
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var page = Assert.Single(scene.Batches).Resident!;
+        var view = Matrix4x4.Identity;
+        var lod = LodProjection.Create(view, 200, 200, 1);
+        Assert.False(page.InRange(page.Blocks[0], default, lod, 0));
+        Assert.True(page.InRange(page.Blocks[1], default, lod, 1));
+        Assert.True(page.MayShow(view, default, lod));
+    }
+
+    [Fact]
+    public void AWorldParentKeepsItsOwnScaleAtLargeCameraOffsets()
+    {
+        var eye = new Vector3(0, 0, 1_000_000);
+        var at = eye - new Vector3(0, 0, 32);
+        var model = Matrix4x4.CreateScale(8, 2, 1) * Matrix4x4.CreateTranslation(at);
+        var view = Matrix4x4.CreateTranslation(-eye) * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, 1, 100);
+        var jittered = TemporalAntialiasing.Jittered(view, new(.25f, -.4f), 200, 200);
+        var lod = LodProjection.Create(view, 200, 200, 1);
+        var world = new ResidentScene();
+        // The projected tolerance is about .04 in local space, .31 in world space.
+        world.Add(new Batch(Geometry.Cube, [new(model, Vector4.One)]),
+            [ResidentRange.Detail(new(-Vector3.One, Vector3.One), 0, .05f, perInstance: true),
+             ResidentRange.Detail(new(at - Vector3.One, at + Vector3.One), .3f, .4f)]);
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var page = Assert.Single(scene.Batches).Resident!;
+        Assert.True(page.InRange(page.Blocks[0], eye, lod, 0));
+        Assert.True(page.MayShow(jittered, eye, lod));
+        Assert.False(page.MayShow(jittered, eye, default));
+    }
+
+    [Fact]
     public void PickingSkipsInactiveCameraRanges()
     {
         var world = new ResidentScene();
