@@ -206,6 +206,8 @@ internal static class Reading
     // ---------------------------------------------------------------- the pilot
 
     /// <summary>A good player goes to the free place and stands, gives on what others have wished, and keeps what is written about the hunter. A bad one keeps everything.</summary>
+    /// <summary>What one does here, for <see cref="Goals"/>.</summary>
+    internal static (string Do, Vector3 At) Next(ProjectGame w, Now n) => All.TryGetValue(n, out var l) && l.Leaves >= 0 ? ("Listen to what is read out", Gate.On(-.4f, 2.2f, -2)) : ("Stand in the row before the gate, where the light waits", At(0, Yours) + new Vector3(0, .1f, 0));
     internal static PlayerCommand Guide(ProjectGame w, Now n, Func<Vector3, PlayerCommand, PlayerCommand> look, float skill)
     {
         if (!All.TryGetValue(n, out var l)) return default; var h = w.Hunter; var place = At(0, Yours); if (n.Asks) { var press = skill < .1f || l.Which == 3 && skill > .5f ? Use : Interact; return n.Heard > 160 && n.Ticks % 20 == 0 ? new(Held: press, Pressed: press) : default; }

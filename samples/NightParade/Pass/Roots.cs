@@ -104,6 +104,18 @@ internal static partial class Roots
     /// <summary>Where one kneels before the hollow, and where her gift lies.</summary>
     private static Vector3 Hands_ => Low(.35f, -5.1f, .30f);
 
+    /// <summary>What to do here now, in one plain line, and where. Until she wakes: her fight is Great's. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free || w.Fact("roots.grave") != "" || w.Fact("hunt.roots") is not ("" or "wakes")) return null; var h = w.Hunter.Feet; 
+        if (Exact.Far(h, Middle) > 12 || h.Y > Middle.Y + 3)
+        {
+            // First the mouth beside the road, then a few steps ahead on the way down.
+            var way = WayIn; int near = Enumerable.Range(0, way.Length).MinBy(i => Exact.Far(way[i], h)); bool outside = Exact.Far(way[near], h) > 2.6f || near > 2 && h.Y > way[0].Y + 5.6f;
+            return ("Go down into the hill under the broken trunk", outside ? Ground.On(way[0]) + new Vector3(0, .8f, 0) : (way[Math.Min(near + 2, way.Length - 1)] with { Y = h.Y + 1 }));
+        }
+        return !Is(w, "read") ? ("[look] Read the board at the head of the grave", In(Head) + new Vector3(0, 1.1f, .05f)) : !Is(w, "called") ? ("[look] Read the nineteen names aloud", In(Head) + new Vector3(.55f, .9f, .1f)) : null;
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var p = w.Hunter.Feet - Middle; if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land - 2) yield break; bool over = Over(w); if (Hunted(w)) yield break;

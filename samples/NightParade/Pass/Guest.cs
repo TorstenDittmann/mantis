@@ -30,6 +30,7 @@ internal sealed class Guest : Foe
     private int _wait = 70, _sure, _dog, _blown = -999; private float _cost; private bool _hit; private Vector3 _lost;
 
     public Guest(ProjectGame w, ColdWater.Now n, int seed) : base(5) { _w = w; _n = n; _dice = new SeededRandom(seed, 21); Health = 100; }
+    public override bool Cuttable => false;
     public override Vector3 Ink => new(.62f, .74f, .80f); public override bool Here => Mood != GuestMood.Gone;
     public override bool Hostile => Mood is not (GuestMood.Comes or GuestMood.Kneels or GuestMood.Drinks or GuestMood.Gone);
     public override bool Open => Mood is GuestMood.Holds or GuestMood.Bitten;

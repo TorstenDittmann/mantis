@@ -205,6 +205,7 @@ internal sealed class Teahouse : Hunt
         switch (s.Mood)
         {
             case SpiritMood.Snap when t < 66: return good ? t is >= 46 and < 64 ? Look(s.Heart, new(Held: Aim), .3) : Look(s.Heart, default, .3) : n.Answer == 2 ? Look(s.Heart, new(Held: Aim)) : Look(s.Heart, new(MoveY: -.4));
+            case SpiritMood.Swallow when t < 62: return good && t > 20 + (1 - skill) * 16 ? Swing(s.Heart) : n.Answer == 2 && t > 40 ? Look(s.Heart, new(Held: Aim)) : Look(s.Heart, new(MoveY: -.5));
             case SpiritMood.Spit when t < 72: return good && t == 36 ? Look(s.Heart, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(s.Heart, new(MoveX: n.Answer > 0 && t > 26 ? 1 : 0));
         }
         if (s.Open) return Swing(s.Heart); if (w.Fact("lantern.name") != "" && !n.Thrown && s.Mood == SpiritMood.Stalk && far < 6 && s.Glow > .5f && skill > .5f && Dot(Unit(s.Heart - h.Eyes), h.Sight) > .93f) return Press(Use);

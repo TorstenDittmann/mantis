@@ -37,7 +37,7 @@ internal sealed partial class Parade : Hunt
         /// <summary>Went is how far this one has walked, for the legs. Looks is how far the head has turned to whoever does not belong here, from 0 to 1. Lifts is how high a lantern is held, or how high somebody with one leg is in the air.</summary>
         public Vector3 Feet, Before, Ahead = new(0, 0, 1); public float Went, WentBefore, Looks, LooksBefore, Lifts, LiftsBefore, Bows, BowsBefore; public bool Stares;
         /// <summary>The last of them has no place of its own. It walks at your sleeve, wherever you are.</summary>
-        public bool Beside => Seed == 15; public Vector3? Takes; public float Took; /* only in the dark: what a lantern or somebody from the pond does and since when, and how far one has fallen apart */ public string Act = ""; public int Since, Nods; public float Fell, FellBefore; public float Back_ = back, Side_ = side;
+        public bool Beside => Seed == 15; public Vector3? Takes; public float Took; /* only in the dark: what a lantern or somebody from the pond does and since when, and how far one has fallen apart */ public string Act = ""; public int Since, Nods; public float Fell, FellBefore, Wide; public float Back_ = back, Side_ = side;
     }
 
     internal sealed class Now

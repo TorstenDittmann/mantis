@@ -158,6 +158,15 @@ internal static class Watch
         return Next(w, "watch.day", "“You come over the pass,” says the watchman. “Then you have not seen them yet. A good town. Loud.”", "“By day I fetch wood,” he says. “There is always some down there.”", lied ? "“You heard them,” he says. “So.”" : "“Come at night,” he says. “You hear further at night.”");
     }
 
+    /// <summary>What to do here now, in one plain line, and where. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (!There(w) || Gone(w)) return null; bool met = w.Fact("watch.met") != ""; var him = Games.TryGetValue(w, out var n) ? On(n.At, 1.4f) : On(Fire, 1.4f);
+        if (Ended(w) == "told") return null; if (Ended(w) != "") return n is { Lamp: true } ? ("Go with the watchman", him) : ("Go back to the watchman", him);
+        if (!Night(w)) return ("[look] Sit down at the watchman's fire until dark", On(Fire, .6f));
+        if (!met) return ("[look] Talk to the watchman", him); if (w.Fact("watch.knows") == "") return ("[look] Look at his firewood", On(Pile, .85f));
+        return ("[look] Strike the clappers in the tower in the snow", On(Tower, 1.35f));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!There(w) || !Games.TryGetValue(w, out var n) || n.Asks) yield break; var feet = w.Hunter.Feet; float up = Exact.Far(feet, On(Hut)), down = Exact.Far(feet, On(Tower)); bool gone = Gone(w);
@@ -165,6 +174,7 @@ internal static class Watch
         {
             if (!gone && !n.Busy && !n.Sleeps) yield return new("talk.watch", On(n.At, n.Sits ? 1.05f : 1.4f), "Talk to the watchman", x => { x.Facts["watch.met"] = "1"; var now = Of(x); Says(x, now, Line(x, now)); }) { Reach = 2.7f };
             if (n.Sleeps && !gone) yield return new("watch.sleeps", On(n.At, 1.0f), "Look at the watchman", x => x.Tell("He sleeps. His hands still hold something that they no longer have.", 260)) { Reach = 2.4f };
+            if (!Night(w) && Ended(w) == "") yield return new("watch.wait", On(Fire, .6f), "Sit down until dark", x => { x.Hour = 17.8f; x.Cue("cloth", x.Hunter.Feet, .5f); x.Tell("It gets dark early up here. The watchman takes up his clappers.", 260); }) { Reach = 2.6f };
             yield return new("watch.wood", On(Pile, .85f), "Look at the firewood", x => { x.Facts["watch.knows"] = "1"; x.Tell(Gone(x) ? "The pile has not grown smaller." : "Beams with holes for other beams. Half a sign: sake. A post with the marks of a child that grew.", 380); }) { Reach = 2.6f };
             if (Ended(w) != "" && (gone || n.Sleeps || n.Lamp)) yield return new("watch.clap", At(1.36f, 1.35f, 1.30f), "Strike the clappers", x => Strikes(x, false)) { Reach = 2.4f };
             if (gone) yield return new("watch.bed", At(-.3f, .75f, -.3f), "Look at the bed", x => x.Tell(Ended(x) == "answered" ? "The blanket is folded. Nobody will need it tonight." : "The straw is still pressed down where he lay. It is cold.", 260)) { Reach = 2.4f };
@@ -312,7 +322,7 @@ internal static class Watch
         for (int i = 0; i < Sticks - 1; i++) deep.Cap(L(Stick(i), .72f + .10f * Dice(i, 47)), .030f, .035f, i, .045f);
         return (new House("pass-watch", (m, fine, _) => { m.At = fine.At = Matrix4x4.CreateTranslation(-Hill); Beacon(m, fine); Wood(m, fine); }, 5) { Plain = 40, Casts = 0b0011 }, new House("pass-watch-town", (m, fine, _) => { m.At = fine.At = Matrix4x4.CreateTranslation(-Heart); Town(m, fine); }, 24) { Plain = 30, Casts = 0b0011 }, snow.Done(.32f), deep.Done(.22f));
     });
-    public static IEnumerable<Action> Parts() { yield return () => { while (Made.Value.All.Ahead()) { } while (Made.Value.Below.Ahead()) { } }; yield return () => { foreach (var h in (House[])[Lodge, Blocks, Sledge]) while (h.Ahead()) { } }; foreach (var part in Folk.People.Ahead(("yohei", Folk.Likeness.Kind.Out, false))) yield return part; }
+    public static IEnumerable<Action> Parts() { yield return () => { while (Made.Value.All.Ahead()) { } while (Made.Value.Below.Ahead()) { } }; yield return () => { foreach (var h in (House[])[Lodge, Blocks, Sledge, Guests]) while (h.Ahead()) { } }; foreach (var part in Folk.People.Ahead(("yohei", Folk.Likeness.Kind.Out, false))) yield return part; }
 
     // ---------------------------------------------------------------- the picture
 
@@ -326,17 +336,20 @@ internal static class Watch
         }
         if (canvas.Sees(On(-25, 10), 30, 330)) canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "pass-watch-snow", Passes = RenderPass.Color, Layers = Shades.Fine });
         if (canvas.Sees(On(-70, 2), 38, 330)) { below.Draw(canvas, Matrix4x4.CreateTranslation(Heart) * here); canvas.Scene.Batches.Add(new(deep, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "pass-watch-town-snow", Passes = RenderPass.Color, Layers = Shades.Fine }); var hang = On(Tower + new Vector2(.86f, .80f), 1.70f); Blocks.Draw(canvas, Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(hang), RenderPass.Color); if (gone && Ended(w) == "answered" && night) { var lamp = On(Tower + new Vector2(-.30f, .72f), 2.75f); Pool_.Draw(canvas, Matrix4x4.CreateTranslation(lamp), RenderPass.Color); canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .02f, 0), new Vector3(1, .52f, .20f) * .55f, 9, false) with { Scatter = .4f }); } }
+        // The hut turns its back to the road, and so a lantern hangs there for whoever comes up.
+        if (night && !gone && canvas.Sees(On(Hut, 2), 3, 330)) { var lamp = At(1.95f, 1.80f, -1.62f); Guests.Draw(canvas, Matrix4x4.CreateRotationZ(.05f * Sin(t * .9f)) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color, moves: true); canvas.Lights.Add(LocalLight.Point(lamp - new Vector3(0, .3f, 0), new Vector3(1, .54f, .20f) * 3.2f * (1 + .04f * Sin(t * 3.1f)), 15, false) with { Scatter = .3f }); }
         var fire = On(Fire, 1.55f); float far = Vector3.Distance(canvas.Eye, fire), flare = Smooth(0, 60, n.Flare) * Smooth(260, 200, n.Flare);
         if (far < 330) { (_smoke ??= new(EffectLibrary.Smoke(.75f, .72f).Layers[0].Effect, 131, On(Fire, 2.9f), 0)).Advance(t); _smoke.Draw(canvas.Scene); }
         if (night)
         {
             if (far < 330) foreach (var one in _fire ??= [new(EffectLibrary.Flames(1.05f), 132, fire, 0), new(EffectLibrary.Embers(.75f), 133, fire, 0)]) { one.Advance(t); one.Draw(canvas.Scene); }
-            canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.05f * Sin(t * 7), .55f, .05f * Cos(t * 5)), new Vector3(1, .42f, .13f) * (1.25f + 1.6f * flare) * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), 26, far < 24) with { Scatter = .45f, Falloff = 1.3f });
+            canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.05f * Sin(t * 7), .55f, .05f * Cos(t * 5)), new Vector3(1, .42f, .13f) * (5.5f + 5 * flare) * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), 34, far < 24) with { Scatter = .45f, Falloff = 1.3f });
         }
         else canvas.Lights.Add(LocalLight.Point(fire - new Vector3(0, .1f, 0), new Vector3(1, .30f, .08f) * .10f, 3, false));
         if (gone) return; var feet = canvas.Between(On(n.Was), On(n.At)); if (n.Sits) feet = At(0, .46f, .55f); if (!canvas.Sees(feet, 2.5f, 150)) return; string? says = w.VoiceTicks > 0 && w.Voice == n.Text ? n.Text : null; bool claps = n.Strikes > 0;
         var look = says != null || Vector3.Distance(canvas.Eye, feet) < 3 && !claps && !n.Lamp ? canvas.Eye : n.Lamp || claps ? feet + n.Ahead * 9 + new Vector3(0, -1.5f, 0) : night ? fire : On(-40, 6, -4);
         Folk.People.Draw(canvas, new("yohei", feet, n.Ahead, n.Sleeps ? null : look, n.Sits, says, (w.Tick - n.Since) / 60f, .06f, Asleep: n.Sleeps, Speed: n.Speed, Lamp: n.Lamp, Holds: !claps && !n.Lamp, Does: claps ? Folk.Work.Clappers : Folk.Work.None, Beat: claps ? n.Beat : null));
     }
+    private static readonly House Guests = new("pass-watch-guests", (m, _, _) => { Dress.Lantern(m, default, .20f, Looks.Lit, .46f); m.Timber(Grey, new(-.55f, .34f, .45f), new(.06f, .34f, -.05f), .07f, .07f); m.Tube(Looks.Rope, [new(0, .34f, 0), new(0, .16f, 0)], _ => .014f, null, 5); }, 1.2f) { Throws = false };
     private static readonly House Pool_ = new("pass-watch-lamp", (m, _, _) => Dress.Lantern(m, default, .15f, Looks.Lit, .30f), 1);
 }

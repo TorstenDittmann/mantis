@@ -121,27 +121,33 @@ public sealed partial class ProjectGame
         {
             if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to); if (Noticed != null && far < 9 && h.When?.Invoke(this) != false) Noticed.Add(h);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
-            float straight = Dot(Unit(to), Hunter.Sight);
+            float straight = Dot(Unit(to), Hunter.Sight) + (Tale.Goals.Asks(this, h.At) ? .1f : 0); // What the mark stands on comes before what hangs beside it.
             if (straight > near) (best, near) = (h, straight);
         }
-        if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
-        if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
-        foreach (var h in Island.Wayside.Handles(this)) Try(h);
-        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Sites.All.Handles(this)) Try(h);
-        foreach (var h in Beams.Handles(this)) Try(h); foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h); foreach (var h in Coast.Ferry.Handles(this)) Try(h);
-        foreach (var h in White.Neighbours.Handles(this)) Try(h);
-        foreach (var h in Tale.Evening.Left(this)) Try(h);
-        foreach (var h in Tale.Remains.Handles(this)) Try(h);
-        foreach (var h in Tale.Count.Handles(this)) Try(h);
-        foreach (var h in Tale.Tablet.Handles(this)) Try(h);
-        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h); foreach (var h in Yokai.Silk.Handles(this)) Try(h);
-        foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h);
-        if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
-        if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
+        foreach (var h in Everything()) Try(h);
+        return best;
+    }
+    /// <summary>All that lies near and could be done now, also what is not in reach yet.</summary>
+    internal IEnumerable<Handle> Everything()
+    {
+        if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) yield return h; yield break; }
+        if (Here != null) foreach (var h in Here.Plan.Handles) yield return h;
+        foreach (var h in Island.Wayside.Handles(this)) yield return h;
+        foreach (var h in Tale.Parting.Hands(this)) yield return h; foreach (var h in Pass.Neighbours.Handles(this)) yield return h; foreach (var h in Sites.All.Handles(this)) yield return h;
+        foreach (var h in Beams.Handles(this)) yield return h; foreach (var h in Coast.Skiff.Handles(this)) yield return h; foreach (var h in Coast.Knocks.Handles(this)) yield return h; foreach (var h in Coast.Ferry.Handles(this)) yield return h;
+        foreach (var h in White.Neighbours.Handles(this)) yield return h;
+        foreach (var h in Tale.Evening.Left(this)) yield return h;
+        foreach (var h in Tale.Remains.Handles(this)) yield return h;
+        foreach (var h in Tale.Count.Handles(this)) yield return h;
+        foreach (var h in Tale.Tablet.Handles(this)) yield return h;
+        foreach (var h in Tale.Bride.Handles(this)) yield return h; foreach (var h in Tale.Offering.Handles(this)) yield return h; foreach (var h in Tale.Byway.Handles(this)) yield return h; foreach (var h in Yokai.Beans.Handles(this)) yield return h; foreach (var h in Yokai.Silk.Handles(this)) yield return h;
+        foreach (var h in Hounds.Kuzuha.Handles(this)) yield return h; foreach (var h in Hounds.Tarn.Handles(this)) yield return h; foreach (var h in Hounds.Sling.Handles(this)) yield return h; foreach (var h in Hounds.Coldfire.Handles(this)) yield return h; foreach (var h in Hounds.Whiteout.Handles(this)) yield return h; foreach (var h in Hounds.Roadside.Handles(this)) yield return h; foreach (var h in Hounds.Shoal.Handles(this)) yield return h;
+        if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) yield return h; foreach (var h in Hounds.Cats.Handles(this)) yield return h; }
+        foreach (var h in Tale.Goals.Handles(this)) yield return h;
+        if (Running != null) foreach (var h in Running.Handles(this)) yield return h;
         foreach (var soul in Souls)
             if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
-                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + (soul.Name.StartsWith("The ") ? "the " + soul.Name[4..] : soul.Name), w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
-        return best;
+                yield return new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + (soul.Name.StartsWith("The ") ? "the " + soul.Name[4..] : soul.Name), w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f };
     }
 
     // ---------------------------------------------------------------- contracts

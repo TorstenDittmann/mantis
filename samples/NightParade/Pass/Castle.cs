@@ -148,6 +148,19 @@ internal static partial class Castle
     private static readonly Vector3 GripL = World(Men[Spearman], Poses[10].HandL), GripR = World(Men[Spearman], Poses[10].HandR), SpearWay = Vector3.Normalize(GripL - GripR), SpearEnd = GripR - SpearWay * .55f, Knife = World(Men[Boy], Poses[11].HandR);
     private static readonly Vector3 StoneAt = World(Men[Carrier], new(.02f, 1.62f, .30f)), StoneFrom = new(StoneAt.X + .2f, Court + Rise + 5.0f, 2.1f), StoneLies = new(StoneAt.X - 1.15f, Court + .16f, StoneAt.Z + .55f); private static Vector3 StoneTo => Middle + StoneLies;
 
+    /// <summary>What to do here now, in one plain line, and where. Until he rises: his fight is Great's. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (!There(w) || Thawed(w) || Is(w, "awake")) return null; var door = At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f);
+        if (w.Fact("gate.word") == "") return w.Fact("said.castle.door") != "" && int.TryParse(w.Fact("said.castle.hear"), out _) && Exact.Far(w.Hunter.Feet, Middle) < 40 ? ("[look] Listen to one man after the other until one says the word", World(Men[4], new(0, 1.2f, 0)) + Middle) : ShutGate.Next(w);
+        // One way leads in: over the dam in the west and through the gate.
+        float x = w.Hunter.Feet.X - Middle.X, z = w.Hunter.Feet.Z - Middle.Z; if (Outside(x, z) > -5 && !Within(w.Hunter.Eyes)) return ("Go into the castle through its gate", Abs(z - GateAt.Y) < 3.4f && x is > -56 and < 0 ? At(-27, Court + 1.4f, GateAt.Y) : At(-54, 3.5f, GateAt.Y));
+        // The door lies at the top of steps that begin in the south.
+        if (!Is(w, "knock") && w.Hunter.Feet.Y < Middle.Y + Court + Rise - .3f && Abs(x - KeepAt.X - .3f) > 1.6f) return ("Go to the steps of the keep", At(KeepAt.X + .3f, Court + 1.4f, 8.5f));
+        if (w.Fact("said.castle.door") == "") return ("[look] Lay your hand on the great door", door); if (!Is(w, "knock")) return ("[look] Say the word of the gate", door);
+        var h = w.Hunter.Feet; if (!Within(w.Hunter.Eyes)) return ("Go into the hall", Hall + new Vector3(0, 1.2f, 12)); int lit = w.Fact("castle.fires").Length; int near = Enumerable.Range(0, Basins.Length).Where(i => !Burns(w, i)).DefaultIfEmpty(0).MinBy(i => Exact.Far(Hall + Basins[i], h));
+        return lit >= 2 ? null : (lit == 0 ? "[look] Light two of the fire basins" : "[look] Light one more basin", Hall + Basins[near] + new Vector3(0, 1.1f, 0));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!There(w)) yield break; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (!Thawed(w)) foreach (var one in Fires(w)) yield return one; if (Outside(x, z) > 2) yield break; var n = Of(w); if (Within(h.Eyes)) { foreach (var one in InHall(w)) yield return one; yield break; }
