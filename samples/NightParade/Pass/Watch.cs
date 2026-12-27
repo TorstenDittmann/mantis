@@ -158,6 +158,15 @@ internal static class Watch
         return Next(w, "watch.day", "“You come over the pass,” says the watchman. “Then you have not seen them yet. A good town. Loud.”", "“By day I fetch wood,” he says. “There is always some down there.”", lied ? "“You heard them,” he says. “So.”" : "“Come at night,” he says. “You hear further at night.”");
     }
 
+    /// <summary>What to do here now, in one plain line, and where. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (!There(w) || Gone(w)) return null; bool met = w.Fact("watch.met") != ""; var him = Games.TryGetValue(w, out var n) ? On(n.At, 1.4f) : On(Fire, 1.4f);
+        if (Ended(w) == "told") return null; if (Ended(w) != "") return n is { Lamp: true } ? ("Go with the watchman", him) : ("Go back to the watchman", him);
+        if (!Night(w)) return ("[look] Sit down at the watchman's fire until dark", On(Fire, .6f));
+        if (!met) return ("[look] Talk to the watchman", him); if (w.Fact("watch.knows") == "") return ("[look] Look at his firewood", On(Pile, .85f));
+        return ("[look] Strike the clappers in the tower in the snow", On(Tower, 1.35f));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!There(w) || !Games.TryGetValue(w, out var n) || n.Asks) yield break; var feet = w.Hunter.Feet; float up = Exact.Far(feet, On(Hut)), down = Exact.Far(feet, On(Tower)); bool gone = Gone(w);
@@ -165,6 +174,7 @@ internal static class Watch
         {
             if (!gone && !n.Busy && !n.Sleeps) yield return new("talk.watch", On(n.At, n.Sits ? 1.05f : 1.4f), "Talk to the watchman", x => { x.Facts["watch.met"] = "1"; var now = Of(x); Says(x, now, Line(x, now)); }) { Reach = 2.7f };
             if (n.Sleeps && !gone) yield return new("watch.sleeps", On(n.At, 1.0f), "Look at the watchman", x => x.Tell("He sleeps. His hands still hold something that they no longer have.", 260)) { Reach = 2.4f };
+            if (!Night(w) && Ended(w) == "") yield return new("watch.wait", On(Fire, .6f), "Sit down until dark", x => { x.Hour = 17.8f; x.Cue("cloth", x.Hunter.Feet, .5f); x.Tell("It gets dark early up here. The watchman takes up his clappers.", 260); }) { Reach = 2.6f };
             yield return new("watch.wood", On(Pile, .85f), "Look at the firewood", x => { x.Facts["watch.knows"] = "1"; x.Tell(Gone(x) ? "The pile has not grown smaller." : "Beams with holes for other beams. Half a sign: sake. A post with the marks of a child that grew.", 380); }) { Reach = 2.6f };
             if (Ended(w) != "" && (gone || n.Sleeps || n.Lamp)) yield return new("watch.clap", At(1.36f, 1.35f, 1.30f), "Strike the clappers", x => Strikes(x, false)) { Reach = 2.4f };
             if (gone) yield return new("watch.bed", At(-.3f, .75f, -.3f), "Look at the bed", x => x.Tell(Ended(x) == "answered" ? "The blanket is folded. Nobody will need it tonight." : "The straw is still pressed down where he lay. It is cold.", 260)) { Reach = 2.4f };
