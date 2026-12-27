@@ -160,8 +160,12 @@ internal sealed partial class Parade : Hunt
         if (n.Head == default) n.Head = n.HeadBefore = home; var way = goal - n.Head; float far = Length(way), most = n.Asks ? 3.6f : 2.6f; n.Head += Scale(way, Math.Min(.05f, most / 60 / Math.Max(.01f, far))) + Scale(her.Ahead, n.V / 60 * .8f); n.Sees = n.Sees == default ? sees : Mix(n.Sees, sees, .06f);
     }
     /// <summary>How far every light around one has gone out.</summary>
+    /// <summary>How loud the drums of the row are. They come nearer with the gate, and where everybody stands they have stopped.</summary>
+    internal static float Drums(ProjectGame w) => w.Running is Parade && Of(w) is { Row: 4 } n && Reading.File(n) > 0 ? .25f + .75f * Math.Clamp(1 - (Far(w.Hunter.Feet, Mountain.Gate.On(0, 0, 0)) - 25) / 190, 0, 1) : 0;
     /// <summary>How clear the night is: on the way down to the first gate one has to see the lanterns that go ahead, and behind it the whole road.</summary>
     internal static float Wide(ProjectGame w) => w.Running is Parade ? Of(w) switch { { Row: 4 } n when Reading.File(n) > 0 => Math.Clamp(Far(w.Hunter.Feet, Mountain.Gate.On(0, 0, 0)) / 25 - .6f, 0, 1), { Row: 5 } => 1, _ => 0 } : 0;
+    /// <summary>The same for the mist. At the gate some of it stays away too, or the last steps before the light would be the darkest of the way.</summary>
+    internal static float Thin(ProjectGame w) => w.Running is Parade && Of(w).Row == 4 ? MathF.Max(.55f, Wide(w)) : Wide(w);
     internal static float Lid(ProjectGame w, float blend) => w.Running is Parade ? Easing.Smooth(float.Lerp(Of(w).LidBefore, Of(w).Lid, blend)) : 0;
     /// <summary>Between two files one makes small steps, and whoever runs only runs into a back. While they stand there is no way through: one pushes against sleeves. And where they have begun to stare they close up.</summary>
     internal static float Close(ProjectGame w, bool run) => w.Running is not Parade || Of(w) is not { In: true } n ? 1 : n.V < Pace * .5f ? .05f : (run ? .26f : w.Hunter.Crouched ? .62f : n.Row > 0 ? .52f : .43f) * (n.Doubt > .26f ? .8f : 1);

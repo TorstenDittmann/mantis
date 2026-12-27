@@ -23,7 +23,7 @@ internal sealed record Nature(string Name, string Called, string Book, string We
 
     public static readonly Nature[] All =
     [
-        new("Hihi", "the laughing one", "An old baboon, strong as ten men. The sight of a person makes it laugh, and then its upper lip folds up over its eyes.", "While it laughs, it is blind.")
+        new("Hihi", "the laughing one", "An old baboon, strong as ten men. In every old picture it sits under a tree, and dry. The sight of a person makes it laugh, and then its upper lip folds up over its eyes.", "While it laughs, it is blind.")
         {
             Laughs = true,
             Signs =
