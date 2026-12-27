@@ -36,7 +36,7 @@ args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net11.0/mantis.dll", "mcp", 
 
 The transport is newline-delimited JSON-RPC over stdio. A client initializes the session and calls `tools/list` to obtain input schemas. The process listens on no network ports. Diagnostics go to stderr. The server serves one game. Without `--project` it takes the game in the folder where it starts, or says that there is none.
 
-The [packaged CLI](projects.md#install-a-packaged-build) can run project tools without an engine checkout. Set the MCP command to the absolute installed executable and set its arguments to `["mcp", "--project", "/absolute/path/to/game"]`.
+The [packaged CLI](projects.md#install-a-packaged-build) can run project tools without an engine checkout. Set the MCP command to `mantis` and set its arguments to `["mcp", "--project", "/absolute/path/to/game"]`.
 
 To install an optional project-local tool, run these commands once. This development package is built locally and the manifest is ignored by Git. Use the DLL while changing source frequently to avoid running a cached package.
 

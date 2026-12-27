@@ -962,27 +962,51 @@ export const modules = (
   url: `${REPO}/tree/main/src/Mantis.${name}`,
 }));
 
-export const install: { t: string; p: string; code?: string }[] = [
+const RAW = "https://raw.githubusercontent.com/TorstenDittmann/mantis/main";
+export const installUnix = `curl -fsSL ${RAW}/install.sh | sh`;
+export const installWindows = `irm ${RAW}/install.ps1 | iex`;
+export const install: {
+  t: string;
+  p: string;
+  code?: string;
+  more?: { p: string; code?: string }[];
+}[] = [
   {
     t: "Install the .NET 11 SDK",
-    p: `Then download <a href="${RELEASE}">Mantis ${VERSION}</a>, check the ZIP against its SHA-256 and extract it.`,
+    p: 'Get it <a href="https://dotnet.microsoft.com/download/dotnet/11.0">from Microsoft</a>, or run <code>mise use -g dotnet@11</code> if you use mise.',
   },
   {
-    t: "Install the tool",
-    p: "Run this in the extracted folder.",
-    code: `dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version ${VERSION}`,
+    t: "Install Mantis",
+    p: "On macOS and Linux, run this in any folder.",
+    code: installUnix,
+    more: [
+      { p: "On Windows, run this in PowerShell.", code: installWindows },
+      {
+        p: `Both fetch the newest release from <a href="${REPO}/releases">GitHub</a>, check it and put <code>mantis</code> on your PATH. Run the same command again to update. You can also <a href="guide-beta-start.html#install-with-mise">install with mise</a>.`,
+      },
+    ],
   },
   {
     t: "Create a game and play it",
     p: "<code>new</code> writes a small playable game to <code>MyGame/Game.cs</code>. <code>--watch</code> reloads assets as you edit them. For a plain base instead, add <code>--template</code> with <code>first-person</code>, <code>third-person</code>, <code>platformer</code>, <code>top-down</code> or <code>driving</code>.",
-    code: "./tools/mantis new MyGame\n./tools/mantis play --project MyGame --watch",
+    code: "mantis new MyGame\nmantis play --project MyGame --watch",
   },
   {
     t: "Export it",
     p: "The desktop build runs on its own. The web build is a folder for any static host.",
-    code: "./tools/mantis export desktop --project MyGame --out desktop\n./tools/mantis export web --project MyGame --out web",
+    code: "mantis export desktop --project MyGame --out desktop\nmantis export web --project MyGame --out web",
   },
 ];
+// The same prompt is in docs/beta-start.md. tests/install.cs compares the two.
+export const setupPrompt = `Set up Mantis, a C# game engine, on this computer and make a first game with it.
+
+1. Run \`dotnet --list-sdks\`. If no 11.x SDK is listed, install the .NET 11 SDK: with \`mise use -g dotnet@11\` if I use mise, otherwise from https://dotnet.microsoft.com/download/dotnet/11.0. Ask me before anything that needs administrator rights.
+2. Install the \`mantis\` command. On macOS and Linux run \`curl -fsSL https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.sh | sh\`. In PowerShell on Windows run \`irm https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.ps1 | iex\`. If it says that it changed the PATH, use the new PATH for your next commands too.
+3. Run \`mantis doctor --json\`. Go on when \`ready\` is true, otherwise fix what it reports.
+4. Ask me for a name and whether I want the small duck rescue game or a plain base: first-person, third-person, platformer, top-down or driving. Create it with \`mantis new NAME\`, plus \`--template BASE\` for a plain base.
+5. Read NAME/AGENTS.md, then run \`mantis check --project NAME\`.
+6. Add a local MCP server called mantis to your own settings, unless the project already has one. Its command is \`mantis\` and its arguments are \`mcp\`, \`--project\` and the absolute path of the game. Tell me if I have to restart you to load it.
+7. Tell me that \`mantis play --project NAME --watch\` starts the game, and ask what we should build. Look things up with \`mantis docs\`.`;
 export const agentConfig = `{
   "mcpServers": {
     "mantis": { "command": "mantis", "args": ["mcp", "--project", "."] }

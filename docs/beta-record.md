@@ -20,7 +20,7 @@ python3 tools/beta_kit.py artifacts/beta-rebuild artifacts/kits
 (cd artifacts/kits && sha256sum -c *.zip.sha256)
 ```
 
-The two isolated builds differed only in ZIP dates. Normalizing those fields produced identical packages. The [maintainer guide](maintainers.md#developer-beta) lists installation, review and recovery tests. The six commands in the [kit guide](beta-start.md#install-the-local-tool) ran from a clean extraction with an empty package cache. The tool and both doctor reports returned the expected version.
+The two isolated builds differed only in ZIP dates. Normalizing those fields produced identical packages. The [maintainer guide](maintainers.md#developer-beta) lists installation, review and recovery tests. The six commands in the [kit guide](beta-start.md#install-from-the-zip) ran from a clean extraction with an empty package cache. The tool and both doctor reports returned the expected version.
 
 ## Independent first session
 

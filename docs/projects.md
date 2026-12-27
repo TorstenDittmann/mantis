@@ -4,18 +4,17 @@ Install the .NET 11 SDK. Games can live in their own repositories. The Mantis to
 
 ## Install a packaged build
 
-Extract the [developer beta kit](beta-start.md) or place the exact Mantis package in a local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
+[Install the `mantis` command](beta-start.md#install) with the script, with mise or from the ZIP. Then run a new game from a folder outside the Mantis checkout.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.14
-./tools/mantis --version
-./tools/mantis doctor --json
-./tools/mantis new Tidepool
-./tools/mantis run --project Tidepool --verify --expect-complete
-./tools/mantis mcp --project Tidepool
+mantis --version
+mantis doctor --json
+mantis new Tidepool
+mantis run --project Tidepool --verify --expect-complete
+mantis mcp --project Tidepool
 ```
 
-Use `tools/mantis.exe` on Windows. The last command starts an MCP server on standard input and output. For the rest of this guide, put the tools directory on your PATH or use the full tool path.
+The last command starts an MCP server on standard input and output.
 
 The tool copies its bundled source to a content-specific directory under the game's ignored `obj/mantis` folder. Each project builds its own copy. Deleting generated output is safe between builds. The next `mantis check` restores the SDK. The NuGet cache stays free of build output. An explicit `MANTIS_ROOT` selects a trusted checkout instead. Desktop and web exports still need their .NET runtime packs, and desktop builds download the checksummed wgpu-native libraries.
 
