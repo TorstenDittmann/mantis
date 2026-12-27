@@ -61,7 +61,7 @@ internal sealed class Satori : Foe
     }
     /// <summary>One sees the lifted hand. After that a guard helps as against anybody.</summary>
     public override int Soon => Mood == Hears.Strikes && Ticks < 41 ? 41 - Ticks : -1; public override string NowComes => Mood == Hears.Strikes ? "nails" : "";
-    public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
+    public override bool Fills => true; public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} accidents {Accidents} evades {Evades} known {Known}{(Dark ? " dark" : "")} at {Feet:0.0} wait {_wait} open {Open}";
     public void Go(Hears mood) { (Mood, Ticks, _hit) = (mood, 0, false); }
     public void Place(Vector3 at, Vector3 ahead) { Feet = Ground.On(at); Ahead = Unit(Flat(ahead)); Go(Hears.Listens); Stand(); Array.Copy(Body, Before, Body.Length); }
