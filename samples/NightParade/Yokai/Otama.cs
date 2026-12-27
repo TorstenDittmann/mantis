@@ -49,7 +49,7 @@ internal sealed class Otama : Hunt
     // The left edge of the leaf, which slides to the right.
     private static readonly Lazy<Vector3> Gap_ = new(() => { var (_, at, way) = Momiji.Doors.First(d => d.House == Teahouse_); return Ground.On(at + Scale(way, -.5f) - Scale(new(way.Z, 0, -way.X), .74f), 1.32f); });
     public static Vector3 Gap => Gap_.Value;
-    private static Vector3 Bench => Momiji.On(13.4f, -2.35f, .5f);
+    internal static Vector3 Bench => Momiji.On(13.4f, -2.35f, .5f);
     private static readonly Lazy<Stop[]> Round = new(() =>
     [
         new(Momiji.On(16.3f, -1.95f, 1.55f), Momiji.On(18, 0, 1.6f)), new(Momiji.On(18.5f, -.6f, 2.3f), Momiji.On(22, 4, 1.7f)), new(Momiji.On(20.6f, 1.90f, 1.62f), Momiji.On(20.6f, 4.2f, 1.6f), 250),
@@ -153,8 +153,8 @@ internal sealed class Otama : Hunt
         "fright" or "cut" => "“My throat,” says Otama. “I must have sung in my sleep.”", "shut" => "“I dreamed I was locked out,” says Otama. “I knocked with my forehead.”", _ => "“I dream of windows,” says Otama. “Stupid dreams. Everybody is asleep.”"
     };
     /// <summary>Where the headman stands in the morning, before the boards with his book.</summary>
-    private static Vector3 Counter => Ground.On(Town.Head + Scale(Unit(Flat(Momiji.On(4, 0) - Momiji.On(-4, 0))), 2.4f));
-    private static bool Knows(ProjectGame w) => w.Fact("otama.face") != "" || w.Fact("otama.in") != "";
+    internal static Vector3 Counter => Ground.On(Town.Head + Scale(Unit(Flat(Momiji.On(4, 0) - Momiji.On(-4, 0))), 2.4f));
+    internal static bool Knows(ProjectGame w) => w.Fact("otama.face") != "" || w.Fact("otama.in") != "";
 
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {

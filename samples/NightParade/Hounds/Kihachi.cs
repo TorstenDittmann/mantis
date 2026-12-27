@@ -30,7 +30,7 @@ internal sealed class Kihachi
     private static Vector3 Ahead => Unit(Scale(Astray.On(Astray.Paper, Astray.Paper.Length - 2), -1) + Scale(Right(Astray.On(Astray.Paper, Astray.Paper.Length - 2)), .35f));
     private static Matrix4x4 His => Matrix4x4.CreateRotationY(MathF.Atan2(Ahead.X, Ahead.Z)) * Matrix4x4.CreateTranslation(Feet);
     private static Vector3 On(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), His);
-    private static readonly Vector3 Sheet_ = new(.02f, .315f, .43f), Hat_ = new(.52f, .06f, .52f);
+    internal static Vector3 Hands => On(.06f, .42f, .30f); private static readonly Vector3 Sheet_ = new(.02f, .315f, .43f), Hat_ = new(.52f, .06f, .52f);
 
     /// <summary>Where his hat lies once it is off his head.</summary>
     public static Vector3 Hat => On(Hat_.X, Hat_.Y, Hat_.Z);
@@ -52,7 +52,7 @@ internal sealed class Kihachi
         if (far < 2.4f && !n._knelt && h.Crouched) { n._knelt = true; w.Tell("He sat down while he could still write.", 240); }
         if (n._warm <= 0 || w.Fact("kihachi") != "hat") return;
         // Hands thaw slowly, and only from hands. Whoever gets up begins again, though not from nothing.
-        if (far > 1.9f || Far(h.Feet, h.FeetBefore) > .012f || w.Rival != null) { n._warm = MathF.Max(0, n._warm - 6); return; }
+        if (far > 2.8f || Far(h.Feet, h.FeetBefore) > .012f || w.Rival != null) { n._warm = MathF.Max(0, n._warm - 6); return; }
         n._warm += h.Lamp is { Lit: true, Yours: true } ? 1.5f : 1; if ((int)n._warm % 130 < 2) w.Cue("cloth", On(0, .4f, .3f), .25f); if (n._warm < Warms) return;
         w.Facts["kihachi"] = "open"; w.Cue("ice", On(0, .4f, .3f), .35f); w.Cue("paper", On(0, .4f, .3f), .6f);
     }

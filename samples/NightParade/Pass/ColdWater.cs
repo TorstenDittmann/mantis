@@ -206,7 +206,9 @@ internal sealed class ColdWater : Hunt
     {
         if (w.Chapter != Chapter.Free || Tale.Quiet.Here(w)) return null; var n = Of(w); string step = w.Fact("hunt.water"); var shino = Rooms.Shino + new Vector3(0, .85f, 0); var comb = Clues.First(c => c.Id == "comb");
         if (step is "killed" or "bound" or "settled") return w.Fact("water.paid") != "" ? null : Rooms.Counts(w) ? ("[look] Talk to Shino about your pay", shino) : ("[look] Sit down on the bench and wait for the morning", Bench);
-        if (w.Fact("water.asked") == "") return Rooms.Counts(w) ? ("[look] Talk to Shino, the woman who counts", shino) : ("[look] Sit down on the bench and wait for the morning", Bench);
+        if (w.Fact("water.asked") == "") return Rooms.Counts(w) ? ("[look] Talk to Shino, the woman who counts, in the bath hall", shino) : ("[look] Sit down on the bench and wait for the morning", Bench);
+        // While another evening runs here nothing can be found in the yard.
+        if (step == "" && w.Running != null) return null;
         if (step is "" or "signs")
         {
             var open = Clues.Where(c => w.Fact("water.sign." + c.Id) == "").ToArray();
