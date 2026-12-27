@@ -44,6 +44,8 @@ internal abstract class Foe(int bones)
     /// <summary>What the blow is called that is on its way, as in <see cref="Blade.Hunter.Struck"/>, and whether a blade turns it. Whoever does not know the keys yet is told them then, see <see cref="Blade.Lessons"/>. Empty for one that nobody has to be told of.</summary>
     public virtual string NowComes => "";
     public virtual bool CanTurn => true;
+    /// <summary>Where the blow that is on its way lands, painted on the ground. Null for one that is answered at any distance, or that nobody has to be shown.</summary>
+    public virtual Blade.Lands? Marks => null;
     /// <summary>A blade does something to it. Nobody is told to cut at what no steel goes through.</summary>
     public virtual bool Cuttable => true;
     /// <summary>A paper with a name does something to it now.</summary>

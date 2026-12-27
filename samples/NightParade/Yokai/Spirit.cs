@@ -159,6 +159,7 @@ internal sealed class Spirit : Foe
 
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => Mood == SpiritMood.Snap && !_hit && Ticks <= 52 ? 52 - Ticks : Mood == SpiritMood.Spit && Ticks <= 41 ? 41 - Ticks : Mood == SpiritMood.Swallow && !_hit && Ticks <= Shuts ? Shuts - Ticks : -1;
+    public override Lands? Marks => Mood == SpiritMood.Spit ? Blade.Lands.Fan(Feet, Ahead, 4.4f, .90f, 41 - Ticks, 40, Tone.Fire, 30) : Mood == SpiritMood.Swallow && !_hit ? Blade.Lands.Fan(Feet, Ahead, 1.9f, .4f, Shuts - Ticks, Shuts, Tone.Fire, 4) : null;
     public override void Touch()
     {
         var h = _w.Hunter; if (h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); float far = Length(to);

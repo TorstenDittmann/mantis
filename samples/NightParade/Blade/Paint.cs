@@ -49,7 +49,7 @@ internal static class Paint
         return new([.. v], [.. f]) { Material = Thick };
     }
     // One thin pull of the brush, thickest a third behind its front and pointed at both ends. Along Y, one long and one wide.
-    private static Mesh Drawn(Vector4 paint, Vector3 shines)
+    internal static Mesh Drawn(Vector4 paint, Vector3 shines)
     {
         const int Many = 8; var v = new List<Vertex>(); var f = new List<uint>();
         for (int i = 0; i <= Many; i++)
@@ -72,7 +72,7 @@ internal static class Paint
         return new([.. v], [.. f]) { Material = Iron };
     }
     // A flat thing that is seen from the front, with its Y along a way.
-    private static Matrix4x4 Facing(Vector3 at, Vector3 seen, Vector3 way, float wide, float high)
+    internal static Matrix4x4 Facing(Vector3 at, Vector3 seen, Vector3 way, float wide, float high)
     {
         var y = way - seen * Vector3.Dot(way, seen); y = y.LengthSquared() < .01f ? Vector3.Normalize(Vector3.Cross(seen, Vector3.UnitX)) : Vector3.Normalize(y); var x = Vector3.Cross(y, seen);
         return new(x.X * wide, x.Y * wide, x.Z * wide, 0, y.X * high, y.Y * high, y.Z * high, 0, seen.X, seen.Y, seen.Z, 0, at.X, at.Y, at.Z, 1);

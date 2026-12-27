@@ -219,14 +219,16 @@ internal sealed class ColdWater : Hunt
         }
         if (step == "knock") return ("Stay on the bench and be quiet", Bench); if (step != "fight" || n.Guest is not { } g) return null;
         if (g.Mood == GuestMood.Kneels) return w.Fact("water.sign.comb") == "" ? ("[look] Take what lies in the drain of the bath", comb.At()) : Right_(w) ? ("Decide what happens to her", g.Heart) : ("[scroll] Hold: cross out the name and write another", g.Heart);
+        // Two lines for each half of the fight and no more: whoever is hunted cannot read a new one every second.
         bool holds = g.Mood is GuestMood.Holds or GuestMood.Bitten;
         if (g.Second)
         {
             // Nothing is warm any more but a breath: the longer it was held, the longer she reaches into it.
-            if (g.Mood == GuestMood.Freezes) return ("Wait until she comes back from the water", g.Heart); if (holds) return ("[fire] Strike her now", g.Heart); int held = Breath.Held(w); if (held > 150) return ("Breathe out and step aside", g.Heart); return Breath.Much(w) > 1.5f && held == 0 ? ("Wait until she reaches into your breath", g.Heart) : ("[low] Hold your breath for a while", g.Heart);
+            if (g.Mood == GuestMood.Freezes) return ("Wait until she comes back from the water", g.Heart);
+            return holds || Breath.Much(w) > 1.5f && Breath.Held(w) == 0 ? ("When she reaches into your breath, [fire] strike", g.Heart) : ("[low] Hold your breath for a while, then breathe out and step aside", g.Heart);
         }
-        if (holds) return ("[fire] Strike her while she holds the stone", g.Heart); if (n.Carries > 0) return ("[look] Roll the hot stone away from you", w.Hunter.Eyes + Scale(w.Hunter.Sight, 2));
-        return n.Stone != null ? ("[low] Hold your breath until she takes the stone", g.Heart) : ("[look] Take a hot stone from the stove", BathYard.Fire + new Vector3(0, .25f, 0));
+        if (holds || n.Stone != null && n.Carries <= 0) return ("[low] Hold your breath until she takes the stone, then [fire] strike", g.Heart);
+        return ("[look] Take a hot stone from the stove, and roll it to her", n.Carries > 0 ? w.Hunter.Eyes + Scale(w.Hunter.Sight, 2) : BathYard.Fire + new Vector3(0, .25f, 0));
     }
 
     // ---------------------------------------------------------------- the hands
