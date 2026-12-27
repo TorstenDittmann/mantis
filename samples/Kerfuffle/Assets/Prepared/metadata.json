@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "418b89e9cde3cd6d4753b6a39f666904f8fa5e9c91d89f978eda4ca1b767d463",
+  "fingerprint": "7cb8802cf623716a6c2051ab211b5fefea0a5812f3ae43f493ad97415c70b1d8",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT. Lilita One by Juan Montoreano, SIL Open Font License 1.1 (LilitaOne-OFL.txt)",
@@ -32,6 +32,6 @@
     "Prepared/f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59.ttf": "f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59",
     "manifest.json": "a2f6758a243d99c1b858e6845bf06d7d9e7bfca453e30efab7d72d58d76aecda"
   },
-  "toolVersion": "0.4.0-beta.12",
+  "toolVersion": "0.4.0-beta.13",
   "target": "universal"
 }

@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "569b5a0cdd1e222fbe0f17f3fab4c1f21ce62b5c21e42de571c422589eccb31e",
+  "fingerprint": "5752e787198ec40868b248f18a82ae11de458c9c83944c1ea647b4db3c57f882",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original shader functions by the project authors, MIT",
@@ -147,6 +147,6 @@
     "Prepared/fd723e8f04d02460e00f1592433a67574c9993a89f4f9315df03af14a7898b4f.surface": "3004be8e3c72cd278a77929e9f6a4a72e34cc4ae27c3dd6c0c3f88358bd54599",
     "manifest.json": "ec7077400fe983678ae94ec0b717949f5d8ffc283d3399680866e3498afe0566"
   },
-  "toolVersion": "0.4.0-beta.12",
+  "toolVersion": "0.4.0-beta.13",
   "target": "universal"
 }
