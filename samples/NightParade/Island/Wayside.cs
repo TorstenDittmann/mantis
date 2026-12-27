@@ -98,7 +98,7 @@ internal static class Wayside
 
     // ---------------------------------------------------------------- shapes
 
-    private static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.52f, .030f, .018f, .45f), Thin = new(.62f, .050f, .016f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
+    internal static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.52f, .030f, .018f, .45f), Thin = new(.62f, .050f, .016f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
 
     /// <summary>As high as a knee, with a hollow for a dish of oil and a flat stone on top.</summary>
     private static readonly House Small = new("lamp-stone", (m, _, _) =>
