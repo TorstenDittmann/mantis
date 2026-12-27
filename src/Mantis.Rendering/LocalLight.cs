@@ -206,15 +206,16 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     public double BuildMs { get; private set; }
 
     private readonly int[] _counts = new int[Clusters];
-    private readonly int[] _first = new int[Clusters];
-    private readonly int[] _ends = new int[Clusters];
-    private (int X0, int X1, int Y0, int Y1, int S0, int S1)[] _bounds = [];
+    // One bit per light in each cluster. One 64-light plane at a time keeps adjacent tiles together.
+    private ulong[] _members = [];
+    private float[] _distances = [];
+    private Matrix4x4 _coneView;
+    private Vector3 _coneEye;
+    private bool _hasCones;
     // Per tile: the unit axis of the cone through its corner rays, and the cone's half angle.
     private readonly Vector3[] _corners = new Vector3[(TilesX + 1) * (TilesY + 1)];
     private readonly (Vector3 Axis, float Angle, float Cos, float Sin)[] _cones =
         new (Vector3, float, float, float)[TilesX * TilesY];
-    // Per light and slice: the reach plus a margin, with its cosine and sine, so tile tests need no arc cosine.
-    private float[] _reach = [], _reachCos = [], _reachSin = [];
     private readonly LocalShadowSlots _shadows = shadows?._shadows ?? new();
     private readonly bool _places = shadows == null;
     /// <summary>The smoke in front of the sun and the shadowed lights. Other cameras share the main one's.</summary>
@@ -312,15 +313,18 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
             texels[moreStart + 3 * i + 2] = new(rise, span.Scale);
         }
 
-        float far = 0;
-        foreach (ref readonly var light in lights.AsSpan())
-            if (light.Intensity != Vector3.Zero)
-                far = MathF.Max(far, Vector3.Distance(light.Position, eye) + light.Range);
-        // Exponential slices from near to the farthest lit point. Pixels beyond it receive no local light.
-        float closest = far;
-        foreach (ref readonly var light in lights.AsSpan())
-            if (light.Intensity != Vector3.Zero)
-                closest = MathF.Min(closest, Vector3.Distance(light.Position, eye) - light.Range);
+        // Measure the distance once for both slice endpoints and the tile tests.
+        if (_distances.Length < lights.Length) _distances = new float[LocalLight.Limit];
+        float far = 0, closest = float.PositiveInfinity;
+        for (int i = 0; i < lights.Length; i++)
+        {
+            ref readonly var light = ref lights[i];
+            if (light.Intensity == Vector3.Zero) continue;
+            float distance = _distances[i] = Vector3.Distance(light.Position, eye);
+            far = MathF.Max(far, distance + light.Range);
+            closest = MathF.Min(closest, distance - light.Range);
+        }
+        closest = MathF.Min(closest, far);
         // No light reaches nearer than the closest sphere, so the first slice can start there.
         float near = MathF.Max(MathF.Max(1e-3f, far / 1000), closest), scale = far > near ? Slices / MathF.Log(far / near) : 0;
         Data[4] = TilesX;
@@ -331,92 +335,94 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         Data[9] = scale;
         Data[10] = indexStart;
 
-        Array.Clear(_counts);
-        if (_bounds.Length < lights.Length) _bounds = new (int, int, int, int, int, int)[LocalLight.Limit];
-        if (_reach.Length < lights.Length * Slices)
+        int planes = (lights.Length + 63) / 64;
+        int words = planes * Clusters;
+        if (_members.Length < words)
+            _members = new ulong[(int)BitOperations.RoundUpToPowerOf2((uint)planes) * Clusters];
+        else Array.Clear(_members, 0, words);
+        if (!_hasCones || _coneView != viewProjection || _coneEye != eye)
         {
-            _reach = new float[LocalLight.Limit * Slices];
-            _reachCos = new float[LocalLight.Limit * Slices];
-            _reachSin = new float[LocalLight.Limit * Slices];
+            _hasCones = Cones(viewProjection, eye);
+            _coneView = viewProjection;
+            _coneEye = eye;
         }
-        bool cones = Cones(viewProjection, eye);
         for (int i = 0; i < lights.Length; i++)
         {
             ref readonly var light = ref lights[i];
-            _bounds[i] = (0, -1, 0, -1, 0, -1);
             if (light.Intensity == Vector3.Zero || scale == 0) continue;
-            float distance = Vector3.Distance(light.Position, eye);
+            float distance = _distances[i];
             // Widen both ends slightly so CPU and GPU rounding cannot drop a boundary pixel.
             int s0 = Slice(MathF.Max(0, distance - light.Range) * .999f, near, scale);
             int s1 = Math.Min(Slices - 1, Slice((distance + light.Range) * 1.001f, near, scale));
             if (!ScreenBounds(light.Position, light.Range, distance, viewProjection, out var min, out var max)) continue;
             int x0 = Tile(min.X, TilesX), x1 = Tile(max.X, TilesX);
             int y0 = Tile(min.Y, TilesY), y1 = Tile(max.Y, TilesY);
-            _bounds[i] = (x0, x1, y0, y1, s0, s1);
+            int plane = (i >> 6) * Clusters;
+            ulong bit = 1UL << (i & 63);
             VisibleLights++;
             var direction = distance > 0 ? (light.Position - eye) / distance : Vector3.Zero;
             for (int s = s0; s <= s1; s++)
             {
-                int at = i * Slices + s;
-                float reach = cones && distance > 0 ? Reach(distance, light.Range, s, near, scale) : MathF.PI;
+                float reach = _hasCones && distance > 0 ? Reach(distance, light.Range, s, near, scale) : MathF.PI;
                 // Widen by two milliradians so CPU and GPU rounding cannot drop a boundary pixel.
-                _reach[at] = reach >= MathF.PI ? MathF.PI : reach + 2e-3f;
-                (_reachSin[at], _reachCos[at]) = MathF.SinCos(_reach[at]);
+                reach += 2e-3f;
+                bool all = reach >= MathF.PI;
+                var (sin, cos) = all ? (0f, 0f) : MathF.SinCos(reach);
+                int start = plane + s * TilesX * TilesY;
                 for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
-                    if (Covers(direction, at, x, y))
-                        _counts[(s * TilesY + y) * TilesX + x]++;
+                {
+                    int tile = y * TilesX + x;
+                    if (all || Covers(direction, tile, reach, sin, cos)) _members[start + tile] |= bit;
+                }
             }
         }
-        int limit = Limit(indexStart);
-        for (int c = 0; c < Clusters; c++)
-        {
-            PeakClusterLights = Math.Max(PeakClusterLights, _counts[c]);
-            int kept = Math.Min(_counts[c], limit);
-            Overflow += _counts[c] - kept;
-            _first[c] = Assignments;
-            _ends[c] = Assignments + kept;
-            Assignments += kept;
-            _counts[c] = kept;
-        }
+        CountMembers(words, indexStart);
         Reserve(indexStart + (Assignments + 3) / 4);
         var ranges = Texels.AsSpan(4 * headerStart, 2 * Clusters);
         var indices = Texels.AsSpan(4 * indexStart, Assignments);
+        // Enumerate low bits first, including when a full texture truncates a list mid-word.
+        int next = 0;
         for (int c = 0; c < Clusters; c++)
         {
-            ranges[2 * c] = _first[c];
+            ranges[2 * c] = next;
             ranges[2 * c + 1] = _counts[c];
-            _counts[c] = _first[c];
-        }
-        // Ascending light order within each cluster keeps both hosts' sums identical.
-        for (int i = 0; i < lights.Length; i++)
-        {
-            var (x0, x1, y0, y1, s0, s1) = _bounds[i];
-            var offset = lights[i].Position - eye;
-            float distance = offset.Length();
-            var direction = distance > 0 ? offset / distance : Vector3.Zero;
-            for (int s = s0; s <= s1; s++)
-            for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++)
-            {
-                int c = (s * TilesY + y) * TilesX + x;
-                if (_counts[c] < _ends[c] && Covers(direction, i * Slices + s, x, y))
-                    indices[_counts[c]++] = i;
-            }
+            int end = next + _counts[c];
+            for (int word = 0; next < end; word++)
+                for (ulong mask = _members[c + word * Clusters]; mask != 0 && next < end; mask &= mask - 1)
+                    indices[next++] = word * 64 + BitOperations.TrailingZeroCount(mask);
         }
     }
 
-    // The longest list every cluster may keep so that all of them fit MaxTextureRows.
-    private int Limit(int indexStart)
+    private void CountMembers(int words, int indexStart)
     {
-        long capacity = 4L * (MaxTextureRows * TextureWidth - indexStart), total = 0;
-        int peak = 0;
-        foreach (int count in _counts)
+        // For a single plane, count each cluster and track the peak and total in one pass.
+        int peak = 0, total = 0;
+        if (words == Clusters)
         {
-            total += count;
-            peak = Math.Max(peak, count);
+            for (int c = 0; c < Clusters; c++)
+            {
+                int count = _counts[c] = BitOperations.PopCount(_members[c]);
+                total += count;
+                peak = Math.Max(peak, count);
+            }
         }
-        if (total <= capacity) return peak;
+        else
+        {
+            for (int c = 0; c < Clusters; c++) _counts[c] = BitOperations.PopCount(_members[c]);
+            for (int start = Clusters; start < words; start += Clusters)
+                for (int c = 0; c < Clusters; c++) _counts[c] += BitOperations.PopCount(_members[start + c]);
+            foreach (int count in _counts)
+            {
+                total += count;
+                peak = Math.Max(peak, count);
+            }
+        }
+        PeakClusterLights = peak;
+        Assignments = total;
+        int capacity = 4 * (MaxTextureRows * TextureWidth - indexStart);
+        if (total <= capacity) return;
+        // Find the longest common cap that keeps all the lists within MaxTextureRows.
         int low = 0, high = peak;
         while (low < high)
         {
@@ -426,7 +432,13 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
             if (sum <= capacity) low = middle;
             else high = middle - 1;
         }
-        return low;
+        Assignments = 0;
+        for (int c = 0; c < Clusters; c++)
+        {
+            _counts[c] = Math.Min(_counts[c], low);
+            Assignments += _counts[c];
+        }
+        Overflow = total - Assignments;
     }
 
     // Build a cone per screen tile when every tile corner ray starts at the eye.
@@ -487,13 +499,11 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
 
     // The angle between the light's direction and the tile's axis is at most the tile's half angle plus the
     // light's reach. Compare cosines: cos(between) >= cos(angle + reach) while angle + reach stays under pi.
-    private bool Covers(Vector3 direction, int at, int x, int y)
+    private bool Covers(Vector3 direction, int tile, float reach, float reachSin, float reachCos)
     {
-        float reach = _reach[at];
-        if (reach >= MathF.PI) return true;
-        var (axis, angle, cos, sin) = _cones[y * TilesX + x];
+        var (axis, angle, cos, sin) = _cones[tile];
         if (angle + reach >= MathF.PI) return true;
-        return Vector3.Dot(axis, direction) >= cos * _reachCos[at] - sin * _reachSin[at];
+        return Vector3.Dot(axis, direction) >= cos * reachCos - sin * reachSin;
     }
 
     private void Reserve(int texels)

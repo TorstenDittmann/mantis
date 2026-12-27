@@ -401,6 +401,49 @@ public sealed class LocalLightTests
         Assert.Equal(0, buffer.Overflow);
     }
 
+    [Fact]
+    public void ClusterBitsFollowLiveLightsAcrossWordBoundariesAndShrinkage()
+    {
+        var scene = Corridor(1, out _, out var eye);
+        var buffer = new LocalLightBuffer();
+        foreach (int count in new[] { 63, 64, 65, 128, 129, 1024, 1, 0, 65 })
+        {
+            scene.LocalLights = new LocalLight[count];
+            for (int parity = 0; parity < 2; parity++)
+            {
+                var active = Enumerable.Range(0, count).Where(i => (i & 63) == (parity == 0 ? 63 : 0)).ToArray();
+                for (int i = 0; i < count; i++)
+                    scene.LocalLights[i] = LocalLight.Point(eye, active.Contains(i) ? Vector3.One : Vector3.Zero, 300);
+                buffer.Update(scene);
+                Assert.Equal(active.Length * LocalLightBuffer.Clusters, buffer.Assignments);
+                Assert.Equal(active.Length, buffer.PeakClusterLights);
+                if (count > 0)
+                    foreach (var list in Lists(buffer)) Assert.True(active.AsSpan().SequenceEqual(list));
+            }
+        }
+    }
+
+    [Fact]
+    public void ReusedClusterConesFollowTheEyeAndProjectionAcrossFallbacks()
+    {
+        var scene = Corridor(129, out var perspective, out var eye);
+        var buffer = new LocalLightBuffer();
+        var flat = Matrix4x4.CreateOrthographic(20, 15, .1f, 200);
+        foreach (var (matrix, camera) in new[] { (perspective, eye), (perspective, eye + Vector3.UnitX),
+            (perspective, eye), (flat, eye), (perspective, eye), (perspective, eye) })
+        {
+            scene.ViewProjection = matrix;
+            scene.Lighting = new Lighting(Matrix4x4.Identity, new(camera, 0), default, default, default);
+            scene.LocalLights[63] = scene.LocalLights[63] with { Position = scene.LocalLights[63].Position + Vector3.UnitZ };
+            buffer.Update(scene);
+            var reference = new LocalLightBuffer();
+            reference.Update(scene);
+            Assert.Equal(reference.Assignments, buffer.Assignments);
+            int length = 4 * (int)Header(reference, 2).Z + reference.Assignments;
+            Assert.True(reference.Texels.AsSpan(0, length).SequenceEqual(buffer.Texels.AsSpan(0, length)));
+        }
+    }
+
     private static List<int[]> Lists(LocalLightBuffer buffer)
     {
         var texels = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());

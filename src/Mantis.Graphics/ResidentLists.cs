@@ -377,7 +377,7 @@ public partial class GpuHost
 
     private nint ResidentBindings(ResidentList list)
     {
-        // All three kernels declare the same explicit group layout. The early pages have no depth to test against.
+        // All kernels declare the same explicit group layout. The early pages have no depth to test against.
         nint table = list.TableBuffer.Handle;
         ReadOnlySpan<nint> wanted = [table, list.Blocks.Buffer.Handle, list.Sources.Buffer.Handle, list.Data.Buffer.Handle,
             list.Late ? _hierarchy : table, list.Draws.Handle, list.Visible.Handle, list.Attributes.Handle];
