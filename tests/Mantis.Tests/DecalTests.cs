@@ -34,6 +34,45 @@ public sealed class DecalTests
     }
 
     [Fact]
+    public void OnlyTheProjectedMeshKeepsItsSlotInLargeTransparentSorts()
+    {
+        var decal = DecalProjector.Project(Geometry.Cube, Matrix4x4.Identity,
+            new(new(0, 0, .5f), Vector3.UnitZ, Vector3.One), Grime)!;
+        Assert.True(DecalProjector.IsDecal(decal));
+        var variant = new Mesh(decal.Vertices, decal.Indices) { Material = decal.Material, Maps = decal.Maps, Uv1 = decal.Uv1 };
+        Assert.False(DecalProjector.IsDecal(variant));
+        foreach (int count in new[] { 2, 255, 256, 257, 901 })
+        {
+            var batches = new List<Batch>();
+            var order = new List<Batch>();
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 at = new(i % 17, 0, 0);
+                var batch = new Batch(variant, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent, Bounds = new(at, at) };
+                batches.Add(batch);
+                order.Add(batch);
+                if (i % 7 == 0) batches.Add(batch with { Mesh = decal, Instances = [new(Matrix4x4.Identity, Vector4.One)] });
+                if (i % 9 == 0) batches.Add(batch with { Instances = [] });
+            }
+            foreach (var eye in new[] { Vector3.Zero, new Vector3(20, 0, 0), Vector3.Zero })
+            {
+                var before = batches.ToArray();
+                order = [.. order.OrderByDescending(b => Vector3.DistanceSquared(eye, TransparentOrder.Position(b)))];
+                Assert.True(TransparentOrder.Sort(batches, eye));
+                int next = 0;
+                for (int i = 0; i < batches.Count; i++)
+                {
+                    var original = before[i];
+                    var expected = original.Mesh == decal || original.Instances.Length == 0 ? original : order[next++];
+                    Assert.Same(expected.Instances, batches[i].Instances);
+                }
+                Assert.Equal(count, next);
+                Assert.False(TransparentOrder.Sort(batches, eye));
+            }
+        }
+    }
+
+    [Fact]
     public void BoxMapsTheUnitCubeAroundTheCenterWithTheImageUpright()
     {
         var wall = new DecalBox(new(1, 2, 3), Vector3.UnitZ, new(2, 1, .5f)).World;

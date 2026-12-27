@@ -25,6 +25,8 @@ public sealed class Mesh
     // array, and its weak key lets the last mesh release its storage normally.
     private readonly GeometryStore<Vertex> _vertices;
     private readonly GeometryStore<uint>? _indices;
+    // Projection marks this mesh only. Variants over the same arrays still sort like ordinary meshes.
+    internal bool ProjectedDecal { get; init; }
 
     public Mesh(Vertex[] vertices, uint[] indices)
     {

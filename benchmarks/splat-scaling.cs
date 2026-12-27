@@ -1,4 +1,4 @@
-// DOTNET_TieredCompilation=0 dotnet run -c Release benchmarks/splat-scaling.cs -- [capture-directory]
+// DOTNET_TieredCompilation=0 dotnet run -c Release benchmarks/splat-scaling.cs -- [--edges] [capture-directory]
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Diagnostics;
@@ -18,10 +18,16 @@ var update = type.GetMethod("Update")!.CreateDelegate<Action<Scene, Vector3, int
 var projection = Matrix4x4.CreatePerspectiveFieldOfView(1, (float)width / height, .1f, 80);
 var random = new Random(123);
 var cloud = Make(65536);
+bool edges = args.Length != 0 && args[0] == "--edges";
+if (edges) args = args[1..];
 Console.WriteLine("case,drawn,error,selection_us,gpu_splats_ms,draw_ms,p95_ms");
-foreach (var (name, source, copies, budget) in new[] {
+var cases = edges ? new[] {
+    ("one", Make(1), 1, 65536), ("single", Make(1024), 1, 65536), ("partial", Make(15361), 1, 65536),
+    ("limit", Make(16384), 1, 65536), ("over", Make(16385), 1, 65536), ("back", Make(8192), 1, 65536) }
+    : new[] {
     ("tail", Make(519), 1, 65536), ("small", cloud, 1, 65536), ("medium", cloud, 4, 262144),
-    ("large", cloud, 16, 1048576), ("budget", cloud, 16, 262144), ("tight", cloud, 32, 65536) })
+    ("large", cloud, 16, 1048576), ("budget", cloud, 16, 262144), ("tight", cloud, 32, 65536) };
+foreach (var (name, source, copies, budget) in cases)
 {
     var scene = new Scene { Lighting = new Lighting(Matrix4x4.Identity, default, new(0, 0, 1, 1), default, default), SplatPixelError = 0, SplatBudget = budget, ViewProjection = projection };
     for (int i = 0; i < copies; i++)
@@ -55,6 +61,7 @@ foreach (var (name, source, copies, budget) in new[] {
         gpu[i] = host.GpuStageMs(FrameStage.Splats) ?? throw new Exception("No timestamp");
     }
     foreach (var set in new[] { cpu, gpu, wall }) Array.Sort(set);
+    if (edges && host.SplatsDrawn != source.Count) throw new Exception("Unexpected culling or coarsening");
     Console.WriteLine($"{name},{host.SplatsDrawn},{host.SplatPixelError},{cpu[50]:F3},{gpu[50]:F5},{wall[50]:F5},{wall[95]:F5}");
     if (args.Length == 0) continue;
     Directory.CreateDirectory(args[0]);

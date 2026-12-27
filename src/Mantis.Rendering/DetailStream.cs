@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
@@ -128,6 +130,17 @@ internal class DetailEntry
         (Urgency, Distance) = (urgency, distance);
     }
 
+    // Keep equal priorities in input order, including ties introduced by the discount on held detail.
+    private readonly record struct Priority(DetailUrgency Urgency, float Rank, int Index) : IComparable<Priority>
+    {
+        public int CompareTo(Priority other)
+        {
+            if (Urgency != other.Urgency) return (int)Urgency - (int)other.Urgency;
+            int distance = Rank.CompareTo(other.Rank);
+            return distance != 0 ? distance : Index.CompareTo(other.Index);
+        }
+    }
+
     /// <summary>
     /// Sort by need and mark what fits into the budget. What is there already counts as a little nearer, so that two
     /// details at the edge of the budget do not replace each other over and over. A frame that must depend on the view
@@ -135,12 +148,27 @@ internal class DetailEntry
     /// </summary>
     public static void Choose(List<DetailEntry> entries, long budget, bool fresh)
     {
-        float Rank(DetailEntry e) => !fresh && e.Held != 0 ? e.Distance * .8f : e.Distance;
-        var order = entries.Select((entry, index) => (entry, index)).OrderBy(e => e.entry.Urgency).ThenBy(e => Rank(e.entry)).ThenBy(e => e.index).ToArray();
-        long left = budget;
-        for (int i = 0; i < order.Length; i++)
+        var order = CollectionsMarshal.AsSpan(entries);
+        if (order.Length > 1)
         {
-            var entry = entries[i] = order[i].entry;
+            var rented = order.Length > 128 ? ArrayPool<Priority>.Shared.Rent(order.Length) : null;
+            try
+            {
+                Span<Priority> keys = rented == null ? stackalloc Priority[order.Length] : rented.AsSpan(0, order.Length);
+                bool sorted = true;
+                for (int i = 0; i < order.Length; i++)
+                {
+                    var e = order[i];
+                    keys[i] = new(e.Urgency, !fresh && e.Held != 0 ? e.Distance * .8f : e.Distance, i);
+                    if (sorted && i > 0 && keys[i].CompareTo(keys[i - 1]) < 0) sorted = false;
+                }
+                if (!sorted) keys.Sort(order);
+            }
+            finally { if (rented != null) ArrayPool<Priority>.Shared.Return(rented); }
+        }
+        long left = budget;
+        foreach (var entry in order)
+        {
             entry.Wanted = entry.Urgency != DetailUrgency.None && entry.Bytes <= left;
             if (entry.Wanted) left -= entry.Bytes;
         }

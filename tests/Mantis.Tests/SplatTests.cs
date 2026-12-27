@@ -280,7 +280,7 @@ public sealed class SplatTests
                 error = Math.Max(error, .5f) * 1.5f;
             }
             Assert.Equal(error, selection.PixelError);
-            Assert.Equal(expected.Take(limit), selection.Entries);
+            Assert.Equal(expected.Take(limit), selection.Entries.ToArray());
             Assert.Equal(expected.Take(limit).Sum(e => (int)cloud.Blocks[(e.Block + 1) * SplatCloud.BlockWords - 1]), selection.Splats);
         }
     }

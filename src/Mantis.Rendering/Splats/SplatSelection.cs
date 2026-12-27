@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
@@ -9,7 +10,8 @@ internal sealed class SplatSelection
     public readonly record struct Entry(int Block, int Instance);
 
     private readonly List<Entry> _entries = [];
-    public IReadOnlyList<Entry> Entries => _entries;
+    // Borrow until the next Update. Upload walks this once for every visible block.
+    public ReadOnlySpan<Entry> Entries => CollectionsMarshal.AsSpan(_entries);
     /// <summary>Splats in the chosen blocks.</summary>
     public int Splats { get; private set; }
     /// <summary>The error in pixels that made them fit the budget.</summary>

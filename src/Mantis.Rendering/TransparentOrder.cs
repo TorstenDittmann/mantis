@@ -35,7 +35,7 @@ public static class TransparentOrder
                 ref readonly var batch = ref all[i];
                 if ((batch.Passes & RenderPass.Transparent) == 0 || batch.Instances.Length == 0
                     || DecalProjector.IsDecal(batch.Mesh)) continue;
-                entries[count] = new(batch.Mesh.Shading?.State.Order ?? 0, Vector3.DistanceSquared(Position(batch), eye), count, i);
+                entries[count] = new(batch.Mesh.Shading?.State.Order ?? 0, Vector3.DistanceSquared(PositionOf(batch), eye), count, i);
                 count++;
             }
             return count > 1 && Reorder(all, entries[..count]);
@@ -58,35 +58,41 @@ public static class TransparentOrder
         while (sorted < count && entries[sorted - 1].CompareTo(entries[sorted]) < 0) sorted++;
         // Most frames keep the previous order.
         if (sorted == count) return false;
-        Span<int> slots = count <= 256 ? stackalloc int[count] : new int[count];
-        Span<int> order = count <= 256 ? stackalloc int[count] : new int[count];
-        for (int i = 0; i < count; i++) slots[i] = entries[i].Slot;
-        entries.Sort();
-        for (int i = 0; i < count; i++) order[i] = entries[i].Order;
-        // Apply the permutation in place, one cycle at a time, without allocating.
-        for (int start = 0; start < count; start++)
+        var rented = count > 256 ? ArrayPool<int>.Shared.Rent(count) : null;
+        try
         {
-            if (order[start] < 0 || order[start] == start) continue;
-            var first = batches[slots[start]];
-            int current = start;
-            while (true)
+            Span<int> slots = rented ?? stackalloc int[count];
+            for (int i = 0; i < count; i++) slots[i] = entries[i].Slot;
+            entries.Sort();
+            // Each sorted entry already knows its source slot. Mark a destination as filled in the slot table.
+            for (int start = 0; start < count; start++)
             {
-                int source = order[current];
-                order[current] = -1;
-                if (source == start)
+                if (slots[start] < 0 || entries[start].Order == start) continue;
+                var first = batches[slots[start]];
+                int current = start;
+                while (true)
                 {
-                    batches[slots[current]] = first;
-                    break;
+                    int target = slots[current];
+                    slots[current] = -1;
+                    ref readonly var source = ref entries[current];
+                    if (source.Order == start)
+                    {
+                        batches[target] = first;
+                        break;
+                    }
+                    batches[target] = batches[source.Slot];
+                    current = source.Order;
                 }
-                batches[slots[current]] = batches[slots[source]];
-                current = source;
             }
+            return true;
         }
-        return true;
+        finally { if (rented != null) ArrayPool<int>.Shared.Return(rented); }
     }
 
     /// <summary>The world position that <see cref="Sort"/> compares for a batch.</summary>
-    public static Vector3 Position(Batch batch)
+    public static Vector3 Position(Batch batch) => PositionOf(batch);
+
+    private static Vector3 PositionOf(in Batch batch)
     {
         // Particle instances hold launch data rather than placements. Their batch says where they are.
         if (batch.Bounds is { } bounds) return (bounds.Min + bounds.Max) * .5f;

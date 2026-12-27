@@ -68,7 +68,10 @@ fn spread(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
         if ((lane & step) != 0u) { scan[lane] += scan[(lane & ~(2u * step - 1u)) + step - 1u]; }
     }
     workgroupBarrier();
-    if (at < 16u * round.tiles) { digits[at] = sums[group.x] + scan[lane] - own; }
+    // The first group starts at zero even if a larger frame left data in sums.
+    var base = 0u;
+    if (group.x != 0u) { base = sums[group.x]; }
+    if (at < 16u * round.tiles) { digits[at] = base + scan[lane] - own; }
 }
 
 // Adjacent lanes work on four consecutive keys each. Two 16-bit counters share a word:
@@ -107,7 +110,8 @@ fn scatter(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index)
         }
         // Stable order within the lane, including a run of equal keys across a lane boundary.
         for (var j = 0u; j < i; j++) { dest += u32(digit[j] == d); }
-        keysOut[dest] = key[i];
+        // After the last four bits, projection only reads the sorted values.
+        if (round.shift != 12u) { keysOut[dest] = key[i]; }
         valuesOut[dest] = value[i];
     }
 }
