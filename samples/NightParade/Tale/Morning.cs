@@ -64,6 +64,9 @@ internal sealed class Morning(int which) : Hunt
 
     // ---------------------------------------------------------------- what comes along
 
+    /// <summary>What one does while it runs, for <see cref="Goals"/>. Whoever goes another way is not called back.</summary>
+    internal Goal? Next(ProjectGame w) => Of(w) is var n && Far(w.Hunter.Feet, n.Big.Feet) < 45 ? n.Met == 0 ? new(Id + ".look", "Look at what stands on the road", n.Big.Feet + new Vector3(0, .5f, 0)) : new(Id + ".walk", "Go on to " + Goals.Named(Isle.Of(Mine.To)) + ". It comes along while you do not look", Road.End) { Place = Mine.To } : null;
+
     /// <summary>One of them. It follows in the steps of the hunter, and lies still as soon as somebody looks.</summary>
     internal sealed class Follower
     {
@@ -93,7 +96,7 @@ internal sealed class Morning(int which) : Hunt
         var n = Of(w); n.Ticks++; var h = w.Hunter; var r = Road; foreach (var f in (Follower[])[n.Big, n.Small]) (f.Before, f.WentBefore, f.UpBefore) = (f.Feet, f.Went, f.Up);
         if (n.Steps.Count == 0 || Far(n.Steps[^1], h.Feet) > .3f) n.Steps.Add(h.Feet); if (n.Met == 0) return;
         if (n.Carried) { n.Big.Feet = h.Feet + Scale(Unit(Flat(h.Ahead)), .5f) + new Vector3(0, .86f, 0); n.Big.Ahead = Unit(Flat(h.Ahead)); }
-        n.Away = Far(h.Feet, n.Big.Feet) > 60 && n.Goes < 0 ? n.Away + 1 : 0;
+        n.Away = Far(h.Feet, n.Big.Feet) > 60 && n.Goes < 0 ? n.Away + (Far(h.Feet, Isle.Of("hermit").At) < 90 ? 60 : 1) : 0; // Up at the hut nothing keeps one waiting.
         // Where they belong nobody has to look away any more.
         if (n.Goes < 0 && !n.Carried && Far(h.Feet, r.End) < 9 && Far(n.Big.Feet, h.Feet) < 14) { n.Goes = 0; w.Dog.Visit(r.End + Scale(Unit(Flat(h.Feet - r.End)), 2.6f), r.End); }
         if (n.Goes >= 0) { n.Goes++; if (n.Laid) return; Hops(w, n.Big, r.End, 2.4f); if (n.Small.Comes && Far(n.Small.Feet, r.End) < 26) { if (n.Goes > 50) Hops(w, n.Small, r.Beside, 2.6f); if (!n.Small.Home) n.Goes = Math.Min(n.Goes, 300); } return; }
