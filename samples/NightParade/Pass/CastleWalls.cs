@@ -127,6 +127,7 @@ internal static partial class Castle
     {
         const float w = .74f, h = .70f; float dice = Dice(seed, 39);
         // Frost behind the bars, thick in the corners. Before some of them a shutter hangs, and before one in nine it hangs by one hinge.
+        if (Lamp(seed)) { m.Sheet(Alight, (u, v) => at + new Vector3((u * 2 - 1) * w, (v * 2 - 1) * h, .04f), 1, 1, Vector3.UnitZ, (u, v) => new(u, v), (_, _) => new(1.25f, .58f, .17f, 1)); dice = 0; } else
         m.Sheet(Looks.Lime, (u, v) => at + new Vector3((u * 2 - 1) * w, (v * 2 - 1) * h, .04f), m.Coarse ? 2 : 4, m.Coarse ? 2 : 4, Vector3.UnitZ, (u, v) => new(u, v), (u, v) => { float e = 1 - 4 * Min(Min(u, 1 - u) + .06f, .5f) * Min(Min(v, 1 - v) + .06f, .5f), frost = Smooth(.35f, 1.0f, e + .45f * Maker.Wave(u * 3 + seed, v * 3, 3243)); return new(Vector3.Lerp(new(.03f, .04f, .07f), new(.42f, .52f, .64f), .75f * frost), 1); });
         if (dice > .66f)
         {
@@ -204,7 +205,7 @@ internal static partial class Castle
     private static readonly House Seam = new("pass-castle-seam", (m, _, _) =>
     {
         // Clear ice has run out between them from inside, and it is the thickest where the hands were.
-        foreach (int s in (int[])[-1, 1]) m.Sheet(Snow.Ice, (u, v) => { float y = 4.3f * v, w = .20f + .30f * Exp(-Pow((y - 1.4f) / .7f, 2)) + .5f * Exp(-y * 1.6f) + .10f * Maker.Wave(y * 2, s, 3250); return new(s * u * w, y, .07f + (.10f + .10f * Exp(-Pow((y - 1.4f) / .8f, 2)) + .35f * Exp(-y * 1.8f)) * Sqrt(Max(0, 1 - u * u)) + .02f * Maker.Wave(y * 6, u * 4, 3251)); }, 8, 30, Vector3.UnitZ, (u, v) => new(u, v * 4), (_, _) => new(.7f, .001f, 0, 1));
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Snow.Ice, (u, v) => { float y = 4.3f * v, w = .20f + .30f * Exp(-Pow((y - 1.4f) / .7f, 2)) + .5f * Exp(-y * 1.6f) + .10f * Maker.Wave(y * 2, s, 3250); return new(s * u * w, y, .07f + (.10f + .10f * Exp(-Pow((y - 1.4f) / .8f, 2)) + .35f * Exp(-y * 1.8f)) * Sqrt(Max(0, 1 - u * u)) + .02f * Maker.Wave(y * 6, u * 4, 3251)); }, 8, 30, Vector3.UnitZ, (u, v) => new(u, v * 4), (_, _) => new(.7f, .001f, 0, .25f));
     }, 3.2f);
 
     // ---------------------------------------------------------------- around the court
