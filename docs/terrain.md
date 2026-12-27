@@ -85,6 +85,8 @@ string step = materials.Find(terrain, feet.X, feet.Z).Name;
 
 Up to four materials lie on top of each other in order, each with an optional height range, slope range and mask. The first one lies everywhere. `At` returns the four shares at a position and `Find` the largest, for footsteps, speed or tracks. Neither needs a GPU.
 
+On a multicore desktop, `TerrainGeometry.AppendVisible` can build several missing weight maps at once. With a custom mask, set `ParallelMasks = true` on `TerrainMaterials` only if every mask can run on worker threads in any order and always returns the same value for the same inputs. Leave it off for masks that read mutable game state. Materials without masks enable this automatically. The draw waits for all maps it needs, including shadow and reflection tiles. Vertex colors and gameplay queries still run on the calling thread. The browser builds the same maps serially.
+
 To draw them, set `Materials` and give `Shading` a [surface shader](surface-shaders.md#bind-textures) that declares a `"2d"` texture named `weights`:
 
 ```csharp

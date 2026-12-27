@@ -88,22 +88,22 @@ public sealed class TerrainNoise
             cell.Z = iz;
             const ulong dx = 0x8CB92BA72F3D8DD7, dz = 0xD6E8FEB86659FD93;
             ulong origin = (ulong)ix * dx + (ulong)iz * dz;
-            cell.A = Mix(key ^ Mix(origin));
-            cell.B = Mix(key ^ Mix(origin + dx));
-            cell.C = Mix(key ^ Mix(origin + dz));
-            cell.D = Mix(key ^ Mix(origin + dx + dz));
+            // Flip the top bit of each half so its signed value equals the original unsigned value minus 2^31.
+            // Keep both gradients in those units and apply the exact binary scale once.
+            const ulong signs = 0x8000000080000000;
+            cell.A = Mix(key ^ Mix(origin)) ^ signs;
+            cell.B = Mix(key ^ Mix(origin + dx)) ^ signs;
+            cell.C = Mix(key ^ Mix(origin + dz)) ^ signs;
+            cell.D = Mix(key ^ Mix(origin + dx + dz)) ^ signs;
         }
         double low = Dot(cell.A, x, z), high = Dot(cell.C, x, z - 1);
         low += u * (Dot(cell.B, x - 1, z) - low);
         high += u * (Dot(cell.D, x - 1, z - 1) - high);
-        return (low + v * (high - low)) * 1.5;
+        return (low + v * (high - low)) * (1.5 / 2147483648.0);
     }
 
-    private static double Dot(ulong hash, double x, double z)
-    {
-        double gx = (uint)hash / 2147483648.0 - 1, gz = (uint)(hash >> 32) / 2147483648.0 - 1;
-        return gx * x + gz * z;
-    }
+    private static double Dot(ulong gradient, double x, double z) =>
+        (int)gradient * x + (int)(gradient >> 32) * z;
 
     private static ulong Mix(ulong h)
     {

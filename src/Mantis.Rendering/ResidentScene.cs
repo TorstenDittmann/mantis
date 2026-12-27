@@ -341,15 +341,16 @@ public sealed class ResidentScene
                 if (page.Packed == null)
                 {
                     ResidentPage? shared = null;
+                    bool sameBoxes = false;
                     if (_pages.Count > 1 && page.Key.Passes == RenderPass.Color && page.Cells.Values.First() is { Reaches: { } reaches } first)
                     {
                         levels ??= [];
                         var key = (first.Batch.Instances, reaches);
-                        if (levels.TryGetValue(key, out var other) && SamePlants(page, other))
+                        if (levels.TryGetValue(key, out var other) && SamePlants(page, other, out sameBoxes))
                             shared = other.Packed!.Value.Resident;
                         else levels[key] = page;
                     }
-                    page.Packed = Pack(page, shared);
+                    page.Packed = Pack(page, shared, sameBoxes);
                 }
                 drawn.Add(page.Packed.Value);
             }
@@ -360,19 +361,26 @@ public sealed class ResidentScene
     }
 
     // One matching cell is only a hint. Mesh parts can split across pages at different places.
-    private static bool SamePlants(Page a, Page b)
+    private static bool SamePlants(Page a, Page b, out bool sameBoxes)
     {
+        sameBoxes = true;
         if (a.Cells.Count != b.Cells.Count) return false;
         using var other = b.Cells.Values.GetEnumerator();
         foreach (var cell in a.Cells.Values)
+        {
             if (!other.MoveNext() || cell.Batch.Instances != other.Current.Batch.Instances || cell.Reaches != other.Current.Reaches)
                 return false;
+            sameBoxes &= cell.DistanceBox == other.Current.DistanceBox;
+        }
         return true;
     }
 
-    internal Batch Pack(Page page, ResidentPage? shared = null)
+    internal Batch Pack(Page page) => Pack(page, null, false);
+
+    private Batch Pack(Page page, ResidentPage? shared, bool sameBoxes)
     {
-        var instances = shared?.Instances ?? new Instance[page.Count];
+        // Each cell fills its entire slice before the new immutable array is published.
+        var instances = shared?.Instances ?? GC.AllocateUninitializedArray<Instance>(page.Count);
         var data = page.Key.Data ? new Vector4[page.Count] : null;
         var charts = page.Key.Lightmap != null ? new Vector4[page.Count] : null;
         var records = new ResidentBlock[page.Blocks];
@@ -407,11 +415,11 @@ public sealed class ResidentScene
                 if (reaches == null) Array.Fill(reaches = new Vector4[(page.Count + 3) / 4], new(float.MaxValue));
                 cell.Reaches.CopyTo(MemoryMarshal.Cast<Vector4, float>(reaches.AsSpan())[first..]);
             }
-            var blocks = InstanceBlocks.Of(batch);
+            var blocks = batch.Bounds == null ? InstanceBlocks.Of(batch) : null;
             int parent = ParentIndex(cell.Parent);
-            for (int i = 0; i < blocks.Count; i++)
+            for (int i = 0; i < cell.Blocks; i++)
             {
-                var bounds = batch.Bounds ?? new BatchBounds(blocks.Min(i), blocks.Max(i));
+                var bounds = batch.Bounds ?? new BatchBounds(blocks!.Min(i), blocks.Max(i));
                 low = Vector3.Min(low, bounds.Min);
                 high = Vector3.Max(high, bounds.Max);
                 int offset = i * InstanceBlocks.Size;
@@ -436,7 +444,7 @@ public sealed class ResidentScene
         {
             Resident = new ResidentPage(this, packed, records, page.Blocks, new(low, high), Occluder,
                 (!key.Bounded || Slack > 0) && key.Mesh.Surface != Surface.Foliage
-                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), Slack, reaches)
+                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), Slack, reaches, sameBoxes ? shared?.Spans : null)
         };
     }
 }
@@ -498,7 +506,7 @@ internal sealed record ResidentVisibility(BatchBounds Box, float From, float Unt
 }
 
 internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
-    bool occluder, bool refine, float slack, Vector4[]? reaches)
+    bool occluder, bool refine, float slack, Vector4[]? reaches, ResidentPage.SpanCache? sharedSpans)
 {
     internal readonly ResidentScene Owner = owner;
     internal readonly ResidentBlock[] Blocks = blocks;
@@ -518,7 +526,7 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     internal bool Ranged => UsesDistance || UsesError;
     internal readonly bool Refine = refine;
     internal readonly float Slack = slack;
-    internal readonly bool PerInstance = reaches != null || Array.Exists(blocks, static b => b.Metric == RangeMetric.LocalError);
+    internal bool PerInstance => Spans != null;
     internal int MaxRuns => PerInstance || Refine ? Math.Max(BlockCount, (packed.Instances.Length + 1) / 2) : BlockCount;
 
     // A record copy with different buffers would reuse stale culling bounds and GPU bindings.
@@ -541,12 +549,19 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
 
     // What the ranges of a block's instances can depend on: the box around their detail boxes and origins, the smallest and
     // largest stretch, and the largest distance at which one disappears.
-    private readonly record struct Span(Vector3 Center, Vector3 Radius, Vector3 Low, Vector3 High, float Least, float Most, float Reach);
-    private Span[]? _spans;
-
-    private Span[] Spans()
+    internal readonly record struct BlockSpan(Vector3 Center, Vector3 Radius, Vector3 Low, Vector3 High, float Least, float Most, float Reach);
+    // Identical placements, reaches and detail boxes give identical spans. Share only these measurements,
+    // so a surviving level never keeps an old sibling page or its mesh alive.
+    internal sealed class SpanCache
     {
-        var spans = new Span[BlockCount];
+        public BlockSpan[]? Values;
+    }
+    internal readonly SpanCache? Spans = sharedSpans ??
+        (reaches != null || Array.Exists(blocks, static b => b.Metric == RangeMetric.LocalError) ? new SpanCache() : null);
+
+    private BlockSpan[] MeasureSpans()
+    {
+        var spans = new BlockSpan[BlockCount];
         for (int i = 0; i < spans.Length; i++)
         {
             ref readonly var block = ref Blocks[i];
@@ -574,13 +589,13 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     internal bool MayShow(in Matrix4x4 volume, Vector3 eye, in LodProjection lod)
     {
         if (!Intersects(volume)) return false;
-        if (PerInstance) _spans ??= Spans();
+        var spans = Spans == null ? null : (Spans.Values ??= MeasureSpans());
         for (int i = 0; i < BlockCount; i++)
         {
             ref readonly var block = ref Blocks[i];
-            if (_spans != null)
+            if (spans != null)
             {
-                ref readonly var span = ref _spans[i];
+                ref readonly var span = ref spans[i];
                 if (Vector3.Distance(eye, Vector3.Clamp(eye, span.Low, span.High)) > span.Reach) continue;
                 // Leave room for rounding, because the GPU computes the same with other instructions.
                 if (block.Metric == RangeMetric.LocalError && span.Least > 0 &&

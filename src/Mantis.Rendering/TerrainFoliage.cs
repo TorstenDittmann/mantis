@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using Mantis.Core;
 
@@ -469,7 +470,11 @@ public sealed class TerrainFoliage : IDisposable
         var samples = new ReadOnlyMemory<float>[_missing.Count];
         for (int i = 0; i < samples.Length; i++) samples[i] = _terrain.BorrowSamples(_missing[i].Tile);
         var plans = new (Plan? Plan, Exception? Error)[samples.Length];
-        Parallel.For(0, plans.Length, new ParallelOptions { MaxDegreeOfParallelism = loads }, (i, loop) =>
+        var options = new ParallelOptions { MaxDegreeOfParallelism = loads };
+        // Neighbors in distance order can all be dense grass. Hand out one tile at a time
+        // so an idle worker can take the next one even in the middle of that layer.
+        var tiles = Partitioner.Create(Enumerable.Range(0, plans.Length), EnumerablePartitionerOptions.NoBuffering);
+        Parallel.ForEach(tiles, options, (i, loop) =>
         {
             var want = _missing[i];
             var kind = _kinds[want.Kind];
@@ -561,15 +566,27 @@ public sealed class TerrainFoliage : IDisposable
     // Reads nothing that changes, so that it can run on any thread.
     private static Plan Place(FoliageLayer layer, BatchBounds mesh, bool fades, TerrainTile tile, ReadOnlySpan<float> heights, float cell, CancellationToken stop)
     {
-        var points = new List<ScatterPoint>();
-        layer.Scatter.Collect(heights, tile, cell, points, stop);
-        var plan = new Plan { Plants = points.Count };
-        if (points.Count == 0) return plan;
+        var buffer = new ScatterBuffer();
+        try
+        {
+            layer.Scatter.Collect(heights, tile, cell, ref buffer, stop);
+            return Arrange(layer, mesh, fades, tile, cell, buffer.Rented);
+        }
+        finally
+        {
+            buffer.Dispose();
+        }
+    }
+
+    private static Plan Arrange(FoliageLayer layer, BatchBounds mesh, bool fades, TerrainTile tile, float cell, ReadOnlySpan<ScatterPoint> points)
+    {
+        var plan = new Plan { Plants = points.Length };
+        if (points.IsEmpty) return plan;
 
         // The GPU rejects blocks of 64 plants before it looks at single ones. Dense plants are therefore split into
         // quarters of the tile, and each quarter by the distance at which its plants disappear, so that whole blocks do.
-        int quarters = points.Count > 4 * InstanceBlocks.Size ? 2 : 1;
-        int tiers = layer.Dense < 1 ? Math.Clamp(points.Count / (quarters * quarters * InstanceBlocks.Size), 1, 4) : 1;
+        int quarters = points.Length > 4 * InstanceBlocks.Size ? 2 : 1;
+        int tiers = layer.Dense < 1 ? Math.Clamp(points.Length / (quarters * quarters * InstanceBlocks.Size), 1, 4) : 1;
         float size = TerrainTile.Size * cell, half = size / quarters;
         int Bucket(in ScatterPoint point)
         {
@@ -582,7 +599,7 @@ public sealed class TerrainFoliage : IDisposable
         // Count first so each page gets its final arrays directly. There are at most sixteen buckets.
         Span<(int First, int Count)> buckets = stackalloc (int, int)[quarters * quarters * tiers];
         buckets.Clear();
-        foreach (var point in points) buckets[Bucket(point)].Count++;
+        foreach (ref readonly var point in points) buckets[Bucket(point)].Count++;
         var pages = new List<(Instance[] Plants, float[] Reaches)>(buckets.Length);
         foreach (ref var bucket in buckets)
         {
@@ -595,7 +612,7 @@ public sealed class TerrainFoliage : IDisposable
             }
         }
         // Fill in scatter order, including calls to the layer's tint function.
-        foreach (var point in points)
+        foreach (ref readonly var point in points)
         {
             ref var bucket = ref buckets[Bucket(point)];
             int index = bucket.Count++;

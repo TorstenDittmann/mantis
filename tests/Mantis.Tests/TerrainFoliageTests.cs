@@ -570,6 +570,33 @@ public class TerrainFoliageTests
     }
 
     [Fact]
+    public void InterruptedScatterKeepsListResultsButPublishesNoPartialTile()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(default);
+        bool interrupt = true;
+        var scatter = new TerrainScatter(3, 1, (p, _) =>
+        {
+            if (interrupt && p.Z > 4) throw new OperationCanceledException();
+            return interrupt || p.Z < 1 ? 1 : 0;
+        }) { Jitter = 0 };
+
+        List<ScatterPoint> points = [default];
+        Assert.Throws<OperationCanceledException>(() => scatter.Collect(terrain, default, points));
+        Assert.Equal(1 + 4 * 32, points.Count);
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(scatter, new FoliageLevel(0, Fine)));
+        Assert.Throws<OperationCanceledException>(() => foliage.Append(View(0)));
+        Assert.Equal(0, foliage.Plants);
+
+        // A retry with fewer plants must only see the newly written part of the buffer.
+        interrupt = false;
+        var scene = View(0);
+        foliage.Append(scene);
+        var batch = Assert.Single(scene.Batches);
+        Assert.Equal(points.Skip(1).Take(32).Select(p => p.Position), batch.Instances.Select(i => i.Model.Translation));
+    }
+
+    [Fact]
     public void DensePlantsKeepScatterOrderWithinEachQuarterAndRankTier()
     {
         var terrain = new Terrain(static (_, _) => 0);

@@ -85,6 +85,10 @@ public sealed class ResidentSceneTests
         Assert.NotNull(near.Reaches);
         Assert.Same(near.Reaches, far.Reaches);
         Assert.NotSame(near.Blocks, far.Blocks);
+        Assert.Same(near.Spans, far.Spans);
+        Assert.Null(near.Spans!.Values);
+        Assert.True(far.MayShow(Matrix4x4.Identity, new(12, 0, 0), default));
+        Assert.NotNull(near.Spans.Values);
         var runs = new (int First, int Count)[near.MaxRuns];
         Assert.Equal(1, near.Visible(Matrix4x4.Identity, default, false, runs));
         Assert.Equal((0, 3), runs[0]);
@@ -98,6 +102,36 @@ public sealed class ResidentSceneTests
         Assert.Same(far, scene.Batches[1].Resident);
         Assert.Equal(3, far.Instances.Length);
         Assert.NotSame(near.Reaches, scene.Batches[0].Resident!.Reaches);
+        Assert.NotSame(near.Spans, scene.Batches[0].Resident!.Spans);
+    }
+
+    [Fact]
+    public void SharedPlantsKeepExplicitBlockBoundsAndDifferentDetailBoxes()
+    {
+        var world = new ResidentScene();
+        var inside = new BatchBounds(Vector3.Zero, Vector3.One);
+        var outside = new BatchBounds(new(5), new(6));
+        var first = Cell(0, 1089) with { Passes = RenderPass.Color, Bounds = inside };
+        var last = Cell(.5f, 67) with { Passes = RenderPass.Color, Bounds = inside };
+        float[] start = [.. Enumerable.Repeat(10f, first.Instances.Length)];
+        float[] end = [.. Enumerable.Repeat(20f, last.Instances.Length)];
+        world.Add(first, [new(inside)], start, blend: false);
+        world.Add(last, [new(inside)], end, blend: false);
+        world.Add(first with { Id = "other", Bounds = outside }, [new(inside)], start, blend: false);
+        world.Add(last with { Id = "other", Bounds = outside }, [new(outside)], end, blend: false);
+        var scene = new Scene { Lighting = new Lighting() };
+        world.AppendTo(scene);
+        var a = scene.Batches[0].Resident!;
+        var b = scene.Batches[1].Resident!;
+        Assert.Same(a.Instances, b.Instances);
+        Assert.Equal(first.Instances.Concat(last.Instances), a.Instances);
+        Assert.Same(a.Reaches, b.Reaches);
+        Assert.NotSame(a.Spans, b.Spans);
+        Assert.All(a.Blocks, block => Assert.Equal(inside, new BatchBounds(block.Min, block.Max)));
+        Assert.All(b.Blocks, block => Assert.Equal(outside, new BatchBounds(block.Min, block.Max)));
+        Assert.True(a.MayShow(Matrix4x4.Identity, default, default));
+        Assert.False(b.MayShow(Matrix4x4.Identity, default, default));
+        Assert.Null(b.Spans!.Values);
     }
 
     [Theory]
