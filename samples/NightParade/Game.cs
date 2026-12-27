@@ -252,6 +252,7 @@ public sealed partial class ProjectGame : MenuGame
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
+        Blade.Room.Keep(this);
         if (Chapter != Chapter.Litter && Ape.Here && Ape.Mood is Mood.Reel or Mood.Stalk or Mood.Evade or Mood.Harried) Hunter.Yield(Ape.Head);
         Dog.Tick();
         Fly();
@@ -306,6 +307,8 @@ public sealed partial class ProjectGame : MenuGame
 
     private void Enter(Chapter chapter, bool mark = true) { if (Chapter == Chapter.Clearing) Hunter.Lamp.Take(); (Chapter, Since) = (chapter, 0); if (mark) Mark(); }
 
+    /// <summary>The way of the last cut. Whoever leaps onto a foe before their first cut has none yet, and goes straight ahead.</summary>
+    private Vector3 Cutting => Hunter.Blows is [.., var blow] ? blow.Way : Hunter.Ahead;
     /// <summary>The hunter's blade met something.</summary>
     internal void Struck(Foe foe, int which, float force, Vector3 at, bool heavy)
     {
@@ -313,7 +316,7 @@ public sealed partial class ProjectGame : MenuGame
         if (foe != Ape)
         {
             float cost = Running?.Met(this, foe, which, force, at) == true ? 0 : foe.Wound(which, force, at, "blade");
-            Stop(heavy ? 7 : cost > 9 ? 6 : 4); Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
+            Stop(heavy ? 7 : cost > 9 ? 6 : 4); Jolt(Hard, heavy ? .6f : .28f, Scale(Cutting, heavy ? .035f : .018f));
             return;
         }
         var part = (Part)which;
@@ -329,7 +332,7 @@ public sealed partial class ProjectGame : MenuGame
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
         Stop(Ape.Finished ? 16 : heavy ? 10 : done > 9 ? 8 : 7);
-        Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
+        Jolt(Hard, heavy ? .6f : .28f, Scale(Cutting, heavy ? .035f : .018f));
     }
 
     /// <summary>An arrow met something. Returns what it cost, or 0 when it did not go in.</summary>

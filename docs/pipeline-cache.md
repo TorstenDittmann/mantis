@@ -60,7 +60,7 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 }
 ```
 
-Showing every look at every start costs time that only the first start needs, because the next one finds the pipelines in the cache. Put the looks of the first minutes first and let `LooksEnough` become true after the last of them. `mantis play` and exported desktop games then stop there if an earlier start of the same build prepared all looks on this device and none so far needs a new pipeline. `KnowsLooks` and `RememberLooks` of the host keep that in the cache, for loading screens of your own. A new build, a new driver or a changed setting brings the full list back. `LooksDone` moves the loading bar meanwhile. Later starts of Night Parade need two thirds of the time.
+Showing every look at every start costs time that only the first start needs, because the next one finds the pipelines in the cache. Put the looks of the first minutes first and let `LooksEnough` become true after the last of them. `mantis play` and exported desktop games then stop there if an earlier start of the same build prepared all looks on this device and none so far needs a new pipeline. `KnowsLooks` and `RememberLooks` of the host keep that in the cache, for loading screens of your own. A new build, a new driver or a changed setting brings the full list back. `LooksDone` moves the loading bar meanwhile. A plain look can ask for a program that a later look replaces with a richer one. The cache notes that, so the next start takes the richer one at once, although it never shows the later look. Later starts of Night Parade show 51 of its 165 looks.
 
 ```csharp
 public override bool LooksEnough => _look >= FirstHour;

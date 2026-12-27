@@ -11,12 +11,19 @@ namespace MantisProject.Tale;
 internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
 {
     private Goal? _goal; private float _shown, _line, _x = float.NaN, _y; private readonly HashSet<string> _told = []; private float _hint; private string _hints = "";
+    /// <summary>In a fight the line above already says which key helps. Then nobody says it again below, and while a blow comes nobody says another one there.</summary>
+    internal static bool Has(ProjectGame w, string text)
+    {
+        if (!Goals.Shown || w.Rival is not { Hostile: true } foe || Goals.Current(w) is not { } goal) return false; if (foe.Soon >= 0 && goal.Do.StartsWith('[') && text.Contains('[')) return true;
+        for (int i = text.IndexOf('['); i >= 0; i = text.IndexOf('[', i + 1)) { int end = text.IndexOf(']', i); if (end < 0) return false; if (goal.Do.Contains(text[i..(end + 1)])) return true; }
+        return false;
+    }
     /// <summary>The mark goes ahead of one on the road by so many metres, and stops at the goal.</summary>
     internal const float Leads = 38;
 
     public void Draw(float w, float l, float pass, float time)
     {
-        var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
+        var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || Great.Promise.Quiet(game) || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
         _shown = Math.Clamp(_shown + (quiet ? -5 : 2.5f) * pass, 0, 1); _line = Math.Clamp(_line + pass * 3, 0, 1); if (_shown <= 0 || _goal == null) return;
         Says(w, pass); if (_goal.At is { } at) { Way(w, l, time); Mark(w, l, at, pass, time); }
     }
@@ -71,7 +78,7 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     {
         float left = Goals.Left(game); bool here = left <= Leads + 4; bool foe = game.Rival is { Hostile: true }; if (Folk.Needed.Hangs && left < 12 && game.Rival == null) return; // There the sign over the head takes over.
         var p = here && Goals.Turn(game) is { } corner ? corner + new Vector3(0, .5f, 0) : here ? at + new Vector3(0, .30f, 0) : (Goals.Ahead(game, Leads) ?? at) + new Vector3(0, 2.1f, 0); var (x, y, far, front) = On(p, w, l); const float Edge = 26; float top = MathF.Abs(x - w / 2) < _wide ? MathF.Max(44, _under) : 44;
-        bool out_ = !front || x < Edge || x > w - Edge || y < top || y > l - 50; float side = 0; if (foe && !out_ && far < 16) return; // Whoever sees what they fight needs no mark on its face. It only shows where it has gone.
+        bool out_ = !front || x < Edge || x > w - Edge || y < top || y > l - 50; float side = 0; if (foe && !out_ && far < 16 && Goals.Current(game)?.Id != "ape.above") return; // Whoever sees what they fight needs no mark on its face. It only shows where it has gone.
         if (out_)
         {
             // Behind one, or beside the picture: it waits at the edge on the side to which one turns.

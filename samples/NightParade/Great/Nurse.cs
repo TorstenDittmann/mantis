@@ -19,7 +19,7 @@ internal sealed class Nurse : Foe
 {
     public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = NurseBones.Size;
     /// <summary>How long she lifts her arm in the wall and in the room, and how long the dark needs until she has made her step.</summary>
-    public const int Reach = 42, Winds = 50, Blow = 6, Step = 34;
+    public const int Reach = 42, Winds = 58, Blow = 6, Step = 34;
     private readonly ProjectGame _w; private readonly SeededRandom _dice; public readonly Creeper[] Roots_;
     public Care Mood { get; private set; } = Care.Gone; public int Ticks { get; private set; } public int Age { get; private set; }
     /// <summary>The light is out. And how long until it changes.</summary>
@@ -37,7 +37,7 @@ internal sealed class Nurse : Foe
     {
         get
         {
-            var h = _w.Hunter; if (Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } tied) return ("[fire] Cut the root that has your leg", tied.Line[^Math.Min(2, tied.Line.Count)]); if (Open) return ("[fire] Cut her now", Heart);
+            var h = _w.Hunter; if (Soon >= 0 && !Spent && Far(h.Feet, Feet) < (Mood == Care.Reaches ? 3.4f : 3.1f)) return Seen ? ("Keep your eyes on her, and go back", Head) : Dot(Unit(Flat(Feet - h.Feet)), Unit(Flat(h.Sight))) > .6f ? ("[guard] In the dark she moves. Turn her hand away", Head) : ("She lifts her hand behind you. Look at her", Head); if (Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } tied) return ("[fire] Cut the root that has your leg", tied.Line[^Math.Min(2, tied.Line.Count)]); if (Open) return ("[fire] Cut her now", Heart);
             if (Mood == Care.Feeds) return ("Do not look at her. Look at the ground behind you", h.Feet + Scale(Unit(Flat(h.Feet - Feet)), 1.6f)); if (Spent) return ("She only wants to go to her grave. Let her pass", Roots.Grave);
             return Roots_.Where(r => r.Alive).OrderBy(r => Far(r.Tip, h.Feet)).FirstOrDefault() is { } near ? ("Look at the root: what you look at stands still. [fire] Cut it when it is near", near.Tip) : ("What you do not look at grows. Look round for roots", Heart);
         }
@@ -52,7 +52,7 @@ internal sealed class Nurse : Foe
 
     public Nurse(ProjectGame w, int seed) : base(7) { _w = w; Gift = new(w); _dice = new SeededRandom(seed, 67); Health = 100; Roots_ = [.. Enumerable.Range(0, 6).Select(i => new Creeper(w, i, new SeededRandom(seed * 7 + i, 71)) { Wait = 50 + 70 * i })]; }
     public override Vector3 Ink => new(.34f, .40f, .10f); public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Feeds; public override bool Open => Mood == Care.Reels; public override bool Dry => true;
-    public override bool Treads => false; public override float Force => Patient ? .6f : 1; public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
+    public override bool Treads => false; public override bool Fills => true; public override float Force => Patient ? .6f : 1; public override Vector3 Striker => From(_pose.WristR); private Vector3 From(Vector3 p) => Feet + Scale(Right(Ahead), p.X * Size) + new Vector3(0, p.Y * Size, 0) - Scale(Ahead, p.Z * Size); public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public bool Late => Mood is Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Feeds or Care.Stops;
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} dark {Dark} {Turns} nights {Nights} cuts {Cuts} held {Held} blows {Blows} at {Feet - Roots.Middle:F1} roots {string.Join(" ", Roots_.Select(r => r.Mood == Creeps.Waits ? "." : $"{r.Mood.ToString()[0]}{r.Long:F0}"))}";
     /// <remarks>If one only watches, and cuts nothing, the light stops for one beat after a while, and in that beat everything grows.</remarks>
@@ -88,12 +88,14 @@ internal sealed class Nurse : Foe
             case Care.Lets: if (Ticks == 24) { _w.Cue("roots-tear", Feet, 1.4f); _w.Quake(Feet, .5f); } if (Ticks == 60) { Feet = Roots.Bed(0, -7.4f); _from = Feet; } if (!Dark) { Go(Care.Stands); _w.Speak("“It is late,” she says. “I am going to bed.”", 320); } break;
             case Care.Stands:
                 if (Gift.Now(this)) { Go(Care.Feeds); Gift.Begins(this); break; } Turn(h.Feet, seen); if (Dark && !seen) Goes(); if (AtEdge) { Go(Care.Stops); Dark = false; foreach (var r in Roots_) r.Dies(false); _w.Cue("sap-beats", Roots.Middle, 1); break; }
-                if (!Spent && Far(h.Feet, Feet) < 2.1f && !seen && Ticks > 40 && h.Act is not (Act.Down or Act.Thrown)) { Go(Care.Sweeps); _w.Cue("roots-grow", Heart, 1.2f); } break;
+                if (!Spent && Far(h.Feet, Feet) < 2.3f && !seen && Ticks > 40 && h.Act is not (Act.Down or Act.Thrown)) { Go(Care.Sweeps); _w.Cue("roots-grow", Heart, 1.2f); } break;
             case Care.Feeds: if (!Gift.Tick(this, Ticks, seen)) { Turns = 1; Go(Care.Stands); } break;
             case Care.Sweeps: if (seen && Ticks < Winds) { Ticks--; if (++_calls > 200) { _calls = 0; Go(Care.Stands); } break; } if (Ticks > Winds + Blow + 40) Go(Care.Stands); break;
             case Care.Reels: if (Ticks > (Patient ? 110 : 74)) Go(Care.Stands); break;
             case Care.Stops: Turn(Roots.Grave, seen); break;
         }
+        // Face to face one would see only her cloth. She gives way for nobody, so the hunter does.
+        if ((Mood is Care.Stands or Care.Sweeps or Care.Reels) && h.Act is not (Act.Held or Act.Down) && Flat(h.Feet - Feet) is var off && Length(off) is > .01f and < 1.5f and var near) h.Shove(Scale(off, MathF.Min(.06f, (1.5f - near) * .3f) / near));
         Stand(); Shape();
     }
 
@@ -114,7 +116,7 @@ internal sealed class Nurse : Foe
     private void Choose() { var h = _w.Hunter; var way = Flat(Edge - Feet); float l = Length(way); var to = Flat(h.Feet - Feet); float along = Dot(to, Unit(way)), off = Length(to - Scale(Unit(way), along)); bool between = !Spent && along > -.2f && along < l + 1.0f && off < 1.25f; _goes = between ? h.Feet : Edge; }
     private void Goes()
     {
-        int t = Long - Turns; if (t < 6 || t > 6 + Step) return; float left = Far(_goes, Feet), stop = _goes == Edge ? 0 : 1.35f; if (left <= stop + .02f) return; float most = (Spent ? 2.1f : .80f) / Step; if (t % 16 == 7) _w.Cue("roots-step", Feet, 1);
+        int t = Long - Turns; if (t < 6 || t > 6 + Step) return; float left = Far(_goes, Feet), stop = _goes == Edge ? 0 : 1.8f; if (left <= stop + .02f) return; float most = (Spent ? 2.1f : .80f) / Step; if (t % 16 == 7) _w.Cue("roots-step", Feet, 1);
         var by = Scale(Unit(Flat(_goes - Feet)), MathF.Min(most, left - stop)); var next = Feet + by; var o = next - Roots.Middle; Feet = Roots.Bed(o.X, o.Z);
     }
     private void Turn(Vector3 to, bool seen) { if (seen) return; var way = Flat(to - Feet); if (Length(way) > .3f) Ahead = Unit(Mix(Ahead, Unit(way), .10f)); }
@@ -122,10 +124,10 @@ internal sealed class Nurse : Foe
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => _met ? -1 : Mood == Care.Reaches && Ticks <= Reach + 2 ? Reach + 2 - Ticks : Mood == Care.Sweeps && Ticks <= Winds + 2 ? Winds + 2 - Ticks : -1;
     public override string NowComes => Mood == Care.Reaches ? "nurse.hand" : "nurse.sweep";
-    public override Lands? Marks => _met ? null : Mood == Care.Reaches ? Blade.Lands.Fan(Feet, Ahead, 3.0f, .35f, Reach - Ticks, Reach, Tone.Wind, Blow) : Mood == Care.Sweeps ? Blade.Lands.Fan(Feet, Ahead, 2.35f, .35f, Winds - Ticks, Winds, Tone.Wind, Blow) : null;
+    public override Lands? Marks => _met ? null : Mood == Care.Reaches ? Blade.Lands.Fan(Feet, Ahead, 3.0f, .35f, Reach - Ticks, Reach, Tone.Wind, Blow) : Mood == Care.Sweeps ? Blade.Lands.Fan(Feet, Ahead, 2.55f, .35f, Winds - Ticks, Winds, Tone.Wind, Blow) : null;
     public override void Touch()
     {
-        var h = _w.Hunter; if (_met) return; bool wall = Mood == Care.Reaches, room = Mood == Care.Sweeps; int hits = wall ? Reach : Winds; if (!wall && !room || Ticks < hits || Ticks > hits + Blow) return; var to = Flat(h.Feet - Feet); if (Length(to) > (wall ? 3.0f : 2.35f) || Dot(Unit(to), Ahead) < .35f) return;
+        var h = _w.Hunter; if (_met) return; bool wall = Mood == Care.Reaches, room = Mood == Care.Sweeps; int hits = wall ? Reach : Winds; if (!wall && !room || Ticks < hits || Ticks > hits + Blow) return; var to = Flat(h.Feet - Feet); if (Length(to) > (wall ? 3.0f : 2.55f) || Dot(Unit(to), Ahead) < .35f) return;
         var a = h.Struck(wall ? 13 : 16, Feet, true, wall ? "nurse.hand" : "nurse.sweep"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried && room) Go(Care.Reels);
     }
 

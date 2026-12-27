@@ -120,7 +120,7 @@ internal static class Layers
         // ---- The hunter
         On("foot", new Layer("foot_leaves", .4f) { Close = true, Vary = .1f });
         On("foot-snow", new Layer("foot_snow", .6f) { Close = true, Vary = .1f, Pitch = .82f }); On("foot-packed", new Layer("foot_snow", .42f) { Close = true, Vary = .1f, Pitch = 1.12f });
-        On("foot-dirt", new Layer("foot_dirt", .42f, 3, 40) { Close = true, Others = true, Vary = .1f }); On("foot-board", new Layer("foot_board", .5f) { Close = true, Vary = .08f }); On("foot-wet", new Layer("foot_wet", .6f, 3, 34) { Close = true, Others = true, Vary = .1f });
+        On("foot-dirt", new Layer("foot_dirt", .42f, 3, 28) { Close = true, Others = true, Vary = .1f }); On("foot-board", new Layer("foot_board", .5f) { Close = true, Vary = .08f }); On("foot-wet", new Layer("foot_wet", .6f, 3, 34) { Close = true, Others = true, Vary = .1f });
         // Something heavy that cannot stop on wet ground.
         On("slides", new Layer("foot_wet", 1, 3.5f, 50) { Pitch = .42f, Vary = .05f, Priority = 4 }, new Layer("slam_dirt", .7f, 3, 40) { Pitch = .7f, After = .05f }, new Layer("foot_wet", .8f, 3, 40) { Pitch = .5f, After = .22f, Vary = .08f });
         On("slide", new Layer("foot_wet", .8f) { Close = true, Pitch = .72f }, new Layer("foot_dirt", .7f) { Close = true, Pitch = .6f, After = .04f });
@@ -203,6 +203,7 @@ internal static class Layers
         // The signs of a place at rest, all from recordings that something louder uses as well.
         On("fan-stirs", new Layer("tall_fan", .62f, 7, 70) { Pitch = .74f, Vary = .08f, Dull = 2600 }); On("eaves-stirs", new Layer("eaves_bell", .30f, 20, 130) { Vary = .01f, Clear = true });
         On("drift-knocks", new Layer("hull_knock", .5f, 7, 60) { Pitch = 1.45f, Vary = .14f, Dull = 2600 }); On("wheel-drips", new Layer("drip", .9f, 16, 80) { Pitch = .8f, Vary = .12f, Clear = true }); On("wheel-stands", new Layer("wheel_axle", .35f, 16, 90) { Pitch = .8f, Vary = .06f, Dull = 1700 });
+        On("ice-drips", new Layer("drip", 1, 12, 60) { Pitch = 1.1f, Vary = .16f, Clear = true }); On("stalks-rub", new Layer("bast_creak", .75f, 5, 40) { Pitch = .7f, Vary = .14f, Dull = 2600 }); On("embers-far", new Layer("embers", 1, 7, 40) { Vary = .1f });
         On("ice-tightens", new Layer("ice_swell", .6f, 9, 90) { Pitch = .7f, Vary = .12f, Clear = true });
         On("inn-cup", new Layer("cup", .6f, 7, 50) { Dull = 2000, Vary = .08f }); On("inn-door", new Layer("shoji", .55f, 7, 50) { Dull = 1600, Vary = .06f }); On("inn-laughs", new Layer("old_laugh", .5f, 7, 50) { Dull = 1100, Vary = .05f });
         // What a village does at night: a beam gives, somebody sleeps behind the wall, a dog answers another one.
@@ -213,6 +214,8 @@ internal static class Layers
         On("wheel-blade", new Layer("wheel_blade", 1, 42, 240) { Vary = .02f, Dull = 2200, Priority = 2 }); On("wheel-axle", new Layer("wheel_axle", .9f, 24, 180) { Vary = .03f, Dull = 1700 }); On("wheel-water", new Layer("wheel_water", .7f, 7, 90) { Vary = .06f, Dull = 2600 });
         // ---- Music
         foreach (string tune in new[] { "tune_dawn", "tune_town", "tune_page" }) On(tune, new Layer(tune, tune == "tune_page" ? .8f : .42f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
+        // The line that says what to do: the same strings as the music, so that they never rub.
+        foreach (string asks in new[] { "goal-new", "goal-done", "goal-plain" }) On(asks, new Layer(asks.Replace('-', '_'), asks == "goal-plain" ? .34f : .42f) { Close = true, Dry = true, Vary = 0, Priority = 4 });
         On("tune_night", new Layer("tune_night", .55f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         // The abbot of the long wind: wings of seven metres that push the air away, a crow with the chest of a man, and the ground, which he does not like.
         On("abbot-beat", new Layer("abbot_wings", .85f, 9, 130) { Vary = .05f, Priority = 4 }, new Layer("arm_swing", .8f, 6, 90) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });

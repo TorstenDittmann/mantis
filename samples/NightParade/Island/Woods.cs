@@ -338,7 +338,7 @@ internal sealed class Woods
         Weight.Part("floor", scene);
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
         var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;
-        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 3); Weight.Part("trees", scene); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2); Weight.Part("undergrowth", scene);
+        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 14 : 3); Weight.Part("trees", scene); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 12 : 2); Weight.Part("undergrowth", scene);
         if (Terraces.Shown && Cost.Bare < 2) { if (_paddies == null || _grows != Terraces.Grows) (_paddies, _grows) = (_paddy(Terraces.Grows), Terraces.Grows); _paddies.Append(scene, sudden ? 30 : 2); }
         if (Graves.Blooms && Cost.Bare < 1) (_orchard ??= _cherries()).Append(scene, sudden ? 30 : 2);
         scene.Details = details; Cost.Tell(scene, _near, _all, land);

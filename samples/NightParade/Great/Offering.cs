@@ -22,7 +22,7 @@ internal sealed class Offering : Hunt
     public override Step[] Steps { get; } = [new("chest", Chest), new("fight", Fight)];
     /// <summary>One has been asked, it is night, and one has knelt down beside the chest. Whoever has run from it finds it before its hall.</summary>
     public override bool Ready(ProjectGame w) => Dark(w) && w.Fact("hunt.ape") != "" && (w.Fact("rest.sarugami") == "fight" ? Far(w.Hunter.Feet, Shrine.Middle) < 13 : w.Fact("orchard.kneels") != "" && Kneel.TryGetValue(w, out var k) && w.Tick - k.At is > 11 and < 60);
-    private static bool Dark(ProjectGame w) => w.Hour is > 19 or < 4.6f;
+    internal static bool Dark(ProjectGame w) => w.Hour is > 19 or < 4.6f;
     private sealed class Knelt { public long At = -999; public float Hour; public bool Ran; }
     private static readonly ConditionalWeakTable<ProjectGame, Knelt> Kneel = [];
     /// <summary>One closes the eyes for a moment while one kneels down, and the dog climbs into the chest.</summary>

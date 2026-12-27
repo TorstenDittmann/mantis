@@ -47,7 +47,10 @@ internal sealed class Sarugami : Foe
     /// <summary>It has eyes for one only, and steel does not bite what looks at it.</summary>
     public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut now, it does not look at you", Heart)
         : Holds && Gifts.Where(g => g.Fell < 0).OrderBy(g => Far(g.At, _w.Hunter.Feet)).FirstOrDefault() is { } gift ? ("[look] It holds your dog. Kick over a basket", gift.At + new Vector3(0, .4f, 0))
-        : Dogward ? ("It looks at your dog. Turn your back on it, that insults it", Heart) : ("Keep its eyes on you, until the dog bites it from behind", Heart);
+        : Dogward ? ("It looks at your dog. Turn your back on it, that insults it", Heart) : Repairs.AtShrine(_w).FirstOrDefault() is { } mirror ? ("[look] Take the cloth off the mirror. It cannot stop looking at itself", mirror.At) : ("[low] Bow to it. Its eyes go to the dog and back, until it is dizzy", Heart);
+    public override bool Fills => Mood != Rite.Clasps;
+    public override Vector3 Striker => Mood == Rite.Runs ? Head : From(_pose.WristR);
+    private Vector3 From(Vector3 p) => Feet + Scale(Right(Ahead), p.X * Size) + new Vector3(0, p.Y * Size, 0) - Scale(Ahead, p.Z * Size);
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override float Force => 1 + .18f * Math.Min(_anger, 4);
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} {(Dogward ? "dog" : "you")} insults {Insults} bows {Bows} bites {Bites} dizzy {Dizzies} taken {Taken} slid {Slid} spread {Spread} clasped {Clasped} seen {Seen}{(Ashamed ? " ashamed" : "")}";
@@ -136,11 +139,11 @@ internal sealed class Sarugami : Foe
             case Rite.Opens: if (Ticks == 26) Free(); if (Ticks > 60) { _wait = 30; _strikes = 0; Go(Rite.Comes); Turns(false); } break;
             case Rite.Comes:
                 if (_vain > 0) { _vain--; face = Unit(Flat(Repairs.Mirror - Feet)); turn = .08f; break; }
-                speed = far > 2.9f ? far > 6 ? 3.4f : 2.5f : 0;
+                speed = far > 3.5f ? far > 6 ? 3.4f : 2.5f : 0;
                 if (_strikes >= 2 && _anger == 0) { Go(Rite.Regards); Turns(true); break; }
                 if (--_wait <= 0 && h.Act is not (Act.Down or Act.Thrown))
                 {
-                    if (Ashamed && far is > 3 and < 11) { _strikes++; Go(Rite.Runs); } else if (far < 3.4f) { _strikes++; bool holds = _held > 1 && _dice.Chance(Ashamed ? .55f : .45f); _held = holds ? 0 : _held + 1; Go(holds ? Rite.Spreads : _dice.Chance(.5f) ? Rite.Palm : Rite.Sweeps); }
+                    if (Ashamed && far is > 3 and < 11) { _strikes++; Go(Rite.Runs); } else if (far < 3.9f) { _strikes++; bool holds = _held > 1 && _dice.Chance(Ashamed ? .55f : .45f); _held = holds ? 0 : _held + 1; Go(holds ? Rite.Spreads : _dice.Chance(.5f) ? Rite.Palm : Rite.Sweeps); }
                 } break;
             // The hand comes down where you stood when it was highest.
             case Rite.Palm:
@@ -172,7 +175,10 @@ internal sealed class Sarugami : Foe
                 if (Ticks == 54) { _w.Cue("slam", Heart, .9f); _w.Quake(Feet, .5f); } break;
             case Rite.Rises: face = toward; turn = .02f; Feet = Aftermath.Apart(Feet, Ahead, h, 4.6f, 4.2f, .55f, Ticks); if (Ticks == 20) _w.Cue("cloth", Heart, .8f); break;
         }
-        if (face is { } to) Ahead = Turn(Ahead, to, turn); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 5 ? 1 : h.Snow.Slows(_w, Feet))), .55f); if (Hostile && far < .95f && Mood != Rite.Runs) h.Shove(Scale(far > .01f ? toward : Ahead, (.95f - far) * .3f));
+        // It is three and a half metres tall. Before it strikes it takes the step back that lets you see its face and its hand.
+        if (Mood is Rite.Palm or Rite.Sweeps or Rite.Spreads && Blade.Room.Back(far, 3.3f, (Mood == Rite.Palm ? 46 : Mood == Rite.Sweeps ? 38 : Opens) - Ticks, 2.6f) is > 0 and var goes) { way = Scale(toward, -1); speed = goes; }
+        if (Mood is Rite.Palm && Ticks > 84 || Mood == Rite.Sweeps && Ticks > 66) if (Blade.Room.Back(far, 3.0f, 60, 1.3f) is > 0 and var leaves) { way = Scale(toward, -1); speed = leaves; }
+        if (face is { } to) Ahead = Turn(Ahead, to, turn); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 5 ? 1 : h.Snow.Slows(_w, Feet))), .55f); if (Hostile && far < 1.5f && Mood != Rite.Runs) h.Shove(Scale(far > .01f ? toward : Ahead, MathF.Min(.08f, (1.5f - far) * .3f)));
         Stand(); Shape(); Troop.Tick(_w, this);
         if (Holds) Dog.Tick(new(Lap, MathF.Atan2(Ahead.X, -Ahead.Z) + 1.25f, "lie", 400 + Age, Gifts.FirstOrDefault(g => g.Fell < 0)?.At ?? h.Eyes), p => p with { Y = Lap.Y });
     }
@@ -208,14 +214,14 @@ internal sealed class Sarugami : Foe
     {
         Rite.Palm when Ticks is > 0 and <= 61 => Blade.Lands.Lane(Feet, _spot + Scale(Unit(Flat(_spot - Feet)), 1.05f), 1.05f, 58 - Ticks, 58, Tone.Wind, 3),
         Rite.Runs when Ticks < 78 => Blade.Lands.Lane(Feet, Feet + Scale(Ticks < 34 ? Unit(Flat(_w.Hunter.Feet - Feet)) : _way, 9.5f / 60 * (78 - Math.Max(34, Ticks)) + 1.35f), 1.35f, 40 - Ticks, 40, Tone.Wind, 38),
-        Rite.Spreads when Ticks <= Opens + 13 => Blade.Lands.Fan(Feet, Ahead, 1.95f + 6.5f / 60 * Math.Clamp(Opens + 12 - Ticks, 0, 12), .30f, Opens + 3 - Ticks, Opens, Tone.Wind, 10), _ => null
+        Rite.Spreads when Ticks <= Opens + 13 => Blade.Lands.Fan(Feet, Ahead, 2.5f + 6.5f / 60 * Math.Clamp(Opens + 12 - Ticks, 0, 12), .30f, Opens + 3 - Ticks, Opens, Tone.Wind, 10), _ => null
     };
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || h.Flying) return; var to = Flat(h.Feet - Feet); float far = Length(to);
         if (Mood == Rite.Palm && Ticks is >= 58 and <= 61 && Far(h.Feet, _spot) < 1.05f) { _hit = true; h.Struck(22, Feet, false, "slam"); }
-        else if (Mood == Rite.Sweeps && Ticks is >= 45 and <= 53 && far < 3.7f && !h.Crouched && Dot(Unit(to), Ahead) > .05f) { var a = h.Struck(17, Feet, true, "sleeve"); if (a == Answer.Miss) return; _hit = true; }
-        else if (Mood == Rite.Spreads && Ticks is >= Opens + 3 and <= Opens + 13 && far < 1.95f && Dot(Unit(to), Ahead) > .30f && !h.Dodging) { Clasped++; h.Seated = false; h.Seized(); _w.Cue("embrace", Heart, 1); Go(Rite.Clasps); }
+        else if (Mood == Rite.Sweeps && Ticks is >= 45 and <= 53 && far < 4.3f && !h.Crouched && Dot(Unit(to), Ahead) > .05f) { var a = h.Struck(17, Feet, true, "sleeve"); if (a == Answer.Miss) return; _hit = true; }
+        else if (Mood == Rite.Spreads && Ticks is >= Opens + 3 and <= Opens + 13 && far < 2.5f && Dot(Unit(to), Ahead) > .30f && !h.Dodging) { Clasped++; h.Seated = false; h.Seized(); _w.Cue("embrace", Heart, 1); Go(Rite.Clasps); }
         else if (Mood == Rite.Runs && Ticks is >= 34 and < 80 && far < 1.35f) { if (h.Struck(20, Feet, false, "leap") != Answer.Miss) _hit = true; }
     }
 
@@ -276,10 +282,10 @@ internal sealed class Sarugami : Foe
             case Rite.Comes: Arms(new(-.34f, .62f, -.12f), new(.34f, .62f, -.12f), new(.05f, -1, -.25f), .35f); p.WristL.Z += _soles.Arms * .16f; p.WristR.Z -= _soles.Arms * .16f; p.Spine = new(0, 1, -.34f); Face("brow", .8f); Face("squint", .4f); break;
             case Rite.Palm:
                 float up = S(t / 44), hit = S((t - 47) / 11), back = S((t - 84) / 36); Arms(new(-.40f, .70f, .05f), new(.34f, .62f, -.12f), new(.05f, -1, -.25f), .35f); var spot = Local(_spot); spot *= MathF.Min(1, 1.10f / MathF.Max(.2f, new Vector2(spot.X, spot.Z).Length())); spot.Y = .055f;
-                var high = new Vector3(.30f, 2.28f, .02f); p.WristR = Vector3.Lerp(Vector3.Lerp(p.WristR, high, up), spot + new Vector3(0, 0, .12f), hit); p.WristR = Vector3.Lerp(p.WristR, new(.34f, .62f, -.12f), back); p.AlongR = Vector3.Lerp(Vector3.Lerp(p.AlongR, new(0, 1, -.1f), up), new(0, -.12f, -1), hit); p.PalmR = Vector3.Lerp(new(-.1f, -.1f, -1), new(0, -1, .1f), hit); p.CurlR = .05f; p.ElbowR = new(1, .3f, .2f);
+                var high = new Vector3(.44f, 1.80f, -.34f); p.WristR = Vector3.Lerp(Vector3.Lerp(p.WristR, high, up), spot + new Vector3(0, 0, .12f), hit); p.WristR = Vector3.Lerp(p.WristR, new(.34f, .62f, -.12f), back); p.AlongR = Vector3.Lerp(Vector3.Lerp(p.AlongR, new(0, 1, -.1f), up), new(0, -.12f, -1), hit); p.PalmR = Vector3.Lerp(new(-.1f, -.1f, -1), new(0, -1, .1f), hit); p.CurlR = .05f; p.ElbowR = new(1, .3f, .2f);
                 p.Waist = Vector3.Lerp(new(0, 1, .10f * up), new(0, .62f, -.95f), hit * (1 - back)); p.Spine = Vector3.Lerp(new(.08f * up, 1, .10f * up), new(0, .5f, -1), hit * (1 - back)); p.Hips += new Vector3(0, -.22f, .10f) * hit * (1 - back); p.Twist = .30f * up * (1 - hit); Face("brow", up); Face("bare", hit * (1 - back)); p.Mouth = .4f * hit * (1 - back); p.Lids = 1; quick = Ticks is > 46 and < 62 ? .62f : .17f; break;
             case Rite.Sweeps:
-                float draw = S(t / 38), swing = S((t - 41) / 13), home = S((t - 66) / 34); Arms(new(-.36f, .70f, 0), new(.34f, .62f, -.12f), new(.05f, -1, -.25f), .35f); float round = float.Lerp(1.9f, -.85f, swing); var out_ = new Vector3(MathF.Sin(round) * 1.06f, float.Lerp(1.02f, .66f, MathF.Sin(MathF.PI * swing)), -MathF.Cos(round) * 1.06f);
+                float draw = S(t / 38), swing = S((t - 41) / 13), home = S((t - 66) / 34); Arms(new(-.36f, .70f, 0), new(.34f, .62f, -.12f), new(.05f, -1, -.25f), .35f); float round = float.Lerp(1.22f, -.85f, swing); var out_ = new Vector3(MathF.Sin(round) * 1.06f, float.Lerp(1.02f, .66f, MathF.Sin(MathF.PI * swing)), -MathF.Cos(round) * 1.06f);
                 p.WristR = Vector3.Lerp(Vector3.Lerp(p.WristR, out_, draw), p.WristR, home); p.AlongR = Vector3.Lerp(new(MathF.Sin(round), -.05f, -MathF.Cos(round)), new(-.05f, -1, -.25f), home); p.PalmR = new(-MathF.Cos(round), 0, -MathF.Sin(round)); p.CurlR = .2f; p.Twist = Vector3.Lerp(new(.75f * draw, 0, 0), new(-.70f, 0, 0), swing).X * (1 - home); p.Hips.Y -= .10f * swing * (1 - home); Face("squint", draw); Face("brow", .7f); p.Lids = .9f; quick = Ticks is > 40 and < 58 ? .55f : .16f; break;
             case Rite.Spreads or Rite.Clasps:
                 bool held = Mood == Rite.Clasps; float wide = held ? 0 : S(t / 40), shuts = held ? 1 : S((t - Opens) / 9), gives = held ? 0 : S((t - Opens - 44) / 36), press = held ? S(MathF.Max(0, 1 - MathF.Abs(t % Press_ - 2) / 12)) : 0, rocks = held ? MathF.Sin(Age * .06f) : 0; Arms(new(-.34f, .62f, -.12f), new(.34f, .62f, -.12f), new(.05f, -1, -.25f), .35f);

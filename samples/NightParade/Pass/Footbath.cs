@@ -27,7 +27,7 @@ internal static class Footbath
     public static void Solids(Plan plan) { plan.Box(Water(0) + new Vector3(0, -.4f, -.44f), new(2.5f, High + .4f, .40f), 0, default); }
 
     private static bool Over(ProjectGame w) => w.Fact("hunt.water") is "killed" or "bound" or "settled";
-    public static bool Here(ProjectGame w) => w.Hour is > 16.2f and < 21.2f && !ColdWater.Night(w) && !Tale.Quiet.Here(w);
+    public static bool Here(ProjectGame w) => w.Hour is > 16.2f && w.Hour < (Over(w) ? 21.2f : 17.5f) && !ColdWater.Night(w) && !Tale.Quiet.Here(w);
     /// <summary>Whether the old man sits here and not in the yard, and whether the child is with him.</summary>
     public static bool Isaku(ProjectGame w) => Over(w) && Here(w); public static bool Koyuki(ProjectGame w) => Isaku(w) && w.Fact("hunt.water") != "killed";
     private static Vector3 Feet(float x, float tall) => Water(x) + new Vector3(0, MathF.Max(-Deep, High + .085f - Hip * tall), 0);
