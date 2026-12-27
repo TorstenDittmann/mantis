@@ -4,6 +4,7 @@
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
@@ -137,6 +138,36 @@ void Breach()
     Console.WriteLine("Passed breach culling and single chunk upload");
 }
 
+// The loading bar is a thin line on a nearly black window. Play fills the window.
+void PlayBegun(nint window)
+{
+    nint display = XOpenDisplay(null);
+    Check.That(display != 0, "Open the display to look at the window.");
+    var since = Stopwatch.StartNew();
+    int bright;
+    do
+    {
+        Check.That(since.Elapsed < TimeSpan.FromSeconds(30), "The window still shows the loading bar.");
+        Thread.Sleep(20);
+        nint image = XGetImage(display, window, 0, 0, Width, Height, nuint.MaxValue, 2);
+        Check.That(image != 0, "Read the window.");
+        bright = 0;
+        for (int y = 9; y < Height; y += 18)
+            for (int x = 16; x < Width; x += 32)
+            {
+                nuint pixel = XGetPixel(image, x, y);
+                if ((pixel & 255) > 40 || (pixel >> 8 & 255) > 40 || (pixel >> 16 & 255) > 40) bright++;
+            }
+    }
+    while (bright < 16 * 16 / 4);
+    XCloseDisplay(display);
+
+    [DllImport("libX11.so.6")] static extern nint XOpenDisplay(string? name);
+    [DllImport("libX11.so.6")] static extern int XCloseDisplay(nint display);
+    [DllImport("libX11.so.6")] static extern nint XGetImage(nint display, nint window, int x, int y, uint width, uint height, nuint planes, int format);
+    [DllImport("libX11.so.6")] static extern nuint XGetPixel(nint image, int x, int y);
+}
+
 async Task Keyboard()
 {
     var start = new ProcessStartInfo(host[0], host[1..]) { RedirectStandardOutput = true };
@@ -150,6 +181,8 @@ async Task Keyboard()
             timeout: TimeSpan.FromSeconds(25));
         Check.That(search.Code == 0, search.Error);
         var window = search.Output.Trim();
+        // Keys pressed behind the loading bar do not count, and on a busy machine the bar stays for over a second.
+        PlayBegun(nint.Parse(window));
         // Repeated steps cover the 15-tick opening delay even when several keys
         // arrive during the same slow software-rendered frame.
         var keys = Command.Run("xdotool", ["key", "--window", window, "--delay", 65, "Down", "Up", "Tab", "space", .. Enumerable.Repeat("Right", 18)],

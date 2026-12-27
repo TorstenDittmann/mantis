@@ -13,6 +13,8 @@ internal sealed class Rubble
     private readonly record struct Piece(int Kind, Vector3 At, Quaternion Turn, float Size, Vector3 Tone);
     private readonly List<Piece> _pieces = []; private uint _state = 0x9e3779b9;
     public int Count => _pieces.Count;
+    /// <summary>Whoever strews in <see cref="Place.Lay"/> clears first, because a place is laid again for each visit.</summary>
+    public void Clear() => _pieces.Clear();
 
     private float Next() { _state ^= _state << 13; _state ^= _state >> 17; _state ^= _state << 5; return (_state & 0xffffff) / 16777216f; }
     private static Quaternion Turn(float a, float b, float c) => Exact.Mul(Exact.Turn(Vector3.UnitY, a), Exact.Mul(Exact.Turn(Vector3.UnitX, b), Exact.Turn(Vector3.UnitZ, c)));

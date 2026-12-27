@@ -33,6 +33,7 @@ public static unsafe partial class Api
         public bool Bc, Astc;
         // Whether the arguments of an indirect draw may name a first instance.
         public bool IndirectFirstInstance;
+        public bool EarlyDepth;
         public readonly ConcurrentQueue<string> Errors = new();
         public GCHandle Self;
         public nint EmptyLayout, EmptyGroup;

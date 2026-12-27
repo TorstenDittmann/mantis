@@ -86,14 +86,36 @@ public sealed partial class NavMesh
 
     private void Remember(IReadOnlyCollection<(int X, int Z)> tiles, float pad)
     {
-        Rect? all = null;
+        if (tiles.Count <= MaxChangedTiles)
+        {
+            foreach (var (x, z) in tiles)
+                Remember(new Rect(x * TileSize, z * TileSize, (x + 1) * TileSize, (z + 1) * TileSize).Pad(pad));
+            return;
+        }
+
+        // Keep distant changes separate without growing the history for large edits. Split the
+        // enclosing grid into at most 4 by 4 bins and record only the occupied extent of each.
+        int x0 = int.MaxValue, x1 = int.MinValue, z0 = int.MaxValue, z1 = int.MinValue;
         foreach (var (x, z) in tiles)
         {
-            var area = new Rect(x * TileSize, z * TileSize, (x + 1) * TileSize, (z + 1) * TileSize).Pad(pad);
-            if (tiles.Count <= MaxChangedTiles) Remember(area);
-            else all = all is not { } a ? area : new(MathF.Min(a.X0, area.X0), MathF.Min(a.Z0, area.Z0), MathF.Max(a.X1, area.X1), MathF.Max(a.Z1, area.Z1));
+            x0 = Math.Min(x0, x);
+            x1 = Math.Max(x1, x);
+            z0 = Math.Min(z0, z);
+            z1 = Math.Max(z1, z);
         }
-        if (all is { } bounds) Remember(bounds);
+        Span<Rect?> bins = stackalloc Rect?[16];
+        bins.Clear();
+        foreach (var (x, z) in tiles)
+        {
+            int col = (int)(4 * ((long)x - x0) / ((long)x1 - x0 + 1));
+            int row = (int)(4 * ((long)z - z0) / ((long)z1 - z0 + 1));
+            ref var bin = ref bins[4 * row + col];
+            var area = new Rect(x * TileSize, z * TileSize, (x + 1) * TileSize, (z + 1) * TileSize);
+            bin = bin is not { } a ? area : new Rect(MathF.Min(a.X0, area.X0), MathF.Min(a.Z0, area.Z0),
+                MathF.Max(a.X1, area.X1), MathF.Max(a.Z1, area.Z1));
+        }
+        foreach (var bin in bins)
+            if (bin is { } bounds) Remember(bounds.Pad(pad));
     }
 
     private void Remember(Rect area)

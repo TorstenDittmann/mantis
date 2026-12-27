@@ -272,6 +272,23 @@ public sealed class CameraRigTests
     }
 
     [Fact]
+    public void RigidProbesFollowMovingObstaclesAndRespectTheFilter()
+    {
+        var world = new RigidWorld();
+        var wall = RigidShape.Box(new(1, 1, .5f));
+        world.Add(RigidMotion.Dynamic, [wall], new(0, 0, 2));
+        int door = world.Add(RigidMotion.Kinematic, [wall], new(0, 0, 5));
+        var all = CameraProbes.Rigid(world);
+        var solid = CameraProbes.Rigid(world, new() { Dynamic = false });
+        Assert.Equal(1, all(default, Vector3.UnitZ, 10, .5f), 3);
+        Assert.Equal(4, solid(default, Vector3.UnitZ, 10, .5f), 3);
+        Assert.Equal(0, solid(new(0, 0, 5), Vector3.UnitZ, 10, .5f));
+        world.SetPose(door, new(4, 0, 5), Quaternion.Identity);
+        Assert.Equal(10, solid(default, Vector3.UnitZ, 10, .5f));
+        Assert.Throws<ArgumentNullException>(() => CameraProbes.Rigid(null!));
+    }
+
+    [Fact]
     public void ProbesSweepSpheresAgainstBoxesVoxelsAndRays()
     {
         var box = PhysicsBox.FromBounds(new(-1, -1, 4), new(1, 1, 6));

@@ -107,7 +107,7 @@ internal sealed class RoundTower : Place
 
     public override void Lay(World world, Level level)
     {
-        _ways.Lay(world, level);
+        _ways.Lay(world, level); if (!world.Facts.Contains(Bare)) Sheet.Cover();
         level.Later.Enqueue(() =>
         {
             var wall = new Halls.Hull(); const int N = 180; for (int i = 0; i < N; i++) { float a = i * MathF.Tau / N, b = (i + 1) * MathF.Tau / N, low = 0; foreach (float open in Open) if (Off((a + b) / 2, open) < Arch) low = Tall; wall.Quad(At(b, R, low), At(a, R, low), At(a, R, High + 5), At(b, R, High + 5)); } wall.Lay(level, Stuff.Stone);
@@ -166,7 +166,7 @@ internal sealed class RoundTower : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        foreach (float part in _ways.Load(world)) yield return part * .1f;
+        foreach (float part in _ways.Load(world)) yield return part * .06f; foreach (float part in SledgeLook.Pack([.. Loads.SelectMany(l => l).Distinct()])) yield return .06f + .04f * part;
         _drawn.Clear(); var look = DeepFinish.Stone(new(.35f, .10f, .45f, 0), .25f); var tone = new Vector3(.58f, .60f, .61f);
         // The wall, in quarters, so that what lies behind is left out. Its stones are larger than a man.
         const float Row = 1.95f; int rows = (int)((High + 5) / Row); const int Long = 64, Quarter = 16; float done = 0;

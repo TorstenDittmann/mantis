@@ -63,7 +63,21 @@ internal sealed class Shape
             if (uv == null) { lengths[i, j, 0] = i == 0 ? 0 : lengths[i - 1, j, 0] + Vector3.Distance(p, at((i - 1) / (float)across, v)); lengths[i, j, 1] = j == 0 ? 0 : lengths[i, j - 1, 1] + Vector3.Distance(p, at(u, (j - 1) / (float)up)); }
             Point(p, n, uv?.Invoke(u, v) ?? new(lengths[i, j, 0], lengths[i, j, 1]), tone?.Invoke(u, v));
         }
-        uint row = (uint)across + 1; for (uint j = 0; j < up; j++) for (uint i = 0; i < across; i++) { uint a = first + j * row + i; Face(a, a + 1, a + row + 1); Face(a, a + row + 1, a + row); }
+        Net(first, across, up);
+    }
+
+    /// <summary>
+    /// The faces between rows of points that were added one row after the other. They run in bands of seven, because a graphics card remembers sixteen points or more:
+    /// so it works out hardly any of them twice, and nobody has to sort the faces when they are sent.
+    /// </summary>
+    /// <param name="turned">Clockwise instead.</param>
+    public void Net(uint first, int across, int up, bool turned = false)
+    {
+        const int band = 7; uint row = (uint)across + 1; _corners.EnsureCapacity(_corners.Count + across * up * 6);
+        for (int from = 0; from < across; from += band) for (int j = 0; j < up; j++) for (int i = from; i < Math.Min(across, from + band); i++)
+        {
+            uint a = first + (uint)j * row + (uint)i, b = a + 1, c = b + row, d = a + row; if (turned) { Face(a, c, b); Face(a, d, c); } else { Face(a, b, c); Face(a, c, d); }
+        }
     }
 
     /// <summary>A round lump, such as a sack or a stone.</summary>

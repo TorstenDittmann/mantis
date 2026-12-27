@@ -17,9 +17,21 @@ public delegate float CameraProbe(Vector3 origin, Vector3 direction, float dista
 /// </summary>
 public delegate bool CameraRay(Vector3 origin, Vector3 direction, float distance, out float hit, out Vector3 normal);
 
-/// <summary>Ready-made <see cref="CameraProbe"/> adapters for boxes, meshes, voxel worlds and custom rays.</summary>
+/// <summary>Ready-made <see cref="CameraProbe"/> adapters for rigid worlds, boxes, meshes, voxels and custom rays.</summary>
 public static class CameraProbes
 {
+    /// <summary>
+    /// Sweep the camera sphere through a rigid world at its current poses. Use the filter to pass through
+    /// the subject or loose objects. The director supplies a positive radius even when the rig's radius is zero.
+    /// </summary>
+    public static CameraProbe Rigid(RigidWorld world, RigidFilter? filter = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return (origin, direction, distance, radius) =>
+            world.CastShape(RigidShape.Sphere(radius), origin, origin + direction * distance, out var hit, filter: filter)
+                ? hit.Fraction * distance : distance;
+    }
+
     /// <summary>
     /// Axis-aligned boxes, such as the solids a game already passes to <see cref="Physics3D"/>. The sweep
     /// treats each box grown by the radius as solid, so it stops a little early near box corners and never late.

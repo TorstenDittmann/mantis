@@ -217,6 +217,12 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
 
     // ---- The one who plays by itself
 
+    public override IEnumerable<Vector3> Marks(World world)
+    {
+        var hero = world.Hero.Eye - O; if (Stage == 4) return _souls.Where(s => s.Out && !s.Follows).Select(s => O + s.At + new Vector3(0, 2.6f, 0));
+        if (Stage == 0) return (_mark is { Dead: false } ? _mark : _spawn.Where(s => !s.Dead).OrderBy(s => Length(s.At - City)).FirstOrDefault()) is { } foe ? [O + foe.At + new Vector3(0, foe.Full > Whole ? 9 : 6, 0)] : [];
+        if (Stage == 2) return _winged.Where(w => !w.Dead && (w.Solid > 4 || w.Now is Flight.Dive or Flight.Carry)).Select(w => O + w.At + new Vector3(0, 1.4f, 0)); return Stage == 3 && _fail < 0 && _winged.Count > 0 ? [O + _winged[0].At + new Vector3(0, 1.4f, 0)] : [];
+    }
     protected override PlayerCommand Think(World world)
     {
         var hero = world.Hero.Eye - O; PlayerCommand Shoot(Vector3 at, float size, PlayerCommand command) => Meets(hero, world.Hero.Forward, at, size) >= 0 && Ready ? command with { Pressed = PlayerButtons.Fire } : command;

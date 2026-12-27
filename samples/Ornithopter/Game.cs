@@ -52,8 +52,9 @@ internal readonly record struct Pose(Vector3 Eye, Drive Front, Drive Rear, float
         // At half-time the camera and all the machinery return to their original poses.
         // Only the environment differs, by exactly a half turn.
         double orbit = tick % 480 * (Math.Tau / 480);
-        var eye = new Vector3((float)(1.92 * Math.Sin(orbit)), (float)(.32 + .72 * Math.Sin(orbit * 2)),
-            (float)(11.97 + .21 * Math.Cos(orbit)));
+        // A single smooth arc lets the alternating strokes read against the fixed dial.
+        var (s, c) = Math.SinCos(orbit);
+        var eye = new Vector3((float)(2.15 * s), (float)(.24 + .58 * c), (float)(12.12 - .22 * s * s));
         float a = (float)(tick % 120 * (Math.Tau / 120) + Math.PI / 2);
         return new(eye, Drive.From(a, .8f, false), Drive.From(-a + PI / 24, .32f, true),
             (float)(tick % Length * (Math.Tau / Length)));
@@ -87,14 +88,19 @@ internal sealed partial class Workshop
 {
     private static readonly Vector3 Sun = Vector3.Normalize(new(-.73f, .66f, .41f));
     private readonly Matrix4x4 _shadow = Lighting.DirectionalShadow(Vector3.Zero, Sun, 9);
-    private readonly EnvironmentMap _studio = Softboxes.Bake();
-    private readonly Scene _scene = new() { HdrExposure = -.49f };
+    private readonly EnvironmentMap _studio;
+    private readonly Scene _scene = new()
+    {
+        HdrExposure = -.49f,
+        Grading = new ColorGrading(Contrast: 1.04f, Saturation: 1.06f) { DarkHue = .35f }
+    };
     private readonly WingPair _fore, _hind;
     private readonly Assembly _wheels, _rods, _jewels;
 
     public Workshop()
     {
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
+        _studio = assets.Environment("studio");
         InstallCase(Dress(assets.Scene("dial"), "brass", .5f));
         Dress(assets.Scene("automaton"), "brass", .25f).AppendTo(_scene);
         _wheels = new(_scene, Dress(assets.Scene("wheel"), "cast", .15f), 2);

@@ -43,6 +43,30 @@ public sealed class AssetPackTests : IDisposable
     private static string[] Ids(Game.Assets assets) => assets.Metadata.Select(m => $"{m.Kind}:{m.Id}").Order().ToArray();
 
     [Fact]
+    public async Task GroupLeasesReleaseOnlyTheirOwnInterest()
+    {
+        WriteAssets();
+        var assets = Game.Assets.LoadDirectory(Assets);
+        using var token = new CancellationTokenSource();
+        using var first = assets.AcquireGroup("town", token.Token);
+        using var second = assets.AcquireGroup("town");
+        token.Cancel();
+        first.Dispose();
+        var town = await second.Task;
+        Assert.Contains("town", assets.LoadedGroups);
+        using var third = town.AcquireGroup("town");
+        Assert.Same(town, await third.Task);
+        Assert.False(assets.Unload("town"));
+        second.Dispose();
+        Assert.Contains("town", assets.LoadedGroups);
+        third.Dispose();
+        Assert.Empty(assets.LoadedGroups);
+        var pinned = assets.LoadGroup("forest");
+        using (var shared = assets.AcquireGroup("forest")) Assert.Same(await pinned.Task, await shared.Task);
+        Assert.True(assets.Unload("forest"));
+    }
+
+    [Fact]
     public void PacksLoadTheSameIdsAsTheDirectoryWithGroupsSplitOut()
     {
         WriteAssets();
@@ -109,6 +133,21 @@ public sealed class AssetPackTests : IDisposable
         Assert.Empty(assets.Groups);
         Assert.Equal(["material:stone", "mesh:house", "mesh:pine", "mesh:rock", "mesh:well", "prefab:square"], Ids(assets));
         Assert.Contains("Declare groups", Assert.Throws<ArgumentException>(() => assets.LoadGroup("town")).Message);
+    }
+
+    [Fact]
+    public void BrokenFilesOfEveryGroupAreNamedAtOnce()
+    {
+        WriteAssets();
+        foreach (string path in new[] { "town/house.obj", "forest/pine.obj" }) File.WriteAllText(Path.Combine(Assets, path), "broken");
+        string[] groups = ["Asset 'house' (Assets/town/house.obj)", "Asset 'pine' (Assets/forest/pine.obj)"];
+        string[] Named(Action load) => [.. Assert.Throws<InvalidDataException>(load).Message.Split(Environment.NewLine)
+            .Select(line => line[..line.IndexOf(" failed to load.", StringComparison.Ordinal)])];
+        Assert.Equal(groups, Named(() => Game.Assets.LoadDirectory(Assets).LoadAllGroups()));
+        // The prefab in the town uses the rock. It is not broken itself, so nothing says so.
+        File.WriteAllText(Path.Combine(Assets, "props/rock.obj"), "broken");
+        File.WriteAllText(Path.Combine(Assets, "town/house.obj"), Triangle);
+        Assert.Equal(["Asset 'rock' (Assets/props/rock.obj)", groups[1]], Named(() => Game.Assets.LoadDirectory(Assets)));
     }
 
     [Fact]

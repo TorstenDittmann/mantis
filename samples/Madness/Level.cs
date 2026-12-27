@@ -66,6 +66,7 @@ internal sealed class Level(Place[] places)
     public float Bare(float x, float z)
     {
         if (Swept is not { } swept) return 0; if (Ground is not { CellSize: var cell }) return swept(x, z); float u = MathF.Floor(x / cell), v = MathF.Floor(z / cell), a = x / cell - u, b = z / cell - v; float At(float i, float j) => swept((u + i) * cell, (v + j) * cell);
+        if (a == 0 && b == 0) return At(0, 0);
         return (At(0, 0) * (1 - a) + At(1, 0) * a) * (1 - b) + (At(0, 1) * (1 - a) + At(1, 1) * a) * b;
     }
     /// <summary>The vertex color of the land at a point.</summary>
@@ -81,10 +82,12 @@ internal sealed class Level(Place[] places)
     public Queue<Action> Later { get; } = new();
     /// <summary>Whoever draws the ground sets this, and the grey one is gone.</summary>
     public bool GroundDrawn { get; set; }
+    /// <summary>The land with the snow on it, as it is drawn. A chapter that paints its land in its own way sets another one.</summary>
+    public Blanket? Blanket { get; set; }
 
     private readonly Dictionary<int, Stuff> _stuff = []; private readonly Dictionary<int, Func<Vector3, Stuff>> _places = [];
     private readonly List<Grey> _greys = [];
-    private Func<float, float, Stuff>? _ground; private int _groundId = -1; private TerrainGeometry? _bare;
+    private Func<float, float, Stuff>? _ground; private int _groundId = -1;
     /// <summary>A plain stand-in for something that a piece will build. It is solid and drawn.</summary>
     internal readonly record struct Grey(Vector3 At, Vector3 Half, Quaternion Turn, Vector3 Colour);
 
@@ -171,10 +174,21 @@ internal sealed class Level(Place[] places)
         Stuff.Metal => new(.34f, .36f, .38f), Stuff.Cloth => new(.46f, .42f, .33f), Stuff.Water => new(.03f, .07f, .10f), Stuff.Slime => new(.02f, .03f, .02f), Stuff.Polished => new(.19f, .21f, .22f), _ => new(.27f, .29f, .30f),
     };
     private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
-    public void Draw(Scene scene)
+    // Land that no chapter paints in its own way.
+    private Blanket Plain()
+    {
+        Vector4 Colour(Vector3 at, Vector3 _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z))); var last = _last; _last = null;
+        return _plain = last != null && last.Again(this, Ground!, Colour) ? last : new(this, Ground!, Colour, Snow.Ground);
+    }
+    private Blanket? _plain, _last;
+    /// <summary>What was laid before, whose snow this one may take over.</summary>
+    public Level? Before { init => _last = value?._plain; }
+    /// <summary>Lay the snow on the land before anybody looks at it.</summary>
+    public IEnumerable<float> Snowfall() => Ground != null && !GroundDrawn ? (Blanket ??= Plain()).Load() : [];
+    public void Draw(Scene scene, World world, in Sight sight)
     {
         if (_greys.Count > 0) scene.Batches.Add(new(Block, [.. CollectionsMarshal.AsSpan(_greys).ToArray().Select(g => new Instance(Matrix4x4.CreateScale(g.Half * 2) * Matrix4x4.CreateFromQuaternion(g.Turn) * Matrix4x4.CreateTranslation(g.At), new(g.Colour, 1)))]) { Id = "grey" });
-        if (Ground != null && !GroundDrawn) (_bare ??= new(Ground, (at, _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z)))) { Shading = Snow.Ground }).AppendVisible(scene, 1920, 1080);
+        if (Ground != null && !GroundDrawn) (Blanket ??= Plain()).Draw(scene, world, sight.Eye);
     }
 }
 
@@ -194,6 +208,11 @@ internal abstract class Place
     public virtual IEnumerable<float> Load(World world) => [];
     /// <summary>Add this place to the picture, and its lamps to <see cref="Sight.Lights"/>. Skip what the eye cannot see.</summary>
     public virtual void Draw(Scene scene, World world, in Sight sight) { }
+    /// <summary>
+    /// Add one piece of everything that this place shows only now and then or only from close by, wherever it lies. Nobody sees this picture: the hosts build the
+    /// shaders for it behind the page, see <see cref="ProjectGame.Ahead"/>. Art/late.cs lists what is still missing.
+    /// </summary>
+    public virtual void Every(Scene scene) { }
 }
 
 /// <summary>A place out of plain boxes, for as long as nobody has built it.</summary>

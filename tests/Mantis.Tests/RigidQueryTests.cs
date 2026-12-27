@@ -187,6 +187,55 @@ public class RigidQueryTests
         Assert.True(hits > 300, $"{hits}");
     }
 
+    [Fact]
+    public void SweptBoxesIncludeEveryContactAlongTheWay()
+    {
+        var random = new Random(4321);
+        for (int i = 0; i < 10000; i++)
+        {
+            Vector3 from = Place(random, 500), delta = Place(random, 1000);
+            var size = Vector3.Abs(Place(random, 4));
+            float t = i % 3 == 0 ? 0 : i % 3 == 1 ? 1 : random.NextSingle();
+            // The moving upper corner touches the stationary lower corner.
+            var corner = from + size + t * delta;
+            var path = BoxSweep.Move(from - size, from + size, delta, Slop);
+            Assert.False(path.Misses(corner, corner + Vector3.One));
+        }
+        var diagonal = BoxSweep.Move(-Vector3.One, Vector3.One, new(100, 0, 100), Slop);
+        Assert.True(diagonal.Misses(new(90, 0, 10), new(91, 1, 11)));
+    }
+
+    [Fact]
+    public void ObliqueCastsFollowARotatedMeshAllTheWayToItsEdges()
+    {
+        const int side = 32;
+        var vertices = new Vector3[(side + 1) * (side + 1)];
+        var indices = new List<int>();
+        for (int z = 0; z <= side; z++)
+        for (int x = 0; x <= side; x++)
+        {
+            int a = z * (side + 1) + x, b = a + side + 1;
+            vertices[a] = new(x, 0, z);
+            if (x < side && z < side) indices.AddRange([a, b, a + 1, a + 1, b, b + 1]);
+        }
+        var world = new RigidWorld();
+        var rotation = Quaternion.CreateFromYawPitchRoll(.75f, -.4f, .2f);
+        var origin = new Vector3(-11, 5, 30);
+        world.Add(RigidMotion.Static, [RigidShape.Triangles(new(vertices, [.. indices]))], origin, rotation);
+        var offset = new Vector3(.25f, .5f, -1);
+        var ball = RigidShape.Sphere(.5f, offset);
+        Vector3 Place(Vector3 v) => origin + Vector3.Transform(v, rotation) - offset;
+        for (int i = 0; i < side; i++)
+        {
+            var point = new Vector3(.1f + i, 0, side - i - .1f);
+            var from = Place(point + new Vector3(-20, 5.5f, 14));
+            var to = Place(point + new Vector3(20, -4.5f, -14));
+            Assert.True(world.CastShape(ball, from, to, out var hit));
+            Assert.InRange(hit.Fraction, .4999f, .5001f);
+            Assert.InRange(Vector3.Distance(Place(point) + offset, hit.Point), 0, .002f);
+        }
+    }
+
     // Every body alone in a world of its own, so no search structure and no order is involved.
     [Fact]
     public void AnswersMatchASearchOverEveryBody()
@@ -216,12 +265,15 @@ public class RigidQueryTests
                     Assert.Equal(rays.Length, world.CastRayAll(from, to, hits, filter));
                     Assert.Equal(rays, hits);
                     Assert.Equal(rays.Length > 0, world.CastRay(from, to, out var first, filter));
+                    Assert.Equal(rays.Length > 0, world.TestRay(from, to, filter));
                     if (rays.Length > 0) Assert.Equal(rays[0], first);
                     Assert.Equal(casts.Length, world.CastShapeAll(asked, from, to, hits, turn, filter));
                     Assert.Equal(casts, hits);
                     Assert.Equal(casts.Length > 0, world.CastShape(asked, from, to, out first, turn, filter));
+                    Assert.Equal(casts.Length > 0, world.TestShape(asked, from, to, turn, filter));
                     if (casts.Length > 0) Assert.Equal(casts[0], first);
                     Assert.Equal(over.Length, world.Overlap(asked, from, bodies, turn, filter));
+                    Assert.Equal(over.Length > 0, world.Overlaps(asked, from, turn, filter));
                     Assert.Equal(over, bodies);
                     found += rays.Length + casts.Length + over.Length;
                 }
@@ -237,6 +289,39 @@ public class RigidQueryTests
             }
         }
         Assert.True(found > 1500, $"{found}");
+    }
+
+    [Fact]
+    public void ATestStopsAtAnyHitButACastBreaksTiesInBodyAndShapeOrder()
+    {
+        var world = new RigidWorld(Vector3.Zero);
+        var box = RigidShape.Box(new(.5f));
+        var ball = RigidShape.Sphere(.25f);
+        var end = new Vector3(10, 0, 0);
+        int far = world.Add(RigidMotion.Static, [box], new(8, 0, 0));
+        int near = world.Add(RigidMotion.Static, [box, box], new(2, 0, 0));
+        int other = world.Add(RigidMotion.Dynamic, [box], new(2, 0, 0));
+        var hits = new List<RigidRayHit>();
+        foreach (var from in new[] { Vector3.Zero, new Vector3(2, 0, 0) })
+        {
+            Assert.True(world.TestShape(ball, from, end));
+            Assert.True(world.CastShape(ball, from, end, out var first));
+            Assert.Equal((near, 0), (first.Body, first.Shape));
+            Assert.Equal(3, world.CastShapeAll(ball, from, end, hits));
+            Assert.Equal(first, hits[0]);
+            Assert.Equal([near, other, far], hits.Select(h => h.Body));
+        }
+        // Rays skip a containing shape and a surface exactly at the end. Sweeps can start inside.
+        var inside = new Vector3(2, 0, 0);
+        Assert.False(world.TestRay(inside, new(7.5f, 0, 0)));
+        Assert.True(world.TestRay(inside, end));
+        Assert.False(world.TestRay(inside, end, new() { Except = far }));
+        Assert.True(world.TestShape(ball, inside, inside));
+        Assert.False(world.TestShape(ball, default, default));
+        Assert.False(world.CastShape(ball, default, default, out var miss));
+        Assert.Equal(new RigidRayHit(-1, 1, default, default), miss);
+        Assert.Throws<ArgumentException>(() => world.TestRay(new(float.NaN), default));
+        Assert.Throws<ArgumentException>(() => world.TestShape(default, default, end));
     }
 
     [Fact]
@@ -260,6 +345,11 @@ public class RigidQueryTests
         Assert.True(world.CastRay(new(9, 5, 0), new(9, -5, 0), out hit) && hit.Body == house);
         // From behind the mesh is open.
         Assert.False(world.CastRay(new(10, .5f, 0), new(10, 5, 0), out _));
+        Assert.False(world.TestRay(new(10, .5f, 0), new(10, 5, 0)));
+        Assert.True(world.TestRay(new(9, 5, 0), new(9, 0, 0)));
+        Assert.True(world.TestRay(new(-5, 5, 0), new(-5, -5, 0)));
+        Assert.True(world.TestShape(RigidShape.Sphere(.5f), new(10, 5, 0), new(10, 0, 0)));
+        Assert.True(world.TestShape(RigidShape.Sphere(.5f), new(-5, 5, 0), new(-5, -5, 0)));
         Assert.True(world.CastRay(new(-5, 5, 0), new(-5, -5, 0), out hit) && hit.Body == ground);
 
         // A ball that falls onto the ridge, and one onto the slope.
@@ -282,6 +372,10 @@ public class RigidQueryTests
         Assert.False(world.CastRay(new(0, 1, 5), new(0, 1, -5), out _));
         Assert.True(world.CastRay(new(0, 1, 5), new(0, 1, -5), out hit, new() { Triggers = true }));
         Assert.Equal(gate, hit.Body);
+        Assert.False(world.TestRay(new(0, 1, 5), new(0, 1, -5)));
+        Assert.True(world.TestRay(new(0, 1, 5), new(0, 1, -5), new() { Triggers = true }));
+        Assert.False(world.TestShape(RigidShape.Sphere(.5f), new(0, 1, 5), new(0, 1, -5)));
+        Assert.True(world.TestShape(RigidShape.Sphere(.5f), new(0, 1, 5), new(0, 1, -5), filter: new() { Triggers = true }));
         Assert.False(world.CastRay(new(0, 1, 5), new(0, 1, -5), out _, default(RigidFilter)));
         Assert.Throws<ArgumentException>(() => world.Overlaps(RigidShape.Triangles(roof), default));
         Assert.Throws<ArgumentException>(() => world.CastRay(new(float.NaN), default, out _));

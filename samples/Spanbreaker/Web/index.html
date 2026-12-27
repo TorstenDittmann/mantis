@@ -18,16 +18,22 @@
     <div class="name" aria-hidden="true">Span<i>/</i>breaker</div>
     <div class="notice" role="status" id="notice">
       <div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
-      <span id="loaded">Loading</span>
+      <span id="loaded" data-preparing="Setting up the race">Loading</span>
     </div>
     <nav aria-label="Sound and screen">
       <button hidden id="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#speaker"/></svg></button>
       <button id="full" aria-label="Toggle fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><use href="#expand"/></svg></button>
     </nav>
     <div class="touch">
-      <div class="top">
-        <button data-command="Pause">Pause</button>
-        <button data-command="Vault">Camera</button>
+      <div class="tools">
+        <button data-command="Pause" aria-label="Pause or resume">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>
+          <span>Pause</span>
+        </button>
+        <button data-command="Vault" aria-label="Change camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>Camera</span>
+        </button>
       </div>
       <div class="side">
         <button data-input="west" aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button>
@@ -36,7 +42,7 @@
       <div class="side">
         <button data-command="Aim">Brake</button>
         <button data-command="Jump" class="boost">Boost</button>
-        <button data-command="Fire">Gas</button>
+        <button data-command="Fire" aria-label="Start and accelerate" class="gas">Gas</button>
       </div>
     </div>
   </main>

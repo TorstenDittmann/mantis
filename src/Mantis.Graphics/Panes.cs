@@ -263,7 +263,7 @@ public partial class GpuHost
         return null;
     }
 
-    private bool KeepsPose(object source) => _motionActive && _motion != 0 && source is GeometryStore<Vertex> or Instance[];
+    private bool KeepsPose(object source) => _motionActive && _motion != 0 && source is GeometryStore<Vertex> { Still: false } or Instance[];
 
     // Whether no other pane draws this buffer as the current contents of the array.
     private bool Exclusive(object source, nint handle)

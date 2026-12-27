@@ -69,12 +69,14 @@ public sealed partial class Impostor
                 var sample = new ImpostorSample
                 {
                     Position = v.Position, UV = v.UV, VertexColor = v.Color, Normal = v.Normal, BaseColor = (material.BaseColor * v.Color).AsVector3(),
-                    Occlusion = 1, Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1, Covered = true,
+                    Occlusion = 1, Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1, Snow = 1, Covered = true,
                     Leaf = material.Translucency != Vector3.Zero
                 };
                 shade(mesh, ref sample);
                 hash.Add(sample.Normal).Add(sample.BaseColor).Add(sample.Occlusion).Add(sample.Metallic).Add(sample.Roughness).Add(sample.Thinness)
                     .Add(sample.Covered ? 1 : 0).Add(sample.Leaf ? 1 : 0);
+                // Files from before there was a share of the snow stay current.
+                if (sample.Snow != 1) hash.Add(sample.Snow);
             }
         }
         return hash.Finish().ToString("x32");

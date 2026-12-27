@@ -632,7 +632,11 @@ public sealed class RigidStress
                 Mix(e.Entered ? 1u : 0);
             }
             float across = r.Tick % 120 * .08f - 4.8f;
-            r.World.CastRayAll(new(-5.9f, .9f, across), new(5.9f, .5f, -across), hits, new() { Triggers = true });
+            Vector3 from = new(-5.9f, .9f, across), to = new(5.9f, .5f, -across);
+            var filter = new RigidFilter { Triggers = true };
+            r.World.CastRayAll(from, to, hits, filter);
+            if (r.World.TestRay(from, to, filter) != (hits.Count > 0 && hits[0].Fraction < 1))
+                throw new InvalidOperationException($"Ray test disagrees with all hits at tick {r.Tick}.");
             foreach (var hit in hits) Hit(hit);
             RigidShape probe = (r.Tick % 4) switch
             {
@@ -644,7 +648,12 @@ public sealed class RigidStress
             var turn = Exact.Normalize(new Quaternion(across, 1, .5f, 2));
             r.World.CastShapeAll(probe, new(across, 6, -3), new(-across, 0, 3), hits, turn);
             foreach (var hit in hits) Hit(hit);
-            if (r.World.CastShape(probe, new(across, 6, 2), new(across, -1, 2), out var first, turn, new() { Layers = RigidFilter.Only(0) })) Hit(first);
+            (from, to) = (new(across, 6, 2), new(across, -1, 2));
+            filter = new() { Layers = RigidFilter.Only(0) };
+            bool found = r.World.CastShape(probe, from, to, out var first, turn, filter);
+            if (found) Hit(first);
+            if (r.World.TestShape(probe, from, to, turn, filter) != found)
+                throw new InvalidOperationException($"Shape test disagrees with nearest hit at tick {r.Tick}.");
             r.World.Overlap(probe, new(across, .8f, across * .5f), bodies, turn);
             foreach (int id in bodies) Mix((uint)id);
             return hash;

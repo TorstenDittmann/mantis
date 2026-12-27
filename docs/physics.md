@@ -109,13 +109,18 @@ Every shape takes a position and a rotation in its body, and a density. A `Trian
 
 ### Ask the world
 
+For several contacts within a tick, `ProjectileStep.Sweep(world, shape, position, velocity)` reflects the velocity after each impact and spends only the remaining time. Supply `respond` to choose an outgoing velocity from the hit material or return zero to stop. A fixed orientation, `maxImpacts` and a repeated zero-progress guard bound the sweep. The result carries the final position, velocity, remaining seconds and impact count.
+
 ```csharp
+bool clear = !world.TestRay(eye, target, new() { Except = player });
+bool blocked = world.TestShape(RigidShape.Sphere(.2f), start, end);
 if (world.CastRay(eye, eye + look * 50, out var hit)) Spark(hit.Point, hit.Normal, hit.Body);
 bool fits = !world.Overlaps(RigidShape.Capsule(.5f, .3f), standing);
 var near = new List<int>();
 world.Overlap(RigidShape.Sphere(4), blast, near, filter: new() { Static = false });
 ```
 
+- `TestRay` and `TestShape` give the same yes or no as `CastRay` and `CastShape`. Use them for line of sight or clearance. They can stop at any hit and skip sorting candidates. To see a target whose own body would block the ray, exclude it with the filter or use `CastRay` and check the body it found.
 - `CastRay` finds the first surface between two points. `CastRayAll` finds the first surface of every body on the way.
 - `CastShape` and `CastShapeAll` move a sphere, capsule, cylinder or hull in a straight line, without turning it, and report where it first touches something. `Fraction` says how far it gets. A shape that already touches a surface can slide along it or leave it. One that starts deep inside reports fraction zero.
 - `Overlap` lists the bodies that a shape reaches into, and `Overlaps` says whether there is one. Touching is not overlapping: shapes count once they are `RigidWorld.LinearSlop` (0.005) deep.
@@ -124,6 +129,8 @@ world.Overlap(RigidShape.Sphere(4), blast, near, filter: new() { Static = false 
 [Gauntlet](../samples/Gauntlet) builds plates, lasers and blades from these queries, triggers and joints.
 
 Hits come nearest first, and bodies at the same distance come in the order of their ids. Lists of overlaps are in the order of the ids. The search structure never affects the answer, so every machine gives the same results in the same order. Queries see the current poses, change nothing and do not wake anything. `hit.Shape` is the index of the shape in its body.
+
+Moving a few bodies updates only their branches of the search tree on the next query. When many bodies move together, the engine updates the tree in one pass. Shape casts test boxes along the path before checking individual shapes or triangles. This saves the most work on long diagonal casts. The [CPU benchmark](../benchmarks/visibility-physics.cs) measures both kinds of movement and casts through boxes and triangle meshes.
 
 In a world of 4,000 boxes, a ray through the whole scene takes about 5 µs on a shared cloud vCPU, a capsule cast 26 µs and a sphere overlap less than 1 µs.
 

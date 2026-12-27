@@ -62,7 +62,7 @@ internal sealed class Looming(Func<float?> edge, Func<int> from) : Place
     /// <summary>Ticks from one time to the next, and how many of them have passed when one has seen it.</summary>
     public const int Turn = 450, Seen = 255;
     /// <summary>Seconds from one time to the next, and how long the shadow stands.</summary>
-    private const float Every = Turn / 60f, Out = 3.8f;
+    private const float Between = Turn / 60f, Out = 3.8f;
     /// <summary>From where it has to count so that it stands up at once. If it stands already or is about to, that is from where it counted before.</summary>
     public static int Now(int tick, int from) { int gone = (tick - from) % Turn; return gone < 130 ? from : from - (Turn - gone) - 25; }
     private readonly ShoggothFlesh _flesh = new() { Shape = new(7.0f, 7.4f, 1.9f, 0) }; private int _heard = -1;
@@ -78,7 +78,7 @@ internal sealed class Looming(Func<float?> edge, Func<int> from) : Place
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (edge() is not { } z) return; float time = (world.Tick - from() - 1 + sight.Blend) / 60; int turn = (int)(time / Every); float t = time - turn * Every, last = Aside(turn - 1), here = Aside(turn), goes = Ease(t / 1.6f);
+        if (edge() is not { } z) return; float time = (world.Tick - from() - 1 + sight.Blend) / 60; int turn = (int)(time / Between); float t = time - turn * Between, last = Aside(turn - 1), here = Aside(turn), goes = Ease(t / 1.6f);
         // The light swims from where it was to where it looks out next, and swells before the shadow stands in it.
         float x = Shoggoth.Face(world, sight).X + last + (here - last) * goes, swell = Ease((t - .6f) / 1.2f) * (1 - Ease((t - Out - .4f) / 1.2f)), beat = (.42f + .58f * swell) * (.85f + .15f * MathF.Sin(time * 2.3f)); var level = world.Level;
         for (int i = 0; i < 3; i++) { var (s, c) = MathF.SinCos(time * (.5f + .2f * i) + i * 2.1f); sight.Lights.Add(LocalLight.Point(level.On(x + s * 3.4f + (i - 1) * 2.5f, z - 6 - i * 4) + new Vector3(0, 4.2f + i * 1.6f + c, 0), new Vector3(.34f, .78f, .32f) * (150 - 25 * i) * beat, 24) with { Scatter = 1, Specular = 0 }); }

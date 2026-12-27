@@ -344,7 +344,8 @@ public partial class GpuHost
                 MultisampleState = new() { SampleCount = GPUSampleCount.SampleCount1 },
                 DepthStencilState = new()
                 {
-                    EnableDepthTest = true, EnableDepthWrite = true, CompareOp = GPUCompareOp.GreaterOrEqual
+                    EnableDepthTest = true, EnableDepthWrite = variant.Cut == CutDraw.None,
+                    CompareOp = variant.Cut == CutDraw.None ? GPUCompareOp.GreaterOrEqual : GPUCompareOp.Equal
                 },
                 TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth },
                 FirstLayout = WorldLayout
@@ -468,6 +469,7 @@ public partial class GpuHost
                 DrawCalls++;
                 Triangles++;
             }
+            DrawCutDepth(commands, pass, scene, CutDraw.BesideMotion, late);
             nint bound = 0;
             bool firstPerson = false;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[5];
@@ -499,6 +501,10 @@ public partial class GpuHost
                     : maps != null ? _mappedMotionPipeline
                     : mesh.Impostor == null ? _motionPipeline
                     : _impostorMotionPipeline = _impostorMotionPipeline != 0 ? _impostorMotionPipeline : CreateMotionPipeline(false, impostor: true);
+                nint general = wanted;
+                bool cuts = Cuts(batch, scene.Lighting.HasValue);
+                var cut = cuts ? CutDraw.Motion : CutDraw.None;
+                if (cuts) wanted = Specialized(general, depth: true, cut: cut);
                 if (wanted != bound)
                 {
                     BindGPUGraphicsPipeline(pass, wanted);
@@ -508,7 +514,7 @@ public partial class GpuHost
                 if (maps != null) BindMaterial(pass, maps, true);
                 uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
                     : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
-                    maps != null ? 1 : 0, MotionInDepthPass ? 1 : 0, 0);
+                    maps != null ? 1 : 0, MotionInDepthPass || cuts ? 1 : 0, 0);
                 if (maps != null)
                 {
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);
@@ -545,7 +551,7 @@ public partial class GpuHost
                     DrawResident(pass, indirect, stage);
                     if (indirect.Blends)
                     {
-                        BindGPUGraphicsPipeline(pass, bound = Specialized(wanted, dissolve: true, depth: true));
+                        BindGPUGraphicsPipeline(pass, bound = Specialized(general, dissolve: true, depth: true, cut: cut));
                         bindings[3].Offset = bindings[1].Offset += indirect.FadeOffset * 80;
                         BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
                         DrawResident(pass, indirect, stage, dissolving: true);

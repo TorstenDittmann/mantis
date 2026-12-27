@@ -1,16 +1,19 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import media from "#lib/media.json";
+  import Recording from "./Recording.svelte";
   let {
     name,
     path,
     image,
+    clip,
     alt,
     computer = false,
   }: {
     name: string;
     path: string;
     image: string;
+    clip: string;
     alt: string;
     /** The game has no touch controls. */
     computer?: boolean;
@@ -20,18 +23,28 @@
   let ready = $state(false);
   let supported = $state(true);
   let pointer = $state(true);
-  let started = $state(false);
+  let mode = $state<"poster" | "game" | "preview">("poster");
   let frame = $state<HTMLIFrameElement>();
+  const reason = $derived(
+    !available
+      ? "The playable game is unavailable in this build."
+      : ready && computer && !pointer
+        ? name + " needs a computer with a keyboard and mouse or a gamepad."
+        : ready && !supported
+          ? "This browser does not support WebGPU."
+          : "",
+  );
   onMount(() => {
-    supported = "gpu" in navigator;
+    supported = !!navigator.gpu;
     pointer = matchMedia("(any-pointer: fine)").matches;
     ready = true;
   });
 </script>
 
-<div class={["game", { touch: !computer }]}>
-  <img src={image} width="1920" height="1080" loading="lazy" {alt} />
-  {#if started}
+<div class={["game", { touch: !computer && !reason && mode !== "preview" }]}>
+  {#if reason || mode === "preview"}
+    <Recording {name} {clip} poster={image} requested={mode === "preview"} />
+  {:else if mode === "game"}
     <iframe
       title={name}
       src={"public/" + path + "/index.html"}
@@ -39,24 +52,35 @@
       bind:this={frame}
       onload={() => frame?.focus()}
     ></iframe>
-  {:else if !available}
-    <p>This is a still image. The game is not available here.</p>
-  {:else if available && ready && computer && !pointer}
-    <p>{name} needs a computer with a keyboard and mouse or a gamepad.</p>
-  {:else if available && ready && supported}
-    <button class="button" onclick={() => (started = true)}>
-      <svg aria-hidden="true"><use href="#play" /></svg>Play
-    </button>
-  {:else if available && ready}
-    <p>This browser has no WebGPU, so the game cannot run here.</p>
+  {:else}
+    <img src={image} width="1920" height="1080" {alt} />
+    {#if ready}
+      <div class="choices">
+        <button class="button" onclick={() => (mode = "game")}>
+          <svg aria-hidden="true"><use href="#play" /></svg>Play
+        </button>
+        <button class="button light" onclick={() => (mode = "preview")}>
+          Watch preview
+        </button>
+      </div>
+    {/if}
   {/if}
 </div>
+{#if reason}
+  <p class="page">{reason}</p>
+{:else if mode !== "poster"}
+  <div class="page">
+    <button class="close" onclick={() => (mode = "poster")}>
+      {mode === "game" ? "Close game" : "Close preview"}
+    </button>
+  </div>
+{/if}
 
 <style>
   .game {
     position: relative;
     height: min(56.25vw, 86svh);
-    min-height: 320px;
+    min-height: min(56.25vw, 320px);
     overflow: hidden;
     background: var(--panel);
   }
@@ -69,12 +93,21 @@
     border: 0;
     object-fit: cover;
   }
-  button,
-  p {
+  .choices {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    inset: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #08111738;
+  }
+  .close {
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   .button {
     min-height: 56px;
@@ -82,13 +115,15 @@
     font-size: 19px;
   }
   p {
-    padding: 12px 18px;
-    border-radius: 6px;
-    width: max-content;
-    max-width: calc(100% - 32px);
-    background: var(--ground);
+    padding-top: 14px;
+    color: var(--muted);
   }
   @media (max-width: 640px) {
+    .button {
+      min-height: 48px;
+      padding: 0 16px;
+      font-size: 16px;
+    }
     .touch {
       aspect-ratio: 4/5;
       height: auto;

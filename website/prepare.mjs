@@ -36,6 +36,34 @@ try {
 // exported players still serves the stills and the feature clips.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 const assets = "static/public/";
+// The gallery cards have 640px thumbnails. Keep the originals for the expanded view.
+const stills = {};
+await mkdir(assets + "stills", { recursive: true });
+for (const file of [
+  "breakwater.png",
+  "crosstown.jpg",
+  "glasshouse.jpg",
+  "kopje.jpg",
+  "outpost.jpg",
+  "starfall.png",
+  "courtyard/sunset-2003.webp",
+  "courtyard/rain-1860.webp",
+  "courtyard/dry-2240.webp",
+  "courtyard/daylight-460.webp",
+]) {
+  const name = file.replace("courtyard/", "c-");
+  await copyFile("../docs/" + file, assets + "stills/" + name);
+  stills[name.split(".")[0]] = "public/stills/" + name;
+}
+for (const file of readdirSync("static/images/site")) {
+  if (file.endsWith(".webp") && !file.endsWith("-small.webp"))
+    stills[file.slice(0, -5)] = "images/site/" + file;
+}
+for (const file of readdirSync("static/images/bridge")) {
+  if (file.endsWith(".webp"))
+    stills["b-" + file.slice(0, -5)] = "images/bridge/" + file;
+}
+stills.clerestory = "images/Clerestory.webp";
 const players = ["armor"];
 if (existsSync(assets + "films")) {
   for (const name of readdirSync(assets + "films"))
@@ -54,9 +82,11 @@ const revision = existsSync(bridgeLayout)
   ? readFileSync(bridgeLayout, "utf8").match(/"Game\.([a-z0-9]+)\.wasm"/)?.[1]
   : gameFile?.split(".")[1];
 const media = {
+  stills,
   bridgeRevision: revision ?? "",
   bridgeStreaming: existsSync(bridgeLayout),
-  bridgeRecording: !existsSync(bridgeLayout) && existsSync(assets + "bridge-wakes.mp4"),
+  bridgeRecording:
+    !existsSync(bridgeLayout) && existsSync(assets + "bridge-wakes.mp4"),
   players: players.filter((path) => existsSync(assets + path + "/index.html")),
 };
 writeFileSync("src/lib/media.json", JSON.stringify(media));

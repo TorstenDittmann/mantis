@@ -26,7 +26,7 @@ var<private> motion: vec4<f32>;
 var<private> gl_FragDepth: f32 = 0f;
 @group(1) @binding(0)
 var<uniform> unnamed: Card;
-var<private> cardPoint_1: vec3<f32>;
+var<private> cardPlace_1: vec4<f32>;
 @group(2) @binding(2)
 var impostorSurfaceTexture: texture_2d<f32>;
 @group(2) @binding(3)
@@ -59,10 +59,10 @@ fn impostorDepth_u0028_f1_u003b(lift: ptr<function, f32>) -> f32 {
         local = _e68;
     } else {
         let _e70 = cardEye_1[3u];
-        let _e72 = gl_FragCoord_1[2u];
-        let _e74 = cardEye_1[3u];
+        let _e72 = cardPlace_1[3u];
+        let _e74 = gl_FragCoord_1[3u];
         let _e76 = (*lift);
-        local = clamp((_e70 + ((_e72 - _e74) / (1f - _e76))), 0f, 1f);
+        local = clamp((_e70 + ((_e72 * _e74) / (1f - _e76))), 0f, 1f);
     }
     let _e81 = local;
     return _e81;
@@ -136,11 +136,11 @@ fn impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_Impost
     var param_8: vec2<f32>;
     var param_9: f32;
     var weight: f32;
-    var phi_366_: bool;
-    var phi_400_: bool;
-    var phi_406_: bool;
-    var phi_424_: bool;
-    var phi_435_: bool;
+    var phi_368_: bool;
+    var phi_402_: bool;
+    var phi_408_: bool;
+    var phi_427_: bool;
+    var phi_438_: bool;
 
     let _e96 = (*view)[3u];
     if (_e96 <= 0f) {
@@ -174,132 +174,132 @@ fn impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_Impost
     let _e137 = (*toward);
     let _e138 = d;
     lean = max(dot(_e137, _e138), 0.3f);
-    let _e141 = cardPoint_1;
-    let _e142 = right;
-    let _e144 = cardPoint_1;
-    let _e145 = up;
-    at_1 = vec2<f32>(dot(_e141, _e142), dot(_e144, _e145));
-    let _e148 = (*toward);
-    let _e149 = right;
-    let _e151 = (*toward);
-    let _e152 = up;
-    along = vec2<f32>(dot(_e148, _e149), dot(_e151, _e152));
-    let _e155 = at_1;
-    let _e157 = size;
-    uv = (vec2<f32>(0.5f, 0.5f) + ((vec2<f32>(0.5f, -0.5f) * _e155) / _e157));
-    let _e160 = uv;
-    param = _e160;
-    let _e161 = (*cell_2);
-    param_1 = _e161;
-    let _e162 = (*lod_1);
-    param_2 = _e162;
-    let _e163 = impostorTexel_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param), (&param_1), (&param_2));
+    let _e141 = cardPlace_1;
+    let _e143 = right;
+    let _e145 = cardPlace_1;
+    let _e147 = up;
+    at_1 = vec2<f32>(dot(_e141.xyz, _e143), dot(_e145.xyz, _e147));
+    let _e150 = (*toward);
+    let _e151 = right;
+    let _e153 = (*toward);
+    let _e154 = up;
+    along = vec2<f32>(dot(_e150, _e151), dot(_e153, _e154));
+    let _e157 = at_1;
+    let _e159 = size;
+    uv = (vec2<f32>(0.5f, 0.5f) + ((vec2<f32>(0.5f, -0.5f) * _e157) / _e159));
+    let _e162 = uv;
+    param = _e162;
+    let _e163 = (*cell_2);
+    param_1 = _e163;
     let _e164 = (*lod_1);
-    let _e165 = textureSampleLevel(impostorSurfaceTexture, impostorSurfaceSampler, _e163, _e164);
-    depth = ((_e165.z * 2f) - 1f);
-    let _e169 = depth;
-    let _e170 = deep;
-    let _e172 = cardPoint_1;
-    let _e173 = d;
-    let _e176 = lean;
-    reach = (((_e169 * _e170) - dot(_e172, _e173)) / _e176);
-    let _e178 = at_1;
-    let _e179 = along;
-    let _e180 = reach;
-    let _e184 = size;
-    uv = (vec2<f32>(0.5f, 0.5f) + ((vec2<f32>(0.5f, -0.5f) * (_e178 + (_e179 * _e180))) / _e184));
-    let _e187 = uv;
-    let _e189 = any((_e187 < vec2<f32>(0f, 0f)));
-    phi_366_ = _e189;
-    if !(_e189) {
-        let _e191 = uv;
-        phi_366_ = any((_e191 > vec2<f32>(1f, 1f)));
+    param_2 = _e164;
+    let _e165 = impostorTexel_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param), (&param_1), (&param_2));
+    let _e166 = (*lod_1);
+    let _e167 = textureSampleLevel(impostorSurfaceTexture, impostorSurfaceSampler, _e165, _e166);
+    depth = ((_e167.z * 2f) - 1f);
+    let _e171 = depth;
+    let _e172 = deep;
+    let _e174 = cardPlace_1;
+    let _e176 = d;
+    let _e179 = lean;
+    reach = (((_e171 * _e172) - dot(_e174.xyz, _e176)) / _e179);
+    let _e181 = at_1;
+    let _e182 = along;
+    let _e183 = reach;
+    let _e187 = size;
+    uv = (vec2<f32>(0.5f, 0.5f) + ((vec2<f32>(0.5f, -0.5f) * (_e181 + (_e182 * _e183))) / _e187));
+    let _e190 = uv;
+    let _e192 = any((_e190 < vec2<f32>(0f, 0f)));
+    phi_368_ = _e192;
+    if !(_e192) {
+        let _e194 = uv;
+        phi_368_ = any((_e194 > vec2<f32>(1f, 1f)));
     }
-    let _e195 = phi_366_;
-    if _e195 {
+    let _e198 = phi_368_;
+    if _e198 {
         return;
     }
-    let _e196 = uv;
-    place = _e196;
-    let _e197 = uv;
-    param_3 = _e197;
-    let _e198 = (*cell_2);
-    param_4 = _e198;
-    let _e199 = (*lod_1);
-    param_5 = _e199;
-    let _e200 = impostorTexel_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param_3), (&param_4), (&param_5));
-    uv = _e200;
-    let _e201 = uv;
+    let _e199 = uv;
+    place = _e199;
+    let _e200 = uv;
+    param_3 = _e200;
+    let _e201 = (*cell_2);
+    param_4 = _e201;
     let _e202 = (*lod_1);
-    let _e203 = textureSampleLevel(impostorColorTexture, impostorColorSampler, _e201, _e202);
-    base = _e203;
+    param_5 = _e202;
+    let _e203 = impostorTexel_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param_3), (&param_4), (&param_5));
+    uv = _e203;
+    let _e204 = uv;
+    let _e205 = (*lod_1);
+    let _e206 = textureSampleLevel(impostorColorTexture, impostorColorSampler, _e204, _e205);
+    base = _e206;
     order = 0f;
-    let _e205 = cardAutumn_1[3u];
-    let _e206 = (_e205 < 1f);
-    phi_400_ = _e206;
-    if !(_e206) {
-        let _e209 = viewColumns_1[3u];
-        phi_400_ = (_e209 > 0f);
+    let _e208 = cardAutumn_1[3u];
+    let _e209 = (_e208 < 1f);
+    phi_402_ = _e209;
+    if !(_e209) {
+        let _e212 = viewColumns_1[3u];
+        phi_402_ = (_e212 > 0f);
     }
-    let _e212 = phi_400_;
-    phi_406_ = _e212;
-    if _e212 {
-        let _e214 = base[3u];
-        phi_406_ = (_e214 > 0f);
+    let _e215 = phi_402_;
+    phi_408_ = _e215;
+    if _e215 {
+        let _e217 = base[3u];
+        phi_408_ = (_e217 > 0f);
     }
-    let _e217 = phi_406_;
-    if _e217 {
-        let _e218 = cardPoint_1;
-        let _e219 = (*toward);
-        let _e220 = reach;
-        param_6 = (_e218 + (_e219 * _e220));
-        let _e223 = impostorOrder_u0028_vf3_u003b((&param_6));
-        order = _e223;
+    let _e220 = phi_408_;
+    if _e220 {
+        let _e221 = cardPlace_1;
+        let _e223 = (*toward);
+        let _e224 = reach;
+        param_6 = (_e221.xyz + (_e223 * _e224));
+        let _e227 = impostorOrder_u0028_vf3_u003b((&param_6));
+        order = _e227;
     }
-    let _e225 = cardAutumn_1[3u];
-    let _e226 = (_e225 < 1f);
-    phi_424_ = _e226;
-    if _e226 {
-        let _e228 = base[3u];
-        phi_424_ = (_e228 > 0f);
+    let _e229 = cardAutumn_1[3u];
+    let _e230 = (_e229 < 1f);
+    phi_427_ = _e230;
+    if _e230 {
+        let _e232 = base[3u];
+        phi_427_ = (_e232 > 0f);
     }
-    let _e231 = phi_424_;
-    phi_435_ = _e231;
-    if _e231 {
-        let _e232 = order;
-        let _e236 = cardAutumn_1[3u];
-        phi_435_ = (((_e232 * 0.998f) + 0.001f) >= _e236);
+    let _e235 = phi_427_;
+    phi_438_ = _e235;
+    if _e235 {
+        let _e236 = order;
+        let _e240 = cardAutumn_1[3u];
+        phi_438_ = (((_e236 * 0.998f) + 0.001f) >= _e240);
     }
-    let _e239 = phi_435_;
-    if _e239 {
-        let _e240 = (*cell_2);
-        let _e243 = unnamed.impostorShape[2u];
-        let _e246 = place;
-        param_7 = _e246;
-        param_8 = (_e240 + vec2<f32>(0f, _e243));
-        let _e247 = (*lod_1);
-        param_9 = _e247;
-        let _e248 = impostorTexel_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param_7), (&param_8), (&param_9));
-        uv = _e248;
-        let _e249 = uv;
-        let _e250 = (*lod_1);
-        let _e251 = textureSampleLevel(impostorColorTexture, impostorColorSampler, _e249, _e250);
-        base = _e251;
+    let _e243 = phi_438_;
+    if _e243 {
+        let _e244 = (*cell_2);
+        let _e247 = unnamed.impostorShape[2u];
+        let _e250 = place;
+        param_7 = _e250;
+        param_8 = (_e244 + vec2<f32>(0f, _e247));
+        let _e251 = (*lod_1);
+        param_9 = _e251;
+        let _e252 = impostorTexel_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param_7), (&param_8), (&param_9));
+        uv = _e252;
+        let _e253 = uv;
+        let _e254 = (*lod_1);
+        let _e255 = textureSampleLevel(impostorColorTexture, impostorColorSampler, _e253, _e254);
+        base = _e255;
     }
-    let _e253 = (*view)[3u];
-    let _e255 = base[3u];
-    weight = (_e253 * _e255);
-    let _e257 = weight;
-    if (_e257 <= 0f) {
+    let _e257 = (*view)[3u];
+    let _e259 = base[3u];
+    weight = (_e257 * _e259);
+    let _e261 = weight;
+    if (_e261 <= 0f) {
         return;
     }
-    let _e259 = weight;
-    let _e261 = (*sum).alpha;
-    (*sum).alpha = (_e261 + _e259);
-    let _e264 = weight;
-    let _e265 = reach;
-    let _e268 = (*sum).reach;
-    (*sum).reach = (_e268 + (_e264 * _e265));
+    let _e263 = weight;
+    let _e265 = (*sum).alpha;
+    (*sum).alpha = (_e265 + _e263);
+    let _e268 = weight;
+    let _e269 = reach;
+    let _e272 = (*sum).reach;
+    (*sum).reach = (_e272 + (_e268 * _e269));
     return;
 }
 
@@ -334,105 +334,108 @@ fn impostorAt_u0028_vf3_u003b_vf3_u003b_vf4_u003b_vf3_u003b(color: ptr<function,
     let _e97 = unnamed.impostorCenter[3u];
     let _e100 = unnamed.impostorShape[0u];
     texels = ((_e92.xy * 0.5f) / vec2<f32>(_e97, _e100));
-    let _e103 = cardPoint_1;
-    let _e104 = dpdx(_e103);
-    dx = _e104;
-    let _e105 = cardPoint_1;
-    let _e106 = dpdy(_e105);
-    dy = _e106;
-    let _e107 = dx;
-    let _e108 = dx;
-    let _e110 = dy;
-    let _e111 = dy;
-    let _e118 = texels[0u];
-    let _e120 = texels[1u];
-    let _e127 = unnamed.impostorTile[2u];
-    lod_2 = clamp((((0.5f * log2(max(max(dot(_e107, _e108), dot(_e110, _e111)), 0.000000000001f))) + log2(max(_e118, _e120))) - 0.5f), 0f, _e127);
-    let _e129 = cardEye_1;
-    let _e131 = cardPoint_1;
-    ray = (_e129.xyz - _e131);
-    let _e133 = ray;
-    range = length(_e133);
-    let _e135 = ray;
-    let _e136 = range;
-    toward_1 = (_e135 / vec3(_e136));
+    let _e103 = cardPlace_1;
+    let _e105 = dpdx(_e103.xyz);
+    dx = _e105;
+    let _e106 = cardPlace_1;
+    let _e108 = dpdy(_e106.xyz);
+    dy = _e108;
+    let _e109 = dx;
+    let _e110 = dx;
+    let _e112 = dy;
+    let _e113 = dy;
+    let _e120 = texels[0u];
+    let _e122 = texels[1u];
+    let _e129 = unnamed.impostorTile[2u];
+    lod_2 = clamp((((0.5f * log2(max(max(dot(_e109, _e110), dot(_e112, _e113)), 0.000000000001f))) + log2(max(_e120, _e122))) - 0.5f), 0f, _e129);
+    let _e131 = cardEye_1;
+    let _e133 = cardPlace_1;
+    ray = (_e131.xyz - _e133.xyz);
+    let _e136 = ray;
+    range = length(_e136);
+    let _e138 = ray;
+    let _e139 = range;
+    toward_1 = (_e138 / vec3(_e139));
     sum_1 = ImpostorPoint(vec3<f32>(0f, 0f, 0f), 0f, vec3<f32>(0f, 0f, 0f), vec4<f32>(0f, 0f, 0f, 0f), 0f);
-    let _e140 = viewColumns_1[0u];
-    let _e142 = viewRows_1[0u];
-    let _e144 = view0_1;
-    param_10 = _e144;
-    param_11 = vec2<f32>(_e140, _e142);
-    let _e145 = toward_1;
-    param_12 = _e145;
-    let _e146 = lod_2;
-    param_13 = _e146;
-    let _e147 = sum_1;
-    param_14 = _e147;
+    let _e143 = viewColumns_1[0u];
+    let _e145 = viewRows_1[0u];
+    let _e147 = view0_1;
+    param_10 = _e147;
+    param_11 = vec2<f32>(_e143, _e145);
+    let _e148 = toward_1;
+    param_12 = _e148;
+    let _e149 = lod_2;
+    param_13 = _e149;
+    let _e150 = sum_1;
+    param_14 = _e150;
     impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_ImpostorPoint_u002d_vf3_u002d_f1_u002d_vf3_u002d_vf4_u002d_f11_u003b((&param_10), (&param_11), (&param_12), (&param_13), (&param_14));
-    let _e148 = param_14;
-    sum_1 = _e148;
-    let _e150 = sum_1.alpha;
-    let _e152 = view1_1[3u];
-    let _e155 = view2_1[3u];
-    if (((_e150 + _e152) + _e155) >= 0.49f) {
-        let _e159 = viewColumns_1[1u];
-        let _e161 = viewRows_1[1u];
-        let _e163 = view1_1;
-        param_15 = _e163;
-        param_16 = vec2<f32>(_e159, _e161);
-        let _e164 = toward_1;
-        param_17 = _e164;
-        let _e165 = lod_2;
-        param_18 = _e165;
-        let _e166 = sum_1;
-        param_19 = _e166;
+    let _e151 = param_14;
+    sum_1 = _e151;
+    let _e153 = sum_1.alpha;
+    let _e155 = view1_1[3u];
+    let _e158 = view2_1[3u];
+    if (((_e153 + _e155) + _e158) >= 0.49f) {
+        let _e162 = viewColumns_1[1u];
+        let _e164 = viewRows_1[1u];
+        let _e166 = view1_1;
+        param_15 = _e166;
+        param_16 = vec2<f32>(_e162, _e164);
+        let _e167 = toward_1;
+        param_17 = _e167;
+        let _e168 = lod_2;
+        param_18 = _e168;
+        let _e169 = sum_1;
+        param_19 = _e169;
         impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_ImpostorPoint_u002d_vf3_u002d_f1_u002d_vf3_u002d_vf4_u002d_f11_u003b((&param_15), (&param_16), (&param_17), (&param_18), (&param_19));
-        let _e167 = param_19;
-        sum_1 = _e167;
+        let _e170 = param_19;
+        sum_1 = _e170;
     }
-    let _e169 = sum_1.alpha;
-    let _e171 = view2_1[3u];
-    if ((_e169 + _e171) >= 0.49f) {
-        let _e175 = viewColumns_1[2u];
-        let _e177 = viewRows_1[2u];
-        let _e179 = view2_1;
-        param_20 = _e179;
-        param_21 = vec2<f32>(_e175, _e177);
-        let _e180 = toward_1;
-        param_22 = _e180;
-        let _e181 = lod_2;
-        param_23 = _e181;
-        let _e182 = sum_1;
-        param_24 = _e182;
+    let _e172 = sum_1.alpha;
+    let _e174 = view2_1[3u];
+    if ((_e172 + _e174) >= 0.49f) {
+        let _e178 = viewColumns_1[2u];
+        let _e180 = viewRows_1[2u];
+        let _e182 = view2_1;
+        param_20 = _e182;
+        param_21 = vec2<f32>(_e178, _e180);
+        let _e183 = toward_1;
+        param_22 = _e183;
+        let _e184 = lod_2;
+        param_23 = _e184;
+        let _e185 = sum_1;
+        param_24 = _e185;
         impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_ImpostorPoint_u002d_vf3_u002d_f1_u002d_vf3_u002d_vf4_u002d_f11_u003b((&param_20), (&param_21), (&param_22), (&param_23), (&param_24));
-        let _e183 = param_24;
-        sum_1 = _e183;
+        let _e186 = param_24;
+        sum_1 = _e186;
     }
-    let _e185 = sum_1.alpha;
-    share = (1f / max(_e185, 0.001f));
-    let _e189 = sum_1.color;
-    let _e190 = share;
-    (*color) = (_e189 * _e190);
-    let _e193 = sum_1.normal;
-    (*normal) = _e193;
-    let _e195 = sum_1.material;
-    let _e196 = share;
-    (*material) = (_e195 * _e196);
-    let _e198 = cardPoint_1;
-    let _e199 = toward_1;
-    let _e201 = sum_1.reach;
-    let _e202 = share;
-    (*point) = (_e198 + (_e199 * (_e201 * _e202)));
-    let _e207 = sum_1.reach;
-    let _e208 = share;
-    let _e210 = range;
-    cardLift = min(((_e207 * _e208) / _e210), 0.95f);
-    let _e213 = cardLift;
-    param_25 = _e213;
-    let _e214 = impostorDepth_u0028_f1_u003b((&param_25));
-    gl_FragDepth = _e214;
-    let _e216 = sum_1.alpha;
-    return _e216;
+    let _e188 = sum_1.alpha;
+    share = (1f / max(_e188, 0.001f));
+    let _e192 = sum_1.color;
+    let _e193 = share;
+    (*color) = (_e192 * _e193);
+    let _e196 = sum_1.normal;
+    (*normal) = _e196;
+    let _e198 = sum_1.material;
+    let _e199 = share;
+    (*material) = (_e198 * _e199);
+    let _e201 = cardPlace_1;
+    let _e203 = toward_1;
+    let _e205 = sum_1.reach;
+    let _e206 = share;
+    (*point) = (_e201.xyz + (_e203 * (_e205 * _e206)));
+    let _e211 = sum_1.reach;
+    let _e212 = share;
+    let _e214 = range;
+    cardLift = min(((_e211 * _e212) / _e214), 0.95f);
+    let _e217 = cardLift;
+    param_25 = _e217;
+    let _e218 = impostorDepth_u0028_f1_u003b((&param_25));
+    gl_FragDepth = _e218;
+    let _e219 = gl_FragDepth;
+    let _e221 = gl_FragCoord_1[2u];
+    gl_FragDepth = min(_e219, _e221);
+    let _e224 = sum_1.alpha;
+    return _e224;
 }
 
 fn main_1() {
@@ -488,11 +491,11 @@ fn main_1() {
 }
 
 @fragment
-fn main(@location(5) previousClip: vec4<f32>, @location(0) @interpolate(flat) previousEye: vec4<f32>, @location(4) currentClip: vec4<f32>, @location(6) cardPoint: vec3<f32>, @location(14) @interpolate(flat) cardAutumn: vec4<f32>, @location(11) @interpolate(flat) viewColumns: vec4<f32>, @location(7) @interpolate(flat) cardEye: vec4<f32>, @builtin(position) gl_FragCoord: vec4<f32>, @location(8) @interpolate(flat) view0_: vec4<f32>, @location(12) @interpolate(flat) viewRows: vec4<f32>, @location(9) @interpolate(flat) view1_: vec4<f32>, @location(10) @interpolate(flat) view2_: vec4<f32>) -> FragmentOutput {
+fn main(@location(5) previousClip: vec4<f32>, @location(0) @interpolate(flat) previousEye: vec4<f32>, @location(4) currentClip: vec4<f32>, @location(6) cardPlace: vec4<f32>, @location(14) @interpolate(flat) cardAutumn: vec4<f32>, @location(11) @interpolate(flat) viewColumns: vec4<f32>, @location(7) @interpolate(flat) cardEye: vec4<f32>, @builtin(position) gl_FragCoord: vec4<f32>, @location(8) @interpolate(flat) view0_: vec4<f32>, @location(12) @interpolate(flat) viewRows: vec4<f32>, @location(9) @interpolate(flat) view1_: vec4<f32>, @location(10) @interpolate(flat) view2_: vec4<f32>) -> FragmentOutput {
     previousClip_1 = previousClip;
     previousEye_1 = previousEye;
     currentClip_1 = currentClip;
-    cardPoint_1 = cardPoint;
+    cardPlace_1 = cardPlace;
     cardAutumn_1 = cardAutumn;
     viewColumns_1 = viewColumns;
     cardEye_1 = cardEye;

@@ -370,6 +370,7 @@ public partial class GpuHost
         _samplers.Clear();
         _neededImages.Clear();
         _neededSamplers.Clear();
+        _keptShadings.Clear();
         _newImages.Clear();
         MaterialBytes = 0;
         ReleaseVolumes();

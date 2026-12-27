@@ -144,6 +144,29 @@ public sealed class Mesh
         static float Decode(float x) => x <= .04045f ? x / 12.92f : MathF.Pow((x + .055f) / 1.055f, 2.4f);
     }
 
+    /// <summary>
+    /// This mesh over the arrays of another one that holds the same vertices and triangles, such as a wall that was built a second
+    /// time. Hosts know geometry by its arrays, so what they did for the other one is not done again: nothing is ordered or sent
+    /// once more. Surface, material, maps and skin stay. It works after <see cref="DropCpuCopy"/> of the other one too.
+    /// </summary>
+    /// <param name="same">A mesh with equal data. Only the sizes are checked.</param>
+    public Mesh WithGeometry(Mesh same)
+    {
+        ArgumentNullException.ThrowIfNull(same);
+        if (Stored != null || same.Stored != null || same.VertexCount != VertexCount || same.IndexCount != IndexCount) throw new ArgumentException("Only a mesh with the same vertices and triangles can take the place of this one.", nameof(same));
+        return new(same._vertices, same.IndexStore) { Surface = Surface, Material = _material, Shading = Shading, Ui = Ui, Maps = Maps, Uv1 = Uv1, Skin = Skin };
+    }
+    /// <summary>
+    /// Do now what a host would do when it first draws this mesh in a lit scene, such as ordering the triangles for the graphics
+    /// card. Call it on the worker that made the mesh, and the picture that shows it does not have to wait for that. It does
+    /// nothing without a host.
+    /// </summary>
+    /// <returns>This mesh.</returns>
+    public Mesh Prepare()
+    {
+        ResidentGroups.PrepareUpload?.Invoke(this);
+        return this;
+    }
     /// <summary>The same object for all meshes that wrap the same vertex array, also when the array is gone.</summary>
     public object VertexIdentity => _vertices;
     /// <summary>The same object for all meshes that wrap the same index array, also when the array is gone. Null without indices.</summary>

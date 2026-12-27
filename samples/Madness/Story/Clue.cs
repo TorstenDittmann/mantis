@@ -35,10 +35,16 @@ internal sealed class Clue
     // The way there, a dozen steps ahead: by the points that the chapter knows, or by a search that is short enough for one tick, and else straight on.
     private static Vector3 Next(World world, Goal goal, Vector3 end)
     {
-        var hero = world.Hero; if (hero.Flat(end) < 9 && world.Level.Sees(hero.Eye, end)) return end; Vector3[] way = [];
-        if (goal.Way is { } known) { int near = 0; for (int i = 1; i < known.Length; i++) if (Length(known[i] - hero.Feet) < Length(known[near] - hero.Feet)) near = i; if (near + 1 < known.Length && Length(known[near + 1] - hero.Feet) < Length(known[near + 1] - known[near]) + 2) near++; way = [.. known.AsSpan(near), end]; }
-        else way = Paths.Find(world.Level, hero.Feet, end, 1.6f, false, 300);
+        var hero = world.Hero; if (hero.Flat(end) < 9 && world.Level.Sees(hero.Eye, end)) return end; var way = Route(world, goal, end);
         if (way.Length == 0) return end; var at = hero.Feet; float far = 0; foreach (var point in way) { far += Length(point - at); at = point; if (far > 9) break; } return at;
+    }
+
+    /// <summary>The turns of the way to the goal from where he stands, or nothing when none is known.</summary>
+    public static Vector3[] Route(World world, Goal goal, Vector3 end)
+    {
+        var hero = world.Hero;
+        if (goal.Way is { } known) { int near = 0; for (int i = 1; i < known.Length; i++) if (Length(known[i] - hero.Feet) < Length(known[near] - hero.Feet)) near = i; if (near + 1 < known.Length && Length(known[near + 1] - hero.Feet) < Length(known[near + 1] - known[near]) + 2 && (Seen(near + 1) || !Seen(near) || hero.Flat(known[near]) < 1.6f)) near++; return [.. known.AsSpan(near), end]; bool Seen(int i) => world.Level.Sees(hero.Eye, known[i] + new Vector3(0, 1.35f, 0)); }
+        return Paths.Find(world.Level, hero.Feet, end, 1.6f, false, 300);
     }
 
     // In his own words, from where he stands and how he looks: no arrow, only what one would say to a friend.

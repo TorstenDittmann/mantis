@@ -30,7 +30,7 @@ internal sealed class Bagfuls(Vector2 laid, bool evening = false) : Place
     /// <summary>Everything lies in a hollow of its own in the soft snow, and whoever laid it there has walked from one to the next.</summary>
     public override void Lay(World world, Level level)
     {
-        Vector2 On(float x, float z) => new(laid.X + x, laid.Y + z); foreach (var (id, at) in Things)
+        _up = false; Vector2 On(float x, float z) => new(laid.X + x, laid.Y + z); foreach (var (id, at) in Things)
         {
             var (half, turn, wide) = id switch { "rifle" => (.06f, .4f, .09f), "rounds" => (.24f, -.18f, .13f), "flares" => (.17f, .22f, .20f), "dynamite" => (.12f, .45f, .28f), _ => (.12f, -.35f, .30f) }; var (s, c) = SinCos(turn);
             level.Pressed.Add(new(On(at.X - c * half, at.Z - s * half), On(at.X + c * half, at.Z + s * half), wide, evening ? .7f : .95f, Press.Kind.Body, at.X));

@@ -36,6 +36,9 @@ public sealed class TerrainGeometry : IDisposable
     {
         public Batch Batch;
         public long Key = -1;
+        // The last mesh between two grids and the picture that showed this one. The next picture writes into its vertices again.
+        public Mesh? Moving;
+        public long Picture;
     }
 
     private readonly Terrain _terrain;
@@ -289,18 +292,33 @@ public sealed class TerrainGeometry : IDisposable
             shape = shape * Levels + other / Steps;
             moved |= other % Steps != 0;
         }
-        if (drawn.Key == key) return drawn.Batch;
+        if (drawn.Key == key)
+        {
+            drawn.Picture = InstanceBlocks.Pictures;
+            return drawn.Batch;
+        }
         if (!_indices.TryGetValue(shape, out var indices)) _indices.Add(shape, indices = Index(shape));
         var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
         var vertices = entry.Vertices[level] ??= Vertices(tile, 1 << level);
-        var mesh = new Mesh(moved ? Move(vertices, step, sides) : vertices, indices) { Material = Material, Shading = Shade(tile, entry) };
-        mesh.VertexStore.Morphs = true;
+        var shading = Shade(tile, entry);
+        if (moved)
+        {
+            // A walk moves some tiles in every picture, and their vertices are some of the largest arrays of a frame.
+            var last = drawn.Picture < InstanceBlocks.Pictures && drawn.Moving?.Vertices is { } used && used.Length == vertices.Length ? used : null;
+            Move(vertices, step, sides, last ??= new Vertex[vertices.Length]);
+            vertices = last;
+        }
+        var mesh = moved && drawn.Moving is { } same && same.Vertices == vertices && same.Indices == indices && same.Shading == shading && same.Material == Material
+            ? same : new Mesh(vertices, indices) { Material = Material, Shading = shading };
+        mesh.VertexStore.Morphs = mesh.VertexStore.Still = true;
+        if (moved) drawn.Moving = mesh;
         // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
         entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin, DetailOf(tile)))];
         drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true, HeightError = entry.Errors[level] + above };
         drawn.Key = key;
+        drawn.Picture = InstanceBlocks.Pictures;
         return drawn.Batch;
     }
 
@@ -318,11 +336,10 @@ public sealed class TerrainGeometry : IDisposable
 
     // Move the vertices that the next grid does not have onto its surface. On an edge they slide along it to the vertex
     // where Index joins them once the edge changes its grid, and both tiles do the same there.
-    private static Vertex[] Move(Vertex[] grid, int step, ReadOnlySpan<int> sides)
+    private static void Move(Vertex[] grid, int step, ReadOnlySpan<int> sides, Vertex[] moved)
     {
         int level = step / Steps, quads = Size >> level;
         float part = (float)(step % Steps) / Steps;
-        var moved = new Vertex[grid.Length];
         for (int z = 0; z <= quads; z++)
             for (int x = 0; x <= quads; x++)
             {
@@ -332,7 +349,6 @@ public sealed class TerrainGeometry : IDisposable
                     vertex = Mix(vertex, Mix(Edge(x & -2, z & -2, sides), Edge(x + 1 & -2, z + 1 & -2, sides), .5f), part);
                 moved[z * (quads + 1) + x] = vertex;
             }
-        return moved;
 
         Vertex Edge(int x, int z, ReadOnlySpan<int> sides)
         {

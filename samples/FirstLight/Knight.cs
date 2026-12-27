@@ -4,6 +4,7 @@ partial class Film
     Vector3[] cloth = new Vector3[W * N + Guides * Steps], old = new Vector3[W * N + Guides * Steps];
     Mesh cape;
     Mesh hair;
+    readonly Vector3[] fibreAxes = new Vector3[Strands * Steps];
     ModelScene knight;
     ModelPrimitive[] parts;
     Matrix4x4[] bones;
@@ -118,6 +119,8 @@ partial class Film
         var strip = Grid(1, Steps - 1, (u, v) => V(u, v, 0));
         hair = new(new Vertex[Strands * Steps * 2], Enumerable.Range(0, Strands).SelectMany(j => strip.Indices.Select(i => i + (uint)(j * Steps * 2))).ToArray());
         kinds[hair] = 14;
+        for (int i = 0; i < fibreAxes.Length; i++)
+            fibreAxes[i] = radial(i / Steps * 2.4f + i % Steps / (Steps - 1f) * .61f);
     }
     static Vector3 Anchor(int x)
     {
@@ -461,18 +464,25 @@ partial class Film
             Vector3 dx = cloth[i + (x < W - 1 ? 1 : 0)] - cloth[i - (x > 0 ? 1 : 0)], dy = cloth[i + (j < N - 1 ? W : 0)] - cloth[i - (j > 0 ? W : 0)];
             cape.Vertices[i] = new(Vector3.Transform(cloth[i], chest), Vector3.TransformNormal(Vector3.Normalize(Vector3.Cross(dx, dy)), chest), Vector4.One, new(x / (W - 1f), j / (N - 1f)));
         }
-        for (int i = 0; i < Strands * Steps; i++)
+        // The six fibres of a lock share the simulated tangent and lateral sway.
+        for (int guide = 0; guide < Guides; guide++)
+        for (int j = 0; j < Steps; j++)
         {
-            int j = i % Steps, strand = i / Steps, guide = strand / Fibres;
             float v = j / (Steps - 1f);
             int knot = W * N + guide * Steps + j;
             var tangent = Vector3.Normalize(cloth[knot + (j < Steps - 1 ? 1 : 0)] - cloth[knot - (j > 0 ? 1 : 0)] + Y * .00001f);
-            var axis = radial(strand * 2.4f + v * .61f);
+            var direction = new Vector4(Vector3.TransformNormal(tangent, chest), 1);
+            var sway = X * (.009f * v * Sin(12 * v + guide * .34f - time * 3.8f));
             float w = .0023f * (1 - .89f * v);
-            var center = cloth[knot] + axis * (.0053f + .007f * v + .004f * Sin(strand * 2.2f + v * 14 - time * 3.41f)) +
-                X * (.009f * v * Sin(12 * v + guide * .34f - time * 3.8f));
-            var normal = Vector3.Normalize(Vector3.Cross(axis, tangent) + Y * 1e-7f);
-            for (int k = 0; k < 2; k++) hair.Vertices[i * 2 + k] = new(Vector3.Transform(center + axis * ((k * 2 - 1) * w), chest), Vector3.TransformNormal(normal, chest), new Vector4(Vector3.TransformNormal(tangent, chest), 1), new(strand, v));
+            for (int fibre = 0; fibre < Fibres; fibre++)
+            {
+                int strand = guide * Fibres + fibre, i = strand * Steps + j;
+                var axis = fibreAxes[i];
+                var center = cloth[knot] + axis * (.0053f + .007f * v + .004f * Sin(strand * 2.2f + v * 14 - time * 3.41f)) + sway;
+                var normal = Vector3.TransformNormal(Vector3.Normalize(Vector3.Cross(axis, tangent) + Y * 1e-7f), chest);
+                hair.Vertices[i * 2] = new(Vector3.Transform(center - axis * w, chest), normal, direction, new(strand, v));
+                hair.Vertices[i * 2 + 1] = new(Vector3.Transform(center + axis * w, chest), normal, direction, new(strand, v));
+            }
         }
         cape.MarkVerticesChanged(); hair.MarkVerticesChanged();
         scene.Add(Dress(cape), Identity, Vector4.One); scene.Add(Dress(hair), Identity, Vector4.One);

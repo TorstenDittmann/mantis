@@ -11,6 +11,46 @@ namespace Mantis.Tests;
 /// <summary>Seeded random numbers, noise, easing, springs, slowed clocks and camera shake.</summary>
 public sealed class GameFeelTests
 {
+    [Fact]
+    public void TimersFireOnTheLastTickAndWaitThroughAStop()
+    {
+        var clock = new GameClock();
+        var timer = new TickTimer(2);
+        Assert.Equal(0, timer.Advance());
+        clock.HitStop(2);
+        for (int i = 0; i < 2; i++)
+        {
+            clock.Advance();
+            Assert.Equal(0, timer.Advance(clock.Ticks));
+            Assert.Equal(1, timer.Remaining);
+        }
+        clock.Advance();
+        Assert.Equal(1, timer.Advance(clock.Ticks));
+        Assert.False(timer.Active);
+        Assert.Equal(0, timer.Advance(100));
+        Assert.Equal(1, new TickTimer(2).Advance(100));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TickTimer(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TickTimer(2, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => timer.Advance(-1));
+    }
+
+    [Fact]
+    public void RepeatingTimersCountEveryExpirationAcrossASaveAndFastForward()
+    {
+        var timer = new TickTimer(2, 5);
+        Assert.Equal(3, timer.Advance(14));
+        Assert.Equal(3, timer.Remaining);
+        var saved = timer;
+        int fired = 0;
+        for (int i = 0; i < 123; i++) fired += timer.Advance();
+        Assert.Equal(fired, saved.Advance(123));
+        Assert.Equal(saved, timer);
+        Assert.Equal(5, timer.Remaining);
+        timer = default;
+        Assert.Equal(0, timer.Advance(100));
+        Assert.Equal(int.MaxValue, new TickTimer(1, 1).Advance(int.MaxValue));
+    }
+
     private static int Draws(ReadOnlySpan<float> weights, int times, int index)
     {
         var dice = new SeededRandom(5);

@@ -74,15 +74,22 @@ public sealed partial class Terrain
         double sx = (double)to.X - from.X, sz = (double)to.Y - from.Y, length = sx * sx + sz * sz;
         var changes = new List<(int, int, float)>();
         for (int z = (int)Math.Ceiling(v0); z <= v1; z++)
-            for (int x = (int)Math.Ceiling(u0); x <= u1; x++)
+        {
+            double row = (double)z * CellSize;
+            var (left, right) = TerrainPath.RowBounds(from, to, radius, row, row);
+            // Round outwards. The distance test below decides which samples to keep.
+            int x0 = (int)Math.Max(Math.Ceiling(u0), Math.Floor(left / CellSize));
+            int x1 = (int)Math.Min(Math.Floor(u1), Math.Ceiling(right / CellSize));
+            for (int x = x0; x <= x1; x++)
             {
-                double dx = (double)x * CellSize - from.X, dz = (double)z * CellSize - from.Y;
+                double dx = (double)x * CellSize - from.X, dz = row - from.Y;
                 double t = length == 0 ? 0 : Math.Clamp((dx * sx + dz * sz) / length, 0, 1);
                 dx -= t * sx;
                 dz -= t * sz;
                 double d = Math.Sqrt(dx * dx + dz * dz);
                 if (d < radius) changes.Add((x, z, (float)height(t, d, Sample(x, z))));
             }
+        }
         return Write(changes);
     }
 
@@ -122,7 +129,7 @@ public sealed partial class Terrain
                     touched.Add(data);
                 }
         foreach (var data in touched) data.Measure();
-        Changed?.Invoke(new(x0 - 1, z0 - 1, x1 + 1, z1 + 1, Edit: true));
+        Notify(new(x0 - 1, z0 - 1, x1 + 1, z1 + 1, Edit: true));
         return next.Count;
     }
 
@@ -181,7 +188,7 @@ public sealed partial class Terrain
         foreach (var tile in tiles.OrderBy(t => (t.Z, t.X)))
         {
             Fill(tile, _tiles[tile]);
-            Changed?.Invoke(AreaOf(tile));
+            Notify(AreaOf(tile));
         }
     }
 }

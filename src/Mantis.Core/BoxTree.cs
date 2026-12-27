@@ -2,6 +2,33 @@ using System.Numerics;
 
 namespace Mantis.Core;
 
+// A box translated without turning. Min and Max enclose the whole trip. For a ray
+// the moving box is just a point. Tests are conservative, including at the ends.
+internal readonly record struct BoxSweep(Vector3 Min, Vector3 Max, Vector3 Center, Vector3 Half, Vector3 Delta)
+{
+    public static BoxSweep Ray(Vector3 from, Vector3 delta) =>
+        new(Vector3.Min(from, from + delta), Vector3.Max(from, from + delta), from, default, delta);
+
+    public static BoxSweep Move(Vector3 min, Vector3 max, Vector3 delta, float margin)
+    {
+        var room = new Vector3(margin);
+        return new(Vector3.Min(min, min + delta) - room, Vector3.Max(max, max + delta) + room,
+            (min + max) * .5f, (max - min) * .5f + room, delta);
+    }
+
+    public bool Misses(Vector3 min, Vector3 max)
+    {
+        if (min.X > Max.X || min.Y > Max.Y || min.Z > Max.Z || max.X < Min.X || max.Y < Min.Y || max.Z < Min.Z) return true;
+        // Enlarge the target by the moving box's half extents, then test the three
+        // separating axes perpendicular to the path, with room for rounding.
+        Vector3 half = (max - min) * .5f + Half, middle = Center - (min + max) * .5f, a = Vector3.Abs(Delta);
+        half += new Vector3(1e-3f + 1e-4f * (MathF.Abs(middle.X) + MathF.Abs(middle.Y) + MathF.Abs(middle.Z) + a.X + a.Y + a.Z));
+        return MathF.Abs(middle.Y * Delta.Z - middle.Z * Delta.Y) > half.Y * a.Z + half.Z * a.Y ||
+            MathF.Abs(middle.Z * Delta.X - middle.X * Delta.Z) > half.Z * a.X + half.X * a.Z ||
+            MathF.Abs(middle.X * Delta.Y - middle.Y * Delta.X) > half.X * a.Y + half.Y * a.X;
+    }
+}
+
 /// <summary>
 /// A bounding-volume tree over numbered boxes. It only narrows a search: results come back in ascending order,
 /// so what a caller computes from them never depends on how the tree was built.
@@ -19,6 +46,7 @@ internal sealed class BoxTree
 
     private Node[] _nodes = [];
     private int[] _items = [];
+    private int[] _parents = [];
     private float[] _keys = [];
     private int _count;
     private const int Deepest = 64;
@@ -40,6 +68,29 @@ internal sealed class BoxTree
     {
         // Children come after their parents.
         for (int i = _count - 1; i >= 0; i--) Fit(i, min, max);
+    }
+
+    // Only trees that refit individual leaves need the reverse links. The caller can share
+    // the item-to-leaf map between trees with disjoint sets of items.
+    public void IndexLeaves(Span<int> leaves)
+    {
+        if (_parents.Length < _count) _parents = new int[_nodes.Length];
+        for (int i = 0; i < _count; i++)
+        {
+            ref readonly var node = ref _nodes[i];
+            if (node.Count == 0) _parents[i + 1] = _parents[node.First] = i;
+            else for (int j = node.First; j < node.First + node.Count; j++) leaves[_items[j]] = i;
+        }
+    }
+
+    public void RefitLeaf(int leaf, ReadOnlySpan<Vector3> min, ReadOnlySpan<Vector3> max)
+    {
+        for (int i = leaf; ; i = _parents[i])
+        {
+            var before = _nodes[i];
+            Fit(i, min, max);
+            if (i == 0 || before.Min == _nodes[i].Min && before.Max == _nodes[i].Max) break;
+        }
     }
 
     private void Fit(int index, ReadOnlySpan<Vector3> min, ReadOnlySpan<Vector3> max)
@@ -111,14 +162,12 @@ internal sealed class BoxTree
     /// <summary>The items in nodes that a line from a point along a vector may cross, in ascending order.</summary>
     public ReadOnlySpan<int> FindAlong(Vector3 from, Vector3 along, ref int[] found)
     {
-        int total = FindAlong(from, along, ref found, 0);
+        int total = FindAlong(BoxSweep.Ray(from, along), ref found, 0);
         return Sorted(found, total);
     }
 
-    public int FindAlong(Vector3 from, Vector3 along, ref int[] found, int total)
+    public int FindAlong(in BoxSweep path, ref int[] found, int total)
     {
-        var to = from + along;
-        Vector3 min = Vector3.Min(from, to), max = Vector3.Max(from, to);
         int depth = 0;
         Span<int> stack = stackalloc int[Deepest];
         if (_count > 0) stack[depth++] = 0;
@@ -126,13 +175,7 @@ internal sealed class BoxTree
         {
             int index = stack[--depth];
             ref readonly var node = ref _nodes[index];
-            if (Apart(node, min, max)) continue;
-            // Compare across the line too, with more room than rounding can use up.
-            Vector3 half = (node.Max - node.Min) * .5f, middle = from - (node.Min + node.Max) * .5f, a = Vector3.Abs(along);
-            half += new Vector3(1e-3f + 1e-4f * (MathF.Abs(middle.X) + MathF.Abs(middle.Y) + MathF.Abs(middle.Z) + a.X + a.Y + a.Z));
-            if (MathF.Abs(middle.Y * along.Z - middle.Z * along.Y) > half.Y * a.Z + half.Z * a.Y ||
-                MathF.Abs(middle.Z * along.X - middle.X * along.Z) > half.Z * a.X + half.X * a.Z ||
-                MathF.Abs(middle.X * along.Y - middle.Y * along.X) > half.X * a.Y + half.Y * a.X) continue;
+            if (path.Misses(node.Min, node.Max)) continue;
             Take(index, stack, ref total, ref depth, ref found);
         }
         return total;

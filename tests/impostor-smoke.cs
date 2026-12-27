@@ -100,6 +100,21 @@ return await Check.Run(async () =>
         int pools = shots["impostor"][15].CountPixelsDifferingBy(shots["impostor"][16], 0), leaves = shots["mesh"][15].CountPixelsDifferingBy(shots["mesh"][16], 8);
         Console.WriteLine($"{host} puddles: {pools} pixels of the impostors change and {leaves} of the meshes");
         Check.That(pools == 0 && leaves > 100, (host, "puddles on impostors", pools, leaves));
+        // Snow lies on the leaves, unless the bake says that it slides off.
+        int[] white = [White(3), White(18)];
+        Console.WriteLine($"{host} snow: {white[0]} white pixels on the leaves, {white[1]} on leaves that hold none");
+        Check.That(white[0] > 500 && white[1] * 20 < white[0], (host, "the share of the snow", white[0], white[1]));
+        int White(int shot)
+        {
+            int count = 0;
+            for (int y = 0; y < shots["empty"][3].Height; y++)
+                for (int x = 0; x < shots["empty"][3].Width; x++)
+                {
+                    var p = shots["impostor"][shot].Pixel(x, y);
+                    if (p != shots["empty"][3].Pixel(x, y) && Math.Min(p.R, Math.Min(p.G, p.B)) > 130 && y < 100) count++;
+                }
+            return count;
+        }
         // Fog before the hedge ends at its leaves, in the camera depth too. With the depth of the sky it hides them.
         double[] dim = [Contrast("mesh"), Contrast("impostor")];
         Console.WriteLine($"{host} fog: the hedge stands out by {dim[0]:0.0} as meshes and {dim[1]:0.0} as impostors");

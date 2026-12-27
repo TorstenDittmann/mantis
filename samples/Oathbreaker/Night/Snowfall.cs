@@ -9,14 +9,19 @@ namespace MantisProject;
 /// flakes are motes of dust that hang in the air and show where light falls through it.</summary>
 internal sealed class Snowfall
 {
-    private const int Flakes = 5200, Across = 128, Down = 384;
+    private const int Flakes = 5200, Densities = 8, Across = 128, Down = 384;
     // The ground the map of the roofs covers: west, north, width and depth. Heights run from -40 to 100.
     private static readonly Vector4 Area = new(-48, -112, 96, 288);
     private const float Fall = 1.15f;
 
     private readonly ShaderMaterial _look;
     private readonly Atlas _roofs = new(Across, Down, new byte[Across * Down * 4]);
-    private readonly Vertex[] _vertices; private readonly uint[] _indices;
+    // The shader keeps flakes in seed order up to the current density. Share their vertices and
+    // only submit enough triangles for that density, even as the camera crosses a room boundary.
+    private readonly Mesh[] _clouds = new Mesh[Densities];
+    private static readonly Vector3 Near = new(12, 8, 12), Far = new(44, 20, 44), Room = new(13, 8, 13);
+    private static readonly Instance[] Snow = [new(Matrix4x4.CreateScale(Near), new(1, 0, 0, 0)), new(Matrix4x4.CreateScale(Far), new(1.9f, 0, 0, 0))];
+    private static readonly Instance[] Motes = [new(Matrix4x4.CreateScale(Room), new(.42f, 0, 0, 0))];
     private Vector3 _gone, _before; private int _holes;
 
     public Snowfall(Assets assets, IReadOnlyList<WeatherShelter> roofs)
@@ -28,7 +33,8 @@ internal sealed class Snowfall
             for (int c = 0; c < 4; c++) v[i * 4 + c] = new(at, Vector3.UnitY, kind, new(c is 0 or 3 ? -1 : 1, c < 2 ? -1 : 1));
             uint o = (uint)i * 4; (n[i * 6], n[i * 6 + 1], n[i * 6 + 2], n[i * 6 + 3], n[i * 6 + 4], n[i * 6 + 5]) = (o, o + 1, o + 2, o, o + 2, o + 3);
         }
-        (_vertices, _indices) = (v, n); Map(roofs, []);
+        for (int i = 1; i <= Densities; i++) _clouds[i - 1] = new(v, i == Densities ? n : n[..(i * n.Length / Densities)]);
+        Map(roofs, []);
         _look = assets.Surface("night_snow").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, Order = 1 })
             .With("plot", Area).With("roofs", new TextureMap(_roofs, WrapS: 33071, WrapT: 33071, MinFilter: 9728, MagFilter: 9728));
     }
@@ -49,6 +55,9 @@ internal sealed class Snowfall
 
     public void Reset() => _gone = _before = default;
 
+    private Mesh Cloud(float amount, ShaderMaterial look) =>
+        _clouds[Math.Clamp((int)MathF.Ceiling(amount * Densities), 1, Densities) - 1].WithShading(look);
+
     /// <summary>The wind carries the snow on, so a gust moves it without a jump.</summary>
     public void Tick(Vector3 wind)
     {
@@ -64,15 +73,15 @@ internal sealed class Snowfall
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
         var look = _look.With("carry", new Vector4(gone, Fall)).With("gust", new Vector4(wind.X, 0, wind.Z, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, 0));
         // Fine flakes near the eye and coarse ones far away.
-        Vector3 near = new(12, 8, 12), far = new(44, 20, 44); var eye = sight.Eye;
-        scene.Batches.Add(new(new Mesh(_vertices, _indices) { Shading = look }, [new(Matrix4x4.CreateScale(near), new(1, 0, 0, 0)), new(Matrix4x4.CreateScale(far), new(1.9f, 0, 0, 0))])
-            { Passes = RenderPass.Transparent, Bounds = new(eye - far, eye + far), Id = "snow" });
+        scene.Batches.Add(new(Cloud(amount, look), Snow)
+            { Passes = RenderPass.Transparent, Bounds = new(sight.Eye - Far, sight.Eye + Far), Id = "snow" });
     }
 
     public void Dust(Scene scene, in Sight sight, float amount)
     {
         if (amount <= .01f) return;
         var look = _look.With("carry", new Vector4(sight.Seconds * .035f, sight.Seconds * .012f, sight.Seconds * .021f, .02f)).With("gust", new Vector4(.03f, 1, .02f, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, 0));
-        var size = new Vector3(13, 8, 13); scene.Batches.Add(new(new Mesh(_vertices, _indices) { Shading = look }, [new(Matrix4x4.CreateScale(size), new(.42f, 0, 0, 0))]) { Passes = RenderPass.Transparent, Bounds = new(sight.Eye - size, sight.Eye + size), Id = "dust" });
+        scene.Batches.Add(new(Cloud(amount, look), Motes)
+            { Passes = RenderPass.Transparent, Bounds = new(sight.Eye - Room, sight.Eye + Room), Id = "dust" });
     }
 }

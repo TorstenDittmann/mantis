@@ -52,6 +52,24 @@ public sealed class Outline
         return From(new([OutlineEdge.Arc(default, radius, 0, 1, sides)], true, 30));
     }
 
+    /// <summary>
+    /// A filled slice of a disc, from +X toward +Y in degrees. Use at least one step per quarter turn.
+    /// For a full disc use <see cref="Circle"/> and for a hollow slice use <see cref="Band"/>.
+    /// </summary>
+    public static Outline Sector(float radius, float from, float degrees, int steps = 16)
+    {
+        ShapeMath.Positive(radius, nameof(radius));
+        if (!float.IsFinite(from)) throw new ArgumentOutOfRangeException(nameof(from));
+        if (!(degrees > 0 && degrees < 360)) throw new ArgumentOutOfRangeException(nameof(degrees));
+        ShapeMath.Count(steps, (int)Math.Ceiling(degrees / 90.0), nameof(steps));
+        var arc = OutlineEdge.Arc(default, radius, from % 360 / 360.0, degrees / 360.0, steps);
+        // A semicircle has one straight edge along the diameter.
+        OutlineEdge[] edges = degrees == 180
+            ? [arc, OutlineEdge.Line(arc.End, arc.Start)]
+            : [arc, OutlineEdge.Line(arc.End, default), OutlineEdge.Line(default, arc.Start)];
+        return From(new(edges, true, 30));
+    }
+
     /// <summary>A rectangle around the origin, with round corners when <paramref name="corner"/> is above zero.</summary>
     public static Outline Rectangle(float width, float height, float corner = 0, int cornerSteps = 4)
     {

@@ -126,6 +126,8 @@ public partial class GpuHost
         bool post, SurfaceShader? surface, GPUTextureFormat format, bool fog, ScreenShader? screen,
         string? vertexCode, GPUCullMode cull, ShaderVariant variant, MaterialState? material, bool camera)
     {
+        bool cut = variant.Cut != CutDraw.None;
+        if (variant.Cut == CutDraw.BesideMotion) (samples, format) = (GPUSampleCount.SampleCount1, FloatColor);
         // A project vertex function replaces the engine's vertex stage and reads its parameters too. A shaded
         // mapped mesh without one uses the engine's mapped stage that also passes the instance data.
         bool shaded = surface != null && !depthOnly;
@@ -152,8 +154,8 @@ public partial class GpuHost
             // A shader material may choose its own blend and depth state. The default keeps the pass's.
             var pass = transparent ? RenderPass.Transparent : RenderPass.Color;
             var blend = material?.BlendIn(pass);
-            bool depthTest = !post && (material?.DepthTest ?? true);
-            bool depthWrite = !post && !variant.KeepsDepth && (material?.WritesDepth(pass) ?? !transparent);
+            bool depthTest = cut || !post && (material?.DepthTest ?? true);
+            bool depthWrite = cut || !post && !variant.KeepsDepth && (material?.WritesDepth(pass) ?? !transparent);
             var info = new GPUGraphicsPipelineCreateInfo
             {
                 Name = ProgramName(program, surface?.Name ?? screen?.Name, samples, depthOnly ? null : format,
@@ -235,7 +237,8 @@ public partial class GpuHost
                     AlphaBlendOp = GPUBlendOp.Add
                 }
             };
-            ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
+            if (cut) target.BlendState = new() { EnableColorWriteMask = true };
+            ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly || variant.Cut == CutDraw.Depth ? [] : [target];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
             if (variant == default && screen == null &&
                 program is "scene" or "lit" or "mapped" or "custom" or "impostor" or "fog" or "shadow" or "cutout" or "impostordepth")
@@ -286,6 +289,7 @@ public partial class GpuHost
         stream.ReadExactly(code);
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
         if (variant.Dissolve) code = DissolveShader(code, stage);
+        if (name is "impostor.frag" or "impostordepth.frag" or "impostormotion.frag" && GPUEarlyDepth(_device)) code = EarlyDepth(code);
         uint uniforms = name switch
         {
             "fog.vert" or "fill.vert" => 0,
@@ -305,12 +309,23 @@ public partial class GpuHost
         return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots, atFirstUse: name == "fog.frag");
     }
 
+    // The program never writes a depth nearer than its triangle has, and nearer depths are larger. With this promise the
+    // GPU can test the triangle before it runs the program, as it does for programs that write no depth.
+    internal static byte[] EarlyDepth(byte[] code)
+    {
+        var entry = "@fragment"u8;
+        int at = code.AsSpan().LastIndexOf(entry);
+        if (at < 0) throw new InvalidOperationException("Expected a fragment program.");
+        return [.. code.AsSpan(0, at), .. "@early_depth_test(less_equal) "u8, .. code.AsSpan(at)];
+    }
+
     // A prepared surface reads the local lights and its own parameter block.
     private nint SurfaceFragment(SurfaceShader surface, uint samplers, bool mapped, ShaderVariant variant)
     {
         byte[] code = (mapped ? surface.MappedProgram! : surface.Program).Utf8();
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
         if (variant.Dissolve) code = DissolveShader(code, GPUShaderStage.Fragment);
+        if (variant.Cut != CutDraw.None) code = CutShader(code);
         // A function's 3D textures fill some of slots 10 to 13.
         uint volumes = 0;
         for (int i = 0; i < surface.Textures.Count; i++)

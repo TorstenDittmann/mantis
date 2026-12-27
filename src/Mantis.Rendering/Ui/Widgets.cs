@@ -20,23 +20,30 @@ public sealed class Label : UiElement
     public string Text
     {
         get => _text;
-        set { _text = value ?? throw new ArgumentNullException(nameof(value)); _spans = null; }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (_spans == null && _text == value) return;
+            _text = value;
+            _spans = null;
+            InvalidateMeasure();
+        }
     }
 
     /// <summary>Colored runs. Setting them replaces Text with their concatenation.</summary>
     public IReadOnlyList<TextSpan>? Spans
     {
         get => _spans;
-        set { _spans = value; _text = value == null ? "" : string.Concat(value.Select(s => s.Text)); }
+        set { _spans = value; _text = value == null ? "" : string.Concat(value.Select(s => s.Text)); InvalidateMeasure(); }
     }
 
     /// <summary>Overrides the theme's text style.</summary>
-    public TextStyle? Style { get; set; }
-    public bool Heading { get; set; }
+    public TextStyle? Style { get; set => SetLayout(ref field, value); }
+    public bool Heading { get; set => SetLayout(ref field, value); }
     public Vector4? Color { get; set; }
-    public TextAlign Align { get; set; }
+    public TextAlign Align { get; set => SetLayout(ref field, value); }
     /// <summary>Wrap at the available width. Off keeps one line per paragraph.</summary>
-    public bool Wrap { get; set; } = true;
+    public bool Wrap { get; set => SetLayout(ref field, value); } = true;
     /// <summary>The layout from the last measure or arrange.</summary>
     public TextLayout? Layout => _layout;
 
@@ -83,10 +90,10 @@ public class Button : UiElement
     }
 
     public string Text { get => _label.Text; set => _label.Text = value; }
-    public UiTexture? Icon { get; set; }
+    public UiTexture? Icon { get; set => SetLayout(ref field, value); }
     /// <summary>The icon's rectangle in texels, or the whole texture.</summary>
     public HudRect? IconSource { get; set; }
-    public float IconSize { get; set; } = 16;
+    public float IconSize { get; set => SetLayout(ref field, value); } = 16;
     public WidgetLook? Look { get; set; }
     /// <summary>Overrides the theme's text style, for example for a larger or bolder button. The color comes from the look.</summary>
     public TextStyle? Style { get => _label.Style; set => _label.Style = value; }
@@ -276,8 +283,8 @@ public sealed class Slider : UiElement
 /// <summary>An image scaled into its box, either stretched or keeping its aspect ratio.</summary>
 public sealed class ImageView(UiTexture texture) : UiElement
 {
-    public UiTexture Texture { get; set; } = texture ?? throw new ArgumentNullException(nameof(texture));
-    public HudRect? Source { get; set; }
+    public UiTexture Texture { get; set => SetLayout(ref field, value); } = texture ?? throw new ArgumentNullException(nameof(texture));
+    public HudRect? Source { get; set => SetLayout(ref field, value); }
     public Vector4 Tint { get; set; } = Vector4.One;
     /// <summary>Keep the source's aspect ratio inside the box instead of filling it.</summary>
     public bool Uniform { get; set; } = true;
@@ -566,7 +573,7 @@ public sealed class TextField : UiElement
     /// <summary>Most characters (UTF-16 code units) the field holds.</summary>
     public int MaxLength { get; set; } = 256;
     /// <summary>Lines a multi-line field shows before it scrolls.</summary>
-    public int Lines { get; set; } = 4;
+    public int Lines { get; set => SetLayout(ref field, value); } = 4;
     /// <summary>The caret as an index into Text.</summary>
     public int Caret
     {

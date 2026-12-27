@@ -84,7 +84,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             if (off.Count == 0) { int next = Enumerable.Range(0, 3).Where(i => !parked.Bare(i)).MinBy(i => w.Hero.Flat(parked.Hem(w, i))); w.Aim("Pull the covers off the engines", handle: $"cover-{next}"); }
             yield return () => off.Count > 0; int bare = off.Dequeue(); yield return w.After(1.4f); parked.Try(w, bare); Come(bare == 2 ? 8 : -48); yield return w.After(1.2f); if (done > 0 && w.Again < 2) Come(bare == 2 ? -40 : 2);
         }
-        w.Aim("Keep them away from the plane"); yield return () => w.Beings.Count(b => b is Shed { Foe: true }) <= 2;
+        w.Aim("Keep them away from the plane"); w.MarkFoes(); yield return () => w.Beings.Count(b => b is Shed { Foe: true }) <= 2;
     }
     // The engines are free, and whoever falls from now on does not have to pull the covers off again.
     private static IEnumerable<Func<bool>> Heap(World w)
@@ -93,11 +93,11 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
         // When only a few are left they turn away from him, and more come from both sides that do not look at him either. All of them creep to one place and become one heap.
         w.Rest(); w.Play("dread", 1); var heap = w.Level.On(Plane.X + 3, Plane.Z - 27); foreach (float x in (float[])[-26, -17, 19, 28]) w.Bring(new Shed($"late-{x}", w.Level.On(Plane.X + x, Plane.Z - 38 + MathF.Abs(x) * .3f)));
         foreach (var it in w.Beings) if (it is Shed && !it.Dead) { it.Foe = false; it.Go(4.6f, heap); } int since = w.Tick; yield return () => w.Beings.All(b => b is not Shed || b.Dead || Exact.Length(b.Feet - heap) < 1.6f) || w.Tick - since > 60 * 10;
-        w.Beings.RemoveAll(b => b is Shed && !b.Dead); var risen = (Risen)w.Bring(new Risen("risen", heap, 3.14f)); (risen.Life, risen.Foe, risen.Fierce) = (5, true, (1.6f, .27f)); yield return () => risen.Up || risen.Dead; w.Play("fight", 1); w.Aim(w.Arms.Count(Weapon.Dynamite) > 0 ? "Stop it. You still have dynamite" : "Stop it. Shoot when it shows a head");
+        w.Beings.RemoveAll(b => b is Shed && !b.Dead); var risen = (Risen)w.Bring(new Risen("risen", heap, 3.14f)); (risen.Life, risen.Foe, risen.Fierce) = (5, true, (1.6f, .27f)); yield return () => risen.Up || risen.Dead; w.Play("fight", 1); w.Aim(w.Arms.Count(Weapon.Dynamite) > 0 ? "Stop it. You still have dynamite" : "Stop it. Shoot when it shows a head"); w.MarkFoes();
         // Whoever has thrown his last stick gets two more, beside the plane. The way there is what they cost.
         var won = w.Won(); int empty = 0; yield return () =>
         {
-            if (risen.Dead || w.Arms.Count(Weapon.Dynamite) > 0 || w.Level.Handle("sticks") is { Used: false }) empty = 0; else if (++empty == 60 * 5) { w.Level.Add(new("sticks", w.Level.On(Plane.X + 3.4f, Plane.Z - 3.5f) + new Vector3(0, .03f, 0), "Take two sticks of dynamite", x => { x.Arms.Give(Weapon.Dynamite, 2); x.Aim("Stop it. You still have dynamite"); }) { Hold = .6f, Reach = 2.4f, Grip = "take" }); w.Aim("Danforth has put more dynamite beside the plane", handle: "sticks"); }
+            if (risen.Dead || w.Arms.Count(Weapon.Dynamite) > 0 || w.Level.Handle("sticks") is { Used: false }) empty = 0; else if (++empty == 60 * 5) { w.Level.Add(new("sticks", w.Level.On(Plane.X + 3.4f, Plane.Z - 3.5f) + new Vector3(0, .03f, 0), "Take two sticks of dynamite", x => { x.Arms.Give(Weapon.Dynamite, 2); x.Aim("Stop it. You still have dynamite"); x.MarkFoes(); }) { Hold = .6f, Reach = 2.4f, Grip = "take" }); w.Aim("Danforth has put more dynamite beside the plane", handle: "sticks"); }
             return won();
         };
         // Nobody flies away from him while he lies in the snow.
@@ -111,7 +111,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     // Behind the pass it is quiet, and he says what he saw, a few words at a time. Whoever turns round sees an evening.
     private static IEnumerable<Func<bool>> After(World w)
     {
-        w.Blow(w.Coming with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); Flights.Followed(fly, .9f); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
+        yield return w.Veil(); w.Blow(w.Coming with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); Flights.Followed(fly, .9f); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
         foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise), (6, Lines14.Poem)])
         {
             silence = (int)(wait * 60); yield return () =>
@@ -122,7 +122,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             w.Speak(line); yield return w.Hush();
         }
         // The engines stop with the picture. What he says last is said in the dark.
-        yield return w.After(5); w.Say("silence", w.Hero.Eye); w.Rest(); w.Be(new Shut(), cut: true); yield return w.After(3); w.Speak(Lines14.Undying); yield return w.Hush(); yield return w.After(3.5f);
+        yield return w.After(5); w.Say("silence", w.Hero.Eye); w.Rest(); yield return w.Veil(); w.Be(new Shut(), cut: true); yield return w.After(3); w.Speak(Lines14.Undying); yield return w.Hush(); yield return w.After(3.5f);
     }
 }
 

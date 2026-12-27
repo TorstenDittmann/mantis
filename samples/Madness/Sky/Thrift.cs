@@ -14,12 +14,12 @@ internal static class Thrift
     // Order is null once the net has left the memory. Its pieces then have all they will ever have.
     private sealed class Net { public required object Of; public uint[]? Order; public int Seen; public float Size; public bool Leaves; public Joint? Points; public Piece[]? Pieces; public Job<Piece[]>? Cutting; }
     // Own is the net of a piece alone, and null for a piece that is the whole. A level that saves nothing is None.
-    private sealed class Piece { public uint[]? Order; public int Count; public Mesh? Own; public Vector3 Low, High; public readonly Mesh?[] Plain = new Mesh[Levels], Dark = new Mesh[Levels]; public readonly Job<uint[]>?[] Making = new Job<uint[]>[Levels * 2]; public readonly (Mesh? From, Mesh? Over, Mesh? Made)[] Last = new (Mesh?, Mesh?, Mesh?)[2]; }
+    private sealed class Piece { public uint[]? Order; public int Count; public Mesh? Own; public Vector3 Low, High; public readonly Mesh?[] Plain = new Mesh[Levels], Dark = new Mesh[Levels]; public readonly Job<Mesh>?[] Making = new Job<Mesh>[Levels * 2]; public readonly (Mesh? From, Mesh? Over, Mesh? Made)[] Last = new (Mesh?, Mesh?, Mesh?)[2]; }
     private static readonly Mesh None = new([new()], []);
     private sealed class Nets { public readonly List<Net> All = []; }
     private sealed record Joint(int[] Same, bool[] Edge, bool[] Border, float[] Loose);
     private sealed class Herd { public int Seen; public Vector4[]? Data; public object? Of; public (Instance[] At, Vector4[]? Data)[]? Groups; }
-    private static readonly ConditionalWeakTable<object, Nets> Known = new(); private static readonly ConditionalWeakTable<Instance[], Herd> Herds = new();
+    private static readonly ConditionalWeakTable<object, Nets> Known = new(); private static readonly ConditionalWeakTable<Instance[], Herd> Herds = new(); private static HashSet<Instance[]> _met = [], _before = [];
     private static readonly List<Batch> Out = []; private static readonly List<(Vector3 At, float Range)> Lamps = []; private static bool _waits; private static object? _busy; private static readonly Stopwatch Clock = new();
     /// <summary>Is the game behind its curtain, where nobody minds waiting?</summary>
     public static bool Curtain { get; set; }
@@ -29,7 +29,7 @@ internal static class Thrift
         private Task<T>? _task; private IEnumerator<T?>? _steps;
         public T? Look()
         {
-            if (!Work.Alone) { _task ??= Task.Run(() => { foreach (var step in steps) if (step != null) return step; throw new InvalidOperationException(); }); if (_waits) _task.Wait(); return _task.IsCompletedSuccessfully ? _task.Result : null; }
+            if (!Work.Alone) { T Make() { foreach (var step in steps) if (step != null) return step; throw new InvalidOperationException(); } _task ??= _waits ? Task.Run(Make) : Work.Later(Make); if (_waits) _task.Wait(); return _task.IsCompletedSuccessfully ? _task.Result : null; }
             if (_busy != null && _busy != this && !_waits) return null; _busy = this; _steps ??= steps.GetEnumerator();
             while (_waits || Clock.ElapsedMilliseconds < 3) if (_steps.MoveNext() && _steps.Current is { } made) { _busy = null; return made; }
             return null;
@@ -45,7 +45,7 @@ internal static class Thrift
         if (Off) { Kept.Clear(); return; } _waits = waits || Curtain; Clock.Restart(); Out.Clear(); long used = GC.GetAllocatedBytesForCurrentThread();
         Lamps.Clear(); foreach (ref readonly var lamp in scene.LocalLights.AsSpan()) if (lamp.Shadows) Lamps.Add((lamp.Position, lamp.Range));
         _picture++; foreach (ref readonly var given in CollectionsMarshal.AsSpan(scene.Batches)) { var batch = Rests(given); if (!Fits(batch)) Out.Add(batch); else if (Parted(batch) is { } groups) foreach (var (at, data) in groups) One(batch with { Instances = at, Data = data }, eye, pixel); else One(batch, eye, pixel); }
-        scene.Batches.Clear(); scene.Batches.AddRange(Out); Out.Clear(); Kept.Clear(); Took = Clock.Elapsed.TotalMilliseconds; Used = GC.GetAllocatedBytesForCurrentThread() - used;
+        scene.Batches.Clear(); scene.Batches.AddRange(Out); Out.Clear(); Kept.Clear(); (_met, _before) = (_before, _met); _met.Clear(); Took = Clock.Elapsed.TotalMilliseconds; Used = GC.GetAllocatedBytesForCurrentThread() - used;
     }
     /// <summary>How long the last picture took here, in milliseconds.</summary>
     public static double Took { get; private set; }
@@ -87,7 +87,9 @@ internal static class Thrift
     private static (Instance[] At, Vector4[]? Data)[]? Parted(in Batch batch)
     {
         if (batch.Instances.Length < 2 || batch.Bounds != null || (long)batch.Mesh.IndexCount / 3 * batch.Instances.Length < Whole) return null;
-        var herd = Herds.GetOrCreateValue(batch.Instances); if (herd.Of != null && herd.Of != batch.Mesh.VertexIdentity || herd.Seen > 0 && herd.Data != batch.Data) return null;
+        // An entry costs the collector time until the next large collection. An array that only one picture has gets none.
+        if (!Herds.TryGetValue(batch.Instances, out var herd)) { if (!_waits && !_before.Contains(batch.Instances)) { _met.Add(batch.Instances); return null; } Herds.Add(batch.Instances, herd = new() { Seen = _waits ? 0 : 1, Of = batch.Mesh.VertexIdentity, Data = batch.Data }); }
+        if (herd.Of != null && herd.Of != batch.Mesh.VertexIdentity || herd.Seen > 0 && herd.Data != batch.Data) return null;
         (herd.Of, herd.Data) = (batch.Mesh.VertexIdentity, batch.Data); if (herd.Seen++ == 0 && !_waits) return null;
         herd.Groups ??= Neighbours(batch.Instances, batch.Data, batch.Mesh.IndexCount / 3f); return herd.Groups.Length == 1 ? null : herd.Groups;
     }
@@ -177,16 +179,18 @@ internal static class Thrift
         var whole = piece.Own ?? mesh; int level = (int)MathF.Floor(MathF.Log2(MathF.Min(cell, net.Size / (dark ? 8 : 14)) / Finest) * 2); if (level < 0 || piece.Count / 3 < Least) return whole; level = Math.Min(level, Levels - 1); var made = dark ? piece.Dark : piece.Plain;
         if (made[level] == null && !net.Leaves && !mesh.CpuCopyDropped)
         {
-            ref var job = ref piece.Making[level + (dark ? Levels : 0)]; job ??= new(Few(net, mesh.Vertices, piece.Order!, Finest * MathF.Pow(2, level * .5f), dark)); if (job.Look() is { } few) { made[level] = few == piece.Order ? whole : few.Length == 0 ? None : new Mesh(mesh.Vertices, few); job = null; }
+            ref var job = ref piece.Making[level + (dark ? Levels : 0)]; job ??= new(Few(net, mesh.Vertices, piece.Order!, Finest * MathF.Pow(2, level * .5f), dark)); if (job.Look() is { } few) { made[level] = few == Same ? whole : few; job = null; }
         }
         // While it is being made, a finer one does.
         for (int l = level; l >= 0; l--) if (made[l] is { } ready) return ready; return whole;
     }
 
-    private static IEnumerable<uint[]?> Few(Net net, Vertex[] all, uint[] order, float cell, bool dark)
+    // Whoever makes a net beside the picture also puts its triangles in the order that the graphics card likes.
+    private static readonly Mesh Same = new([new()], []);
+    private static IEnumerable<Mesh?> Few(Net net, Vertex[] all, uint[] order, float cell, bool dark)
     {
         if (net.Points == null) foreach (var points in Joined(all, net)) { if (points != null) net.Points = points; else yield return null; }
-        foreach (var few in Gather(all, order, cell, net.Points!, dark)) yield return few;
+        foreach (var few in Gather(all, order, cell, net.Points!, dark)) if (few == null) yield return null; else { yield return null; var made = few == order ? Same : few.Length == 0 ? None : new Mesh(all, few); if (!Work.Alone && made != Same && made != None) made.Prepare(); yield return made; }
     }
 
     // Points at one place are one for a shadow. For the picture those with another normal or another place on the cloth are an edge, and edges stay.
@@ -263,7 +267,7 @@ internal static class Thrift
             }
             var own = new uint[part.Count * 3]; Vector3 a = new(float.MaxValue), b = new(float.MinValue); int k = 0;
             for (int n = part.From; n < end; n++) { if (n % 4096 == 0) yield return null; for (int c = 0; c < 3; c++) { uint i = own[k++] = order[these[n] * 3 + c]; a = Vector3.Min(a, all[i].Position); b = Vector3.Max(b, all[i].Position); } }
-            made.Add(new() { Order = own, Count = own.Length, Own = new Mesh(all, own), Low = a, High = b });
+            var net = new Mesh(all, own); if (!Work.Alone) net.Prepare(); made.Add(new() { Order = own, Count = own.Length, Own = net, Low = a, High = b });
         }
         yield return [.. made];
     }

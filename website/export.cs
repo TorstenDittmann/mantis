@@ -74,6 +74,7 @@ foreach (var name in films)
     }
     // Signal a blocked module download immediately, before the player can start.
     var page = Path.Combine(output, "index.html");
+    if (reuse && !args.Contains("--bridge") && !Directory.Exists(output)) continue;
     var html = File.ReadAllText(page);
     if (!html.Contains("film-error"))
     {
@@ -98,7 +99,8 @@ foreach (var name in films)
         })
         {
             if (js.Contains(variable)) continue;
-            const string startHost = "const runtime = await counted(dotnet).create();";
+            // Preserve any runtime settings chained before create(), including the GC heap limit.
+            const string startHost = "const runtime = await counted(dotnet)";
             if (!js.Contains(startHost)) throw new InvalidOperationException("Review the film runtime setup");
             js = js.Replace(startHost, $"if (params.get('{query}') === '{value}') dotnet.withEnvironmentVariable('{variable}', '{value}');\n    " + startHost);
         }
@@ -115,8 +117,32 @@ foreach (var name in films)
         File.WriteAllText(player, js);
         continue;
     }
-    if (js.Contains("window.playFilm"))
+    const string Playback = """
+        window.playFilm = active => {
+                    cancelAnimationFrame(pending);
+                    paused = !active;
+                    previous = 0;
+                    if (active) pending = requestAnimationFrame(frame);
+                };
+                // An orbit gesture or a resize still needs one settled picture while paused.
+                window.addEventListener('resize', () => {
+                    if (paused) renderer.settle(draw).catch(fail);
+                });
+                // A device can also fail during a later animation frame, after startup resolved.
+                window.addEventListener('error', event => {
+                    if (event.error) parent.postMessage('film-error', location.origin);
+                });
+        """;
+    const string Ready = "parent.postMessage('film-ready', location.origin);";
+    int hook = js.IndexOf("window.playFilm =", StringComparison.Ordinal);
+    if (hook >= 0)
+    {
+        // Update a previously patched player when --reuse follows a change to the embed.
+        int signal = js.IndexOf(Ready, hook, StringComparison.Ordinal);
+        if (signal < 0) throw new InvalidOperationException("Review the existing cinema playback hook.");
+        File.WriteAllText(player, js[..hook] + Playback + "\n        " + js[signal..]);
         continue;
+    }
     // Keep the upstream standalone player unchanged. Only site embeds use this API.
     var start = js.IndexOf("function cinematic(", StringComparison.Ordinal);
     var end = js.IndexOf("\n}", start, StringComparison.Ordinal);
@@ -126,15 +152,11 @@ foreach (var name in films)
     if (film.Split(Schedule).Length - 1 != 3)
         throw new InvalidOperationException("Review the updated cinema playback loop before exporting.");
     film = film.Replace(Schedule, "pending = " + Schedule);
-    film = film.Replace("else pending = " + Schedule, """
+    film = film.Replace("else pending = " + Schedule, $$"""
         else if (window === parent) requestAnimationFrame(frame);
             else {
-                window.playFilm = active => {
-                    cancelAnimationFrame(pending);
-                    previous = 0;
-                    if (active) pending = requestAnimationFrame(frame);
-                };
-                parent.postMessage('film-ready', location.origin);
+                {{Playback}}
+                {{Ready}}
             }
         """);
     film = film.Replace("function frame(time)", "let pending = 0;\n    function frame(time)");
