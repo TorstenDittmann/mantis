@@ -1,4 +1,6 @@
 using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
 using MantisProject.Blade;
 using MantisProject.Pass;
 using static MantisProject.Exact;
@@ -12,7 +14,7 @@ namespace MantisProject.Great;
 internal sealed class LordGuards
 {
     /// <summary>How long the spears take to come down, how long the step lasts, and how long somebody who has been seen has before the spear is there.</summary>
-    public const int Warns = 78, Steps = 66, Comes = 46; private const int Jerk = 5, Grace = 14; private const float Spear = 2.95f;
+    public const int Warns = 78, Steps = 66, Comes = 46; private const int Level = 40, Jerk = 5, Grace = 14; private const float Spear = 2.95f;
     private sealed class Man { public Vector3 Feet, Was, Ahead, To; public int Drill, Drilled, Seen = -1, Sun; public bool Rests, Struck; }
     private readonly Man[] _men = [.. Castle.Watch.Select(p => { var at = Castle.Hall + p; var man = new Man { Feet = at, Was = at, To = at, Ahead = new(p.X < 0 ? 1 : -1, 0, 0) }; return man; })];
     private readonly ProjectGame _w; private Vector3 _you; private int _age;
@@ -71,6 +73,27 @@ internal sealed class LordGuards
         if (t > Comes + 34) { m.Seen = -1; (m.Drill, m.Drilled) = (2, 0); }
     }
 
+    // ---------------------------------------------------------------- the picture
+
+    private static readonly Mesh Cold = Needle(new(.26f, .70f, 1)), Red = Needle(new(1, .20f, .10f));
+    /// <summary>A long thin double cone along X, from 0 to 1, that is as bright in the dark as by day.</summary>
+    private static Mesh Needle(Vector3 glow)
+    {
+        var v = new List<Vertex>(); var ix = new List<uint>(); float[] at = [0, .62f, .80f, 1], wide = [0, .40f, 1, 0];
+        for (int i = 0; i < 4; i++) for (int k = 0; k < 4; k++) { float a = k * MathF.Tau / 4; var o = new Vector3(0, MathF.Cos(a), MathF.Sin(a)); v.Add(new(new Vector3(at[i], 0, 0) + o * wide[i], o, Vector4.One, default)); }
+        for (uint i = 0; i < 3; i++) for (uint k = 0; k < 4; k++) { uint a = i * 4 + k, b = i * 4 + (k + 1) % 4, c = a + 4, d = b + 4; ix.AddRange([a, b, c, b, d, c, a, c, b, b, c, d]); }
+        return new([.. v], [.. ix]) { Material = new(new(0, 0, 0, 1), 0, 1, glow * 4) };
+    }
+    /// <summary>The moment in which all the spears come level, and the one of the step: it is there at once and dies away slowly.</summary>
+    private float Flash(float blend) { float one = Since + blend - Level, two = Since + blend - Warns; return MathF.Max(one < 0 ? 0 : MathF.Exp(-MathF.Max(0, one - 8) * .10f), two < 0 ? 0 : .8f * MathF.Exp(-two * .07f)); }
+    /// <summary>A cold light runs up the shaft to the point, along all of them at once. A thin line of it stays on the blade for as long as nobody may move.</summary>
+    private void Gleam(Canvas canvas, int drill, in Matrix4x4 place, float flash, bool red)
+    {
+        var (end, way, whole) = Castle.Held(drill); float run = red ? 1 : Easing.Smooth((Since + canvas.Blend - Level) / 8f); if (run <= 0) return; float head = float.Lerp(1.3f, whole + .04f, run), tail = MathF.Max(1.3f, head - .55f - 1.7f * flash);
+        Vector3 a = Vector3.Transform(end + way * tail, place), b = Vector3.Transform(end + way * head, place), along = b - a; if (along.LengthSquared() < .01f) return; var y = Vector3.Normalize(Vector3.Cross(along, Vector3.UnitY)); var z = Vector3.Normalize(Vector3.Cross(along, y)); float w = MathF.Max(.012f + .020f * flash, Vector3.Distance(canvas.Eye, b) * (.0016f + .0022f * flash)); // From the other end of the hall it is still a line.
+        canvas.Scene.Batches.Add(new(red ? Red : Cold, [new(new Matrix4x4(along.X, along.Y, along.Z, 0, y.X * w, y.Y * w, y.Z * w, 0, z.X * w, z.Y * w, z.Z * w, 0, a.X, a.Y, a.Z, 1), Vector4.One)]) { Passes = Mantis.Rendering.RenderPass.Color });
+    }
+
     public void Draw(Canvas canvas)
     {
         for (int i = 0; i < _men.Length; i++)
@@ -79,6 +102,7 @@ internal sealed class LordGuards
             float shakes = MathF.Exp(-(m.Drilled + canvas.Blend) * .5f) * .02f * MathF.Sin((m.Drilled + canvas.Blend) * 2.4f + i); Castle.Guard(m.Drill, i is 2 or 5).Draw(canvas, Matrix4x4.CreateScale(1.22f) * Matrix4x4.CreateRotationY(turn + shakes) * Matrix4x4.CreateTranslation(at), moves: true, copy: i);
             // What little the ice gives back. It grows while he gives the order, and turns red in him who has seen somebody.
             float heard = Since < 0 ? 0 : Math.Clamp((Since + canvas.Blend) / Warns, 0, 1) * Math.Clamp((Warns + Steps - Since) / 20f, 0, 1); var cold = m.Rests ? new Vector3(.34f, .40f, .42f) * .5f : m.Seen >= 0 ? new Vector3(1, .16f, .08f) * 3.2f : new Vector3(.30f, .78f, 1) * (.8f + 2.0f * heard);
+            float flash = m.Rests || m.Seen >= 0 ? 0 : Flash(canvas.Blend); cold *= 1 + 1.1f * flash; if (!m.Rests && (heard > 0 || m.Seen >= 0)) Gleam(canvas, m.Drill, Matrix4x4.CreateScale(1.22f) * Matrix4x4.CreateRotationY(turn + shakes) * Matrix4x4.CreateTranslation(at), flash, m.Seen >= 0);
             canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(at + new Vector3(m.Ahead.X, 0, m.Ahead.Z) * .85f + new Vector3(0, 1.75f, .35f), cold, 2.7f, false) with { Scatter = 0, Falloff = 1.2f });
         }
     }
