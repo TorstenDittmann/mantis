@@ -151,14 +151,14 @@ internal sealed class Teahouse : Hunt
         {
             var to = s.Heart - w.Hunter.Eyes; if (Length(to) > 10 || Dot(Unit(to), w.Hunter.Sight) < .86f) return true; n.Thrown = true; w.Cue("paper", w.Hunter.Eyes, 1); s.Named(Right_(w)); w.Speak(Right_(w) ? "“Rin,” you say. It holds still, as somebody does who is called from another room." : "It has heard that name before. It blazes.", 260); return true;
         }
-        if (s.Mood != SpiritMood.Plead) return false; if (s.Ticks < 60) return true;
+        if (s.Mood != SpiritMood.Plead) return false; if (s.Ticks < LastFlame.Over) return true;
         if ((input.Held & (Reload | Inventory)) != 0) { w.Bound += 1 / 75f; if (w.Bound >= 1) { w.Bound = 0; if (Right_(w)) End(w, Verdict.Bound); else w.Tell("The paper stays empty. That is not its name.", 160); } } else w.Bound = 0;
         if (Has(Interact) && Far(w.Hunter.Feet, s.Feet) < 3) Home(w);
         return true;
     }
     /// <summary>It waits for its ending.</summary>
-    public override bool Asks(ProjectGame w) => Of(w).Spirit is { Mood: SpiritMood.Plead, Ticks: > 60 };
-    public override bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at) { if (foe is not Spirit { Mood: SpiritMood.Plead } s) return false; if (s.Ticks > 60) End(w, Verdict.Killed); return true; }
+    public override bool Asks(ProjectGame w) => Of(w).Spirit is { Mood: SpiritMood.Plead, Ticks: > LastFlame.Over };
+    public override bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at) { if (foe is not Spirit { Mood: SpiritMood.Plead } s) return false; if (s.Ticks > LastFlame.Over) End(w, Verdict.Killed); return true; }
 
     private static void End(ProjectGame w, Verdict verdict)
     {
@@ -192,7 +192,7 @@ internal sealed class Teahouse : Hunt
             if (n.Bed != null) return n.Plan == 0 ? far > 3 ? Walk(s.Feet, false) : Look(s.Head, default) : n.Pick == 1 ? Look(s.Head, default) : far > 1.5f ? Walk(s.Feet, false) : Look(s.Heart, n.Wait == 0 ? Press(Fire) : default); if (w.Fact("lantern.name") != Boards[n.Pick].Id) return Use_("lantern.name." + Boards[n.Pick].Id, Board(n.Pick)); if (n.Plan == 0 && n.Pick == 1) return Use_("lantern.home", s.Heart);
             return far > 1.5f ? Walk(s.Feet, false) : Look(s.Heart, n.Wait == 0 ? Press(Fire) : default);
         }
-        if (s.Mood == SpiritMood.Plead) { var wish = Right_(w) ? n.Wish : Verdict.Killed; if (s.Ticks < 150) return Look(s.Heart, default, .06); if (far > (wish == Verdict.Killed ? 1.2f : 2)) return Walk(s.Feet, false) with { Held = None }; return Look(s.Heart, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire)); }
+        if (s.Mood == SpiritMood.Plead) { var wish = Right_(w) ? n.Wish : Verdict.Killed; if (s.Ticks < 200) return Look(s.Heart, default, .06); if (far > (wish == Verdict.Killed ? 1.2f : 2)) return Walk(s.Feet, false) with { Held = None }; return Look(s.Heart, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire)); }
         if (s.Mood == SpiritMood.Out) return Look(s.Heart, new(MoveY: far < 3 ? -.6 : 0));
         if (s.Mood == SpiritMood.Lodge) { if (!lamp.Yours) return Look(lamp.At, new(MoveY: far < 2.5f ? -.5 : 0)); if (s.Ticks < 110 + (1 - skill) * 200) return default; bool up = lamp.Where == LampAt.Hand; return Look(h.Eyes + h.Ahead + new Vector3(0, -.1f, 0), up && n.Wait == 0 ? new(Held: HandLamp.Key | Fire, Pressed: Fire) : new(Held: HandLamp.Key)); }
         if (s.Mood != n.Last) { n.Last = s.Mood; n.Answer = random.Value() < skill ? 1 : random.Chance(.5f) ? 2 : 0; }
