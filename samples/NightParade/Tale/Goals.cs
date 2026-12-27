@@ -77,7 +77,7 @@ internal static class Goals
     private static void Lays(ProjectGame w, Now n, Vector3 at, bool near)
     {
         var feet = w.Hunter.Feet; bool off = n.Leg < n.Way.Count && w.Tick - n.Laid > 240 && Beside(n, feet) > 24;
-        if (n.Way.Count == 0 || Far(n.To, at) > (Far(at, feet) > 80 ? 25 : 2) || off || w.Tick - n.Laid > 60 * 40) { (n.Way, n.Leg, n.To, n.Laid) = (near || Far(at, feet) < 45 ? [at] : Wanderer.Way(feet, at), 0, at, w.Tick); if (n.Way.Count == 0) n.Way = [at]; Joins(n, feet); }
+        if (n.Way.Count == 0 || Far(n.To, at) > (Far(at, feet) > 80 ? 25 : 2) || off || w.Tick - n.Laid > 60 * 40) { (n.Way, n.Leg, n.To, n.Laid) = (near || Far(at, feet) < 45 ? [at] : Wanderer.Way(feet, at), 0, at, w.Tick); if (n.Way.Count <= 1 && Pass.ShutGate.Detour(w, at) is { } round) n.Way = [round, at]; if (n.Way.Count == 0) n.Way = [at]; Joins(n, feet); }
         n.Way[^1] = at; while (n.Leg < n.Way.Count - 1 && (Far(n.Way[n.Leg], feet) < 5 || Dot(Flat(feet - n.Way[n.Leg]), Flat(n.Way[n.Leg + 1] - n.Way[n.Leg])) > 0 && Far(n.Way[n.Leg], feet) < 14)) n.Leg++;
     }
     /// <summary>A road begins where one stands and not at the point before it.</summary>
@@ -113,13 +113,20 @@ internal static class Goals
     /// <summary>The steps of everything that has a beginning and an end, from whoever has made it: a contract or a story by its name, and what it asks now. Null when it asks for nothing at the moment.</summary>
     private static readonly Func<ProjectGame, string, Goal?>[] Asked =
     [
-        (w, id) => Put(id, Pass.Steps.Next(w, id)), (w, id) => Put(id, Yokai.Steps.Next(w, id)), (w, id) => Put(id, Blade.Steps.Next(w, id)),
+        (w, id) => Put(w, id, Pass.Steps.Next(w, id)), (w, id) => Put(w, id, Yokai.Steps.Next(w, id)), (w, id) => Put(w, id, Blade.Steps.Next(w, id)), (w, id) => Put(w, id, Hounds.Steps.Next(w, id)),
         Steps.Next,
     ];
     /// <summary>Stories that nobody pays for. They are asked for when somebody has chosen their place on the map, and when nothing greater is left.</summary>
-    private static readonly string[] Small = ["gate", "watch", "nobody", "harp", "marsh", "stones", "saddle", "sister"];
+    private static readonly string[] Small = ["gate", "watch", "nobody", "harp", "marsh", "saddle", "sister", "stones", .. Hounds.Steps.Ids.Where(id => id != "fox")];
+    /// <summary>Of these, the leaps over the stones are only for whoever wants them.</summary>
+    private static bool Hard(string id) => id is "stones";
     /// <summary>The usual shape of an answer.</summary>
-    private static Goal? Put(string id, (string Do, Vector3 At)? step) => step is { } s ? new(id + "." + Bare(Front(s.Do)), Front(s.Do), s.At) : null;
+    private static Goal? Put(ProjectGame w, string id, (string Do, Vector3 At)? step)
+    {
+        if (step is not { } s) return null; var goal = new Goal(id + "." + Bare(Front(s.Do)), Front(s.Do), s.At);
+        // Whoever has to wait for the night can sit down there.
+        if (s.Do.StartsWith('[') || !s.Do.Contains("ait for the night") && !s.Do.Contains("ait until it is dark")) return goal; (float, float) when = (19.4f, 4.2f); return goal with { Hours = when, Do = !In(w.Hour, when) && Far(s.At, w.Hunter.Feet) < 6 ? "[look] " + Waits(when) : s.Do };
+    }
     /// <summary>The key stands before the sentence, wherever its writer has put it, if there is only one.</summary>
     private static string Front(string text) => text.EndsWith(']') && text.IndexOf('[') == text.LastIndexOf('[') && text.IndexOf('[') is > 0 and var at ? text[at..] + " " + text[..at].Trim() : text;
     internal static Goal? Ask(ProjectGame w, string id) { foreach (var one in Asked) if (one(w, id) is { } goal) return goal; return null; }
@@ -131,7 +138,7 @@ internal static class Goals
         if (w.Fresh != "" && w.FreshTicks < Pages.Stamps + 150) return null;
         if (w.Running is { } hunt && !Beside(hunt)) return Ask(w, hunt.Id) ?? Any(w, hunt);
         if (w.Rival is { Hostile: true } foe) return new("fight", "Fight it, or run away from it", foe.Heart) { Near = true, Plain = "[guard] Turn its blow away, then [fire] cut. [run] You can also run" };
-        if (Ask(w, "road") is { } stopped) return stopped with { Near = true }; // Somebody has stopped one on the road by night.
+        if (Ask(w, "road") is { } stopped) return stopped with { Near = true }; if (w.Running == null && First(w) == null && Hounds.Steps.Here(w) is { } inside && Ask(w, inside) is { } next) return next; // Somebody has stopped one on the road by night.
         return (w.Running is { } along ? Ask(w, along.Id) : null) ?? Open(w);
     }
     /// <summary>What goes along with one while one does something else.</summary>
@@ -161,14 +168,14 @@ internal static class Goals
         // The nearest one stays the goal until it is done, or until it can only be done at another time of the day and something else can be done now.
         var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Eve.Called(w) ? Hut(w) : Told(w, w.Hunter.Feet, 1e9f) ?? Unseen(w) ?? Nothing(w); string now = w.Fact("goal.open");
         // Where nothing has gone on for five minutes although one stands there, something else is asked for half a day.
-        var one = all.FirstOrDefault(t => t.Id == now); if (one != null && Stands(w) > 60 * 300 && Far(one.At(w), w.Hunter.Feet) < 60) { w.Facts["goal.later"] = one.Id; one = null; } if (w.Fact("goal.later") is { Length: > 0 } late && all.Length > 1) all = all.Where(t => t.Id != late).ToArray();
+        var one = all.FirstOrDefault(t => t.Id == now); if (one != null && Stands(w) > 60 * 300 && Far(one.At(w), w.Hunter.Feet) < 60) { w.Facts["goal.later"] = one.Id; one = null; } if (w.Fact("goal.later") is { Length: > 0 } late) all = all.Where(t => t.Id != late).ToArray();
         if (one == null || one.Hours is { } when && !In(w.Hour, when) && Far(one.At(w), w.Hunter.Feet) > 120 && all.Any(t => t.Hours is not { } h || In(w.Hour, h)))
         {
             one = all.OrderBy(t => Far(t.At(w), w.Hunter.Feet) + (t.Great ? 0 : 260) + (t.Hours is { } h && !In(w.Hour, h) ? 700 : 0)).First(); w.Facts["goal.open"] = one.Id;
         }
         return Goes(w, one);
     }
-    private static Goal? Told(ProjectGame w, Vector3 from, float far) => Small.Where(id => w.Fact("goal.later") != id).Select(id => Ask(w, id) is { At: not null } g ? (id, g) : default).Where(x => x.g != null && Far(x.g.At!.Value, from) < far).OrderBy(x => Far(x.g.At!.Value, w.Hunter.Feet) + (w.Fact("goal.open") == x.id ? -400 : 0)).FirstOrDefault() is { g: { } goal, id: var story } ? Holds(w, story, goal) : null;
+    private static Goal? Told(ProjectGame w, Vector3 from, float far) => Small.Where(id => w.Fact("goal.later") != id && (far < 1e6f || !Hard(id))).Select(id => Ask(w, id) is { At: not null } g ? (id, g) : default).Where(x => x.g != null && Far(x.g.At!.Value, from) < far).OrderBy(x => Far(x.g.At!.Value, w.Hunter.Feet) + (w.Fact("goal.open") == x.id ? -400 : 0)).FirstOrDefault() is { g: { } goal, id: var story } ? Holds(w, story, goal) : null;
     /// <summary>A small story stays the goal until it is over, or until nothing has gone on for five minutes.</summary>
     private static Goal Holds(ProjectGame w, string story, Goal goal) { if (w.Fact("goal.open") == story && Stands(w) > 60 * 300) w.Facts["goal.later"] = story; w.Facts["goal.open"] = story; return goal; }
     /// <summary>Nobody asks for anything, and it is too early for the last night: there are places that one has not seen.</summary>
@@ -231,11 +238,12 @@ internal static class Goals
         new("temple", "Go to the drowned temple", _ => Spot("temple"), _ => true, w => w.Fact("temple") == "sung" || w.Fact("temple.end") != "") { Great = true },
         new("mill", "Tell the miller that the pond is quiet", _ => Spot("mill"), w => Ended(w, "mill") && w.Fact("mill.paid") == "", _ => false) { Great = true, Hours = (6.5f, 18) },
         new("water", "Go to Yunomori and ask in the bath", _ => Spot("yunomori"), w => w.Fact("paper.yunomori") != "" || w.Fact("seen.yunomori") != "", w => Ended(w, "water")),
-        new("seat", "Go to Amagaura and sit with the women in the evening", _ => Spot("amagaura"), w => w.Fact("paper.amagaura") != "" || w.Fact("seen.amagaura") != "", w => w.Fact("hunt.seat") != "" && w.Running is not Seat) { Hours = (15.6f, 21.3f) },
+        new("seat", "Go into the first house in Amagaura in the evening", _ => Seat.Hearth, w => w.Fact("paper.amagaura") != "" || w.Fact("seen.amagaura") != "", w => w.Fact("hunt.seat") != "" && w.Running is not Seat) { Hours = (15.6f, 21.3f) },
         new("ladle", "Ask Isa in Amagaura what knocks", w => Coast.Neighbours.Of(w)["isa"] is { Feet: var isa } && isa.LengthSquared() > 1 ? isa + new Vector3(0, 1.4f, 0) : Spot("amagaura"), w => w.Fact("goal.pick") == "amagaura" && (w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != ""), w => Ended(w, "ladle")) /* only for whoever goes there of their own will, until the steps of the night in the boat are here */,
         new("let", "Go to the last house behind the gardens", _ => Ground.On(Yokai.PaperHouse.Home.At), w => w.Fact("let") == "asked", w => Ended(w, "let")),
         new("leaves", "Go to the stall on the road into the wood", _ => Homes.Stall.Middle, w => w.Fact("leaves") == "asked", w => Ended(w, "leaves")),
         new("count", "Go to the silk house in the white valley", _ => Ground.On(Yokai.SilkHouse.Home.At), w => w.Fact("count") == "asked", w => Ended(w, "count")),
+        new("fox", "Look for the white fox on the snow road", w => Hounds.Steps.Next(w, "fox")?.At ?? Spot("snowmen"), w => Hounds.Steps.Next(w, "fox") != null, w => w.Fact("fox.end") != ""),
         new("board", "[look] Take the new paper from the board in Momiji", _ => Town.Board(), w => Town.Papers.Any(p => p.Hangs(w)) || w.Fact("otama") == "", _ => false),
     ];
 

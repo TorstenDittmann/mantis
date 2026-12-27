@@ -12,7 +12,7 @@ internal static class Steps
     internal static Goal? Next(ProjectGame w, string id) => id switch
     {
         "ape" => Ape(w), "wake" => Wakes(w), "home" => Street(w), "suzu" => Basket_(w), "night" => Bed(w), "roads" => Roads(w), "bath" => Bath(w), "seat" => Seats(w), "parade" => Row(w), "hermit" => Hut(w), "board" => Board(w),
-        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), "temple" => Temple(w), "ladle" => Ladle(w), _ => null
+        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), "helm" or "broom" or "pail" => (w.Running as Morning)?.Next(w), "temple" => Temple(w), "ladle" => Ladle(w), _ => null
     };
 
     // ---------------------------------------------------------------- helpers
