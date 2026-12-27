@@ -203,6 +203,7 @@ internal static class Layers
         // The signs of a place at rest, all from recordings that something louder uses as well.
         On("fan-stirs", new Layer("tall_fan", .62f, 7, 70) { Pitch = .74f, Vary = .08f, Dull = 2600 }); On("eaves-stirs", new Layer("eaves_bell", .30f, 20, 130) { Vary = .01f, Clear = true });
         On("drift-knocks", new Layer("hull_knock", .5f, 7, 60) { Pitch = 1.45f, Vary = .14f, Dull = 2600 }); On("wheel-drips", new Layer("drip", .9f, 16, 80) { Pitch = .8f, Vary = .12f, Clear = true }); On("wheel-stands", new Layer("wheel_axle", .35f, 16, 90) { Pitch = .8f, Vary = .06f, Dull = 1700 });
+        On("ice-drips", new Layer("drip", 1, 12, 60) { Pitch = 1.1f, Vary = .16f, Clear = true }); On("stalks-rub", new Layer("bast_creak", .75f, 5, 40) { Pitch = .7f, Vary = .14f, Dull = 2600 }); On("embers-far", new Layer("embers", 1, 7, 40) { Vary = .1f });
         On("ice-tightens", new Layer("ice_swell", .6f, 9, 90) { Pitch = .7f, Vary = .12f, Clear = true });
         On("inn-cup", new Layer("cup", .6f, 7, 50) { Dull = 2000, Vary = .08f }); On("inn-door", new Layer("shoji", .55f, 7, 50) { Dull = 1600, Vary = .06f }); On("inn-laughs", new Layer("old_laugh", .5f, 7, 50) { Dull = 1100, Vary = .05f });
         // What a village does at night: a beam gives, somebody sleeps behind the wall, a dog answers another one.
