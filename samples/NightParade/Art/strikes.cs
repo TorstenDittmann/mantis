@@ -34,7 +34,7 @@ if (at == 0)
     }
     Console.WriteLine($"until {g.Tick}, {g.Running?.Id} {g.Chapter}"); return;
 }
-foreach (float _ in g.Loading()) { } using var host = new NativeHost(width, height, true, "Night Parade", "review"); string folder = Directory.CreateTempSubdirectory().FullName; int shot = 0;
+g.Rehearse(); using var host = new NativeHost(width, height, true, "Night Parade", "review"); string folder = Directory.CreateTempSubdirectory().FullName; int shot = 0;
 int[] when = Environment.GetEnvironmentVariable("AT") is { } list ? [.. list.Split(',').Select(v => at + int.Parse(v))] : [.. Enumerable.Range(0, 8).Select(i => at - lead + i * step)];
 while (shot < when.Length)
 {

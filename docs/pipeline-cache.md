@@ -60,6 +60,13 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 }
 ```
 
+Showing every look at every start costs time that only the first start needs, because the next one finds the pipelines in the cache. Put the looks of the first minutes first and let `LooksEnough` become true after the last of them. `mantis play` and exported desktop games then stop there if an earlier start of the same build prepared all looks on this device and none so far needs a new pipeline. `KnowsLooks` and `RememberLooks` of the host keep that in the cache, for loading screens of your own. A new build, a new driver or a changed setting brings the full list back. `LooksDone` moves the loading bar meanwhile. Later starts of Night Parade need two thirds of the time.
+
+```csharp
+public override bool LooksEnough => _look >= FirstHour;
+public override float LooksDone => _look / (float)All;
+```
+
 To find the moments that need one, run `dotnet run tests/late-shaders.cs -c Release -- GAME`. It plays the recorded run of a sample and prints each tick that needs a new pipeline. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. If the looks need another state of the game, let a second instance that shares the drawing objects run ahead, as [The Crossing](../samples/Crossing/Game.cs) does. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
 
 ### Look ahead during play

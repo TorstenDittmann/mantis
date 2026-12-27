@@ -333,7 +333,7 @@ internal sealed class Woods
     {
         scene.Globals = _shared; float fine = scene.LodPixelError; int first = scene.Batches.Count;
         // A stroke of the brush on the ground is a dozen pixels wide, so its shape may be off by a few.
-        scene.LodPixelError = Rough * fine; int land = Floor.AppendVisible(scene, width, height); scene.LodPixelError = fine; for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
+        scene.LodPixelError = Rough * fine; Floor.WeightsTogether = sudden || ProjectGame.Looking; int land = Floor.AppendVisible(scene, width, height); scene.LodPixelError = fine; for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         if (scene.Lighting is { } light && Vector3.Normalize(light.SunExposure.AsVector3()) is var sun) { int kept = first; for (int i = first; i < scene.Batches.Count; i++) if (scene.Batches[i] is var b && (b.Passes != RenderPass.Shadow || Lee.Shades(b.Mesh, sun))) scene.Batches[kept++] = b; scene.Batches.RemoveRange(kept, scene.Batches.Count - kept); }
         Weight.Part("floor", scene);
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
