@@ -180,14 +180,21 @@ static class Bold
         // Large planes first: brow, nose and cheekbone towards the light, temples, sockets and the hollow below the bone away from it.
         Lay(light, .46f * front * Spot(at, 0, 46, 42, 20)); Lay(shade, .40f * Smooth(50, 62, x) * Smooth(-14, 10, y) * Smooth(70, 50, y)); Lay(shade, front * .50f * Spot(at, 29, 8.5f, 20, 9)); Lay(shade, front * .34f * Spot(at, 12, 4, 6, 13));
         Lay(shade, (.16f + .36f * Clamp01(who.Hollow)) * Wash(at, 8, .55f, 8, P(62, -30), P(50, -46), P(38, -62))); Lay(light, .30f * front * Spot(at, 42, -19, 13, 7));
-        Lay(blood, front * (.34f + .22f * who.Flush) * (who.Beard > 0 ? .5f : .85f) * Spot(at, 38, -32, 17, 12)); Lay(blood, .50f * Smooth(66, 71, x) * Smooth(-48, -30, y) * Smooth(24, 8, y));
-        // The nose: light along the back, blood at the tip and the wings, shade below.
-        Lay(light, front * .52f * Wash(at, 4.2f, .6f, 2, P(0, 8), P(0, -10), P(0, -27 + up))); Lay(blood, front * (.40f + .16f * who.Flush) * Spot(at, 5 * w, -36 + up, 10 * w, 9)); Lay(shade, front * .40f * Wash(at, 3, .5f, 2.4f, P(8, -4), P(10 * w, -18), P(14 * w, -31 + up)));
-        Lay(shade * .62f, front * .75f * Spot(at, 5.5f * w, -48.5f + up, 6.6f * w, 2.8f)); Lay(new(.045f, .016f, .012f), front * Spot(at, 6.3f * w, -47.6f + up, 3.2f * w, 1.7f));
+        Lay(blood, front * (.46f + .24f * who.Flush) * (who.Beard > 0 ? .6f : .9f) * Spot(at, 38, -32, 19, 12)); Lay(blood * new Vector3(1, .86f, .84f), .80f * Smooth(66, 71, x) * Smooth(-48, -30, y) * Smooth(24, 8, y));
         // Round the mouth it is cooler, and blue where a beard was shaved.
         if (who.Beard > 0) Lay(new Vector3(.175f, .150f, .150f), who.Beard * .56f * (1 - Spot(at, 0, -66, 19, 7)) * Max(Spot(at, 0, -92, 46, 26) * front, Max(Spot(at, 0, -57, 25, 5.5f), .9f * Smooth(-62, -78, y) * Smooth(-116, -100, y) * Smooth(-86, -66, m.Z)))); else Lay(who.Tone * new Vector3(.93f, .97f, .98f), .4f * front * Smooth(-50, -64, y));
+        // The nose is a block with four planes, as one learns to draw it: a lit back, a side in shadow, a side in half light, and the dark underside with its shade on the lip.
+        // The light comes from the same side on everybody, a little from above.
+        float tip = -36 + up, side = m.X, mild = Age(who) < 15 ? .72f : who.Beard > 0 || who.Folds > .5f ? 1 : .80f, down = Clamp01((6 - y) / (6 - tip)), back = Mix(3.4f, 4.6f * Mix(1, w, .5f), down), wing = Mix(8.5f, 15.5f * w, down * down); var deep = who.Tone * new Vector3(.50f, .32f, .36f);
+        float along = Smooth(12, 2, y) * Smooth(tip - 12, tip - 7, y), dark = along * Smooth(-back + 1.1f, -back - 1.1f, side) * Smooth(-wing - 3.4f, -wing + .6f, side), half_ = along * Smooth(back - 1.2f, back + 1.6f, side) * Smooth(wing + 3.5f, wing - 1, side);
+        Lay(blood, front * (.34f + .20f * who.Flush) * Spot(at, 5 * w, tip, 11 * w, 9)); Lay(deep, front * mild * dark * Mix(.80f, .58f, down)); Lay(shade, front * half_ * Mix(.42f, .20f, down)); Lay(light * 1.10f, front * .78f * along * Smooth(back + .4f, back - 1.0f, Abs(side)) * Smooth(tip - 7, tip - 1, y)); Lay(light * 1.35f, front * .70f * Spot(P(side, y), 1.0f, tip + 1.5f, 3.4f, 3.0f));
+        // The wing is a small round of its own, with a line behind it.
+        Lay(deep, front * .55f * Wash(at, 1.5f, .55f, .9f, P(11.5f * w, tip - 1), P(15.6f * w, tip - 6), P(14.2f * w, tip - 11.5f)));
+        float over = x / (13.5f * w), under = Smooth(tip - 7.6f, tip - 9.4f, y - 2.6f * over * over) * Smooth(tip - 15.6f, tip - 13.6f, y - 5.2f * over * over) * Smooth(1.06f, .90f, over); Lay(deep * .80f, front * .86f * under); Lay(shade, front * .60f * Spot(P(side + 4, y), 0, tip - 17, 11 * w, 5));
+        Lay(new(.110f, .026f, .020f), front * Spot(at, 6.3f * w, tip - 11.6f, 3.4f * w, 1.8f));
         if (Who.Is.Hair == Cut.Fold) Lay(who.Tone * new Vector3(.62f, .66f, .74f), .55f * Smooth(44, 58, y));
-        Lay(shade, front * .55f * Wash(at, 3, 0, 1.6f, P(0, -79.5f), P(9, -79), P(16, -76.5f))); Lay(shade, .62f * Smooth(-106, -120, y));
+        Lay(deep * 1.1f, front * .74f * Wash(at, 3.8f, 0, 1.3f, P(0, -80.5f), P(9, -80), P(17, -77))); Lay(light, front * .40f * Spot(at, 0, -94, 13, 7)); // under the lower lip, and the chin that comes forward again
+        Lay(deep, .80f * Smooth(-105, -112, y));
         // What the years have drawn, in a few strokes.
         float old = who.Folds; if (old > .1f)
         {
