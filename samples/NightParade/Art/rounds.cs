@@ -1342,6 +1342,11 @@ if (args is ["parade", "omens"])
         int known = All("+" + Known).Count(x => x == s.Says), over = All($"+{Known}+{s.End}=settled").Count(x => x == s.Says); string note = MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}@11"), s.Place), later = MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}+{s.End}=settled@11"), s.Place);
         Ask($"{s.Hunt}: said {known} times by {s.Who}, {over} times afterwards; the map says {note.Replace('\n', '/')}", known == 1 && over == 0 && note.Contains(s.Note) && !later.Contains(s.Note) && (s.Right == "" || !MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}+{s.Right}=1@11"), s.Place).Contains(s.Note)));
     }
+    foreach (var (who, says) in MantisProject.Tale.Eve.Rumours)
+    {
+        string known = (who == "genzo" ? "news.genzo" : "said." + (who == "ine" ? "quiet" : who)) + "=1"; int Count(string more) { var w = At($"at:-420,-235,90:{Before}+{known}{more}@11"); return Enumerable.Range(0, 9).Count(_ => (w.Souls.FirstOrDefault(x => x.Id == who) is { } soul ? soul.Says(w) : MantisProject.Folk.Travellers.Words.For(w, who)) == says); }
+        int early = Count(""), near = Count("+hunt.lord=settled"), abbot = Count("+hunt.tengu=settled"), cut = Count("+hunt.lord=settled+hermit.last=1"); Ask($"{who} speaks of the old hut: {early} times before the lord, {near} after him, {abbot} after the abbot, {cut} once it is cut", (early, near, abbot, cut) == (0, 1, 1, 0));
+    }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["parade", "morning"])

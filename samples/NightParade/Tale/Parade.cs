@@ -43,7 +43,7 @@ internal sealed partial class Parade : Hunt
     internal sealed class Now
     {
         /// <summary>Which row this is, from the end of the parade: 0 is the last.</summary>
-        public int Row; public float From = First; public Walker[] All = Last();
+        public int Row; public float Fore, ForeBefore; public float From = First; public Walker[] All = Last();
         /// <summary>They go so many ticks and stand so many. Each row has its own beat.</summary>
         public int Goes => Row switch { 0 => 250, 1 => 210, 2 => 230, _ => 200 }; public int Stands => Row switch { 0 => 130, 1 => 170, 2 => 270, _ => 250 };
         public static Walker[] Last() =>
@@ -198,7 +198,7 @@ internal sealed partial class Parade : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; if (n.Row > 3) { if (n.Row == 4) Reading.Tick(w, n); else if (n.Row == 6) Doors.Tick(w, n); else if (n.Row == 7) Round.Tick(w, n); else Front.Tick(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1); return; } if (n.S == 0) return; n.Left = Math.Abs(Find(w.Hunter.Feet).Side) > 60 ? n.Left + 1 : 0; Walks(w, n); Reaches(w, n); Strays(w, n); if (!n.Asks) Judges(w, n); Breathes(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
+        var n = Of(w); n.Ticks++; if (n.Row > 3) { if (n.Row == 4) Reading.Tick(w, n); else if (n.Row == 6) Doors.Tick(w, n); else if (n.Row == 7) Round.Tick(w, n); else Front.Tick(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1); return; } if (n.S == 0) return; Beacons.Tick(w, n); n.Left = Math.Abs(Find(w.Hunter.Feet).Side) > 60 ? n.Left + 1 : 0; Walks(w, n); Reaches(w, n); Strays(w, n); if (!n.Asks) Judges(w, n); Breathes(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
     }
 
     // ---------------------------------------------------------------- the hand
