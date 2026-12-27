@@ -149,6 +149,14 @@ internal static class ShutGate
         return Next(w, "guard", "“I ask, and you answer,” says the guard. “That is how a gate works.”", "“Nobody has known it for forty winters,” he says. “Not even I. It is a good word.”", "“Plum,” he says to the gate, and waits. “No. Not plum.”", "“Forty came once,” he says. “I kept to the rule.”", "“Pine,” he says to the gate. It stays shut.");
     }
 
+    /// <summary>What to do here now, in one plain line, and where. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (!There(w) || Open(w)) return null; Games.TryGetValue(w, out var n); if (n is { Forty: true }) return null; var him = n != null ? Mouth(w, n) : On(Post, 1.5f);
+        if (w.Fact("gate.word") != "") return ("[look] Say the word to the guard", him - new Vector3(0, .62f, 0)); if (w.Fact("gate.met") == "") return ("[look] Talk to the guard at the gate", him);
+        if (n is { Spear: Spear.Leans }) return ("[look] Unwind the red thread from his spear", On(Leans, 1.30f));
+        return n is { Out_: true } ? ("Wait until the guard puts his spear down", him) : ("[look] Put snow on his fire, so that he fetches wood", On(Fire, .75f));
+    }
     private static Vector3 Dents => Middle + Out(-.82f, .60f, .16f);
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
@@ -310,6 +318,10 @@ internal static class ShutGate
     }, 1.6f);
     private static readonly House Wound = new("pass-gate-thread", (m, _, _) => { m.Tube(Looks.Red, [.. Enumerable.Range(0, 241).Select(i => { float a = i * Tau / 10; return new Vector3(Cos(a) * .0205f, 1.245f + .11f * i / 240f, Sin(a) * .0205f); })], _ => .0031f, null, 5); m.Cord(Looks.Red, .0026f, new(.02f, 1.25f, .006f), new(.045f, 1.215f, .012f), new(.040f, 1.15f, .010f), new(.052f, 1.09f, .012f)); }, .3f);
     private static readonly House Hangs = new("pass-gate-loose", (m, _, _) => { m.Cord(Looks.Red, .0030f, new(.017f, 1.245f, 0), new(.050f, 1.14f, .02f), new(.030f, .96f, .03f), new(.060f, .74f, .03f), new(.035f, .50f, .05f), new(.075f, .28f, .06f), new(.05f, .07f, .09f)); for (int i = 0; i < 3; i++) m.Cord(Looks.Red, .0030f, new(.05f, .05f, .09f), new(.12f + .03f * i, .04f, .13f), new(.09f, .04f, .20f + .02f * i), new(.01f, .04f, .16f), new(.05f, .05f, .10f)); }, .5f);
+    private static readonly Vector3 Over = new(2.4f, 7.2f, 0);
+    private static readonly House Mast = new("pass-gate-mast", (m, _, _) => { m.Log(Plank, new(3.3f, 3.6f, 0), new(3.3f, 8.2f, 0), .11f, .08f, default, null, .04f, 8); m.Timber(Plank, new(3.5f, 7.95f, 0), new(2.15f, 7.95f, 0), .10f, .12f); m.Timber(Plank, new(3.3f, 7.1f, 0), new(2.6f, 7.9f, 0), .07f, .08f); m.Tube(Looks.Rope, [new(2.4f, 7.95f, 0), new(2.4f, 7.55f, 0)], _ => .025f, null, 5); }, 6) { Casts = 0b0011 };
+    private static House Lamp_(string id, Look paper) => new(id, (m, _, _) => Dress.Lantern(m, default, .42f, paper, .95f), 1.2f) { Throws = false };
+    private static readonly House Burning = Lamp_("pass-gate-lamp", Looks.Lit), Dull = Lamp_("pass-gate-lamp-out", Looks.Pane);
     private static readonly House Bar = new("pass-gate-bar", (m, _, _) => m.Timber(Grey, new(-1.55f, 0, 0), new(1.55f, 0, 0), .20f, .15f, Vector3.UnitY, null, .006f, default, .02f), 1.7f);
 
     private static readonly Lazy<(House Gate, Mesh Snow, Mesh Drift)> Made = new(() =>
@@ -340,7 +352,7 @@ internal static class ShutGate
     }
     private static float Trod(float x, float z) { var p = new Vector2(x, z); float D(Vector2 a, Vector2 b) => Ground.SegmentFar(new(p.X, 0, p.Y), new(a.X, 0, a.Y), new(b.X, 0, b.Y)); float d = Min(Min(D(Post, Fire + new Vector2(.7f, .4f)), D(Post, new(1.0f, 9))), Min(D(Post + new Vector2(.3f, .7f), new(2.6f, 2.4f)) , Min(D(new(2.6f, 2.4f), Pile + new Vector2(0, 1.05f)), D(Fire + new Vector2(-.7f, 0), new(-5.3f, 1.55f))))); return 1 - Smooth(.38f, .95f, d + .22f * Maker.Wave(x * 1.7f, z * 1.7f, 2406)); }
     private static float Warm(float x, float z) => Smooth(.25f, 1.0f, Vector2.Distance(new(x, z), Fire) + .22f * Maker.Wave(x * 2.4f, z * 2.4f, 2407));
-    public static IEnumerable<Action> Parts() { yield return () => { while (Made.Value.Gate.Ahead()) { } }; yield return () => { foreach (var h in (House[])[LeafSouth, LeafNorth, Seal, Shaft, Wound, Hangs, Bar]) while (h.Ahead()) { } }; foreach (var part in Folk.People.Ahead(("kurobei", Folk.Likeness.Kind.Out, false))) yield return part; }
+    public static IEnumerable<Action> Parts() { yield return () => { while (Made.Value.Gate.Ahead()) { } }; yield return () => { foreach (var h in (House[])[LeafSouth, LeafNorth, Seal, Shaft, Wound, Hangs, Bar, Mast, Burning, Dull]) while (h.Ahead()) { } }; foreach (var part in Folk.People.Ahead(("kurobei", Folk.Likeness.Kind.Out, false))) yield return part; }
 
     // ---------------------------------------------------------------- the picture
 
@@ -354,8 +366,11 @@ internal static class ShutGate
         if (far < 60) Bar.Draw(canvas, (door <= 0 ? Matrix4x4.CreateTranslation(0, 1.28f, -.16f) : Matrix4x4.CreateRotationX(.3f) * Matrix4x4.CreateRotationY(.12f) * Matrix4x4.CreateTranslation(L(3.6f, -1.05f, .42f))) * Place);
         if (n.Loose is > 0 and < 1 && n.Winds || far > 90) { } if (!n.Forty) Guard(canvas, w, n);
         var fire = On(Fire, .66f); if (far < 110) { (_smoke ??= new(EffectLibrary.Smoke(.34f, .75f).Layers[0].Effect, 77, On(Fire, 1.15f), 0)).Advance(t); if (!n.Out_) _smoke.Draw(canvas.Scene); }
+        // Whoever keeps a gate hangs a lamp over it, high enough for both sides of the wall.
+        float late = 1 - Smooth(5.6f, 7.0f, w.Hour) * (1 - Smooth(16.8f, 18.4f, w.Hour)); var lamp = Vector3.Transform(Over, Place); Mast.Draw(canvas, Place); (late > .3f ? Burning : Dull).Draw(canvas, Matrix4x4.CreateRotationZ(.05f * Sin(t * .9f)) * Matrix4x4.CreateTranslation(Over) * Place, RenderPass.Color, moves: true);
+        if (late > 0) canvas.Lights.Add(LocalLight.Point(lamp - new Vector3(0, .4f, 0), new Vector3(1, .54f, .20f) * 9 * late * (1 + .04f * Sin(t * 3.1f)), 26, false) with { Scatter = .3f });
         if (n.Out_ || n.Forty && Open(w)) return; if (Vector3.Distance(canvas.Eye, fire) < 50) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.20f), 3, fire, 0), new(EffectLibrary.Embers(.18f), 5, fire, 0)]) { one.Advance(t); one.Draw(canvas.Scene); }
-        float dark = 1 - Smooth(5.2f, 7.2f, w.Hour) * (1 - Smooth(16.5f, 18.6f, w.Hour)); canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.02f * Sin(t * 7), .38f, .02f * Cos(t * 5)), new Vector3(1, .42f, .13f) * float.Lerp(.35f, .16f, dark) * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), 11, far < 14) with { Scatter = .3f, Falloff = 1.3f });
+        float dark = 1 - Smooth(5.2f, 7.2f, w.Hour) * (1 - Smooth(16.5f, 18.6f, w.Hour)); canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.02f * Sin(t * 7), .38f, .02f * Cos(t * 5)), new Vector3(1, .42f, .13f) * float.Lerp(.35f, 1.7f, dark) * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), float.Lerp(11, 17, dark), far < 14) with { Scatter = .3f, Falloff = 1.3f });
     }
 
     private static void Guard(Canvas canvas, ProjectGame w, Now n)

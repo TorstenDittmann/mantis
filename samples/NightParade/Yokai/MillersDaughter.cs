@@ -151,6 +151,16 @@ internal sealed class MillersDaughter : Hunt
     /// <summary>It has come as near as posts and beams let it.</summary>
     private static bool Waits(ProjectGame w, Now n) { var c = Clues.First(c => c.Id == n.Nosed); return Far(w.Dog.Feet, Spot(c.X, c.Z)) < 3.2f; }
     private static Vector3 Spot(float x, float z) => Ground.On(MillPond.Middle + new Vector3(x, 0, z));
+    /// <summary>The nearest sign that one has not looked at yet, and first those that speak of the kappa. The goal on the screen points there.</summary>
+    internal static (string Look, Vector3 At)? Sign(ProjectGame w)
+    {
+        var left = Clues.Where(c => w.Fact("mill.sign." + c.Id) == "").ToArray(); if (left.Length == 0) return null; var c = left.OrderBy(c => c.Id is "slide" or "arrow" ? 1 : 0).ThenBy(c => Far(Spot(c.X, c.Z), w.Hunter.Feet)).First(); return (c.Look, Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .5f));
+    }
+    /// <summary>The kappa of this contract, while there is one, and whether its name can still be thrown at it.</summary>
+    internal static Kappa? Living(ProjectGame w) => Of(w).Kappa;
+    internal static bool Calls(ProjectGame w) => Right_(w) && !Of(w).Thrown;
+    /// <summary>Whether one may still ask it what it wants.</summary>
+    internal static bool Answers(ProjectGame w) => Right_(w) && Of(w).Kappa is { Insulted: false };
 
     // ---------------------------------------------------------------- the hands
 
@@ -158,7 +168,7 @@ internal sealed class MillersDaughter : Hunt
     internal static readonly Vector2 Sluice = new(-12.6f, -14.6f), Mound = new(-21, 15);
     /// <summary>Two things that are also true, and lead elsewhere: where the otter goes into the water, and an arrow that met something hard.</summary>
     internal static readonly Vector2 Slide = new(-8.6f, 5.6f), Arrow = new(9.2f, -9.4f);
-    private static Vector3 Wheel => Ground.On(MillPond.Middle + new Vector3(14.2f, 0, 9.2f), .8f);
+    internal static Vector3 Wheel => Ground.On(MillPond.Middle + new Vector3(14.2f, 0, 9.2f), .8f);
     private static int Found(ProjectGame w) => Clues.Count(c => w.Fact("mill.sign." + c.Id) != "");
     private static readonly (string Id, float X, float Z, string Look, string Text)[] Clues =
     [

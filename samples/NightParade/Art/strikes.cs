@@ -22,13 +22,14 @@ Foe? last_ = null; bool ends = Environment.GetEnvironmentVariable("ENDS") != nul
 PlayerCommand Goes(Foe foe, bool walks = true) { var h = g.Hunter; var d = (walks ? foe.Heart : foe.Feet + new System.Numerics.Vector3(0, .75f, 0)) - h.Eyes; double yaw = Math.IEEERemainder(Math.Atan2(-d.X, -d.Z) - h.Yaw, Math.Tau), pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)) - h.Pitch; return new(MoveY: walks && Exact.Far(foe.Feet, h.Feet) > 1.6f ? 1 : 0, LookX: -Math.Clamp(yaw * .22, -.09, .09), LookY: Math.Clamp(pitch * .14, -.05, .05)); } if (wet != null) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
 if (at == 0)
 {
-    object? last = null; int parry = 999, block = 999; float hurt = 999; HashSet<Foe> begun = [], alive = []; var facts = new Dictionary<string, string>(g.Facts);
+    object? last = null; int parry = 999, block = 999; float hurt = 999; HashSet<Foe> begun = [], alive = []; var signs = new Dictionary<Foe, string>(); var facts = new Dictionary<string, string>(g.Facts);
     while (g.Tick < until)
     {
         g.StepCommand(Think()); var h = g.Hunter; string who = g.Rival?.GetType().Name ?? g.Ape.Mood.ToString();
         if (h.Blows.Count > 0 && !Equals(last, h.Blows[^1])) { var b = h.Blows[^1]; last = b; Console.WriteLine($"{g.Tick} {(b.Heavy ? "heavy" : "light")} {h.Way} on {b.Who?.GetType().Name}, {b.Who?.Health:F0} left"); }
         if (h.SinceParry < parry && h.SinceParry < 5) Console.WriteLine($"{g.Tick} parry {who}"); if (h.SinceBlock < block && h.SinceBlock < 5) Console.WriteLine($"{g.Tick} block {who}"); if (h.SinceHurt < hurt && h.SinceHurt < 5) Console.WriteLine($"{g.Tick} hurt {who}"); (parry, block) = (h.SinceParry, h.SinceBlock); hurt = h.SinceHurt;
         foreach (var (key, now) in g.Facts) if (facts.GetValueOrDefault(key) != now) { facts[key] = now; if (now.Length < 12) Console.WriteLine($"{g.Tick} {key} is {now}"); }
+        foreach (var foe in g.Foes) { string sign = foe switch { MantisProject.Yokai.Spirit { Mood: MantisProject.Yokai.SpiritMood.Swallow } => "swallows", MantisProject.Blade.Straggler { Longs: true } => "draws the long one", MantisProject.Blade.Asker { Feints: true } => "only shows a blow", MantisProject.Yokai.WetWoman { Mood: MantisProject.Yokai.Wets.Sweeps } => "gathers her hair", MantisProject.Tale.Round.Shade { Who.Act: "wide" } => "opens wide", _ => "" }; if (sign != signs.GetValueOrDefault(foe, "")) { signs[foe] = sign; if (sign != "") Console.WriteLine($"{g.Tick} {foe.GetType().Name} {sign}"); } }
         foreach (var foe in g.Foes) { bool comes = foe.Here && foe.Soon >= 0; if (comes && begun.Add(foe)) Console.WriteLine($"{g.Tick} winds up {foe.GetType().Name}, lands in {foe.Soon}"); else if (!comes) begun.Remove(foe); if (foe.Health > 0) alive.Add(foe); else if (alive.Remove(foe)) Console.WriteLine($"{g.Tick} the last cut on {(foe is MantisProject.Tale.Round.Shade shade ? $"Shade, {shade.Who.Kind}" : foe.GetType().Name)}, {Exact.Far(foe.Feet, h.Feet):F1} m"); }
     }
     Console.WriteLine($"until {g.Tick}, {g.Running?.Id} {g.Chapter}"); return;
