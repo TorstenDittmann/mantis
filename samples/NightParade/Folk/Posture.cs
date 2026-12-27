@@ -90,6 +90,7 @@ internal static class Postures
         m.Turned(Looks.Hemp, V(0, -.085f, 0), [new(0, 0), new(.125f, .002f), new(.140f, .020f), new(.136f, .110f), new(.105f, .140f), new(.030f, .168f), new(0, .170f)], V(.34f, .24f, .46f), 4, Quaternion.CreateFromAxisAngle(Vector3.UnitY, PI / 4));
         foreach (int k in (int[])[-1, 1]) m.Tube(Looks.Hemp, [V(0, .075f, 0), V(k * .040f, .125f, .010f), V(k * .085f, .118f, .016f), V(k * .118f, .070f, .014f)], t => .026f * (1 - .60f * t), V(.44f, .32f, .58f), 6, null, 5);
     }, 1);
+    public static House[] Held => [Stick, Load];
     /// <summary>What is held, in the form of a work that is always resting.</summary>
     public static Chore? Thing(Posture p) => p switch { Posture.Staff => Leaned, Posture.Bundle => Carried, _ => null };
     private static readonly Chore Leaned = new(9, (s, _) => Holds(Posture.Staff, s), s => Holds(Posture.Staff, s), _ => V(0, .2f, 1), (c, h) =>

@@ -5,7 +5,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.snow = 0.;
     vec2 w = i.uv * 2. - 1.; float side = i.color.r * 2. - 1.;
     // Both look at one point an arm's length away or farther.
-    float left = i.instance.x - side * .035, up = i.instance.y; vec2 q = w - vec2(sin(left) * cos(up), sin(up)); float across = distance(i.position, cameraPosition()), bold = smoothstep(.9, 2.2, across); float r = length(q);
+    float left = i.instance.x - side * .035, up = i.instance.y; vec2 q = w - vec2(sin(left) * cos(up), sin(up)); float across = distance(i.position, cameraPosition()), bold = smoothstep(.9, 2.2, across) * (1. - .8 * smoothstep(2.4, 4., across)); float r = length(q);
     // Across a table an eye is two marks, dark and white, so the iris is painted larger there.
     r /= 1. + .30 * bold; q /= 1. + .30 * bold;
     vec3 iris = mix(tone.rgb * 1.1, tone.rgb * 3.4 + vec3(.03, .015, .0), smoothstep(.05, -.34, q.y + .10 * abs(q.x)));
@@ -18,9 +18,9 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(vec3(1.), vec3(.40, .36, .46), smoothstep(2.6, 1.5, top - y));
     color *= mix(vec3(1.), vec3(.74, .42, .36), smoothstep(8.6, 11.4, abs(x)));
     // From across a table white is only a hint, and without that an eye stares.
-    float away = smoothstep(1.6, 6., distance(i.position, cameraPosition())); color *= 1. - .5 * away * smoothstep(.40, .52, r);
+    float away = smoothstep(1.6, 6., distance(i.position, cameraPosition())); color *= 1. - .2 * away * smoothstep(.40, .52, r);
     // The edge of the lid is a dark line, and broader from further away.
-    color = mix(color, vec3(.035, .022, .028), smoothstep(1.1 + 1.0 * bold, .3 + .5 * bold, top - y) * (.35 + .6 * bold));
+    color = mix(color, vec3(.035, .022, .028), smoothstep(1.1 + 1.0 * bold, .3 + .5 * bold, top - y) * (.35 + .6 * bold) * (1. - .7 * smoothstep(2.4, 5., across)));
     // The light sits where iris and pupil meet, on the same side in both.
     vec2 h = (q - vec2(-.17, .17)) / (vec2(.095, .115) * (1. + .45 * bold)); float light = smoothstep(1.15, .85, length(h)) * smoothstep(-.1, .5, top - y) * (1. - smoothstep(.4, .8, i.instance.z));
     s.baseColor = mix(color, vec3(.95, .93, .88), light); s.emissive += vec3(.10, .095, .085) * light * (1. - .5 * away);

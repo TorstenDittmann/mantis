@@ -13,7 +13,9 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
 // The last soft brush over the picture wipes out what is thinner than itself, and that would be every brow and lid across a table. So what is dark on a face gets
 // broader with the distance, by about that brush, as somebody would paint it: the darkest of a few places round this one.
 vec3 firm(vec2 uv, float away, vec3 here) {
-    vec2 grows = clamp(2.3 * (abs(dFdx(uv)) + abs(dFdy(uv))) * vec2(.367, .320), vec2(.0014 * away), vec2(.0038 * away)) / vec2(.367, .320); vec3 best = here; float least = dot(here, vec3(.333));
+    vec2 grows = clamp(2.3 * (abs(dFdx(uv)) + abs(dFdy(uv))) * vec2(.367, .320), vec2(min(.0045, .0014 * away)), vec2(min(.0048, .0038 * away))) / vec2(.367, .320);
+    // From across a street lid and brow would run into one dark hollow, so there the lids stay thin and only the brow speaks.
+    float street = smoothstep(2., 3.6, away); grows *= 1. - street * mix(.35, 1., smoothstep(.318, .330, uv.y) * smoothstep(.41, .40, uv.y)); vec3 best = here; float least = dot(here, vec3(.333));
     for (int k = 0; k < 6; k++) { float a = float(k) * 1.0472; vec3 c = textureLod(portrait, uv + grows * vec2(.7 * cos(a), .7 * sin(a)), 0.).rgb; float l = dot(c, vec3(.333)); if (l < least) { least = l; best = c; } }
     // Only ink, lids and lips do it. The large soft shades stay where they are.
     return mix(here, best, smoothstep(.10, .22, dot(here, vec3(.333)) - least) * smoothstep(.8, 1.3, away));
@@ -40,7 +42,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float open = i.color.r, hair = i.color.g, years = flesh.w;
     // A painted face, see Bold.cs: the picture has said everything, and only what the hour does to it comes here.
     if (look.w < .05) {
-        float away = distance(i.position, cameraPosition()); if (away > .8 && away < 14. && uv.y > .25 && uv.y < .62 && abs(uv.x - .5) < .16) drawn = firm(uv, away, textureLod(portrait, uv, 0.).rgb);
+        float away = distance(i.position, cameraPosition()); if (away > .8 && away < 14. && uv.y > .25 && uv.y < .62 && abs(uv.x - .5) < .16) drawn = firm(uv, away, textureLod(portrait, uv, 0.).rgb); if (away > 2.) { float lids = smoothstep(.326, .336, uv.y) * smoothstep(.40, .39, uv.y); drawn = mix(drawn, max(drawn, textureLod(portrait, uv, 5.).rgb * .72), lids * smoothstep(2., 3.6, away)); }
         color = mix(drawn * look.rgb, flesh.rgb * vec3(.80, .74, .74), smoothstep(.80, .85, uv.y));
         float shorn = step(scalp.w, .6); color = mix(color, scalp.rgb * mix(.6, 1., shorn), mix(.9, .58, shorn) * smoothstep(mix(.35, .15, shorn), .75, hair) * step(moist.z, .5)); // What is shaved lets the skin through.
         // What somebody feels goes into the face in two or three broad strokes: red on cheeks, nose and brow, or the blood goes out of them and leaves them blue.
