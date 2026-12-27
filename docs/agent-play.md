@@ -1,6 +1,6 @@
 # Play the game as an agent
 
-`play` with steps plays a game without a window. A step says where to go or what to press. The answer says how each step ended, what happened and what the state is now, and the MCP tool also returns a picture. It needs 0.4.0-beta.15 or later. Use it to try something as a player would, to get to a moment that you want to see, and to make the replay of the game.
+`play` with steps plays a game without a window. A step says where to go or what to press. The answer says how each step ended, what happened and what the state is now, and the MCP tool also returns a picture. Use it to try something as a player would, to get to a moment that you want to see, and to make the replay of the game.
 
 ## Play some steps
 

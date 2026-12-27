@@ -312,7 +312,7 @@ public static class GameRunner
         else if (expectation != null && expectation.Check(summary["state"]!.AsObject()) is { } mismatch)
         {
             summary["failure"] = mismatch;
-            failure = $"Expectation failed for {expectation.ObjectId}.{expectation.Field} at tick {game.Tick}.";
+            failure = $"Expectation failed for {expectation.Name} at tick {game.Tick}.";
         }
         if (writer != null)
         {
@@ -415,21 +415,24 @@ public static class GameRunner
         }
     }
 
-    private sealed record Expectation(string ObjectId, string Field, JsonNode? Expected)
+    private sealed record Expectation(string ObjectId, string? Field, JsonNode? Expected)
     {
+        public string Name => Field == null ? ObjectId : $"{ObjectId}.{Field}";
+
         public static Expectation Parse(string text)
         {
-            int dot = text.IndexOf('.');
             int equal = text.IndexOf('=');
-            if (dot < 1 || equal <= dot + 1 || equal == text.Length - 1)
-                throw new ArgumentException("Expected --expect OBJECT.FIELD=JSON.");
-            return new(text[..dot], text[(dot + 1)..equal], JsonNode.Parse(text[(equal + 1)..]));
+            int dot = equal < 0 ? -1 : text.IndexOf('.', 0, equal);
+            if (equal < 1 || dot == 0 || dot == equal - 1 || equal == text.Length - 1)
+                throw new ArgumentException("Expected --expect OBJECT.FIELD=JSON, or OBJECT=JSON for a plain value in State.");
+            return new(text[..(dot < 0 ? equal : dot)], dot < 0 ? null : text[(dot + 1)..equal], JsonNode.Parse(text[(equal + 1)..]));
         }
 
         public JsonObject? Check(JsonObject state)
         {
             JsonNode? value = null;
-            bool found = state[ObjectId] is JsonObject fields && fields.TryGetPropertyValue(Field, out value);
+            bool found = Field == null ? state.TryGetPropertyValue(ObjectId, out value)
+                : state[ObjectId] is JsonObject fields && fields.TryGetPropertyValue(Field, out value);
             if (found && JsonNode.DeepEquals(value, Expected)) return null;
             return new JsonObject
             {

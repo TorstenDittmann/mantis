@@ -102,7 +102,8 @@ public sealed class AssetTargetTests : IDisposable
         string? version = (string?)metadata["toolVersion"];
         Assert.False(string.IsNullOrEmpty(version));
         Assert.Equal(version, (string?)first["toolVersion"]);
-        Assert.DoesNotContain("+", version);
+        Assert.Matches(@"^\d+\.\d+$", version);
+        Assert.StartsWith(version + ".", Command.PackageVersion);
         metadata.Remove("target");
         metadata.Remove("toolVersion");
         var bytes = Encoding.UTF8.GetBytes(metadata.ToJsonString());

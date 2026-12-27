@@ -200,7 +200,7 @@
 
   <section class="inst w">
     <div class="it">
-      <h2>Install the beta</h2>
+      <h2>Install Mantis</h2>
       <p>You need a terminal and the .NET 11 SDK.</p>
       <a class="lk" href="start.html">All four steps</a>
     </div>

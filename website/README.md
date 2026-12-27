@@ -130,7 +130,7 @@ The home page uses stills and short clips of the samples, drawn by the native re
 
 `voxels` and `sprites` are crops of `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. `ob-castle` is a frame of `castle.mp4`, `climb` one of `climb.mp4` and `truck` one of `truck.mp4`.
 
-The cards for the samples that came with beta.13 are scaled from the pictures in [docs](../docs). `prepare.mjs` copies those pictures for the expanded view. The `clouds`, `expedition`, `gauntlet`, `nightcap` and `slipface` stills are single panels of their pictures. The `night-parade` stills are captures from its development, most of them panels of larger sheets. `playtest-small` is part of a playtest report of The Storm, and `phone-small` shows the first-person template in an iPhone simulator.
+The cards for the samples without captures of their own are scaled from the pictures in [docs](../docs). `prepare.mjs` copies those pictures for the expanded view. The `clouds`, `expedition`, `gauntlet`, `nightcap` and `slipface` stills are single panels of their pictures. The `night-parade` stills are captures from its development, most of them panels of larger sheets. `playtest-small` is part of a playtest report of The Storm, and `phone-small` shows the first-person template in an iPhone simulator.
 
 ## Credits
 

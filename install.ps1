@@ -2,9 +2,9 @@
 #
 #   irm https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.ps1 | iex
 #
-# $env:MANTIS_VERSION = '0.4.0-beta.13'  installs that version, also an older one.
-# $env:MANTIS_NO_PATH = '1'              leaves your PATH alone.
-# $env:GITHUB_TOKEN                      is sent to api.github.com only, if it is set, for a higher rate limit.
+# $env:MANTIS_VERSION = 'X.Y.Z'  installs that version, also an older one.
+# $env:MANTIS_NO_PATH = '1'      leaves your PATH alone.
+# $env:GITHUB_TOKEN              is sent to api.github.com only, if it is set, for a higher rate limit.
 #
 # macOS and Linux have install.sh beside this file. Keep the two in step. tests/install.cs runs both.
 # This runs in Windows PowerShell 5.1 and in PowerShell 7. It throws instead of exiting, because `iex` runs it in the
@@ -21,7 +21,7 @@ function Install-Mantis {
         $headers = @{}
         if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
         try { $releases = Invoke-RestMethod -UseBasicParsing -Headers $headers "https://api.github.com/repos/$repo/releases?per_page=100" }
-        catch { throw "GitHub did not list the releases. Try again later, or name a version with `$env:MANTIS_VERSION = '0.4.0-beta.13'. $_" }
+        catch { throw "GitHub did not list the releases. Try again later, or name a version with `$env:MANTIS_VERSION = 'X.Y.Z'. $_" }
         # The newest stable release that has a kit, or the newest beta while there is no stable one. GitHub's own order
         # and its "latest" link do not say this for prereleases.
         $version = $releases | ForEach-Object {

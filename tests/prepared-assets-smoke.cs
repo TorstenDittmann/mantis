@@ -1,10 +1,12 @@
 // Check that the prepared assets of every sample in Git match their sources and the current preparation. A stale sample
 // still runs here but fails in `mantis export`, which CI only does for the samples that a change touches.
-// Usage: dotnet run tests/prepared-assets-smoke.cs
+// Usage: dotnet run tests/prepared-assets-smoke.cs -- [--update]
+//   --update  prepare the stale ones again, each for the target it was made for
 // CI headless: Check that the prepared assets of every sample are current
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 return await Check.Run(() =>
@@ -15,6 +17,16 @@ return await Check.Run(() =>
             Command.Run("git", ["check-ignore", "-q", Path.Combine(folder, "Assets", "manifest.json")]).Code != 0)
         .Select(folder => Path.GetFileName(folder)!).Order(StringComparer.Ordinal)];
     Check.That(samples.Length > 0);
+    if (args.Contains("--update"))
+        foreach (var name in samples)
+        {
+            var target = (string)JsonNode.Parse(File.ReadAllText(Path.Combine(Repo.Root, "samples", name, "Assets", "Prepared", "metadata.json")))!["target"]!;
+            string[] prepare = ["prepare", "--project", Path.Combine("samples", name), "--target", target];
+            if (Cli.Run(null, [.. prepare, "--check"]).ExitCode == 0) continue;
+            Console.WriteLine($"Preparing {name} for {target}");
+            var result = Cli.Run(null, prepare);
+            Check.That(result.ExitCode == 0, $"{name}: {result.Error}");
+        }
     var stale = new ConcurrentBag<string>();
     Parallel.ForEach(samples, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 1, 1, 4) }, name =>
     {

@@ -24,7 +24,7 @@ const plan: [string, [string, string][]][] = [
   [
     "Start here",
     [
-      ["beta-start", "Install the beta"],
+      ["install", "Install Mantis"],
       ["projects", "Build your own game"],
       ["making-games", "Make a good game"],
       ["agents", "Coding agents"],
@@ -183,8 +183,9 @@ const plan: [string, [string, string][]][] = [
       ["shipping", "Desktop builds"],
       ["phones", "Phones and tablets"],
       ["player-page", "Page for players"],
-      ["beta-compatibility", "Beta compatibility"],
-      ["beta-feedback", "Known problems"],
+      ["changes", "Changes"],
+      ["upgrades", "Upgrade a game"],
+      ["feedback", "Known problems"],
       ["releases", "Releases"],
       ["maintainers", "Maintainers"],
     ],
@@ -219,10 +220,10 @@ const heading = (slug: string) =>
 const summaries: Record<string, string> = {
   agents:
     "Connect a coding agent to the Mantis game engine through MCP, so that it can build, run, inspect and compare your C# game.",
-  "beta-start":
-    "Install the Mantis beta and build a first C# game with a coding agent. It needs the .NET 11 SDK and no graphics card.",
-  "beta-feedback":
-    "Known problems in the Mantis beta, and what to put in a bug report so that someone else can reproduce the failure.",
+  install:
+    "Install Mantis and build a first C# game with a coding agent. It needs the .NET 11 SDK and no graphics card.",
+  feedback:
+    "Known problems in the Mantis engine, and what to put in a bug report so that someone else can reproduce the failure.",
   "baked-light":
     "Bake indirect light into a scene that does not change, so that rooms get soft bounced light at a low cost while the game runs.",
   clusters:

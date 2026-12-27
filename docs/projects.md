@@ -4,7 +4,7 @@ Install the .NET 11 SDK. Games can live in their own repositories. The Mantis to
 
 ## Install a packaged build
 
-[Install the `mantis` command](beta-start.md#install) with the script, with mise or from the ZIP. Then run a new game from a folder outside the Mantis checkout.
+[Install the `mantis` command](install.md#install) with the script, with mise or from the ZIP. Then run a new game from a folder outside the Mantis checkout.
 
 ```sh
 mantis --version
@@ -43,7 +43,7 @@ All but the duck rescue have a title, a pause menu, settings, sound, saving, a s
 
 ### Check setup
 
-`mantis doctor --json` checks SDK selection, template files and the current directory. Use `--project DIR` to select a project explicitly. `ready` covers headless prerequisites. `targets` says what this computer can build. Android needs its .NET workload, and iOS a Mac with Xcode and the workload. `missing` says what to install. The probe runs `dotnet --version` in the launch directory. It does not build, run game code, test package restoration, launch a browser, verify a GPU or invoke a modeler. Use `mantis check` to validate a trusted game. Exit 0 means ready, 1 reports setup problems and 2 means invalid usage. See [feedback and diagnostics](beta-feedback.md).
+`mantis doctor --json` checks SDK selection, template files and the current directory. Use `--project DIR` to select a project explicitly. `ready` covers headless prerequisites. `targets` says what this computer can build. Android needs its .NET workload, and iOS a Mac with Xcode and the workload. `missing` says what to install. The probe runs `dotnet --version` in the launch directory. It does not build, run game code, test package restoration, launch a browser, verify a GPU or invoke a modeler. Use `mantis check` to validate a trusted game. Exit 0 means ready, 1 reports setup problems and 2 means invalid usage. See [feedback and diagnostics](feedback.md).
 
 ## Develop against engine source
 
@@ -129,7 +129,7 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 | `OnReset()` | Initialize all gameplay data, including clocks and random state. `Seed` is available here. |
 | `OnTick(GameInput)` | Apply one action and advance the simulation. The first tick is 1. An idle tick receives None. |
 | `Emit(new GameEvent(kind, objectId, reason))` | Record an ordered event. Use stable IDs. A non-null reason identifies a rejected action. |
-| `State` | Return a new JSON object mapping IDs to their fields. Include everything an agent needs to diagnose a divergence. Keep state construction outside gameplay logic. |
+| `State` | Return a new JSON object mapping IDs to their fields. A plain value, such as the number of foes left, is fine too: `--expect foes=0` checks it. Include everything an agent needs to diagnose a divergence. Keep state construction outside gameplay logic. |
 | `IsComplete` and `Succeeded` | Stop the game at a terminal state. Override Succeeded if losing is also terminal. |
 | `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports 36,000 ticks in a single file and 216,000 with `--segments DIR`. |
 | `Title` and `ActionLabel` | Name the game and its primary action in the player. |
