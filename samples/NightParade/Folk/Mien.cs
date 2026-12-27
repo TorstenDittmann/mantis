@@ -64,7 +64,10 @@ internal sealed class Mien
     };
 
     /// <summary>What a face says without words, as shapes from 0 to 1. She frowns a little even when she is content.</summary>
-    public (string Shape, float Much)[] Mood { get; set; } = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)];
+    public (string Shape, float Much)[] Mood { get => _mood; set { if (ReferenceEquals(value, _mood)) return; if (_seen) (_was, _turns) = (_mood, float.NaN); _mood = value; } }
+    // A face that feels something else goes there in a second and a half, and does not jump.
+    private bool _seen; private float _turns; private (string Shape, float Much)[]? _was;
+    private (string Shape, float Much)[] _mood = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)];
 
     /// <summary>From 0 to 1: how much somebody has gone rigid, because they stare at what cannot be there. And how deeply somebody sleeps.</summary>
     public float Still { get; set; } public float Asleep { get; set; }
@@ -172,7 +175,7 @@ internal sealed class Mien
     /// <param name="habit">What the face does by itself, see <see cref="Habits"/>.</param>
     public void At(float time, Vector3? look, string? text = null, float since = 0, Vector3? faced = null, (float Much, (string Shape, float Much)[] Face, Vector2 Eyes, Vector3 Head) habit = default)
     {
-        string? soon = since is < 0 and > -.4f ? text : null; if (since < 0) text = null; Array.Clear(_shapes); Array.Fill(_strong, 1); foreach (var (shape, much) in Mood) Add(shape, much); float breath = Sin(time * Tau / 4.6f), loud = 0;
+        string? soon = since is < 0 and > -.4f ? text : null; if (since < 0) text = null; Array.Clear(_shapes); Array.Fill(_strong, 1); if (float.IsNaN(_turns)) _turns = time; _seen = true; float to_ = _was == null || time < _turns ? 1 : Ease((time - _turns) / 1.5f); if (to_ >= 1) _was = null; else foreach (var (shape, much) in _was!) Add(shape, much * (1 - to_)); foreach (var (shape, much) in _mood) Add(shape, much * to_); foreach (var (shape, much) in _mood) if (much > 1 && _body.Full.FindMorph(shape) is >= 0 and var most) _strong[most] = much; // What a contract has done to somebody goes past what a face does otherwise. float breath = Sin(time * Tau / 4.6f), loud = 0;
         if (text != null)
         {
             if (_line?.Text != text) { float seconds = Long(text); var cues = Cues(text, seconds); _pieces = Pieces(text, cues, seconds); _line = (text, _face.Speak("line", cues, seconds + .3f, .075f), seconds); }
