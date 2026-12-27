@@ -229,6 +229,7 @@ internal sealed partial class Abbot : Foe
     }
 
     /// <summary>What only the picture knows.</summary>
+    private static readonly WingPose Hangs = new() { Open = .52f, Lift = -.42f, Hand = -.55f, Back = .18f, Pitch = .10f, Load = -.3f };
     private readonly TenguMotion _motion = new(); private readonly Soles _soles = new(Size); private SatoriPose _pose = TenguPose.Stand; private WingPose _left, _right; private int _posed = -1; private bool _walked = true; private float _flap;
     private Vector3 _from, _faced = new(0, 0, 1);
     private void Shape()
@@ -273,7 +274,11 @@ internal sealed partial class Abbot : Foe
             // “You are right.” He opens his beak, and nothing comes. Then he bows, very low.
             case Sermon.Bows: float mute = S((t - 30) / 20) * (1 - S((t - 110) / 20)), deep = S((t - 170) / 60) * (1 - S((t - 300) / 60)); p.Front = Gaze(h.Eyes); p.Mouth = .75f * mute; p.Lids = 1 - .6f * deep; p.Tilt = .35f * mute; p.Waist = Vector3.Lerp(p.Waist, new(0, .55f, -1), deep); p.Spine = Vector3.Lerp(p.Spine, new(0, .15f, -1), deep); p.Hips += new Vector3(0, -.03f, .15f) * deep; if (deep > .2f) p.Front = Vector3.Lerp(p.Front, new(0, -1, -.6f), deep); Face("lift", mute); Face("smile", S((t - 320) / 50)); l = WingPose.Folded with { Open = .25f * deep }; quick = .1f; break;
         }
-        if (same) r = l; _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); _left = cut ? l : WingPose.Mix(_left, l, wing); _right = cut ? r : WingPose.Mix(_right, r, wing);
+        if (same) r = l;
+        // First the right wing hangs and drags over the ground, and then both. In the air he forgets it, because he is proud.
+        int lost = Toll.Of(_motion.Lost, Health); if (lost > _motion.Lost && Age > 5) _w.Cue("wings", Heart, .8f); _motion.Lost = lost;
+        if (lost > 0 && !Flies && Mood is Sermon.Waits or Sermon.Walks or Sermon.Stuck or Sermon.GetsUp or Sermon.Pecks or Sermon.Buffets) { float gives = Mood is Sermon.Pecks or Sermon.Buffets ? .35f : 1, drags = MathF.Max(0, _soles.Arms); r = WingPose.Mix(r, Hangs, gives); if (lost > 1) { l = WingPose.Mix(l, Hangs with { Lift = -.36f }, gives); if (gives == 1) { p.Hips.Y -= .04f + .07f * drags; p.Spine += new Vector3(.08f + .12f * drags, 0, -.15f); } } }
+        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); _left = cut ? l : WingPose.Mix(_left, l, wing); _right = cut ? r : WingPose.Mix(_right, r, wing);
         var q = _pose; if (steps) { _soles.Step(ref q, Feet, Ahead, cut || !_walked); if (_soles.Down >= 0 && went > .4f) _w.Cue("tread", _soles.At(_soles.Down), .3f); } _walked = steps; _motion.Blown = new Vector3(0, 0, MathF.Min(.0022f, went * .00016f)); _motion.Tick(q, _left, _right, wind, cut);
     }
     /// <summary>On his face, his legs behind him and his arms where they happened to be.</summary>
