@@ -21,7 +21,7 @@ static class Mane
     /// <summary>The same with a smooth line, for hair that is painted.</summary>
     public static float Calm(Vector3 p)
     {
-        float a = Abs(Atan2(p.X, p.Z - Head.Axis(p.Y))) * 180 / PI, over = p.Y * 1000 - Edge(a) - Who.Is.Brow * Smooth(75, 45, a) + Peak(a, p.X), bare = Who.Is.Hair == Cut.Fold ? Smooth(0, 5, 48 - Abs(p.X * 1000) - 6 * Smooth(-60, -20, p.Z * 1000)) * Smooth(-134, -126, p.Z * 1000) * Smooth(42, 47, p.Y * 1000) : 0; return Smooth(-1.5f, 3.5f, over) * (Abs(p.X) < .083f ? 1 : 0) * (1 - bare);
+        float a = Abs(Atan2(p.X, p.Z - Head.Axis(p.Y))) * 180 / PI, over = p.Y * 1000 - Edge(a) - Who.Is.Brow * Smooth(75, 45, a) + Peak(a, p.X), bare = Who.Is.Hair == Cut.Fold ? Smooth(0, 5, 48 - Abs(p.X * 1000) - 6 * Smooth(-60, -20, p.Z * 1000)) * Smooth(-134, -126, p.Z * 1000) * Smooth(42, 47, p.Y * 1000) : 0; return Smooth(-1.5f, 3.5f, over) * (1 - bare);
     }
     // Nobody's hair begins in a straight line: it comes down in the middle, goes back over the temples, and is a little ragged between.
     static float Peak(float a, float x)
