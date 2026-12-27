@@ -29,6 +29,8 @@ internal sealed class Shelf
         // It began anew if it is another text, or if it has more time than before.
         if (left > 0 && text != "" && (text != was.Text || left > was.Left))
         {
+            // Who asks something waits very long for the answer. Once something else is said the question goes as soon as one has read it, and does not stand there to the end of the night.
+            if (was.Left > 0 && was.Text != "" && was.Text != text) { string asked = was.Text; foreach (var r in Rows) if (r.Text == asked) r.Until = Math.Min(r.Until, now + Need(asked)); }
             // What a key does is only true until the next word about keys. The same text does not stand there twice.
             Rows.RemoveAll(r => r.Text == text || !voice && !r.Voice && r.Text.StartsWith('[')); Rows.Insert(0, new() { Text = text, Voice = voice, At = now, Meant = now + left, Until = now + Math.Max(left, Need(text)) });
         }
