@@ -46,7 +46,7 @@ To remove Mantis, run `dotnet tool uninstall --global Mantis.Cli.Local`.
 mise use dotnet@11 github:TorstenDittmann/mantis
 ```
 
-Name a [version](https://github.com/TorstenDittmann/mantis/releases), as in `github:TorstenDittmann/mantis@X.Y.Z`, to keep a game on the Mantis that it was made with. mise holds a new release back for its first day, or says that it found no version. A named version skips that wait.
+Name a [version](https://github.com/TorstenDittmann/mantis/releases), as in `github:TorstenDittmann/mantis@X.Y.Z`, to keep a game on the Mantis that it was made with. On the first day of a release, mise takes the one before it or says that it found no version. A named version skips that wait.
 
 ### Let an agent set it up
 

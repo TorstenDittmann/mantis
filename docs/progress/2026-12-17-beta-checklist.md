@@ -24,4 +24,3 @@ Use the [release rehearsal](../releases.md#rehearse-without-publishing) for test
 3. In the disposable game, temporarily replace `RescueRange = 1` with `RescueRange = MissingRescueRange`. Run again. Expect CS0103 with a file and line, and verify the original inspection still works.
 4. Set `RescueRange = 2`. Repeat the run with the same seed. Compare both IDs. The first difference should be `goal.rescued` changing from 0 to 1 at tick 15. Inspect `duck-1` again.
 5. Call `export_web`, then `review` with both run IDs, the exported webId, tick 15 and view 2d. Serve the review directory over HTTP. Open the pinned link, play the updated build and check that the player matches the trace before taking control. On the CPU-only machine the exercise ends at export. Review the site on a separate device if needed.
-
