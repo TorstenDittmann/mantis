@@ -37,7 +37,7 @@ Each folder is one part of the game with a namespace of its own: `Core` the fram
 - **Wounds stay.** What a part has suffered slows the blows of an arm and ends the leaps of a leg, for the whole hunt. Where you stab from the litter is the first choice.
 - **Three beasts that look alike.** `Nature.cs` holds what each one is, the signs only it leaves, what it does differently in a fight and what it wants. The first three hunts bring all three.
 - **An opening is worth a few cuts.** After a parry, a fall or a charm the ape takes a set amount and then tears loose, so nothing holds it down for good.
-- **A dog in place of markers.** `Trail.cs` tells it the next sign. Where the scent ends in the stream it is as lost as you are.
+- **A dog beside the marks.** `Trail.cs` tells it the next sign, and the goal (`Tale/Goals.cs`: a line, a mark in the world and on the map) goes where it goes. Whoever turns the marks off in the settings has only the dog.
 - **The same everywhere.** Ticks use only plain arithmetic from `Exact.cs`, so a recording repeats on every machine.
 
 ## Let it play itself

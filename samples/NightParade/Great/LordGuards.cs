@@ -28,6 +28,8 @@ internal sealed class LordGuards
     public bool Watches => Since is >= Warns and < Warns + Steps;
     /// <summary>Ticks until a spear is there, for whoever has been seen.</summary>
     public int Soon { get { int best = -1; foreach (var m in _men) if (m.Seen >= 0 && !m.Struck) best = best < 0 ? Comes - m.Seen : Math.Min(best, Comes - m.Seen); return best; } }
+    /// <summary>How far the first of the spears reaches that come.</summary>
+    public Blade.Lands? Marks => _men.Where(m => m.Seen >= 0 && !m.Struck).MaxBy(m => m.Seen) is { } man ? Blade.Lands.Lane(man.Feet, man.Feet + Scale(man.Ahead, Spear), .55f, Comes - man.Seen, Comes, Blade.Tone.Frost, 1) : null;
     public bool Over => Since < 0;
     public void Order() { Since = 0; Orders++; foreach (var m in _men) { m.Seen = -1; m.Struck = false; } }
 

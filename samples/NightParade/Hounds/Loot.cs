@@ -43,6 +43,7 @@ internal sealed class Loot
     {
         if (w.Chapter != Chapter.Free) return; var n = Of(w); float far = Far(w.Hunter.Feet, Middle); if (far > 220) { n._laid = false; return; } if (!n._laid) { n._laid = true; Trail(w); }
         if (far > 26 || w.Rival != null || w.Fact("astray.loot") != "" && n.Now == Does.Off) { if (n.Now != Does.Off) n.Lets(w); return; }
+        if (Far(w.Hunter.Feet, Home) < 3.1f && n.Now is Does.Off or Does.Sits && Dot(Unit(Flat(Home - w.Hunter.Feet)), w.Hunter.Ahead) > .6f) w.Once("Nine sandals, and all of them for the left foot.", 260);
         n.Goes(w);
     }
     private void Lets(ProjectGame w) { Now = Does.Off; _digs = -1; w.Dog.Treads = null; }
@@ -146,8 +147,12 @@ internal sealed class Loot
     private static void Ground_(Maker m, bool open)
     {
         Few.Steps(m);
-        float High(float x, float z) { float r = MathF.Sqrt(x * x + z * z), lump = .035f * Maker.Wave(x * 6, z * 6, 7120) + .014f * Maker.Wave(x * 19, z * 19, 7121); return open ? .19f * MathF.Exp(-MathF.Pow((r - .42f) / .125f, 2)) * (.75f + .5f * MathF.Max(0, z / MathF.Max(.1f, r))) + .012f + lump * (r < .25f ? .25f : .7f) : .15f * MathF.Exp(-r * r / .115f) + lump; }
-        m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * (.70f + .09f * Maker.Wave(MathF.Cos(a) * 2, MathF.Sin(a) * 2, 7122)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; return new(x, .012f + High(x, z) * MathF.Min(1, (1 - v) * 5) - .05f * MathF.Pow(v, 8), z); }, 56, 22, Vector3.UnitY, (u, v) => new(MathF.Cos(u * MathF.Tau) * v, MathF.Sin(u * MathF.Tau) * v));
+        float High(float x, float z) { float r = MathF.Sqrt(x * x + z * z), lump = .035f * Maker.Wave(x * 6, z * 6, 7120) + .014f * Maker.Wave(x * 19, z * 19, 7121); return open ? .24f * MathF.Exp(-MathF.Pow((r - .46f) / .13f, 2)) * (.75f + .5f * MathF.Max(0, z / MathF.Max(.1f, r))) + .012f + lump * (r < .25f ? .25f : .7f) : .25f * MathF.Exp(-r * r / .13f) + lump; }
+        m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * (.74f + .09f * Maker.Wave(MathF.Cos(a) * 2, MathF.Sin(a) * 2, 7122) + .85f * MathF.Pow(MathF.Max(0, MathF.Sin(a)), 3) * (.90f + .10f * MathF.Cos(a * 13 + 1) + .08f * MathF.Sin(a * 29))), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; return new(x, .012f + High(x, z) * MathF.Min(1, (1 - v) * 5) + .05f * MathF.Exp(-MathF.Pow((z - .95f) / .35f, 2)) * MathF.Min(1, (1 - v) * 4) - .05f * MathF.Pow(v, 8), z); }, 72, 24, Vector3.UnitY, (u, v) => new(MathF.Cos(u * MathF.Tau) * v, MathF.Sin(u * MathF.Tau) * v), (u, v) =>
+        {
+            // Wet and dark where it was opened last, dry and pale on the ridge and where it was thrown, with the furrows of five claws in between.
+            float a = u * MathF.Tau, far = v * MathF.Max(0, MathF.Sin(a)), rake = far is > .3f and < .92f && MathF.Cos(a * 22) < -.2f ? .62f : 1; var c = Vector3.Lerp(new(.62f, .50f, .46f), new(1.45f, 1.22f, .95f), v < .3f ? 0 : v < .55f ? 1 : v < .8f ? .55f : .25f); return new(c * rake, 1);
+        });
         for (int i = 0; i < (open ? 22 : 12); i++) { float a = Dice(i, 2) * MathF.Tau, r = .35f + .75f * Dice(i, 3), s = .020f + .038f * Dice(i, 4) * Dice(i, 5); if (open) a = MathF.PI / 2 + (a - MathF.PI) * .45f; m.Stone(Earth, new(MathF.Cos(a) * r, .008f + s * .3f + (r < .6f ? .03f : 0), MathF.Sin(a) * r), new(s * 1.2f, s, s), a, .5f, null, 9); }
     }
     /// <summary>What he thought worth keeping: a stick, chewed at both ends, and half a straw sandal.</summary>
@@ -173,32 +178,63 @@ internal sealed class Loot
     }, .3f) { Casts = 0b0001 };
 
     /// <summary>The hollow stump of a cedar that broke before anybody walked here. Its open side is towards the holes. In it lies old straw with a hollow as large as two hands, and a red cord that has been bitten through, much too short for him now.</summary>
-    public static Vector3 Home { get { var (s, c) = SinCos(3.42); var m = Astray.Loot.To; return Ground.On(new(m.X + s * 4.5f, 0, m.Z + c * 4.5f)); } }
-    public static IEnumerable<Pillar> Solids() { yield return new(Home, .62f, 1.3f, Pillar.Post); }
+    public static Vector3 Home { get { var (s, c) = SinCos(3.42); var m = Astray.Loot.To; return Ground.On(new(m.X + s * 5.9f, 0, m.Z + c * 5.9f)); } }
+    public static IEnumerable<Pillar> Solids() { yield return new(Home, 1.12f, 4.5f, Pillar.Post); for (int i = 0; i < 7; i++) yield return new(World(Lay(.10f + .14f * i)), .62f, 1.1f, Pillar.Post); }
     private static readonly Look Outside = new("cedar", new Wear(.7f, .4f, .30f) { Uneven = 1, Relief = 1.6f, Tint = new(.40f, .34f, .30f, 1) }), Rotten = new("cedar", new Wear(.6f, .2f) { Uneven = 1, Relief = 1.4f, Tint = new(.24f, .17f, .12f, 1) });
+    private static Matrix4x4 Stands { get { var home = Home; var out_ = Unit(Flat(Middle - home)) + Scale(Unit(Flat(Astray.Point(Astray.Loot, Astray.Loot.Length - 9) - home)), 1.3f); return Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(home); } }
+    private static Vector3 World(Vector3 p) => Vector3.Transform(p, Stands);
+    /// <summary>The ground beside the stump, as it lies.</summary>
+    private static Vector3 Low(float x, float z, float up = 0) { var p = World(new(x, 0, z)); return new(x, Ground.Height(p.X, p.Z) - Home.Y + up, z); }
+    private const float Door = .60f, Arch = 1.22f;
+    private static float Torn(float a) => 2.5f + 2.7f * MathF.Pow(MathF.Max(0, MathF.Cos((a - 3.5f) * .5f)), 5) + .34f * Maker.Wave(a * 2.2f, 3, 7130) + .42f * MathF.Abs(MathF.Sin(a * 9.5f + 2 * Maker.Wave(a * 2, 5, 7131))) + .10f * Maker.Wave(a * 17, 5, 7135);
+    private static float Bark(float a, float y) => .98f - .035f * y + .07f * Maker.Wave(a * 1.6f, y * .5f, 7132) + .035f * MathF.Cos(a * 13 + y * .5f) + 1.05f * MathF.Exp(-y * 2.4f) * MathF.Pow(MathF.Abs(MathF.Cos(a * 2.5f)), 3) * Math.Clamp((MathF.Abs(MathF.IEEERemainder(a, MathF.Tau)) - Door) / .30f, 0, 1);
+    /// <summary>How high the door is at this side of the trunk: a pointed arch a grown person has to stoop for.</summary>
+    private static float Over(float a) { float t = MathF.Abs(MathF.IEEERemainder(a, MathF.Tau)) / Door; return t >= 1 ? 0 : Arch * MathF.Pow(1 - t * t, .62f); }
+    private static Vector3 Round(float a, float r, float y) => new(MathF.Sin(a) * r, y, MathF.Cos(a) * r);
+    private static Vector3 Beside(float u, Vector3 n, int side) { float a = u * MathF.Tau; return (n.X * MathF.Sin(a) + n.Z * MathF.Cos(a)) * side < 0 ? -n : n; }
     private static readonly House Den = new("loot-den", (m, fine, _) =>
     {
         Few.Steps(m, fine);
-        // Around it once, from one lip of the opening to the other: first outside, over the torn edge, and down again inside.
-        float High(float a) => .72f + .50f * MathF.Pow(MathF.Max(0, MathF.Cos(a * .5f + .3f)), 2) + .20f * Maker.Wave(a * 1.7f, 3, 7130) + .13f * Maker.Wave(a * 6, 5, 7131) + .05f * Maker.Wave(a * 17, 5, 7135);
-        float Wide(float a, float y) => (.50f + .05f * Maker.Wave(a * 1.6f, y, 7132) + .045f * MathF.Cos(a * 5 + .4f) * MathF.Exp(-y * 1.2f) + .34f * MathF.Exp(-y * 5.5f) * (.45f + .55f * MathF.Pow(MathF.Abs(MathF.Cos(a * 2.5f + .2f)), 2)));
-        static Vector3 Turned(float u, Vector3 n, int side) { float a = .62f + u * (MathF.Tau - 1.24f); return (n.X * MathF.Sin(a) + n.Z * MathF.Cos(a)) * side < 0 ? -n : n; }
-        m.Sheet(Outside, (u, v) => { float a = .62f + u * (MathF.Tau - 1.24f), lip = MathF.Exp(-MathF.Min(u, 1 - u) * 26), high = High(a) * (1 - .45f * lip), y = v * high; var r = Wide(a, y); return new(MathF.Sin(a) * r, y - .06f, MathF.Cos(a) * r); }, 96, 18, Vector3.UnitY, (u, v) => new(v * 1.2f, u * 3), null, (u, _, n) => Turned(u, n, 1));
-        m.Sheet(Rotten, (u, v) => { float a = .62f + u * (MathF.Tau - 1.24f), high = High(a) * (1 - .45f * MathF.Exp(-MathF.Min(u, 1 - u) * 26)), y = (1 - v) * high; float r = Mix(Wide(a, high), .36f + .04f * Maker.Wave(a * 4, y * 5, 7133), MathF.Min(1, v * 6)); return new(MathF.Sin(a) * r, y - .06f, MathF.Cos(a) * r); }, 96, 14, Vector3.UnitY, (u, v) => new(v * 1.2f, u * 2), null, (u, _, n) => Turned(u, n, -1));
-        // The lips between bark and heart.
-        foreach (int s in (int[])[-1, 1]) m.Sheet(Rotten, (u, v) => { float a = s * .62f, y = v * High(s > 0 ? a : MathF.Tau + a) * .55f, r = Mix(Wide(a, y), .36f, u); return new(MathF.Sin(a) * r, y - .06f, MathF.Cos(a) * r); }, 4, 10, new Vector3(0, 0, 1), (u, v) => new(v * 1.2f, u * .15f));
-        m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * .47f; return new(MathF.Sin(a) * r, .015f + .02f * Maker.Wave(MathF.Sin(a) * r * 8, MathF.Cos(a) * r * 8, 7134), MathF.Cos(a) * r); }, 24, 6, Vector3.UnitY, (u, v) => new(u, v));
-        for (int i = 0; i < 90; i++) { float a = Dice(i, 20) * MathF.Tau, r = .10f + .23f * MathF.Sqrt(Dice(i, 21)), y = .03f + .10f * MathF.Pow(r / .33f, 2) * (.4f + .6f * Dice(i, 22)), t = a + MathF.PI / 2 + 1.1f * (Dice(i, 23) - .5f), l = .07f + .06f * Dice(i, 24); Vector3 at = new(MathF.Sin(a) * r, y, MathF.Cos(a) * r + .02f), on = new(MathF.Sin(t) * l, .012f, MathF.Cos(t) * l); fine.Stalk(Looks.Grey, at - on, at + on, .008f, new Vector3(1.0f, .88f, .66f) * (.7f + .5f * Dice(i, 25))); }
-        fine.Cord(Looks.Red, .0042f, new(-.10f, .070f, .10f), new(-.06f, .062f, .15f), new(.01f, .058f, .155f), new(.06f, .062f, .11f), new(.05f, .060f, .06f), new(.02f, .056f, .045f));
-    }, 1.8f) { Casts = 0b0011 };
+        // Round it once: up the bark, over the torn edge, and down again into the dark.
+        Vector4 Paint(float a, float y) { float fold = MathF.Cos(a * 13 + y * .5f), moss = MathF.Max(0, 1 - y / (1.1f + .6f * Maker.Wave(a * 2, 1, 7136))) * (MathF.Cos(a - 2.2f) > -.2f ? 1 : .35f); var c = Vector3.Lerp(new(.55f, .50f, .52f), new(1.55f, 1.30f, 1.10f), fold > .35f ? 1 : fold > -.4f ? .5f : 0); return new(Vector3.Lerp(c, new(.75f, 1.35f, .50f), moss > .45f ? .85f : moss > .2f ? .4f : 0), 1); }
+        m.Sheet(Outside, (u, v) => { float a = u * MathF.Tau, low = Over(a), y = low + v * v * .35f * (Torn(a) - low) + v * .65f * (Torn(a) - low); return Round(a, Bark(a, y), y - .10f); }, 132, 26, Vector3.UnitY, (u, v) => new(v * 4, u * 6), (u, v) => { float a = u * MathF.Tau, low = Over(a); return Paint(a, low + v * (Torn(a) - low)); }, (u, _, n) => Beside(u, n, 1));
+        m.Sheet(Rotten, (u, v) => { float a = u * MathF.Tau, high = Torn(a), y = Mix(high, 1.55f, v), r = Mix(Bark(a, high), .62f + .05f * Maker.Wave(a * 4, y * 3, 7133), MathF.Min(1, v * 4)); return Round(a, r, y - .10f); }, 132, 10, Vector3.UnitY, (u, v) => new(v * 3, u * 4), (u, v) => new(v < .22f ? new Vector3(5.2f, 4.2f, 3.0f) : new Vector3(1.6f, 1.3f, 1.1f), 1), (u, _, n) => Beside(u, n, -1));
+        // The room below: a round wall with a low roof, open at the door.
+        m.Sheet(Rotten, (u, v) => { float a = Door + u * (MathF.Tau - 2 * Door), y = 1.45f * v, r = .74f * MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(v, 4))) + .03f * Maker.Wave(a * 4, y * 5, 7137); return Round(a, r, y - .10f); }, 40, 10, Vector3.UnitY, (u, v) => new(v * 1.6f, u * 4), (u, v) => new(Vector3.Lerp(new(.62f, .46f, .40f), new(.16f, .13f, .15f), MathF.Min(1, v * 1.5f)), 1), (u, _, n) => { float a = Door + u * (MathF.Tau - 2 * Door); return n.X * MathF.Sin(a) + n.Z * MathF.Cos(a) > 0 ? -n : n; });
+        m.Sheet(Rotten, (u, v) => { float a = (u * 2 - 1) * Door, y = Over(a); return Round(a, Mix(Bark(a, y), .70f, v), y * (1 - .12f * v) - .10f); }, 26, 4, -Vector3.UnitY, (u, v) => new(v * .5f, u * 2), (u, v) => new(v < .3f ? new Vector3(4.6f, 3.6f, 2.5f) : new Vector3(1.4f, 1.1f, .95f), 1));
+        m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * .95f; return Round(a, r, .01f + .02f * Maker.Wave(MathF.Sin(a) * r * 8, MathF.Cos(a) * r * 8, 7134)); }, 24, 6, Vector3.UnitY, (u, v) => new(u, v));
+        for (int i = 0; i < 110; i++) { float a = Dice(i, 20) * MathF.Tau, r = .14f + .34f * MathF.Sqrt(Dice(i, 21)), y = .03f + .13f * MathF.Pow(r / .48f, 2) * (.4f + .6f * Dice(i, 22)), t = a + MathF.PI / 2 + 1.1f * (Dice(i, 23) - .5f), l = .09f + .07f * Dice(i, 24); Vector3 at = new(MathF.Sin(a) * r, y, MathF.Cos(a) * r + .16f), on = new(MathF.Sin(t) * l, .012f, MathF.Cos(t) * l); fine.Stalk(Looks.Grey, at - on, at + on, .012f, new Vector3(1.6f, 1.35f, .85f) * (.7f + .5f * Dice(i, 25))); }
+        fine.Cord(Looks.Red, .007f, new(-.14f, .10f, .30f), new(-.08f, .10f, .42f), new(.03f, .09f, .46f), new(.12f, .10f, .40f), new(.10f, .09f, .28f), new(.03f, .09f, .24f));
+    }, 6f) { Casts = 0b0011 };
+
+    /// <summary>The middle line of what broke off: it lies beside the stump on its own broken branches, from its torn end to where the wood has it.</summary>
+    private static Vector3 Lay(float t) => Low(Mix(1.55f, 8.6f, t), Mix(-.5f, -3.4f, t), .50f - .10f * t);
+    private static readonly House Fell = new("loot-fell", (m, _, _) =>
+    {
+        Few.Steps(m); Vector3[] path = [.. Enumerable.Range(0, 15).Select(i => Lay(i / 14f))]; var along = Unit(path[^1] - path[0]); var side = Unit(Vector3.Cross(along, Vector3.UnitY));
+        m.Sheet(Outside, (u, v) => { float a = u * MathF.Tau; var at = Lay(v + (v < .04f ? -.05f * MathF.Abs(MathF.Sin(a * 4.5f)) : 0)); float r = (.70f - .22f * v) * (1 + .05f * MathF.Cos(a * 9 + v * 5) + .05f * Maker.Wave(a, v * 6, 7140)); return at + side * (MathF.Sin(a) * r) + new Vector3(0, MathF.Cos(a) * r, 0); }, 44, 26, Vector3.UnitY, (u, v) => new(v * 8, u * 4), (u, v) => { float a = u * MathF.Tau, up = MathF.Cos(a) + .30f * Maker.Wave(a * 2, v * 9, 7141), fold = MathF.Cos(a * 9 + v * 5); return new(up > .55f ? new Vector3(.75f, 1.45f, .48f) : up > .25f ? new Vector3(.95f, 1.15f, .70f) : fold > 0 ? new Vector3(1.35f, 1.15f, 1.0f) : new Vector3(.60f, .55f, .56f), 1); }, (u, _, n) => { float a = u * MathF.Tau; return Vector3.Dot(n, side * MathF.Sin(a) + new Vector3(0, MathF.Cos(a), 0)) < 0 ? -n : n; });
+        // The torn end, pale, with long splinters.
+        m.Sheet(Rotten, (u, v) => { float a = u * MathF.Tau, r = .70f * (1 - v); return Lay(-.03f) + along * (.35f * v) + side * (MathF.Sin(a) * r) + new Vector3(0, MathF.Cos(a) * r, 0); }, 22, 4, -along, (u, v) => new(u * 3, v), (u, v) => new(new Vector3(4.8f, 3.8f, 2.6f) * (v > .6f ? .5f : 1), 1));
+        for (int i = 0; i < 13; i++) { float a = i * 2.4f, r = .22f + .36f * Dice(i, 41); var at = Lay(0) + side * (MathF.Sin(a) * r) + new Vector3(0, MathF.Cos(a) * r, 0); m.Log(Rotten, at, at - along * (.25f + .65f * Dice(i, 42)) + new Vector3(0, .10f * MathF.Cos(a), 0), .055f, .008f, default, new(4.4f, 3.5f, 2.4f), .1f, 6); }
+        for (int i = 0; i < 9; i++) { float t = .16f + .092f * i, a = (i % 2 == 0 ? 1 : -1) * (.5f + .7f * Dice(i, 43)); var at = Lay(t); var up = side * MathF.Sin(a) + new Vector3(0, MathF.Cos(a), 0); float l = .7f + 1.3f * Dice(i, 44); m.Log(Outside, at + up * .4f, at + up * l + along * (l * .55f), .085f, .022f, new Vector3(0, .14f, 0), new(.75f, .68f, .68f), .12f, 7); }
+    }, 8f) { Casts = 0b0011 };
+
+    /// <summary>His riches before the door. Everybody in three villages has looked for one of these.</summary>
+    private static readonly House Riches = new("loot-riches", (m, _, _) =>
+    {
+        // Nine sandals, all for the left foot, each brought alone.
+        for (int i = 0; i < Sandals; i++) { float a = -1.05f + .30f * i, r = 1.75f + .55f * Dice(i, 50); float big = .20f + .09f * Dice(i, 51); Things.Put(m, Low(MathF.Sin(a) * r, MathF.Cos(a) * r, .035f), Dice(i, 52) * 6, q => Things.Sandal(q, big), .18f * (Dice(i, 53) - .3f), .25f * (Dice(i, 54) - .5f)); }
+        Things.Put(m, Low(-1.15f, 1.35f, .10f), .8f, Things.Hat, .30f); Things.Put(m, Low(.92f, 1.30f, .05f), 2.2f, Things.Ladle, .1f); Things.Put(m, Low(.40f, 1.62f, .02f), 0, q => Things.Bowl(q, Looks.Red, .085f, .07f), .35f); Things.Put(m, Low(1.32f, 1.12f, .10f), 1, q => Things.Gourd(q, .10f), 1.2f); Things.Put(m, Low(-.62f, 1.42f, .02f), 2, Things.Bones);
+        Things.Put(m, Low(-1.72f, .62f, .05f), -.5f, q => Things.Basket(q, .20f, .22f), 1.25f);
+    }, 1.6f) { Casts = 0b0001 }; private const int Sandals = 9;
 
     private static readonly Look Cap = new("washi", new Wear(.2f, 0) { Uneven = .7f, Tint = new(.50f, .27f, .10f, .92f) }), Gills = new("ash", default) { Plain = new(new(.72f, .60f, .38f, 1), 0, .7f, new(.007f, .078f, .054f)) };
     /// <summary>Moon-night mushrooms on the dead wood, brown by day. By night they glow under their caps, and one sees through the fog where he lived.</summary>
     private static readonly House Caps = new("loot-caps", (m, _, _) =>
     {
-        for (int i = 0; i < 17; i++)
+        for (int i = 0; i < 26; i++)
         {
-            int s = i % 2 * 2 - 1; float a = s * (.72f + 1.05f * Dice(i, 30)), y = .16f + .62f * Dice(i, 31), size = .085f + .10f * Dice(i, 32) * Dice(i, 33) + (i < 4 ? .05f : 0); var out_ = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); var side = new Vector3(out_.Z, 0, -out_.X); var at = out_ * (.50f + .20f * MathF.Exp(-y * 4)) + new Vector3(0, y, 0); int k = i;
+            int s = i % 2 * 2 - 1; float a = s * (.80f + .80f * Dice(i, 30)), y = .55f + 1.75f * Dice(i, 31), size = .15f + .17f * Dice(i, 32) * Dice(i, 33) + (i < 4 ? .10f : 0); var out_ = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); var side = new Vector3(out_.Z, 0, -out_.X); var at = out_ * (Bark(a, y) - .05f) + new Vector3(0, y, 0); int k = i;
             Vector3 Shelf(float u, float v, float thick) { float t = (u - .5f) * 3.3f, r = v * size * (1 + .10f * MathF.Sin(t * 4 + k)); return at + out_ * (MathF.Cos(t) * r) + side * (MathF.Sin(t) * r * 1.15f) + new Vector3(0, size * (.30f - .34f * v * v - thick * (1 - v)), 0); }
             // Dark where it grows from the wood, paler toward the edge in two steps, and under the edge a rim of what glows.
             m.Sheet(Cap, (u, v) => Shelf(u, v, 0), 10, 4, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(Vector3.Lerp(new(.42f, .34f, .50f), new(1.5f, 1.25f, .95f), v > .9f ? 1 : v > .55f ? .55f : v * .6f) * (.88f + .24f * Dice(i * 10 + (int)(u * 9), 34)), 1));
@@ -206,18 +242,18 @@ internal sealed class Loot
         }
     }, 1.2f) { Throws = false };
 
-    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Den, Caps, Shut, Open, Stick, Shoe, Mitt, Spoon, Brush]) yield return () => { while (h.Ahead()) { } }; }
+    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Den, Fell, Riches, Caps, Shut, Open, Stick, Shoe, Mitt, Spoon, Brush]) yield return () => { while (h.Ahead()) { } }; }
     private static Matrix4x4 On_(int i) { var at = Heap(i); float dx = Ground.Height(at.X + .4f, at.Z) - Ground.Height(at.X - .4f, at.Z), dz = Ground.Height(at.X, at.Z + .4f) - Ground.Height(at.X, at.Z - .4f); var up = Vector3.Normalize(new Vector3(-dx / .8f, 1, -dz / .8f)); var z = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(new Vector3(1, 0, 0) - up * up.X), up)); return Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateWorld(at, -z, up); }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (!canvas.Sees(Middle, 5, 90)) return; var n = Of(w); int holds = Holds(w);
+        if (!canvas.Sees(Middle, 11, 140)) return; var n = Of(w); int holds = Holds(w);
         for (int i = 0; i < Heaps; i++)
         {
             var at = On_(i); bool open = Opened(w, i); (open ? Open : Shut).Draw(canvas, at); if (!open) continue; var low = Matrix4x4.CreateTranslation(0, .016f, 0) * at; if (i == 1) Stick.Draw(canvas, low); if (i == 4) Shoe.Draw(canvas, low);
             if (i == holds && Thing(w) is var what) (what == "glove" ? Mitt : what == "spoon" ? Spoon : Brush).Draw(canvas, Matrix4x4.CreateRotationZ(.12f) * low);
         }
-        var home = Home; var out_ = Flat(Middle - home); var stands = Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(home); Den.Draw(canvas, stands); Caps.Draw(canvas, stands);
-        float late = MathF.Max(Easing.Smooth((w.Hour - 17.6f) / 1.4f), Easing.Smooth((6.7f - w.Hour) / 1.5f)); if (late > .02f) canvas.Lights.Add(LocalLight.Point(home + Unit(out_) * .95f + new Vector3(0, .62f, 0), new Vector3(.22f, 1, .70f) * (.34f * late), 9) with { Scatter = .32f, Falloff = 1.1f });
+        var home = Home; var out_ = Flat(Middle - home); var stands = Stands; Den.Draw(canvas, stands); Fell.Draw(canvas, stands); Riches.Draw(canvas, stands); Caps.Draw(canvas, stands);
+        float late = MathF.Max(Easing.Smooth((w.Hour - 17.6f) / 1.4f), Easing.Smooth((6.7f - w.Hour) / 1.5f)); if (late > .02f) canvas.Lights.Add(LocalLight.Point(home + Unit(out_) * 1.7f + new Vector3(0, 1.15f, 0), new Vector3(.22f, 1, .70f) * (.55f * late), 11) with { Scatter = .32f, Falloff = 1.1f });
         Flies(canvas, w, n);
     }
     /// <summary>Earth on its way from under two paws, or from between two hands.</summary>

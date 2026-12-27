@@ -12,7 +12,7 @@ internal static class Steps
     internal static Goal? Next(ProjectGame w, string id) => id switch
     {
         "ape" => Ape(w), "wake" => Wakes(w), "home" => Street(w), "suzu" => Basket_(w), "night" => Bed(w), "roads" => Roads(w), "bath" => Bath(w), "seat" => Seats(w), "parade" => Row(w), "hermit" => Hut(w), "board" => Board(w),
-        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), "temple" => Temple(w), "ladle" => Ladle(w), _ => null
+        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), "helm" or "broom" or "pail" => (w.Running as Morning)?.Next(w), "temple" => Temple(w), "ladle" => Ladle(w), _ => null
     };
 
     // ---------------------------------------------------------------- helpers
@@ -29,7 +29,7 @@ internal static class Steps
         switch (w.Chapter)
         {
             case Chapter.Litter: return w.MayStab ? At("ape.stab", "[fire] Stab it below the jaw, now", ape.Head - new Vector3(0, .27f, 0)) : At("ape.still", "Sit still and look at it through the slats", null, "Do nothing. It comes to the front and looks in. When it holds still, press [fire]");
-            case Chapter.Clearing or Chapter.Ambush: return Fight(w, "Drive it off: ");
+            case Chapter.Clearing or Chapter.Ambush: return Fight(w, "Drive it off");
             case Chapter.Trail:
                 if (w.Camped && w.Named < 0) return At("ape.name", "[scroll] Open the scroll and write down what it is", null, "[scroll] opens the scroll. Go to the name that fits what you have found and press [look]");
                 var next = w.Trail.Signs.FirstOrDefault(s => !s.Read && s.Spoken && s != w.Trail.Trick && Valley.Near(s.From ?? s.At).Along > w.Trail.Reached - 14);
@@ -37,14 +37,14 @@ internal static class Steps
                 bool close = Far(next.At, h.Feet) < 9; return new("ape.sign" + w.Trail.Signs.IndexOf(next), close ? next == w.Trail.Camp ? "[look] Search the camp" : "[look] Look at what it left here" : "Follow its trail, the dog runs ahead", close ? next.At + new Vector3(0, .4f, 0) : w.Trail.Step(h.Feet, next)) { Near = true, Plain = "[dog] sends the dog on the trail. Go where the mark is" };
             case Chapter.Den:
                 if (ape.Mood == Mood.Rest) return w.Carried > 0 && w.Ropes.Count == 0 && Far(h.Feet, ape.Feet) < 16 ? At("ape.rope", "[rope] Lay the bell rope on the ground before it wakes", ape.Feet) : At("ape.creep", "[low] Creep up to it and strike while it sleeps [fire]", ape.Heart);
-                return Fight(w, "");
+                return Fight(w, "Fight it until it goes down");
             case Chapter.Judge: return Far(h.Feet, ape.Feet) > 3.6f ? At("ape.judge", "Go to it and decide how this ends", ape.Heart) : null;
         }
         return null;
     }
     private static Goal Fight(ProjectGame w, string before)
     {
-        var ape = w.Ape; bool up = ape.Mood is Mood.Perch or Mood.Climb && ape.Lift > .8f; return At("ape.fight", up ? before + "it is above you, look where the dog looks" : w.Hunter.Act == Act.Held ? "[fire] Stab, again and again, or it crushes you" : before + "[guard] turn its blow away, then [fire] cut", up ? ape.Head : ape.Heart, "[step] Step aside when both arms come down. [dog] The dog holds it for you");
+        var ape = w.Ape; bool up = ape.Mood is Mood.Perch or Mood.Climb && ape.Lift > .8f; return At("ape.fight", up ? "It is above you. Look where the dog looks" : w.Hunter.Act == Act.Held ? "[fire] Stab, again and again, or it crushes you" : before, up ? ape.Head : ape.Heart, "[step] Step aside when both arms come down. [dog] The dog holds it for you");
     }
 
     // ---------------------------------------------------------------- the first day in Momiji
@@ -71,24 +71,24 @@ internal static class Steps
     {
         var n = Basket.Of(w); if (n.Girl is not { } girl) return null; var all = Hunt.Of("suzu")!.Handles(w).ToArray();
         if (!n.Mine && !n.Hers) return Far(girl.Feet, w.Hunter.Feet) > 40 ? null : Hand(w, all, "suzu.carry", "Carry the basket for the girl", "suzu");
-        if (n.Hers) return null; if (all.FirstOrDefault(x => x.Id.StartsWith("suzu.lost.")) is { } lost && Far(lost.At, w.Hunter.Feet) < 12) return new(lost.Id, "[look] Pick it up", lost.At) { Near = true };
+        if (n.Hers) return null; if (all.FirstOrDefault(x => x.Id.StartsWith("suzu.lost.")) is { } lost && Far(lost.At, w.Hunter.Feet) < 12) return new(lost.Id, "[look] Pick up what fell out of the basket", lost.At) { Near = true };
         return Hand(w, all, "suzu.give", "Give the basket back to her", "suzu") ?? new("suzu.walk", "Walk with the girl to the mill", Far(girl.Feet, w.Hunter.Feet) > 7 || girl.Goal is not { } on ? girl.Feet : on) { Near = true };
     }
 
     /// <summary>Up the stair of the Maple Rest, into the room, and to sleep. By day one can sleep there too, until the evening.</summary>
     internal static Goal? Bed(ProjectGame w)
     {
-        var h = w.Hunter; string step = w.Fact("hunt.night"); var loft = Homes.Loft.Pillow; bool up = h.Feet.Y > Homes.Loft.Middle.Y - .5f, stair = h.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(h.Feet, Homes.Loft.Foot) < 7;
+        var h = w.Hunter; string step = w.Fact("hunt.night"); var loft = Homes.Loft.Pillow; bool up = h.Feet.Y > Homes.Loft.Middle.Y - .5f && Far(h.Feet, Homes.Loft.Middle) < 4, stair = h.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(h.Feet, Homes.Loft.Foot) < 7;
         if (step is "stair" or "room" or "night" && w.Running is Upstairs && up)
         {
             var all = Hunt.Of("night")!.Handles(w).ToArray(); if (step == "night") return Hand(w, all, "night.open", "Open the door to who knocks") ?? Hand(w, all, "night.bed", "Lie down again");
             return Hand(w, all, "night.water", "Give the dog water") ?? Hand(w, all, "night.scroll") ?? Hand(w, all, "night.bed", "Lie down and sleep") ?? At("night.in", "Go into the room", loft);
         }
-        bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room in the Maple Rest and sleep until the evening" : "Go up to your room in the Maple Rest and sleep";
+        bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room above the teahouse in Momiji and sleep until the evening" : "Go up to your room above the teahouse in Momiji and sleep";
         // The room begins behind its door. On the landing the line is still the one from below, so that it does not change with every step.
         if (up && Homes.Loft.Way(h.Feet, true) is { } next) return new("night.up", say, next) { Near = true, Place = "momiji" };
         if (up) return new("night.sleep", day ? "[look] Sleep until the evening" : "Lie down and sleep", loft) { Near = true };
-        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
+        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.up", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f || Far(h.Feet, Homes.Loft.Foot) < 3 && Far(h.Feet, Homes.Loft.Landing) < Far(Homes.Loft.Foot, Homes.Loft.Landing) ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
     }
 
     // ---------------------------------------------------------------- two old men, and where they lead
@@ -148,7 +148,7 @@ internal static class Steps
     private static Goal? Ladle(ProjectGame w)
     {
         if (w.Fact("hunt.ladle") != "signs" || w.Running is not Lend) return null; var all = w.Everything().ToArray();
-        if (Lend.Goal(w) is not { } stands) return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait"); string looks = Coast.Steps.Next(w, "ladle") is { } now ? Goals.Bare(Goals.Front(now.Do)) : LooksFor;
+        if (Lend.Goal(w) is not { } stands || Far(w.Hunter.Feet, Lend.Bench) < 2.4f && all.Any(x => x.Id == "ladle.wait") && w.Fact("ladle.name") != "") return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait"); string looks = Coast.Steps.Next(w, "ladle") is { } now ? Goals.Bare(Goals.Front(now.Do)) : LooksFor;
         // The pier is reached over its boards and not through the water.
         var feet = w.Hunter.Feet; bool there = Lend.Out(stands), here = Lend.Out(feet); if (there != here) { var (from, on) = there ? (Lend.Shore, Lend.Boards) : (Lend.Boards, Lend.Shore); return new("ladle.look", looks, Far(feet, from) < 2.2f || Far(feet, on) < Far(from, on) - 1 ? on : from) { Place = "amagaura" }; }
         return all.Where(x => x.Id.StartsWith("ladle.") && x.Id != "ladle.lend" && (x.Id != "ladle.wait" || w.Fact("ladle.name") != "" && Lend.Goal(w) == Lend.Bench) && Far(x.At, stands) < 4).MinBy(x => Far(x.At, stands)) is { } sign && (Far(feet, stands) < 1.6f || Vector3.Distance(sign.At, w.Hunter.Eyes) < sign.Reach) ? Hand(w, all, sign.Id) : new("ladle.look", looks, stands) { Place = "amagaura" };
