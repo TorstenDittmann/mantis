@@ -32,7 +32,7 @@ internal sealed class Air
     /// <summary>The id of a mesh that nobody sees and that casts no shadow, but under which no snow lies: ground that is warm. Hang it low over it, because the wind carries the flakes sideways.</summary>
     public const string WarmGround = "warm-ground";
     // What somebody carries keeps nothing dry: it would drag a hole through the snow behind them.
-    private static bool Keeps(Batch b) => b.Id == WarmGround || !(b.Id is { } id && id.StartsWith("home-") && !b.StaticTransforms) && (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
+    private static bool Keeps(Batch b) => b.Id == WarmGround || !b.FirstPerson && (b.StaticTransforms || b.Id != null) && !(b.Id is { } id && id.StartsWith("home-") && !b.StaticTransforms) && (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
     private Spell _spell = Spell.Clear; private bool _fresh = true;
 
     /// <summary>From 0 by day to 1 once it is dark.</summary>

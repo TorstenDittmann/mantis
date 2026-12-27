@@ -40,15 +40,22 @@ internal static class Ground
     private static float Corner(int x, int z)
     {
         var key = (x >> 5, z >> 5);
-        if (!Heights.TryGetValue(key, out var tile))
-        {
-            tile = new float[Tile * Tile];
-            for (int k = 0; k < Tile; k++)
-                for (int i = 0; i < Tile; i++) tile[k * Tile + i] = Isle.Shape(key.Item1 * Tile + i, key.Item2 * Tile + k);
-            Heights[key] = tile;
-        }
-        return tile[(z & 31) * Tile + (x & 31)];
+        return (Heights.TryGetValue(key, out var tile) ? tile : Learn(key))[(z & 31) * Tile + (x & 31)];
     }
+
+    private static float[] Learn((int X, int Z) key)
+    {
+        var tile = new float[Tile * Tile];
+        for (int k = 0; k < Tile; k++)
+            for (int i = 0; i < Tile; i++) tile[k * Tile + i] = Isle.Shape(key.X * Tile + i, key.Z * Tile + k);
+        return Heights[key] = tile;
+    }
+
+    /// <summary>Whether the heights of a square of 32 metres and of those around it are known, so that a picture can take them without waiting.</summary>
+    public static bool Known(int x, int z) { for (int k = -1; k <= 1; k++) for (int i = -1; i <= 1; i++) if (!Heights.ContainsKey((x + i, z + k))) return false; return true; }
+
+    /// <summary>Find them out, on any thread.</summary>
+    public static void Learn(int x, int z) { for (int k = -1; k <= 1; k++) for (int i = -1; i <= 1; i++) if (!Heights.ContainsKey((x + i, z + k))) Learn((x + i, z + k)); }
 
     /// <summary>How high the land is, without anything that stands on it.</summary>
     public static float Height(float x, float z)
