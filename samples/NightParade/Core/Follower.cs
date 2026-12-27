@@ -33,7 +33,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
         if (game.Hunter.Bow.Out && game.Rival == null && game.Tick % 40 == 0) return new(Held: Aim, Pressed: Aim); // The bow is put away when nothing is there to shoot at.
         if (game.Chapter is Chapter.Judge || game.Running?.Asks(game) == true && (game.Running.Choices(game) is not { } ends || ends[0].Do.StartsWith("[fire]"))) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
-        return Does(goal);
+        if (goal.Do.StartsWith("Keep still while")) return default; return Does(goal);
     }
 
     /// <summary>The scroll is open: the hands go through it as the hint under it says. Otherwise it is rolled up again.</summary>

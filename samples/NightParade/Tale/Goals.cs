@@ -129,7 +129,7 @@ internal static class Goals
     /// <summary>The steps of everything that has a beginning and an end, from whoever has made it: a contract or a story by its name, and what it asks now. Null when it asks for nothing at the moment.</summary>
     private static readonly Func<ProjectGame, string, Goal?>[] Asked =
     [
-        (w, id) => Put(w, id, Pass.Steps.Next(w, id)), (w, id) => Put(w, id, Yokai.Steps.Next(w, id)), (w, id) => Put(w, id, Blade.Steps.Next(w, id)), (w, id) => Put(w, id, Hounds.Steps.Next(w, id)),
+        (w, id) => Put(w, id, Pass.Steps.Next(w, id)), (w, id) => Put(w, id, Yokai.Steps.Next(w, id)), (w, id) => Put(w, id, Blade.Steps.Next(w, id)), (w, id) => Put(w, id, Hounds.Steps.Next(w, id)), (w, id) => Put(w, id, Island.Steps.Next(w, id)),
         Steps.Next,
         // The coast answers after the lines above, which know the way over the boards of the pier and down the stair of the temple.
         (w, id) => Put(w, id, Coast.Steps.Next(w, id)),
@@ -158,11 +158,12 @@ internal static class Goals
         if (w.Fresh != "" && w.FreshTicks < Pages.Stamps + 150) return null;
         if (w.Running is { } hunt && !Beside(hunt)) return Ask(w, hunt.Id) ?? Any(w, hunt);
         if (w.Rival != null && Hounds.Steps.Here(w) == "nozuchi" && Ask(w, "nozuchi") is { } blind) return blind with { Near = true }; // Against the blind snake no guard helps.
-        if (w.Rival is { Hostile: true } foe) return new("fight", "Fight it, or run away from it", foe.Heart) { Near = true, Plain = "[guard] Turn its blow away, then [fire] cut. [run] You can also run" };
+        if (w.Rival is { Hostile: true } foe) return new("fight", "Fight it, or run away from it", foe.Heart) { Near = true, Plain = foe.Soon >= 0 && !foe.CanTurn ? Aside : "[guard] Turn its blow away, then [fire] cut. [run] You can also run" };
         if (Coast.Ferry.Of(w) is { Aboard: true } reeds) return Ask(w, "ferry") ?? (reeds.Crosses ? new("ferry.stay", "Stay in the boat until it is across", null) : new("ferry.out", "[look] Step onto the landing", Coast.Ferry.Landing(reeds.East) + new Vector3(0, .25f, 0)) { Near = true });
         if (Ask(w, "road") is { } stopped) return stopped with { Near = true }; if (w.Running == null && (First(w) == null || Chosen(w)) && Meets(w) is { } met) return met; // Somebody has stopped one on the road by night.
         return (w.Running is { } along ? Ask(w, along.Id) : null) ?? Open(w);
     }
+    private const string Aside = "[step] Out of the strokes on the ground";
     /// <summary>What goes along with one while one does something else.</summary>
     private static bool Beside(Hunt hunt) => hunt is Morning or Parting or Basket;
 
@@ -170,7 +171,7 @@ internal static class Goals
     private static Goal? Any(ProjectGame w, Hunt hunt)
     {
         if (hunt.Asks(w)) return new(hunt.Id + ".end", "Decide how this ends", w.Foes.Where(f => f.Here).MinBy(f => Far(f.Feet, w.Hunter.Feet))?.Heart) { Near = true };
-        if (w.Rival is { Hostile: true } foe) return new(hunt.Id + ".fight", "Fight it until it goes down", foe.Heart) { Near = true, Plain = "[step] Step aside when nothing stops the blow. [dog] The dog helps" };
+        if (w.Rival is { Hostile: true } foe) return new(hunt.Id + ".fight", "Fight it until it goes down", foe.Heart) { Near = true, Plain = foe.Soon >= 0 && !foe.CanTurn ? Aside : "[step] Step aside when nothing stops the blow. [dog] The dog helps" };
         if (hunt.Handles(w).Where(x => x.When?.Invoke(w) != false && !x.Id.EndsWith(".out") && !x.Id.EndsWith(".up") && !Had(w, x)).MinBy(x => Far(x.At, w.Hunter.Feet)) is { } hand) return new(hunt.Id + "." + hand.Id, "[look] " + hand.Text, hand.At) { Near = true };
         if (w.Foes.Where(f => f.Here && Far(f.Feet, w.Hunter.Feet) < 60).MinBy(f => Far(f.Feet, w.Hunter.Feet)) is { } quiet) return new(hunt.Id + ".foe", Far(quiet.Feet, w.Hunter.Feet) < 6 ? "Watch it, and be ready for its blow" : "Go nearer to it", quiet.Heart) { Near = true };
         return Far(hunt.Where.At, w.Hunter.Feet) > hunt.Where.Radius ? new(hunt.Id + ".there", "Go back to " + Named(hunt.Where), Ground.On(hunt.Where.At)) { Place = hunt.Where.Id } : new(hunt.Id + ".wait", "Wait, and watch what happens", null);
@@ -188,6 +189,10 @@ internal static class Goals
     {
         if (Picked(w) is { } picked) return picked; if (First(w) is { } first) return first;
         if (w.Fact("parade.end") == "" && (Eve.Cut(w) || Eve.Called(w))) return Hut(w);
+        // A story of the land that one has begun and still stands beside.
+        // One where nothing has gone on for three minutes is left alone until another one stands still.
+        bool looks = w.Fact("goal.open").StartsWith("place."); var by = Island.Steps.Beside(w, looks, w.Fact("goal.aside")); if (by is { } old && Stands(w) > 60 * 180 && Of(w).Goal?.Id.StartsWith(old.Id + ".") == true) { w.Facts["goal.aside"] = old.Id; by = Island.Steps.Beside(w, looks, old.Id); }
+        if (by is { } here) return Put(w, here.Id, (here.Do, here.At))! with { Near = true };
         // The nearest one stays the goal until it is done, or until it can only be done at another time of the day and something else can be done now.
         var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Rest(w); string now = w.Fact("goal.open");
         // Where nothing has gone on for five minutes although one stands there, something else is asked for half a day.

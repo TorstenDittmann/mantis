@@ -54,6 +54,14 @@ internal static class Handrail
         if (Pulled(w) is > 0 and var left) { w.Facts["rope.pull"] = (left - 1).ToString(); if (left == 90) { w.Cue("rope-down", all[Math.Min(Gaps, next + 1)] + new Vector3(0, Hand, 0), 1); for (int k = 0; k < 4; k++) if (next + k < Gaps) w.Cue("chime", all[next + k] + new Vector3(0, 1, 0), 1); } if (left == 1) { w.Facts["rope.pull"] = "0"; if (w.Fact("rope.back") == "") { w.Facts["rope.back"] = "1"; w.Tell("From further up somebody pulls back. Once, the way one answers.", 300); } } }
     }
 
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; if (w.Fact("rope.end") != "") return null; if (w.Fact("rope.read") == "") return ("[look] Read the board where the rope begins", Board); var all = Posts.Value; var feet = w.Hunter.Feet; int near = 0; for (int i = 1; i <= Gaps; i++) if (Far(all[i], feet) < Far(all[near], feet)) near = i;
+        (string, Vector3) Along(int to, string line, Vector3 at) => Far(at, feet) < 9 ? (line, at) : ("Follow the rope with the bells up the hill", all[Far(all[near], feet) > 9 ? near : Math.Clamp(near + (to < near ? -2 : 2), 0, Gaps)] + new Vector3(0, Hand, 0));
+        if (w.Fact("rope.pull") == "") return Along(4, "[look] Pull the rope", all[4] + new Vector3(0, Hand, 0)); var tag = At(-1.05f, 1.02f) + new Vector3(0, 1.62f, 0); int hut = 0; for (int i = 1; i <= Gaps; i++) if (Far(all[i], tag) < Far(all[hut], tag)) hut = i;
+        return w.Fact("rope.name") == "" ? Along(hut, "[look] Turn the last paper under the bells of the hut", tag) : Along(Gaps, "[look] Pick up the end of the rope", End + new Vector3(-.75f, .15f, .2f));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var feet = w.Hunter.Feet; if (feet.X is > -520 or < -810 || feet.Z is < -350 or > -270) yield break; var all = Posts.Value;
