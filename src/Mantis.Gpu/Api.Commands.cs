@@ -627,6 +627,13 @@ public static unsafe partial class Api
             if (variant != pass.Variant)
             {
                 W.RenderPassEncoderSetPipeline(pass.Handle, variant.Handle);
+                if (variant.BuildNumber > 0)
+                {
+                    var builds = device.Pipelines.Builds;
+                    int index = variant.BuildNumber - 1;
+                    builds[index] = builds[index] with { Drawn = true };
+                    variant.BuildNumber = 0;
+                }
                 pass.Variant = variant;
                 pass.VertexVersion = pass.FragmentVersion = -1;
             }
