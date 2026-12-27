@@ -58,12 +58,12 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (h.Seated && far > 3 && key != "look") return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
         // Whoever sits and is shown something in reach stays where they sit, looks at it, and only then presses the key.
         if (h.Seated && far <= 3 && (key == "" || offers || game.Tick - _still < 60 * 6)) { var c0 = Look(at, default); return key != "" && Math.Abs(c0.LookX) + Math.Abs(c0.LookY) > .0012 ? c0 : Look(at, Press(default)); }
-        if (key == "look" && offers && far < 4.5f && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && (Length(game.Offer.At - at) < .15f || !game.Everything().Any(x => Length(x.At - at) < .3f)))) return Look(at, Press(low));
+        if (key == "look" && offers && far < 4.5f && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && !game.Everything().Any(x => Length(x.At - at) < Math.Min(.5f, Length(game.Offer.At - at) - .02f)))) return Look(at, Press(low));
         if (far < (goal.Corner ? .25f : key == "look" ? .9f : goal.Person != "" ? 2 : press != None ? 3.5f : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
         if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
         var to = Tale.Goals.Turn(game) ?? (far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at); float left = Tale.Goals.Left(game); if (goal.Id != _to || left < _best - .7f) (_to, _best, _bestAt) = (goal.Id, left, game.Tick); if (game.Tick - _bestAt > 60 * 6 && game.Tick % 60 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; _bestAt = game.Tick - 60 * 2; }
-        var c = Walk(to, far > 5); return low.Held != None || press == Crouch ? c with { Held = Crouch } : c;
+        var c = Walk(to, far > 5); if (goal.Do.Contains("slowly")) c = c with { MoveX = c.MoveX * .5, MoveY = c.MoveY * .45, Held = None }; return low.Held != None || press == Crouch ? c with { Held = Crouch } : c;
     }
 
     private PlayerCommand Look(Vector3 at, PlayerCommand c)

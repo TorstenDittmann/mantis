@@ -88,7 +88,7 @@ internal static class Steps
         // The room begins behind its door. On the landing the line is still the one from below, so that it does not change with every step.
         if (up && Homes.Loft.Way(h.Feet, true) is { } next) return new("night.up", say, next) { Near = true, Place = "momiji" };
         if (up) return new("night.sleep", day ? "[look] Sleep until the evening" : "Lie down and sleep", loft) { Near = true };
-        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f || Far(h.Feet, Homes.Loft.Foot) < 3 && Far(h.Feet, Homes.Loft.Landing) < Far(Homes.Loft.Foot, Homes.Loft.Landing) ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
+        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.up", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f || Far(h.Feet, Homes.Loft.Foot) < 3 && Far(h.Feet, Homes.Loft.Landing) < Far(Homes.Loft.Foot, Homes.Loft.Landing) ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
     }
 
     // ---------------------------------------------------------------- two old men, and where they lead
@@ -148,7 +148,7 @@ internal static class Steps
     private static Goal? Ladle(ProjectGame w)
     {
         if (w.Fact("hunt.ladle") != "signs" || w.Running is not Lend) return null; var all = w.Everything().ToArray();
-        if (Lend.Goal(w) is not { } stands || all.Any(x => x.Id == "ladle.wait") && w.Fact("ladle.name") != "") return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait"); string looks = Coast.Steps.Next(w, "ladle") is { } now ? Goals.Bare(Goals.Front(now.Do)) : LooksFor;
+        if (Lend.Goal(w) is not { } stands || Far(w.Hunter.Feet, Lend.Bench) < 2.4f && all.Any(x => x.Id == "ladle.wait") && w.Fact("ladle.name") != "") return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait"); string looks = Coast.Steps.Next(w, "ladle") is { } now ? Goals.Bare(Goals.Front(now.Do)) : LooksFor;
         // The pier is reached over its boards and not through the water.
         var feet = w.Hunter.Feet; bool there = Lend.Out(stands), here = Lend.Out(feet); if (there != here) { var (from, on) = there ? (Lend.Shore, Lend.Boards) : (Lend.Boards, Lend.Shore); return new("ladle.look", looks, Far(feet, from) < 2.2f || Far(feet, on) < Far(from, on) - 1 ? on : from) { Place = "amagaura" }; }
         return all.Where(x => x.Id.StartsWith("ladle.") && x.Id != "ladle.lend" && (x.Id != "ladle.wait" || w.Fact("ladle.name") != "" && Lend.Goal(w) == Lend.Bench) && Far(x.At, stands) < 4).MinBy(x => Far(x.At, stands)) is { } sign && (Far(feet, stands) < 1.6f || Vector3.Distance(sign.At, w.Hunter.Eyes) < sign.Reach) ? Hand(w, all, sign.Id) : new("ladle.look", looks, stands) { Place = "amagaura" };

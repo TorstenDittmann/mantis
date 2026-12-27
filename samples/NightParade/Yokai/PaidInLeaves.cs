@@ -302,7 +302,7 @@ internal sealed class PaidInLeaves : Hunt
                 return Look(n.Feet + new Vector3(0, .9f, 0), new(MoveX: n.Pose == "push" || n.Pose == "sumo" && n.Posed > 112 && random.Chance(skill) ? 1 : 0));
             case Trick.Shown:
                 if (n.Ticks < 100) return Look(n.Feet + new Vector3(0, .5f, 0), default); if (n.Plan == 1) { if (w.Fact("leaves.name") == "" && n.Wait == 0) { n.Wait = 30; w.Facts["leaves.name"] = random.Chance(skill) || w.Fact("leaves.fined") != "" ? "tanuki" : "kitsune"; } return Look(n.Feet + new Vector3(0, .5f, 0), new(Held: Reload)); }
-                if (Far(h.Feet, n.Feet) > 1.7f) return Walk(n.Feet); return Look(n.Feet + new Vector3(0, .5f, 0), n.Wait == 0 ? Press(n.Plan == 2 ? Fire : Interact, 60) : default);
+                if (Far(h.Feet, n.Feet) > 1.7f) return Walk(n.Feet); if (Far(h.Feet, n.Feet) < .8f) return Look(n.Feet + new Vector3(0, .5f, 0), new(MoveY: -.6)); return Look(n.Feet + new Vector3(0, .5f, 0), n.Wait == 0 ? Press(n.Plan == 2 ? Fire : Interact, 60) : default);
             case Trick.Follows: if (Far(n.Feet, Buyer) < .7f && w.Fact("leaves.two") == "" && Far(h.Feet, Front) < 2.6f) return Use_("leaves.post", Beam, 2.0f); { var (s, _) = Roadside.Along(Road, h.Feet); return Far(h.Feet, On(357.8f, -.9f)) < .7f ? Look(n.Feet + new Vector3(0, .5f, 0), default) : MathF.Abs(s - 357.8f) > 5 ? Walk(On(s - 4 * Math.Sign(s - 357.8f), 0)) : Walk(On(357.8f, -.9f)); }
             default: return Rests();
         }
