@@ -7,7 +7,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Great;
 
 /// <summary>What the lord of the castle does.</summary>
-internal enum Order { Gone, Sits, Rises, Walks, Strikes, Shoves, Reels, Snuffs, Breathes, Bursts, Kneels, Falls, Remembers }
+internal enum Order { Gone, Sits, Rises, Walks, Strikes, Shoves, Reels, Snuffs, Breathes, Bursts, Kneels, Falls, Remembers, Commands }
 
 /// <summary>
 /// The lord of the castle in the ice. His strokes do not land when he strikes. They hang in the air, see <see cref="IceStroke"/>, and all of them land when the castle breathes: on you, and on him, if he stands in one.
@@ -24,18 +24,19 @@ internal sealed class Lord : Foe
     /// <summary>Two pieces have gone. The strokes land in their order now, the fires do not last, and he is quicker.</summary>
     public bool Late => Ice is 4 or 0; private int Every => Late ? 660 : 740;
     /// <summary>For the tests.</summary>
+    public readonly LordGuards Guard; private int _ordered = -1;
     public int Own, Landed, Hits, Turned, Melted, Snuffed, Breaths; public (int Tick, Vector3 At, int Seed)? Broke { get; private set; }
     public Cuts Kind { get; private set; } private int _struck, _number, _bare, _fire = -1, _stuck; private float _bled; private bool _cracked, _wary; private int _shoved; private Vector3 _from, _faced = new(0, 0, 1); private bool _met, _cold;
     /// <summary>For whoever has fallen twice: what had burst stays off him, the first piece at least, and he lies open longer.</summary>
     public bool Patient { get; init; }
 
-    public Lord(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 59); Health = 100; }
+    public Lord(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 59); Health = 100; Guard = new(w); }
     public override Vector3 Ink => new(.10f, .40f, .88f); public override bool Here => Mood != Order.Gone;
     public override bool Hostile => Mood is not (Order.Gone or Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers);
     public override bool Open => Mood == Order.Bursts; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
     public override float Force => Patient ? .55f : 1;
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
-    public override string ToString() => $"{Mood} {Ticks} health {Health:F0} ice {Ice} beat {Beat} own {Own} landed {Landed} hits {Hits} turned {Turned} melted {Melted} snuffed {Snuffed} breaths {Breaths} strokes {Strokes.Count}";
+    public override string ToString() => $"{Mood} {Ticks} health {Health:F0} ice {Ice} beat {Beat} own {Own} landed {Landed} hits {Hits} turned {Turned} melted {Melted} snuffed {Snuffed} breaths {Breaths} strokes {Strokes.Count} orders {Guard.Orders} caught {Guard.Caught} pierced {Guard.Pierced} awake {Guard.Awake}";
     public void Go(Order mood) => (Mood, Ticks, _met) = (mood, 0, false);
     public void Place(Vector3 at, Vector3 ahead, Order mood) { Feet = at; Ahead = Unit(Flat(ahead)); (_from, _faced) = (Feet, Ahead); Go(mood); Stand(); Array.Copy(Body, Before, Body.Length); }
     /// <summary>He begins to fight, wherever he stands.</summary>
@@ -50,12 +51,14 @@ internal sealed class Lord : Foe
     {
         Array.Copy(Body, Before, Body.Length); (_from, _faced) = (Feet, Ahead); Ticks++; Age++; if (Mood == Order.Gone) return; var h = _w.Hunter; var you = Flat(h.Feet - Feet); float far = Length(you), speed = 0, turn = .045f; bool retreat = false; var toward = Unit(you); var goal = h.Feet;
         if (Hostile) Counts();
-        Hangs(h);
+        Hangs(h); Guard.Tick(this, Warm);
         switch (Mood)
         {
             case Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers: turn = Mood == Order.Kneels ? .02f : 0; if (Mood == Order.Rises) Climbs(); if (Ticks == 12 && Mood != Order.Sits) { _w.Cue("armour", Heart, 1); if (Mood != Order.Rises) _w.Quake(Feet, .25f); } if (Mood == Order.Rises && Ticks is 70 or 130) _w.Cue("armour", Heart, .7f); break;
             case Order.Walks:
                 int most = (Late ? 4 : 3) - (Warm ? 1 : 0); /* By day he has less winter to strike with. */ bool strikes = _struck < most && Beat > Winds + 40; speed = Late ? 1.75f : 1.35f; if (Late && !strikes) speed = 2.1f;
+                // The order that he never finished. Once for each breath, when nothing is about to land.
+                if (Breaths > 0 && Breaths - _ordered > (Warm ? 3 : 1) && Beat is > 260 and < 600 && Ticks > 6 && far > 1.9f && Guard.Over && Guard.Awake > 1) { _ordered = Breaths; Go(Order.Commands); break; }
                 // A fire is an insult. He goes to it before he does anything else.
                 if (_fire >= 0) { if (!Fires.Contains((char)('a' + _fire))) _fire = -1; else { goal = Castle.Hall + Castle.Basins[_fire]; if (Far(goal, Feet) < 1.75f && Beat > 70) { Go(Order.Snuffs); break; } speed *= 1.1f + .10f * Fires.Length; } }
                 if (_shoved > 0) _shoved--; if (far < 1.48f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
@@ -70,6 +73,10 @@ internal sealed class Lord : Foe
                 if (Ticks == Winds) { Strokes.Add(New()); _struck++; _w.Cue("ice-grow", Strokes[^1].Middle, .8f); } if (Ticks > Winds + (Late ? 34 : 48)) Go(Order.Walks); break;
             // Whoever stands too close gets the hilt, and lands in what hangs behind him.
             case Order.Shoves: turn = Ticks < 20 ? .07f : 0; if (Ticks == 4) _w.Cue("armour", Heart, .7f); if (Ticks == 24) _w.Cue("whoosh", Heart, .9f); if (Ticks is > 25 and < 40 && _met) h.Shove(Scale(Ahead, .15f * (1 - (Ticks - 25) / 16f))); if (Ticks > 66) { _shoved = 150; Go(Order.Walks); } break;
+            // He gives it, and stands himself as still as they do.
+            case Order.Commands:
+                turn = Ticks < 40 ? .03f : 0; if (Ticks == 1) { Guard.Order(); _w.Cue("armour", Heart, .8f); _w.Speak(Guard.Orders % 2 == 1 ? "“Not one step ...”" : "“Whoever moves ...”", 150); _w.Once("Stand as still as they do.", 240); }
+                if (Ticks == LordGuards.Warns) _w.Cue("armour-hit", Heart, .9f); if (Ticks > LordGuards.Warns + LordGuards.Steps + 6) Go(Order.Walks); break;
             case Order.Reels: if (Ticks > 64) Go(Order.Walks); break;
             case Order.Snuffs:
                 goal = Castle.Hall + Castle.Basins[Math.Max(0, _fire)]; toward = Unit(Flat(goal - Feet)); if (Ticks == 34 && _fire >= 0) { _w.Facts["castle.fires"] = Fires.Replace(((char)('a' + _fire)).ToString(), ""); Snuffed++; _w.Cue("hiss", goal + new Vector3(0, 1.1f, 0), 1.2f); _w.Once("He does not want it to be warm.", 200); _fire = Fires.Length > 1 ? Nearest() : -1; } if (Ticks > 58) Go(Order.Walks); break;
@@ -112,7 +119,7 @@ internal sealed class Lord : Foe
     private void Sun()
     {
         if (!Warm || !Hostile || Ice == 0 || _cracked) { _sun = 0; return; }
-        if (!Castle.Falls(Feet + new Vector3(0, 1.5f, 0)) && !Castle.Falls(Feet + new Vector3(0, .4f, 0))) { if (_sun > 0) _sun--; return; }
+        if (/* While he gives his order he stands long enough for it to find him. */ Mood != Order.Commands && !Castle.Falls(Feet + new Vector3(0, 1.5f, 0)) && !Castle.Falls(Feet + new Vector3(0, .4f, 0))) { if (_sun > 0) _sun--; return; }
         if (Age - _dripped > 50) { _dripped = Age; _w.Cue("hiss", Heart, .4f); } if (++_sun < 45) return;
         _sun = 0; _cracked = true; _w.Cue("ice-crack", Heart, 1.2f); _w.Once("The sun has stood on him, and his ice has a crack.", 300);
     }
@@ -130,7 +137,7 @@ internal sealed class Lord : Foe
             }
             if (s.Lands < 0 && Castle.Basins.Where((_, k) => Fires.Contains((char)('a' + k))).Any(b => Far(Castle.Hall + b, s.Middle) < IceStroke.Heat) || s.Melts > 0) { if (s.Melts++ == 0) _w.Cue("hiss", s.Middle, .5f); if (s.Melts > IceStroke.Lost) { Melted++; Strokes.RemoveAt(i); continue; } }
             if (s.Lands < 0 || --s.Lands >= 0) continue; s.Gone = 0; Landed++; _w.Cue("ice-burst", s.Middle, 1); _w.Quake(s.Middle, .25f);
-            if (s.Holds(h.Feet, Tall, .34f)) { var a = h.Struck((Late ? 25 : 30) * (Thaws(s.Middle) ? .3f : 1), h.Feet + s.N, false, "order.lands"); if (a != Answer.Miss) { Hits++; _w.Once("What he has struck lands when the castle breathes.", 260); } }
+            if (s.Holds(h.Feet, Tall, .34f)) { var a = h.Struck((Late ? 18 : 21) * (Thaws(s.Middle) ? .3f : 1), h.Feet + s.N, false, "order.lands"); if (a != Answer.Miss) { Hits++; _w.Once("What he has struck lands when the castle breathes.", 260); } }
             if (Hostile && _bare == 0 && (s.Holds(Feet, 1.9f, .62f) || s.Holds(Heart, .62f))) Struck(s);
         }
     }
@@ -146,7 +153,7 @@ internal sealed class Lord : Foe
     }
 
     /// <summary>Ticks until the blow is there.</summary>
-    public override int Soon => Mood == Order.Shoves && !_met && Ticks <= 26 ? 26 - Ticks : Mood == Order.Strikes && Ticks <= Winds ? Winds - Ticks : -1;
+    public override int Soon => Mood == Order.Shoves && !_met && Ticks <= 26 ? 26 - Ticks : Mood == Order.Strikes && Ticks <= Winds ? Winds - Ticks : Guard.Soon;
     public override void Touch()
     {
         var h = _w.Hunter; if (Mood != Order.Shoves || _met || Ticks is < 25 or > 29) return; var to = Flat(h.Feet - Feet); if (Length(to) > 1.95f || Dot(Unit(to), Ahead) < .5f) return; var a = h.Struck(11, Feet, true, "order.shove"); if (a == Answer.Miss) return; if (a == Answer.Parried) { _shoved = 200; Go(Order.Reels); } else { _met = true; Hits++; }
@@ -192,6 +199,8 @@ internal sealed class Lord : Foe
             // He puts his head back, and it comes out of the iron mouth.
             case Order.Breathes: float puff = S(t / 14) * (1 - S((t - 30) / 16)); p.Spine = new(0, 1, .10f * puff); p.Front = new(0, .15f * puff - .05f, -1); p.Hips.Y -= .02f * (1 - puff); eyes = 1; break;
             case Order.Shoves: float draw = S(t / 20), out_ = S((t - 22) / 5) * (1 - S((t - 36) / 26)); p = LordPose.Held(p, new(.10f, 1.18f + .06f * draw, -.22f - .30f * out_ + .06f * draw), new(.75f, .62f, -.10f), new(0, .1f, -1)); p.Spine = new(0, 1, .12f * draw * (1 - out_) - .34f * out_); p.Hips.Z += .05f * draw - .16f * out_; p.Twist = -.35f * out_; quick = t < 20 ? .16f : .5f; break;
+            // The sword goes up while the spears come down. Then it comes down to the floor, and nothing in him moves.
+            case Order.Commands: float lifts = S(t / 50), falls = S((t - LordGuards.Warns + 6) / 7); p = LordPose.Held(p, new(.02f, 1.10f + .62f * lifts - .74f * falls, -.34f + .10f * lifts - .10f * falls), new(0, 1 - 1.95f * falls, .10f - .5f * falls), new(0, 0, -1)); p.Spine = new(0, 1, .12f * lifts - .22f * falls); quick = falls > 0 ? .5f : .14f; eyes = 1; break;
             case Order.Reels: float push = S(t / 8) * (1 - S((t - 26) / 34)); p = LordPose.Held(p, new(.22f, 1.35f, -.26f), new(.55f, .75f, .15f), new(0, .3f, -1)); p.Spine = new(.10f * push, 1, .26f * push); p.Hips.Z += .10f * push; quick = .3f; break;
             // It has struck him: down on one knee, his weight on the sword.
             case Order.Bursts: float down = S(t / 12) * (1 - S((t - 120) / 44)); p = SatoriPose.Mix(LordPose.Stand, LordPose.Knee, down); p.Spine.X += .03f * MathF.Sin(t * .09f); p.Front.Y -= .15f * MathF.Max(0, MathF.Sin(t * .07f)); steps = down < .2f; quick = .22f; eyes = .1f; break;
@@ -213,7 +222,7 @@ internal sealed class Lord : Foe
 
     public override void Draw(Canvas canvas)
     {
-        if (Mood == Order.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); int first = canvas.Scene.Batches.Count; LordLook.Draw(canvas, _motion, canvas.Between(_from, Feet), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)), Ice, float.Lerp(_eyesWas, _eyes, canvas.Blend), _thaw);
+        if (Mood == Order.Gone) return; if (!(Mood is Order.Falls or Order.Remembers && Ticks >= 330)) Guard.Draw(canvas); var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); int first = canvas.Scene.Batches.Count; LordLook.Draw(canvas, _motion, canvas.Between(_from, Feet), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)), Ice, float.Lerp(_eyesWas, _eyes, canvas.Blend), _thaw);
         // A cold edge along the helmet and the shoulders, from behind him wherever one stands. It is for him alone, or the wall behind him would be as bright.
         var all = canvas.Scene.Batches; for (int i = first; i < all.Count; i++) all[i] = all[i] with { Layers = all[i].Layers | Edged }; var neck = canvas.Between(_from, Feet) + new Vector3(0, 1.62f * Size, 0); var away = Vector3.Normalize((neck - canvas.Eye) with { Y = 0 } + new Vector3(0, 0, .001f)); var beside = new Vector3(-away.Z, 0, away.X);
         foreach (int side in (int[])[-1, 1]) canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(neck + (away * .85f + beside * (side * 1.0f) + new Vector3(0, .55f, 0)) * Size, (side < 0 ? new Vector3(.40f, .86f, 1) : new(.66f, .60f, 1)) * (side < 0 ? 5.0f : 3.4f) * Size * Size, 3.4f * Size) with { Scatter = 0, Specular = .5f, Layers = Edged, ShadowLayers = 0 });
