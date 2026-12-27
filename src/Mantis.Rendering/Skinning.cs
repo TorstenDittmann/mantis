@@ -68,9 +68,10 @@ public sealed class SkinPart
         ArgumentNullException.ThrowIfNull(joints);
         ArgumentNullException.ThrowIfNull(inverseBind);
         ArgumentNullException.ThrowIfNull(weights);
-        if (mesh.Vertices is not { Length: > 0 } || mesh.Indices == null ||
-            mesh.Indices.Any(i => i >= mesh.VertexCount))
-            throw new ArgumentException("Expected a nonempty vertex buffer with valid indices.", nameof(mesh));
+        var vertices = mesh.Vertices.AsSpan();
+        bool valid = vertices.Length > 0 && mesh.Indices != null;
+        foreach (uint index in mesh.Indices.AsSpan()) valid &= index < (uint)vertices.Length;
+        if (!valid) throw new ArgumentException("Expected a nonempty vertex buffer with valid indices.", nameof(mesh));
         if (weights.Length != mesh.VertexCount)
             throw new ArgumentException("Expected one set of weights per vertex.", nameof(weights));
         if (joints.Length == 0 || joints.Length != inverseBind.Length)
@@ -97,11 +98,11 @@ public sealed class SkinPart
         var normalized = new SkinWeights[weights.Length];
         for (int i = 0; i < weights.Length; i++)
         {
-            var v = mesh.Vertices[i];
+            ref readonly var v = ref vertices[i];
             if (!SkinnedModel.Finite(v.Position) || !SkinnedModel.Finite(v.Normal) || !Finite(v.Color) ||
                 !float.IsFinite(v.UV.X) || !float.IsFinite(v.UV.Y))
                 throw new ArgumentException("Expected finite vertex data.", nameof(mesh));
-            var w = weights[i];
+            ref readonly var w = ref weights[i];
             if ((uint)w.A >= joints.Length || (uint)w.B >= joints.Length ||
                 (uint)w.C >= joints.Length || (uint)w.D >= joints.Length)
                 throw new ArgumentException("Invalid joint palette index.", nameof(weights));

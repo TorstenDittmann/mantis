@@ -36,16 +36,22 @@ internal static class Living
         /// <summary>Move it up to a tick. It stands at <paramref name="feet"/> and does an act of <see cref="ElderActs"/>, or nothing.</summary>
         public void Move(int tick, Vector3 feet, float yaw, string? act, Vector3? target, Vector3? watch, bool dead = false)
         {
-            if (_settles is { } settles) { if (settles.IsCompleted || Thrift.Curtain || Studio.Stage != null) { settles.Wait(); _settles = null; } else return; }
-            if (act != _was) (_was, _since) = (act, 0); if (_done < 0 || tick < _done || tick - _done > 90) _done = tick - 60;
-            // A second goes by before it is seen, so that nothing about it still swings into place. For a crowd that is too much for one picture.
-            if (tick - _done > 12 && !Work.Alone) { _settles = Task.Run(Steps); if (!Thrift.Curtain && Studio.Stage == null) return; _settles.Wait(); _settles = null; } else Steps();
+            if (_settles is { } settles) { if (settles.IsCompleted || Thrift.Curtain || Heaven.Still) { settles.Wait(); _settles = null; } else return; }
+            if (act != _was) (_was, _since) = (act, 0); int came = tick - _seen; _seen = tick; if (_done < 0 || tick < _done || tick - _done > 90) (_done, came) = (tick - 60, 0);
+            // A second goes by before it is seen, so that nothing about it still swings into place. For a crowd that is too much for one picture: a worker does it, or a browser in a few pictures.
+            _behind = false;
+            if (tick - _done > 12 && !Thrift.Curtain && !Heaven.Still)
+            {
+                if (!Work.Alone) { _settles = Task.Run(Steps); return; }
+                int most = _done + Math.Max(6, came * 2); if (_behind = tick > most) tick = most;
+            }
+            Steps();
             void Steps() { for (; _done < tick; _done++) _motion.Tick(new(feet, yaw, act, _since++, "none", 0, target, watch, false, dead), at => at with { Y = feet.Y }); }
         }
-        private Task? _settles;
+        private Task? _settles; private int _seen; private bool _behind;
         public void Draw(Scene scene, Vector3 eye, float blend, float alive, string id, float crude = 0, float close = 9, float size = 1)
         {
-            if (_settles != null) return; var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); if (_motion.Bones[0].Name == null) return; bool near = Vector3.Distance(at, eye) < close;
+            if (_settles != null || _behind) return; var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); if (_motion.Bones[0].Name == null) return; bool near = Vector3.Distance(at, eye) < close;
             var pose = near ? _near ??= Near.CreatePose(SkinningMode.Gpu) : _far ??= Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, blend)) * Matrix4x4.CreateTranslation(at), new(0, crude, alive, 1));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id };
         }
@@ -212,6 +218,8 @@ internal static class Living
     public static void Every(Scene scene, in Sight sight)
     {
         var at = sight.Eye + sight.Forward * 6; var flesh = new Flesh(); flesh.Add(at, 0, 1, 1, .3f, 0, 0, 1); flesh.Reach(at, at + Vector3.UnitX, at + Vector3.One, at + Vector3.UnitY * 2, .3f, .1f, 0, 2); flesh.Eye(at, -sight.Forward, .2f, 1, 1, 1); flesh.Draw(scene, 1, "every-mass");
+        // A figure of its own is still settling while the page is read, so one that has nothing to settle stands here for all of them.
+        foreach (var body in (SkinnedModel[])[Near, Far]) body.CreatePose(SkinningMode.Gpu).AddTo(scene, Matrix4x4.CreateTranslation(at), new(0, 0, 1, 1));
         scene.Batches.Add(Fire([(at, 1, 1, 0)], "every-fire")); scene.Batches.Add(Vault(sight.Eye, 1, false)); Shallows.Draw(scene, sight, sight.Eye.Y + 20, 0, .5f, 1);
     }
 
