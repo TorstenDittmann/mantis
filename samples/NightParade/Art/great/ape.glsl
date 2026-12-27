@@ -1,4 +1,4 @@
-// Face, hands and feet of the giant ape, painted. Vertex color: x how red, y how open to the light, z what it is, w how much hair grows over it, or below 0 the wet side of the lip.
+// Face, hands and feet of the giant ape, painted. Vertex color: x how red (below 0: the pale palm of a hand), y how open to the light, z what it is, w how much hair grows over it, or below 0 the wet side of the lip.
 //= HAND vec4(.6, 3., .45, .12) HOLD .12
 //   0 skin, 1 horn, 2 eye, 3 tooth, 4 gum, 5 tongue, 6 silk, 7 maple leaf, 8 lacquer, 9 straw
 //   instance: x how angry the eyes burn, y how much they throw the lantern back; data: a cut in the world, see cut.glsl
@@ -8,7 +8,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (kind < .5) {
         // Violet grey, and over it the red mask with a clear edge. It is wine in the folds and nearly orange on what stands out.
         vec3 dark = mix(vec3(.040, .032, .046), vec3(.150, .110, .115), .30 * big + .75 * up * open), red = mix(mix(vec3(.100, .006, .022), vec3(.400, .022, .016), smoothstep(.10, .60, open)), vec3(.600, .075, .024), smoothstep(.55, 1., open) * up * .8);
-        float mask = smoothstep(.40, .60, i.color.x); c = mix(dark, red, mask); c = mix(c, vec3(.022, .012, .020), (1. - abs(2. * smoothstep(.12, .88, i.color.x) - 1.)) * .7 * step(.02, i.color.x)); c = mix(c, vec3(.100, .066, .056), clamp(i.color.w, 0., 1.));
+        dark = mix(dark, mix(vec3(.170, .090, .085), vec3(.560, .400, .330), .25 * big + .75 * open), smoothstep(-.15, -.75, i.color.x + .25 * (big - .5))); float mask = smoothstep(.40, .60, i.color.x); c = mix(dark, red, mask); c = mix(c, vec3(.022, .012, .020), (1. - abs(2. * smoothstep(.12, .88, i.color.x) - 1.)) * .7 * step(.02, i.color.x)); c = mix(c, vec3(.100, .066, .056), clamp(i.color.w, 0., 1.));
         float wet = smoothstep(.15, .7, -i.color.w); c = mix(c, vec3(.200, .040, .055) * mix(.25, 1., open), wet); rough = mix(.62, .28, wet);
     } else if (kind < 1.5) { c = mix(vec3(.018, .015, .022), vec3(.110, .090, .095), i.color.x * .5 + .4 * up); rough = .32; }
     else if (kind < 2.5) {

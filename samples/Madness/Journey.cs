@@ -51,7 +51,7 @@ internal sealed class Journey
         else
         {
             // The chapter that comes next waits behind the title.
-            Recall(); var next = Book.Open(_kept?.Chapter ?? 1); world.Enter(next, next.Beats[0], true); _untouched = _kept == null; _menus.Title(false);
+            Recall(); var next = Fresh(_kept?.Chapter ?? 1); world.Enter(next, next.Beats[0], true, same: next == Looked); _untouched = _kept == null; _menus.Title(false);
         }
     }
 
@@ -62,7 +62,10 @@ internal sealed class Journey
     private void Go(Phase phase) => (Ended, Phase, Age, _shut) = (Phase == Phase.Play && phase == Phase.Page, phase, 0, -1);
     /// <summary>Whether the page lies there because a chapter is over. Then it comes out of the dark, and after the title it just turns.</summary>
     public bool Ended { get; private set; }
-    private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); Mark(beat, known); }
+    private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now, same: chapter == Looked); Looked = null; Mark(beat, known); }
+    /// <summary>A chapter whose places are there and that nobody has played, because only its looks went through it. Whoever begins it gets those places, laid once more, and nothing of them is made again.</summary>
+    public Chapter? Looked { private get; set; }
+    private Chapter Fresh(int number) => Looked is { } there && there.Number == number ? there : Book.Open(number);
     private void Mark(Beat beat, string[] known) { _untouched = false; if (beat == Chapter.Beats[0]) _starts[Chapter.Number] = known; _reached = Math.Max(_reached, Chapter.Number); _facts = known; _beat = beat.Name; Keep(); }
     // The first chapter stands behind the title as a new game begins it. So whoever has no save goes into that one and does not wait for another.
     private bool _untouched;
@@ -72,17 +75,18 @@ internal sealed class Journey
     /// <summary>Start from the first chapter, or from the save.</summary>
     public void Start(bool saved)
     {
-        world.Talk.Forget(); if (saved && _kept is var (number, name, facts)) { var chapter = Book.Open(number); Begin(chapter, chapter.Find(name), facts, false); }
-        else { _starts.Clear(); if (_untouched) Mark(world.Beat, []); else { var first = Book.Open(1); Begin(first, first.Beats[0], [], false); } } Turn();
+        world.Talk.Forget(); if (saved && _kept is var (number, name, facts)) { var chapter = Fresh(number); Begin(chapter, chapter.Find(name), facts, false); }
+        else { _starts.Clear(); if (_untouched) { Looked = null; Mark(world.Beat, []); } else { var first = Fresh(1); Begin(first, first.Beats[0], [], false); } } Turn();
     }
     /// <summary>Begin a chapter again that was reached before, with what had happened until then.</summary>
-    public void Return(int number) { var chapter = Book.Open(number); world.Talk.Forget(); Begin(chapter, chapter.Beats[0], _starts.TryGetValue(number, out var facts) ? facts : [.. Known(chapter, null)], false); Turn(); }
+    public void Return(int number) { var chapter = Fresh(number); world.Talk.Forget(); Begin(chapter, chapter.Beats[0], _starts.TryGetValue(number, out var facts) ? facts : [.. Known(chapter, null)], false); Turn(); }
 
     /// <summary>Begin every beat of this chapter in turn, so that the hosts can see what it needs. Reset the game afterwards.</summary>
-    public IEnumerable<Beat> Rehearse()
+    /// <param name="all">Also those on another ground. Without that they are looked at when somebody gets there.</param>
+    public IEnumerable<Beat> Rehearse(bool all)
     {
-        var chapter = Chapter; _stage = "rehearsal";
-        foreach (var beat in chapter.Beats) { world.Facts.Clear(); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, true, same: true); Go(Phase.Play); yield return beat; }
+        var chapter = Chapter; _stage = "rehearsal"; string here = chapter.Here;
+        foreach (var beat in chapter.Beats.Where(b => all || chapter.Ground(b.Name) == here)) { world.Facts.Clear(); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, true, same: true); Go(Phase.Play); yield return beat; }
     }
 
     /// <summary>Go through the beats that are still to come on this ground of another world, in the same places. It says false while the ground is still laid.</summary>

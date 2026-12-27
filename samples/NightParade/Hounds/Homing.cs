@@ -103,7 +103,7 @@ internal sealed class Homing
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (!Games.TryGetValue(w, out var n)) return; foreach (var g in n.Going) if (canvas.Sees(g.Body.Feet, 2, 90)) g.Body.Draw(canvas, 90, true); if (n._round != null) foreach (var c in n._round) if (canvas.Sees(c.Feet, 2, 80)) c.Draw(canvas, 80, true);
+        if (!Games.TryGetValue(w, out var n)) return; foreach (var g in n.Going) if (canvas.Sees(g.Body.Feet, 2, 90)) g.Body.Draw(canvas, 90, true); if (n._round != null) foreach (var c in n._round) if (canvas.Sees(c.Feet, 2, 80)) c.Draw(canvas, 80, true, 16);
         if (n._flown < 0) return; n._crows.Eye = canvas.Eye; float t = (n._flown + canvas.Blend) / 60;
         for (int i = 0; i < n._many; i++) { float own = Craft.Roll(i, 61), high = 8.5f + 3 * Craft.Roll(i, 62); var at = n._from + n._on * (8.4f * t - 2.2f * i - own) + Right(n._on) * ((i % 2 == 0 ? 1 : -1) * (.8f + .7f * i * .5f) + .4f * MathF.Sin(t * .9f + i)); at.Y = Ground.Height(at.X, at.Z) + high + .25f * MathF.Sin(t * 1.3f + i * 2); n._crows.Fly(at, n._on, .05f * MathF.Sin(t + i), t * 3.4f + own * 5, .75f, false); }
         n._crows.Draw(canvas.Scene);
