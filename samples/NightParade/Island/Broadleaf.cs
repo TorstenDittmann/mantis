@@ -107,7 +107,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
             int sides = level switch { 0 => (int[])[10, 6, 3, Boughs[0] == Bloom ? 3 : 0], 1 => [6, Needles ? 3 : 4, 0, 0], _ => [4, Needles ? 3 : 0, 0, 0] } is var n ? limb.Depth < 0 ? n[1] : n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0, root = limb.Depth < 0, fine = level == 0 && Ancient && limb.Depth < 2; int bits = limb.Line.Length - 1, rows = fine ? low ? 16 : 8 : low && level == 0 ? bits * 2 : level == 2 ? 2 : limb.Depth > 1 || level == 1 && !low ? Math.Min(bits, 2) : bits; if (fine) sides = low ? 30 : 9;
             shape.Grid(sides, rows, true, (i, j) =>
             {
-                float t = (float)j / rows; var (at, y) = Skin(limb, k, t, -(i % sides) * Tau / sides, fine);
+                float t = (float)j / rows; var (at, y) = Skin(limb, k, t, (i % sides) * Tau / sides, fine);
                 return (at, new Vector4(low || root ? Math.Clamp(.4f + y * 1.4f, .4f, 1) : .75f, root ? .55f : low ? .8f * Exp(-y / 1.6f) + .25f : .30f * (1 - t) * (limb.Depth == 1 ? 1 : 0), Math.Clamp(y / Height, 0, 1), 1), new Vector2((float)i / sides * Max(Round(turns * limb.Wide / Radius), .34f), -t * Vector3.Distance(limb.Line[0], limb.Line[^1]) / 1.8f));
             });
         }

@@ -36,7 +36,7 @@ internal static class LanternBody
 
     /// <summary>How far a point of the paper is from the holes of the eyes, in metres. Below 0 there is no paper.</summary>
     /// <remarks>One is a great round hole, the other a slit.</remarks>
-    private static float Hole(float a, float y)
+    internal static float Hole(float a, float y)
     {
         if (Abs(a) > 1.3f) return 1; float x = Abs(a) * .165f - .0775f, up = y - EyeHigh - Lift(a); bool great = a > 0; up -= great ? .10f * x : .42f * x; float r = new Vector2(x / (great ? .060f : .046f), up / (great ? .047f : up > 0 ? .0125f : .0165f)).Length() - 1;
         return r * (great ? .046f : .016f) + (great ? .010f : .005f) * (Noise.At(new Vector3(a * .165f, y, 3) * 70) - .5f);

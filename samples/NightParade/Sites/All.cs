@@ -60,6 +60,7 @@ internal static partial class All
         Wary,
         Watch,
         Wayside,
+        WhiteRoads,
         WetWoman,
         Whale,
         Wreck,

@@ -29,7 +29,7 @@ internal sealed class Umbrellas
 
     internal enum State : byte { Hangs, Stands, Falls, Hops, Gone }
     private sealed class One { public State Now; public int Since, Shakes = -1; public Vector3 At, Was, Way; public float Turn, Open, OpenWas; public int Hop, Of; }
-    private readonly One[] _all = [.. Enumerable.Range(0, Count).Select(_ => new One())]; private bool _here, _wet; private int _helps, _lost, _next, _his, _drain = -1; private readonly List<(Vector3 At, int Since)> _drops = [];
+    private readonly One[] _all = [.. Enumerable.Range(0, Count).Select(_ => new One())]; private bool _here, _wet; private int _helps, _lost, _next, _his, _drain = -1; private long _heard = -60; private readonly List<(Vector3 At, int Since)> _drops = [];
     public Vector3 Man => _feet; public bool Sits => _sits; public (int Yard, int Hung) Where => (_all.Count(a => a.Now == State.Stands), _all.Count(a => a.Now == State.Hangs));
     public int Shaking => _all.Count(a => a.Shakes >= 0); public int Lost => _lost; public int Helps => _helps; public int Away => _all.Count(a => a.Now is State.Hops or State.Falls or State.Gone);
     private static float Dice(int i, uint k = 0) => Maker.Dice(i, 1080 + k);
@@ -108,7 +108,8 @@ internal sealed class Umbrellas
         }
         a.Hop++; float u = Math.Clamp(a.Hop / (float)a.Of, 0, 1), air = Math.Clamp((u - .28f) / .72f, 0, 1); if (air > 0 && u < 1) { var p = a.At + Scale(a.Way, 1 / (a.Of * .72f)); a.At = p with { Y = Ground.Height(p.X, p.Z) + 1.5f * air * (1 - air) }; }
         // It gathers itself, and the paper opens wide on the way down.
-        a.Open = u < .28f ? 1 - .45f * u / .28f : .55f + .45f * Easing.Smooth(air * 1.6f); if (u < 1) return; a.At.Y = Ground.Height(a.At.X, a.At.Z); a.Hop = 0; float ear = Far(a.At, w.Hunter.Feet); if (ear < 26 && (_drain < 0 || Dice(i + a.Since, 14) < .35f)) w.Cue("geta", a.At, .55f);
+        a.Open = u < .28f ? 1 - .45f * u / .28f : .55f + .45f * Easing.Smooth(air * 1.6f); if (u < 1) return; a.At.Y = Ground.Height(a.At.X, a.At.Z); a.Hop = 0; float ear = Far(a.At, w.Hunter.Feet); // Forty of them are not forty sounds: one hears the nearest, and at most one in a second.
+        if (ear < 26 && w.Tick - _heard is < 0 or >= 60 && !_all.Any(b => b != a && b.Now == State.Hops && Far(b.At, w.Hunter.Feet) < ear)) { _heard = w.Tick; w.Cue("geta", a.At, .55f); }
         if (Far(a.At, Middle) > 46 || a.Since > 60 * 50 && !Seen(w.Hunter, a.At)) { a.Now = State.Gone; a.Since = 0; }
     }
     private static Vector3 Road(Vector3 at, int way) { float best = 99; Vector3 go = new(way * 4, 0, 0); for (int k = -4; k <= 4; k++) { var (s, c) = SinCos(k * .22); var p = new Vector3((float)c * way * 4, 0, (float)s * 4); float off = Isle.RoadOff(at.X + p.X, at.Z + p.Z) + .12f * Math.Abs(k); if (off < best) (best, go) = (off, p); } return go; }
