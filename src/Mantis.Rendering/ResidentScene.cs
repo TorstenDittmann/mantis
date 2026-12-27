@@ -333,20 +333,50 @@ public sealed class ResidentScene
         {
             var pages = Ordered();
             drawn = new(pages.Count);
-            foreach (var page in pages) drawn.Add(page.Packed ??= Pack(page));
+            // Foliage registers the same plants for several detail levels. Share their two large uploads
+            // when rebuilding those pages together. Each level still has its own bounds and visibility tests.
+            Dictionary<(Instance[], float[]), Page>? levels = null;
+            foreach (var page in pages)
+            {
+                if (page.Packed == null)
+                {
+                    ResidentPage? shared = null;
+                    if (_pages.Count > 1 && page.Key.Passes == RenderPass.Color && page.Cells.Values.First() is { Reaches: { } reaches } first)
+                    {
+                        levels ??= [];
+                        var key = (first.Batch.Instances, reaches);
+                        if (levels.TryGetValue(key, out var other) && SamePlants(page, other))
+                            shared = other.Packed!.Value.Resident;
+                        else levels[key] = page;
+                    }
+                    page.Packed = Pack(page, shared);
+                }
+                drawn.Add(page.Packed.Value);
+            }
         }
         _drawnDistance = false;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn)) _drawnDistance |= batch.Resident!.UsesDistance;
         return _drawn = drawn;
     }
 
-    internal Batch Pack(Page page)
+    // One matching cell is only a hint. Mesh parts can split across pages at different places.
+    private static bool SamePlants(Page a, Page b)
     {
-        var instances = new Instance[page.Count];
+        if (a.Cells.Count != b.Cells.Count) return false;
+        using var other = b.Cells.Values.GetEnumerator();
+        foreach (var cell in a.Cells.Values)
+            if (!other.MoveNext() || cell.Batch.Instances != other.Current.Batch.Instances || cell.Reaches != other.Current.Reaches)
+                return false;
+        return true;
+    }
+
+    internal Batch Pack(Page page, ResidentPage? shared = null)
+    {
+        var instances = shared?.Instances ?? new Instance[page.Count];
         var data = page.Key.Data ? new Vector4[page.Count] : null;
         var charts = page.Key.Lightmap != null ? new Vector4[page.Count] : null;
         var records = new ResidentBlock[page.Blocks];
-        Vector4[]? reaches = null;
+        Vector4[]? reaches = shared?.Reaches;
         // Store shared ancestor tests after the draw blocks in the same storage binding.
         // Flat registrations have no trailer. Index zero always denotes the end of a chain.
         Dictionary<LodRange, int>? indices = null;
@@ -369,10 +399,10 @@ public sealed class ResidentScene
         foreach (var cell in page.Cells.Values)
         {
             var batch = cell.Batch;
-            batch.Instances.CopyTo(instances, first);
+            if (shared == null) batch.Instances.CopyTo(instances, first);
             batch.Data?.CopyTo(data!, first);
             batch.Lightmap?.Charts.CopyTo(charts!, first);
-            if (cell.Reaches != null)
+            if (shared == null && cell.Reaches != null)
             {
                 if (reaches == null) Array.Fill(reaches = new Vector4[(page.Count + 3) / 4], new(float.MaxValue));
                 cell.Reaches.CopyTo(MemoryMarshal.Cast<Vector4, float>(reaches.AsSpan())[first..]);

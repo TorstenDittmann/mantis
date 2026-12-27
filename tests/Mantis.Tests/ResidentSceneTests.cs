@@ -64,6 +64,64 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void FoliageLevelsSharePackedPlantsButKeepTheirOwnVisibilityAndEdits()
+    {
+        var world = new ResidentScene();
+        var coarse = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices[..18]);
+        var origin = new BatchBounds(Vector3.Zero, Vector3.Zero);
+        int last = 0;
+        foreach (var cell in new[] { Cell(0), Cell(.25f, 2) })
+        {
+            var fine = cell with { Passes = RenderPass.Color };
+            float[] reaches = [.. Enumerable.Repeat(30f, cell.Instances.Length)];
+            last = world.Add(fine, [new(origin, 0, 10)], reaches, blend: true);
+            world.Add(fine with { Mesh = coarse }, [new(origin, 10)], reaches, blend: true);
+        }
+        var scene = new Scene { Lighting = new Lighting() };
+        world.AppendTo(scene);
+        var near = scene.Batches[0].Resident!;
+        var far = scene.Batches[1].Resident!;
+        Assert.Same(near.Instances, far.Instances);
+        Assert.NotNull(near.Reaches);
+        Assert.Same(near.Reaches, far.Reaches);
+        Assert.NotSame(near.Blocks, far.Blocks);
+        var runs = new (int First, int Count)[near.MaxRuns];
+        Assert.Equal(1, near.Visible(Matrix4x4.Identity, default, false, runs));
+        Assert.Equal((0, 3), runs[0]);
+        Assert.Equal(0, far.Visible(Matrix4x4.Identity, default, false, runs));
+        Assert.Equal(1, far.Visible(Matrix4x4.Identity, new(12, 0, 0), false, runs));
+
+        Assert.True(world.Remove(last));
+        scene.Batches.Clear();
+        world.AppendTo(scene);
+        Assert.Single(scene.Batches[0].Instances);
+        Assert.Same(far, scene.Batches[1].Resident);
+        Assert.Equal(3, far.Instances.Length);
+        Assert.NotSame(near.Reaches, scene.Batches[0].Resident!.Reaches);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SharingPlantsRequiresEveryInstanceAndReachArrayToMatch(bool changeInstances)
+    {
+        var world = new ResidentScene();
+        var first = Cell(0) with { Passes = RenderPass.Color };
+        var last = Cell(.25f) with { Passes = RenderPass.Color };
+        float[] start = [10], end = [20];
+        world.Add(first, [], start, blend: false);
+        world.Add(last, [], end, blend: false);
+        world.Add(first with { Id = "other" }, [], start, blend: false);
+        if (changeInstances) last = last with { Instances = [.. last.Instances] };
+        else end = [.. end];
+        world.Add(last with { Id = "other" }, [], end, blend: false);
+        var scene = new Scene { Lighting = new Lighting() };
+        world.AppendTo(scene);
+        Assert.NotSame(scene.Batches[0].Instances, scene.Batches[1].Instances);
+        Assert.NotSame(scene.Batches[0].Resident!.Reaches, scene.Batches[1].Resident!.Reaches);
+    }
+
+    [Fact]
     public void SmallCellsSpillToAnotherPageAtTheBlockLimit()
     {
         var world = new ResidentScene();

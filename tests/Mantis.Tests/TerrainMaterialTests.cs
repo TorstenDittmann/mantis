@@ -357,7 +357,7 @@ public class TerrainMaterialTests
         var own = geometry.Get(default, default).Instances[0].Color;
         Assert.Equal(256.5f / 257, 32 * own.X + own.Z, .0001f);
         geometry.SetWeightDetail(default, null);
-        Assert.Equal(fine.Pixels, Image(default).Pixels);
+        Assert.Equal(chain.Data, Image(default).Prepared!.Fallback.Data);
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.SetWeightDetail(default, 17));
 
         geometry.WeightDetail = 1;

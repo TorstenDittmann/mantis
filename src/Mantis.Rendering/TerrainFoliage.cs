@@ -207,8 +207,8 @@ public sealed class TerrainFoliage : IDisposable
     /// <summary>Plants that are placed now, over all layers.</summary>
     public int Plants => _kinds.Sum(k => k.Patches.Values.Sum(p => p.Plants));
     /// <summary>
-    /// Bytes of plant transforms for all detail levels and shadows. The CPU keeps them twice and the GPU once, plus
-    /// room for the visible ones.
+    /// Budgeted bytes of plant transforms and reach distances. Each level and shadow counts separately,
+    /// even when the renderer can share their buffers.
     /// </summary>
     public long InstanceBytes
     {
@@ -372,6 +372,12 @@ public sealed class TerrainFoliage : IDisposable
             foreach (var want in _missing) left -= _kinds[want.Kind].Refused.GetValueOrDefault(want.Tile);
             if (left < 0) Fit();
         }
+        // On a seek all missing tiles have to be ready together. Place independent tiles
+        // concurrently, but always commit in distance order. A byte budget can reject a tile
+        // after the previous one joins, so leave those decisions in the serial loop.
+        var ready = details is { Wait: true, Loads: > 1 } && !limited && _missing.Count > 1 &&
+            !OperatingSystem.IsBrowser() && _kinds.All(static k => k.Jobs.Count == 0)
+            ? PlaceTogether(details.Loads) : null;
         for (int i = 0; i < _missing.Count;)
         {
             var (_, _, k, tile) = _missing[i];
@@ -383,11 +389,12 @@ public sealed class TerrainFoliage : IDisposable
                 continue;
             }
             if (maxTiles-- <= 0) break;
+            kind.Jobs.Remove(tile);
+            if (ready?[i].Error is { } error) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
+            var plan = ready?[i].Plan ?? job?.Plan.GetAwaiter().GetResult() ?? Now(kind, tile);
             // Consume a run in one go. Only a worker finishing ahead of another leaves a gap.
             if (i == first) { first++; i++; }
             else _missing.RemoveAt(i);
-            kind.Jobs.Remove(tile);
-            var plan = job?.Plan.GetAwaiter().GetResult() ?? Now(kind, tile);
             if (limited) left += kind.Refused.GetValueOrDefault(tile) - plan.Bytes;
             Join(kind, tile, plan);
             // This can take tiles after this one off the list.
@@ -452,6 +459,32 @@ public sealed class TerrainFoliage : IDisposable
             var min = new Vector3((float)((double)tile.X * size), low, (float)((double)tile.Z * size));
             return Vector3.Distance(eye, Vector3.Clamp(eye, min, new(min.X + size, high, min.Z + size)));
         }
+    }
+
+    private (Plan? Plan, Exception? Error)[] PlaceTogether(int loads)
+    {
+        // Terrain is only queried on the simulation thread. Unlike Start, the workers
+        // finish inside Append and can borrow the original heights without a copy.
+        float cell = _terrain.CellSize;
+        var samples = new ReadOnlyMemory<float>[_missing.Count];
+        for (int i = 0; i < samples.Length; i++) samples[i] = _terrain.BorrowSamples(_missing[i].Tile);
+        var plans = new (Plan? Plan, Exception? Error)[samples.Length];
+        Parallel.For(0, plans.Length, new ParallelOptions { MaxDegreeOfParallelism = loads }, (i, loop) =>
+        {
+            var want = _missing[i];
+            var kind = _kinds[want.Kind];
+            try
+            {
+                plans[i].Plan = Place(kind.Layer, kind.Box, kind.Fades, want.Tile, samples[i].Span, cell, default);
+            }
+            catch (Exception error)
+            {
+                // Let nearer tiles finish so the caller sees the same first failure and placed tiles.
+                plans[i].Error = error;
+                loop.Break();
+            }
+        });
+        return plans;
     }
 
     private void Start(int loads)
@@ -538,55 +571,72 @@ public sealed class TerrainFoliage : IDisposable
         int quarters = points.Count > 4 * InstanceBlocks.Size ? 2 : 1;
         int tiers = layer.Dense < 1 ? Math.Clamp(points.Count / (quarters * quarters * InstanceBlocks.Size), 1, 4) : 1;
         float size = TerrainTile.Size * cell, half = size / quarters;
-        var buckets = new List<(Instance Plant, float Vanish)>[quarters * quarters * tiers];
-        for (int i = 0; i < buckets.Length; i++) buckets[i] = [];
-        foreach (var point in points)
+        int Bucket(in ScatterPoint point)
         {
             int x = Math.Clamp((int)((point.Position.X - tile.X * size) / half), 0, quarters - 1);
             int z = Math.Clamp((int)((point.Position.Z - tile.Z * size) / half), 0, quarters - 1);
             int tier = Math.Min((int)(point.Rank * tiers), tiers - 1);
-            var tint = layer.Tint?.Invoke(point) ?? point.Tint;
-            float vanish = layer.Reach * (layer.Dense + (1 - layer.Dense) * point.Rank);
-            buckets[(z * quarters + x) * tiers + tier].Add((new(Transform(point, layer.Tilt), new(tint, fades ? vanish : 1)), vanish));
+            return (z * quarters + x) * tiers + tier;
         }
 
-        for (int bucket = 0; bucket < buckets.Length; bucket++)
+        // Count first so each page gets its final arrays directly. There are at most sixteen buckets.
+        Span<(int First, int Count)> buckets = stackalloc (int, int)[quarters * quarters * tiers];
+        buckets.Clear();
+        foreach (var point in points) buckets[Bucket(point)].Count++;
+        var pages = new List<(Instance[] Plants, float[] Reaches)>(buckets.Length);
+        foreach (ref var bucket in buckets)
         {
-            if (buckets[bucket].Count == 0) continue;
-            // Few objects fill a tile this far, but a page holds a limited number.
-            foreach (var plants in buckets[bucket].Chunk(ResidentScene.PageCapacity))
+            bucket.First = pages.Count;
+            while (bucket.Count > 0)
             {
-                Instance[] chunk = [.. plants.Select(static p => p.Plant)];
-                // Cards that dissolve at the end of their distance do not shrink as well.
-                var cards = fades && layer.Blend && layer.Levels.Any(static l => l.Meshes.Any(static m => m.Impostor != null))
-                    ? Array.ConvertAll(chunk, static p => p with { Color = p.Color with { W = 1 } }) : chunk;
-                float[] reaches = [.. plants.Select(static p => p.Vanish)];
-                var box = Bounds(chunk, mesh, layer.Sway);
-                plan.Min = Vector3.Min(plan.Min, box.Min);
-                plan.Max = Vector3.Max(plan.Max, box.Max);
-                for (int level = 0; level < layer.Levels.Length; level++)
-                {
-                    foreach (var part in layer.Levels[level].Meshes)
-                    {
-                        // The box bounds the blocks of plants that leave their meshes. Slack does so for single plants.
-                        plan.Color.Add((new Batch(part, part.Impostor != null ? cards : chunk)
-                        {
-                            Passes = RenderPass.Color, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, Bounds = layer.Sway > 0 ? box : null,
-                        }, level, reaches));
-                        plan.Bytes += chunk.Length * 84L;
-                    }
-                }
-                if (layer.Shadow is not { } shadow) continue;
-                int near = layer.SwayingShadow == null ? 0 : (1 << layer.SwayCascades) - 1;
-                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, ShadowCascades = Batch.AllCascades & ~near, ShadowMotion = layer.ShadowMotion });
-                plan.Bytes += chunk.Length * 80L;
-                if (layer.SwayingShadow is not { } swaying) continue;
-                plan.Casters.Add(new Batch(swaying, chunk)
-                {
-                    Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
-                });
-                plan.Bytes += chunk.Length * 80L;
+                int count = Math.Min(bucket.Count, ResidentScene.PageCapacity);
+                pages.Add((new Instance[count], new float[count]));
+                bucket.Count -= count;
             }
+        }
+        // Fill in scatter order, including calls to the layer's tint function.
+        foreach (var point in points)
+        {
+            ref var bucket = ref buckets[Bucket(point)];
+            int index = bucket.Count++;
+            var (plants, reaches) = pages[bucket.First + index / ResidentScene.PageCapacity];
+            int at = index % ResidentScene.PageCapacity;
+            var tint = layer.Tint?.Invoke(point) ?? point.Tint;
+            float vanish = layer.Reach * (layer.Dense + (1 - layer.Dense) * point.Rank);
+            plants[at] = new(Transform(point, layer.Tilt), new(tint, fades ? vanish : 1));
+            reaches[at] = vanish;
+        }
+
+        // Cards that dissolve at the end of their distance do not shrink as well.
+        bool dissolve = fades && layer.Blend && layer.Levels.Any(static l => l.Meshes.Any(static m => m.Impostor != null));
+        foreach (var (chunk, reaches) in pages)
+        {
+            var cards = dissolve ? Array.ConvertAll(chunk, static p => p with { Color = p.Color with { W = 1 } }) : chunk;
+            var box = Bounds(chunk, mesh, layer.Sway);
+            plan.Min = Vector3.Min(plan.Min, box.Min);
+            plan.Max = Vector3.Max(plan.Max, box.Max);
+            for (int level = 0; level < layer.Levels.Length; level++)
+            {
+                foreach (var part in layer.Levels[level].Meshes)
+                {
+                    // The box bounds the blocks of plants that leave their meshes. Slack does so for single plants.
+                    plan.Color.Add((new Batch(part, part.Impostor != null ? cards : chunk)
+                    {
+                        Passes = RenderPass.Color, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, Bounds = layer.Sway > 0 ? box : null,
+                    }, level, reaches));
+                    plan.Bytes += chunk.Length * 84L;
+                }
+            }
+            if (layer.Shadow is not { } shadow) continue;
+            int near = layer.SwayingShadow == null ? 0 : (1 << layer.SwayCascades) - 1;
+            plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, ShadowCascades = Batch.AllCascades & ~near, ShadowMotion = layer.ShadowMotion });
+            plan.Bytes += chunk.Length * 80L;
+            if (layer.SwayingShadow is not { } swaying) continue;
+            plan.Casters.Add(new Batch(swaying, chunk)
+            {
+                Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
+            });
+            plan.Bytes += chunk.Length * 80L;
         }
         return plan;
     }

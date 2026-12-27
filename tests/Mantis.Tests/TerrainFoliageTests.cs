@@ -246,6 +246,42 @@ public class TerrainFoliageTests
     }
 
     [Fact]
+    public void WaitingForNewTilesPreservesOrderAndPropagatesErrors()
+    {
+        var terrain = Load();
+        var layer = new FoliageLayer(new TerrainScatter(3, 1.5f), Levels) { Reach = 60, Shadow = Coarse };
+        using var direct = new TerrainFoliage(terrain, layer);
+        using var workers = new TerrainFoliage(terrain, layer) { Background = true };
+        var details = new DetailStream { Wait = true, Loads = 3, Ahead = 0 };
+        foreach (float x in new[] { 0f, 70, -40 })
+        {
+            Scene expected = View(x), actual = View(x, details);
+            direct.Append(expected);
+            workers.Append(actual, 0);
+            Assert.Equal(0, workers.Waiting);
+            Assert.Equal(expected.Batches.Count, actual.Batches.Count);
+            foreach (var (a, b) in expected.Batches.Zip(actual.Batches))
+            {
+                Assert.Same(a.Mesh, b.Mesh);
+                Assert.Equal(a.Instances, b.Instances);
+                Assert.Equal(a.Resident!.Reaches, b.Resident!.Reaches);
+            }
+        }
+
+        // On level ground four tiles tie for nearest. Their order is Z then X.
+        var flat = new Terrain((_, _) => 0);
+        flat.Stream(default, 60);
+        var brokenLayer = new FoliageLayer(new TerrainScatter(3, 4), Levels)
+        {
+            Tint = p => p.Position.Z >= 0 ? throw new InvalidDataException("south") :
+                p.Position.X >= 0 ? throw new InvalidDataException("east") : Vector3.One,
+        };
+        using var broken = new TerrainFoliage(flat, brokenLayer) { Background = true };
+        Assert.Equal("east", Assert.Throws<InvalidDataException>(() => broken.Append(View(0, details))).Message);
+        Assert.Equal(64, broken.Plants);
+    }
+
+    [Fact]
     public void AFrameThatWaitsHasAllItsPlants()
     {
         var terrain = Load(150);
@@ -531,6 +567,48 @@ public class TerrainFoliageTests
         var points = new List<ScatterPoint>();
         new PlacedPlants([new(9, 4)]).Collect(terrain, default(TerrainTile), points);
         Assert.Equal(1, Vector3.Dot(points[0].Normal, Vector3.Normalize(new(drawn[9].M21, drawn[9].M22, drawn[9].M23))), 5);
+    }
+
+    [Fact]
+    public void DensePlantsKeepScatterOrderWithinEachQuarterAndRankTier()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(default);
+        float[] ranks = [1, .375f, .75f, .125f, .625f, .25f, .5f, 0];
+        var scatter = new TerrainScatter(3, 1) { Jitter = 0, Adjust = p => p with { Rank = ranks[(int)p.Position.X % ranks.Length] } };
+        var tinted = new List<Vector3>();
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(scatter, new FoliageLevel(0, Fine))
+        {
+            Reach = 80, Dense = .5f, Tint = p => { tinted.Add(p.Position); return new(p.Turn, p.Rank, 1); },
+        });
+        var scene = View(0);
+        foliage.Append(scene);
+
+        var points = Collect(scatter, terrain, [default]);
+        Assert.Equal(points.Select(p => p.Position), tinted);
+        // A 32 by 32 grid fills all four tiers in each quarter. The last tier includes rank 1.
+        var expected = points.OrderBy(p => p.Position.Z >= 16).ThenBy(p => p.Position.X >= 16)
+            .ThenBy(p => Math.Min((int)(p.Rank * 4), 3)).ToArray();
+        var batch = Assert.Single(scene.Batches);
+        Assert.Equal(expected.Select(p => p.Position), batch.Instances.Select(i => i.Model.Translation));
+        Assert.Equal(expected.Select(p => new Vector4(p.Turn, p.Rank, 1, 1)), batch.Instances.Select(i => i.Color));
+        Assert.Equal(expected.Select(p => 80 * (.5f + .5f * p.Rank)), MemoryMarshal.Cast<Vector4, float>(batch.Resident!.Reaches.AsSpan()).ToArray());
+    }
+
+    [Fact]
+    public void OneDenseBucketSpillsOntoAnotherPageInOrder()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(default);
+        var plants = new PlacedPlant[ResidentScene.PageCapacity + 3];
+        for (int i = 0; i < plants.Length; i++) plants[i] = new(25, 25) { Rank = 1, Value = i };
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(new PlacedPlants(plants), new FoliageLevel(0, Fine))
+            { PlantsPerDraw = ResidentScene.PageCapacity });
+        var scene = View(0);
+        foliage.Append(scene);
+        Assert.Equal(new[] { ResidentScene.PageCapacity, 3 }, scene.Batches.Select(b => b.Instances.Length));
+        Assert.Equal(plants.Select(p => p.Value), scene.Batches.SelectMany(b => b.Instances).Select(i => i.Model.M44));
+        Assert.Equal(plants.Length * 84L, foliage.InstanceBytes);
     }
 
     [Fact]

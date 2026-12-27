@@ -31,6 +31,26 @@ public class TerrainTests
         Assert.Equal(5, new TerrainNoise(1, 5).Height(-3, 8));
     }
 
+    [Fact]
+    public void AlternatingSeedsAndCellsOnWorkersPreservesEveryHeight()
+    {
+        // A zero first octave key and another key that maps to the same slot.
+        TerrainLayer layer = new(8, 2);
+        TerrainNoise[] fields = [new(unchecked(0UL - 0x9E3779B97F4A7C15UL), 0, layer), new(6, 0, layer), Hills];
+        float[] x = [.5f, -.5f, -8, -8.125f, .75f, 8, 8.25f];
+        var expected = fields.Select(f => x.Select(v => f.Height(v, v / 2)).ToArray()).ToArray();
+        Assert.NotEqual(0, expected[0][0]);
+        Parallel.For(0, 32, i =>
+        {
+            for (int j = 0; j < x.Length; j++)
+            {
+                int at = (j + i) % x.Length;
+                for (int k = 0; k < fields.Length; k++)
+                    Assert.Equal(expected[k][at], fields[k].Height(x[at], x[at] / 2));
+            }
+        });
+    }
+
     [Theory]
     [InlineData(1f)]
     [InlineData(.75f)]

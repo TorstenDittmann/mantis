@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using Mantis.Core;
 
@@ -386,16 +387,25 @@ public sealed class TerrainGeometry : IDisposable
         if (Materials is not { } materials || Shading is not { } shading) return Shading;
         if (entry.Shading != null) return entry.Shading;
         int detail = DetailOf(tile), side = Size * detail + 1;
-        var shares = new Vector4[side * side];
-        for (int z = 0; z < side; z++)
-            for (int x = 0; x < side; x++) shares[z * side + x] = Share(_terrain.Samples(tile), x, z, detail);
-        // A neighbor with fewer weights filters between those it has. Take the same line along the shared edge.
-        Match(new(tile.X - 1, tile.Z), 0, side, along => (0, along));
-        Match(new(tile.X + 1, tile.Z), side - 1, side, along => (Size, along));
-        Match(new(tile.X, tile.Z - 1), 0, 1, along => (along, 0));
-        Match(new(tile.X, tile.Z + 1), (side - 1) * side, 1, along => (along, Size));
         var pixels = new byte[PreparedTexture.ChainBytes(TextureFormat.Rgba8, side, side)];
-        for (int size = side, at = 0; size > 0; at += size * size * 4, size /= 2) Shrink(shares, side, size, pixels.AsSpan(at));
+        // All levels filter the original shares. The space after them holds one edge while
+        // matching neighbors, then the horizontally filtered rows of the largest smaller level.
+        int count = side * side;
+        var scratch = ArrayPool<Vector4>.Shared.Rent(count + side * (side / 2));
+        try
+        {
+            var samples = _terrain.Samples(tile);
+            for (int z = 0; z < side; z++)
+                for (int x = 0; x < side; x++) scratch[z * side + x] = Share(samples, x, z, detail);
+            // A neighbor with fewer weights filters between those it has. Take the same line along the shared edge.
+            Match(samples, new(tile.X - 1, tile.Z), 0, side, along => (0, along));
+            Match(samples, new(tile.X + 1, tile.Z), side - 1, side, along => (Size, along));
+            Match(samples, new(tile.X, tile.Z - 1), 0, 1, along => (along, 0));
+            Match(samples, new(tile.X, tile.Z + 1), (side - 1) * side, 1, along => (along, Size));
+            for (int size = side, at = 0; size > 0; at += size * size * 4, size /= 2)
+                Shrink(scratch.AsSpan(0, count), scratch.AsSpan(count), side, size, pixels.AsSpan(at));
+        }
+        finally { ArrayPool<Vector4>.Shared.Return(scratch); }
         var image = new Atlas(new PreparedTexture(side, side, TextureRole.Data, 1, [new(TextureFormat.Rgba8, side, side, pixels)]));
         return entry.Shading = shading.With("weights", new TextureMap(image, 0, ClampToEdge, ClampToEdge, Trilinear, Linear, 4));
 
@@ -409,12 +419,11 @@ public sealed class TerrainGeometry : IDisposable
                 (float)((tile.Z * Size + (double)z / detail) * _terrain.CellSize), height, gradient.Length());
         }
 
-        void Match(TerrainTile neighbor, int start, int stride, Func<int, (int X, int Z)> quad)
+        void Match(ReadOnlySpan<float> samples, TerrainTile neighbor, int start, int stride, Func<int, (int X, int Z)> quad)
         {
             int fewer = DetailOf(neighbor);
             if (fewer >= detail) return;
-            var samples = _terrain.Samples(tile);
-            var line = new Vector4[Size * fewer + 1];
+            var line = scratch.AsSpan(count, Size * fewer + 1);
             for (int i = 0; i < line.Length; i++)
             {
                 // The side of the edge that does not run along it is a whole number of quads.
@@ -424,17 +433,16 @@ public sealed class TerrainGeometry : IDisposable
             for (int i = 0; i < side; i++)
             {
                 int low = Math.Min(i * fewer / detail, line.Length - 2);
-                shares[start + i * stride] = Vector4.Lerp(line[low], line[low + 1], (float)i * fewer / detail - low);
+                scratch[start + i * stride] = Vector4.Lerp(line[low], line[low + 1], (float)i * fewer / detail - low);
             }
         }
     }
 
     // Average the weights into a smaller image. Its outer texels take only the weights on the tile's edge, which the
     // neighbor has too, so every level meets its neighbor without a seam.
-    private static void Shrink(Vector4[] shares, int side, int size, Span<byte> pixels)
+    private static void Shrink(ReadOnlySpan<Vector4> shares, Span<Vector4> rows, int side, int size, Span<byte> pixels)
     {
         // Average along x for each row, then along z.
-        var rows = size == side ? shares : new Vector4[side * size];
         if (size != side)
             for (int z = 0; z < side; z++)
                 for (int x = 0; x < size; x++) rows[z * size + x] = Average(shares, z * side, 1, x);
@@ -442,11 +450,11 @@ public sealed class TerrainGeometry : IDisposable
         for (int z = 0; z < size; z++)
             for (int x = 0; x < size; x++)
             {
-                var weights = (size == side ? rows[z * size + x] : Average(rows, x, size, z)) * 255 + new Vector4(.5f);
+                var weights = (size == side ? shares[z * size + x] : Average(rows, x, size, z)) * 255 + new Vector4(.5f);
                 for (int k = 0; k < 4; k++) pixels[at++] = (byte)weights[k];
             }
 
-        Vector4 Average(Vector4[] from, int start, int stride, int texel)
+        Vector4 Average(ReadOnlySpan<Vector4> from, int start, int stride, int texel)
         {
             // An image this small has no inside.
             if (size > 2 && texel == 0) return from[start];
