@@ -38,6 +38,7 @@ internal static class Steps
         var back = sails ? Mine.Of(w).Aboard ? Outs(w) : (Do: "Step into your boat [look]", At: Mine.Of(w).Waits(w)) : default; if (sails) best ??= ("ashore", back.Do, back.At);
         // Under sail nobody stops beside a net or a stair.
         if (sails && Mine.Of(w) is { Aboard: true, Rig.Up: true } boat && !Inside(w) && best is { } goes && Far(goes.Item3, w.Hunter.Feet) < 30 && Ends(w, goes.Item1) < 34) return (goes.Item1, "Take the sail down, you are nearly there [look]", boat.To(Rig.Cleat));
+        if (sails && Mine.Of(w) is { Aboard: true } held && best is { } off && DryStep.Lane(held.To(default), Leaves(w)) && Far(off.Item3, DryStep.On(0, 0, DryStep.Gate + 20)) < .5f && Dot(Flat(held.To(new(0, 0, 1)) - held.To(default)), Flat(off.Item3 - held.To(default))) < 0) return (off.Item1, Astern, off.Item3);
         return best;
     }
     /// <summary>How far it still is to the place itself, and not only to the next stretch of open water.</summary>
@@ -49,14 +50,16 @@ internal static class Steps
 
     /// <summary>Points of the open bay: before the hole in the west bank, before the red gate, and off the pier.</summary>
     private static readonly Vector3[] Bay_ = [Cave.On(0, .5f, -24), DryStep.On(0, .5f, DryStep.Gate + 20), DryStep.On(16, .5f, 8), DryStep.On(-16, .5f, 8), Amagaura.On(0, .5f, 22), Amagaura.On(9, .5f, -9.5f)];
+    private const string Astern = "Go back out through the gate, stern first [look]";
+    private static bool Leaves(ProjectGame w) => Tale.Goals.Current(w)?.Do.Contains("stern first") == true;
     /// <summary>Where the bow has to look on the way there. Behind a hill or a rock it is the open water beside it first, so nobody rows against a bank because the marker shines through it.</summary>
     private static Vector3 Course(ProjectGame w, Vector3 to)
     {
         var from = Mine.Of(w).To(default); var gate = DryStep.On(0, .5f, DryStep.Gate + 20);
         // Between the stair and the red gate a boat cannot turn, so it goes out backwards the way it came.
-        var lies = DryStep.In(from); bool lane = MathF.Abs(lies.X) < 3.5f && lies.Z is > 6 and < 15, rock = Far(to, DryStep.Middle) < 14;
+        var lies = DryStep.In(from); bool lane = DryStep.Lane(from, Leaves(w)), rock = Far(to, DryStep.Middle) < 14;
         // Straight on only where the bow comes through between the two posts.
-        if (rock && lies.Z < 60 && (lane || lies.Z >= 15 && MathF.Abs(lies.X) * (DryStep.Gate - DryStep.Wet) / (lies.Z - DryStep.Wet) < 1.3f)) return to; if (lane) return gate with { Y = to.Y };
+        if (rock && lies.Z < 60 && (lane && lies.Z < 15 || lies.Z >= 15 && MathF.Abs(lies.X) * (DryStep.Gate - DryStep.Wet) / (lies.Z - DryStep.Wet) < 1.3f)) return to; if (lane) return gate with { Y = to.Y };
         // Beside the rock the bow points at stone, so it is open water first, straight away from it.
         if (!lane && Far(from, DryStep.Middle) < 11) return DryStep.On(lies.X < 0 ? -18 : 18, .5f, lies.Z) with { Y = to.Y };
         if (rock) { if (Open(from, gate)) return gate with { Y = to.Y }; } else if (Far(from, to) < 14 || Open(from, to)) return to; var by = Bay_.Where(p => Far(p, from) > 7 && Open(from, p)).ToArray(); if (by.Length == 0) return Bay_.MinBy(p => Far(p, from)) with { Y = to.Y };
