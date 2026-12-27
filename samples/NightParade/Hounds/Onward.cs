@@ -4,8 +4,8 @@ using static MantisProject.Exact;
 namespace MantisProject.Hounds;
 
 /// <summary>
-/// In the valley the dog has a scent and leads. Behind it there is none, but the dog still knows where people live. Whoever whistles, or stands about for a while
-/// where nothing is offered, sees it run a few metres ahead on the way to where the story goes on, sit down and look back.
+/// In the valley the dog has a scent and leads. Behind it there is none, but the dog knows what you are here for. Whoever whistles, or stands about for a while
+/// where nothing is offered, sees it run a few metres ahead on the way to the goal, sit down and look back. Whoever lets it sit there has something else in mind, and is asked again only after a longer time.
 /// </summary>
 internal sealed class Onward(ProjectGame game)
 {
@@ -15,31 +15,20 @@ internal sealed class Onward(ProjectGame game)
     private const float Ahead = 11, Near = 5.5f;
     /// <summary>Whether it stands there and asks you to come.</summary>
     public bool Asks => _leads;
-    private Vector3 _from, _to; private int _lost, _waits; private bool _leads, _rang;
+    private Vector3 _from, _to; private int _lost, _waits, _ignored; private bool _leads, _rang;
 
-    /// <summary>Where the story goes on. Null where it goes on by itself, or where one should find it alone.</summary>
+    /// <summary>
+    /// Where the mark on the picture stands (<see cref="Tale.Goals"/> alone knows that): the dog never shows another way than the red drops do. Null where one sees it anyway, where it has to be done by oneself,
+    /// where the dog has a trail or a part of its own, and where the line asks for a whistle.
+    /// </summary>
     public static Vector3? Goal(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free || w.Rival != null || w.Reading || w.Hunter.Act == Act.Down || w.Hunter.Seated || Tale.WayBack.LightAt(w) != null) return null;
-        string mill = w.Fact("hunt.mill"); bool day = w.Hour is > 5 and < 18; Vector3 to;
-        if (Tale.Bride.Waits(w)) { if (w.Running != null) return null; to = w.Fact("ape.terms") == "" ? Tale.Town.Board(0, 1.5f) : Tale.Bride.Stands; }
-        else if (w.Fact("hunt.wake") != "none") { to = w.Running == null || w.Fact("hunt.wake") == "road" ? Tale.Wake.Lantern : Tale.Wake.On(1, 0); if (w.Running != null && Far(to, w.Hunter.Feet) < 24) return null; }
-        else if (w.Running is not (null or Tale.Basket or Tale.Upstairs)) return null;
-        else if (w.Fact("hunt.home") != "none") to = Tale.Wake.On(14, 0);
-        else if (mill == "") to = w.Fact("mill.terms") == "" ? Tale.Town.Board(0, 1.5f) : Isle.Of("mill").At;
-        else if (mill is "killed" or "bound" or "settled" && !day && w.Fact("hunt.night") != "none") to = Homes.Loft.Foot;
-        else return null;
-        return Far(to, w.Hunter.Feet) > 9 ? to : null;
+        if (Tale.Goals.Current(w) is not { At: { } at } goal || goal.Do.Contains("[dog]") || Steps.Here(w) is { } own && (goal.Id == own || goal.Id.StartsWith(own + "."))) return null; return Tale.Goals.Left(w) > (w.Running == null ? 14 : 26) ? at : null;
     }
 
-    /// <summary>The next place on the way there: along a road, if one leads there.</summary>
-    private static Vector3 Next(Vector3 at, Vector3 to)
-    {
-        if (Far(at, to) <= Ahead) return to;
-        var bed = Isle.Beds.MinBy(b => On(b, at).Off + On(b, to).Off)!; var (s, off) = On(bed, at); float end = On(bed, to).S;
-        if (off + On(bed, to).Off > Far(at, to) || MathF.Abs(end - s) < 6) return at + Scale(Unit(Flat(to - at)), Ahead);
-        return off > Ahead ? at + Scale(Unit(Flat(Point(bed, s) - at)), Ahead) : Point(bed, s + Math.Clamp(end - s, -Ahead, Ahead));
-    }
+    /// <summary>The next place on the way there, on the line of the drops. Null where that is no ground for a dog.</summary>
+    private static Vector3? Next(ProjectGame w) => Tale.Goals.Ahead(w, Ahead) is { } p && Ground.On(p) is var on && MathF.Abs(on.Y - w.Hunter.Feet.Y) < 7 ? on : null;
     internal static (float S, float Off) On(IReadOnlyList<Vector3> bed, Vector3 p)
     {
         float best = float.MaxValue, at = 0, sum = 0;
@@ -55,10 +44,10 @@ internal sealed class Onward(ProjectGame game)
     /// <summary>It goes ahead. False if it knows of nothing.</summary>
     public bool Begin()
     {
-        if (_leads || Goal(game) is not { } to) return false;
+        if (_leads || Goal(game) == null || Next(game) is not { } to) return false;
         _leads = true; _lost = _waits = 0; Send(to); game.Cue("bark", game.Dog.Feet, .7f); return true;
     }
-    private void Send(Vector3 to) { _to = Ground.On(Next(game.Hunter.Feet, to)); _waits = 0; _rang = false; game.Dog.Visit(_to, game.Hunter.Feet); }
+    private void Send(Vector3 to) { _to = to; _waits = 0; _rang = false; game.Dog.Visit(_to, game.Hunter.Feet); }
     public void End() { _leads = false; _lost = 0; _from = game.Hunter.Feet; }
 
     public void Tick()
@@ -68,14 +57,14 @@ internal sealed class Onward(ProjectGame game)
         {
             // Somebody else has sent it elsewhere, or called it back.
             if (dog.Goes is not { } goes || Far(goes, _to) > .1f) { End(); return; }
-            if (Goal(game) is not { } to || ++_waits > 60 * 40 || Far(h.Feet, _to) > 26) { dog.Leave(); End(); return; }
-            if (Far(h.Feet, _to) < Near) Send(to); else dog.Visit(_to, h.Feet);
+            bool left = ++_waits > 60 * 40 || Far(h.Feet, _to) > 26; if (left || Goal(game) == null || Next(game) is not { } to) { if (left) _ignored = Math.Min(3, _ignored + 1); dog.Leave(); End(); return; }
+            if (Far(h.Feet, _to) < Near) { _ignored = 0; Send(to); } else dog.Visit(_to, h.Feet);
             // It shakes its head as it looks back, and the bell on its collar says where it is, in fog and in the dark.
             if (!_rang && Far(dog.Feet, _to) < .5f) { _rang = true; game.Cue("bell", dog.Feet + new Vector3(0, .5f, 0), .30f); }
             if (_waits % 480 == 300) game.Cue("bark", dog.Feet, .6f);
             return;
         }
         if (Far(h.Feet, _from) > Round || game.Offer != null || game.LineTicks > 0 || game.VoiceTicks > 0 || dog.Goes != null || dog.Mood is not (Dogs.Heel or Dogs.Sit) || Goal(game) == null) { if (Far(h.Feet, _from) > Round) _from = h.Feet; _lost = 0; return; }
-        if (++_lost > Patience) Begin();
+        if (++_lost > Patience << _ignored) Begin();
     }
 }
