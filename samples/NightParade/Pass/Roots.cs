@@ -87,12 +87,15 @@ internal static partial class Roots
     /// <summary>Whether the eyes of the hunter are on a point, or it is so far away that they would not see it move.</summary>
     private static bool Seen_(ProjectGame w, Vector3 at) { var to = at + new Vector3(0, .25f, 0) - w.Hunter.Eyes; float far = Exact.Length(to); return far < 24 && Exact.Dot(Exact.Scale(to, 1 / Max(far, .01f)), w.Hunter.Sight) > .42f; }
 
+    /// <summary>Whoever stands down in the grave while it is filled cannot climb out over its walls: where they stand beside it. Null for everybody else.</summary>
+    internal static Vector3? Pit(ProjectGame w) { var p = w.Hunter.Feet - Middle; return Abs(p.X) < 1.1f && Abs(p.Z) < 1.9f && p.Y < Bowl(p.X, p.Z) + .2f && p.Y < Bowl(-1.75f, 0) - .4f ? Low(-1.75f, p.Z * .5f) : null; }
+
     public static void Tick(ProjectGame w)
     {
         var h = w.Hunter; var p = h.Feet - Middle; var n = Of(w); n.PhaseBefore = n.Phase; n.BrightBefore = n.Bright; bool over = Over(w); float want = over ? .10f : n.Flinch > 0 ? .16f : n.Light; if (n.Flinch > 0) n.Flinch--; n.Bright += (want - n.Bright) * (n.Snap ? .16f : n.Flinch > 0 ? .06f : .012f); n.Phase += n.Rate / 60; if (n.Phase > 1000) { n.Phase -= 1000; n.PhaseBefore -= 1000; }
         for (int i = 0; i < Threads; i++) if (n.Fell[i] is > 0 and < 1) n.Fell[i] = Min(1, n.Fell[i] + 1 / 34f); if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land + .5f) { n.Stood = 0; return; }
         // Nobody walks over a closed grave, and nobody goes through a gap that has grown shut.
-        if (Buried(w)) { float x = p.X / 1.35f, z = p.Z / 2.15f, d = Sqrt(x * x + z * z); if (d is < 1 and > .001f) h.Feet = Ground.Walk(h.Feet, new Vector3(p.X / d - p.X, 0, p.Z / d - p.Z), .34f); }
+        if (Buried(w) && Pit(w) is { } rim) h.Feet = rim; else if (Buried(w)) { float x = p.X / 1.35f, z = p.Z / 2.15f, d = Sqrt(x * x + z * z); if (d is < 1 and > .001f) h.Feet = Ground.Walk(h.Feet, new Vector3(p.X / d - p.X, 0, p.Z / d - p.Z), .34f); }
         for (int g = 0; g < Gaps.Length; g++) if (n.Shut[g] >= .6f)
         {
             Vector3 a = Pillars[Gaps[g].A] with { Y = 0 }, d = Pillars[Gaps[g].B] with { Y = 0 } - a; var q = h.Feet - Middle; float l = Exact.Length(d); d = Exact.Scale(d, 1 / l); float along = (q.X - a.X) * d.X + (q.Z - a.Z) * d.Z, off = (q.X - a.X) * -d.Z + (q.Z - a.Z) * d.X; if (along < 0 || along > l || Abs(off) > .60f) continue; float by = (off < 0 ? -.60f : .60f) - off; h.Feet = Ground.Walk(h.Feet, new Vector3(-d.Z * by, 0, d.X * by), .34f);

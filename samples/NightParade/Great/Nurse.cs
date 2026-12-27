@@ -33,15 +33,7 @@ internal sealed class Nurse : Foe
     /// <summary>When she asks the hunter not to look, see <see cref="NurseGift"/>. And what she has given is no longer hers.</summary>
     public readonly NurseGift Gift; public void Gives(float much) => Health = MathF.Max(1, Health - much);
     /// <summary>What one looks at stands still. Nobody can guess that who is held by the leg.</summary>
-    public override (string Do, Vector3 At)? Helps
-    {
-        get
-        {
-            var h = _w.Hunter; if (Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } tied) return ("[fire] Cut the root that has your leg", tied.Line[^Math.Min(2, tied.Line.Count)]); if (Open) return ("[fire] Cut her now", Heart);
-            if (Mood == Care.Feeds) return ("Do not look at her. Look at the ground behind you", h.Feet + Scale(Unit(Flat(h.Feet - Feet)), 1.6f)); if (Spent) return ("She only wants to go to her grave. Let her pass", Roots.Grave);
-            return Roots_.Where(r => r.Alive).OrderBy(r => Far(r.Tip, h.Feet)).FirstOrDefault() is { } near ? ("Look at the root: what you look at stands still. [fire] Cut it when it is near", near.Tip) : ("What you do not look at grows. Look round for roots", Heart);
-        }
-    }
+    public override (string Do, Vector3 At)? Helps => Great.Steps.Next(_w, "roots");
     /// <summary>For the tests.</summary>
     public int Cuts, Held, Blows; private Vector3 _from, _faced = new(0, 0, 1), _goes; private bool _met; private int _calls, _still;
     /// <summary>In the grave.</summary>
