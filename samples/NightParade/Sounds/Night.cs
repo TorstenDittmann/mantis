@@ -39,13 +39,15 @@ internal sealed class Night
         void To(ref float now, float want) => now += (want - now) * (want < now ? .03f : .0022f);
         // Whoever cannot be seen on the mill road is noticed by the crickets.
         if (w.Walker.Here) far = MathF.Min(far, 11);
+        // Nor does anybody sing within a hundred metres of the great ones, by day or by night.
+        float dread = Great.Dread.Of(w); if (dread > 0) far = MathF.Min(far, 30 - 28 * dread);
         // They know before you do that it has not gone. A second and a half before the roof takes its weight they stop.
         if (w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && w.SmellTicks > 915) far = 0;
         // In the litter they come back sooner and closer than anywhere else, so that one believes them.
         bool gone = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && far > 9; if (gone) { _insects += (2.4f - _insects) * .006f; _bells += (2.2f - _bells) * .005f; }
         else { To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); } To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
         _coast.Tick(w); Now.AddRange(_coast.Now); _narrows.Tick(w); Now.AddRange(_narrows.Now); _shores.Tick(w); Now.AddRange(_shores.Now); _hands.Tick(w); Now.AddRange(_hands.Now); _wilds.Quiet = _coast.Still; _wilds.Tick(w, MathF.Min(1, _insects) * (1 - .9f * _coast.Still)); Now.AddRange(_wilds.Now); if (_marsh < .5f) { _signs.Tick(w, _wilds.Sea); Now.AddRange(_signs.Now); } _streets.Tick(w); Now.AddRange(_streets.Now); _roads.Tick(w); Now.AddRange(_roads.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); _day.Tick(w, Math.Clamp((far - 12) / 12, 0, 1)); Now.AddRange(_day.Now); _bearers.Tick(w); Now.AddRange(_bearers.Now); bool autumn = Skies.Year.At(w, Isle.At(w.Hunter.Feet)) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
-        if (_narrows.Cave > .3f || Hounds.Whiteout.Blows(w) > .3f || Blade.Saddle.Blows(w) > .2f || Pass.ColdWater.Calm(w) > .3f || Stands(w) > .3f) calm = wild = false;
+        if (_narrows.Cave > .3f || Hounds.Whiteout.Blows(w) > .3f || Blade.Saddle.Blows(w) > .2f || Pass.ColdWater.Calm(w) > .3f || Stands(w) > .3f || dread > .4f) calm = wild = false;
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(2200, 6600); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }
         if (calm && wild && --_tree <= 0) { _tree = _dice.Next(900, 2100); Now.Add(("trunk", Around(w, 14, 34, 9), _dice.Range(.5f, 1))); }
         if (wild && --_twig <= 0) { _twig = _dice.Next(500, 1300); if (calm || w.Hunter.Seated) Now.Add(("twig", Around(w, 7, 18, 0), _dice.Range(.4f, 1))); }

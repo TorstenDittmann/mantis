@@ -131,7 +131,8 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Bars: (goal, want) = Bars(); break;
             case Dogs.Heel:
                 (goal, want) = _amble.Tick(Feet, _pace); if (Shoal.Of(game).Hushed) want = 0; if (_eats > 0) { want = 0; if (--_eats % 46 == 12) game.Cue("chew", Feet + Scale(Ahead, .5f), .8f); } if (_sings > 0) { want = 0; if (_sings-- == 190) game.Cue("howl-dog", Feet + new Vector3(0, .6f, 0), 1); }
-                if (_amble.Act != null) { Eye = _amble.Watch; if (_amble.Lead?.Mood == Moods.Danger) Low = Mix(Low, .6f, .2f); }
+                if (Great.Dread.Stares(game) is { } dread) { Eye = dread; want = 0; Low = Mix(Low, .7f, .1f); }
+                else if (_amble.Act != null) { Eye = _amble.Watch; if (_amble.Lead?.Mood == Moods.Danger) Low = Mix(Low, .6f, .2f); }
                 else if (_amble.Smells) { Eye = _amble.Spot; if (want == 0 && _still % 50 == 20) game.Cue("sniff", Feet, .5f); }
                 else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : Yokai.Silk.Of(game).Threads > 0 ? game.Hunter.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
                 if (Leans) { goal = Ground.On(hunter.Feet + Scale(Right(hunter.Ahead), .40f) + Scale(hunter.Ahead, .30f)); float off_ = Far(goal, Feet); want = off_ > (_still > 0 ? .30f : .17f) ? MathF.Min(1.6f, .7f + off_) : 0; Eye = want == 0 ? Feet + Scale(hunter.Ahead, 3) : goal; }
@@ -399,6 +400,7 @@ internal sealed class Dog(ProjectGame game)
         {
             // It glances up at you now and then, and sits down when you stay.
             case Dogs.Heel when Shoal.Of(game).Hushed && _eats == 0 && stands: act = "sit"; since = Math.Min(_still, 330); break;
+            case Dogs.Heel when Great.Dread.Stares(game) is { } dread && stands: act = "fear"; watch = Ticks % 260 < 70 && near < 9 ? face : dread; break;
             case Dogs.Heel when _eats > 0 && stands: act = "drink"; since = Meal - _eats; break;
             case Dogs.Heel when _sings > 0: act = stands ? "howl" : null; since = 230 - _sings; break;
             case Dogs.Heel when _amble.Act is { } does: act = _amble.Lead is { } lead ? Astray.Shows(lead.Mood, does, stands) : stands || does == "track" ? does : null; watch = does == "track" ? null : _amble.Watch; break;
