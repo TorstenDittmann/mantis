@@ -77,7 +77,7 @@ internal static class Crow
         if (open == 1) c.Stalk(Stuff.Lacquer, V(0, .018f, -.056f), V(0, .010f, -.116f), .0060f, .0020f, 6, .7f);
         for (int side = -1; side < 2; side += 2)
         {
-            c.Place = Matrix4x4.CreateTranslation(side * .0245f, .0300f, -.0470f); c.Carve(new Clay().Egg(0, default, V(.0050f, .0052f, .0052f), .001f), .0014f, (_, _) => (Stuff.Black, 1, 1)); c.Place = Matrix4x4.Identity;
+            c.Place = Matrix4x4.CreateTranslation(side * .0245f, .0310f, -.0480f); /* Black in black has no face: a brown ring and a glint make one see where it looks. */ c.Carve(new Clay().Egg(0, V(0, 0, 0), V(.0040f, .0070f, .0072f), .001f), .0016f, (_, _) => (Stuff.Brown, .6f, 1)); c.Carve(new Clay().Egg(0, V(side * .0026f, 0, 0), V(.0042f, .0052f, .0052f), .001f), .0014f, (_, _) => (Stuff.Black, 1, 1)); c.Carve(new Clay().Egg(0, V(side * .0062f, .0018f, -.0014f), V(.0014f, .0017f, .0017f), .0004f), .0008f, (_, _) => (Stuff.Down, 1, 1)); c.Place = Matrix4x4.Identity;
             for (int i = 0; i < 2; i++) c.Leaf(Stuff.Feather, V(side * (.005f + .006f * i), .040f - .008f * i, -.054f), V(side * .12f, -.10f, -1), V(side * .6f, 1, 0), .0065f, .034f, .1f, .6f);
         }
     });

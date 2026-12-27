@@ -17,8 +17,8 @@ internal static class Stranger
 {
     /// <summary>The middle of the ship. Its bow looks to the east, and its broad side to the road.</summary>
     private static readonly Vector3 Lies = new(-424, 0, 762), Fire = new(-541, 0, 731); private const float Land = .8f, Keel = Land - .5f;
-    private const float Hold = .9f, Tween = 2.95f, Deck = 5.05f, Poop = 7.0f, Nest = 14.8f, Mast = 1.0f;
-    private static Vector3 In(float x, float y, float z) => new(Lies.X + x, Keel + y, Lies.Z + z);
+    internal const float Hold = .9f, Tween = 2.95f; private const float Deck = 5.05f, Poop = 7.0f, Nest = 14.8f, Mast = 1.0f;
+    internal static Vector3 In(float x, float y, float z) => new(Lies.X + x, Keel + y, Lies.Z + z);
     /// <summary>The ring on the mast, where the line of his kite is tied, and whether he is still here to fly it (Coast/Kite.cs).</summary>
     internal static Vector3 Ring => In(Mast - .6f, Nest + 1.15f, 0); internal static bool Stays(ProjectGame w) => End(w) != "home";
     private static float Dice(int k, uint row = 0) => Maker.Dice(k, 1301 + row);
@@ -75,7 +75,7 @@ internal static class Stranger
     private sealed class Climb { public int T; public bool Up, Down; public Vector3 Foot; }
     private static readonly ConditionalWeakTable<ProjectGame, Climb> Climbs = []; private const int Takes = 260;
     /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
-    internal static void Forget(ProjectGame w) => Climbs.Remove(w);
+    internal static void Forget(ProjectGame w) { Climbs.Remove(w); ShipsHold.Forget(w); }
     private static Vector3 Along(Climb c) { float s = Math.Clamp((c.Up && !c.Down ? c.T : Takes - c.T) / (float)Takes, 0, 1); Vector3 a = c.Foot, b = In(Mast, 6.1f, -3.55f), d = In(Mast, Nest - .7f, -1.05f), e = In(Mast - .55f, Nest, -.1f); return s < .10f ? Mix(a, b, s / .10f) : s < .92f ? Mix(b, d, (s - .10f) / .82f) : Mix(d, e, (s - .92f) / .08f); }
     /// <summary>Hand over hand to the top. While one is up there, the feet stay inside the ring.</summary>
     private static void Climbing(ProjectGame w)
@@ -87,7 +87,7 @@ internal static class Stranger
 
     public static void Tick(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free) return; Climbing(w); if (w.Tick % 60 == 0 && End(w) is "told" or "kept" && Far(w.Hunter.Feet, Lies) > 115) w.Facts["wreck.end"] = End(w) == "told" ? "home" : "shop";
+        if (w.Chapter != Chapter.Free) return; Climbing(w); ShipsHold.Staged(w); ShipsHold.Tick(w); if (w.Tick % 60 == 0 && End(w) is "told" or "kept" && Far(w.Hunter.Feet, Lies) > 115) w.Facts["wreck.end"] = End(w) == "told" ? "home" : "shop";
     }
 
     private static readonly Vector3 Wrong = new(9.55f, 4.18f, .95f);
@@ -97,7 +97,7 @@ internal static class Stranger
     /// <summary>wreck:road at the post, ship, hold, faces, turned, deck, and home or shop for what became of it.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        string word = words.Length > 1 ? words[1] : "ship"; if (word == "turned") w.Facts["wreck.turned"] = "1"; if (word is "home" or "shop") { w.Facts["wreck.turned"] = "1"; w.Facts["wreck.end"] = word; }
+        string word = words.Length > 1 ? words[1] : "ship"; if (ShipsHold.Stage(w, word) is { } hold) return hold; if (word == "turned") w.Facts["wreck.turned"] = "1"; if (word is "home" or "shop") { w.Facts["wreck.turned"] = "1"; w.Facts["wreck.end"] = word; }
         var (at, to) = word switch { "road" => (Ground.On(new(-438, 0, 681.3f)), Lies), "hold" => (In(4.6f, Hold, -.5f), In(-6, 0, 0)), "faces" => (In(5, Tween, .5f), In(-8, 0, 0)), "turned" => (In(8.2f, Tween, .9f), In(Wrong.X, 0, Wrong.Z)), "deck" => (In(-1, Deck, 0), In(-12, 0, 0)), _ => (Ground.On(new(-420, 0, 738)), Lies) };
         return (at, Math.Atan2(at.X - to.X, at.Z - to.Z));
     }
@@ -163,11 +163,11 @@ internal static class Stranger
         }
         if (Far(w.Hunter.Feet, Lies) > 26) yield break; bool up = Climbs.TryGetValue(w, out var climb) && climb.Up;
         if (up) { if (climb!.T >= Takes && !climb.Down) { var edge = w.Hunter.Pitch < -.45 ? w.Hunter.Eyes + Scale(w.Hunter.Sight, .8f) : In(Mast - .2f, Nest + 1.0f, -1.05f); yield return new("wreck.down", edge, "Climb down", g => { climb.Down = true; climb.T = 0; g.Cue("bench", edge, .6f); }) { Reach = 2.6f }; } yield break; }
-        var rope = In(Mast, 6.35f, -3.35f); if (By(w, rope, 3.4f) && w.Hunter.Feet.Y > Keel + Deck - .4f) yield return new("wreck.climb", rope, "Climb to the top of the mast", g => { var c = Climbs.GetValue(g, _ => new()); (c.Up, c.Down, c.T, c.Foot) = (true, false, 0, g.Hunter.Feet); g.Hunter.Deck = by => c.T < Takes ? Along(c) : g.Hunter.Feet + Flat(by); g.Cue("bench", rope, .7f); }) { Reach = 2.7f };
+        foreach (var one in ShipsHold.Handles(w)) yield return one; var rope = In(Mast, 6.35f, -3.35f); if (By(w, rope, 3.4f) && w.Hunter.Feet.Y > Keel + Deck - .4f) yield return new("wreck.climb", rope, "Climb to the top of the mast", g => { var c = Climbs.GetValue(g, _ => new()); (c.Up, c.Down, c.T, c.Foot) = (true, false, 0, g.Hunter.Feet); g.Hunter.Deck = by => c.T < Takes ? Along(c) : g.Hunter.Feet + Flat(by); g.Cue("bench", rope, .7f); }) { Reach = 2.7f };
         bool gone = end == "home"; var faces = In(3.0f, 4.15f, 2.6f); if (!gone && By(w, faces, 3.2f) && w.Fact("wreck.faces") == "") yield return new("wreck.faces", faces, "Look at the faces", g => { g.Facts["wreck.faces"] = "1"; g.Cue("paper", faces, .5f); g.Tell("The whole village hangs here, and the children many times. Everybody laughs, or is just about to.", 400); }) { Reach = 2.8f };
         var wrong = In(Wrong.X, Wrong.Y, Wrong.Z); if (!gone && By(w, wrong, 3) && w.Fact("wreck.turned") == "") yield return new("wreck.turned", wrong, "Turn this one round", g => { g.Facts["wreck.turned"] = "1"; g.Cue("paper", wrong, .7f); g.Tell("The same faces, around a fire in an iron basket. This one he has drawn from the sea, and in it nobody laughs.", 480); }) { Reach = 2.6f };
         var gift = In(-11.1f, Deck + .84f, 0); if (end is "home" or "shop" && w.Fact("wreck.thanks") == "" && By(w, gift, 3.4f)) yield return new("wreck.thanks", gift, end == "home" ? "Look at the last drawing" : "Look at what he sells", g => { g.Facts["wreck.thanks"] = "1"; g.Charms++; g.Cue("paper", gift, .7f); g.Tell(end == "home" ? "You and the dog, from behind, on the way out of the picture. Only the dog looks back." : "Spoons, buttons, a pair of glasses, and a charm, folded from a sea chart. He pushes that one over to you.", 460); }) { Reach = 2.7f };
-        if (Feet(w) is not { } him || !By(w, him, 3.4f)) yield break; var face = him + new Vector3(0, .82f, 0);
+        if (Feet(w) is not { } him || !By(w, him, 3.4f)) yield break; var face = him + new Vector3(0, .82f, 0); if (ShipsHold.Gives(w, him, face) is { } gives) { yield return gives; yield break; }
         if (end == "" && w.Fact("wreck.turned") != "")
         {
             var to = Unit(Flat(him - w.Hunter.Feet)); Vector3 Beside(float by) => new(-to.Z * by, 0, to.X * by);
@@ -209,7 +209,7 @@ internal static class Stranger
 
     // ---------------------------------------------------------------- shapes
 
-    private static readonly Look Side = new("cedar", new Wear(.7f, .55f, .16f, .25f) { Uneven = 1, Relief = 1.5f, Both = true, Tint = new(.60f, .54f, .47f, .9f) }), Tar = new("smoked", new Wear(.6f, .5f, .26f, .3f) { Uneven = 1, Relief = 1.3f, Tint = new(.62f, .56f, .50f, 1) }), Beam = new("cedar", new Wear(.55f, .5f, .04f) { Uneven = 1, Relief = 1.2f, Tint = new(.52f, .45f, .37f, 1) }), Boards = new("floor", new Wear(.5f, .45f, .05f) { Uneven = 1, Both = true, Tint = new(.66f, .60f, .52f, 1) }), Spar = new("cedar", new Wear(.4f, .6f, .05f) { Uneven = 1, Tint = new(.74f, .67f, .56f, 1) });
+    private static readonly Look Side = new("cedar", new Wear(.7f, .55f, .16f, .25f) { Uneven = 1, Relief = 1.5f, Both = true, Tint = new(.60f, .54f, .47f, .9f) }), Tar = new("smoked", new Wear(.6f, .5f, .26f, .3f) { Uneven = 1, Relief = 1.3f, Tint = new(.62f, .56f, .50f, 1) }); internal static readonly Look Beam = new("cedar", new Wear(.55f, .5f, .04f) { Uneven = 1, Relief = 1.2f, Tint = new(.52f, .45f, .37f, 1) }); private static readonly Look Boards = new("floor", new Wear(.5f, .45f, .05f) { Uneven = 1, Both = true, Tint = new(.66f, .60f, .52f, 1) }), Spar = new("cedar", new Wear(.4f, .6f, .05f) { Uneven = 1, Tint = new(.74f, .67f, .56f, 1) });
     private static readonly Look Slimy = new("cedar", new Wear(.9f, .4f, .62f, .5f) { Uneven = 1, Relief = 1.5f, Both = true, Tint = new(.44f, .42f, .34f, .9f) }), Boulder = new("granite", new Wear(.4f, .3f, .60f, .4f) { Uneven = 1 }, 1, true), Vine = new("thatch", new Wear(.3f, 0, .3f) { Both = true, Uneven = 1, Tint = new(.22f, .36f, .10f, .25f) }), Red = new("cedar", new Wear(.6f, .8f, .06f) { Uneven = 1, Relief = 1.2f, Both = true, Tint = new(.60f, .10f, .055f, .5f) }), Ochre = new("cedar", new Wear(.6f, .8f, .06f) { Uneven = 1, Relief = 1.2f, Both = true, Tint = new(.80f, .50f, .13f, .5f) }), Sail = new("canvas", new Wear(.6f, .1f, .06f) { Both = true, Uneven = 1, Tint = new(.66f, .60f, .48f, .5f), Thin = new(.34f, .29f, .20f) }), Rope = new("rope", new Wear(.5f, 0) { Uneven = .8f, Tint = new(.40f, .32f, .23f, .7f) }), Mould = new("loam", new Wear(.3f, 0, .55f, .4f) { Uneven = 1, Tint = new(.62f, .60f, .42f, 1) }, 1, true);
     private static readonly Look Page = new("washi", new Wear(.12f, 0) { Uneven = .3f, Both = true, Tint = new(.86f, .80f, .68f, .4f), Thin = new(.36f, .31f, .22f) }), Chalk = new("ash", default) { Plain = new(new(.045f, .028f, .020f, 1), 0, .95f) }, Glass = new("glaze", new Wear(.4f, .1f) { Tint = new(.30f, .38f, .30f, .3f) }), Pane = new("washi", new Wear(.2f, 0) { Uneven = .3f, Tint = new(1, .80f, .50f, .3f), Glow = 1.0f });
 
@@ -278,7 +278,7 @@ internal static class Stranger
         for (float x = -12.6f; x < 13.5f; x += 1.04f) foreach (int s in (int[])[-1, 1]) { bool hole = s < 0 && x is > 2.9f and < 6.5f; float top = Rail(x) - .1f; Vector3 P(float y) => new(x, y, s * (Half(x, y) - .09f)); float gap = hole ? .5f + .5f * Dice((int)(x * 4), 15) : 0; float start = hole ? 2.5f - gap * .3f : .25f; int n = 9; for (int i = 0; i < n; i++) { float a = float.Lerp(start, top, i / (float)n), b = float.Lerp(start, top, (i + 1f) / n); inside.Timber(Beam, P(a), P(b + .02f), .30f, .21f, Vector3.UnitX, null, .006f); } if (hole) inside.Timber(Beam, P(.2f), P(.55f + .3f * gap), .30f, .21f, Vector3.UnitX, null, .02f); }
         for (float x = -11; x < 12; x += 3.1f) foreach (float y in (float[])[Tween, Deck]) if (x is not (> -4.5f and < -1)) foreach (int s in (int[])[-1, 1]) inside.Timber(Beam, new(x, y - .75f, s * (Half(x, y - .75f) - .17f)), new(x, y - .22f, s * (Half(x, y) - .75f)), .16f, .14f, Vector3.UnitX);
         for (int i = 0; i < 64; i++) { float x = -10 + 21 * Dice(i, 16), z = (Dice(i, 17) * 2 - 1); if (x is > 2 and < 7.2f && z < .3f || x is > -5 and < -1 && z > -.1f) continue; z = MathF.Sign(z) * (.45f + .55f * MathF.Abs(z)) * (Half(x, 1.1f) - .3f); inside.Stone(Looks.Pebble, new(x, Hold + .03f, z), new Vector3(.34f, .22f, .28f) * (.6f + .8f * Dice(i, 18)), i, .3f, null, 7); }
-        for (int i = 0; i < 11; i++) { float x = i < 6 ? -9.6f + i * .86f : 7.6f + (i - 6) * .84f, z = i < 6 ? -1.75f : 1.45f - .10f * (i - 6); Things.Put(inside, new(x, Hold + .02f, z), i * 1.3f, q => Cask(q), i == 3 ? 1.2f : 0); } Things.Put(inside, new(1.9f, Hold + .3f, 1.9f), .6f, q => Cask(q), 1.57f);
+        for (int i = 0; i < 11; i++) { float x = i < 6 ? -9.6f + i * .86f : 7.6f + (i - 6) * .84f, z = i < 6 ? -1.75f : 1.45f - .10f * (i - 6); /* The first one of the bow loses its lid. See ShipsHold. */ if (i != 6) Things.Put(inside, new(x, Hold + .02f, z), i * 1.3f, q => Cask(q), i == 3 ? 1.2f : 0); }
         // The hammock, his chest, and boots that dry since that night.
         inside.Sheet(Sail, (u, v) => { float x = 6.2f + 2.1f * u, sag = MathF.Sin(u * MathF.PI); return new(x, 4.35f - .62f * sag + .20f * MathF.Pow(v * 2 - 1, 2) * sag, -1.9f + (v - .5f) * .75f * MathF.Sqrt(sag + .02f)); }, 24, 8, Vector3.UnitY, (u, v) => new(u * 2.1f, v)); foreach (var (a, b) in ((Vector3, Vector3)[])[(new(6.2f, 4.35f, -1.9f), new(5.8f, 4.85f, -1.9f)), (new(8.3f, 4.35f, -1.9f), new(8.7f, 4.85f, -1.9f))]) inside.Cord(Rope, .012f, a, b); Things.Put(inside, new(7.4f, Tween, -2.65f), 0, q => Things.Chest(q, .9f, .45f, .45f));
         // ---- the cabin: a table with a chart on it, a bench, a bed in the wall, windows of bad glass
@@ -295,7 +295,8 @@ internal static class Stranger
         float Rag(float u) => Math.Clamp(.62f + .55f * Maker.Wave(u * 4.6f + seed * 7, .5f, 1324) + .30f * Maker.Wave(u * 19, seed, 1325), .06f, 1); m.Sheet(Sail, (u, v) => { var top = P((u * 2 - 1) * .94f); return top + wind * (.16f + (.9f * MathF.Sin(v * 2.4f) + .18f * MathF.Sin(u * 11 + v * 3 + seed)) * MathF.Min(1, v * 2)) + new Vector3(0, -.12f - drop * v * Rag(u), 0); }, far ? 16 : 52, far ? 6 : 16, wind, (u, v) => new(u * half * 2, v * drop), (u, v) => new(Vector3.One * (.65f + .5f * Maker.Wave(u * 5, v * 4 + seed, 1323)) * (MathF.Abs(u * 6 % 1 - .5f) > .47f ? .6f : 1), 1), null, (u, v) => v is > .15f and < .9f && Maker.Wave(u * 6 + seed, v * 4, 1326) > .80f);
         if (!far) for (int i = 0; i < 20; i++) m.Lash(Rope, P(-.92f + i * .097f), Vector3.Normalize(P(1) - P(-1)), .125f - .06f * MathF.Abs(-.92f + i * .097f), .012f, 2, false);
     }
-    private static void Cask(Maker m) { m.Turned(Beam, default, [new(0, .02f), new(.25f, .02f), new(.27f, 0), new(.32f, .22f), new(.345f, .45f), new(.32f, .68f), new(.27f, .90f), new(.25f, .88f), new(0, .87f)], new(1.1f, 1.0f, .9f), 22, null, .004f); foreach (var (y, r) in ((float, float)[])[(.10f, .295f), (.28f, .333f), (.62f, .333f), (.80f, .295f)]) m.Turned(Looks.Iron, new(0, y - .025f, 0), [new(r, 0), new(r + .006f, .005f), new(r + .006f, .045f), new(r, .05f)], null, 22); }
+    internal static void Cask(Maker m) => Staves(m, [new(0, .02f), new(.25f, .02f), new(.27f, 0), new(.32f, .22f), new(.345f, .45f), new(.32f, .68f), new(.27f, .90f), new(.25f, .88f), new(0, .87f)]);
+    internal static void Staves(Maker m, ReadOnlySpan<Vector2> profile) { m.Turned(Beam, default, profile, new(1.1f, 1.0f, .9f), 22, null, .004f); foreach (var (y, r) in ((float, float)[])[(.10f, .295f), (.28f, .333f), (.62f, .333f), (.80f, .295f)]) m.Turned(Looks.Iron, new(0, y - .025f, 0), [new(r, 0), new(r + .006f, .005f), new(r + .006f, .045f), new(r, .05f)], null, 22, ring: true); }
 
     /// <summary>The boat that he builds from what the ship still has, keel up on two trestles.</summary>
     private static readonly House Boat = new("wreck-boat", (m, _, _) =>
@@ -371,7 +372,7 @@ internal static class Stranger
     }
     private static void Shows(ProjectGame w, Canvas canvas, Action<Vector3, float, float, float, int> burn)
     {
-        float far = Far(canvas.Eye, Lies); if (far > 760) return; if (Ship.Beside() | Faces.Beside() | Boat.Beside() | Truth.Beside() | Basket.Beside()) { if (Show.Stage == null) return; while (Ship.Ahead() | Faces.Ahead() | Boat.Ahead() | Truth.Ahead() | Basket.Ahead()) { } }
+        float far = Far(canvas.Eye, Lies); if (far > 760) return; if (Ship.Beside() | Faces.Beside() | Boat.Beside() | Truth.Beside() | Basket.Beside() | ShipsHold.Beside_()) { if (Show.Stage == null) return; while (Ship.Ahead() | Faces.Ahead() | Boat.Ahead() | Truth.Ahead() | Basket.Ahead() | ShipsHold.Ahead()) { } }
         string end = End(w); float t = canvas.Time; bool night = Night(w); Ship.Draw(canvas, Set(In(0, 0, 0))); if (Far(canvas.Eye, Way[0]) < 60) Sign.Draw(canvas, Set(Ground.On(Way[0] + new Vector3(2.0f, 0, 1.6f)), 2.7f)); if (far < 260) Stump.Many(canvas, [.. Stumps.Value.Where(i => canvas.Sees(i.Model.Translation, 1, 260))], "lane"); if (Far(canvas.Eye, Fire) < 160) { Basket.Draw(canvas, Set(Ground.On(Fire))); if (w.Fact("wreck.wood") == "") Wood.Draw(canvas, Set(Ground.On(Fire + new Vector3(-1.35f, 0, .5f)), 1.2f)); }
         if (night && end != "home" && far < 420)
         {
@@ -379,7 +380,7 @@ internal static class Stranger
             float flicker = 1 + .06f * MathF.Sin(t * 6.7f); var lamp = In(-11.1f, Poop - .42f, 0); foreach (int s in (int[])[-1, 0, 1]) burn(In(Stern - .12f, 6.3f, s * 1.3f), .42f, .006f, 1.3f * flicker, 40 + s); if (far < 60) { Finds.Lantern(canvas, lamp, .45f); burn(lamp, .20f, .004f, 1.1f, 44); canvas.Lights.Add(LocalLight.Point(lamp - new Vector3(0, .1f, 0), new Vector3(1, .56f, .24f) * 1.1f * flicker, 7, false) with { Scatter = .06f }); }
             if (end == "shop") for (int i = 0; i < 7; i++) { float x = -5.6f + i * 2.2f; var at = In(x, Rail(x) + .45f + .05f * MathF.Sin(t * 1.3f + i), -Half(x, 6) - .05f); Finds.Lantern(canvas, at, .85f); burn(at, .30f, .008f, 1.2f, 50 + i); if (i % 2 == 0 && far < 60) canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, -.2f, -.4f), new Vector3(1, .50f, .20f) * .8f, 8, false) with { Scatter = .08f }); }
         }
-        if (far > 55) return; var eyes = w.Hunter.Eyes;
+        if (far > 55) return; ShipsHold.Draw(canvas, w); var eyes = w.Hunter.Eyes;
         // Between the decks it is dark, so two small lamps hang where he walks.
         if (end != "home" && far < 32) foreach (float x in (float[])[-.6f, 8.8f]) { var at = In(x, Deck - .42f, .1f); Finds.Lantern(canvas, at, .34f); burn(at, .14f, .003f, .9f, 60 + (int)x); canvas.Lights.Add(LocalLight.Point(at - new Vector3(0, .12f, 0), new Vector3(1, .60f, .30f) * .85f, 6.5f, false) with { Scatter = .05f }); }
         if (end != "home") { Faces.Draw(canvas, Set(In(0, 0, 0))); Truth.Draw(canvas, Set(In(Wrong.X, Wrong.Y, Wrong.Z), w.Fact("wreck.turned") == "" ? MathF.PI / 2 : -MathF.PI / 2)); Boat.Draw(canvas, Set(In(-6.5f, .5f, -10.5f), -.3f)); if (!night) Loose.Draw(canvas, Set(In(-4.6f, Deck, 2.35f))); }
