@@ -58,7 +58,7 @@ internal static partial class Steps
         if (s.Now is not (Whiteout.Does.Away or Whiteout.Does.Gone)) return s.Now switch
         {
             Whiteout.Does.Rises => ("Go on up the road, the storm comes", Vixen.On(Vixen.Along(h.Feet) + 10)), Whiteout.Does.Lost => ("Stand still and whistle for your dog [dog]", h.Feet), Whiteout.Does.Comes => ("Wait until your dog is with you", w.Dog.Feet + up),
-            Whiteout.Does.Leads => ("Walk exactly where your dog walks, there are cracks", w.Dog.Feet + up), _ => !s.Asks ? ("Stand still before the white fox", s.Fox + up) : F("sling") != "" ? ("Tell the white fox where the small one is [look]", s.Fox + up) : ("Unroll the scroll before the white fox [look]", s.Before_)
+            Whiteout.Does.Leads => ("Walk exactly where your dog walks, there are cracks", w.Dog.Feet + up * 2.9f), _ => !s.Asks ? ("Stand still before the white fox", s.Fox + up) : F("sling") != "" ? ("Tell the white fox where the small one is [look]", s.Fox + up) : ("Unroll the scroll before the white fox [look]", s.Before_)
         };
         // Between the meetings: first what one needs for the answer, then the hour, then the place.
         bool met = F("first") != "", told = F("told") != ""; if (met && !told && F("sling") == "") return (Silk, Sling.Mouth);
@@ -72,7 +72,7 @@ internal static partial class Steps
 
     private static (string, Vector3)? Spring(ProjectGame w)
     {
-        var h = w.Hunter; string end = w.Fact("nozuchi"), spout = w.Fact("nozuchi.spout"); if (end == "bound" || end != "" && w.Fact("nozuchi.bell") != "") return null; if (Far(h.Feet, Nozuchi.Middle) > 40) return ("Go to the old spring in the wood, where the rain comes in waves", Nozuchi.Spring);
+        var h = w.Hunter; string end = w.Fact("nozuchi"), spout = w.Fact("nozuchi.spout"); if (end == "bound" || end != "" && w.Fact("nozuchi.bell") != "") return null; if (Far(h.Feet, Nozuchi.Middle) > 40) return ("Go to the broken spout in the wood, where the rain comes in waves", Nozuchi.Spring);
         var n = Nozuchi.Of(w); var hands = NozuchiPlace.Handles(w).ToArray(); if (end != "") return Hand(hands, ("nozuchi.bell", "Pick up what fell out of its mouth")) ?? ("Look at what lies before its mouth", n.Spine[0]);
         float far = n.Spine.Min(p => Far(p, h.Feet)); switch (n.Mood)
         {

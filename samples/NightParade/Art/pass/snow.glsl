@@ -21,7 +21,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 at = p.xz / 2.3; vec4 stones = texture(picture, at); float lies = smoothstep(.50, .66, wide + .30 * (.5 - stones.a)); vec2 falls = vec2(texture(picture, at + vec2(.012, 0.)).a, texture(picture, at + vec2(0., .012)).a) - stones.a;
     // Slate and brown stones, each in one tone, dark joints, and hollows full of water that has the colour of the sky.
     vec3 earth = mix(vec3(.30, .33, .41), vec3(.44, .34, .26), smoothstep(.40, .62, noise2(p.xz * 3.1 + 9.))) * (.55 + .5 * wide) * smoothstep(.12, .62, stones.a + .10) * 1.15; earth = mix(earth, vec3(.15, .23, .33), .75 * lies);
-    s.baseColor = mix(white, earth, bare); s.normal = normalize(mix(n, normalize(vec3(-falls.x, .30, -falls.y) * mix(vec3(1.), vec3(.12, 1., .12), lies)), bare)); s.roughness = mix(mix(mix(.78, .48, pressed), .22, slush), mix(.30, .10, lies), bare); s.metallic = 0.; s.alpha = 1.; s.puddles = 0.;
+    s.baseColor = mix(white, earth, bare); s.normal = normalize(mix(n, normalize(vec3(-falls.x, .30, -falls.y) * mix(vec3(1.), vec3(.12, 1., .12), lies)), bare)); s.roughness = mix(mix(mix(.78, .48, pressed), .22, slush), mix(.30, .10, lies), bare); s.metallic = 0.; s.alpha = 1.; s.puddles = 0.; s.snow = 0.;
     // What was black and wet is white with rime. One still sees each pebble.
     float ice = 1. - i.instance.w; if (ice > .001) {
         float flower = clamp(feather(p.xz * 1.9), 0., 1.), over = smoothstep(0., .012, ice * 1.12 - clamp((-1439. - p.x) / 60., 0., 1.) - .10 * (clot - .5) - .03 * flower) * max(bare, slush);

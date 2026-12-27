@@ -13,7 +13,7 @@ public sealed class River
     // A rock bends the current this many radii away.
     private const float RockReach = 5;
     // By TerrainPath.Key.
-    private readonly Dictionary<long, int[]> _cells = [];
+    private readonly Dictionary<ulong, int[]> _cells = new(PairHash.Shared);
     private readonly Vector3[] _rocks;
     private readonly double _meanSlope;
     // How much of the bed's width the water fills.

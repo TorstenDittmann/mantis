@@ -58,7 +58,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         // Everything in the middle stands in the lowest fifth and grows upward: what one can do, what one sees, what somebody says.
         float bottom = l - 13, room = _bars > 0 ? 235 : 300; _ink.Axis = choice ? w / 2 : w / 2 - 58;
         // What somebody says and what one sees go before what the hands could do.
-        bool says = game.VoiceTicks > 0 || game.LineTicks > 0;
+        bool says = game.VoiceTicks > 0 || game.LineTicks > 0 && !GoalMark.Has(game, game.Line);
         if (choice) bottom = Ends(w, l) - 5;
         else if (free)
         {
@@ -70,7 +70,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         // The newest stands lowest. What is not read yet moves up for it, paler, and leaves when there was time enough.
         for (int i = 0; i < _shelf.Rows.Count; i++)
         {
-            var row = _shelf.Rows[i]; row.Y = float.IsNaN(row.Y) ? bottom : row.Y + (bottom - row.Y) * MathF.Min(1, pass * 9); float shown = Shown(now - row.At, (int)Math.Min(999, row.Until - now)) * (i == 0 ? 1 : .76f);
+            var row = _shelf.Rows[i]; if (!row.Voice && GoalMark.Has(game, row.Text)) continue; row.Y = float.IsNaN(row.Y) ? bottom : row.Y + (bottom - row.Y) * MathF.Min(1, pass * 9); float shown = Shown(now - row.At, (int)Math.Min(999, row.Until - now)) * (i == 0 ? 1 : .76f);
             bottom = _ink.Middle(row.Text, row.Y, (row.Voice ? 10.5f : 9.5f) * (i == 0 ? 1 : .84f), (row.Voice ? Ink.Warm : Ink.Paper) with { W = shown }, room) - 5;
         }
 

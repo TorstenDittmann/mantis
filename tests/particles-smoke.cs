@@ -148,8 +148,9 @@ JsonNode[] Stress(JsonNode[] frames, string label)
 void Review(JsonNode[] full, JsonNode[] review, string native, string? output)
 {
     // The quarter-detail review keeps about a quarter of the particles in quarter-size pools, so it uploads less over the
-    // whole run. A single moment can differ, because only pools of 256 instances and more upload just what changed.
+    // whole run. Individual frames depend on how many slots changed and which pools just became visible.
     int Uploaded(JsonNode[] frames) => frames.Sum(f => (int)f["uploaded"]!);
+    Console.WriteLine($"desktop uploads over {full.Length} frames: {Uploaded(full)} bytes full, {Uploaded(review)} bytes review");
     Check.That(Uploaded(review) < Uploaded(full) * .75, ("review uploads", Uploaded(review), Uploaded(full)));
     for (var i = 0; i < full.Length; i++)
     {
