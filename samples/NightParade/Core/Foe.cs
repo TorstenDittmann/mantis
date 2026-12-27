@@ -39,6 +39,15 @@ internal abstract class Foe(int bones)
     public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
     /// <summary>In how many ticks a blow that has begun is there, or -1 while none is on its way. Whoever has the half second (<see cref="Blade.HalfSecond"/>) knows it 30 ticks before.</summary>
     public virtual int Soon => -1;
+    /// <summary>The same for somebody who believes what they see: a false blow looks like a true one. For the tests, see Art/same.cs.</summary>
+    public virtual int Seems => Soon;
+    /// <summary>What the blow is called that is on its way, as in <see cref="Blade.Hunter.Struck"/>, and whether a blade turns it. Whoever does not know the keys yet is told them then, see <see cref="Blade.Lessons"/>. Empty for one that nobody has to be told of.</summary>
+    public virtual string NowComes => "";
+    public virtual bool CanTurn => true;
+    /// <summary>A blade does something to it. Nobody is told to cut at what no steel goes through.</summary>
+    public virtual bool Cuttable => true;
+    /// <summary>A paper with a name does something to it now.</summary>
+    public virtual bool HeedsPaper => false;
     /// <summary>How much harder its blows are than their table says.</summary>
     public virtual float Force => 1;
 

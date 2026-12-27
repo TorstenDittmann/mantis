@@ -110,7 +110,7 @@ public sealed partial class ProjectGame : MenuGame
         Homes.ThreeYards.Forget(this);
         White.Neighbours.Forget(this);
         // A clock that still stands at the hour of the game before would count a night that nobody has played.
-        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
+        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Blade.Lessons.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
@@ -219,7 +219,7 @@ public sealed partial class ProjectGame : MenuGame
         // Whoever falls for the third time in the den keeps what he has done to it, and it begins with the trick that threw him.
         if (Falls >= 3 && Chapter == Chapter.Den && _check != null) { _check["health"] = (double)Ape.Health; var hurt = new JsonArray(); foreach (float x in Ape.Hurt) hurt.Add((JsonNode)(double)x); _check["hurt"] = hurt; _check["trick"] = Hunter.LastBlow; }
         // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
-        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
+        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); if (text == "") text = Blade.Lessons.Of(this).After(this); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
     }
 
     // ---------------------------------------------------------------- one tick
@@ -256,7 +256,7 @@ public sealed partial class ProjectGame : MenuGame
         Dog.Tick();
         Fly();
         if (Chapter == Chapter.Free) Wander(); else Story();
-        Grips();
+        Grips(); Blade.Lessons.Of(this).Tick(this);
         if (Rival == null && Hunter.Act != Act.Down) Hunter.Health = MathF.Min(100, Hunter.Health + .12f);
         Tale.Goals.Tick(this);
         Listen();
@@ -267,6 +267,7 @@ public sealed partial class ProjectGame : MenuGame
     private readonly HashSet<string> _taught = [];
     private readonly Dictionary<string, (int Times, long Last)> _lessons = [];
     /// <summary>What answers a blow of the ape, or nothing.</summary>
+    internal string Answers_(string blow) => Answer(blow);
     private static string Answer(string blow) => blow switch
         {
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
@@ -289,6 +290,9 @@ public sealed partial class ProjectGame : MenuGame
 
     /// <summary>Says it only the first time. After that the eyes know it.</summary>
     internal void Once(string text, int ticks = 0) { if (_taught.Add(text)) Tell(text, ticks); }
+
+    /// <summary>Takes this text away while it is still being read, for it is not true any more.</summary>
+    internal void Unsay(string text) { if (Line == text) LineTicks = 0; }
 
     /// <summary>From here on it is silent: no text stands on the picture any more, not even one that somebody is still reading.</summary>
     internal void Hush() => (LineTicks, VoiceTicks, Silent) = (0, 0, Tick);
