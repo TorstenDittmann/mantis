@@ -285,7 +285,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         "yunomori" when game.Fact("water.asked") == "" && game.Fact("hunt.water") == "" && MantisProject.Pass.Rooms.Counts(game) && Far(MantisProject.Pass.Rooms.Shino, game.Hunter.Feet) > 1.7f => MantisProject.Pass.Rooms.Shino,
         _ => null
     };
-    private long _litter; private int _waits;
+    private long _litter, _slid = -999999; private int _waits;
     private PlayerCommand Go()
     {
         var h = game.Hunter;
@@ -366,8 +366,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         }
         if (Far(_anchor, h.Feet) > 9) (_anchor, _anchorAt) = (h.Feet, game.Tick);
         if (game.Tick - _anchorAt == 60 * 8) { _path = Way(h.Feet, _path[^1]); _at = 0; return default; }
-        // Who has shut the door behind him opens it again to get out.
-        if (game.Tick - _anchorAt == 60 * 12 && game.Noticed!.Where(x => x.Text.StartsWith("Slide the door open", StringComparison.Ordinal)).MinBy(x => Far(x.At, h.Feet)) is { } door) { _hand = door; _tries = 0; return default; }
+        // Who has shut the door behind him opens it again to get out. If that was no help, it was the door of somebody else's house, and he looks for a way round.
+        if (game.Tick - _anchorAt == 60 * 12 && game.Tick - _slid > 60 * 120 && game.Noticed!.Where(x => x.Text.StartsWith("Slide the door open", StringComparison.Ordinal)).MinBy(x => Far(x.At, h.Feet)) is { } door) { _slid = game.Tick; _hand = door; _tries = 0; return default; }
         if (game.Tick - _anchorAt == 60 * 18) { _out = Out(_path[_at]); _outs = 0; }
         if (game.Tick - _anchorAt > 60 * 60) { Trouble.Add($"does not get on at {h.Feet:0.0} on the way to {(Wish == "" ? "road " + _road : Wish)}"); _jams = Far(_jam, h.Feet) < 12 ? _jams + 1 : 1; _jam = h.Feet; _at = Math.Min(_path.Count - 1, _at + 3 * _jams); var on = _path[_at]; h.Feet = h.FeetBefore = Ground.On(on); _anchorAt = game.Tick; }
         if (kind != Kind.Hurried && _random.Chance(.003f)) _ran = !_ran; return Walk(_path[_at], _ran || kind == Kind.Hurried);
