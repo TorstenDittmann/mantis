@@ -53,13 +53,7 @@ public partial class GpuHost
     // One full-screen triangle blended over the resolved world: dst * transmittance + scattered light.
     private void DrawAtmosphere(nint commands)
     {
-        // A ray visits the distance slices of one screen tile. In a dense grid, testing every
-        // lamp once can cost less than visiting the same lamp in many slices. Respect any
-        // truncation of cluster lists so that fog and surface lighting agree.
-        const int tiles = LocalLightBuffer.TilesX * LocalLightBuffer.TilesY;
-        bool direct = _localLights.Lights <= 64 || _localLights.Overflow == 0 &&
-            _localLights.Assignments > tiles * _localLights.Lights;
-        _atmosphere.Data[AtmosphereBuffer.DirectLightsOffset] = direct ? 1 : 0;
+        _atmosphere.Data[AtmosphereBuffer.FogSelectionOffset] = _localLights.FogSelection;
         DrawClouds(commands);
         if (_fogPipeline == 0) _fogPipeline = CreatePipeline("fog", FogSamplers, post: true, fog: true, format: _worldFormat);
         if (_marchedFog != 0)

@@ -70,7 +70,7 @@ layout(location=0) out vec4 pixel;
 // How clouds grow, how far they traveled and how far they reach, then where they stand, and lightning.
 #define CLOUD_SHAPE fogData[49]
 #define CLOUD_FIELD fogData[50]
-#define DIRECT_LIGHTS fogData[50].w
+#define FOG_SELECTION int(fogData[50].w)
 #define CLOUD_FLASH fogData[52]
 // Mist on the ground: the corner of its map, points per unit and first column, then rise, softness, density and billows,
 // then travel, billows per unit and churn. Each wake has two vectors, see AtmosphereBuffer.MistOffset.
@@ -670,11 +670,19 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
     float below = low > 0. ? (1. - exp(-k * low)) / k : low;
     vec3 sum = vec3(0.);
     int taps = clamp(4 + int(FOG_LIGHT.z) / 2, 8, 40);
-    // Direct traversal visits each lamp once. Clustered traversal visits only this tile's lists.
-    bool direct = DIRECT_LIGHTS > .5;
-    for (int slice = 0; slice < (direct ? 1 : int(grid.z)); slice++) {
-        int first = 0, count = int(localLights[0].x);
-        if (!direct) {
+    // A complete dense grid can use one bit per lamp in this tile, in ascending light order.
+    // Each texel holds four exact 24-bit integers. Only truncated or sparse grids visit slices.
+    bool clustered = FOG_SELECTION == 0, masked = FOG_SELECTION > 1;
+    int lights = int(localLights[0].x);
+    int lists = clustered ? int(grid.z) : masked ? (lights + 23) / 24 : 1;
+    for (int slice = 0; slice < lists; slice++) {
+        int first = 0, count = lights;
+        int mask = 0;
+        if (masked) {
+            int address = ((slice / 4) * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+            mask = int(lightTexel(FOG_SELECTION + address)[slice & 3]);
+            count = bitCount(mask);
+        } else if (clustered) {
             if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
             int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
             vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
@@ -684,7 +692,11 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
         }
         for (int m = 0; m < count; m++) {
             int item = first + m;
-            int i = direct ? item : int(lightTexel(int(slices.z) + item / 4)[item & 3]);
+            int i = item;
+            if (masked) {
+                i = 24 * slice + findLSB(mask);
+                mask &= mask - 1;
+            } else if (clustered) i = int(lightTexel(int(slices.z) + item / 4)[item & 3]);
             vec4 source = lightTexel(4 * i);
             vec3 from = eye - source.xyz;
             float middle = -dot(from, ray), r2 = source.w * source.w;
@@ -694,7 +706,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
             vec2 span = vec2(max(middle - reach, 0.), min(middle + reach, limit));
             if (span.y <= span.x) continue;
             // A lamp is listed in every slice it reaches. Count it where the ray enters its range.
-            if (!direct) {
+            if (clustered) {
                 float enter = mix(span.x, span.y, .001);
                 int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
                 if (home != slice) continue;
