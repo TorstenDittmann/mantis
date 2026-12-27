@@ -36,7 +36,7 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     public (string Move, int From, int Wide, int Until)[] Wings { get; init; } = [];
 
     /// <summary>How heavy it is and how it moves.</summary>
-    public ClothSettings Stuff { get; init; } = new() { Weight = 1.1f, Stiffness = .16f, Drag = .30f, Damping = .92f, Gravity = 15, Friction = .25f, Room = .022f, Steps = 8, FadeTicks = 9 };
+    public ClothSettings Stuff { get; init; } = new() { Weight = 1.1f, Stiffness = .16f, Drag = .30f, Damping = .92f, Settling = 4.5f, Sinking = 22, Gravity = 15, Friction = .25f, Room = .022f, Steps = 8, FadeTicks = 9 };
 
     public static readonly Drape Knight = new(1.500f, 1.10f, .236f, .70f, .75f, 11, new(.115f, .0085f, .0092f, .92f), new(.30f, .19f, .07f, .55f))
     {
@@ -46,7 +46,7 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     /// <summary>The lord's: black velvet as long as he is tall, lined with crimson silk, cut to open into wings.</summary>
     public static readonly Drape Lord = new(1.485f, 1.36f, .190f, 1.25f, .22f, 5, new(.0065f, .0060f, .0085f, .78f), new(.38f, .20f, .05f, .8f))
     {
-        Lining = new(.19f, .0056f, .009f, .46f), Sheer = 3.4f, Train = .15f, Plumage = 1, Points = 9, Dag = .13f, Wings = [("wings", 27, 39, 60), ("unveil", 42, 60, 84)],
+        Lining = new(.19f, .0056f, .009f, .46f), Sheer = 3.4f, Deep = .188f, Train = .15f, Plumage = 1, Points = 9, Dag = .13f, Wings = [("wings", 27, 39, 60), ("unveil", 42, 60, 84)],
     };
 }
 
@@ -55,7 +55,9 @@ internal sealed class Cloak
 {
     private const int Columns = 36, Rows = 28;
     private readonly ClothDesign _design; private readonly Cloth _cloth; private readonly Vector3[] _targets, _now; private readonly Drape _cut; private readonly float[] _across; private readonly Sheet _close, _plain; private bool _hung;
-    private readonly ClothCollider[] _body = new ClothCollider[18];
+    private readonly ClothCollider[] _body = new ClothCollider[25];
+    private Vector4 _seat, _before; // Hips and the height at which cloth meets the ground.
+    private float _scale;
     private static readonly Dictionary<Drape, (Mantis.Rendering.ShaderMaterial Look, SurfaceMaps Maps)> Woven = [];
 
     public Cloak(Drape cut)
@@ -121,11 +123,21 @@ internal sealed class Cloak
             _vertices = [.. vertices]; _point = [.. points]; _share = [.. shares]; _mesh = new(_vertices, [.. indices]) { Material = new PbrMaterial(Vector4.One, 0, .9f), Shading = look, Maps = maps, Uv1 = new Vector2[_vertices.Length] };
         }
 
-        public Batch Draw(ReadOnlySpan<Vector3> points, float ash)
+        public Batch Draw(ReadOnlySpan<Vector3> points, float ash, Vector4 seat, float scale)
         {
+            var hips = new Vector3(seat.X, seat.Y, seat.Z);
             for (int i = 0, k = 0; i < _vertices.Length; i++)
             {
                 Vector3 at = default, across = default, down = default; for (int e = k + 16; k < e; k++) { var p = points[_point[k]]; var w = _share[k]; at += p * w.X; across += p * w.Y; down += p * w.Z; }
+                // A cubic fold can dip below both its endpoints, or arch back up between
+                // two points trapped beneath the hip plates. Keep the contact in the fine mesh.
+                at.Y = Max(at.Y, seat.W);
+                if (at.Y < hips.Y && at.Y < seat.W + .13f * scale && hips.Y < seat.W + .50f * scale)
+                {
+                    float under = Turn.Smooth(.37f, .26f, Vector3.Distance(at, hips) / scale);
+                    float flat = Turn.Smooth(.13f, .07f, (at.Y - seat.W) / scale);
+                    at.Y = float.Lerp(at.Y, seat.W, under * flat);
+                }
                 var n = Vector3.Cross(across, down); float length = n.Length(); _vertices[i] = _vertices[i] with { Position = at, Normal = length > 1e-9f ? n / length : Vector3.UnitY };
             }
             // Cloth that is full of holes shows itself in the pass after the world, and only blended cloth may.
@@ -141,7 +153,8 @@ internal sealed class Cloak
     {
         if (_cut.Wings.Length > 0 && wearer.Acting is { Wings: > 0 } acting) return acting.Wings * acting.Weight;
         if (wearer.Doing != Doing.Moving || wearer.Motion is not { } move) return 0;
-        foreach (var (name, from, wide, until) in _cut.Wings) if (move.Name == name) return wearer.At < from || wearer.At > until ? 0 : .02f + .98f * Turn.Smooth(from, wide, wearer.At);
+        foreach (var (name, from, wide, until) in _cut.Wings) if (move.Name == name)
+            return Turn.Smooth(from, wide, wearer.At) * Turn.Smooth(until, until - _cut.Stuff.FadeTicks, wearer.At);
         return 0;
     }
 
@@ -152,52 +165,85 @@ internal sealed class Cloak
         // The pins follow the chest. Farther down the cloth would hang straight behind him however he bends, and it may only stray so far from
         // there, so that it never flies over his head.
         var forward = Vector3.Transform(Vector3.UnitZ, chest.Rotation) + .35f * wearer.Heading; var upright = Turn.Yaw(Atan2(forward.X, forward.Z)); var points = _design.Points;
+        // As the body topples the hem follows the spine towards the feet instead of folding straight down through the shoulders.
+        float fallen = Turn.Smooth(.72f, .20f, Vector3.Transform(Vector3.UnitY, chest.Rotation).Y);
+        if (fallen > 0) upright = Quaternion.Slerp(upright, chest.Rotation, fallen);
+        var hips = wearer.Joint(Rig.Hips).Position; var back = -Vector3.Transform(Vector3.UnitZ, upright);
+        // Without the solver, and when the wings close in a dive, the cloth must come down behind the hips even if the shoulders are well ahead.
+        float lean = Vector3.Dot(hips - chest.Position, back);
+        float train = Max(1.7f * _cut.Train, .20f) * scale + Max(0, lean);
         for (int i = 0; i < points.Length; i++)
         {
             var from = (points[i] - bind) * scale; float k = Math.Clamp((_cut.Top - points[i].Y) / _cut.Fall * 3 - .2f, 0, 1);
             _targets[i] = chest.Position + Vector3.Transform(from, k == 0 ? chest.Rotation : Quaternion.Slerp(chest.Rotation, upright, k));
+            if (_cut.Train > 0 || !near) _targets[i] += back * (train * k);
         }
         // Wide open he holds it himself: every thread runs straight away from its shoulder, and between them the cloth bellies out. The folds take
         // over again when he lets go.
         float open = Open(wearer); _cloth.Simulate = near && open <= 0;
         if (open > 0)
         {
-            var side = Vector3.Transform(Vector3.UnitX, upright); var back = -Vector3.Transform(Vector3.UnitZ, upright); var top = chest.Position + Vector3.Transform((new Vector3(0, _cut.Top, 0) - bind) * scale, upright);
+            var side = Vector3.Transform(Vector3.UnitX, upright); var top = chest.Position + Vector3.Transform((new Vector3(0, _cut.Top, 0) - bind) * scale, upright);
+            float spread = Turn.Smooth(0, .30f, open);
             for (int i = 0; i < points.Length; i++)
             {
                 float down = _cut.Top - points[i].Y, u = _across[i], v = down / _cut.Fall; if (v < .075f) continue;
                 float turn = u * float.Lerp(.45f, 1.42f, open), far = down * (.96f + .12f * u * u), belly = (1 - 1.35f * u * u) * .24f * down + (.055f * Cos(u * PI * _cut.Points) + .022f * Sin(wearer.At * .55f + u * 7)) * v;
-                _targets[i] = top + (side * (_cut.Pins * u + far * Sin(turn)) - Vector3.UnitY * (far * Cos(turn) - .10f * v * Abs(u)) + back * (.16f + belly)) * scale;
+                // The wings pass behind his elbows and the long feathers on his arms.
+                float depth = .205f + .14f * Turn.Smooth(.06f, .18f, v);
+                var wing = top + (side * (_cut.Pins * u + far * Sin(turn)) - Vector3.UnitY * (far * Cos(turn) - .10f * v * Abs(u)) + back * (depth + belly)) * scale;
+                _targets[i] = Vector3.Lerp(_targets[i], wing, spread);
             }
         }
+        // The body's weight presses the wool flat. At a distance there is no contact solver to stop it going below the floor.
+        var floor = wearer.Feet - Vector3.UnitY * (.75f * _cut.Stuff.Room * Turn.Smooth(-.3f, -.85f, back.Y));
+        _scale = scale;
+        _before = _seat; _seat = new(hips, floor.Y + _cut.Stuff.Room);
+        if (!_hung) _before = _seat;
+        for (int i = 0; i < points.Length; i++) _targets[i].Y = Max(floor.Y + _cut.Stuff.Room, _targets[i].Y);
         if (!_hung) { _cloth.Reset(_targets); _hung = true; }
         Vector3 At(int bone, float x, float y, float z) { var j = wearer.Joint(bone); return j.Position + Vector3.Transform(new Vector3(x, y, z) * scale, j.Rotation); }
         ClothCollider Bar(Vector3 a, Vector3 b, float ra, float rb) => ClothCollider.Capsule(a, b, ra * scale * _cut.Girth, rb * scale * _cut.Girth);
         int n = 0;
+        // A sudden stop used to send the hem between the arms and through the breastplate. Keep it on the back side of the spine.
+        var rear = back + Vector3.UnitY * ((1 - fallen) * Math.Clamp(lean / (.34f * scale), -.25f, .5f));
+        // Face down, leave room for the loose sides to reach the ground.
+        _body[n++] = ClothCollider.Plane(hips + back * ((.06f - .30f * Max(0, back.Y)) * scale), rear);
         foreach (int side in (int[])[1, -1])
         {
-            bool left = side > 0; int arm = left ? Rig.ArmL : Rig.ArmR, thigh = left ? Rig.ThighL : Rig.ThighR, shin = left ? Rig.ShinL : Rig.ShinR, foot = left ? Rig.FootL : Rig.FootR, fore = left ? Rig.ForeL : Rig.ForeR, cop = left ? Rig.CopL : Rig.CopR, hand = left ? Rig.HandL : Rig.HandR;
+            bool left = side > 0; int arm = left ? Rig.ArmL : Rig.ArmR, shin = left ? Rig.ShinL : Rig.ShinR, foot = left ? Rig.FootL : Rig.FootR, fore = left ? Rig.ForeL : Rig.ForeR, cop = left ? Rig.CopL : Rig.CopR, hand = left ? Rig.HandL : Rig.HandR;
             // The trunk is broad and flat, so two bars stand beside each other.
-            _body[n++] = Bar(At(Rig.Chest, side * .075f, .13f, -.006f), At(Rig.Hips, side * .085f, -.02f, -.018f), .128f, .150f);
+            _body[n++] = Bar(At(Rig.Chest, side * .075f, .13f, -.006f), At(Rig.Hips, side * .085f, -.02f, -.018f), .136f, .158f);
             _body[n++] = Bar(At(cop, side * -.02f, .0f, 0), At(arm, 0, -.13f, 0), .115f, .082f);
-            _body[n++] = Bar(At(arm, 0, -.13f, 0), At(fore, 0, 0, 0), .075f, .072f);
+            _body[n++] = Bar(At(arm, 0, -.13f, 0), At(fore, 0, 0, 0), .079f, _cut.Train > 0 ? .18f : .10f);
             // A fist that he keeps behind his back is thicker, because the cloth must never slip past it in a lunge.
             float behind = Turn.Smooth(.06f, .15f, -Vector3.Transform(wearer.Joint(hand).Position - chest.Position, Quaternion.Inverse(chest.Rotation)).Z / scale);
-            _body[n++] = Bar(At(fore, 0, 0, 0), At(hand, 0, -.05f * behind, 0), .072f + .020f * behind, .055f + .060f * behind);
-            _body[n++] = Bar(At(Rig.Hips, side * .10f, -.05f, -.01f), At(shin, 0, 0, 0), .135f, .082f);
-            _body[n++] = Bar(At(shin, 0, 0, 0), At(foot, 0, .02f, 0), .085f, .062f);
-            _body[n++] = Bar(At(foot, 0, -.03f, -.03f), At(foot, 0, -.05f, .14f), .055f, .05f);
+            _body[n++] = Bar(At(fore, 0, 0, 0), At(hand, 0, -.075f, 0), .09f + .03f * behind, .08f + .075f * behind);
+            _body[n++] = Bar(At(Rig.Hips, side * .115f, -.05f, -.01f), At(shin, side * .012f, 0, 0), .145f, .10f);
+            if (_cut.Train > 0)
+            {
+                // The outer feathers swing with the tassets as he sidesteps.
+                int skirt = left ? Rig.TassetL : Rig.TassetR;
+                _body[n++] = Bar(At(Rig.Hips, side * .154f, -.07f, -.055f), At(Rig.Hips, side * .228f, -.41f, -.145f), .132f, .185f);
+                _body[n++] = Bar(At(skirt, side * .18f, -.24f, -.040f), At(skirt, side * .25f, -.67f, -.095f), .16f, .18f);
+            }
+            _body[n++] = Bar(At(shin, 0, 0, 0), At(foot, 0, .02f, -.016f - .35f * _cut.Train), .097f, .075f);
+            _body[n++] = Bar(At(foot, 0, -.03f, -.05f), At(foot, 0, -.05f, .14f), .066f, .055f);
         }
         // The plates over the seat stand out behind, and so do the edges of the back plate.
         _body[n++] = Bar(At(Rig.Hips, .10f, .0f, -.075f), At(Rig.Hips, -.10f, .0f, -.075f), .135f, .135f); _body[n++] = Bar(At(Rig.Chest, .09f, .05f, -.050f), At(Rig.Chest, -.09f, .05f, -.050f), .118f, .118f);
-        _body[n++] = Bar(At(Rig.Hips, 0, -.04f, -.08f), At(Rig.Hips, 0, -.36f - _cut.Train, -.05f - _cut.Train), .12f, .06f + .5f * _cut.Train);
-        _body[n++] = ClothCollider.Plane(wearer.Feet, Vector3.UnitY);
-        _cloth.Step(_targets, wind, _body);
+        _body[n++] = Bar(At(Rig.Chest, 0, 0, -.05f), At(Rig.Chest, 0, -.185f, -.048f), .118f, .111f);
+        _body[n++] = Bar(At(Rig.Hips, 0, -.04f, -.08f), At(Rig.Hips, 0, -.36f - 1.6f * _cut.Train, -.05f - 1.3f * _cut.Train), .12f, .06f + .8f * _cut.Train);
+        // Nearly a metre of Matei's halberd projects behind the grip.
+        if (wearer.Kind.WeaponEnds.Butt < -.5f) _body[n++] = Bar(At(Rig.Sword, 0, 0, wearer.Kind.WeaponEnds.Butt), At(Rig.Sword, 0, 0, .06f), .04f, .04f);
+        _body[n++] = ClothCollider.Plane(floor, Vector3.UnitY);
+        _cloth.Step(_targets, wind, _body.AsSpan(0, n));
     }
 
     /// <summary>Between the tick before and this one. Close to the eye the folds are drawn finer than they are simulated.</summary>
     public void Draw(Scene scene, float blend, bool close = true, float ash = 0)
     {
-        if (!_hung) return; for (int i = 0; i < _now.Length; i++) _now[i] = _cloth.At(i, blend); scene.Batches.Add((close ? _close : _plain).Draw(_now, ash) with { Passes = ash <= 0 ? RenderPass.Both : Bodies.Shown(ash) });
+        if (!_hung) return; for (int i = 0; i < _now.Length; i++) _now[i] = _cloth.At(i, blend);
+        scene.Batches.Add((close ? _close : _plain).Draw(_now, ash, Vector4.Lerp(_before, _seat, blend), _scale) with { Passes = ash <= 0 ? RenderPass.Both : Bodies.Shown(ash) });
     }
 }

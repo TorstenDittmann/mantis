@@ -17,8 +17,10 @@ internal sealed record Kind(string Name)
     public float Legs { get; init; } = 1;
     /// <summary>How much farther each shoulder stands from the neck than on the shared skeleton, in metres at scale 1.</summary>
     public float Broad { get; init; }
-    /// <summary>It wears a breastplate over the shared anatomy, and arms that hold one weapon together go around it.</summary>
+    /// <summary>Arms and weapons must clear the breastplate over the shared anatomy.</summary>
     public bool Plated { get; init; }
+    /// <summary>A board is strapped to the left forearm.</summary>
+    public bool HasShield { get; init; }
     /// <summary>Half the size of the box that walls and ceilings stop, in metres.</summary>
     public Vector3 Bulk { get => field == default ? new Vector3(.30f, .92f, .30f) * Scale : field; init; }
     public float Health { get; init; } = 100;
@@ -64,6 +66,8 @@ internal sealed record Kind(string Name)
     /// <summary>A blade that cuts with either side never has to turn over.</summary>
     public bool TwoEdged { get; init; } = true;
     public Edge Weapon { get; init; } = new(Rig.Sword, new(0, 0, .12f), new(0, 0, .92f), .03f);
+    /// <summary>Visible ends of the weapon along Z from the grip, including the parts outside the cutting edge.</summary>
+    public (float Butt, float Tip) WeaponEnds { get; init; }
 
     /// <summary>Ready to fight, at ease, at a sprint, and behind a guard.</summary>
     public Pose Stand { get; init; } = Stances.Stand;
@@ -91,6 +95,10 @@ internal sealed record Kind(string Name)
     /// <summary>The bones of the model in their bind pose. Those after <see cref="Rig.Count"/>, such as a jaw or fingers, only <see cref="Shape"/> moves.</summary>
     public Bone[] Bind { get; init; } = Rig.Bind;
     public delegate void Shaper(Fighter self, World world, Span<Bone> local);
+
+    /// <summary>Use the same proportions and grip for animation, traces, shadows and getting up.</summary>
+    public void Solve(in Pose pose, Sole left, Sole right, Span<Bone> bones, Span<Vector3> last = default, Packed packed = default) =>
+        Skeleton.Solve(pose, left, right, Paired, bones, Arms, Legs, last, packed, Span, Broad, Plated, WeaponEnds.Butt);
 
     // Kept outside the record, so that a copy with another stance draws its own films.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Kind, System.Collections.Concurrent.ConcurrentDictionary<Move, Film>> Films = [];

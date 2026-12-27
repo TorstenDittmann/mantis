@@ -120,7 +120,7 @@ internal sealed class SolidMesh
     }
 
     // The direction of growing U on each face, summed by area. Every patch has one orientation, so no vertex needs a split.
-    private static Vector4[] Tangents(Vertex[] vertices, uint[] indices)
+    internal static Vector4[] Tangents(Vertex[] vertices, uint[] indices)
     {
         var sum = new Double3[vertices.Length];
         var sign = new float[vertices.Length];
