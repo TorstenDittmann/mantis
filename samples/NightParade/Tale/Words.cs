@@ -20,6 +20,9 @@ internal sealed class Words(ProjectGame game, Scene scene)
     /// <summary>Words come in within an eighth of a second and leave slowly.</summary>
     private static float Shown(long since, int left) => Math.Clamp(since / 8f, 0, 1) * Math.Clamp(left / 24f, 0, 1);
 
+    /// <summary>How far the eyes of the hunter are closed by whatever closes them, from 0 to 1. Whoever plays it through asks this too: eyes that stay closed are a black picture.</summary>
+    internal static float Closed(ProjectGame game) => MathF.Max(MathF.Max(MathF.Max(Evening.Lid(game, 1), Seat.Lid(game, 1)), Yokai.Silk.Lid(game, 1)), MathF.Max(Sites.All.Lid(game, 1), game.Hunter.Lid));
+
     public void Draw(float aspect, float hurt, float time)
     {
         _shelf.Follow(game);
@@ -38,7 +41,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (h.Choke > 0) _ink.Edges(new(0, .004f, .006f, Math.Clamp(1.1f * h.Choke + .10f * MathF.Sin(now * .16f) * h.Choke, 0, 1))); if (h.Shut(0) is > 0 and var shut) hud.Fill(new(0, 0, w, l), new(.004f, .006f, .006f, shut));
         if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
         // Between the street and the forest lies the way there, behind a curtain. One hears the bearers before one sees anything.
-        if (MathF.Max(MathF.Max(MathF.Max(Evening.Lid(game, 1), Seat.Lid(game, 1)), Yokai.Silk.Lid(game, 1)), MathF.Max(Sites.All.Lid(game, 1), game.Hunter.Lid)) is > 0 and var lid) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, lid));
+        if (Closed(game) is > 0 and var lid) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, lid));
         // In the parade a lantern still comes through closed eyes, a little.
         if (Parade.Lid(game, 1) is > 0 and var eyes) hud.Fill(new(0, 0, w, l), new(.022f, .008f, .010f, .93f * eyes));
         if (game.Chapter == Chapter.Litter && game.Since < 110) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((110 - game.Since) / 70f, 0, 1)));
