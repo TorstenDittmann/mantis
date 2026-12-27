@@ -140,7 +140,9 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
     public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override string ToString() => $"{number}{(Leads ? "!" : "")} {Mood} {Ticks} health {Health:F0}{(Short ? " cut" : "")}";
 
-    public void Go(Soldiers mood, int rests = 60) { (Mood, Ticks, _hit, _rests) = (mood, 0, false, rests); if (mood == Soldiers.Falls) FellAt = Age; }
+    public void Go(Soldiers mood, int rests = 60) { (Mood, Ticks, _hit, _rests) = (mood, 0, false, rests); if (mood == Soldiers.Falls) FellAt = Age; if (mood == Soldiers.Ranks) CutAt = -999; }
+    /// <summary>When the last cut fell. His hat floats from then on until he stands again.</summary>
+    public int CutAt { get; private set; } = -999;
     public void Place(Vector3 at, Vector3 ahead) { Feet = To = Ground.On(at); Ahead = _aim = Unit(Flat(ahead)); Mend(); Pose = Was = new(Feet, Ahead, 0, 0, 0, 0, 0, 0, Ahead); Bones(); Array.Copy(Body, Before, Body.Length); }
     public void Mend() { Health = Leads ? 26 : 13; Short = false; _shaft = 0; Array.Clear(Hurt); }
     public void Takes() { Leads = true; Health = MathF.Max(Health, 13); }
@@ -149,7 +151,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
 
     public override void Tick()
     {
-        Array.Copy(Body, Before, Body.Length); Was = Pose; Ticks++; Age++; if (Mood == Soldiers.Lies) return; var h = w.Hunter; var to = Flat(h.Feet - Feet); float far = Length(to), level = Pose.Level, reach = 0, lean = 0, sway = 0, up = 1, speed = 0; var look = host.Face; var toward = far > .01f ? Unit(to) : Ahead;
+        Array.Copy(Body, Before, Body.Length); Was = Pose; Ticks++; Age++; if (Age - CutAt == 58) w.Cue("wade", Feet, .5f); if (Mood == Soldiers.Lies) return; var h = w.Hunter; var to = Flat(h.Feet - Feet); float far = Length(to), level = Pose.Level, reach = 0, lean = 0, sway = 0, up = 1, speed = 0; var look = host.Face; var toward = far > .01f ? Unit(to) : Ahead;
         switch (Mood)
         {
             case Soldiers.Rises: up = Math.Clamp((Ticks - number % 4 * 5) / 70f, 0, 1); level = Mix(level, 0, .1f); if (Ticks == 4 + number % 4 * 5) { w.Cue("wade", Feet, .7f); Marsh.Splash(Feet, .3f, .15f); } if (Ticks > 92) Go(Soldiers.Ranks); break;
@@ -215,7 +217,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
             if (Short) { w.Cue("wood", at, .5f); return 0; } _shaft += force * (how is "blade" ? 1 : .3f); if (_shaft < 8) return force * .1f; Short = true; w.Cue("branch", at, 1); if (Mood is Soldiers.Thrusts or Soldiers.Ranks) Go(Soldiers.Reels, 50); w.Once("The shaft is through.", 90); return force * .2f;
         }
         float cost = force * (part == Skull ? 1.35f : part >= Skirt ? .75f : 1) * (Open ? 1.45f : 1); Hurt[part] += cost; Health -= cost; w.Cue("cut", at, .5f); w.Cue("geta", at, .5f);
-        if (Health <= 0) { Health = 0; w.Cue("breath", at, .8f); Go(Soldiers.Falls); return cost; }
+        if (Health <= 0) { Health = 0; w.Cue("breath", at, .8f); w.Cue("bar-knock", at, .8f); Go(Soldiers.Falls); CutAt = Age; return cost; }
         _way = Unit(Flat(Feet - w.Hunter.Feet)); if (Mood != Soldiers.Thrusts || force > 8) Go(Soldiers.Reels, force > 8 ? 46 : 26); return cost;
     }
     public override bool Worries => true; public override bool Heeds => Soon > 0; public override void Startles(Vector3 at) { Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); _way = Scale(Unit(Flat(at - Feet)), -1); Go(Soldiers.Reels, 52); }
