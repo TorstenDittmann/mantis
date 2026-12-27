@@ -244,6 +244,9 @@ internal static partial class Program
         // Motion vectors keep two physical buffers. Alternating edits must arrive in both,
         // even when unchanged frames separate the swaps. A new buffer has no history.
         scene.Batches.Clear();
+        crowd = new DynamicInstances(Enumerable.Repeat(hidden, 10_000).ToArray());
+        Mark(0, -.5f, Vector4.One);
+        Mark(9900, .5f, Vector4.One);
         scene.Batches.Add(crowd.Bind(marker, RenderPass.Color));
         scene.Temporal = new TemporalAntialiasing();
         Temporal(800_000);
