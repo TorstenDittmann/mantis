@@ -11,8 +11,8 @@ internal static class Steps
 
     internal static Goal? Next(ProjectGame w, string id) => id switch
     {
-        "ape" => Ape(w), "wake" => Wakes(w), "home" => Street(w), "suzu" => Basket_(w), "night" => Bed(w), "mill" => Mill(w), "roads" => Roads(w), "bath" => Bath(w), "seat" => Seats(w), "parade" => Row(w), "hermit" => Hut(w), "board" => Board(w),
-        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), "temple" => Temple(w), _ => null
+        "ape" => Ape(w), "wake" => Wakes(w), "home" => Street(w), "suzu" => Basket_(w), "night" => Bed(w), "roads" => Roads(w), "bath" => Bath(w), "seat" => Seats(w), "parade" => Row(w), "hermit" => Hut(w), "board" => Board(w),
+        "satori" => Fire(w), "tengu" => Mats(w), "sarugami" => Chest(w), "temple" => Temple(w), "ladle" => Ladle(w), _ => null
     };
 
     // ---------------------------------------------------------------- helpers
@@ -89,23 +89,6 @@ internal static class Steps
         return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
     }
 
-    // ---------------------------------------------------------------- the mill, until its owner says it better
-
-    private static Goal? Mill(ProjectGame w)
-    {
-        string step = w.Fact("hunt.mill"); if (w.Running is not Yokai.MillersDaughter mill) return null; var all = mill.Handles(w).ToArray();
-        switch (step)
-        {
-            case "asked": return w.Souls.FirstOrDefault(s => s.Id == "miller") is { Here: true } him ? At("mill.miller", "[look] Talk to the miller", him.Feet + new Vector3(0, 1.45f, 0)) with { Person = "miller" } : Hand(w, all, "mill.knock");
-            case "signs":
-                if (w.Fact("mill.ink") != "" && w.Fact("mill.name") == "") return At("mill.write", "[scroll] Open the scroll and write down what it is", null, "[scroll] opens the scroll. Go to the name that fits what you have found and press [look]");
-                if (w.Fact("mill.ink") == "" && all.Where(x => x.Id.StartsWith("mill.") && !x.Id.StartsWith("mill.saw") && x.Id != "mill.wait").MinBy(x => Far(x.At, w.Hunter.Feet)) is { } sign) return new("mill.sign", Far(sign.At, w.Hunter.Feet) < 6 ? "[look] " + sign.Text : "Look for traces around the pond", sign.At) { Near = true };
-                return Hand(w, all, "mill.wait");
-            case "evening": return At("mill.evening", "Stay by the pond and watch the house", Yokai.MillHouse.Front + new Vector3(0, 1.2f, 0));
-        }
-        return null;
-    }
-
     // ---------------------------------------------------------------- two old men, and where they lead
 
     private static Goal? Roads(ProjectGame w)
@@ -159,6 +142,15 @@ internal static class Steps
         if (w.Running != null || Far(w.Hunter.Feet, Great.Shrine.Middle) > 9) return null; var all = w.Everything().ToArray(); return Hand(w, all, "sarugami.paper") ?? Hand(w, all, "sarugami.kneel", "Kneel down beside the chest and wait");
     }
 
+    private const string LooksFor = "Look for traces on the pier, at the umbrella maker’s and above the drowned temple";
+    private static Goal? Ladle(ProjectGame w)
+    {
+        if (w.Fact("hunt.ladle") != "signs" || w.Running is not Lend) return null; var all = w.Everything().ToArray();
+        if (Lend.Goal(w) is not { } stands) return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait");
+        // The pier is reached over its boards and not through the water.
+        var feet = w.Hunter.Feet; bool there = Lend.Out(stands), here = Lend.Out(feet); if (there != here) { var (from, on) = there ? (Lend.Shore, Lend.Boards) : (Lend.Boards, Lend.Shore); return new("ladle.look", LooksFor, Far(feet, from) < 2.2f || Far(feet, on) < Far(from, on) - 1 ? on : from) { Place = "amagaura" }; }
+        return all.Where(x => x.Id.StartsWith("ladle.") && x.Id is not ("ladle.wait" or "ladle.lend") && Far(x.At, stands) < 4).MinBy(x => Far(x.At, stands)) is { } sign ? Hand(w, all, sign.Id) : new("ladle.look", LooksFor, stands) { Place = "amagaura" };
+    }
     private static Goal? Temple(ProjectGame w)
     {
         if (w.Running != null || Far(w.Hunter.Feet, Isle.Of("temple").At) > 70) return null; var all = w.Everything().ToArray(); bool awake = w.Fact("temple") == "awake"; Vector3 deep = Sunken.On(0, Sunken.Floor + .1f, 6);

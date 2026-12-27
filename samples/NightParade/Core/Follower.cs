@@ -47,7 +47,7 @@ internal sealed class Follower(ProjectGame game, int seed)
     private PlayerCommand Does(Tale.Goal goal)
     {
         var h = game.Hunter; int beat = (int)(game.Tick % 30); string key = goal.Do.StartsWith('[') ? goal.Do[1..goal.Do.IndexOf(']')] : ""; PlayerButtons press = key switch { "look" => Interact, "scroll" => Reload, "fire" => Fire, "dog" => Vault, "charm" => Use, "rope" or "lamp" => Prone, "low" => Crouch, _ => None };
-        PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch ? c with { Held = c.Held | Crouch } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
+        PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch || goal.Do.Contains("Hold") ? c with { Held = c.Held | press } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
         if (goal.Id == "temple.strike") { bool lifts = Coast.Choir.Of(game).Lifts; if (!lifts) _saw = 0; else if (++_saw == 14) return new(Held: Interact, Pressed: Interact); return default; } // It sees the bell lift.
         if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
         // Whoever sits and is told to go somewhere stands up.

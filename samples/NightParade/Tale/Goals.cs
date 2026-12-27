@@ -113,11 +113,13 @@ internal static class Goals
     /// <summary>The steps of everything that has a beginning and an end, from whoever has made it: a contract or a story by its name, and what it asks now. Null when it asks for nothing at the moment.</summary>
     private static readonly Func<ProjectGame, string, Goal?>[] Asked =
     [
-        (w, id) => Put(id, Pass.Steps.Next(w, id)),
+        (w, id) => Put(id, Pass.Steps.Next(w, id)), (w, id) => Put(id, Yokai.Steps.Next(w, id)),
         Steps.Next,
     ];
     /// <summary>The usual shape of an answer.</summary>
-    private static Goal? Put(string id, (string Do, Vector3 At)? step) => step is { } s ? new(id + "." + Bare(s.Do), s.Do, s.At) : null;
+    private static Goal? Put(string id, (string Do, Vector3 At)? step) => step is { } s ? new(id + "." + Bare(Front(s.Do)), Front(s.Do), s.At) : null;
+    /// <summary>The key stands before the sentence, wherever its writer has put it, if there is only one.</summary>
+    private static string Front(string text) => text.EndsWith(']') && text.IndexOf('[') == text.LastIndexOf('[') && text.IndexOf('[') is > 0 and var at ? text[at..] + " " + text[..at].Trim() : text;
     internal static Goal? Ask(ProjectGame w, string id) { foreach (var one in Asked) if (one(w, id) is { } goal) return goal; return null; }
 
     private static Goal? Find(ProjectGame w)
@@ -211,9 +213,10 @@ internal static class Goals
         new("lord", "Go to the shut gate in the pass", _ => Spot("gatehouse"), _ => true, w => Ended(w, "lord") || w.Fact("castle.end") != "") { Great = true },
         new("roots", "Go down into the hall of roots", _ => Spot("roots"), _ => true, w => Ended(w, "roots") || w.Fact("roots.grave") != "") { Great = true },
         new("temple", "Go to the drowned temple", _ => Spot("temple"), _ => true, w => w.Fact("temple") == "sung" || w.Fact("temple.end") != "") { Great = true },
+        new("mill", "Tell the miller that the pond is quiet", _ => Spot("mill"), w => Ended(w, "mill") && w.Fact("mill.paid") == "", _ => false) { Great = true, Hours = (6.5f, 18) },
         new("water", "Go to Yunomori and ask in the bath", _ => Spot("yunomori"), w => w.Fact("paper.yunomori") != "" || w.Fact("seen.yunomori") != "", w => Ended(w, "water")),
         new("seat", "Go to Amagaura and sit with the women in the evening", _ => Spot("amagaura"), w => w.Fact("paper.amagaura") != "" || w.Fact("seen.amagaura") != "", w => w.Fact("hunt.seat") != "" && w.Running is not Seat) { Hours = (15.6f, 21.3f) },
-        new("ladle", "Ask Isa in Amagaura what knocks", w => Coast.Neighbours.Of(w)["isa"] is { Feet: var isa } && isa.LengthSquared() > 1 ? isa + new Vector3(0, 1.4f, 0) : Spot("amagaura"), w => w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != "", w => Ended(w, "ladle")),
+        new("ladle", "Ask Isa in Amagaura what knocks", w => Coast.Neighbours.Of(w)["isa"] is { Feet: var isa } && isa.LengthSquared() > 1 ? isa + new Vector3(0, 1.4f, 0) : Spot("amagaura"), w => w.Fact("goal.pick") == "amagaura" && (w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != ""), w => Ended(w, "ladle")) /* only for whoever goes there of their own will, until the steps of the night in the boat are here */,
         new("let", "Go to the last house behind the gardens", _ => Ground.On(Yokai.PaperHouse.Home.At), w => w.Fact("let") == "asked", w => Ended(w, "let")),
         new("leaves", "Go to the stall on the road into the wood", _ => Homes.Stall.Middle, w => w.Fact("leaves") == "asked", w => Ended(w, "leaves")),
         new("count", "Go to the silk house in the white valley", _ => Ground.On(Yokai.SilkHouse.Home.At), w => w.Fact("count") == "asked", w => Ended(w, "count")),
