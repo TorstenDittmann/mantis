@@ -49,7 +49,7 @@ dotnet run samples/Oathbreaker/Art/story/looks.cs -- up-brisk
 
 `looks.cs` draws the walk as well, and fails when a moment needs a shader that [`Looks` in Game.cs](../../docs/pipeline-cache.md#prepare-what-a-game-will-need) did not prepare behind the loading screen.
 
-`dotnet run -c Release samples/Oathbreaker/Art/fight/arms.cs` moves the three brothers through every stance and blow and prints how deep their arms go into their breastplates.
+`dotnet run -c Release samples/Oathbreaker/Art/fight/arms.cs` samples the whole cast, including the three phases of Radu. It estimates arm clearance from the outline of each trunk. Loose clothes and ornaments can make this estimate conservative. Add `-- --check` to check the joints, footing, paired grips and weapon clearance against armour and shields. It also follows wrist linen and the close-up cloak mesh during fast moves, knockdowns and deaths, and checks boots and knee plates against a flat floor. The checks allow contact at the collar and where a fallen body pins cloth to the floor.
 
 ## How it works
 
