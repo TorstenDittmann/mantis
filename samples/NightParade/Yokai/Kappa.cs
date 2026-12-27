@@ -50,7 +50,7 @@ internal sealed partial class Kappa : Foe
     public override bool Bitten => Mood == KappaMood.Bitten;
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} water {Motion.Full:F2} far {Far(Feet, _w.Hunter.Feet):F1}";
 
-    public void Go(KappaMood mood) { (Mood, Ticks, _hit, _new) = (mood, 0, false, false); }
+    public void Go(KappaMood mood) { (Mood, Ticks, _hit, _new, _turned) = (mood, 0, false, false, 0); }
     public void Place(Vector3 at, Vector3 ahead, KappaMood mood) { Feet = Ground.On(at); Ahead = Unit(Flat(ahead)); Go(mood); Stand(); Array.Copy(Body, Before, Body.Length); }
 
     private float Depth(Vector3 p) => MillPond.Depth(p, Risen);
@@ -59,9 +59,13 @@ internal sealed partial class Kappa : Foe
     /// <summary>The arm stays up a little longer: before a blow every fourth, third or second tick does not count.</summary>
     private bool Lingers => (Mercy > 0 && Age % (5 - Mercy) == 0 || _new && Age % 4 == 0) && Ticks > 3 && Ticks < Mood switch { KappaMood.Swipe => 17, KappaMood.Reach => 27, KappaMood.Sumo => 96, KappaMood.Leap => 24, _ => 0 };
 
+    /// <summary>No blow comes out of its back. It turns its face to the hunter first, and until then the arm waits.</summary>
+    private bool Turns => Ticks == 1 && _turned < 45 && Mood is (KappaMood.Swipe or KappaMood.Reach or KappaMood.Leap or KappaMood.Sumo) && Dot(Ahead, Unit(Flat(_w.Hunter.Feet - Feet))) < .80f;
+    private int _turned;
+
     public override void Tick()
     {
-        Array.Copy(Body, Before, Body.Length); Age++; if (!Lingers) Ticks++; if (_steady > 0) _steady--; if (Mood == KappaMood.Gone) return;
+        Array.Copy(Body, Before, Body.Length); Age++; bool turns = Turns; if (turns) _turned++; else if (!Lingers) Ticks++; if (_steady > 0) _steady--; if (Mood == KappaMood.Gone) return;
         var h = _w.Hunter; h.Wade(Depth(h.Feet)); if (Visiting) { Visit(); if (Mood == KappaMood.Gone) return; } var to = Flat(h.Feet - Feet); float far = Length(to); var toward = Unit(to); float speed = 0; var way = toward; bool face = true;
         // Manners. A bow has to be answered. The first time it cannot help itself, the second time it is careful, the third time it only watches.
         bool bows = h.Crouched && h.Pitch < -.5 && far < 8 && Dot(h.Ahead, Scale(toward, -1)) > .75f && h.Act == Act.Ready; _bowed = bows ? _bowed + 1 : 0;
@@ -134,7 +138,7 @@ internal sealed partial class Kappa : Foe
             case KappaMood.Dead: face = false; break;
         }
         if (Mood is not (KappaMood.Bow or KappaMood.Nod or KappaMood.Dip or KappaMood.Dry or KappaMood.Crawl or KappaMood.Kneel or KappaMood.Dead or KappaMood.Flood or KappaMood.Drag or KappaMood.Rise or KappaMood.Lurk or KappaMood.Under) && !Visiting && Motion.Full < .10f) { Go(Age - _dried < 700 ? KappaMood.Crawl : KappaMood.Dry); if (Mood == KappaMood.Dry) _dried = Age; _w.Cue("kappa-whine", Head, 1); }
-        if (face && Length(Flat(way)) > .1f) Ahead = Turn(Ahead, far < 6 || Mood is KappaMood.Lurk or KappaMood.Rise ? (Mood is KappaMood.Lurk or KappaMood.Rise ? way : toward) : way, .09f);
+        if (face && Length(Flat(way)) > .1f) Ahead = Turn(Ahead, far < 6 || Mood is KappaMood.Lurk or KappaMood.Rise ? (Mood is KappaMood.Lurk or KappaMood.Rise ? way : toward) : way, turns ? .17f : .09f);
         if (speed > 0) { var old = Feet; Feet = Ground.Walk(Feet, Scale(way, speed / 60), .28f); if (_jam > 14) _jam += _jam > 70 ? -70 : 1; else _jam = Far(old, Feet) < speed / 60 * .4f ? _jam + 1 : 0; if (_jam == 15 || Far(old, Feet) < .002f && Ticks % 40 == 39) _side = -_side; }
         // Two bodies do not stand in one place. The heavier one stays: full it is a rock, empty it is a child.
         if (Mood != KappaMood.Drag && Far(Feet, h.Feet) is < .8f and var near) { var apart = near > .01f ? Scale(Flat(Feet - h.Feet), 1 / near) : Ahead; float mine = Open ? .7f : .25f; Feet = Ground.Walk(Feet, Scale(apart, (.8f - near) * mine), .28f); h.Shove(Scale(apart, (near - .8f) * (1 - mine))); }
