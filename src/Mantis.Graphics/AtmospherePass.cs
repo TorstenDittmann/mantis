@@ -65,7 +65,9 @@ public partial class GpuHost
         if (_marchedFog != 0)
         {
             if (_fogMarchPipeline == 0) _fogMarchPipeline = CreatePipeline("fog", FogSamplers, post: true, format: FloatColor);
+            if (_trace.Detailed && _gpuTiming) TraceNextGPUPass(commands, FrameTrace.FogMarch);
             DrawFogPass(commands, _fogMarchPipeline, _marchedFog, GPULoadOp.DontCare, 1);
+            if (_trace.Detailed && _gpuTiming) TraceNextGPUPass(commands, FrameTrace.FogResolve);
         }
         DrawFogPass(commands, _fogPipeline, _postColor != 0 ? _postColor : _color, GPULoadOp.Load, _marchedFog != 0 ? 2 : 0);
     }
