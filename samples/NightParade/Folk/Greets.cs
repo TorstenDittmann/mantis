@@ -4,7 +4,7 @@ using static System.MathF;
 namespace MantisProject.Folk;
 
 /// <summary>
-/// What people do when you come near, so that one sees from the road how one stands with them. Whoever has something to thank you for bows low, children wave, most only nod, whoever is afraid shrinks back, and whoever is done with you turns their back, also while you walk round them.
+/// What people do when you come near, so that one sees from the road how one stands with them. Whoever has something to thank you for bows low, children wave, most only nod, whoever is afraid shrinks back, whoever works looks up for a moment, and whoever is done with you turns their back, also while you walk round them.
 /// It is only the picture: they stand where the game has them, and it reads nothing of it.
 /// </summary>
 internal static class Greets
@@ -23,13 +23,17 @@ internal static class Greets
     /// <summary>The same moment, with what coming near does to it.</summary>
     public static People.Moment Near(Canvas canvas, People.Moment now, State state, string who, float dt)
     {
-        if (!(now.Idles || now.Keeps || Comes != null) || now.Look is { } look && Vector3.DistanceSquared(look, canvas.Eye) > .25f && Comes == null || now.Sits || now.Asleep || now.Holds || now.Lamp || now.Stance != null || now.Takes != null || now.Clings > 0 || now.Bathes || now.Glides || now.Headless || now.Speed > .1f || now.Still > .3f || now.Does != Work.None) { state.Away = state.Shrinks = 0; state.Since = 99; Far(canvas, now, state); return now; }
-        if (dt is < 0 or > .5f) dt = 0; float far = Far(canvas, now, state); var temper = Tempers.Now(who); bool child = Bodies.Of(who) == Figure.Child, waves = child && temper is Temper.Glad or Temper.Warm && child;
+        // Whoever was not seen for a while greets you round the next corner too.
+        if (dt is < 0 or > 20) state.Waits = true;
+        if (!(now.Idles || now.Keeps || Comes != null) || now.Asleep || now.Lamp || now.Takes != null || now.Clings > 0 || now.Bathes || now.Glides || now.Headless || now.Still > .3f) { state.Away = state.Shrinks = 0; state.Since = 99; Far(canvas, now, state); return now; }
+        // Whoever works, sits or walks only looks up and nods. The hands stay where they are.
+        bool busy = now.Sits || now.Holds || now.Stance != null || now.Speed > .1f || now.Does != Work.None;
+        if (dt is < 0 or > .5f) dt = 0; float far = Far(canvas, now, state); var temper = Tempers.Now(who); bool child = Bodies.Of(who) == Figure.Child, waves = child && !busy && temper is (Temper.Glad or Temper.Warm);
         var there = canvas.Eye - now.Feet; float eye = Atan2(there.X, there.Z), aside = IEEERemainder(eye - Atan2(now.Ahead.X, now.Ahead.Z), Tau); bool before = Abs(aside) < 1.7f;
         bool talks = now.Says != null; if (state.Waits && !talks && before && far < (waves ? Hails : Nears) && canvas.Sees(now.Feet + new Vector3(0, 1.2f, 0), 0, 30)) { state.Waits = false; state.Since = 0; }
         if (talks) state.Since = MathF.Max(state.Since, 90); state.Since += dt; float t = state.Since;
 
-        float away = temper == Temper.Cold && far < Turns ? talks ? .42f : 1 : 0, shrinks = temper == Temper.Afraid && far < Nears ? talks ? .4f : 1 : 0; state.Away += (away - state.Away) * (1 - Exp(-dt * 2.6f)); state.Shrinks += (shrinks - state.Shrinks) * (1 - Exp(-dt * 5));
+        float away = !busy && temper == Temper.Cold && far < Turns ? talks ? .42f : 1 : 0, shrinks = !busy && temper == Temper.Afraid && far < Nears ? talks ? .4f : 1 : 0; state.Away += (away - state.Away) * (1 - Exp(-dt * 2.6f)); state.Shrinks += (shrinks - state.Shrinks) * (1 - Exp(-dt * 5));
         if (state.Away > .01f)
         {
             // Always over the same shoulder, the one that is nearer to where they look already.
@@ -37,9 +41,9 @@ internal static class Greets
         }
         if (state.Shrinks > .01f) { float s = state.Shrinks; now = now with { Bow = now.Bow - .10f * s }; }
         // Whoever looks along the street looks up for it, and turns to you a little.
-        if (t < 3.2f && temper != Temper.Cold) { if (now.Look == null) now = now with { Look = canvas.Eye }; float turn = Atan2(now.Ahead.X, now.Ahead.Z) + Math.Clamp(aside, -.7f, .7f) * Held(t, .5f, 1.8f, .9f); now = now with { Ahead = new(Sin(turn), 0, Cos(turn)) }; }
+        if (t < 3.2f && temper != Temper.Cold) { now = now with { Look = canvas.Eye }; if (!busy) { float turn = Atan2(now.Ahead.X, now.Ahead.Z) + Math.Clamp(aside, -.7f, .7f) * Held(t, .5f, 1.8f, .9f); now = now with { Ahead = new(Sin(turn), 0, Cos(turn)) }; } }
         var (low, nod) = temper switch { Temper.Glad => (.62f, .25f), Temper.Relieved => (.36f, .20f), Temper.Warm => (.24f, .18f), Temper.Cold or Temper.Afraid => (0, 0), Temper.Wary or Temper.Stern => (0, .16f), Temper.Grieves => (.14f, .22f), _ => (.10f, .22f) };
-        if (waves) low = 0; float deep = Held(t, .70f, low > .5f ? .75f : .25f, .85f); return now with { Bow = now.Bow + low * deep, Nod = now.Nod + nod * deep };
+        if (waves) low = 0; if (busy) low *= .3f; float deep = Held(t, .70f, low > .5f ? .75f : .25f, .85f); return now with { Bow = now.Bow + low * deep, Nod = now.Nod + nod * deep };
     }
 
     private static float Far(Canvas canvas, in People.Moment now, State state) { float far = Comes ?? Vector2.Distance(new(canvas.Eye.X, canvas.Eye.Z), new(now.Feet.X, now.Feet.Z)); if (far > Leaves || Comes is > 8.5f) state.Waits = true; return far; }
@@ -48,7 +52,7 @@ internal static class Greets
     public static Action<Stance>? Hands(State state, string who)
     {
         float t = state.Since; var temper = Tempers.Now(who); bool child = Bodies.Of(who) == Figure.Child;
-        if (child && temper is Temper.Glad or Temper.Warm && child)
+        if (child && temper is (Temper.Glad or Temper.Warm))
         {
             float up = Held(t, .40f, 1.9f, .60f); if (up < .01f) return null; float swings = Sin(t * 11) * Up(.25f, .5f, t);
             return s => s.Part(up, q => q.Bend("chest", 0, -.05f, -.05f).Arm(false, new(-.235f + .055f * swings, 1.50f, .10f), new(.40f * swings, 1, .05f), new(0, .05f, 1), .04f, new(-1, -.35f, -.10f)));
