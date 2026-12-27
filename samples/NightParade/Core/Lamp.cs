@@ -29,6 +29,11 @@ internal sealed class HandLamp(ProjectGame game)
     public int Winds { get; private set; } public int Since => _since;
     /// <summary>When a throw leaves the hand.</summary>
     public const int Leaves = 11;
+    /// <summary>The good oil of the lamp lighter is in it. One throw uses it up.</summary>
+    public bool Rich => game.Fact("lamp.oil") != "";
+    /// <summary>How long the oil burns that has run out, in ticks.</summary>
+    public int Lasts { get; private set; } = 150;
+    private void Spill() { Lasts = Rich ? 300 : 150; Burns = Lasts; game.Facts.Remove("lamp.oil"); }
     private Vector3 _go; private int _since; private bool _made;
 
     public bool Yours => Where is LampAt.Hip or LampAt.Hand;
@@ -90,12 +95,12 @@ internal sealed class HandLamp(ProjectGame game)
         _go -= new Vector3(0, 9.81f / 3600, 0); At += _go; float floor = Ground.Height(At.X, At.Z) + Hangs; bool hit = At.Y <= floor;
         foreach (var foe in game.Foes)
         {
-            if (!foe.Here || hit) continue; for (int i = 0; i < foe.Body.Length; i++) { var (_, _, d) = Closest(Before, Flame, foe.Body[i].A, foe.Body[i].B); if (d > foe.Body[i].Radius + .16f) continue; if (Lit) foe.Wound(i, 14, Flame, "fire"); hit = true; _go = default; break; }
+            if (!foe.Here || hit) continue; for (int i = 0; i < foe.Body.Length; i++) { var (_, _, d) = Closest(Before, Flame, foe.Body[i].A, foe.Body[i].B); if (d > foe.Body[i].Radius + .16f) continue; if (Lit) foe.Wound(i, Rich ? 28 : 14, Flame, "fire"); hit = true; _go = default; break; }
             if (hit) break;
         }
         if (Yokai.MillPond.Depth(At, 0) > .05f && At.Y <= Yokai.MillPond.Level + .3f) { Lit = false; At = At with { Y = Yokai.MillPond.Level + .3f }; Where = LampAt.Ground; game.Cue("splash", At, .7f); return; }
-        if (!hit) return; bool on = At.Y <= floor + .02f; if (!on) { _go = new(0, -.02f, 0); if (Burns == 0 && Lit) Burns = 150; return; }
-        At = At with { Y = floor }; Where = LampAt.Ground; _since = 0; if (Lit) Burns = 150; game.Cue("paper", At, 1); game.Cue("wood", At, .8f);
+        if (!hit) return; bool on = At.Y <= floor + .02f; if (!on) { _go = new(0, -.02f, 0); if (Burns == 0 && Lit) Spill(); return; }
+        At = At with { Y = floor }; Where = LampAt.Ground; _since = 0; if (Lit) if (Burns == 0) Spill(); else Burns = Lasts; game.Cue("paper", At, 1); game.Cue("wood", At, .8f);
     }
 
     /// <summary>It lies there, and you are close enough to take it up.</summary>
