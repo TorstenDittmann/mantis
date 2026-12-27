@@ -161,12 +161,12 @@ internal sealed class Sarugami : Foe
                     if (Ticks > 90 + (int)(26 * _slips)) { _slips = 0; Go(Rite.Straightens); } } break;
             // It stands up, pulls its robes straight, and hopes that nobody has looked.
             case Rite.Straightens: face = toward; turn = .02f; if (Ticks == 30) _w.Cue("cloth", Heart, .8f); if (Ticks > 130) { Turns(false); if (Mood == Rite.Straightens) Rest(); } break;
-            case Rite.Kneels: face = far < 7 ? toward : null; break;
+            case Rite.Kneels: face = far < 7 ? toward : null; Feet = Aftermath.Apart(Feet, Ahead, h, 3.7f, 1.9f, .55f, Ticks); break;
             // It falls past you and not onto you, with its face to your side.
             case Rite.Falls:
                 if (Ticks == 1) _way = Unit(Scale(toward, .42f) - Scale(Right(toward), .90f)); face = Ticks < 50 ? _way : null; turn = .055f; float along = Math.Clamp(Dot(Flat(h.Feet - Feet), Ahead), 0, 3.0f); var off = Flat(h.Feet - Feet - Scale(Ahead, along)); if (Length(off) is > .01f and < 2.1f) h.Shove(Scale(Unit(off), .035f));
                 if (Ticks == 54) { _w.Cue("slam", Heart, .9f); _w.Quake(Feet, .5f); } break;
-            case Rite.Rises: face = toward; turn = .02f; if (Ticks == 20) _w.Cue("cloth", Heart, .8f); break;
+            case Rite.Rises: face = toward; turn = .02f; Feet = Aftermath.Apart(Feet, Ahead, h, 4.6f, 4.2f, .55f, Ticks); if (Ticks == 20) _w.Cue("cloth", Heart, .8f); break;
         }
         if (face is { } to) Ahead = Turn(Ahead, to, turn); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 5 ? 1 : h.Snow.Slows(_w, Feet))), .55f); if (Hostile && far < .95f && Mood != Rite.Runs) h.Shove(Scale(far > .01f ? toward : Ahead, (.95f - far) * .3f));
         Stand(); Shape(); Troop.Tick(_w, this);

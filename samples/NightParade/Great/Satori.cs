@@ -160,7 +160,7 @@ internal sealed class Satori : Foe
                 // It carries snow in both arms.
                 var fire = Charcoal.Fire; float left_ = Far(Feet, fire); way = Unit(Flat(fire - Feet)); face = false; Ahead = Turn(Ahead, way, .15f); if (left_ > 1.0f && Ticks < 400) { speed = 4.2f; if (Ticks > 60 && left_ < 1.6f) speed = 2; } else if (_slip == 0) { _slip = Ticks; _w.Cue("brush", Feet, 1); }
                 if (_slip > 0 && Ticks == _slip + 26) { Dark = true; Bamboo = null; Doused = _w.Tick; _w.Cue("blow", fire, 1.3f); _w.Cue("breath", fire, 1); _saidAt = -999; Says("“Now nothing cracks.”"); } if (_slip > 0 && Ticks > _slip + 60) { Rest(); _wait = 170; } break;
-            case Hears.Kneels: face = far < 6; break;
+            case Hears.Kneels: face = far < 6; Feet = Aftermath.Apart(Feet, Ahead, h, 2.5f, 1.2f, .26f, Ticks); break;
         }
         if (face && far > .2f) Ahead = Turn(Ahead, toward, .10f); 
         // A slip can end between stems that let nobody out again. After four seconds on one spot it climbs over them.
@@ -223,11 +223,13 @@ internal sealed class Satori : Foe
 
     // ---------------------------------------------------------------- the body
 
+    /// <summary>At the end it stands bent, with its hands on its knees. It does not sit down, or the ferns would hide it.</summary>
+    private const float Bent = .34f;
     /// <summary>How far it sits down, from 0 to 1.</summary>
     public float Low { get; private set; }
     private void Stand()
     {
-        Feet.Y = Ground.Floor(Feet); Low = Mix(Low, Mood is Hears.Struck or Hears.Kneels ? 1 : Mood is Hears.Bitten ? .45f : 0, .16f);
+        Feet.Y = Ground.Floor(Feet); Low = Mix(Low, Mood is Hears.Struck ? 1 : Mood is Hears.Bitten ? .45f : Mood is Hears.Kneels ? Bent : 0, .16f);
         Vector3 P(float x, float y, float z) => Feet + Scale(Right(Ahead), x) + new Vector3(0, y, 0) + Scale(Ahead, z); float hip = Mix(.90f, .25f, Low), lean = Mix(.08f, .16f, Low);
         Body[Belly] = new(P(0, hip, -.05f), P(0, hip + .24f, lean - .04f), .15f); Body[Chest] = new(P(0, hip + .26f, lean), P(0, hip + .44f, lean + .06f), .17f); Body[Head_] = new(P(0, hip + .62f, lean + .10f), P(0, hip + .70f, lean + .10f), .11f);
         Body[Legs] = new(P(0, .08f, Mix(0, .06f, Low)), P(0, hip - .06f, Mix(0, .10f, Low)), Mix(.15f, .20f, Low)); Body[Arms] = new(P(-.24f, hip + .36f, lean), P(.24f, hip + .36f, lean), .08f);
@@ -238,7 +240,7 @@ internal sealed class Satori : Foe
     /// <summary>One tick of the picture. Nothing in the rules reads it.</summary>
     private void Shape()
     {
-        if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var p = SatoriPose.Mix(SatoriPose.Stand, SatoriPose.Squat, Mood is Hears.Struck or Hears.Kneels ? 1 : Mood == Hears.Bitten ? .4f : 0); float quick = .17f; var want = _motion.Want; Array.Clear(want); void Face(string shape, float much) => want[Array.IndexOf(SatoriFace.Shapes, shape)] = much;
+        if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var p = SatoriPose.Mix(SatoriPose.Stand, SatoriPose.Squat, Mood is Hears.Struck ? 1 : Mood == Hears.Bitten ? .4f : Mood == Hears.Kneels ? Bent : 0); float quick = .17f; var want = _motion.Want; Array.Clear(want); void Face(string shape, float much) => want[Array.IndexOf(SatoriFace.Shapes, shape)] = much;
         float rock = MathF.Sin(Age * .023f); _motion.Gaze = new(.2f, .1f); (_motion.EarL, _motion.EarR) = (.25f, .05f);
         float step = Math.Clamp(Went * 60 / 2.4f, 0, 1.5f); if (Mood is not (Hears.Struck or Hears.Kneels)) { p.Hips.Y -= .03f * step; p.WristL.Z += _soles.Arms * .10f * step; p.WristR.Z -= _soles.Arms * .10f * step; }
         switch (Mood)
@@ -256,7 +258,7 @@ internal sealed class Satori : Foe
                 float shake = .012f * MathF.Sin(Age * .9f); p.WristL = new(-.155f + shake, .80f, -.20f); p.WristR = new(.155f + shake, .80f, -.20f); p.AlongL = new(.25f, 1, .15f); p.AlongR = new(-.25f, 1, .15f); p.PalmL = new(1, -.2f, 0); p.PalmR = new(-1, -.2f, 0); p.CurlL = p.CurlR = .25f; p.Front = new(0, -.45f, -.9f); p.Tilt = 0; p.Lids = .1f; Face("worry", 1); Face("bare", .7f); p.Mouth = .3f; quick = .26f; break;
             case Hears.Bitten: p.Front = new(.5f, -.7f, -.5f); p.Spine += new Vector3(.2f, 0, 0); Face("bare", .9f); Face("worry", .6f); p.Mouth = .35f; p.Lids = 1; break;
             case Hears.Douses: p.Spine += new Vector3(0, -.1f, -.35f); p.WristL = new(-.14f, .72f, -.42f); p.WristR = new(.14f, .72f, -.42f); p.AlongL = new(.6f, 0, -.8f); p.AlongR = new(-.6f, 0, -.8f); p.PalmL = p.PalmR = new(0, 1, -.1f); if (_slip > 0) { float t = Math.Clamp((Ticks - _slip) / 26f, 0, 1); p.WristL.Y += .3f * t - .5f * t * t; p.WristR.Y += .3f * t - .5f * t * t; } Face("squint", .7f); break;
-            case Hears.Kneels: p.Front = new(.1f, -.10f, -1); p.Tilt = .35f; Face("worry", .7f); Face("smile", .35f); quick = .06f; break;
+            case Hears.Kneels: p.Front = new(.1f, -.10f, -1); p.Tilt = .35f; p.WristL = new(-.17f, .66f, -.27f); p.WristR = new(.17f, .66f, -.27f); p.Spine += new Vector3(0, 0, -.35f); Face("worry", .7f); Face("smile", .35f); quick = .08f; break;
         }
         // The burnt arm stays at its body, and later it drags a leg.
         if (_lost > 0 && Mood is Hears.Listens or Hears.Aside or Hears.Slips) { p.Spine.X -= .10f; if (_lost > 1) { float drags = MathF.Max(0, _soles.Arms) * MathF.Min(1, step); p.WristL = new(-.10f, 1.02f, -.17f); p.AlongL = new(.9f, .25f, -.2f); p.PalmL = new(0, 0, 1); p.Hips.Y -= .05f + .09f * drags; p.Hips.X += .05f; p.Spine += new Vector3(.16f + .12f * drags, 0, -.18f); p.Tilt += .10f; } }
@@ -269,6 +271,8 @@ internal sealed class Satori : Foe
     public override void Draw(Canvas canvas)
     {
         if (Mood == Hears.Gone || !canvas.Sees(Feet, 2, 160)) return; var ahead = Unit(Ahead); SatoriLook.Draw(canvas, _motion, _poses, canvas.Between(FeetBefore, Feet), MathF.Atan2(-ahead.X, -ahead.Z));
+        // When it has sat down, one must find it, also between ferns and by night.
+        if (Mood == Hears.Kneels) Abbot.Moon(canvas, canvas.Between(FeetBefore, Feet) - new Vector3(0, .5f, 0), 2.2f * MathF.Min(1, Ticks / 40f) * MantisProject.Skies.Air.Night(_w));
     }
     private Vector3 FeetBefore => Feet - (Body[Legs].A - Before[Legs].A);
 }

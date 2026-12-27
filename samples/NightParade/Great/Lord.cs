@@ -89,9 +89,10 @@ internal sealed class Lord : Foe
             var step = Scale(Mood == Order.Strikes ? Ahead : toward, (retreat ? -speed : speed) / 60); if (_stuck > 0) { _stuck--; step = Scale(Unit(toward + Scale(Right(toward), 1.6f * (_number % 2 == 0 ? 1 : -1))), speed / 60); } var was = Feet; Feet = Ground.Walk(Feet, step, Broad); if (Far(Feet, was) < speed / 60 * .35f && _stuck == 0) _stuck = 50;
         }
         // Nobody stands so close that his armour is all one sees. You give way to him, and with a wall behind you he does.
-        if (Mood is not (Order.Sits or Order.Rises) && h.Act != Act.Held)
+        if (Mood is Order.Kneels or Order.Remembers or Order.Falls) Feet = Aftermath.Apart(Feet, Ahead, h, Mood == Order.Kneels ? 2.9f : 3.3f, Mood == Order.Kneels ? 1.7f : 2.8f, Broad, Ticks);
+        else if (Mood is not (Order.Sits or Order.Rises) && h.Act != Act.Held)
         {
-            var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Mood is not (Order.Kneels or Order.Remembers or Order.Falls) && Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Broad); }
+            var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Broad); }
         }
         Stand(); Shape();
     }
