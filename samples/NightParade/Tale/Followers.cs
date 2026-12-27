@@ -115,3 +115,27 @@ internal static class Beacons
         if (some.Count > 0) { Throng.Lit[5].Many(canvas, [.. some], "fore"); Throng.Light.Many(canvas, [.. lamps], "fore"); }
     }
 }
+
+/// <summary>
+/// Beside the road down from the hut, between the trees, stand some who only watch. In the row of the wet ones there are few, and before the gate many. Whoever is near is a dark outline, whoever is far is only a paler spot in the fog: so the fog has a depth.
+/// They are a picture and nothing else, like those round the gate (<see cref="Throng"/>).
+/// </summary>
+internal static class Bystanders
+{
+    private const float Every = 1.7f, Near = 7, Far_ = 46;
+    internal static void Draw(Parade.Now n, Canvas canvas)
+    {
+        if (n.Row is < 1 or > 3) return; float you = Parade.Find(canvas.Eye).S, much = n.Row switch { 1 => .66f, 2 => .74f, _ => .85f }, time = canvas.Time; var all = new List<Instance>[Throng.Kinds]; for (int k = 0; k < all.Length; k++) all[k] = []; int lights = 0;
+        for (int i = Math.Max(0, (int)((you + Near) / Every)); i * Every < you + Far_; i++)
+        {
+            // They stay where they are. Whoever comes close finds them a little further back between the trees.
+            if (Dice(i, 0) > much) continue; float s = i * Every, ahead = s - you, side = (Dice(i, 1) < .5f ? -1 : 1) * (3.2f + 4.2f * Dice(i, 2) * Dice(i, 3)); var at = Parade.On(s, side); if (Ground.Slope(at.X, at.Z) > 1.1f || !canvas.Sees(at + new Vector3(0, 1.4f, 0), 3, 60)) continue;
+            float shows = Math.Clamp((ahead - Near) / 3, 0, 1); if (shows <= 0) continue; int kind = i * 5 % Throng.Kinds; float size = (Dice(i, 4) < .18f ? 1.9f : 1) * (.95f + .4f * Dice(i, 5)); var to = canvas.Eye - at;
+            // They sink into the ground as one comes near, slowly and without a sound.
+            var place = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(.03f * MathF.Sin(time * .8f + i)) * Matrix4x4.CreateRotationY(MathF.Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(at - new Vector3(0, 2.7f * size * (1 - Easing.Smooth(shows)), 0)); all[kind].Add(new(place, Vector4.One));
+            if (Dice(i, 6) > .42f || lights >= 7) continue; lights++; var hand = Vector3.Transform(new Vector3(.26f, .82f, .42f), place); canvas.Glow(Matrix4x4.CreateScale(.075f, .12f, .075f) * Matrix4x4.CreateTranslation(hand)); canvas.Lights.Add(LocalLight.Point(hand, new Vector3(1, .45f, .14f) * (7 * shows * Skies.Candle.Flicker(time + i * 1.7f)), 6.5f) with { Scatter = .5f });
+        }
+        for (int k = 0; k < all.Length; k++) if (all[k].Count > 0) Throng.Dark[k].Many(canvas, [.. all[k]], "bystanders");
+    }
+    private static float Dice(int i, uint k) => Maker.Dice(i, 6340 + k);
+}
