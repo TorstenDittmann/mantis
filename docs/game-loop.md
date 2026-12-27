@@ -70,7 +70,7 @@ Sticks lose a dead zone of 0.18 (`StickDeadZone`) and are rescaled to start at z
 
 ### Consume actions in a menu
 
-Let the menu read the raw frame first. Keep an `InputContext` and a second `ActionFrame`, both sized to the action count. Each tick call `context.Filter(raw, gameplay, menuOpen ? [map.IndexOf("fire")] : [])`, then build the game command from `gameplay`. A consumed button stays hidden through release, including payloads. A fresh press reaches the game. Chain additional contexts in priority order using a separate frame for each. Reset the context after replacing a map.
+Let the menu read the raw frame first. Keep an `InputContext` and a second `ActionFrame`, both sized to the action count. Each tick call `context.Filter(raw, gameplay, menuOpen ? [map.IndexOf("fire")] : [])`, then build the game command from `gameplay`. A consumed button stays hidden through release, including payloads. Once the menu closes, releasing and pressing again between two samples sends the new press and its payloads to the game. A wheel tap on the same action leaves the old hold blocked until the last held binding goes up. Chain additional contexts in priority order using a separate frame for each. Reset the context after replacing a map.
 
 ### Tap or hold a button
 

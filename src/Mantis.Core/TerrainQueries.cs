@@ -4,6 +4,25 @@ namespace Mantis.Core;
 
 public sealed partial class Terrain
 {
+    // Rays share the clipping planes until the resident tiles or their heights change.
+    // There is no lower plane. A ray can enter solid ground below the lowest sample.
+    private readonly record struct RayBounds(double X0, double Z0, double X1, double Z1, float High);
+    private RayBounds? _rayBounds;
+
+    private RayBounds MeasureBounds()
+    {
+        int x0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, z1 = int.MinValue;
+        float high = float.NegativeInfinity;
+        foreach (var (tile, data) in _tiles)
+        {
+            (x0, x1) = (Math.Min(x0, tile.X), Math.Max(x1, tile.X + 1));
+            (z0, z1) = (Math.Min(z0, tile.Z), Math.Max(z1, tile.Z + 1));
+            high = MathF.Max(high, data.Max);
+        }
+        double size = TileSize;
+        return new(x0 * size, z0 * size, x1 * size, z1 * size, high);
+    }
+
     /// <summary>
     /// Trace the first point where a ray enters the ground, through an inclusive distance in world units. A ray
     /// that starts below the surface hits at once, and one that comes in below it from where no tile is resident
@@ -20,17 +39,10 @@ public sealed partial class Terrain
         double dx = direction.X / length, dy = direction.Y / length, dz = direction.Z / length;
 
         // Clip to the space the resident tiles occupy, so a long ray visits only quads that can hold a hit.
-        double x0 = double.PositiveInfinity, z0 = x0, low = x0, x1 = double.NegativeInfinity, z1 = x1, high = x1;
-        foreach (var (tile, data) in _tiles)
-        {
-            (x0, x1) = (Math.Min(x0, tile.X), Math.Max(x1, tile.X + 1d));
-            (z0, z1) = (Math.Min(z0, tile.Z), Math.Max(z1, tile.Z + 1d));
-            (low, high) = (Math.Min(low, data.Min), Math.Max(high, data.Max));
-        }
+        var bounds = _rayBounds ??= MeasureBounds();
         double enter = 0, exit = distance;
-        if (!Slab(origin.X, dx, x0 * TileSize, x1 * TileSize) || !Slab(origin.Z, dz, z0 * TileSize, z1 * TileSize) ||
-            // A ray below the lowest point is under ground wherever it enters.
-            !Slab(origin.Y, dy, double.NegativeInfinity, high)) return false;
+        if (!Slab(origin.X, dx, bounds.X0, bounds.X1) || !Slab(origin.Z, dz, bounds.Z0, bounds.Z1) ||
+            !Slab(origin.Y, dy, double.NegativeInfinity, bounds.High)) return false;
 
         var walk = new TerrainWalk(this, (origin.X + dx * enter) / CellSize, (origin.Z + dz * enter) / CellSize, dx / CellSize, dz / CellSize);
         double y = origin.Y + dy * enter;

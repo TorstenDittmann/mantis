@@ -125,24 +125,28 @@ internal sealed class Feet(Kind kind)
 
     private void Walk(World world, Fighter self, Vector3 root, float yaw, Vector3 flat, float speed, float calm, float rate)
     {
-        float s = kind.Scale, length = StepLength(speed, kind.Heavy) * kind.Legs, duty = Duty(speed, kind.Heavy), cycle = 2 * length / speed; // Seconds for two steps.
-        var ahead = Vector3.Normalize(flat); var facing = Turn.Heading(yaw);
+        var ahead = Vector3.Normalize(flat); var facing = Turn.Heading(yaw); var left = new Vector3(facing.Z, 0, -facing.X);
+        float across = Vector3.Dot(ahead, left), along = Vector3.Dot(ahead, facing), sideways = Abs(across);
+        // Shuffle in shorter steps to the side. Each foot travels half a stride toward the other while planted.
+        float s = kind.Scale, length = float.Lerp(StepLength(speed, kind.Heavy), .24f + .10f * speed, sideways) * kind.Legs;
+        float duty = Duty(speed, kind.Heavy), cycle = 2 * length / speed; // Seconds for two steps.
+        float track = float.Lerp(kind.Track * 1.25f, kind.Track * .75f, Math.Clamp(speed / 6, 0, 1)) + length * Min(.50f, duty + .03f) * sideways;
         if (!_walked)
         {
-            // Set off with the foot that is in the air already, or else with the one that is farther behind.
-            bool flies = _feet[0].Up != _feet[1].Up; int first = flies ? _feet[0].Up ? 0 : 1 : Vector3.Dot(_feet[0].At - _feet[1].At, ahead) < 0 ? 0 : 1;
-            float p = flies ? duty + (1 - duty) * .35f : duty; _phase = first == 0 ? p : (p + .5f) % 1;
+            // Open a sidestep with the leading foot so the trailing knee can follow without crossing it.
+            int first;
+            if (sideways > .27f) first = across > 0 ? 0 : 1;
+            else if (_feet[0].Up != _feet[1].Up) first = _feet[0].Up ? 0 : 1;
+            else first = Vector3.Dot(_feet[0].At - _feet[1].At, ahead) < 0 ? 0 : 1;
+            float p = _feet[first].Up ? duty + (1 - duty) * .35f : duty; _phase = first == 0 ? p : (p + .5f) % 1;
         }
         else _phase = (_phase + rate / 60 / cycle) % 1;
-        // Going backward the feet still point forward, and sideways they compromise.
-        float course = Atan2(ahead.X, ahead.Z), off = Turn.Wrap(course - yaw), back2 = Abs(off) > PI * .62f ? off - PI * Sign(off) : off;
-        float toe = yaw + Math.Clamp(back2, -.95f, .95f) * .55f;
+        // The feet turn and stagger together on a diagonal, reversing smoothly when he starts to back away.
+        float toe = yaw + across * along * .6f;
+        var offset = (left * track - facing * (across * along * .16f)) * s;
         for (int i = 0; i < 2; i++)
         {
             ref var f = ref _feet[i]; float p = (_phase + (i == 0 ? 0 : .5f)) % 1, side = i == 0 ? 1 : -1;
-            var across = new Vector3(Cos(yaw), 0, -Sin(yaw)) * (side * float.Lerp(kind.Track * 1.25f, kind.Track * .75f, Math.Clamp(speed / 6, 0, 1)) * s);
-            // Stepping sideways, the feet must not cross through each other.
-            across -= facing * (Vector3.Dot(ahead, new(-Cos(yaw), 0, Sin(yaw))) * side * .10f * s);
             // It lands so that the body passes over it in the middle of the stand.
             float reach = float.Lerp(duty * (.5f - .08f * kind.Heavy), duty * .42f, Math.Clamp((speed - 2) / 3, 0, 1)) * cycle; bool stands = p < duty;
             // A slower walk stands longer. A foot that is already on its way still finishes its step.
@@ -152,7 +156,7 @@ internal sealed class Feet(Kind kind)
                 // Roll over the ball of the foot at the end of the stand.
                 float roll = Turn.Smooth(.52f, 1, p / duty) * float.Lerp(.42f + .22f * kind.Heavy, .85f, Math.Clamp((speed - 1.5f) / 3, 0, 1)) * Max(0, Vector3.Dot(ahead, facing)); f.Heel = Turn.Damp(f.Heel, roll, f.Heel < 0 ? .012f + .016f * kind.Heavy : .012f, rate / 60);
                 // A foot that was left behind, or stands in the way, must follow.
-                if (Vector3.Distance(f.At with { Y = root.Y }, root + across - flat * ((p - duty * .5f) * cycle)) < .42f * s * kind.Legs) continue;
+                if (Vector3.Distance(f.At with { Y = root.Y }, root + offset * side - flat * ((p - duty * .5f) * cycle)) < .42f * s * kind.Legs) continue;
                 Lift(ref f, Why.Gait, 6, .05f, 0); f.Set = root;
             }
             else if (!f.Up)
@@ -164,7 +168,7 @@ internal sealed class Feet(Kind kind)
             // A late foot goes on into its next step from where it is.
             if (!stands && f.Late || f.Why != Why.Gait && f.Done > .12f) { Lift(ref f, Why.Gait, 6, f.High, f.Tuck); f.Set = root; }
             f.Late = stands; f.Why = Why.Gait; f.Left = stands ? Min(f.Left, 5) : Max(3, (1 - p) * cycle * 60); f.ToYaw = toe + side * .10f;
-            f.To = root + across + flat * (reach + (stands ? -p : 1 - p) * cycle); f.Go = flat; f.Share = .65f * Turn.Smooth(1.6f, 4.4f, speed);
+            f.To = root + offset * side + flat * (reach + (stands ? -p : 1 - p) * cycle); f.Go = flat; f.Share = .65f * Turn.Smooth(1.6f, 4.4f, speed);
             float low = 1 - .45f * kind.Heavy; f.High += (float.Lerp(.055f, .13f * low, Math.Clamp((speed - 1.2f) / 3.5f, 0, 1)) - f.High) * .3f; f.Tuck += (Turn.Smooth(1.8f + .8f * kind.Heavy, 5 + kind.Heavy, speed) * low * Max(.25f, Vector3.Dot(ahead, facing)) - f.Tuck) * .3f;
         }
     }

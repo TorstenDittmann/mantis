@@ -1,10 +1,10 @@
-"""Build one man of the expedition in his furs: a MakeHuman body, and clothes made here.
+"""Build one man of the expedition in his furs, around the body of body.py.
 
-Runs inside Blender 4.5 with the MPFB extension. See ASSETS.md for the downloads and the full command:
-  blender -b --python man.py -- PACKS WORK
+Runs inside Blender 4.5:
+  blender -b --python man.py -- WORK
 
-Writes WORK/man.blend. acts.py adds the clips and exports the rig, and faces.py builds the faces on the same skeleton.
-Parka, trousers and hood start from the body's own surface and settle with a cloth simulation. Boots and mittens are grown as one skin around
+Reads WORK/body.blend and writes WORK/man.blend. acts.py adds the clips and exports the rig, and faces.py builds the faces on the same skeleton.
+Parka and hood start from the body's own surface and settle with a cloth simulation. Boots and mittens are grown as one skin around
 the bones. Blender units are metres, Z up, and he faces -Y. Every UV is in metres, so one weave fits all.
 """
 import os, sys
@@ -13,11 +13,7 @@ from tailor import *
 
 # ---- The parka: canvas over a thick lining, so it stands off and folds in few, large folds
 
-keep = {i for i in helper['helper-tights'] if co[i].co.z > WAIST - .12 or main_arm(co[i].co)}
-keep = {i for i in keep if not (main_arm(co[i].co) and past_wrist(co[i].co) > .004) and co[i].co.z < NECK.z + .035 and not main.get(i, '').startswith(('thigh', 'calf'))}
-faces = [tuple(p.vertices) for p in body.data.polygons if all(i in keep for i in p.vertices)]
-used = sorted({i for f in faces for i in f}); index = {i: k for k, i in enumerate(used)}
-parka = make('parka', [co[i].co for i in used], [tuple(index[i] for i in f) for f in faces])
+parka = cloth('parka', lambda p, bone: (p.z > WAIST - .12 or main_arm(p)) and not (main_arm(p) and past_wrist(p) > .004) and p.z < NECK.z + .034 + .10 * (p.y - NECK.y) and not bone.startswith(('thigh', 'calf')))
 bm = bmesh.new(); bm.from_mesh(parka.data); bm.normal_update()
 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, WAIST - .02), plane_no=(0, 0, -1), clear_outer=True)
 moves = {}
@@ -40,7 +36,35 @@ bm = bmesh.new(); bm.from_mesh(parka.data)
 rim = {v.index: 1.0 for v in bm.verts if v.is_boundary}
 bm.free()
 collider(under, .016)
-settle(parka, 44, grow=.095, stiff=26, bend=5, pins=rim)
+
+
+def down(p):
+    """How far below the elbow a place on a sleeve is, in metres along the arm. Above the elbow it is less than nothing."""
+    s = 'l' if p.x > 0 else 'r'
+    low = (p - elbow[s]).dot((wrist[s] - elbow[s]).normalized())
+    return low if low > 0 else min(0, (p - elbow[s]).dot((elbow[s] - joint[f'upperarm_{s}']).normalized()))
+
+
+# How much of each place belongs to an arm, and not to the flank beside it.
+weights_from(under, parka, 4)
+of_arm = {g.index for g in parka.vertex_groups if g.name.startswith(('upperarm', 'lowerarm', 'hand'))}
+sleeve = [ease(.35, .85, sum(g.weight for g in v.groups if g.group in of_arm)) for v in parka.data.vertices]
+cut = [v.co.copy() for v in parka.data.vertices]
+settle(parka, 44, grow=.075, stiff=26, bend=5, pins=rim)
+# Loose cloth slides down the arm and pushes one deep fold through itself at the elbow. So the sleeves go back to their cut from the upper arm on.
+for v, p, own in zip(parka.data.vertices, cut, sleeve): v.co = v.co.lerp(p, own * ease(-.21, -.08, down(p)))
+# Their folds are laid around them: slanting, deepest in the crook of the elbow, and gathered again above the cuff.
+folds = []
+for v, own in zip(parka.data.vertices, sleeve):
+    p, u, x = v.co, down(v.co), 0
+    if own and u > -.12:
+        inside = .5 - .5 * v.normal.y
+        wave = u / .034 + .55 * v.normal.z + 1.5 * noise.noise(p * 11) + .5 * noise.noise(p * 27)
+        ridge = 1 - 2 * abs(math.sin(math.pi * wave)) ** .8
+        deep = ease(-.12, -.01, u) * (.35 + .65 * inside) * (1 - .45 * ease(.04, .14, u)) * (.6 + .8 * abs(noise.noise(p * 15 + Vector((4, 0, 0)))))
+        x = (.0062 * ridge * deep + .010 * ease(.11, .19, u)) * own  # The end stands off like a cuff.
+    folds.append(v.normal * x)
+for v, d in zip(parka.data.vertices, folds): v.co += d
 # The sleeves end inside the cuffs of the mittens.
 bm = bmesh.new(); bm.from_mesh(parka.data)
 for s in 'lr':
@@ -51,7 +75,7 @@ for s in 'lr':
 bm.to_mesh(parka.data); bm.free()
 print('PARKA', len(parka.data.vertices))
 unwrap(parka)
-weights_from(body, parka, 4)
+weights_from(under, parka, 4)
 collider(parka, .003)
 surface = tree_of(parka)
 
@@ -126,7 +150,7 @@ bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_c
 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, WAIST - .11), plane_no=(0, 0, 1), clear_outer=True)
 bm.to_mesh(trousers.data); bm.free()
 unwrap(trousers)
-weights_from(body, trousers, 3)
+weights_from(under, trousers, 3)
 kind(trousers, 'twill')
 
 collider(trousers, .010)
@@ -159,9 +183,9 @@ low = [e for e in bm.edges if e.is_boundary and e.verts[0].co.z < WAIST - .1]
 # The hem is turned in.
 r = bmesh.ops.extrude_edge_only(bm, edges=low)
 for v in [g for g in r['geom'] if isinstance(g, bmesh.types.BMVert)]:
-    d = Vector((v.co.x, v.co.y - MIDDLE, 0)).normalized(); v.co += -d * .010 + Vector((0, 0, .002))
+    d = Vector((v.co.x, v.co.y - MIDDLE, 0)).normalized(); v.co += -d * .011 + Vector((0, 0, .002))
 r = bmesh.ops.extrude_edge_only(bm, edges=[e for e in r['geom'] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary])
-for v in [g for g in r['geom'] if isinstance(g, bmesh.types.BMVert)]: v.co += Vector((0, 0, .045))
+for v in [g for g in r['geom'] if isinstance(g, bmesh.types.BMVert)]: v.co += Vector((0, 0, .020))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 bm.to_mesh(skirt.data); bm.free()
 unwrap(skirt)
@@ -191,7 +215,7 @@ def hang(o):
 hang(skirt)
 # Below the coat the trousers lie closer, so that a knee that comes up takes the coat along and does not come through it.
 inward = [v.normal.copy() for v in trousers.data.vertices]
-for v, n in zip(trousers.data.vertices, inward): v.co -= n * .017 * ease(HEM + .015, HEM + .10, v.co.z)
+for v, n in zip(trousers.data.vertices, inward): v.co -= n * .020 * ease(HEM - .005, HEM + .07, v.co.z)
 kind(parka, 'canvas')
 loose = lambda p: ease(.25, 1, (WAIST - p.z) / length)
 kind(skirt, 'canvas', loose)
@@ -260,7 +284,7 @@ boots, thongs = [], []
 for s in 'lr':
     side = 1 if s == 'l' else -1
     ankle, knee, ball = joint[f'foot_{s}'], joint[f'calf_{s}'], joint[f'ball_{s}']
-    own = [co[i].co.copy() for i in helper['body'] if co[i].co.z < ankle.z + .05 and co[i].co.x * side > 0]
+    own = [v.co.copy() for v in under.data.vertices if v.co.z < ankle.z + .05 and v.co.x * side > 0]
     heel, toe = max(p.y for p in own), min(p.y for p in own)
     foot = hull('foot', own, .016)
     # A flat, wide sole a little longer than the foot.
@@ -400,30 +424,19 @@ for s in 'lr':
 mittens = join('mittens', mittens)
 kind(mittens, 'fur', .2)
 
-# ---- Bare hands, and hands in knitted gloves, for work that needs fingers
+# ---- Hands in knitted gloves, for work that needs fingers
 
-for name, out in (('hands', 0), ('gloves', .0035)):
-    own = {i for i in helper['body'] if main_arm(co[i].co) and past_wrist(co[i].co) > -.05}
-    faces = [tuple(p.vertices) for p in body.data.polygons if all(i in own for i in p.vertices)]
-    used = sorted({i for f in faces for i in f}); index = {i: k for k, i in enumerate(used)}
-    o = make(name, [co[i].co for i in used], [tuple(index[i] for i in f) for f in faces])
-    if name == 'hands':
-        layer = body.data.uv_layers[0].data; own_ = o.data.uv_layers[0].data
-        kept = [p for p in body.data.polygons if all(i in own for i in p.vertices)]
-        for p, q in zip(o.data.polygons, kept):
-            for a_, b_ in zip(p.loop_indices, q.loop_indices): own_[a_].uv = layer[b_].uv
-    weights_from(body, o, 0)
-    if out:
-        bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update()
-        for v in bm.verts: v.co += v.normal * (out + .0008 * noise.noise(v.co * 90))
-        bm.to_mesh(o.data); bm.free()
-        unwrap(o); kind(o, 'knit')
-    limit(o)
+gloves = piece('gloves', hands, {v.index for v in hands.data.vertices if past_wrist(v.co) > -.05})
+weights_from(hands, gloves, 0)
+bm = bmesh.new(); bm.from_mesh(gloves.data); bm.normal_update()
+for v in bm.verts: v.co += v.normal * (.0035 + .0008 * noise.noise(v.co * 90))
+bm.to_mesh(gloves.data); bm.free()
+unwrap(gloves); kind(gloves, 'knit')
 
 # ---- Wool around the neck, up to the chin
 
 HEAD = joint['head']
-crown = max(co[i].co.z for i in helper['body'])
+crown = max(v.co.z for v in under.data.vertices)
 chin = min((v.co for v in under.data.vertices if abs(v.co.x) < .02 and v.co.z > NECK.z + .03 and v.co.y < HEAD.y - .06), key=lambda p: p.z)
 print('CHIN', chin, 'CROWN', crown, 'HEAD', HEAD)
 rows = []
@@ -438,7 +451,10 @@ for j in range(26):
         fat = .010 * math.sin(t * 9.5 + 1.1 * math.sin(a + .7)) + .005 * noise.noise(Vector((d.x * 2.5, d.y * 2.5, t * 5)))
         z0, z1 = NECK.z - .055 - .045 * ahead, NECK.z + .032 + .008 * ahead  # It ends below the jaw, so that no chin cuts through it.
         c = Vector((0, NECK.y - .006 - .022 * ahead * t, z0 + (z1 - z0) * math.sin(t * math.pi * .56) / math.sin(math.pi * .56)))
-        row.append(c + Vector((d.x * (.080 - .004 * t), d.y * (.080 + .000 * t), 0)) + d * (fat + .012 * (1 - t) * ahead - .020 * ease(.90, 1, t)))
+        q = c + Vector((d.x * (.080 - .004 * t), d.y * (.080 + .000 * t), 0)) + d * (fat + .012 * (1 - t) * ahead - .020 * ease(.90, 1, t))
+        # It stays well inside the coat, which bends less than a neck does.
+        coat = surface.ray_cast(c, d, .25)[3]
+        row.append(c + (q - c) * min(1, max(.02, coat - .016) / (q - c).length) if coat else q)
     rows.append(row)
 wool = tube('wool', rows, flip=True)
 weights_from(under, wool, 8, only=['spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r'])
@@ -446,12 +462,12 @@ kind(wool, 'knit')
 
 # ---- Heads: a hood drawn up, a hood that hangs back, a knitted cap and a flying helmet
 
-hc = Vector((0, (min(co[i].co.y for i in helper['scalp']) + max(co[i].co.y for i in helper['scalp'])) / 2, HEAD.z + .085))
+hc = Vector((0, -.049, HEAD.z + .085))
 print('SKULL', hc)
 
 
 def skull(d, out):
-    hit = skinned.ray_cast(hc + d * .35, -d, .35)[0]
+    hit = skinned.ray_cast(hc + d * .35, -d, .35)[0] or skinned.ray_cast(hc + d * .35 + Vector((.0004, 0, .0004)), -d, .35)[0]  # A ray may slip through between two faces.
     return hc + d * (((hit - hc).length if hit is not None else .1) + out)
 
 
@@ -658,7 +674,7 @@ rest = [o for o in trim + leather + metal if o not in hands_]
 join('mittens', [mittens] + hands_)
 join('clothes', [parka, skirt, trousers, boots, thongs] + rest)
 
-for o in (under, body, balls): bpy.data.objects.remove(o)
+for o in (under, tights, hands, arms): bpy.data.objects.remove(o)
 scene['skull'] = [*hc]
 for o in bpy.data.objects:
     if o.type == 'MESH':

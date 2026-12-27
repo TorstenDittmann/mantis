@@ -8,6 +8,7 @@ import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from relief import *
 from finish import colour, fewer, size, write
+import body
 
 BLEND, OUT, WIDTH = sys.argv[sys.argv.index('--') + 1:]; WIDTH = int(WIDTH)
 bpy.ops.wm.open_mainfile(filepath=BLEND)
@@ -15,25 +16,7 @@ rig = bpy.data.objects['Man']; arms = bpy.data.objects['arms']; Ground.tree = BV
 bone = {b.name: b.head_local.copy() for b in rig.data.bones}; FINGERS = ('index', 'middle', 'ring', 'pinky')
 
 
-def unroll():
-    """The unwrapping of the body scatters the forearms. Here each lies like a cut sleeve in a strip above the hands."""
-    me = arms.data; uv = me.uv_layers[0].data; count = 0
-    for s, x0 in (('r', .3600), ('l', .5642)):
-        hand, elbow = bone[f'hand_{s}'], bone[f'lowerarm_{s}']; way = (elbow - hand).normalized(); long_ = (elbow - hand).length; side = way.cross(Vector((0, 0, 1))).normalized(); up = side.cross(way); off = []
-        for f in me.polygons:
-            if (me.vertices[f.vertices[0]].co.x > 0) != (s == 'l'): continue
-            if all(.3595 < uv[i].uv.x < .7650 and .8017 < 1 - uv[i].uv.y < .9905 for i in f.loop_indices): continue
-            off.append(f)
-        # The cut runs along the underside. What lies above the hand's own part starts a little before the wrist.
-        spin = lambda d: math.atan2(d.dot(side), d.dot(up)); along = [(me.vertices[v].co - hand).dot(way) for f in off for v in f.vertices]; low, high = min(along), max(along); print('PART strip', s, len(off), low, high, long_); count += len(off)
-        for f in off:
-            middle = spin(sum((me.vertices[v].co for v in f.vertices), Vector()) / len(f.vertices) - hand)
-            for i, v in zip(f.loop_indices, f.vertices):
-                d = me.vertices[v].co - hand; a = spin(d); a += math.tau * round((middle - a) / math.tau); uv[i].uv = (x0 + .1001 + a / math.tau * .1850, 1 - (.7100 + .0850 * (d.dot(way) - low) / (high - low)))
-
-
-unroll()
-sheet = Sheet(arms, .3600, .7644, .7083, .9900, WIDTH, WIDTH * 3 // 4); P = sheet.place[sheet.full]; N = sheet.facing[sheet.full]; N /= np.linalg.norm(N, axis=1, keepdims=True); say('texels', len(P))
+sheet = Sheet(arms, 0, 1, 0, .5625, WIDTH, WIDTH * 9 // 16); P = sheet.place[sheet.full]; N = sheet.facing[sheet.full]; N /= np.linalg.norm(N, axis=1, keepdims=True); say('texels', len(P))
 unit = lambda v: v / np.linalg.norm(v); arr = lambda v: np.array(tuple(v), np.float32)
 back, lines, nails, tips = {}, [], [], {}
 for s in 'lr':
@@ -48,13 +31,11 @@ def lay(points): return line([tuple(p) for p in points])
 for s in 'lr':
     r = np.random.default_rng(3 if s == 'l' else 4); b, hand, elbow = back[s], bone[f'hand_{s}'], bone[f'lowerarm_{s}']; fore = hand - elbow; flat = fore.cross(b).normalized(); up = lambda p, k=.03: p + b * k; loose = lambda k=.003: Vector(r.normal(0, k, 3))
     if (bone[f'index_01_{s}'] - hand).dot(flat) < 0: flat.negate()
-    # Tendons fan out from the wrist to the knuckles, and veins cross them.
-    for k, f in enumerate(FINGERS): lines.append((lay([up(hand + flat * (.006 - .004 * k)), up(hand.lerp(bone[f'{f}_01_{s}'], .5)), up(bone[f'{f}_01_{s}'].lerp(hand, .12))]), .0032, -.00105 * (1, 1, .8, .7)[k], .25, (.35, .15)))
-    gaps = [bone[f'{a}_01_{s}'].lerp(bone[f'{c}_01_{s}'], .5) for a, c in zip(FINGERS, FINGERS[1:])]; mid = hand.lerp(bone[f'ring_01_{s}'], .42)
-    for k, g in enumerate(gaps): lines.append((lay([up(g.lerp(hand, .10)), up(g.lerp(hand, .32) + loose(.002)), up(mid.lerp(g, .35) + flat * (.004 * (1 - k)) + loose(.0015)), up(mid + flat * (.007 * (1 - k)))]), .0016, -.00125, .2, (.2, .1)))
-    lines.append((lay([up(mid + flat * .007), up(mid + loose(.002)), up(mid - flat * .010), up(hand.lerp(bone[f'pinky_01_{s}'], .30))]), .0016, -.00115, .2, (.1, .2)))
-    for k, (a, c) in enumerate(((.012, .022), (-.004, .004), (-.018, -.012))): lines.append((lay([up(mid + flat * a * .8), up(hand - fore * .05 + flat * a + loose()), up(hand - fore * .22 + flat * (a + c) * .5 + loose(.005)), up(hand - fore * .42 + flat * c + loose(.005)), up(hand - fore * .62 + flat * c * 1.2 + loose(.006))], ), .0019, -.00095, .2, (.1, .35)))
-    lines.append((lay([up(hand - fore * .20 + flat * .018), up(hand - fore * .30 + flat * .006), up(hand - fore * .40 - flat * .008)]), .0015, -.0007, .2, (.2, .3)))
+    # Tendons fan out from the wrist to the knuckles, and veins cross them. Places are millimetres of the hand: to the thumb, ahead, and out of its back.
+    at_ = lambda x, y, z=24: Vector(body.in_hand(x, y, z)) * 1 if s == 'l' else Vector(body.in_hand(x, y, z) * (-1, 1, 1)); own = lambda way, z, k: lay([at_(x + r.normal(0, k), y + r.normal(0, k * 1.5), z) for x, y in way])
+    for f, (at, *_) in body.FINGERS.items(): x, y, _ = at; lines.append((own([(x * .22, 8), (x * .60, y * .52), (x * .97, y * .90)], 24, 0), .0032, -.0010 * (1, 1, .9, .7)[FINGERS.index(f)], .25, (.35, .15)))
+    for way, w, deep, ends in (([(15, 95), (14, 76), (9, 58), (12, 36), (20, 12), (23, -14), (21, -48), (13, -90), (9, -135)], .0019, -.00115, (.12, .30)), ([(-8, 93), (-6, 77), (0, 65), (9, 57)], .0016, -.00105, (.25, .10)), ([(-30, 85), (-26, 69), (-18, 53), (-11, 36), (-14, 10), (-20, -22), (-17, -62), (-21, -115)], .0018, -.00115, (.15, .30)),
+                               ([(-18, 53), (-8, 56), (1, 64)], .0015, -.0010, (.12, .12)), ([(20, -42), (10, -56), (-5, -70), (-17, -82)], .0015, -.0008, (.12, .15)), ([(-11, 36), (-3, 14), (-4, -24), (3, -62), (-2, -115)], .0016, -.0009, (.12, .35))): lines.append((own(way, 24, 1.1), w, deep, .2, ends))
     for f in FINGERS + ('thumb',):
         j = [bone[f'{f}_0{i}_{s}'] for i in (1, 2, 3)]; way = (j[2] - j[1]).normalized(); wide = .0085 if f != 'pinky' else .007
         out = b if f != 'thumb' else (b * .55 + flat * .85).normalized(); out = (out - way * out.dot(way)).normalized(); side = way.cross(out).normalized()
@@ -66,8 +47,11 @@ for s in 'lr':
         # And the crease of each joint inside.
         for i in (1, 2):
             for k in (0, 1): c = j[i] + way * (.0016 * k); lines.append((lay([c + side * wide * x - out * .014 for x in (-1, 0, 1)]), .0007, .0005, .4, (.15, .15)))
-    a, p, w = bone[f'index_01_{s}'], bone[f'pinky_01_{s}'], bone[f'middle_01_{s}']
-    for q in ([a - ahead * 0 + flat * .010 - b * .03, w.lerp(hand, .30) - b * .03, p.lerp(hand, .30) - flat * .004 - b * .03], [a.lerp(hand, .10) + flat * .010 - b * .03, w.lerp(hand, .45) - b * .03, p.lerp(hand, .60) - b * .03], [a.lerp(hand, .12) + flat * .010 - b * .03, w.lerp(hand, .60) + flat * .008 - b * .03, hand + ahead * 0 + flat * .010 - b * .03]): lines.append((lay(q), .0011, .0010, .4, (.12, .3)))
+        if f != 'thumb':
+            for k in (0, 1): c = j[0].lerp(j[1], .50) + way * (.0018 * k); lines.append((lay([c + side * wide * 1.1 * x - out * .016 for x in (-1, 0, 1)]), .0008, .0005, .4, (.15, .15)))
+    # The palm closes around the ball of the thumb and along two lines across, and it is lined finely between them.
+    for way, w, deep in (([(33, 86), (21, 80), (9, 64), (5, 42), (9, 20), (13, 8)], .0011, .0010), ([(33, 84), (16, 77), (-4, 67), (-22, 57), (-33, 46)], .0010, .0009), ([(-46, 76), (-30, 78), (-12, 82), (4, 90), (11, 101)], .0011, .0010), ([(-6, 24), (-7, 46), (-6, 66)], .0008, .0004), ([(25, 2), (0, -1), (-25, 2)], .0009, .0007), ([(23, -5), (0, -8), (-24, -5)], .0007, .0004),
+                         ([(20, 56), (30, 44)], .0006, .00025), ([(22, 48), (33, 36)], .0006, .00025), ([(-20, 74), (-30, 62), (-34, 40)], .0007, .0003), ([(12, 70), (-2, 80)], .0006, .00025)): lines.append((own(way, -30, .8), w, deep, .4, (.12, .3)))
 say('lines', len(lines))
 
 
