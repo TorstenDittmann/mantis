@@ -69,7 +69,8 @@ internal static partial class Round
                 case Moods.Back: if (Walk(ring.Place(this), 3.1f)) Go(Moods.Stands); if (a.Kind == Kind.Kasa) _lift = Hop(Ticks, 24, .28f); break;
                 case Moods.Falls:
                     a.Fell = Easing.InQuad(Math.Min(1, Ticks / 34f)); if (a.Kind == Kind.Kappa) { a.Fell = 0; a.Act = Ticks < 40 ? "hurt" : ""; if (Ticks > 40) { var away = Unit(Flat(a.Feet - ring.Middle)); a.Ahead = Turn(a.Ahead, away, .12f); a.Feet = Ground.On(a.Feet + Scale(a.Ahead, 3.4f / 60)); if (Ticks % 18 == 0) w.Cue("kappa-step", a.Feet, .7f); } if (Ticks > 330) { a.Fell = 1; Go(Moods.Lies); } break; }
-                    if (Ticks == 30) w.Cue(a.Kind switch { Kind.Kasa => "wood", Kind.Armour => "bar-knock", Kind.Wet => "wade", Kind.Lamp => "paper", Kind.Doll => "cloth", _ => "wood" }, a.Feet, 1); if (Ticks > 40) { a.Fell = 1; Go(Moods.Lies); a.Act = a.Kind == Kind.Lamp ? "dark" : ""; } break;
+                    if (RoundEnds.Own(a.Kind)) { a.Fell = Math.Min(1, Ticks / (float)RoundEnds.Takes); if (RoundEnds.Heard(a.Kind, Ticks) is (not "", _) and var (cue, loud)) w.Cue(cue, a.Feet, loud); if (Ticks > RoundEnds.Takes) { a.Fell = 1; Go(Moods.Lies); } break; }
+                    if (Ticks == 30) w.Cue(a.Kind switch { Kind.Armour => "bar-knock", Kind.Lamp => "paper", _ => "wood" }, a.Feet, 1); if (Ticks > 40) { a.Fell = 1; Go(Moods.Lies); a.Act = a.Kind == Kind.Lamp ? "dark" : ""; } break;
             }
             a.Lifts = a.Kind == Kind.Lamp ? 0 : _lift; a.Bows = Mix(a.Bows, bows, Mood == Moods.Strikes ? .35f : .08f); a.Looks = Mix(a.Looks, 0, .1f); a.Went += Far(old, a.Feet); a.Stares = false; Feet = a.Feet; Ahead = a.Ahead; Bones(); if (Mood != Moods.Strikes || a.Kind != Kind.Wet) a.Took = Math.Max(0, a.Took - 1 / 24f);
         }
