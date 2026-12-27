@@ -10,7 +10,7 @@ SAMPLER(2) uniform sampler2D localLightData;
 // Scattered light and transmittance of one ray for each 2x2 pixels, for the blend pass.
 SAMPLER(3) uniform sampler2D marched;
 SAMPLER(4) uniform sampler2D localShadowMap;
-// The clouds at half resolution and the noise that shapes them, for the pixels which that picture leaves out.
+// The clouds at a lower resolution and the noise that shapes them, for the pixels which that picture leaves out.
 SAMPLER(5) uniform sampler2D cloudImage;
 SAMPLER(6) uniform sampler3D cloudNoise;
 // What a resolve function drew, premultiplied, and the accumulation layer that says how far away it is. See SMOKE_LAYER.
@@ -448,18 +448,10 @@ float volumeDensity(int v, vec3 p, float time) {
     return density;
 }
 
-float hash31(vec3 p) {
-    p = fract(p * vec3(.1031, .1030, .0973));
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-}
+// Even noise from the blue of the cloud noise, which holds a random number for each cell. It repeats after 64 of them.
 float noise3(vec3 p) {
-    vec3 q = floor(p), f = fract(p);
-    f = f*f*(3.-2.*f);
-    vec4 low = vec4(hash31(q), hash31(q + vec3(1,0,0)), hash31(q + vec3(0,1,0)), hash31(q + vec3(1,1,0)));
-    vec4 high = vec4(hash31(q + vec3(0,0,1)), hash31(q + vec3(1,0,1)), hash31(q + vec3(0,1,1)), hash31(q + vec3(1,1,1)));
-    vec4 c = mix(low, high, f.z);
-    return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
+    vec3 q = floor(p), f = p - q;
+    return textureLod(cloudNoise, (q + f * f * (3. - 2. * f) + .5) / 64., 0.).b;
 }
 
 // Height of the mist's surface and its amount. Two neighbors along x share a texel. GroundMist.At must agree.
@@ -750,7 +742,9 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 nearest = asinh((span.x - middle) / h);
                 reaches = asinh((span.y - middle) / h) - nearest;
             }
-            int last = settings.y > .5 ? smoothTaps + taps : smoothTaps;
+            // Those are enough to find the edges of shadows too.
+            bool shadowed = settings.y > .5, both = shadowed && smoothTaps > 5;
+            int last = shadowed && !both ? smoothTaps + taps : smoothTaps;
             for (int n = 0; n < last; n++) {
                 float place = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
                 if (n >= smoothTaps) place = tan((b - a) * ((float(n - smoothTaps) + offset) / float(taps) - .5));
@@ -769,6 +763,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                     float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
                     light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
                 }
+                if (light <= 0.) continue;
                 float high = p.y - FOG_SHAPE.x, thin = exp(-k * max(high, 0.)), fog = FOG_COLOR.w * thin;
                 float depth = abs(high - low) * k < .01 ? fogDepth(eye, ray, t)
                     : FOG_COLOR.w * ((high > 0. ? (1. - thin) / k : high) - below) / ray.y;
@@ -782,9 +777,11 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
                 light *= fog * exp(-depth - thicker) * (area ? areaPhase(g, ray, glow.xyz) : phase(g, cosine));
-                if (n < smoothTaps) total += smoothTaps > 5
-                    ? 2. * light * h * inversesqrt(h * h + x * x) * reaches / (float(smoothTaps) * (b - a)) : share[n] * light;
-                else if (light > 0.) {
+                if (smoothTaps > 5) {
+                    if (both && light > 0.) light *= lampVisibility(i, settings.y, intensity.w, source.xyz, p);
+                    total += 2. * light * h * inversesqrt(h * h + x * x) * reaches / (float(smoothTaps) * (b - a));
+                } else if (n < smoothTaps) total += share[n] * light;
+                else {
                     whole += light;
                     lit += light * lampVisibility(i, settings.y, intensity.w, source.xyz, p);
                 }

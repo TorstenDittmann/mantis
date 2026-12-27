@@ -30,6 +30,12 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
     /// </summary>
     public bool Upscale { get; init; }
 
+    /// <summary>
+    /// The share of the render scale that this scene needs with <see cref="Upscale"/>, from .5 to 1. A picture that a screen
+    /// function paints or simplifies looks the same with fewer samples. Dynamic resolution still goes lower when it has to.
+    /// </summary>
+    public float Detail { get; init; } = 1;
+
     /// <summary>The largest history weight. One would keep the first frame forever.</summary>
     public const float MaxFeedback = .98f;
     /// <summary>Sub-pixel offsets in one jitter cycle, from the Halton (2, 3) sequence.</summary>
@@ -42,6 +48,8 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
     {
         if (!(JitterScale is >= 0 and <= 1))
             throw new ArgumentOutOfRangeException(nameof(JitterScale));
+        if (!(Detail is >= .5f and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(Detail), "Expected a share of the render scale from .5 to 1.");
         if (!(Feedback is >= 0 and <= MaxFeedback))
             throw new ArgumentOutOfRangeException(nameof(Feedback), $"Expected a temporal feedback in [0, {MaxFeedback}].");
     }

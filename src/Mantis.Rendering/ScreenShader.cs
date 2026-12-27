@@ -37,6 +37,8 @@ public sealed class ScreenShader
         _defaults = [.. defaults];
         Wgsl = wgsl;
         Glsl = glsl;
+        // Functions of the engine's template also reach the world before its grade.
+        ReadsPicture = glsl.Contains("screenColor", StringComparison.Ordinal) && !glsl.Contains("mantis", StringComparison.Ordinal);
         textures ??= [];
         if (textures.Count > TextureLimit) throw new ArgumentException($"Expected at most {TextureLimit} textures.", nameof(textures));
         for (int i = 0; i < textures.Count; i++)
@@ -56,6 +58,11 @@ public sealed class ScreenShader
     public IReadOnlyList<MaterialTextureSlot> Textures { get; }
     public string Wgsl { get; }
     public string Glsl { get; }
+    /// <summary>
+    /// True when the function reads graded pixels beside its own with screenColor. Hosts then grade an HDR world once into an
+    /// image of its own, instead of again for every read.
+    /// </summary>
+    public bool ReadsPicture { get; }
 
     /// <summary>The value a new effect assigns to a parameter.</summary>
     public Vector4 Default(string parameter) => _defaults[IndexOf(parameter)];

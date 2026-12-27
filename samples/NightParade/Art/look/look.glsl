@@ -7,9 +7,11 @@ void screen(inout vec3 color, ScreenInput i) {
     if (how.x > 0.) {
         // Four corners round the point: the calmest one gives the colour, so shapes become flat and keep their edges.
         vec3 sum = vec3(0.); float all = 0.; vec2 st = px * scale * how.x / 2.;
+        // The corners share a cross in the middle, so 25 points are enough for all four.
+        vec3 near[25]; for (int k = 0; k < 25; k++) near[k] = screenColor(i.uv + vec2(float(k % 5 - 2), float(k / 5 - 2)) * st);
         for (int q = 0; q < 4; q++) {
-            vec2 dir = vec2((q & 1) == 0 ? 1. : -1., (q & 2) == 0 ? 1. : -1.); vec3 m = vec3(0.), v = vec3(0.);
-            for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { vec3 c = screenColor(i.uv + dir * vec2(float(x), float(y)) * st); m += c; v += c * c; }
+            int side = (q & 1) == 0 ? 1 : -1, down = (q & 2) == 0 ? 5 : -5; vec3 m = vec3(0.), v = vec3(0.);
+            for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { vec3 c = near[12 + x * side + y * down]; m += c; v += c * c; }
             m /= 9.; v = abs(v / 9. - m * m); float s2 = v.x + v.y + v.z, w = 1. / (2e-5 + s2 * s2 * 60.); sum += m * w; all += w;
         }
         color = mix(color, sum / all, how.y);

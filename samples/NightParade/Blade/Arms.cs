@@ -96,7 +96,7 @@ internal static class Arms
         Limbs.Moon = Moonlit(game, h, c, eyes, blend); Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         Swept.Draw(canvas, h, move, eyes); if (ProjectGame.Looking) Ready.Ink(canvas.Scene, eye + front);
-        var met = Vector3.Transform(Eye(Strokes.Guard.Hilt + Strokes.Guard.Point * .42f), eyes); if (h.SinceParry < Paint.Ring) Paint.Turned(canvas.Scene, met, eyes, h.SinceParry + blend); else if (h.SinceBlock < Paint.Dab) Paint.Stopped(canvas.Scene, met, eyes, h.SinceBlock + blend);
+        var met = Vector3.Transform(Eye(Strokes.Guard.Hilt + Strokes.Guard.Point * .42f), eyes); if (h.SinceParry < Paint.Sparks) Paint.Turned(canvas.Scene, met, eyes, h.SinceParry + blend, (int)(game.Tick - h.SinceParry)); else if (h.SinceBlock < Paint.Dab) Paint.Stopped(canvas.Scene, met, eyes, h.SinceBlock + blend);
     }
 
     /// <summary>How much of a light close by your own hands take, 1 at most: less while the eye is wide open in the dark, so that they never burn out white.</summary>
