@@ -177,6 +177,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     {
         var all = Sites.All.Choices(game); string asks = string.Join("|", all?.Select(a => a.Do) ?? []); if (asks != _asks) (_asks, _asked) = (asks, 0);
         if (++_asked < 130 || _asked % 50 != 0) return default; if (_asked > 60 * 90) { if (_asked % 3000 == 0) Trouble.Add($"nobody can answer '{asks}' at {game.Hunter.Feet:0}"); return new(MoveY: 1); }
+        // Carried, one says where one wants to go.
+        if (Island.EmptyLitter.Asks(game) && Wish != "" && _path.Count > 0) { var says = Island.EmptyLitter.Names(game, _path[^1]) ? Interact : Reload | Inventory; return new(Held: says, Pressed: says); }
         int pick = ((int)_random.Range(0f, 2.99f) + _asked / 50) % Math.Max(1, all?.Length ?? 1); var key = pick switch { 0 => Interact, 1 => Reload | Inventory, _ => Use }; return new(Held: key, Pressed: key);
     }
 
@@ -283,6 +285,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         "yunomori" when game.Fact("water.asked") == "" && game.Fact("hunt.water") == "" && MantisProject.Pass.Rooms.Counts(game) && Far(MantisProject.Pass.Rooms.Shino, game.Hunter.Feet) > 1.7f => MantisProject.Pass.Rooms.Shino,
         _ => null
     };
+    private long _litter, _slid = -999999; private int _waits;
     private PlayerCommand Go()
     {
         var h = game.Hunter;
@@ -353,10 +356,18 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         while (_at < _path.Count && Far(_path[_at], h.Feet) < (Far(_path[_at], Isle.Of("gatehouse").At) < 16 ? 1.2f : 3.2f)) _at++;
         if (_out.Count > 0) { if (Far(_out[0], h.Feet) < .35f) _out.RemoveAt(0); if (_out.Count > 0 && ++_outs < 60 * 40) return Walk(_out[0], false); _out = []; }
         if (_at >= _path.Count) { if (Wish != "" && game.Here?.Id != Wish) { if (Far(Isle.Of(Wish).At, h.Feet) > 6) return Walk(Isle.Of(Wish).At, false); Done.Add(Wish); } _path = []; return default; }
+        // Who was carried a long way looks for the road again. And who has far to go and sees the empty litter gets in.
+        if (Far(_anchor, h.Feet) > 60) { _path = Way(h.Feet, _path[^1]); _at = 0; (_anchor, _anchorAt) = (h.Feet, game.Tick); return default; }
+        if (Wish != "" && game.Tick > _litter && Island.EmptyLitter.Toward(game, _path[^1]) is { } litter)
+        {
+            if (++_waits > 60 * 25) (_waits, _litter) = (0, game.Tick + 9000 * 2); (_anchor, _anchorAt) = (h.Feet, game.Tick);
+            if (game.Offer?.Id == "empty.sit") { if (game.Tick % 24 != 0) return Look(litter + new Vector3(0, .9f, 0), default); (_waits, _litter) = (0, game.Tick + 9000); return Look(litter + new Vector3(0, .9f, 0), new(Held: Interact, Pressed: Interact)); }
+            return Far(litter, h.Feet) > 1.7f ? Walk(litter, false) with { LookY = Pitch(litter + new Vector3(0, .9f, 0)) } : Look(litter + new Vector3(0, .9f, 0), default);
+        }
         if (Far(_anchor, h.Feet) > 9) (_anchor, _anchorAt) = (h.Feet, game.Tick);
         if (game.Tick - _anchorAt == 60 * 8) { _path = Way(h.Feet, _path[^1]); _at = 0; return default; }
-        // Who has shut the door behind him opens it again to get out.
-        if (game.Tick - _anchorAt == 60 * 12 && game.Noticed!.Where(x => x.Text.StartsWith("Slide the door open", StringComparison.Ordinal)).MinBy(x => Far(x.At, h.Feet)) is { } door) { _hand = door; _tries = 0; return default; }
+        // Who has shut the door behind him opens it again to get out. If that was no help, it was the door of somebody else's house, and he looks for a way round.
+        if (game.Tick - _anchorAt == 60 * 12 && game.Tick - _slid > 60 * 120 && game.Noticed!.Where(x => x.Text.StartsWith("Slide the door open", StringComparison.Ordinal)).MinBy(x => Far(x.At, h.Feet)) is { } door) { _slid = game.Tick; _hand = door; _tries = 0; return default; }
         if (game.Tick - _anchorAt == 60 * 18) { _out = Out(_path[_at]); _outs = 0; }
         if (game.Tick - _anchorAt > 60 * 60) { Trouble.Add($"does not get on at {h.Feet:0.0} on the way to {(Wish == "" ? "road " + _road : Wish)}"); _jams = Far(_jam, h.Feet) < 12 ? _jams + 1 : 1; _jam = h.Feet; _at = Math.Min(_path.Count - 1, _at + 3 * _jams); var on = _path[_at]; h.Feet = h.FeetBefore = Ground.On(on); _anchorAt = game.Tick; }
         if (kind != Kind.Hurried && _random.Chance(.003f)) _ran = !_ran; return Walk(_path[_at], _ran || kind == Kind.Hurried);
