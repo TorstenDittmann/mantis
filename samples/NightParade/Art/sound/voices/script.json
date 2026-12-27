@@ -1146,6 +1146,12 @@
   "text": "“You are heavier than she is,” says Jinbei. “One will hear it in the poles.”"
  },
  {
+  "id": "f94b30b9",
+  "who": "jinbei",
+  "says": "One year it rained. That year we did not have to run.",
+  "text": "“One year it rained,” says Jinbei. “That year we did not have to run.”"
+ },
+ {
   "id": "5abd5216",
   "who": "jinbei",
   "says": "We carry it as far as the stone. Then we run. My father ran too.",
@@ -2129,6 +2135,12 @@
   "text": "“No. That was somebody else.”"
  },
  {
+  "id": "c967f48f",
+  "who": "satori",
+  "says": "Too loud. Where are you?",
+  "text": "“Too loud. Where are you?”"
+ },
+ {
   "id": "fac572fc",
   "who": "satori",
   "says": "The fire. You think of it.",
@@ -2253,6 +2265,12 @@
   "says": "Only the fire surprised me.",
   "text": "“Only the fire surprised me.”",
   "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "aa1b0760",
+  "who": "satori",
+  "says": "It is good that the kiln sleeps.",
+  "text": "“It is good that the kiln sleeps.”"
  },
  {
   "id": "fb8752fb",
@@ -6772,6 +6790,42 @@
   "who": "-",
   "says": "Wolf shrine.",
   "text": "“Wolf shrine.”\\nBurnt into a pail"
+ },
+ {
+  "id": "8c02e3c3",
+  "who": "smith",
+  "says": "When the bellows roar I do not think of anything. That is my best hour.",
+  "text": "“When the bellows roar I do not think of anything,” says the smith. “That is my best hour.”"
+ },
+ {
+  "id": "97c45a6a",
+  "who": "kinu",
+  "says": "I have sold one mirror in Tokowa, to the shrine. They bought a cloth with it.",
+  "text": "“I have sold one mirror in Tokowa, to the shrine,” says Kinu. “They bought a cloth with it.”"
+ },
+ {
+  "id": "2dbf6df2",
+  "who": "doan",
+  "says": "They used to have bells up there. He asked them not to interrupt him.",
+  "text": "“They used to have bells up there,” says Doan. “He asked them not to interrupt him.”"
+ },
+ {
+  "id": "65ce4f64",
+  "who": "tazu",
+  "says": "In the afternoon the ice on the pass groans. In the morning it says nothing.",
+  "text": "“In the afternoon the ice on the pass groans,” says Tazu. “In the morning it says nothing.”"
+ },
+ {
+  "id": "ce891ffb",
+  "who": "suma",
+  "says": "I burn a stick for those who have nobody. As long as it burns, they lie still.",
+  "text": "“I burn a stick for those who have nobody,” says Granny Suma. “As long as it burns, they lie still.”"
+ },
+ {
+  "id": "7a436668",
+  "who": "ine",
+  "says": "When the sea goes out, they sleep in Amagaura. For an hour. Then it comes back.",
+  "text": "“When the sea goes out, they sleep in Amagaura,” says Ine. “For an hour. Then it comes back.”"
  },
  {
   "id": "b6883d33",
