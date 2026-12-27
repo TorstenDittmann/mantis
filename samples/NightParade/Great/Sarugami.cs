@@ -45,9 +45,7 @@ internal sealed class Sarugami : Foe
     public override bool Open => Mood is Rite.Bitten or Rite.Dizzy;
     public override bool Reachable => Hostile && !Holds; public override bool Bitten => Mood == Rite.Bitten;
     /// <summary>It has eyes for one only, and steel does not bite what looks at it.</summary>
-    public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut now, it does not look at you", Heart)
-        : Holds && Gifts.Where(g => g.Fell < 0).OrderBy(g => Far(g.At, _w.Hunter.Feet)).FirstOrDefault() is { } gift ? ("[look] It holds your dog. Kick over a basket", gift.At + new Vector3(0, .4f, 0))
-        : Dogward ? ("It looks at your dog. Turn your back on it, that insults it", Heart) : ("Keep its eyes on you, until the dog bites it from behind", Heart);
+    public override (string Do, Vector3 At)? Helps => Great.Steps.Next(_w, "sarugami");
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override float Force => 1 + .18f * Math.Min(_anger, 4);
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} {(Dogward ? "dog" : "you")} insults {Insults} bows {Bows} bites {Bites} dizzy {Dizzies} taken {Taken} slid {Slid} spread {Spread} clasped {Clasped} seen {Seen}{(Ashamed ? " ashamed" : "")}";

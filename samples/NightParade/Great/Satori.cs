@@ -48,16 +48,7 @@ internal sealed class Satori : Foe
     public override bool Open => Mood is Hears.Startled or Hears.Struck or Hears.Bitten or Hears.Turned;
     public override bool Reachable => Hostile; public override bool Bitten => Mood == Hears.Bitten;
     /// <summary>It hears every cut. What it does not hear is what lies in the fire, and what lies on the boughs.</summary>
-    public override (string Do, Vector3 At)? Helps
-    {
-        get
-        {
-            var h = _w.Hunter; if (Open) return ("[fire] Cut now, it does not hear you", Heart); if (Repairs.Loud(_w)) return ("[fire] Cut it while the kiln is loud. It does not hear you", Heart);
-            if (Bamboo is { } laid) return laid.Known ? ("It knows about the fire. Wait until the bamboo has burst", Heart) : ("Stay at the fire and look only at it, until the bamboo bursts", Heart);
-            if (!Dark && Stock > 0) return ("[look] It hears every cut. Lay bamboo into the fire", Charcoal.Fire + new Vector3(0, .15f, 0));
-            return Boughs.Where(b => b.Fell < 0 && !b.Known).OrderBy(b => Far(b.At, h.Feet)).FirstOrDefault() is { } tree ? ("[fire] Stand at this tree and cut past it into the trunk. Do not look up", tree.At + new Vector3(0, 1.3f, 0)) : null;
-        }
-    }
+    public override (string Do, Vector3 At)? Helps => Great.Steps.Next(_w, "satori");
     /// <summary>One sees the lifted hand. After that a guard helps as against anybody.</summary>
     public override int Soon => Mood == Hears.Strikes && Ticks < 41 ? 41 - Ticks : -1; public override string NowComes => Mood == Hears.Strikes ? "nails" : "";
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
