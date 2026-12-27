@@ -1373,6 +1373,17 @@ if (args is ["parade", "echo"])
         var w = At($"at:-420,-235,90:{Before}+{fact}={end}@11"); var soul = w.Souls.First(s => s.Id == who); string first = soul.Says(w), then = soul.Says(w);
         Ask($"{who} after {fact}={end}: {first}", first == text && then != text);
     }
+    // Whoever gave a contract has the first word afterwards, once, and not before it is over.
+    foreach (var (who, hunt, end, text) in MantisProject.Tale.Givers.Lines)
+    {
+        var w = At($"at:-420,-235,90:{Before}@11"); string? early = MantisProject.Tale.Givers.First(w, who); w.Facts["hunt." + hunt] = end; string? first = MantisProject.Tale.Givers.First(w, who), then = MantisProject.Tale.Givers.First(w, who);
+        Ask($"{who} after {hunt}={end}: {first}", early == null && first == text && then == null && !MantisProject.Tale.Givers.Waits(w, who));
+    }
+    {
+        // Isa speaks by herself as soon as one stands in her house, and Denzo when one talks to him.
+        var p = MantisProject.Tale.Seat.Hearth; var w = At(FormattableString.Invariant($"at:{p.X + .8f:0.0},{p.Z:0.0},0:{Before}+hunt.seat=none+coast.seat=sat+ladle.asked=1+hunt.ladle=settled@11")); for (int i = 0; i < 900 && w.Fact("ladle.told") == ""; i++) w.StepCommand(default);
+        Ask($"Isa says by herself: {w.Voice}", w.Fact("ladle.told") != "" && w.Voice.Contains("says Isa"));
+    }
     Ask("nobody tells it before", MantisProject.Tale.Echo.Everything.All(e => { var w = At($"at:-420,-235,90:{Before}@11"); return w.Souls.First(s => s.Id == e.Who).Says(w) != e.Text; }));
     foreach (var (hunt, p) in new[] { ("bath", MantisProject.Tale.Evening.Middle), ("seat", MantisProject.Tale.Seat.Hearth) })
     {

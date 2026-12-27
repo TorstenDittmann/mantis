@@ -67,6 +67,8 @@ internal static class Tenth
         if (w.Fact("fan.sky") == "has" && Far(w.Hunter.Feet, Home) < 60) yield return new("fan.back", LongWind.Home.On(Peg.X, Peg.Y + .05f, Peg.Z), "Hang the fan on the tenth peg", Back) { Reach = 2.3f };
         if (n.Waits < 0 && w.Fact("wind.mat") != "" && w.Fact("wind.lesson") == "" && (w.Hour is > LongWind.Dawn and < LongWind.Night && w.Fact("wind.tonight") == "" || w.Fact("wind.late") != "" && (w.Hour is <= LongWind.Dawn or > LongWind.Late)) && w.Rival == null && w.Running == null && Far(w.Hunter.Feet, Home) < 60) yield return new("wind.wait", LongWind.Mat(9) + new Vector3(0, .1f, 0), "Sit down until the lamp is lit", g => { Of(g).Waits = 0; g.Cue("cloth", g.Hunter.Feet, .5f); }) { Reach = 2.5f };
     }
+    /// <summary>What the marker says of the fan: where it lies, and later where it hangs.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w) => w.Fact("fan.sky") == "has" ? ("[look] Hang the fan on the tenth peg in the monastery", LongWind.Home.On(Peg.X, Peg.Y + .05f, Peg.Z)) : w.Fact("fan.sky") == "" && Of(w).T > Falls ? ("[look] Pick up the fan that fell from the sky", Of(w).At + new Vector3(0, .08f, 0)) : null;
     /// <summary>Whoever has felt the tenth mat by day can stay on it until the lamp burns. The day is gone then, and the roof is not empty any more.</summary>
     private static void Waits(ProjectGame w, Now n)
     {
