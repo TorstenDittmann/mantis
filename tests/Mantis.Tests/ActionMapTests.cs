@@ -15,6 +15,82 @@ public class ActionMapTests
             new("Digit1", "slot", 1), new("Digit2", "slot", 2), new("WheelY", "next", Scale: -1)
         ]);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MenuLetsAFreshPressThroughEvenWhenTheOldButtonWasReleasedThisTick(bool tap)
+    {
+        var input = new ActionInput(Map());
+        var raw = new ActionFrame(5);
+        var top = new InputContext(5);
+        var menu = new InputContext(5);
+        var middle = new ActionFrame(5);
+        var game = new ActionFrame(5);
+        const int slot = 3;
+        input.Set("Digit1", 1);
+        menu.Filter(input.Sample(), game, [slot]);
+        var state = menu.Save();
+
+        // A second binding pressed during the old hold must not leak its payload.
+        input.Set("Digit2", 1);
+        input.Set("Digit1", 0);
+        input.Set("Digit2", 0);
+        input.Set("Digit1", 1);
+        if (tap) input.Set("Digit1", 0);
+        input.Sample(raw);
+        top.Filter(raw, middle);
+        menu.Restore(state);
+        menu.Filter(middle, game);
+        Assert.True(game.Pressed(slot));
+        Assert.Equal(tap, game.Released(slot));
+        Assert.Equal(!tap, game.Held(slot));
+        Assert.Equal(new ActionTrigger(slot, 1), Assert.Single(game.Triggers));
+        Assert.Equal([2, 1], raw.Triggers.Select(t => t.Payload));
+        input.Sample(raw);
+        menu.Filter(raw, game);
+        Assert.Equal(!tap, game.Held(slot));
+        Assert.False(game.Pressed(slot) || game.Released(slot));
+        Assert.Empty(game.Triggers);
+    }
+
+    [Fact]
+    public void WheelTapDoesNotUnblockAHeldBinding()
+    {
+        var input = new ActionInput(Map().Bind(new("WheelY", "slot", 9)));
+        var menu = new InputContext(5);
+        var game = new ActionFrame(5);
+        input.Set("Digit1", 1);
+        menu.Filter(input.Sample(), game, [3]);
+        input.Add("WheelY", 1);
+        menu.Filter(input.Sample(), game);
+        Assert.False(game.Pressed(3) || game.Released(3) || game.Held(3));
+        Assert.Empty(game.Triggers);
+
+        input.Add("WheelY", 1);
+        input.Set("Digit1", 0);
+        input.Add("WheelY", 1);
+        menu.Filter(input.Sample(), game);
+        Assert.True(game.Pressed(3) && game.Released(3) && !game.Held(3));
+        Assert.Equal(new ActionTrigger(3, 9), Assert.Single(game.Triggers));
+    }
+
+    [Fact]
+    public void ANewTapAndHoldKeepBothEdgesAfterAMenuCloses()
+    {
+        var input = new ActionInput(Map());
+        var menu = new InputContext(5);
+        var game = new ActionFrame(5);
+        input.Set("Digit1", 1);
+        menu.Filter(input.Sample(), game, [3]);
+        input.Set("Digit1", 0);
+        input.Set("Digit2", 1);
+        input.Set("Digit2", 0);
+        input.Set("Digit1", 1);
+        menu.Filter(input.Sample(), game);
+        Assert.True(game.Pressed(3) && game.Released(3) && game.Held(3));
+        Assert.Equal([2, 1], game.Triggers.Select(t => t.Payload));
+    }
+
     [Fact]
     public void TapHoldCountsTicksHandlesFastTapsAndRestoresMidHold()
     {
