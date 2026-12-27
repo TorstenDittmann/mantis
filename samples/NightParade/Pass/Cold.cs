@@ -38,7 +38,7 @@ internal static class Cold
         if (w.Since % 15 == 0) n.Warm = Near(w, at);
         var sky = Skies.Air.Over(w, at); float white = Math.Clamp((sky.White - .4f) / .4f, 0, 1);
         if (n.Warm || Nobody.Keeps(w)) n.Much -= 1 / (Thaws * 60);
-        else if (white <= 0) n.Much -= 1 / (Fades * 60);
+        else if (white <= 0 || Reasons.Warms(w)) n.Much -= 1 / (Fades * 60);
         // Falling snow and wet feet hurry it on. Whoever walks fast stays warm longer than somebody who lies in wait.
         else n.Much += white * (.8f + .5f * sky.Snow + 2 * w.Hunter.Wet) * (Far(w.Hunter.FeetBefore, at) > .05f ? .75f : 1) / (Freezes * 60);
         // What the dog had buried keeps the left hand warm, and the left one warms the right one.
