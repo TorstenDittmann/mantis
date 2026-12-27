@@ -103,6 +103,12 @@ internal sealed class Supper
         if (all["heita"] is { Settled: true } heita && heita.At is { Sits: true, Does: Work.None } && Far(heita.Feet, at) < 2 && canvas.Sees(heita.Feet, 1, 50)) Mallet.Draw(canvas, People.Tools("heita").Right, moves: true);
     }
 
+    /// <summary>The seconds of that, counted from the ticks, and which of the three strokes lands in this one: 0, 1, 2, or -1. See Sounds/Hands.cs.</summary>
+    public static float Nailed(long tick, float blend) => (tick % 96000 + blend) / 60;
+    public static int Strikes(long tick) => tick % 384 is 74 or 164 or 254 ? (int)(tick % 384 / 90) : -1;
+    /// <summary>It burns while somebody sits there, and glows for a while when they have gone.</summary>
+    public static float Burns(ProjectGame w, Neighbours all) { float hour = w.Hour < 12 ? w.Hour + 24 : w.Hour; return all.Now is Neighbours.Hours.Nets or Neighbours.Hours.Supper && all["tome"].Here ? 1 : Math.Clamp((22.5f - hour) / 2, 0, .4f) * (hour > 17 ? 1 : 0); }
+
     private ParticleEmitter[]? _fire;
     public void Draw(Canvas canvas, ProjectGame w, Neighbours all)
     {
@@ -115,8 +121,7 @@ internal sealed class Supper
         }
         if (canvas.Sees(Fire, 2, 140)) Hearth.Draw(canvas, Matrix4x4.CreateTranslation(Fire)); foreach (var a in all.All) if (a.Settled && a.At is { Sits: true, Face: "fire" } && canvas.Sees(a.Feet, 1, 60)) Mats.Draw(canvas, Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z)) * Matrix4x4.CreateTranslation(a.Feet), copy: a.Id[0]);
         if (cooks && all["tome"] is { Settled: true } tome && canvas.Sees(tome.Feet, 2, 40)) Scoop.Draw(canvas, Matrix4x4.CreateRotationY(PI) * People.Tools("tome").Right, moves: true);
-        // It burns while somebody sits there, and glows for a while when they have gone.
-        float burns = cooks && all["tome"].Here ? 1 : Math.Clamp((22.5f - hour) / 2, 0, .4f) * (hour > 17 ? 1 : 0); if (burns <= .02f) return; var fire = Fire + new Vector3(0, .17f, 0);
+        float burns = Burns(w, all); if (burns <= .02f) return; var fire = Fire + new Vector3(0, .17f, 0);
         if (burns > .5f && canvas.Sees(fire, 2, 200)) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.27f), 5210, fire, 0), new(EffectLibrary.Embers(.20f), 5211, fire, 0)]) { one.Advance(t); one.Draw(canvas.Scene); }
         float flicker = 1 + .08f * Sin(t * 8.7f) + .06f * Sin(t * 18.3f), late = .35f + .65f * Math.Clamp((hour - 17.2f) / .9f, 0, 1); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(t * 6), .62f, .03f * Cos(t * 5)), new Vector3(1, .48f, .18f) * 1.05f * burns * late * flicker, 11, Vector3.Distance(canvas.Eye, Fire) < 18) with { Scatter = .16f, Falloff = 1.3f });
     }
