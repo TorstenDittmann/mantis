@@ -44,7 +44,7 @@ internal sealed partial class Wary
         var along = Unit(Flat(Onward.Point(bed, on + to * 2) - road)); float side = SeededNoise.At(seed, 3, 0, 9511) < .5f ? -1 : 1; var over = Scale(Right(along), side); Vector3 spot = Ground.On(road + Scale(over, kind switch { Wild.Fox => 1.1f, Wild.Hares => 2.3f, _ => 9.5f })), across = Ground.On(road - Scale(over, 11));
         if (!Free(road, 2) || !Free(spot, 2.4f) || kind == Wild.Tanuki && !Free(across, 2.4f)) return null; return new(kind, Ground.On(road), kind == Wild.Tanuki ? Scale(over, -1) : Scale(along, -1), 9000 + seed, across, spot);
     }
-    private static bool Free(Vector3 at, float steep) => at.Y > Isle.Sea + 1 && Valley.Water(at.X, at.Z) > 1 && Lagoon.Edge(at.X, at.Z) > 1 && Blade.Marsh.Edge(at.X, at.Z) > 1 && Tarn.Outside(at.X, at.Z) > 1 && !Isle.Places.Any(q => Far(q.At, at) < q.Radius + 6) && MathF.Abs(Ground.Height(at.X + 2, at.Z) - Ground.Height(at.X - 2, at.Z)) < steep && MathF.Abs(Ground.Height(at.X, at.Z + 2) - Ground.Height(at.X, at.Z - 2)) < steep;
+    internal static bool Free(Vector3 at, float steep) => at.Y > Isle.Sea + 1 && Valley.Water(at.X, at.Z) > 1 && Lagoon.Edge(at.X, at.Z) > 1 && Blade.Marsh.Edge(at.X, at.Z) > 1 && Tarn.Outside(at.X, at.Z) > 1 && !Isle.Places.Any(q => Far(q.At, at) < q.Radius + 6) && MathF.Abs(Ground.Height(at.X + 2, at.Z) - Ground.Height(at.X - 2, at.Z)) < steep && MathF.Abs(Ground.Height(at.X, at.Z + 2) - Ground.Height(at.X, at.Z - 2)) < steep;
 
     /// <summary>How far such a bird sees who waits for you.</summary>
     public const float Sight = 90;

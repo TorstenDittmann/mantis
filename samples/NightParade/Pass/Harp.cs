@@ -113,6 +113,16 @@ internal static class Harp
     }
     private static string Next(ProjectGame w, string id, params string[] lines) { int i = int.TryParse(w.Fact("said." + id), out int k) ? k : 0; w.Facts["said." + id] = $"{i + 1}"; return lines[Math.Min(i, lines.Length - 1)]; }
 
+    /// <summary>What to do here now, in one plain line, and where. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (!There(w) || Ended(w) != "") return null; var n = Of(w);
+        if (w.Fact("harp.met") == "") return ("[look] Talk to the blind woman at the ice", Mouth(n));
+        if (w.Fact("harp.wind") == "") return ("Stand still beside her until the wind plays", On(Listens));
+        if (w.Fact("harp.three") == "") return ("[look] Strike the three strings that the wind moved", Point(End[Math.Min(n.Found, 2)], 1.3f));
+        return w.Fact("harp.hair") == "" ? ("[look] Look at the last string on the right", Point(Hair, 1.25f)) : ("[look] Strike the last string, or tell her that it is hair", Point(Hair, 1.25f));
+    }
+
     /// <summary>One strikes a string for her.</summary>
     private static void Try(ProjectGame w, int i)
     {
