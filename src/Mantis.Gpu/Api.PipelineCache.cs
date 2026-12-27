@@ -711,7 +711,8 @@ public static unsafe partial class Api
         if (handle == 0) return null;
         CountFirstUse(device.Pipelines, ms);
         Record(pipeline, fragmentSignature, vertexSignature, ms + modules, prepared: false);
-        return new Variant { Handle = handle, VertexTextures = vertexLayout, FragmentTextures = fragmentLayout };
+        return new Variant { Handle = handle, VertexTextures = vertexLayout, FragmentTextures = fragmentLayout,
+            BuildNumber = device.Pipelines.Builds.Count };
     }
 
     private static void CountFirstUse(PipelineCounters counters, double ms)
@@ -725,7 +726,10 @@ public static unsafe partial class Api
     // Report a pipeline this run compiled and remember its recipe for the next one.
     private static void Record(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature, double ms, bool prepared)
     {
-        pipeline.Device.Pipelines.Builds.Add(new(pipeline.Info.Name ?? "unnamed", ms, prepared));
+        pipeline.Device.Pipelines.Builds.Add(new(pipeline.Info.Name ?? "unnamed", ms, prepared)
+        {
+            FragmentSignature = fragmentSignature, VertexSignature = vertexSignature
+        });
         if (pipeline.Device.Cache is not { } cache || pipeline.Recipe == null) return;
         string key = Key(pipeline.Recipe, fragmentSignature, vertexSignature);
         // A deferred warm-up skips a recipe compiled here.

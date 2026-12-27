@@ -119,6 +119,19 @@ return await Check.Run(async () =>
                 }
             return count;
         }
+        // Without its highlight a glossy card against the sun loses white light, as much of each color.
+        double[] lost = [0, 0, 0];
+        int dull = 0;
+        for (int y = 0; y < shots["empty"][1].Height; y++)
+            for (int x = 0; x < shots["empty"][1].Width; x++)
+            {
+                if (shots["impostor"][19].Pixel(x, y) == shots["empty"][1].Pixel(x, y) || shots["impostor"][20].Pixel(x, y) == shots["empty"][1].Pixel(x, y)) continue;
+                var (shiny, plain) = (Light(shots["impostor"][19].Pixel(x, y)), Light(shots["impostor"][20].Pixel(x, y)));
+                for (int c = 0; c < 3; c++) lost[c] += shiny[c] - plain[c];
+                dull++;
+            }
+        Console.WriteLine($"{host} highlight: cards without it are darker by {lost[0] / dull:0.0000}, {lost[1] / dull:0.0000} and {lost[2] / dull:0.0000}");
+        Check.That(dull > 2500 && lost.Min() / dull > .003 && lost.Max() < 2 * lost.Min(), (host, "the share of the highlight", dull, lost[0] / dull, lost[2] / dull));
         // Fog before the hedge ends at its leaves, in the camera depth too. With the depth of the sky it hides them.
         double[] dim = [Contrast("mesh"), Contrast("impostor")];
         Console.WriteLine($"{host} fog: the hedge stands out by {dim[0]:0.0} as meshes and {dim[1]:0.0} as impostors");

@@ -184,6 +184,8 @@ public static unsafe partial class Api
     {
         public nint Handle;
         public nint VertexTextures, FragmentTextures;
+        // One-based until first use. A cache hit has no build in this run.
+        public int BuildNumber;
     }
 
     private sealed class Window

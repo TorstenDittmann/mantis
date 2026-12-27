@@ -35,7 +35,7 @@ public readonly record struct ScatterPoint(Vector3 Position, Vector3 Normal, flo
 
 // Public queries append to the caller's list. Rendering uses a temporary array for one tile,
 // rented only when the first plant is found.
-internal ref struct ScatterBuffer
+internal struct ScatterBuffer
 {
     private readonly List<ScatterPoint>? _list;
     private ScatterPoint[]? _rented;
@@ -69,6 +69,26 @@ internal ref struct ScatterBuffer
     {
         if (_rented != null) ArrayPool<ScatterPoint>.Shared.Return(_rented);
         this = default;
+    }
+}
+
+// The next candidate to visit when a browser runs out of work for this frame.
+// Keeping cell coordinates avoids rescanning earlier rows (including empty ones).
+internal struct ScatterCursor
+{
+    public int? X, Z;
+    public int Index;
+    public int Remaining;
+
+    public bool Visit(int x, int z, int index = 0)
+    {
+        if (Remaining > 0)
+        {
+            Remaining--;
+            return true;
+        }
+        (X, Z, Index) = (x, z, index);
+        return false;
     }
 }
 
@@ -129,11 +149,20 @@ public abstract class ScatterSource
         ref ScatterBuffer points, CancellationToken stop)
     {
         if (!(x0 <= x1 && z0 <= z1 && double.IsFinite(x1 - x0) && double.IsFinite(z1 - z0))) throw new ArgumentException("Expected ordered finite corners.");
-        Collect(terrain, samples, cell, x0, z0, x1, z1, ref points, stop);
+        var cursor = new ScatterCursor();
+        do cursor.Remaining = int.MaxValue;
+        while (!Collect(terrain, samples, cell, x0, z0, x1, z1, ref points, stop, ref cursor));
     }
 
-    private protected abstract void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
-        ref ScatterBuffer points, CancellationToken stop);
+    internal bool Advance(ReadOnlySpan<float> samples, TerrainTile tile, float cell, ref ScatterBuffer points, ref ScatterCursor cursor)
+    {
+        double size = TileSize(samples, cell);
+        return Collect(null, samples, cell, tile.X * size, tile.Z * size, (tile.X + 1) * size, (tile.Z + 1) * size,
+            ref points, default, ref cursor);
+    }
+
+    private protected abstract bool Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
+        ref ScatterBuffer points, CancellationToken stop, ref ScatterCursor cursor);
 
     private protected static void Ground(Terrain? terrain, ReadOnlySpan<float> samples, float cell, float x, float z, out float height, out Vector2 gradient)
     {
@@ -216,16 +245,18 @@ public sealed class TerrainScatter : ScatterSource
     /// </summary>
     public Func<ScatterPoint, ScatterPoint>? Adjust { get; init; }
 
-    private protected override void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
-        ref ScatterBuffer points, CancellationToken stop)
+    private protected override bool Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
+        ref ScatterBuffer points, CancellationToken stop, ref ScatterCursor cursor)
     {
         int cx0 = (int)Math.Floor(x0 / Spacing), cx1 = (int)Math.Floor(x1 / Spacing);
         int cz0 = (int)Math.Floor(z0 / Spacing), cz1 = (int)Math.Floor(z1 / Spacing);
-        for (int cz = cz0; cz <= cz1; cz++)
+        for (int cz = cursor.Z ?? cz0; cz <= cz1; cz++)
         {
             stop.ThrowIfCancellationRequested();
-            for (int cx = cx0; cx <= cx1; cx++)
+            for (int cx = cursor.X ?? cx0; cx <= cx1; cx++)
             {
+                cursor.X = null;
+                if (!cursor.Visit(cx, cz)) return false;
                 ulong random = Mix(_seed + (uint)cx + ((ulong)(uint)cz << 32));
                 float x = (float)((cx + .5 + (Unit(random) - .5) * Jitter) * Spacing);
                 float z = (float)((cz + .5 + (Unit(random >> 32) - .5) * Jitter) * Spacing);
@@ -246,5 +277,6 @@ public sealed class TerrainScatter : ScatterSource
                 points.Add(point);
             }
         }
+        return true;
     }
 }
