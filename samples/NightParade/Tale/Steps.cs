@@ -62,9 +62,9 @@ internal static class Steps
         if (up && w.Chapter == Chapter.Ambush) 
         {
             // It is the same twice over until it comes down, so the line says how far one is with it.
-            int left = Great.Ape.Finds - ape.Found; string more = left switch { <= 1 => "Once more, and it comes down", 2 => "Twice more, and it comes down", _ => $"{Often[Math.Min(left, 9)]} times more, and it comes down" };
+            int left = Great.Ape.Finds - ape.Found; string more = left switch { <= 1 => "Once more and it comes down", 2 => "Twice more and it comes down", _ => $"{Often[Math.Min(left, 9)]} more times and it comes down" };
             return w.Dog.Knows ? At("ape.above", left <= 1 ? "The dog has found it. Keep your eyes on it. Now it comes down: [step] step aside" : ape.Found == 0 ? "The dog has found it. Keep your eyes on it until it runs" : $"Keep your eyes on it until it runs. {more}", ape.Head, "Seen, it runs to another tree. When the branch breaks it comes down: [step] step aside")
-                : At("ape.above", ape.Found == 0 ? "It is above you. Stand still, so that the dog can hear it" : $"It has run to another tree. Stand still again. {more}", null, "While you walk, the dog hears your steps and not the tree");
+                : At("ape.above", ape.Found == 0 ? "It is above you. Stand still, so that the dog can hear it" : $"It has run on. Stand still again. {more}", null, "While you walk, the dog hears your steps and not the tree");
         }
         return At("ape.fight", up ? "It is above you. Look where the dog looks" : w.Hunter.Act == Act.Held ? "[fire] Stab, again and again, or it crushes you" : before, up ? ape.Head : ape.Heart, "[step] Step aside when both arms come down. [dog] The dog holds it for you");
     }

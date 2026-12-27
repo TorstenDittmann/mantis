@@ -19,7 +19,7 @@ internal readonly record struct Decoy(long Tick, Vector3 From, Vector3 Past, Vec
 
 /// <summary>
 /// Between the false trail and the den it hunts you. It is above you, goes from tree to tree, and what falls beside you fell from the wrong side.
-/// The dog is never fooled: it looks to where it really is. Whoever looks at the right tree long enough drives it on, and the seventh time it comes down before his eyes.
+/// The dog is never fooled: it looks to where it really is. Whoever looks at the right tree long enough drives it on, and the fifth time it comes down before his eyes.
 /// Whoever holds the lantern up sees its eyes and is found sooner. Whoever stands still at a trunk in the dark makes it curious, and it comes within reach.
 /// It comes down once. One blow on each side, and it runs.
 /// </summary>
@@ -36,7 +36,7 @@ internal sealed partial class Ape
     /// <summary>How often you have found it.</summary>
     public int Found { get; private set; }
     /// <summary>So often one has to find it until it is no use to hide. The line on top counts with it.</summary>
-    public const int Finds = 7;
+    public const int Finds = 5;
     /// <summary>The one blow of this fight has bitten.</summary>
     public bool Bled { get; private set; }
 
@@ -147,7 +147,7 @@ internal sealed partial class Ape
         if (_stare > (Holds ? 26 : lamp is { Lit: true, Yours: true } ? 42 : 64))
         {
             Found++; _stare = 0; _runs = 2; Sounds("grunt", Head, 1); _game.Once("It has seen that you see it.", 120);
-            // The seventh time it is no use to hide. It comes down before your eyes.
+            // The fifth time it is no use to hide. It comes down before your eyes.
             if (Found >= Finds) { _runs = 0; Comes(); } else { if (!_snuffed && Found >= 2) Hush(); Flit(); } return;
         }
         // Whoever stands at a trunk and does not move is gone, for somebody up there.
