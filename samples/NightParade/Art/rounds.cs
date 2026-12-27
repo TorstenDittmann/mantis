@@ -938,7 +938,7 @@ if (args is ["keys", ..])
 {
     // rounds.cs -- keys: who has never fought before is told the keys at the moment they are needed. One stands still, one only cuts, one does what the words say, and one also leaves the strokes on the ground before the blow is there (Blade/Lands.cs). Prints what each of them reads, and when.
     // Whoever takes three blows of the same kind has to have been told what answers it.
-    int wrong = 0; (string Name, string Stage)[] meets = [("first hunt", "litter"), ("soldiers", "marsh:fight:south@22"), ("armour", "longroads:fight@22"), ("askers", "longroads:ask@21"), ("woman", "wetwoman:road@15"), ("lantern", "hunt:lantern:fight@21"), ("boars", "wary:boars:runs@10"), ("abbot", "hunt:tengu:fight@20"), ("guest", "hunt:water:fight@22"), ("lord", "hunt:lord:fight@21")];
+    int wrong = 0; (string Name, string Stage)[] meets = [("first hunt", "litter"), ("soldiers", "marsh:fight:south@22"), ("armour", "longroads:fight@22"), ("askers", "longroads:ask@21"), ("woman", "wetwoman:road@15"), ("lantern", "hunt:lantern:fight@21"), ("boars", "wary:boars:runs@10"), ("abbot", "hunt:tengu:fight@20"), ("guest", "hunt:water:fight@22"), ("lord", "hunt:lord:fight@21"), ("sarugami", "hunt:sarugami:fight@21"), ("satori", "hunt:satori:fight@20"), ("salamander", "hunt:temple:fight@12"), ("nurse", "hunt:roots:fight@12"), ("kappa", "hunt:mill:fight@20.6")];
     foreach (var (name, stage) in meets) foreach (string does in new[] { "nothing", "cuts", "reads", "signs" })
     {
         if (args.Length > 1 && !args[1..].Contains(name)) continue;

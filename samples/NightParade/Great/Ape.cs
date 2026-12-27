@@ -895,6 +895,9 @@ internal sealed partial class Ape : Foe
 
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => Mood == Mood.Attack && Blow is { } b && !_landed && b.Name != "throw" && Wind(b) + (b.Name == "leap" ? b.Strike : b.Strike / 2) - Ticks is >= 0 and var left ? left : -1;
+    public override bool CanTurn => Blow?.Parry ?? true;
+    /// <summary>Where it comes down when it leaps.</summary>
+    public override Blade.Lands? Marks => Mood == Mood.Attack && Blow is { Name: "leap" } b && !_landed && Ticks - Wind(b) is >= 0 and var t && t <= b.Strike ? Blade.Lands.Ring(_leapTo, 2, b.Strike - t, b.Strike, Blade.Tone.Wind) : null;
     /// <summary>Whether a fist reaches the hunter in this tick.</summary>
     public override void Touch()
     {
