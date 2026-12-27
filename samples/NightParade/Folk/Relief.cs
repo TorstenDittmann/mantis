@@ -15,7 +15,7 @@ internal static class Relief
 {
     internal enum Mood { Fears, Freed, Killed, Bound }
     public static Mood Of(ProjectGame w) => w.Fact("hunt.water") switch { "settled" => Mood.Freed, "killed" => Mood.Killed, "bound" => Mood.Bound, _ => Mood.Fears };
-    public static bool Fears(ProjectGame w) => Of(w) == Mood.Fears;
+    public static bool Fears(ProjectGame w) => Tale.Givers.Fears(w, "yunomori") != null;
     /// <summary>The houses whose doors one passes, as places in <see cref="Yunomori.Houses"/>. In the one at the edge of the fields nobody lives, and that of the fishers never shuts.</summary>
     private static readonly int[] Doors = [1, 2, 3, 4, 5, 6, 8, 9];
     private static bool Barred(Mood mood, int house) => mood == Mood.Fears || mood == Mood.Bound && house % 2 == 1;
