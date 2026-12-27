@@ -128,6 +128,7 @@ public sealed partial class ProjectGame
         ("hunt:bath:knock@21.8", true, [60, 330]),
         ("at:36,-57.5,90@11", false, [20]),
          ("place:amagaura@15", false, [20]),
+        ("at:-275,560,149@20.5", false, [20, 300]),
         ("skiff:wet@15", false, [20]),
         ("ferry:deep@19.8", false, [20]),
         ("wary:cranes@9", false, [20]),
