@@ -70,6 +70,11 @@ static class Music
         Strings("tune_dawn", 3, 15, "0 E3 .45, 1.6 F3 .5, 2.4 A3 .45, 3.2 B3 .55, 5.6 E4 .5, 6.3 C4 .45, 7 B3 .4, 7.7 A3 .4, 8.6 F3 .45, 9.7 E3 .5, 11.8 A2 .45, 11.86 E3 .35");
         Strings("tune_dawn", 4, 13, "0 E3 .5, 1.3 B3 .4, 1.36 E4 .45, 3.8 F4 .4, 4.5 E4 .5, 6.7 C4 .4, 7.3 B3 .45, 7.9 A3 .4, 10.2 E3 .5, 10.25 E2 .5");
         Strings("tune_dawn", 5, 14, "0 A3 .5 1, 2.4 E3 .45, 3.1 F3 .45, 5.2 A3 .5, 5.8 B3 .4, 6.4 C4 .5, 9 E4 .55, 9.9 B3 .4, 12 A2 .5, 12.05 A3 .35");
+        // The line on top of the picture: something new, a step that is done, and the same said once more with a damped string.
+        void Line(string family, int k, double seconds, string score, double damp = 0) => book.Wide($"{family}_{k}", d => { var dry = Koto(score, seconds, d).Each(x => (damp > 0 ? x.Shape(t => Exp(-t / damp)) : x).Fade(0, .8)); return room.Around(dry, .22, 1.2); }, -26, 3);
+        Line("goal_new", 0, 2.6, "0 E3 .5"); Line("goal_new", 1, 2.6, "0 B2 .5, .05 B3 .3"); Line("goal_new", 2, 2.6, "0 A3 .45"); Line("goal_new", 3, 2.6, "0 E3 .45, .06 B3 .3");
+        Line("goal_done", 0, 3, "0 B3 .5, .21 E4 .5"); Line("goal_done", 1, 3, "0 A3 .45, .20 B3 .5"); Line("goal_done", 2, 3, "0 C4 .45, .19 B3 .4, .40 E4 .5"); Line("goal_done", 3, 3, "0 B3 .5, .22 E3 .5");
+        Line("goal_plain", 0, 1.2, "0 E3 .4, .24 E3 .4", .10); Line("goal_plain", 1, 1.2, "0 B3 .4, .24 B3 .4", .09); Line("goal_plain", 2, 1.2, "0 A3 .4, .26 A3 .4", .10);
         // In a town by day, where somebody practises behind a wall and begins again.
         Strings("tune_town", 0, 12, "0 E4 .5, .5 F4 .4, 1 E4 .4, 1.5 C4 .45, 2 B3 .5, 3 A3 .4, 3.5 B3 .45, 4 C4 .45, 4.5 E4 .5, 6 B3 .5, 6.02 E3 .4, 7.6 E4 .4, 8.1 F4 .4, 8.6 E4 .4, 9.1 C4 .4, 9.6 B3 .5, 9.63 E3 .4", .2);
         Strings("tune_town", 1, 12, "0 A3 .5, .5 B3 .45, 1 C4 .5, 1.75 B3 .4, 2 A3 .45, 3 F3 .5, 3.5 A3 .4, 4 E3 .55, 6 A3 .45, 6.5 B3 .45, 7 C4 .5, 7.5 E4 .55, 8.3 F4 .5, 8.6 E4 .45, 9.2 C4 .4, 10 B3 .5 1", .2);
