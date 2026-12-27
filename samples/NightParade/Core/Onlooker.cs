@@ -48,7 +48,7 @@ internal sealed class Onlooker(ProjectGame game)
         _bound = still ? _bound + 1 : 0; Lasts("NOTHING OBEYS", _bound, Binds * 60);
 
         // A place where one has not been, something that has happened for the first time, or another part of a contract.
-        if (game.Tick % 30 != 0) return; bool fresh = game.Here != null && _known.Add("at " + game.Here.Id); foreach (var (fact, value) in game.Facts) if (_known.Add(fact.StartsWith("hunt.") ? fact + "=" + value : fact)) fresh = true;
+        if (game.Tick % 30 != 0) return; bool fresh = game.Here != null && _known.Add("at " + game.Here.Id); foreach (var (fact, value) in game.Facts) if (_known.Add(fact.StartsWith("hunt.") || fact == "stones.n" ? fact + "=" + value : fact)) fresh = true;
         _old = fresh ? 0 : _old + 30; Lasts("NOTHING NEW", _old, Stands * 3600);
     }
 }

@@ -148,6 +148,7 @@ public sealed partial class ProjectGame
         ("salt:day@20", false, [20]),
         ("umbrellas:shake@12.6", false, [20]),
         ("umbrellas:see@14.5", false, [20]),
+        ("stones:silk:answer@11", false, [40]), ("stones:gatehouse@21", false, [40]), ("stones:hermit:won@16", false, [40]),
         ("temple:down@20.5", false, [20]),
         ("temple:sing@20.5", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
