@@ -311,8 +311,8 @@ internal sealed class Woods
 
     private static Vector3 Hue(ScatterPoint p)
     {
-        // Cedars turn to bronze when it gets cold, one earlier than its neighbor.
-        float old = SeededNoise.Value(new Vector2(p.Position.X, p.Position.Z) / 23, 13); return Vector3.Lerp(new(.80f, .96f, .86f), new(1.35f, 1.02f, .62f), Smooth(.55f, .95f, old * .6f + p.Rank * .5f)) * (.82f + .32f * p.Rank);
+        // Cedars turn to bronze when it gets cold, one earlier than its neighbor. In summer and spring some are only a little paler.
+        float old = SeededNoise.Value(new Vector2(p.Position.X, p.Position.Z) / 23, 13); return Vector3.Lerp(new(.80f, .96f, .86f), Isle.At(p.Position) is Region.Rain or Region.White ? new(.86f, 1.0f, .80f) : new(1.35f, 1.02f, .62f), Smooth(.55f, .95f, old * .6f + p.Rank * .5f)) * (.82f + .32f * p.Rank);
     }
     private static float Smooth(float a, float b, float at) => Easing.Smooth((at - a) / (b - a));
 
