@@ -21,17 +21,18 @@
     ["play", "Open it and reload assets as they change"],
     ["run", "Play recorded inputs without a window"],
     ["inspect", "Read any object at any tick"],
+    ["playtest", "Play the whole game and list its faults"],
     ["compare", "Find the first tick where two runs differ"],
     ["capture", "Save a frame, or one layer of it"],
     ["export", "Build for desktop and the browser"],
   ];
   const picks = [
     "oathbreaker",
+    "madness",
+    "hush",
     "spanbreaker",
-    "first-light",
-    "rain",
-    "pelagic",
-    "wilderness",
+    "expedition",
+    "storm",
   ].map((id) => G[id]);
 
   let shown = $state(0);
