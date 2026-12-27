@@ -32,6 +32,16 @@ internal sealed class Nurse : Foe
     public bool Patient { get; init; }
     /// <summary>When she asks the hunter not to look, see <see cref="NurseGift"/>. And what she has given is no longer hers.</summary>
     public readonly NurseGift Gift; public void Gives(float much) => Health = MathF.Max(1, Health - much);
+    /// <summary>What one looks at stands still. Nobody can guess that who is held by the leg.</summary>
+    public override (string Do, Vector3 At)? Helps
+    {
+        get
+        {
+            var h = _w.Hunter; if (Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } tied) return ("[fire] Cut the root that has your leg", tied.Line[^Math.Min(2, tied.Line.Count)]); if (Open) return ("[fire] Cut her now", Heart);
+            if (Mood == Care.Feeds) return ("Do not look at her. Look at the ground behind you", h.Feet + Scale(Unit(Flat(h.Feet - Feet)), 1.6f)); if (Spent) return ("She only wants to go to her grave. Let her pass", Roots.Grave);
+            return Roots_.Where(r => r.Alive).OrderBy(r => Far(r.Tip, h.Feet)).FirstOrDefault() is { } near ? ("Look at the root: what you look at stands still. [fire] Cut it when it is near", near.Tip) : ("What you do not look at grows. Look round for roots", Heart);
+        }
+    }
     /// <summary>For the tests.</summary>
     public int Cuts, Held, Blows; private Vector3 _from, _faced = new(0, 0, 1), _goes; private bool _met; private int _calls, _still;
     /// <summary>In the grave.</summary>
@@ -93,7 +103,7 @@ internal sealed class Nurse : Foe
     private Creeper? Across(Creeper one) { var way = Unit(Flat(Roots.Foot(one.Gap, .5f) - Roots.Middle)); Creeper? best = null; float least = -.2f; foreach (var r in Roots_) if (r.Mood == Creeps.Waits && Dot(Unit(Flat(Roots.Foot(r.Gap, .5f) - Roots.Middle)), way) is var d && d < least) (best, least) = (r, d); return best; }
     private void Severs(Creeper r, int at)
     {
-        float cost = r.Worth; r.Cut(at); Cuts++; _still = 0; _w.Stop(cost > 6 ? 4 : 2); if (cost < 2.5f) { _w.Once("It was short. It has cost her nothing, and it will come back.", 300); return; }
+        float cost = r.Worth * (r.Mood == Creeps.Holds ? .4f : Patient ? 1.4f : 1); /* It has drunk from you, and she has that already. */ r.Cut(at); Cuts++; _still = 0; _w.Stop(cost > 6 ? 4 : 2); if (cost < 2.5f) { _w.Once("It was short. It has cost her nothing, and it will come back.", 300); return; }
         Roots.Of(_w).Flinch = 40; if (!Late) Health = MathF.Max(50, Health - cost); else { Health -= cost * .62f; if (Health <= 0) { Health = 0; Spent = true; foreach (var o in Roots_) o.Dies(false); _w.Tell("Nothing grows any more.", 260); } } _w.Once("All that it had grown came out of her.", 300);
     }
 

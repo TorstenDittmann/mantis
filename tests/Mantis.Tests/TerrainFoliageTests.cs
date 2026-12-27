@@ -246,6 +246,23 @@ public class TerrainFoliageTests
     }
 
     [Fact]
+    public void ACutTakesTheNearestTilesFromEveryProcessor()
+    {
+        // The workers have begun with the tiles around one place when the camera is suddenly at another one that shares some.
+        List<Vector3> Draw(bool background)
+        {
+            using var foliage = new TerrainFoliage(Load(200), new FoliageLayer(new TerrainScatter(5, 3), Levels) { Reach = 80 }) { Background = background };
+            if (background) foliage.Append(View(0, new DetailStream { Loads = 2 }), 1);
+            var scene = View(100);
+            foliage.Append(scene, 12);
+            return [.. scene.Batches.SelectMany(b => b.Instances).Select(i => i.Model.Translation).Where(p => MathF.Abs(p.X - 100) < 32 && MathF.Abs(p.Z) < 32).Distinct().OrderBy(p => (p.X, p.Z))];
+        }
+        var plain = Draw(false);
+        Assert.NotEmpty(plain);
+        Assert.Equal(plain, Draw(true));
+    }
+
+    [Fact]
     public void FinishedTilesOfALayerComeTogether()
     {
         var terrain = Load(150);

@@ -31,9 +31,15 @@ internal sealed class Caught
     // ---------------------------------------------------------------- hauling
 
     /// <summary>Whether the hands have it, on which side of the boat, how much of it has come in, from 0 to 1, and how hard the other end pulls.</summary>
-    internal bool Ripe => _hand > 50; public bool Held { get; private set; } public int Side { get; private set; } = 1; public float In { get; private set; } private float _inWas, _tug, _tugWas, _reach, _reachWas, _ran; private int _turn, _slack = 150, _strain, _still, _hand, _cut, _dips, _source = 3, _wait = 300; private uint _dice;
+    internal bool Ripe => _hand > 50; internal Vector3 Knife(ProjectGame w) => Mine.Of(w).To(Rail(.12f)); internal float Tug => _tug; public bool Held { get; private set; } public int Side { get; private set; } = 1; public float In { get; private set; } private float _inWas, _tug, _tugWas, _reach, _reachWas, _ran; private int _turn, _slack = 150, _strain, _still, _hand, _cut, _dips, _source = 3, _wait = 300; private uint _dice;
     private const int Warns = 24, Tugs = 74, Thanks = 420;
     /// <summary>The point of the row of floats that is nearest to a place.</summary>
+    /// <summary>The place of the net that lies nearest to the hands.</summary>
+    internal static Vector3 Reaches(ProjectGame w)
+    {
+        // With the boat right above it, it comes up beside the rail, and nobody has to look between their own feet.
+        var boat = Mine.Of(w); var stands = boat.To(new(0, 0, Stands)); var at = Near(stands); if (Exact.Far(at, stands) < 1.3f) at = boat.To(new(Vector3.Dot(at - stands, boat.To(Vector3.UnitX) - boat.To(default)) < 0 ? -1.3f : 1.3f, 0, Stands)); return at with { Y = Tides.Level(w) + .1f };
+    }
     private static Vector3 Near(Vector3 p) { float t = Math.Clamp(Vector3.Dot(p - From, Along with { Y = 0 }), 2, Gap * (Floats - 1) - 2); return From + Along * t; }
     /// <summary>In the numbers of the boat: where the hands have it, and where it goes into the water.</summary>
     private Vector3 Hands => new(Side * .34f - .06f, 1.44f - .10f * _tug, Stands + .02f); private Vector3 Goes => new(Side * (1.55f + .35f * _tug), .16f, Stands + .10f);
@@ -44,7 +50,7 @@ internal sealed class Caught
         Matrix4x4.Invert(boat, out var back); Vector3 eye = Vector3.Transform(canvas.Eye, back), looks = Vector3.Normalize(Vector3.TransformNormal(canvas.Front, back)), to = Vector3.Normalize((Goes - eye) with { Y = 0 }), flat = Vector3.Normalize(looks with { Y = 0 }); float facing = Easing.Smooth((Vector3.Dot(flat, to) - .25f) / .5f);
         var up = Vector3.Normalize(Vector3.UnitY - looks * looks.Y); return Vector3.Lerp(Hands, eye + looks * (.36f + .05f * _tug) - up * .23f, facing);
     }
-    private void Take(ProjectGame w, Mine boat) { var at = Near(boat.To(new(0, 0, Stands))); Side = Vector3.Dot(at - boat.To(default), boat.To(Vector3.UnitX) - boat.To(default)) > 0 ? 1 : -1; Held = true; In = _inWas = 0; (_turn, _strain, _still, _hand, _cut) = (0, 0, 0, 0, 0); _slack = 170; _ran = 0; w.Cue("rope", at with { Y = Tides.Level(w) }, .6f); w.Cue("wade", at with { Y = Tides.Level(w) }, .3f); w.Once(Free(w) ? "[look] Haul it in" : "[look] Haul it in while it is slack. Give way when it pulls.", 420); }
+    private void Take(ProjectGame w, Mine boat) { var at = Near(boat.To(new(0, 0, Stands))); Side = Vector3.Dot(at - boat.To(default), boat.To(Vector3.UnitX) - boat.To(default)) > 0 ? 1 : -1; Held = true; if (boat.Rig.Up) boat.Rig.Set(w, false, boat.To(Rig.Cleat)); /* With the sail up the wind takes the boat and the net out to sea. */ In = _inWas = 0; (_turn, _strain, _still, _hand, _cut) = (0, 0, 0, 0, 0); _slack = 170; _ran = 0; w.Cue("rope", at with { Y = Tides.Level(w) }, .6f); w.Cue("wade", at with { Y = Tides.Level(w) }, .3f); w.Once(Free(w) ? "[look] Haul it in" : "[look] Haul it in while it is slack. Give way when it pulls.", 420); }
     private void Loose(ProjectGame w, Mine boat) { if (!Held) return; Held = false; w.Cue("wade", boat.To(Goes), .5f); w.Cue("rope", boat.To(Goes), .4f); (_hand, _cut) = (0, 0); }
 
     /// <summary>One step of the boat with the net in the hands. It takes the hands away from the oar.</summary>
@@ -103,7 +109,7 @@ internal sealed class Caught
             yield break;
         }
         var at = Near(boat.To(new(0, 0, Stands))); if (Exact.Far(at, boat.To(new(0, 0, Stands))) > 3.4f || Abs(boat.Speed) > 1.8f || w.Fact("net.fish") != "") yield break;
-        yield return new("net.hold", at with { Y = Tides.Level(w) + .1f }, "Take hold of the net", g => Of(g).Take(g, boat)) { Reach = 4.4f };
+        yield return new("net.hold", Reaches(w), "Take hold of the net", g => Of(g).Take(g, boat)) { Reach = 4.4f };
     }
 
     // ---------------------------------------------------------------- the picture

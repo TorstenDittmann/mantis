@@ -56,14 +56,14 @@ internal static class CharmShape
     private static readonly Assets Stuff = Assets.Load(typeof(ProjectGame).Assembly);
     // Without depth, because the depth of a sheet knows nothing of the holes that fire makes in it.
     private static readonly ShaderMaterial Look = Stuff.Surface("blade_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back }), Burns = Stuff.Surface("blade_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back, DepthWrite = false });
-    private static readonly Dictionary<string, Mesh> Fires = [];
-    private static readonly Dictionary<string, Mesh> Made = [];
+    // The loading bar makes them beside each other.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Mesh>> Fires = [], Made = [];
     private static float Bulge(float y) => .010f * MathF.Sin((y / High + .5f) * MathF.PI) + .10f * MathF.Max(0, y - .06f) * MathF.Max(0, y - .06f) * 6;
 
     /// <summary>The paper around the origin: +Y is its upper end, +Z the side with the name.</summary>
-    public static Mesh Paper(string name)
+    public static Mesh Paper(string name) => Made.GetOrAdd(name, static n => new(() => Cut(n))).Value;
+    private static Mesh Cut(string name)
     {
-        if (Made.TryGetValue(name, out var known)) return known;
         var points = new List<Vertex>(); var faces = new List<uint>(); const int Nx = 3, Ny = 14;
         Vector3 Bent(float x, float y, float z) => new(x, y, Bulge(y) + z);
         Vector3 Out(float y) => Vector3.Normalize(new(0, -(Bulge(y + .002f) - Bulge(y - .002f)) / .004f, 1));
@@ -86,10 +86,10 @@ internal static class CharmShape
         Solid[] written; try { written = Signs(font); } catch (ArgumentException) { written = Signs(Stuff.Font("mincho")); }
         for (int i = 0; i < signs.Length; i++) Write(written[i], .002f * (i % 2 * 2 - 1), .013f - i * size * .98f, new(1, 0, 0, 1));
         Write(Solid.Box(new(.017f, .017f, .0002f)), .018f, -.094f, new(0, 1, 0, 1));
-        return Made[name] = new Mesh([.. points], [.. faces]) { Shading = Look };
+        return new Mesh([.. points], [.. faces]) { Shading = Look };
     }
 
-    private static Mesh Fire(string name) { if (!Fires.TryGetValue(name, out var m)) { var p = Paper(name); Fires[name] = m = new(p.Vertices, p.Indices) { Shading = Burns }; } return m; }
+    private static Mesh Fire(string name) => Fires.GetOrAdd(name, static n => new(() => { var p = Paper(n); return new(p.Vertices, p.Indices) { Shading = Burns }; })).Value;
     /// <summary>The paper of a name, whole and burning.</summary>
     public static (Mesh Whole, Mesh Burning) Both(string name) => (Paper(name), Fire(name));
     public static void Draw(Scene scene, string name, in Matrix4x4 at, float burned, float glow, bool near = false) =>

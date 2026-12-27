@@ -114,7 +114,7 @@ internal static class FoxGate
     }
     // Carving is slow, so each size of a fox is carved once.
     private static readonly Dictionary<(bool, float), Mesh> Carved = [];
-    private static void Carve(Maker m, Look look, bool jewel, float cell, Matrix4x4 at) { if (!Carved.TryGetValue((jewel, cell), out var mesh)) { var hide = Fox(jewel).Skin(cell); Carved[(jewel, cell)] = mesh = new Mesh([.. hide.At.Select((p, i) => new Vertex(p, hide.Normal[i], Vector4.One, default))], hide.Faces); } m.Add(look, mesh, at); }
+    private static void Carve(Maker m, Look look, bool jewel, float cell, Matrix4x4 at) { Mesh? mesh; lock (Carved) if (!Carved.TryGetValue((jewel, cell), out mesh)) { var hide = Fox(jewel).Skin(cell); Carved[(jewel, cell)] = mesh = new Mesh([.. hide.At.Select((p, i) => new Vertex(p, hide.Normal[i], Vector4.One, default))], hide.Faces); } m.Add(look, mesh, at); }
 
     private const float Large = 1.22f, Stand = .62f;
     /// <summary>The base of one of them: two steps and a block, a wish cut into its front.</summary>

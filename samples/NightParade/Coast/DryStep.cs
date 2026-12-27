@@ -19,7 +19,7 @@ internal static class DryStep
     public static readonly Vector3 Middle = new(-174, Isle.Sea, 700); private static readonly Vector3 Front = Exact.Unit(new Vector3(-62, 0, -54));
     private static readonly Matrix4x4 Set = Matrix4x4.CreateRotationY(Atan2(Front.X, Front.Z)) * Matrix4x4.CreateTranslation(Middle);
     public static Vector3 On(float x, float y, float z) => Vector3.Transform(new(x, y, z), Set);
-    private static Vector3 In(Vector3 p) { var d = p - Middle; float s = Front.X, c = Front.Z; return new(d.X * c - d.Z * s, d.Y, d.X * s + d.Z * c); }
+    internal static Vector3 In(Vector3 p) { var d = p - Middle; float s = Front.X, c = Front.Z; return new(d.X * c - d.Z * s, d.Y, d.X * s + d.Z * c); }
 
     // The stair: each step, and the gate before it.
     public const float Rise = .19f, Tread = .36f, Top = 1.72f, First = 1.70f, Half = .92f, Gate = 13.2f, Legs = 2.15f; private const int Steps = 15;
@@ -136,7 +136,7 @@ internal static class DryStep
     internal static void Solids(Plan plan)
     {
         float turn = Atan2(Front.X, Front.Z); void Box(float x, float z, float wide, float deep, float top) => plan.Box(On(x, -6, z), new(wide, 6 + top, deep), turn, default);
-        Box(0, -.7f, 5.2f, 4.6f, Top - .02f); /* No edge is higher than one can climb down, or somebody would fall into the bay. */ Box(0, -.7f, 6.1f, 5.2f, .95f); Box(0, -.7f, 6.9f, 5.8f, .2f); for (int i = 0; i < Steps; i++) { var (y, z) = Step(i); Box(0, z, Half * 2 + .1f, Tread + .02f, y); foreach (int s in (int[])[-1, 1]) Box(s * (Half + .55f), z, .9f, Tread + .02f, y + .05f); }
+        Box(0, -.7f, 5.2f, 4.9f, Top - .02f); /* It has to reach the highest step, or the feet fall between the two and nobody gets up. */ /* No edge is higher than one can climb down, or somebody would fall into the bay. */ Box(0, -.7f, 6.1f, 5.2f, .95f); Box(0, -.7f, 6.9f, 5.8f, .2f); for (int i = 0; i < Steps; i++) { var (y, z) = Step(i); Box(0, z, Half * 2 + .1f, Tread + .02f, y); foreach (int s in (int[])[-1, 1]) Box(s * (Half + .55f), z, .9f, Tread + .02f, y + .05f); }
         plan.Post(On(-.8f, Top - 1, -2.3f), .45f, 3.2f); plan.Box(On(House_.X, Top, House_.Z), new(1.2f, 1.5f, 1.0f), turn, default); foreach (int s in (int[])[-1, 1]) foreach (var (z, r) in ((float, float)[])[(0, .27f), (-1.25f, .15f), (1.25f, .15f)]) plan.Post(On(s * Legs, -6, Gate + z), r, 10);
     }
 
@@ -146,6 +146,18 @@ internal static class DryStep
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     internal static bool Dry(ProjectGame w) => Tides.Level(w) < On(0, Step(Low).Y - .05f, 0).Y;
+    /// <summary>The whole rock for the side of a boat: which way it is pushed off, and how deep it is in. The stair is made of narrow slabs, and a bow that had got between two of them never came out again.</summary>
+    internal static (Vector3 Way, float Deep) Holds(Vector3 rim, Vector3 middle)
+    {
+        var p = In(rim); if (Abs(p.X) > 3.51f || p.Z < -3.7f || p.Z > 8) return default; var c = In(middle);
+        float wide = p.Z < 2.2f ? 3.51f : 1.98f, front = Abs(p.X) < 1.98f ? First + Tread * (Top - p.Y + .25f) / Rise : 2.2f, x = wide - Abs(p.X), z = front - p.Z; if (x <= 0 || z <= 0) return default;
+        // Whoever lies beside it goes out sideways, and whoever lies before it goes back.
+        bool beside = c.Z < front && Abs(c.X) > wide, before = c.Z >= front && Abs(c.X) <= wide; if (p.Z < 0 && Abs(c.X) <= wide && c.Z < -3.7f) return (Unit3(On(0, 0, -1) - On(0, 0, 0)), p.Z + 3.7f);
+        return beside || !before && x < z ? (Unit3(On(c.X < 0 ? -1 : 1, 0, 0) - On(0, 0, 0)), c.X * p.X < 0 ? wide + Abs(p.X) : x) : (Unit3(On(0, 0, 1) - On(0, 0, 0)), z);
+        static Vector3 Unit3(Vector3 v) => Vector3.Normalize(v);
+    }
+    /// <summary>Where the stair goes into the water at low water.</summary>
+    internal const float Wet = First + Tread * (Low + 1.5f);
     internal static Vector3 Bowl(int which) { var (y, z) = Step(Low); return On(which == 0 ? .34f : .56f, y + .005f, z + .02f); }
     internal static readonly Vector3 Laid = new(.20f, Top + .34f, -.90f);
     internal static void Tick(ProjectGame w)

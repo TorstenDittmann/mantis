@@ -43,7 +43,7 @@ internal sealed class Mine
         var said = w.Fact("boat.at").Split(' '); if (said.Length != 3) return (Berth, Amagaura.Turn); float N(int i) => float.Parse(said[i], CultureInfo.InvariantCulture); return (new(N(0), Berth.Y, N(1)), N(2));
     }
     /// <summary>Where one steps into it, also while nobody is near.</summary>
-    internal Vector3 Waits(ProjectGame w) { var (at, _) = _world == null ? Lies(w) : (_world[_body].Position, 0); return at + new Vector3(0, .6f, 0); }
+    internal Vector3 Waits(ProjectGame w) { if (_world != null) return To(new(0, .55f, -1.2f)); var (at, heads) = Lies(w); return at + Vector3.Transform(new(0, .55f, -1.2f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads)); }
     private void Keeps(ProjectGame w) { var p = _world![_body].Position; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{p.X:0.00} {p.Z:0.00} {Heading:0.000}"); }
     /// <summary>For hands that pull it along a rope: it lies there and looks there, as far as they already have it, from 0 to 1.</summary>
     internal void Put(Vector3 at, float heading, float held) { var b = _world![_body]; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, heading); _world.SetPose(_body, at, Quaternion.Slerp(b.Orientation, turn, .15f + .85f * held * held)); _world.SetVelocity(_body, new(0, b.Velocity.Y, 0), default); }
@@ -136,8 +136,10 @@ internal sealed class Mine
         foreach (float t in (float[])[.03f, .25f, .5f, .74f, .97f]) foreach (int s in (int[])[-1, 1])
         {
             var rim = To(new(s * Boat.Line(t, 2).X, .35f, Boat.Half * (2 * t - 1))); int x = (int)MathF.Floor(rim.X / 16), z = (int)MathF.Floor(rim.Z / 16); var (pillars, blocks) = Ground.In(x, z);
+            bool rock = Far(rim, DryStep.Middle) < 9; if (rock && DryStep.Holds(rim, b.Position) is { Deep: > 0 } held) Off(rim, held.Way, MathF.Min(held.Deep, .8f));
             foreach (var block in blocks)
             {
+                if (rock) break;
                 if (block.Top < rim.Y - .25f || block.Bottom > rim.Y + .5f) continue; var (a, c) = block.Inside(rim); float outX = block.Half.X + .06f - MathF.Abs(a), outZ = block.Half.Z + .06f - MathF.Abs(c); if (outX <= 0 || outZ <= 0) continue;
                 var way = outX < outZ ? Scale(Right(block.Front), a < 0 ? -1 : 1) : Scale(block.Front, c < 0 ? -1 : 1); Off(rim, way, MathF.Min(outX, outZ));
             }
@@ -166,10 +168,20 @@ internal sealed class Mine
     public Vector3 Back(ProjectGame w) => Shore(w) ?? Amagaura.On(0, 0, -9);
 
     /// <summary>Where one could step out: dry or shallow ground, or a landing, close to the rail. The one that lies in the view comes first.</summary>
-    private Vector3? Shore(ProjectGame w)
+    /// <summary>Where one would step out of it now, for the marker: beside it, and nearest to where one wants to go. Null while nothing is in reach.</summary>
+    internal Vector3? Lands(ProjectGame w, Vector3 to) => _world == null || Busy(w) ? null : Shore(w, Flat(to - To(Stern)));
+    private Vector3? Shore(ProjectGame w) => Shore(w, w.Hunter.Sight);
+    private Vector3? Shore(ProjectGame w, Vector3 sight)
     {
-        Vector3? best = null; float most = -9; var sight = w.Hunter.Sight; void Try(Vector3 p) { p.Y = Ground.Floor(To(default) with { X = p.X, Z = p.Z, Y = Tides.Level(w) + 1.3f }); if (p.Y < Tides.Level(w) - .42f || p.Y > Tides.Level(w) + 1.7f) return; if (Far(Ground.Walk(p, new(.02f, 0, 0), .34f), p) > .1f) return; float how = Dot(Unit(Flat(p - To(Stern))), Unit(Flat(sight))) + .3f * MathF.Min(1, p.Y - Tides.Level(w)); if (how > most) (most, best) = (how, p); }
+        Vector3? best = null; float most = -9; void Try(Vector3 p) { p.Y = Ground.Floor(To(default) with { X = p.X, Z = p.Z, Y = Tides.Level(w) + 1.9f }); if (p.Y < MathF.Max(Tides.Level(w) - .42f, Isle.Sea - 1) || p.Y > Tides.Level(w) + 2.3f) return; /* Below that the sea takes one back to where one stood before. */ if (!Ground.Free(p, .36f)) return; float how = Dot(Unit(Flat(p - To(Stern))), Unit(Flat(sight))) + .3f * MathF.Min(1, p.Y - Tides.Level(w)); if (how > most && Leads(p)) (most, best) = (how, p); }
         foreach (int s in (int[])[-1, 1]) foreach (float z in (float[])[-1.9f, -.4f, 1.2f]) foreach (float x in (float[])[1.35f, 1.9f]) Try(To(new(s * x, 0, z))); foreach (float x in (float[])[-.7f, 0, .7f]) Try(To(new(x, 0, 4.3f))); return best;
+    }
+
+    /// <summary>Whether one gets anywhere from there, and does not stand between a rack and the edge of the pier for ever.</summary>
+    private static bool Leads(Vector3 p)
+    {
+        int ways = 0; for (int k = 0; k < 8; k++) { var by = new Vector3(MathF.Sin(k * MathF.PI / 4), 0, MathF.Cos(k * MathF.PI / 4)) * .12f; var q = p; for (int i = 0; i < 6; i++) q = Ground.Walk(q, by, .34f); if (Far(q, p) > .5f && q.Y > p.Y - .6f) ways++; }
+        return ways >= 3;
     }
 
     /// <summary>The dog jumps in after the hunter and sits in the bow, where the wind is. He is the first on land again.</summary>
@@ -200,9 +212,9 @@ internal sealed class Mine
         if (w.Chapter != Chapter.Free) yield break; var n = Of(w);
         if (!Owned(w)) { if (Lend.Done(w) != "" && w.Running == null && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4) yield return new("boat.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa whose boat lies at the pier", g => { g.Facts["boat.mine"] = "1"; g.Speak("“Yours,” says Isa. “Genpachi has closed the holes. It leaks less than you do.” She thinks. “Low water is in the morning and before the evening. Look at the water before you go.”", 560); }) { Reach = 3 }; yield break; }
         if (n.Busy(w) || Cave.Of(w).Lies) yield break;
-        if (!n.Aboard) { yield return new("boat.in", n.To(new(0, .55f, -1.2f)), "Step into your boat", g => Of(g).Board(g)) { Reach = 3.4f }; yield break; }
+        if (!n.Aboard) { yield return new("boat.in", n.To(new(0, .55f, -1.2f)), "Step into your boat", g => Of(g).Board(g)) { Reach = 6 }; yield break; }
         if (Cave.Within(n.To(default))) yield break; bool lands = MathF.Abs(n.Speed) < .9f && n.Shore(w) != null;
-        if (lands && n.Shore(w) is { } land) yield return new("boat.out", land + new Vector3(0, .3f, 0), Far(land, Amagaura.On(0, 0, 0)) < 40 && land.Y > Isle.Sea + .9f ? "Climb onto the pier" : "Step ashore", g => { var m = Of(g); if (m.Shore(g) is { } to) m.Off(g, to); }) { Reach = 5.5f };
+        if (lands && n.Shore(w) is { } land) yield return new("boat.out", land + new Vector3(0, .3f, 0), Far(land, Amagaura.On(0, 0, 0)) < 40 && land.Y > Isle.Sea + .9f ? "Climb onto the pier" : "Step ashore", g => { var m = Of(g); if (m.Shore(g) is { } to) m.Off(g, to); }) { Reach = 7.4f };
         // Who has done it once finds the rope again by looking at it, and otherwise nothing stands in the view over the bow.
         var cleat = n.To(Rig.Cleat); if ((n.Rig.Up || !lands) && (w.Fact("boat.sailed") == "" || Dot(Unit(cleat - w.Hunter.Eyes), w.Hunter.Sight) > .972f)) yield return new("boat.sail", cleat, n.Rig.Up ? "Take the sail down" : "Set the sail", g => { var m = Of(g); g.Facts["boat.sailed"] = "1"; m.Rig.Set(g, !m.Rig.Up, m.To(Rig.Cleat)); }) { Reach = 3.4f };
     }

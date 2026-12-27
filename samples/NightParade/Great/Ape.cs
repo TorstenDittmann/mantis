@@ -98,7 +98,9 @@ internal sealed partial class Ape : Foe
     /// <summary>Who has fallen twice meets a beast that has fought as long as he has.</summary>
     /// <summary>It has only come to ask, in the last night, and does not strike as hard as in its den.</summary>
     internal bool Visits;
-    public override float Force => (1 - .28f * _slick) * (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
+    /// <summary>The first hunt of a life. It teaches, so what comes after it must not be easier.</summary>
+    private bool First => _game.Hunt == 0 && !Visits;
+    public override float Force => (First ? .30f : .75f) * (1 - .28f * _slick) * (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
     public override bool Here => Mood is not (Mood.Gone or Mood.Dead);
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
     public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;
@@ -484,7 +486,7 @@ internal sealed partial class Ape : Foe
         if (Mood is Mood.Gone or Mood.Dead || Finished) return 0;
         if (Ends && how == "blade" && Hunter.Round > 0) { Finish(part, at); return Last; }
         if (Asked == 2 && Mood == Mood.Attack && Blow == Blow.Grab && Ticks < Wind(Blow) + 2 && how is "blade" or "stab" or "arrow") Answered();
-        float d = force * part switch { Part.Head => 1.5f, Part.Chest => 1, Part.Belly => 1.1f, _ => .9f };
+        float d = force * part switch { Part.Head => 1.5f, Part.Chest => 1, Part.Belly => 1.1f, _ => .9f } * (First ? 1.3f : 1);
         if (how == "blade" && _nature.FearsDog && Mood != Mood.Harried && Mood != Mood.Stuck) d *= .62f;
         if (Mood == Mood.Laugh && part == Part.Head) d *= 1.7f;
         if (Mood == Mood.Harried) d *= _nature.FearsDog ? 1.45f : 1.2f;
@@ -495,7 +497,7 @@ internal sealed partial class Ape : Foe
         if (met) d *= 2;
         // One opening is worth a few good cuts, and one way down from the trees as well. More than that it does not give.
         bool answers = Mood is Mood.Reel or Mood.Fall or Mood.Stuck or Mood.Laugh or Mood.Harried || Mood == Mood.Attack && Open && !met;
-        if (answers && how != "picture") d = MathF.Min(d, MathF.Max(1, Worth - _spent + 2)); if (Dark && Lift < .5f) d = MathF.Min(d, MathF.Max(1, (_fell ? 24 : 15) - _bled));
+        if (answers && how != "picture") d = MathF.Min(d, MathF.Max(1, Worth - _spent + 2)); if (Dark && Lift < .5f) d = MathF.Min(d, MathF.Max(1, (_fell ? 24 : 15) * (First ? 1.5f : 1) - _bled));
         if (Hunts) { Bled |= Landed || Mood == Mood.Perch; if (Mood == Mood.Perch && how != "stone") { Knocked(how == "arrow" ? 100 : 150); } }
         bool lame = Lame, right = Maimed(true), left = Maimed(false);
         Hurt[(int)part] += d;
@@ -503,7 +505,7 @@ internal sealed partial class Ape : Foe
         Flinch(part, at, d); bool deep = how == "stab" && Mood == Mood.Prowl;
         // A thrust goes in behind the first hair, and the mane around the steel soaks it up.
         if (how != "stone") Motion.Open(part, deep ? at + Scale(Hunter.Sight, .12f) : at, d, how == "blade" && _game.Hunter.Blows.Count > 0 ? _game.Hunter.Blows[^1].Way : default); if (deep) { (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.29f, 120); Motion.Open(part, at - Scale(Hunter.Sight, .06f), d); (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.24f, 60); }
-        Health = MathF.Max(Floor, Health - d); if (Dark && Lift < .5f && (_bled += d) > (_fell ? 21 : 12)) _ground = Math.Min(_ground, 40);
+        Health = MathF.Max(Floor, Health - d); if (Dark && Lift < .5f && (_bled += d) > (_fell ? 21 : 12) * (First ? 1.5f : 1)) _ground = Math.Min(_ground, 40);
         // With closed eyes one hears what it was: only the mane, or flesh, or the skull and the thin bones.
         _game.Cue(how is "stab" or "arrow" ? how : how != "blade" ? "flesh" : part == Part.Head || d > 5 && part is Part.ForeL or Part.ForeR or Part.ShinL or Part.ShinR ? "bone" : d < 4.2f ? "hair" : "flesh", at, MathF.Min(1.3f, .6f + d / 20));
         if (how == "blade" && Lift < .1f && Mood is not (Mood.Hold or Mood.Stuck)) _pushed = Scale(Unit(Unit(Flat(_game.Hunter.Blows.Count > 0 ? _game.Hunter.Blows[^1].Way : Ahead)) + Scale(Unit(Flat(Feet - Hunter.Feet)), .8f)), force >= 9 ? .075f : .038f);
@@ -527,7 +529,7 @@ internal sealed partial class Ape : Foe
         return d;
     }
 
-    private float Worth => Mood switch { Mood.Reel => 8, Mood.Fall => 14, Mood.Stuck => _papers > 1 ? 9 : 18, Mood.Laugh => 14, Mood.Attack => 8 + 14 * _lost, _ => _nature.FearsDog ? 16 : 7 };
+    private float Worth => (First ? 1.5f : 1) * Mood switch { Mood.Reel => 8, Mood.Fall => 14, Mood.Stuck => _papers > 1 ? 9 : 18, Mood.Laugh => 14, Mood.Attack => 8 + 14 * _lost, _ => _nature.FearsDog ? 16 : 7 };
 
     private void Loose()
     {
