@@ -44,7 +44,7 @@ internal sealed class Hanzaki : Foe
     /// <summary>How long it lies there after a snap. With every cut in the neck there it gets up sooner; a voice lets it forget that.</summary>
     public bool Twice => Half && !_again && !_met && Since < 22 && !Patient;
     public int Lain => Math.Max(40, After - 15 * _wary); private bool _again; private int _wary, _empty; private Vector3 _lead;
-    public override bool Treads => false; public override float Force => Patient ? .7f : 1.3f; public override Vector3 Head => Mix(Body[Skull].A, Body[Skull].B, .5f); public override Vector3 Heart => Mix(Body[Throat].A, Body[Throat].B, .5f);
+    public override bool Treads => false; public override float Force => Patient ? .7f : 1.4f; public override Vector3 Head => Mix(Body[Skull].A, Body[Skull].B, .5f); public override Vector3 Heart => Mix(Body[Throat].A, Body[Throat].B, .5f);
     public override bool Hard(int part) => part == Skull && Wears_ && !Bare;
     /// <summary>The bell covers its nape and not its neck. Whoever stands beside or behind the mouth of the bell cuts the neck, whoever stands before it strikes bronze.</summary>
     private bool Bare => Open && (Mood is Deep.Sings or Deep.Gulps or Deep.Reels || Dot(Flat(_w.Hunter.Feet - Head), Ahead) < .45f); public override bool Reachable => Mood is not (Deep.Gone or Deep.Waits or Deep.Home);
@@ -209,9 +209,20 @@ internal sealed class Hanzaki : Foe
     }
 
     private int _snaps;
+    /// <summary>It is blind and hears everything. So the drum, the voices and being quiet are what helps, and the throat it lifts to listen.</summary>
+    public override (string Do, Vector3 At)? Helps => Mood is Deep.Rises or Deep.Shakes or Deep.Dives ? null
+        : Open ? (Voice > 0 ? "[fire] Cut its throat, while it listens" : "[fire] Cut its throat now", Heart)
+        : Mood is Deep.Draws or Deep.Snaps ? (Wears_ ? "[step] Step aside, before the bell comes down" : "[guard] Turn its bite away", Head)
+        : Mood == Deep.Rolls ? ("[step] Away from its side, it rolls over", Middle)
+        : Mood is Deep.Waits or Deep.Bursts ? ("The water comes back, and it with it. Get out of its way", LaneFrom + new Vector3(0, 1, 0))
+        : Wave >= 0 && !_waved ? ("[low] Kneel down, until the wave is past", WaveFrom)
+        : Voice > 0 ? ("[low] It goes to a voice. Wait there, low, until it lifts its throat", Seat(Voice) + new Vector3(0, .6f, 0))
+        : _n.Voices < 4 && _n.Called < .75f ? ("[look] Strike the drum, slowly: the voices draw it away from you", Sunken.On(Sunken.Drum.X, Sunken.Floor + .5f, Sunken.Drum.Z))
+        : ("[low] Stay low and still. It is blind, and goes to what it hears", Head);
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => _met || Ticks == 0 ? -1 : Mood == Deep.Draws && Ticks <= _snaps ? _snaps - Ticks : Mood == Deep.Snaps && Ticks <= 4 ? 4 - Ticks : -1;
-    public override string NowComes => Mood == Deep.Rolls ? "hanzaki.roll" : Wears_ ? "hanzaki.bell" : "hanzaki.bite"; public override bool CanTurn => Mood != Deep.Rolls;
+    public override string NowComes => Mood == Deep.Rolls ? "hanzaki.roll" : Wears_ ? "hanzaki.bell" : "hanzaki.bite"; /// <summary>No blade turns a bronze bell. Its bare mouth it does.</summary>
+    public override bool CanTurn => Mood != Deep.Rolls && !Wears_;
     /// <summary>On the water: how far its jaws come, and how wide it rolls.</summary>
     public override Lands? Marks
     {
@@ -225,7 +236,7 @@ internal sealed class Hanzaki : Foe
     }
     public override void Touch()
     {
-        if (_met) return; var h = _w.Hunter; if (Mood == Deep.Snaps && Ticks is > 2 and <= Blow + 2) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.4f, 0), Body[Skull].A, Body[Skull].B); if (d > Body[Skull].Radius + .42f) return; var a = h.Struck(Wears_ ? 17 : 19, Feet, true, Wears_ ? "hanzaki.bell" : "hanzaki.bite"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried) { _w.Cue(Wears_ ? "lid-shakes" : "gulp", Head, 1.1f); Go(Deep.Reels); } }
+        if (_met) return; var h = _w.Hunter; if (Mood == Deep.Snaps && Ticks is > 2 and <= Blow + 2) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.4f, 0), Body[Skull].A, Body[Skull].B); if (d > Body[Skull].Radius + .42f) return; var a = h.Struck(Wears_ ? 17 : 19, Feet, !Wears_, Wears_ ? "hanzaki.bell" : "hanzaki.bite"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried) { _w.Cue(Wears_ ? "lid-shakes" : "gulp", Head, 1.1f); Go(Deep.Reels); } }
         else if (Mood == Deep.Rolls && Ticks is > Rolls_ + 6 and < Rolls_ + 26) { for (int i = Trunk; i < Tail; i++) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.2f, 0), Body[i].A, Body[i].B); if (d > Body[i].Radius + .55f) continue; _met = true; if (h.Struck(12, Body[i].A, false, "hanzaki.roll") == Answer.Miss) return; Blows++; _shoves = 12; _shove = Scale(Unit(Flat(h.Feet - Body[i].A)), .09f); return; } }
         else if (Mood == Deep.Bursts) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.2f, 0), Body[Skull].A, Body[Throat].B); if (d > .95f) return; if (h.Act is Act.Down || h.Dodging) return; _met = true; Blows++; var off = Flat(h.Feet - Feet); var out_ = Scale(Right(Ahead), Dot(off, Right(Ahead)) >= 0 ? 1 : -1); h.Throw(Scale(out_, 2.4f) + Scale(Ahead, 1.2f), .45f, 24); _w.Stop(5); }
     }
