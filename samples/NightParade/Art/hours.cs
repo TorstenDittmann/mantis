@@ -1,12 +1,12 @@
 #!/usr/bin/env dotnet
 // How long each part of the game is for a player: the same players as in seen.cs, without pictures, so a whole game takes a minute or two. A line for each change: minute, hour, place, contract and its state, or else where the player wants to go.
-// Usage: dotnet run -c Release --file samples/NightParade/Art/hours.cs -- curious|hurried|shy SEED|today
-// It also looks at what a player would see (Core/Onlooker.cs) and fails when the picture stays covered, words do not go away, nothing obeys, nothing new happens for ten minutes, or the game does not end.
+// Usage: dotnet run -c Release --file samples/NightParade/Art/hours.cs -- curious|hurried|shy SEED, or only: today (another player every day)
+// It also looks at what a player would see (Core/Onlooker.cs) and fails when the picture stays covered, words do not go away, nothing obeys, nothing new happens for a quarter of an hour, or the game does not end.
 #:project ../Game.csproj
 #:property PublishAot=false
 #:property AssemblyName=rounds
 using MantisProject;
-var kind = Enum.Parse<Wanderer.Kind>(args[0], true); int seed = args[1] == "today" ? DateTime.UtcNow.DayOfYear + 1000 : int.Parse(args[1]); Console.WriteLine($"{kind} {seed}");
+int day = DateOnly.FromDateTime(DateTime.UtcNow).DayNumber; var kind = args[0] == "today" ? (Wanderer.Kind)(day % 3) : Enum.Parse<Wanderer.Kind>(args[0], true); int seed = args[0] == "today" ? day : int.Parse(args[1]); Console.WriteLine($"{kind} {seed}");
 var g = new ProjectGame { Leans = Wanderer.Mild(kind), Output = new(160, 90) }; g.Reset(); var p = new Wanderer(g, seed, kind); string last = ""; long since = 0; int falls = 0, found = 0; var eyes = new Onlooker(g); var clock = System.Diagnostics.Stopwatch.StartNew();
 while (g.Tick < 3600 * 300 && !(g.Fact("parade.end") != "" && g.Running == null))
 {

@@ -10,8 +10,8 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Onlooker(ProjectGame game)
 {
-    /// <summary>In seconds: the picture covered (nine of them it takes to drift under the dam), the same words, and nothing that obeys. In minutes: nothing new.</summary>
-    public const int Covers = 10, Speaks = 30, Binds = 20, Stands = 10;
+    /// <summary>In seconds: the picture covered (nine of them it takes to drift under the dam), the same words, and nothing that obeys. In minutes: nothing new. The longest way across the island by night, with a wait at the end of it, takes thirteen.</summary>
+    public const int Covers = 10, Speaks = 30, Binds = 20, Stands = 15;
     /// <summary>What it has found, one line for each.</summary>
     public readonly List<string> Found = [];
     /// <summary>The longest of each kind that has been seen so far, in seconds, and where.</summary>
