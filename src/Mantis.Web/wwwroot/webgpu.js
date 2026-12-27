@@ -1,5 +1,5 @@
 // Connects the page canvas to the shared C# renderer. gpu.js opens the WebGPU device; Mantis.Graphics draws.
-import { install, openDevice, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState,
+import { install, openDevice, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState, pictureShown,
     deviceLost, deviceGone, deviceGeneration, restored, currentDevice } from './gpu.js';
 
 const unavailable = 'WebGPU is unavailable. Use a browser with WebGPU enabled.';
@@ -27,9 +27,9 @@ const qualities = ['auto', 'review', 'standard', 'cinematic'];
 /**
  * Open WebGPU for the canvas before .NET draws its first frame. Returns the renderer facts the page uses.
  * Films ask for the cinematic quality when the page leaves it automatic. Pages that present keep a pipeline
- * cache in IndexedDB and compile what earlier visits used before returning; capturing pages, such as tests,
- * do not unless pipelineCache is true or { keep: n }. { defer: true } returns before the recorded pipelines
- * finish compiling, to compare startup with the default eager warm-up.
+ * cache in IndexedDB and compile what earlier visits to this game used; capturing pages, such as tests,
+ * do not unless pipelineCache is true or { keep: n }. Without background, this returns once the recorded
+ * pipelines have compiled, or at once with { defer: true }, to compare startup.
  * hdr: true shows highlights brighter than white on an HDR screen, and smoothEdges: true runs FXAA over lit scenes.
  * background: true compiles new pipelines without freezing the browser. A frame that needs one is then held back:
  * draw it again through settle(), or once compiling is false.
@@ -142,13 +142,19 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         restored: action => { redraw = action; },
         /** Lose the device on purpose, as a restarting graphics driver does, to test a page. */
         loseDevice: () => currentDevice().destroy(),
+        /** Pipelines that compile in the background now, and a promise for when all of them have. */
+        get pending() { return compileState().started - compileState().finished; },
+        compiled,
         /** Call draw until it shows a complete frame. progress gets the pipelines compiled and requested so far. */
         settle: async (draw, progress) => {
             for (;;) {
                 await restored();
                 draw();
                 if (deviceLost()) continue;
-                if (!compileState().held) return;
+                if (!compileState().held) {
+                    Promise.all(inFlight).then(pictureShown);
+                    return;
+                }
                 let waiting = true;
                 const ready = compiled().then(() => { waiting = false; });
                 while (waiting) {

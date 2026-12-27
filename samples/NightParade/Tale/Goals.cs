@@ -130,7 +130,7 @@ internal static class Goals
     private static readonly Func<ProjectGame, string, Goal?>[] Asked =
     [
         (w, id) => Put(w, id, Pass.Steps.Next(w, id)), (w, id) => Put(w, id, Yokai.Steps.Next(w, id)), (w, id) => Put(w, id, Blade.Steps.Next(w, id)), (w, id) => Put(w, id, Hounds.Steps.Next(w, id)), (w, id) => Put(w, id, Island.Steps.Next(w, id)),
-        (w, id) => Put(w, id, Great.Steps.Next(w, id)) is { } g ? w.Rival is { Hostile: true } ? g with { Id = id + ".fight" } : g : null, // the great beasts, before the shorter lines of the open island
+        (w, id) => Put(w, id, Great.Steps.Next(w, id)), // the great beasts, before the shorter lines of the open island
         Steps.Next,
         // The coast answers after the lines above, which know the way over the boards of the pier and down the stair of the temple.
         (w, id) => Put(w, id, Coast.Steps.Next(w, id)),

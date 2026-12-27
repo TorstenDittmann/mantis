@@ -55,6 +55,12 @@ public sealed record FoliageLayer(ScatterSource Scatter, params FoliageLevel[] L
     /// layers share no bit with them leaves them out, and so does the shadow of a light by <see cref="LocalLight.ShadowLayers"/>.
     /// </summary>
     public int Layers { get; init; } = 1;
+    /// <summary>
+    /// Most plants that share a draw of a level, from 64 to 65,536. More save draws where plants are dense. Each tile that
+    /// comes, goes or changes then writes more plants again, because a draw keeps its plants in one buffer. Measure before
+    /// raising it: fewer draws gave a dense meadow no higher frame rate.
+    /// </summary>
+    public int PlantsPerDraw { get; init; } = 4096;
     /// <summary>Linear RGB for each plant, or null for <see cref="ScatterPoint.Tint"/>. Surface shaders read it as i.instance.rgb.</summary>
     public Func<ScatterPoint, Vector3>? Tint { get; init; }
 }
@@ -109,7 +115,7 @@ public sealed class TerrainFoliage : IDisposable
         public readonly bool Fades = layer.Levels.All(l => l.Meshes.All(m => m.Shading != null || m.Impostor != null));
         // The GPU picks the visible plants of a page, wherever they stand. Few plants therefore share one page and one
         // draw per level over the whole reach. A tile that comes or goes only rewrites the pages it is in.
-        public readonly ResidentScene Color = new() { RefineVertexBounds = true, Slack = layer.Sway, PageLimit = 4096 };
+        public readonly ResidentScene Color = new() { RefineVertexBounds = true, Slack = layer.Sway, PageLimit = layer.PlantsPerDraw };
         // Few casters per tile share buffers over a larger area, so that far trees do not cost one draw per tile.
         public readonly int GroupShift = layer.Reach > 4 * tileSize ? 2 : 1;
         public readonly Dictionary<TerrainTile, Patch> Patches = [];
@@ -203,6 +209,8 @@ public sealed class TerrainFoliage : IDisposable
             if (!(layer.Reach > 0 && float.IsFinite(layer.Reach) && layer.Dense is >= 0 and <= 1 && layer.Tilt is >= 0 and <= 1 &&
                 layer.Sway >= 0 && float.IsFinite(layer.Sway) && layer.ShadowReach >= 0))
                 throw new ArgumentException("Expected finite foliage distances and shares from 0 to 1.", nameof(layers));
+            if (layer.PlantsPerDraw is < InstanceBlocks.Size or > ResidentScene.PageCapacity)
+                throw new ArgumentException("Expected 64 to 65,536 plants per draw.", nameof(layers));
             if (layer.Layers == 0 || (layer.Layers & ~LocalLight.AllLayers) != 0) throw new ArgumentException("Expected foliage layers in bits 0 to 15.", nameof(layers));
         }
         _terrain = terrain;

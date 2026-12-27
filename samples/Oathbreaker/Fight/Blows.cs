@@ -44,13 +44,13 @@ internal static class Blows
         Keys =
         [
             new(0) { Hips = V(.042f, .812f, .17f), Pelvis = V(24, 10, 0), Chest = V(47, 26, -8), Hand = V(.36f, -.40f, .28f), Point = V(.94f, -.32f, .04f), Fist = V(.27f, 1.04f, .12f), Board = V(.70f, .05f, .7f) },
-            new(5) { Hand = V(.42f, -.28f, .32f), Point = V(.97f, .20f, -.06f), Fist = V(.33f, 1.00f, -.02f) },
-            new(9) { Hips = V(.070f, .850f, .02f), Pelvis = V(32, 5, 0), Chest = V(58, 13, -8), Hand = V(.45f, -.16f, .28f), Point = V(.84f, .42f, -.34f), Fist = V(.36f, .96f, -.10f) },
-            new(16) { Hips = V(.076f, .860f, -.02f), Pelvis = V(34, 4, 0), Chest = V(64, 8, -8), Hand = V(.45f, -.04f, .26f), Point = V(.68f, .50f, -.54f), Fist = V(.37f, .96f, -.12f), Still = true },
+            new(5) { Hand = V(.26f, -.20f, .57f), Point = V(.90f, .44f, .08f), Fist = V(.32f, .90f, -.12f), Board = V(1, .05f, .1f) },
+            new(9) { Hips = V(.070f, .850f, .02f), Pelvis = V(32, 5, 0), Chest = V(58, 13, -8), Hand = V(.37f, -.05f, .41f), Point = V(.78f, .62f, -.08f), Fist = V(.32f, .86f, -.21f), Board = V(1, .05f, .1f) },
+            new(16) { Hips = V(.076f, .860f, -.02f), Pelvis = V(34, 4, 0), Chest = V(64, 8, -8), Hand = V(.40f, .01f, .40f), Point = V(.70f, .67f, -.24f), Fist = V(.32f, .86f, -.23f), Board = V(1, .05f, .1f), Still = true },
             new(20) { Hips = V(.035f, .865f, .06f), Pelvis = V(14, 6, 0), Chest = V(48, 9, -5), Hand = V(.45f, -.02f, .32f), Point = V(.80f, .36f, -.48f) },
-            new(25) { Hips = V(.010f, .860f, .12f), Pelvis = V(0, 7, 0), Chest = V(24, 11, -2), Hand = V(.34f, -.06f, .52f), Point = V(.94f, .16f, .30f) },
+            new(25) { Hips = V(.010f, .860f, .12f), Pelvis = V(0, 7, 0), Chest = V(24, 11, -2), Hand = V(.34f, -.06f, .52f), Point = V(.94f, .16f, .30f), Board = V(.70f, .05f, .70f) },
             new(29) { Hips = V(-.010f, .850f, .16f), Pelvis = V(-14, 8, 0), Chest = V(-4, 13, 1), Hand = V(.06f, -.12f, .65f), Point = V(.12f, .04f, .99f), Fist = V(.30f, 1.06f, .06f) },
-            new(33) { Hips = V(-.028f, .838f, .18f), Pelvis = V(-26, 8, 0), Chest = V(-30, 14, 4), Hand = V(-.24f, -.16f, .58f), Point = V(-.78f, .00f, .62f), Fist = V(.27f, 1.12f, .14f) },
+            new(33) { Hips = V(-.028f, .838f, .18f), Pelvis = V(-26, 8, 0), Chest = V(-30, 14, 4), Hand = V(-.24f, -.16f, .58f), Point = V(-.78f, .00f, .62f), Board = V(.42f, .03f, .91f), Fist = V(.27f, 1.12f, .14f) },
             new(39) { Hips = V(-.044f, .828f, .18f), Pelvis = V(-37, 7, 0), Chest = V(-54, 13, 7), Hand = V(-.48f, -.17f, .34f), Point = V(-.98f, .06f, -.18f), Fist = V(.16f, 1.18f, .36f) },
             new(48) { Hips = V(-.046f, .826f, .17f), Pelvis = V(-39, 7, 0), Chest = V(-58, 13, 7), Hand = V(-.52f, -.20f, .24f), Point = V(-.90f, .10f, -.42f), Fist = V(.14f, 1.18f, .40f), Still = true },
             new(70) { Hips = V(-.02f, .880f, .07f), Pelvis = V(-24, 6, 0), Chest = V(-38, 9, 3), Hand = V(-.24f, -.44f, .18f), Point = V(-.50f, .10f, .86f), Fist = V(.17f, 1.14f, .36f) },

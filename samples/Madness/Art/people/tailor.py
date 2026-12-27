@@ -1,33 +1,20 @@
-"""The body that all clothes are cut on, and the tools of the tailor: tubes, ribbons, rolls, cloth that settles, and weights from the nearest place.
+"""The tools of the tailor: tubes, ribbons, rolls, cloth that settles, and weights from the nearest place. All clothes are cut on the body of body.py.
 
-man.py and table.py import everything from here, with PACKS and WORK as their arguments. Blender units are metres, Z up, and he faces -Y.
+man.py, table.py and pack.py import everything from here, with WORK as their argument. Blender units are metres, Z up, and he faces -Y.
 """
-import bpy, bmesh, glob, math, os, random, sys
+import bpy, bmesh, math, os, random, sys
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
-from bl_ext.user_default.mpfb.services.humanservice import HumanService
-from bl_ext.user_default.mpfb.services.targetservice import TargetService
 
-DATA, WORK = sys.argv[sys.argv.index('--') + 1:][:2]
+WORK = sys.argv[sys.argv.index('--') + 1]
 TAU = math.tau
 random.seed(5)
-for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+bpy.ops.wm.open_mainfile(filepath=f'{WORK}/body.blend')
 scene = bpy.context.scene
-
-# ---- The body.
-
-macro = TargetService.get_default_macro_info_dict()
-macro.update(gender=1.0, age=.56, muscle=.60, weight=.52, height=.56, proportions=.62, race=dict(asian=0.0, caucasian=1.0, african=0.0))
-body = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True, scale=.1, macro_detail_dict=macro)
-rig = HumanService.add_builtin_rig(body, 'game_engine')
-rig.name = 'Man'
-balls = HumanService.add_mhclo_asset(glob.glob(f'{DATA}/eyes/high-poly/*.mhclo')[0], body, asset_type='Eyes', subdiv_levels=0, material_type='GAMEENGINE')
-bpy.context.view_layer.update()
-centers = {}
-for side, s in (('l', 1), ('r', -1)):
-    q = [v.co for v in balls.data.vertices if v.co.x * s > 0]
-    low, high = [Vector([f(p[k] for p in q) for k in range(3)]) for f in (min, max)]
-    centers[side] = (low + high) / 2
+rig, under, tights, hands, arms, head_ = [bpy.data.objects[n] for n in ('Man', 'under', 'tights', 'hands', 'arms', 'skull')]
+bones = {b.name: b for b in rig.data.bones}
+joint = {n: b.head_local.copy() for n, b in bones.items()}
+centers = {s: joint[f'eye_{s}'] for s in 'lr'}
 
 
 def activate(o):
@@ -35,21 +22,6 @@ def activate(o):
     bpy.context.view_layer.objects.active = o
     o.select_set(True)
 
-
-activate(rig)
-bpy.ops.object.mode_set(mode='EDIT')
-for side, c in centers.items():
-    b = rig.data.edit_bones.new('eye_' + side)
-    b.head, b.tail, b.parent = c, c + Vector((0, -.02, 0)), rig.data.edit_bones['head']
-bpy.ops.object.mode_set(mode='OBJECT')
-bones = {b.name: b for b in rig.data.bones}
-joint = {n: b.head_local.copy() for n, b in bones.items()}
-if body.data.shape_keys:
-    k = body.shape_key_add(name='all', from_mix=True)
-    mixed = [p.co.copy() for p in k.data]
-    body.shape_key_clear()
-    for v, p in zip(body.data.vertices, mixed): v.co = p
-print('TALL', max(v.co.z for v in body.data.vertices), {n: tuple(round(x, 3) for x in joint[n]) for n in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'eye_l')})
 
 # ---- Tools
 
@@ -283,16 +255,6 @@ FABRIC = ['canvas', 'twill', 'knit', 'leather', 'hide', 'fur', 'metal', 'glass']
 
 # ---- What the clothes are cut from
 
-names = {g.index: g.name for g in body.vertex_groups}
-helper = {n: set() for n in ('helper-tights', 'body', 'scalp')}
-main = {}
-for v in body.data.vertices:
-    best = 0
-    for e in v.groups:
-        n = names[e.group]
-        if n in helper: helper[n].add(v.index)
-        if n in bones and e.weight > best: best, main[v.index] = e.weight, n
-co = body.data.vertices
 WAIST = joint['spine_01'].z + .045
 wrist = {s: joint[f'hand_{s}'] for s in 'lr'}
 elbow = {s: joint[f'lowerarm_{s}'] for s in 'lr'}
@@ -307,10 +269,18 @@ def past_wrist(p):
     return (p - wrist[s]).dot((wrist[s] - elbow[s]).normalized())
 
 
-# A smooth body below the clothes to rest on: what the clothes touch, without helpers.
-under = body.copy(); under.data = body.data.copy(); scene.collection.objects.link(under)
-under.name = 'under'
-for m in list(under.modifiers):
-    if m.type == 'ARMATURE': under.modifiers.remove(m)
-apply(under, {'MASK'})
+def cloth(name, keep):
+    """A piece of the tights as a new thing: the faces whose places are all kept. keep gets a place and the bone that moves it most."""
+    of = {v.index: tights.vertex_groups[max(v.groups, key=lambda g: g.weight).group].name for v in tights.data.vertices}
+    return piece(name, tights, {v.index for v in tights.data.vertices if keep(v.co, of[v.index])})
+
+
+def piece(name, source, own):
+    """The faces of the source whose points are all in own."""
+    faces = [tuple(p.vertices) for p in source.data.polygons if all(i in own for i in p.vertices)]; used = sorted({i for f in faces for i in f}); index = {i: k for k, i in enumerate(used)}
+    return make(name, [source.data.vertices[i].co for i in used], [tuple(index[i] for i in f) for f in faces])
+
+
+# What the clothes touch is one thing: he with his head.
+under = join('under', [under, head_])
 skinned = tree_of(under)

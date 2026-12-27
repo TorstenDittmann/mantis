@@ -27,6 +27,9 @@ internal sealed class Drifts
         i -= a * Side; j -= b * Side; float u = x - MathF.Floor(x), v = z - MathF.Floor(z); int k = j * (Side + 1) + i; return (lies[k] * (1 - u) + lies[k + 1] * u) * (1 - v) + (lies[k + Side + 1] * (1 - u) + lies[k + Side + 2] * u) * v;
     }
 
+    /// <summary>A drift for the look at a chapter before it begins. The first real one may only lie at its end.</summary>
+    public static void Every(Scene scene) => scene.Batches.Add(new(new Mesh([new(), new(), new()], [0, 1, 2]) { Shading = Snow.Ground }, Here) { StaticTransforms = true });
+
     /// <param name="reach">How many tiles of 8.4 metres to every side.</param>
     public void Draw(Scene scene, World world, Vector3 eye, int reach, bool now)
     {

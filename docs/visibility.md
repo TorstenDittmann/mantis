@@ -266,6 +266,8 @@ Both hosts split every batch into blocks of `InstanceBlocks.Size` (64) consecuti
 
 The renderer clips the same geometry anyway, so the image is unchanged. Bounds come from the mesh's vertex bounds and each instance matrix, plus the wind sway of `Surface.Foliage`. They are computed once per instance array and refreshed when the dynamic revision, the vertex array or its revision changes. Sky and HUD batches are never culled. Keep spatially close instances next to each other in an array: a block is as large as the space its 64 instances span.
 
+The CPU tests [groups of consecutive blocks](../src/Mantis.Rendering/BoundsGroup.cs) together. A group entirely inside the view contributes one range. A group outside it contributes none. Only groups crossing the boundary need finer tests. `StaticGeometry` uses the same grouping to skip clusters outside the camera, lights and live reflections. Both walks preserve submission order. The [CPU benchmark](../benchmarks/visibility-physics.cs) measures moving views and a view covering the whole batch.
+
 `CulledInstances` on the desktop host and `culledInstances` in a profile sum the instances left out over all passes of the last draw. Set `CullInstances = false`, or `MANTIS_CULL_INSTANCES=0` in the environment, to compare against drawing every instance. The CPU helpers above still decide which batches reach the scene. Block culling only refines what each pass draws.
 
 ## Back faces of single-sided materials

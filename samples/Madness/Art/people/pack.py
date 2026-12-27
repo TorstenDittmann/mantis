@@ -1,6 +1,6 @@
 """What a man carries into the city: a canvas rucksack with a flap, a rolled blanket, a coil of rope and an ice axe.
 
-  blender -b --python pack.py -- PACKS WORK
+  blender -b --python pack.py -- WORK
 
 Reads WORK/man.blend for the coat that it hangs on, and writes WORK/pack.glb, pack_mid.glb and pack_far.glb with one part, "pack", on the skeleton of everybody.
 The canvas is cut too large and falls over what is in the sack, so its folds are those of cloth.

@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Frames = 9, Held = 6, Dug = 7, Returned = 8;
-string[] modes = ["plain", "exact", "tuned", "tuned-direct", "background", "swaying"];
+string[] modes = ["plain", "exact", "tuned", "tuned-direct", "background", "swaying", "wide"];
 
 return await Check.Run(async () =>
 {
@@ -39,6 +39,7 @@ return await Check.Run(async () =>
             Check.That(shots["tuned"][i].SameAs(shots["tuned-direct"][i]), (host, i, "the GPU and the CPU selected different plants"));
             Check.That(shots["background"][i].SameAs(shots["tuned"][i]), (host, i, "workers placed different plants"));
             Check.That(shots["swaying"][i].SameAs(shots["tuned"][i]), (host, i, "room for swaying changed the picture"));
+            Check.That(shots["wide"][i].SameAs(shots["tuned"][i]), (host, i, "more plants per draw changed the picture"));
             // Smaller shapes and fewer far plants change pixels along outlines, not the picture.
             int changed = shots["tuned"][i].CountChanged(shots["plain"][i], 60);
             Check.That(changed < 480 * 270 / 25, (host, i, "detail levels changed too much", changed));
@@ -71,6 +72,8 @@ return await Check.Run(async () =>
                 (host, "expected a fifth of the triangles"));
         Check.That(results["tuned"][..4].Sum(r => (int)r["drawCalls"]!) * 2 < results["tuned-direct"][..4].Sum(r => (int)r["drawCalls"]!),
             (host, "expected fewer draws from GPU selection"));
+        Check.That(results["wide"][..4].Sum(r => (int)r["drawCalls"]!) < results["tuned"][..4].Sum(r => (int)r["drawCalls"]!),
+            (host, "expected fewer draws with more plants in each"));
     }
 
     static int Triangles(JsonNode report, string pass) => (int)report["passes"]![pass]!["triangles"]!;

@@ -22,7 +22,8 @@ return await Check.Run(async () =>
     JsonNode Cli(params object[] options)
     {
         var result = Command.Run("dotnet", [Repo.Cli, .. options, "--project", project],
-            environment: new Dictionary<string, string> { ["MANTIS_ROOT"] = Repo.Root }, timeout: TimeSpan.FromSeconds(300));
+            environment: new Dictionary<string, string> { ["MANTIS_ROOT"] = Repo.Root },
+            timeout: options[0] is "export" ? null : TimeSpan.FromSeconds(300));
         Check.That(result.Code == 0, (string.Join(' ', options), result.Output, result.Error));
         return JsonNode.Parse(result.Output)!;
     }

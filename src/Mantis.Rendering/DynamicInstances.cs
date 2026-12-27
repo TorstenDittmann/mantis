@@ -15,7 +15,10 @@ public sealed class DynamicInstances
     // Projects that use immutable instances exclusively never create or query the table.
     private static ConditionalWeakTable<Instance[], DynamicInstances>? _owners;
     private readonly Instance[] _values;
-    private const int History = 512;
+    // Particle pools in the lower detail modes often have 75–225 slots. Bound the
+    // edit log to 256 bytes for those pools. Tiny draws still upload as a unit.
+    internal const int MinTrackedCount = 64;
+    internal const int LargeCount = 256;
     private int[]? _changes;
 
     /// <summary>Create storage for a fixed number of entries. Initialize them before drawing.</summary>
@@ -44,8 +47,12 @@ public sealed class DynamicInstances
             if (_values[index] == value) return;
             _values[index] = value;
             Revision++;
-            if (_values.Length >= 256)
-                (_changes ??= new int[History])[Revision % History] = index;
+            if (_values.Length >= MinTrackedCount)
+            {
+                // Both log sizes are powers of two so wrapping takes one mask per edit.
+                var edits = _changes ??= new int[_values.Length < LargeCount ? 64 : 512];
+                edits[(int)(Revision & (ulong)(edits.Length - 1))] = index;
+            }
         }
     }
 
@@ -57,12 +64,21 @@ public sealed class DynamicInstances
     {
         if (revision == Revision) return 0;
         if (ranges.IsEmpty) throw new ArgumentException("Leave space for at least one range.", nameof(ranges));
-        if (revision != 0 && revision < Revision && Revision - revision <= History && _changes != null)
+        if (revision != 0 && revision < Revision && _changes != null && Revision - revision <= (ulong)_changes.Length)
         {
             int count = (int)(Revision - revision);
             Span<int> indices = stackalloc int[count];
-            for (int i = 0; i < count; i++) indices[i] = _changes[(Revision - (ulong)i) % History];
-            indices.Sort();
+            // Spawns commonly fill consecutive slots. Walk the ring in emission order
+            // so those changes coalesce without sorting.
+            bool ordered = true;
+            int cursor = (int)(revision & (ulong)(_changes.Length - 1));
+            for (int i = 0; i < count; i++)
+            {
+                if (++cursor == _changes.Length) cursor = 0;
+                indices[i] = _changes[cursor];
+                if (i > 0 && indices[i] < indices[i - 1]) ordered = false;
+            }
+            if (!ordered) indices.Sort();
             int runs = 0;
             for (int i = 0; i < count;)
             {

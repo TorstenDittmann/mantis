@@ -56,7 +56,7 @@ internal sealed class Vixen
             case Does.Flees: if (Length(_off) < .1f) _off = Aside(h.Feet); Goes(_off, 7.4f); if (far > 40 || _since > 420) Ends(w, "scared"); break;
         }
         if (Now is Does.Sees or Does.Leads && w.Rival == null) Lies(w);
-        float went = Far(before, Feet); _went += went; float each = _pace > 4 ? .62f : FoxMotion.Stride; if (Act == FoxAct.Goes && _went > each) { _went = 0; Snowed.Of(w).Paw(w, Feet + Scale(Right(Ahead), _prints++ % 2 == 0 ? -.012f : .012f), Ahead, .088f, .70f); }
+        float went = Far(before, Feet); _went += went; float each = _pace > 4 ? .62f : FoxMotion.Stride; if (Act == FoxAct.Goes && _went > each) { _went = 0; Snowed.Of(w).Paw(w, Feet + Scale(Right(Ahead), _prints++ % 2 == 0 ? -.012f : .012f), Ahead, .13f, .78f); }
         float dark = Math.Clamp((w.Hour < 12 ? 6.6f - w.Hour : w.Hour - 17.4f) / 1.6f, 0, 1); Body.Tick(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), Act, Ticks, _look, dark, MathF.Atan(Ground.Height(Feet.X + Ahead.X * .35f, Feet.Z + Ahead.Z * .35f) / .7f - Ground.Height(Feet.X - Ahead.X * .35f, Feet.Z - Ahead.Z * .35f) / .7f));
     }
 
