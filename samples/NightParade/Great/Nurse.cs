@@ -8,7 +8,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Great;
 
 /// <summary>What she who lies in the wall does.</summary>
-internal enum Care { Gone, Sleeps, Wall, Reaches, Lets, Stands, Sweeps, Reels, Stops, Falls, Lies }
+internal enum Care { Gone, Sleeps, Wall, Reaches, Lets, Stands, Sweeps, Reels, Feeds, Stops, Falls, Lies }
 
 /// <summary>
 /// She who gave of her own flesh so that a village did not starve. What you look at stands still, and what you do not look at grows: she too never moves while somebody sees her.
@@ -30,6 +30,8 @@ internal sealed class Nurse : Foe
     /// <summary>She cannot give any more, and goes to the grave whoever stands there.</summary>
     public bool Spent { get; private set; }
     public bool Patient { get; init; }
+    /// <summary>When she asks the hunter not to look, see <see cref="NurseGift"/>. And what she has given is no longer hers.</summary>
+    public readonly NurseGift Gift; public void Gives(float much) => Health = MathF.Max(1, Health - much);
     /// <summary>For the tests.</summary>
     public int Cuts, Held, Blows; private Vector3 _from, _faced = new(0, 0, 1), _goes; private bool _met; private int _calls, _still;
     /// <summary>In the grave.</summary>
@@ -38,10 +40,10 @@ internal sealed class Nurse : Foe
     /// <summary>Whoever has fallen in the second half has not lost the first one: only a little of it has grown again.</summary>
     public void Halfway() => Health = MathF.Min(Health, 58);
 
-    public Nurse(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 67); Health = 100; Roots_ = [.. Enumerable.Range(0, 6).Select(i => new Creeper(w, i, new SeededRandom(seed * 7 + i, 71)) { Wait = 50 + 70 * i })]; }
-    public override Vector3 Ink => new(.34f, .40f, .10f); public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels; public override bool Open => Mood == Care.Reels; public override bool Dry => true;
+    public Nurse(ProjectGame w, int seed) : base(7) { _w = w; Gift = new(w); _dice = new SeededRandom(seed, 67); Health = 100; Roots_ = [.. Enumerable.Range(0, 6).Select(i => new Creeper(w, i, new SeededRandom(seed * 7 + i, 71)) { Wait = 50 + 70 * i })]; }
+    public override Vector3 Ink => new(.34f, .40f, .10f); public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Feeds; public override bool Open => Mood == Care.Reels; public override bool Dry => true;
     public override bool Treads => false; public override float Force => Patient ? .6f : 1; public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
-    public bool Late => Mood is Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Stops;
+    public bool Late => Mood is Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Feeds or Care.Stops;
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} dark {Dark} {Turns} nights {Nights} cuts {Cuts} held {Held} blows {Blows} at {Feet - Roots.Middle:F1} roots {string.Join(" ", Roots_.Select(r => r.Mood == Creeps.Waits ? "." : $"{r.Mood.ToString()[0]}{r.Long:F0}"))}";
     /// <remarks>If one only watches, and cuts nothing, the light stops for one beat after a while, and in that beat everything grows.</remarks>
     public void Go(Care mood) => (Mood, Ticks, _met) = (mood, 0, false);
@@ -56,13 +58,13 @@ internal sealed class Nurse : Foe
         n.Snap = Late || Mood is Care.Falls or Care.Lies; if (Mood is Care.Sleeps or Care.Wall or Care.Reaches) { n.Light = .62f; n.Rate = .16f + .30f * (1 - Health / 100); if (fights) { if (++_still > 900) { if (_still == 901) _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); (Dark, n.Snap, n.Light) = (true, true, 0); if (_still > 964) (_still, Dark) = (300, false); } else Dark = false; } }
         if (Late)
         {
-            if (Mood != Care.Stops && --Turns <= 0) { Dark = !Dark; if (Dark) { Nights++; Turns = Long; _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); Choose(); } else { Turns = Math.Max(150, 290 - 20 * Nights) + (Patient ? 120 : 0); _w.Cue("sap-beats", Roots.Middle + new Vector3(0, 2, 0), 1); } }
-            if (Mood == Care.Stops) Dark = false; n.Light = Dark ? 0 : Mood == Care.Stops ? .55f : .72f; n.Rate = .30f + .05f * Math.Min(8, Nights); n.Depth = .36f;
+            if (Mood is not (Care.Stops or Care.Feeds) && --Turns <= 0) { Dark = !Dark; if (Dark) { Nights++; Turns = Long; _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); Choose(); } else { Turns = Math.Max(150, 290 - 20 * Nights) + (Patient ? 120 : 0); _w.Cue("sap-beats", Roots.Middle + new Vector3(0, 2, 0), 1); } }
+            if (Mood == Care.Stops) Dark = false; n.Light = Dark ? 0 : Mood == Care.Stops ? .55f : Mood == Care.Feeds ? .40f : .72f; n.Rate = Mood == Care.Feeds ? .14f : .30f + .05f * Math.Min(8, Nights); n.Depth = .36f;
             // The gaps in the wall close a little further in every darkness.
             if (Dark) for (int g = 0; g < 6; g++) n.Shut[g] = MathF.Min(.55f, n.Shut[g] + .0018f);
         }
         // ---- What grows. Two at a time, later more. Whoever cannot give any more has nothing left that grows.
-        bool learns = Mood == Care.Sleeps; int most = learns || !fights || Spent ? 0 : Patient ? 2 : Late ? Nights > 2 ? 6 : 5 : Health < 74 ? 4 : 3, out_ = Roots_.Count(r => r.Mood is not (Creeps.Waits or Creeps.Withers)); foreach (var r in Roots_) { bool was = r.Mood == Creeps.Waits, holds = r.Mood == Creeps.Holds; r.Tick(Dark, Late && !Patient ? 1.40f : .92f, out_ < most, Patient); if (was && r.Alive) { out_++; if (Late && !Patient) Across(r)?.Begins(); } if (!holds && r.Mood == Creeps.Holds) Held++; r.Calm = learns; r.Keen = Late && !Patient; if (!fights && !learns && r.Alive) r.Dies(false); }
+        bool learns = Mood == Care.Sleeps; int most = learns || !fights || Spent || Mood == Care.Feeds ? 0 : Patient ? 2 : Late ? Nights > 2 ? 6 : 5 : Health < 74 ? 4 : 3, out_ = Roots_.Count(r => r.Mood is not (Creeps.Waits or Creeps.Withers)); foreach (var r in Roots_) { r.Turned = Mood == Care.Feeds; bool was = r.Mood == Creeps.Waits, holds = r.Mood == Creeps.Holds; r.Tick(Dark, Late && !Patient ? 1.40f : .92f, out_ < most, Patient); if (was && r.Alive) { out_++; if (Late && !Patient) Across(r)?.Begins(); } if (!holds && r.Mood == Creeps.Holds) Held++; r.Calm = learns; r.Keen = Late && !Patient; if (!fights && !learns && r.Alive) r.Dies(false); }
         if (h.JustSwung && (fights || learns)) { Creeper? best = null; int at = -1; float least = 9; foreach (var r in Roots_) { int k = r.Meets(); if (k >= 0 && Far(r.Line[k], h.Feet) < least) (best, at, least) = (r, k, Far(r.Line[k], h.Feet)); } if (best != null) Severs(best, at); }
         // ---- She herself.
         switch (Mood)
@@ -75,8 +77,9 @@ internal sealed class Nurse : Foe
             // She lets go of the wall.
             case Care.Lets: if (Ticks == 24) { _w.Cue("roots-tear", Feet, 1.4f); _w.Quake(Feet, .5f); } if (Ticks == 60) { Feet = Roots.Bed(0, -7.4f); _from = Feet; } if (!Dark) { Go(Care.Stands); _w.Speak("“It is late,” she says. “I am going to bed.”", 320); } break;
             case Care.Stands:
-                Turn(h.Feet, seen); if (Dark && !seen) Goes(); if (AtEdge) { Go(Care.Stops); Dark = false; foreach (var r in Roots_) r.Dies(false); _w.Cue("sap-beats", Roots.Middle, 1); break; }
+                if (Gift.Now(this)) { Go(Care.Feeds); Gift.Begins(this); break; } Turn(h.Feet, seen); if (Dark && !seen) Goes(); if (AtEdge) { Go(Care.Stops); Dark = false; foreach (var r in Roots_) r.Dies(false); _w.Cue("sap-beats", Roots.Middle, 1); break; }
                 if (!Spent && Far(h.Feet, Feet) < 2.1f && !seen && Ticks > 40 && h.Act is not (Act.Down or Act.Thrown)) { Go(Care.Sweeps); _w.Cue("roots-grow", Heart, 1.2f); } break;
+            case Care.Feeds: if (!Gift.Tick(this, Ticks, seen)) { Turns = 1; Go(Care.Stands); } break;
             case Care.Sweeps: if (seen && Ticks < Winds) { Ticks--; if (++_calls > 200) { _calls = 0; Go(Care.Stands); } break; } if (Ticks > Winds + Blow + 40) Go(Care.Stands); break;
             case Care.Reels: if (Ticks > (Patient ? 110 : 74)) Go(Care.Stands); break;
             case Care.Stops: Turn(Roots.Grave, seen); break;
@@ -132,7 +135,7 @@ internal sealed class Nurse : Foe
     private readonly NurseMotion _motion = new(); private SatoriPose _pose = NursePose.Wall; private int _posed = -1; private Vector3 _wall; private bool _free; private float _dryWas;
     private void Shape()
     {
-        if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var h = _w.Hunter; bool seen = !cut && Seen && Mood is not (Care.Falls or Care.Reels) && !(Mood is Care.Reaches && Ticks >= Reach || Mood == Care.Sweeps && Ticks >= Winds); static float S(float x) => Easing.Smooth(x); float t = Ticks;
+        if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var h = _w.Hunter; bool seen = !cut && Seen && Mood is not (Care.Falls or Care.Reels or Care.Feeds) && !(Mood is Care.Reaches && Ticks >= Reach || Mood == Care.Sweeps && Ticks >= Winds); static float S(float x) => Easing.Smooth(x); float t = Ticks;
         Vector3 Gaze(Vector3 at, float up = .6f) { var o = at - Head; o = new Vector3(Dot(Flat(o), Right(Ahead)), o.Y * up, -Dot(Flat(o), Ahead)); o = Unit(o); return new(Math.Clamp(o.X, -.75f, .75f), Math.Clamp(o.Y, -.9f, .4f), -MathF.Max(.45f, MathF.Abs(o.Z))); }
         var p = NursePose.Wall; float quick = .16f, shut = .25f, smile = .35f, says = 0;
         switch (Mood)
@@ -144,6 +147,7 @@ internal sealed class Nurse : Foe
             case Care.Lets: p = NursePose.Walk; quick = 1; break;
             case Care.Stands: p = Nights % 2 == 0 ? NursePose.Walk : NursePose.Stand; p.Front = _goes == Edge || Spent ? Gaze(Roots.Grave + new Vector3(0, .3f, 0)) : Gaze(h.Eyes); p.Tilt = .16f * MathF.Sin(Nights * 2.3f); float s = Nights % 2 == 0 ? 1 : -1; p.FootL.Z -= .10f * s; p.FootR.Z += .10f * s; quick = Dark ? .5f : .25f; break;
             case Care.Sweeps: float draw = S(t / Winds), hit = S((t - Winds + 3) / 6), home = S((t - Winds - 14) / 26); p = NursePose.Stand; p.Front = Gaze(h.Eyes); p.WristR = Vector3.Lerp(Vector3.Lerp(new(.46f, 1.34f, .10f), new(-.42f, .92f, -.46f), hit), p.WristR, home); p.AlongR = Vector3.Lerp(new(.5f, .7f, .2f), new(-.9f, -.1f, -.5f), hit); p.Twist = (.55f * draw * (1 - hit) - .65f * hit) * (1 - home); p.Spine = new(.10f * draw * (1 - hit), 1, .05f - .40f * hit * (1 - home)); quick = hit > .05f ? .55f : .13f; shut = .1f; break;
+            case Care.Feeds: float gives = S((t - 8) / 44), stride = SinCos(Gift.Walked * 7.4f).Sin * (t > NurseGift.Asks ? 1 : 0); p = NursePose.Stand; p.Front = Gaze(h.Eyes); p.Tilt = .20f; p.Spine = new(.03f, 1, -.18f - .10f * gives); p.WristR = Vector3.Lerp(p.WristR, new(.270f, 1.130f, -.470f), gives); p.AlongR = Vector3.Lerp(p.AlongR, new(-.10f, -.42f, -1), gives); p.PalmR = Vector3.Lerp(p.PalmR, NursePose.Gives.PalmR, gives); p.ElbowR = NursePose.Gives.ElbowR; p.CurlR = .34f; p.FootL.Z -= .13f * stride; p.FootR.Z += .13f * stride; quick = .22f; shut = .12f; smile = .8f; break;
             case Care.Reels: float push = S(t / 8) * (1 - S((t - 40) / 30)); p = NursePose.Stand; p.Spine = new(.12f, 1, .34f * push - .15f); p.Front = new(.2f, .25f, -1); p.WristL = new(-.44f, 1.05f, -.05f); p.WristR = new(.47f, 1.12f, .02f); quick = .3f; shut = .6f; break;
             case Care.Stops: p = NursePose.Looks; quick = .5f; shut = .55f; smile = .85f; break;
             case Care.Falls: float sink = S(t / 80); p = NursePose.Looks; p.Hips = Vector3.Lerp(p.Hips, new(0, .20f, .12f), sink); p.Spine = Vector3.Lerp(p.Spine, new(.2f, .35f, -1), sink); p.Waist = Vector3.Lerp(p.Waist, new(.05f, .7f, -1), sink); p.Front = new(0, -1, -.3f); p.KneeL = new(-.5f, .4f, -1); p.KneeR = new(.5f, .3f, -1); quick = .12f; shut = 1; Gone_ = MathF.Min(1, Gone_ + .008f); break;
@@ -157,7 +161,9 @@ internal sealed class Nurse : Foe
     public override void Draw(Canvas canvas)
     {
         if (Mood == Care.Gone) return; Shape(); var n = Roots.Of(_w); var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)); var at = canvas.Between(_from, Feet); if (Down) turn = Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI), Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2));
-        float sap = Dark ? 0 : .10f + .16f * Health / 100; NurseLook.Draw(canvas, _motion, at, turn, sap * (1 - Gone_), float.Lerp(_dryWas, Gone_, canvas.Blend), null, Mood is Care.Sleeps or Care.Wall or Care.Reaches ? 1 : Nights < 3 && Late ? .35f : 0); foreach (var r in Roots_) RootsPicture.Draw(canvas, _w, r); bool held = Mood is Care.Sleeps or Care.Wall or Care.Reaches || Mood == Care.Lets && Ticks < 24; if (held) _wall = Feet; RootsPicture.Held(canvas, _wall, Dark ? 0 : .25f + .55f * Health / 100, held && _free, held ? 0 : 1);
+        float sap = Dark ? 0 : .10f + .16f * Health / 100; NurseLook.Draw(canvas, _motion, at, turn, sap * (1 - Gone_), float.Lerp(_dryWas, Gone_, canvas.Blend), null, Mood is Care.Sleeps or Care.Wall or Care.Reaches ? 1 : Nights < 3 && Late ? .35f : 0, Mood == Care.Feeds); foreach (var r in Roots_) RootsPicture.Draw(canvas, _w, r); bool held = Mood is Care.Sleeps or Care.Wall or Care.Reaches || Mood == Care.Lets && Ticks < 24; if (held) _wall = Feet; RootsPicture.Held(canvas, _wall, Dark ? 0 : .25f + .55f * Health / 100, held && _free, held ? 0 : 1);
+        // What she brings is the only warm thing in the hall.
+        if (Mood == Care.Feeds) canvas.Lights.Add(LocalLight.Point(at + Vector3.Transform(new Vector3(.34f, 1.34f, -.62f) * Size, turn), new Vector3(1, .46f, .16f) * (1.15f * Easing.Smooth((Ticks + canvas.Blend - 20) / 50)), 2.2f, false) with { Scatter = .4f, Falloff = 1.3f });
         // What little light there is lies on her, so that one never loses her in the room.
         if (!Dark && !Down) { var side = Vector3.Cross(ahead, Vector3.UnitY); var middle = at + new Vector3(0, 1.7f, 0); if (Mood == Care.Stops) { var past = Vector3.Normalize((at - canvas.Eye) with { Y = 0 } + new Vector3(0, 0, 1e-4f)); var beside = Vector3.Cross(past, Vector3.UnitY); foreach (int s in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(middle + past * .95f + beside * (.75f * s) + new Vector3(0, .55f, 0), new Vector3(1, .42f, .13f) * (s < 0 ? 1.7f : 1.0f), 2.5f, false) with { Scatter = 0, Falloff = 1.2f }); } canvas.Lights.Add(LocalLight.Point(middle + ahead * 1.6f + side * .9f, new Vector3(1, .68f, .40f) * (Mood == Care.Stops ? .20f : .55f), 4.5f, false) with { Scatter = 0, Falloff = 1.2f }); canvas.Lights.Add(LocalLight.Point(middle - ahead * 1.3f - side * .8f + new Vector3(0, .7f, 0), new Vector3(1, .50f, .22f) * .55f, 4, false) with { Scatter = 0, Falloff = 1.2f }); }
     }
