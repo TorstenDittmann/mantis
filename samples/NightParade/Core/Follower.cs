@@ -27,7 +27,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         // Round and round is also a fault.
         if (goal != null && goal.Id != _last) { _last = goal.Id; if (goal.At != null && game.Rival == null && (_often[_last] = _often.GetValueOrDefault(_last) + 1) == 14 && !goal.Do.StartsWith("[guard]") && !_last.StartsWith("stones")) Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: asked for the 14th time {_last}: {goal.Do}"); }
         Now = goal == null ? "-" : $"{goal.Id}: {goal.Do}{(goal.At == null ? " (no mark)" : "")}";
-        if (game.Tick - _still > 60 * 120) { Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: two minutes without a step at {game.Hunter.Feet:0} [{game.Running?.Id} {(game.Running is { } x ? game.Fact("hunt." + x.Id) : "")}] {Now}, {Tale.Goals.Left(game):0} m, offered: {game.Offer?.Id}"); _still = game.Tick; _helped = game.Tick + 60 * 150; }
+        if (game.Tick - _still > 60 * 120) { Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: two minutes without a step at {game.Hunter.Feet:0} [{game.Running?.Id} {(game.Running is { } x ? game.Fact("hunt." + x.Id) : "")}] {Now}, {Tale.Goals.Left(game):0} m, offered: {game.Offer?.Id}, foe {game.Foes.FirstOrDefault()}"); _still = game.Tick; _helped = game.Tick + 60 * 150; }
         if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
@@ -50,16 +50,19 @@ internal sealed class Follower(ProjectGame game, int seed)
         PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch || goal.Do.Contains("Hold") ? c with { Held = c.Held | press, Pressed = goal.Do.Contains("Hold") && game.Tick % 240 == 0 ? press : c.Pressed } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
         if (goal.Id == "temple.strike") { bool lifts = Coast.Choir.Of(game).Lifts; if (!lifts) _saw = 0; else if (++_saw == 14) return new(Held: Interact, Pressed: Interact); return default; } // It sees the bell lift.
         if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
+        var low = goal.Do.Contains(" low") || goal.Do.Contains("Crouch") ? new PlayerCommand(Held: Crouch) : default; // It stays low as long as the line says so.
         // Told to stay, it stays. Told to turn its back, it does.
-        if (new[] { "Stay", "Keep still", "Stand still", "Listen", "Wait" }.Any(x => goal.Do.StartsWith(x)) && far < 30 && (h.Seated || far < 8)) return Look(at, press == Crouch ? new(Held: Crouch) : default); if (goal.Do.StartsWith("Turn your back")) return Look(h.Eyes * 2 - at, default);
+        if (!goal.Do.Contains(" go ") && new[] { "Stay", "Keep still", "Stand still", "Listen", "Wait" }.Any(x => goal.Do.StartsWith(x)) && far < 30 && (h.Seated || far < 10)) return Look(at, press == Crouch ? new(Held: Crouch) : default); if (goal.Do.StartsWith("Turn your back")) return Look(h.Eyes * 2 - at, default);
         // Whoever sits and is told to go somewhere stands up.
         if (h.Seated && far > 3 && key != "look") return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
-        if (key == "look" && offers && far < 4.5f && (game.Near != null || Far(game.Offer!.At, at) < .3f || far < 1.2f)) return Look(at, Press(default));
+        // Whoever sits and is shown something in reach stays where they sit, looks at it, and only then presses the key.
+        if (h.Seated && far <= 3 && (key == "" || offers || game.Tick - _still < 60 * 6)) { var c0 = Look(at, default); return key != "" && Math.Abs(c0.LookX) + Math.Abs(c0.LookY) > .0012 ? c0 : Look(at, Press(default)); }
+        if (key == "look" && offers && far < 4.5f && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && (Length(game.Offer.At - at) < .15f || !game.Everything().Any(x => Length(x.At - at) < .3f)))) return Look(at, Press(low));
         if (far < (goal.Corner ? .25f : key == "look" ? .9f : goal.Person != "" ? 2 : press != None ? 3.5f : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
         if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
         var to = Tale.Goals.Turn(game) ?? (far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at); float left = Tale.Goals.Left(game); if (goal.Id != _to || left < _best - .7f) (_to, _best, _bestAt) = (goal.Id, left, game.Tick); if (game.Tick - _bestAt > 60 * 6 && game.Tick % 60 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; _bestAt = game.Tick - 60 * 2; }
-        var c = Walk(to, far > 5); return press == Crouch ? c with { Held = Crouch } : c;
+        var c = Walk(to, far > 5); return low.Held != None || press == Crouch ? c with { Held = Crouch } : c;
     }
 
     private PlayerCommand Look(Vector3 at, PlayerCommand c)

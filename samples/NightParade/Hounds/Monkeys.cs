@@ -105,7 +105,7 @@ internal sealed class Monkeys
     private void Troop(ProjectGame w, float far)
     {
         var h = w.Hunter; var you = In(h.Feet); var eyes = In(h.Eyes); float speed = Roadside.Speed(w); bool cuts = h.Act is Blade.Act.Draw or Blade.Act.Cut || w.Rival != null;
-        if (far < 9 && (cuts || speed > 4.2f && !Sits) || far < 22 && cuts && w.Rival != null) Scare(w); else if (_fear > 0) _fear--;
+        if (far < 9 && (cuts || speed > 4.2f && !Sits) || far < 22 && cuts && w.Rival != null) Scare(w); else if (_fear > 0) _fear = Math.Max(0, _fear - (Sits ? 5 : 1)); // Whoever sits still is forgiven sooner.
         var thief = _all[Thief]; var comber = _all[Comber]; bool ended = w.Fact("astray.monkeys") != "", has = Has(w);
 
         // The one who combs comes when you have sat for a while, and goes back when you get up.
