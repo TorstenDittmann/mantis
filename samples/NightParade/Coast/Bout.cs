@@ -14,7 +14,7 @@ namespace MantisProject.Coast;
 /// </summary>
 internal sealed class Bout
 {
-    public const int First = 5, Second = 4, Shifts = 4 * 60; private const int Patience = 90 * 60, Thrown = 5 * 60, Breath = 7 * 60, Grows = 18 * 60, Later = 400;
+    public const int First = 5, Second = 4, Shifts = 4 * 60; private const int Patience = 90 * 60, Thrown = 5 * 60, Breath = 7 * 60, Grows = 14 * 60, Later = 400;
     /// <summary>One pair of hands: on which side of the boat, whether they have a ladle, and when they are back.</summary>
     internal struct Arm { public int Side, Back, Turns; public bool Ladle, Hers, Told; }
     public readonly Arm[] Arms = new Arm[Knocks.Most];
@@ -64,7 +64,7 @@ internal sealed class Bout
             // Before the rain one hears each of them come: once on the wood, on the side where the hand will be.
             if (!a.Told) { a.Told = true; if (!Rains && !a.Hers) { w.Cue("hull-knock", where(new(a.Side * .8f, .3f, Along(i))), .8f); boat.Pushed(new(-a.Side * .020f, .008f, 0), new(a.Side * .8f, .3f, Along(i))); } }
             float s = Seat(i).Side, loud = Rains ? .35f : 1; if (at == 6) w.Cue("ladle-dips", where(new(s * 1.2f, .1f, Along(i))), (a.Ladle ? 1 : .5f) * loud);
-            if (at != 52) continue; w.Cue(a.Ladle ? "ladle-pours" : "hands-pour", where(new(s * .4f, .3f, Along(i))), loud); float much = (a.Ladle ? .042f : .014f) * _mercy * (Watch > 0 ? .5f : 1) * Hurry; if (a.Hers) Hers += much * 1.6f; else boat.Pour(much);
+            if (at != 52) continue; w.Cue(a.Ladle ? "ladle-pours" : "hands-pour", where(new(s * .4f, .3f, Along(i))), loud); float much = (a.Ladle ? .071f : .024f) * _mercy * (Watch > 0 ? .5f : 1) * Hurry; if (a.Hers) Hers += much * .47f; else boat.Pour(much);
         }
         // Whoever fights for a while without a ladle in his hands gets no new one. Nobody carves at night.
         if (Rains) Child(w, boat, sees);

@@ -14,6 +14,8 @@ void snowed(inout Surface s, vec3 p, vec3 n, float rise, float edge) {
 // Where feet and runners go the snow is pressed: a pale way with a blue bank on either side, so that one sees at night where it leads. Way is 0 beside it and 1 in its middle.
 void snowWay(inout Surface s, vec3 p, float way) {
     if (snowLies <= .01 || way <= .02) return; float torn = .16 * (noise2(p.xz * .9 + 21.) - .5) + .10 * (noise2(p.xz * 2.6 + 5.) - .5), w = way + torn, band = smoothstep(.34, .44, w), bank = smoothstep(.14, .30, w) * (1. - band), rut = smoothstep(.05, .025, abs(w - .80)) * smoothstep(.35, .5, noise2(p.xz * .21 + 9.));
+    // The long road over the pass has runners and prints of its own (Pass/WhiteRoads.cs).
+    if (p.x < -905. && p.z < -262.) rut = 0.;
     vec3 pale = mix(vec3(.90, .86, .82), vec3(.90, .92, 1.), night.x) * (.93 + .14 * noise2(p.xz * vec2(1.3, .7)));
     s.baseColor = mix(s.baseColor, s.baseColor * mix(vec3(.72, .81, .96), vec3(.58, .69, .90), night.x), bank * snowLies); s.baseColor = mix(s.baseColor, pale * mix(vec3(1.), vec3(.70, .78, .92), rut), band * snowLies * .92);
 }
