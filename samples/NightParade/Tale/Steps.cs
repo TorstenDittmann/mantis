@@ -42,6 +42,7 @@ internal static class Steps
         }
         return null;
     }
+    private static readonly string[] Often = ["", "", "", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
     private static Goal Fight(ProjectGame w, string before)
     {
         var ape = w.Ape; bool up = ape.Mood is Mood.Perch or Mood.Climb && ape.Lift > .8f;
@@ -58,8 +59,13 @@ internal static class Steps
         if (!up && ape.Calmed && !ape.Finished && w.Hunter.Act != Act.Held) return At("ape.fight" + ape.Asked, ape.Asked switch { 0 => "It asks with one arm. [guard] Turn it away", 1 => "It asks with both arms. [step] Step aside", 2 => "It opens its arms. [thrust] Thrust into them, before they close", _ => "Its last blow. [guard] Turn it away, and [fire] strike at once" }, ape.Heart, "Cuts between its questions hurt it, and do not end it");
         if (!up && w.Hunter.Act != Act.Held) return At("ape.fight", "[guard] One arm: turn it away. [step] Both arms: step aside", ape.Heart, "Cut it when it has missed you. [dog] The dog holds it for you");
         // Up in the trees between the false trail and the den: the dog listens, sooner when you stand still, and only what it has found has a mark (GoalMark shows this one in the middle of the picture too).
-        if (up && w.Chapter == Chapter.Ambush) return w.Dog.Knows ? At("ape.above", "The dog has found it. Keep your eyes on it until it runs", ape.Head, "Seen, it runs to another tree. When the branch breaks it comes down: [step] step aside")
-            : At("ape.above", "It is above you. Stand still, so that the dog can hear it", null, "While you walk, the dog hears your steps and not the tree");
+        if (up && w.Chapter == Chapter.Ambush) 
+        {
+            // It is the same twice over until it comes down, so the line says how far one is with it.
+            int left = Great.Ape.Finds - ape.Found; string more = left switch { <= 1 => "Once more, and it comes down", 2 => "Twice more, and it comes down", _ => $"{Often[Math.Min(left, 9)]} times more, and it comes down" };
+            return w.Dog.Knows ? At("ape.above", left <= 1 ? "The dog has found it. Keep your eyes on it. Now it comes down: [step] step aside" : ape.Found == 0 ? "The dog has found it. Keep your eyes on it until it runs" : $"Keep your eyes on it until it runs. {more}", ape.Head, "Seen, it runs to another tree. When the branch breaks it comes down: [step] step aside")
+                : At("ape.above", ape.Found == 0 ? "It is above you. Stand still, so that the dog can hear it" : $"It has run to another tree. Stand still again. {more}", null, "While you walk, the dog hears your steps and not the tree");
+        }
         return At("ape.fight", up ? "It is above you. Look where the dog looks" : w.Hunter.Act == Act.Held ? "[fire] Stab, again and again, or it crushes you" : before, up ? ape.Head : ape.Heart, "[step] Step aside when both arms come down. [dog] The dog holds it for you");
     }
 

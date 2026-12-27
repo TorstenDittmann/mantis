@@ -35,6 +35,8 @@ internal sealed partial class Ape
     public readonly List<Decoy> Decoys = [];
     /// <summary>How often you have found it.</summary>
     public int Found { get; private set; }
+    /// <summary>So often one has to find it until it is no use to hide. The line on top counts with it.</summary>
+    public const int Finds = 7;
     /// <summary>The one blow of this fight has bitten.</summary>
     public bool Bled { get; private set; }
 
@@ -146,7 +148,7 @@ internal sealed partial class Ape
         {
             Found++; _stare = 0; _runs = 2; Sounds("grunt", Head, 1); _game.Once("It has seen that you see it.", 120);
             // The seventh time it is no use to hide. It comes down before your eyes.
-            if (Found >= 7) { _runs = 0; Comes(); } else { if (!_snuffed && Found >= 2) Hush(); Flit(); } return;
+            if (Found >= Finds) { _runs = 0; Comes(); } else { if (!_snuffed && Found >= 2) Hush(); Flit(); } return;
         }
         // Whoever stands at a trunk and does not move is gone, for somebody up there.
         bool still = Far(Hunter.Feet, Hunter.FeetBefore) < .004f && !Holds && Ground.Around(Hunter.Feet).Any(p => p.Kind == Pillar.Trunk && Far(p.Foot, Hunter.Feet) < p.Radius + 1.1f);

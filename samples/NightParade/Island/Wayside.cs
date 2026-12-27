@@ -104,7 +104,7 @@ internal static class Wayside
 
     // ---------------------------------------------------------------- shapes
 
-    internal static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.52f, .030f, .018f, .45f), Thin = new(.62f, .050f, .016f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
+    internal static readonly Look Mossy = new("granite", new Wear(.5f, .4f, .62f) { Uneven = 1 }, 1, true), Oiled = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.105f, .050f, .185f, .45f), Thin = new(.24f, .085f, .30f) }), Deep = new("ash", default) { Plain = new(new(.010f, .016f, .014f, 1), 0, .22f) }, Band = new("washi", new Wear(.18f, .1f) { Both = true, Uneven = .5f, Tint = new(.78f, .72f, .60f, .5f), Thin = new(.5f, .42f, .30f) });
 
     /// <summary>As high as a knee, with a hollow for a dish of oil and a flat stone on top.</summary>
     private static readonly House Small = new("lamp-stone", (m, _, _) =>
@@ -124,7 +124,7 @@ internal static class Wayside
     }, 2) { Plain = 40 };
 
     private const int Ribs = 36; private const float Wide = .62f, High = 1.16f;
-    /// <summary>An umbrella of red paper with a white ring. Where the hand would be it stands on one wooden sandal.</summary>
+    /// <summary>An umbrella of plum paper with a white ring. It was red once, and in the first picture of the game it looked like a second mark for the goal. Where the hand would be it stands on one wooden sandal.</summary>
     private static readonly House Umbrella = new("kasa", (m, fine, _) =>
     {
         Vector3 Skin(float u, float v) { float a = u * MathF.Tau, r = Wide * v, sag = .012f * v * MathF.Abs(MathF.Sin(a * Ribs / 2)); return new(MathF.Cos(a) * (r - sag * .4f), High - .245f * MathF.Pow(v, 1.12f) - sag, MathF.Sin(a) * (r - sag * .4f)); }

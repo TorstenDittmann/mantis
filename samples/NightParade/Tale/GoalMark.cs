@@ -51,7 +51,7 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
         return kind switch
         {
             "road" when !first && Hounds.Onward.Goal(game) != null => "Whistle [dog], and your dog runs ahead on the way",
-            "road" => "Follow the red drops along the road. [run] Run ~ [scroll] Map", "scroll" => "[scroll] opens and shuts the scroll. [look] writes a name",
+            "road" => "Follow the red drops along the road. [move] Walk ~ [run] Run ~ [scroll] Map", "scroll" => "[scroll] opens and shuts the scroll. [look] writes a name",
             "hand" => "Stand close to the mark, look at it and press [look]", _ => stands && g.At != null ? "Go to the red mark. It stands exactly where this can be done" : ""
         };
     }
