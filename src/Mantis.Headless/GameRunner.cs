@@ -153,13 +153,19 @@ public static class GameRunner
                     var (objects, triangles) = light.Measure(scene);
                     return new { probes = light.Probes, spacing = light.Spacing, reach = light.Reach, objects, triangles };
                 }
+                // A new game has no recording until somebody has played it, and may be checked before.
+                static int? Recorded(GameSession session)
+                {
+                    try { return session.LastTick; }
+                    catch (FileNotFoundException e) { Console.Error.WriteLine(e.Message); return null; }
+                }
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
                 Assets[] sets = [assets, .. assets.LoadAllGroups()];
                 foreach (string warning in TextReport.Warnings(sets)) Console.Error.WriteLine(warning);
                 output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, canvas, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game), texts = TextReport.Of(sets) is { } report ? JsonSerializer.SerializeToNode(report, JsonSerializerOptions.Web) : null,
-                    assets = assets.Metadata.Concat(sets.Skip(1).SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
+                    assets = assets.Metadata.Concat(sets.Skip(1).SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = Recorded(session), format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
@@ -178,6 +184,8 @@ public static class GameRunner
     {
         var cause = error.GetBaseException();
         output.WriteLine(cause.Message);
+        // The game asks for its recording, which nobody has made yet.
+        if (cause is FileNotFoundException && cause.StackTrace?.Contains(nameof(RecordedPlay), StringComparison.Ordinal) == true) return;
         if (!InGame(cause, game) && cause is ArgumentException or InvalidDataException or IOException or JsonException
             or FormatException or NotSupportedException or UnauthorizedAccessException or OperationCanceledException) return;
         output.WriteLine(game is { Tick: > 0 } ? $"{cause.GetType()} at tick {game.Tick}" : cause.GetType());

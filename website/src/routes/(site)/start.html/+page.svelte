@@ -47,10 +47,11 @@
       <div class="agent-setup">
         <h2>Connect a coding agent</h2>
         <p>
-          Every new game has an <code>AGENTS.md</code> file and the settings
-          that connect Claude Code and Codex to the Mantis tools. Open your
-          agent in the folder of the game and allow the server when it asks.
-          For another agent, add this server to its MCP settings.
+          Every new game has an <code>AGENTS.md</code> file. From 0.4.0-beta.15
+          on it also has the settings that connect Claude Code and Codex to the
+          Mantis tools: open your agent in the folder of the game and allow the
+          server when it asks. With an earlier version or another agent, add
+          this server to its MCP settings.
         </p>
         <Code text={agentConfig} lang="json" />
         <p>

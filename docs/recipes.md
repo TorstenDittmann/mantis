@@ -7,6 +7,7 @@ Some things that almost every game needs are not systems of the engine, because 
 | Shots, bullets, projectiles | [Shoot a bullet](#shoot-a-bullet) |
 | Health, damage, a health bar | [Health and damage](#health-and-damage), [Show a health bar and points](#show-a-health-bar-and-points) |
 | Game over and another try | [Restart after death](#restart-after-death) |
+| A win screen | [Show that the player has won](#show-that-the-player-has-won) |
 | Items, coins, an inventory | [Pick up items and keep an inventory](#pick-up-items-and-keep-an-inventory) |
 | Doors that need a key | [A locked door and a key](#a-locked-door-and-a-key) |
 | More and more enemies | [Spawn enemies in waves](#spawn-enemies-in-waves) |
@@ -111,6 +112,16 @@ protected override void OnCommand(PlayerCommand input)
 ```
 
 For a checkpoint in the middle of a level, keep what `Begin` needs, such as the place and the bag, at that point and give it to `Begin`. To keep progress after the game closes, see [saves](saves.md).
+
+## Show that the player has won
+
+`IsComplete` ends the game: the desktop window closes, and the replay is over. So reaching the goal must not set it at once. Enter a phase for it, show the message, and let `IsComplete` come a little later.
+
+```csharp
+public override bool IsComplete => _phase == Phase.Won && _phaseTicks == 60;
+```
+
+For a screen that stays until the player chooses, let only the choice to quit complete the game, and say with `Succeeded` whether the player had won.
 
 ## Pick up items and keep an inventory
 

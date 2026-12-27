@@ -52,7 +52,7 @@ public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
 
 | Call | Effect |
 | --- | --- |
-| `Add(kind, strength, push)` | A shake that fades out. `push` is a shove in world space, in metres, that comes back at once. |
+| `Add(kind, strength, push)` | A shake that fades out. `strength` is from 0 to 1, and more is an error. `push` is a shove in world space, in metres, that comes back at once. |
 | `AddAt(kind, place, eye, reach, strength)` | The same, weaker with distance and gone at `reach` metres |
 | `Sustain(kind, strength)` | Lasts as long as you call it in every tick, for an engine or an earthquake |
 | `Tick()` | Once per tick, after the calls above |

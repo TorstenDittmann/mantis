@@ -188,7 +188,7 @@ internal static class PlaytestCommand
             faults.Add(new("facesInward", share >= .02 ? PlaytestFault.Fault : PlaytestFault.Warning, tick,
                 FormattableString.Invariant($"{name} shows its back in {100 * share:0.0}% of the picture. Backs are not drawn, so one looks through it."),
                 "Turn its triangles around: swap two indices of each, or flip the normals and the winding in the modeling tool. "
-                    + "Make the material double sided only for thin things such as leaves and cloth. If the camera is inside it on purpose, ignore this.",
+                    + "Make the material double sided only for thin things such as leaves and cloth. If it covers most of the picture, the camera is probably inside of it: keep the camera out of walls and objects.",
                 Where(facing, share, seen)));
         foreach (var (name, (share, tick, facing, away, seen)) in averted.Where(a => a.Value.Share > 0 && a.Value.Away > .8 * a.Value.Seen).OrderByDescending(t => t.Value.Share).Take(6))
             faults.Add(new("normalsInward", PlaytestFault.Warning, tick,

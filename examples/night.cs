@@ -72,6 +72,7 @@ public sealed class ProjectGame : CommandGame
         scene.Atmosphere = new() { Density = .035f, Falloff = .25f, Ambient = new(.004f, .006f, .011f) };
         scene.AmbientOcclusion = new(Radius: .6f, Intensity: 1.3f);
         scene.Bloom = new(Threshold: 1.1f, Intensity: .45f);
+        // In stops: 1 is twice as bright as 0. A DaySky sets it by itself, and then a lamp needs another intensity.
         scene.HdrExposure = 1;
 
         scene.Batches.Add(new(_brick, _houses));
