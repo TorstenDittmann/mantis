@@ -15,7 +15,7 @@ internal static class Needed
     /// <summary>Beyond this many metres it grows with the distance, so that it stays as large in the eye.</summary>
     private const float Keeps = 5.5f;
     /// <summary>Whom the goal needs now, or nothing. It is the id of a soul, or of a handle without its "talk.".</summary>
-    private static string Person(ProjectGame w) => Forced;
+    private static string Person(ProjectGame w) => Forced != "" ? Forced : Tale.Goals.Shown ? Tale.Goals.Person(w) : "";
     /// <summary>For pictures: NIGHT_STAGE=faces:...:sign puts it over the first of them.</summary>
     internal static string Forced = "";
 

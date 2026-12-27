@@ -71,20 +71,20 @@ internal static class Steps
     {
         var n = Basket.Of(w); if (n.Girl is not { } girl) return null; var all = Hunt.Of("suzu")!.Handles(w).ToArray();
         if (!n.Mine && !n.Hers) return Far(girl.Feet, w.Hunter.Feet) > 40 ? null : Hand(w, all, "suzu.carry", "Carry the basket for the girl", "suzu");
-        if (n.Hers) return null; if (all.FirstOrDefault(x => x.Id.StartsWith("suzu.lost.")) is { } lost && Far(lost.At, w.Hunter.Feet) < 12) return new(lost.Id, "[look] Pick it up", lost.At) { Near = true };
+        if (n.Hers) return null; if (all.FirstOrDefault(x => x.Id.StartsWith("suzu.lost.")) is { } lost && Far(lost.At, w.Hunter.Feet) < 12) return new(lost.Id, "[look] Pick up what fell out of the basket", lost.At) { Near = true };
         return Hand(w, all, "suzu.give", "Give the basket back to her", "suzu") ?? new("suzu.walk", "Walk with the girl to the mill", Far(girl.Feet, w.Hunter.Feet) > 7 || girl.Goal is not { } on ? girl.Feet : on) { Near = true };
     }
 
     /// <summary>Up the stair of the Maple Rest, into the room, and to sleep. By day one can sleep there too, until the evening.</summary>
     internal static Goal? Bed(ProjectGame w)
     {
-        var h = w.Hunter; string step = w.Fact("hunt.night"); var loft = Homes.Loft.Pillow; bool up = h.Feet.Y > Homes.Loft.Middle.Y - .5f, stair = h.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(h.Feet, Homes.Loft.Foot) < 7;
+        var h = w.Hunter; string step = w.Fact("hunt.night"); var loft = Homes.Loft.Pillow; bool up = h.Feet.Y > Homes.Loft.Middle.Y - .5f && Far(h.Feet, Homes.Loft.Middle) < 4, stair = h.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(h.Feet, Homes.Loft.Foot) < 7;
         if (step is "stair" or "room" or "night" && w.Running is Upstairs && up)
         {
             var all = Hunt.Of("night")!.Handles(w).ToArray(); if (step == "night") return Hand(w, all, "night.open", "Open the door to who knocks") ?? Hand(w, all, "night.bed", "Lie down again");
             return Hand(w, all, "night.water", "Give the dog water") ?? Hand(w, all, "night.scroll") ?? Hand(w, all, "night.bed", "Lie down and sleep") ?? At("night.in", "Go into the room", loft);
         }
-        bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room in the Maple Rest and sleep until the evening" : "Go up to your room in the Maple Rest and sleep";
+        bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room above the teahouse in Momiji and sleep until the evening" : "Go up to your room above the teahouse in Momiji and sleep";
         if (up) return new("night.sleep", day ? "[look] Sleep until the evening" : "Lie down and sleep", loft) { Near = true };
         return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
     }

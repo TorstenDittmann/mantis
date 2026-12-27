@@ -113,9 +113,11 @@ internal static class Goals
     /// <summary>The steps of everything that has a beginning and an end, from whoever has made it: a contract or a story by its name, and what it asks now. Null when it asks for nothing at the moment.</summary>
     private static readonly Func<ProjectGame, string, Goal?>[] Asked =
     [
-        (w, id) => Put(id, Pass.Steps.Next(w, id)), (w, id) => Put(id, Yokai.Steps.Next(w, id)),
+        (w, id) => Put(id, Pass.Steps.Next(w, id)), (w, id) => Put(id, Yokai.Steps.Next(w, id)), (w, id) => Put(id, Blade.Steps.Next(w, id)),
         Steps.Next,
     ];
+    /// <summary>Stories that nobody pays for. They are asked for when somebody has chosen their place on the map, and when nothing greater is left.</summary>
+    private static readonly string[] Small = ["gate", "watch", "nobody", "harp", "marsh", "stones", "saddle", "sister"];
     /// <summary>The usual shape of an answer.</summary>
     private static Goal? Put(string id, (string Do, Vector3 At)? step) => step is { } s ? new(id + "." + Bare(Front(s.Do)), Front(s.Do), s.At) : null;
     /// <summary>The key stands before the sentence, wherever its writer has put it, if there is only one.</summary>
@@ -129,6 +131,7 @@ internal static class Goals
         if (w.Fresh != "" && w.FreshTicks < Pages.Stamps + 150) return null;
         if (w.Running is { } hunt && !Beside(hunt)) return Ask(w, hunt.Id) ?? Any(w, hunt);
         if (w.Rival is { Hostile: true } foe) return new("fight", "Fight it, or run away from it", foe.Heart) { Near = true, Plain = "[guard] Turn its blow away, then [fire] cut. [run] You can also run" };
+        if (Ask(w, "road") is { } stopped) return stopped with { Near = true }; // Somebody has stopped one on the road by night.
         return (w.Running is { } along ? Ask(w, along.Id) : null) ?? Open(w);
     }
     /// <summary>What goes along with one while one does something else.</summary>
@@ -156,7 +159,7 @@ internal static class Goals
         if (Picked(w) is { } picked) return picked; if (First(w) is { } first) return first;
         if (w.Fact("parade.end") == "" && (Eve.Cut(w) || Eve.Called(w))) return Hut(w);
         // The nearest one stays the goal until it is done, or until it can only be done at another time of the day and something else can be done now.
-        var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Eve.Called(w) ? Hut(w) : Unseen(w) ?? Nothing(w); string now = w.Fact("goal.open");
+        var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Eve.Called(w) ? Hut(w) : Told(w, w.Hunter.Feet, 1e9f) ?? Unseen(w) ?? Nothing(w); string now = w.Fact("goal.open");
         // Where nothing has gone on for five minutes although one stands there, something else is asked for half a day.
         var one = all.FirstOrDefault(t => t.Id == now); if (one != null && Stands(w) > 60 * 300 && Far(one.At(w), w.Hunter.Feet) < 60) { w.Facts["goal.later"] = one.Id; one = null; } if (w.Fact("goal.later") is { Length: > 0 } late && all.Length > 1) all = all.Where(t => t.Id != late).ToArray();
         if (one == null || one.Hours is { } when && !In(w.Hour, when) && Far(one.At(w), w.Hunter.Feet) > 120 && all.Any(t => t.Hours is not { } h || In(w.Hour, h)))
@@ -165,6 +168,9 @@ internal static class Goals
         }
         return Goes(w, one);
     }
+    private static Goal? Told(ProjectGame w, Vector3 from, float far) => Small.Where(id => w.Fact("goal.later") != id).Select(id => Ask(w, id) is { At: not null } g ? (id, g) : default).Where(x => x.g != null && Far(x.g.At!.Value, from) < far).OrderBy(x => Far(x.g.At!.Value, w.Hunter.Feet) + (w.Fact("goal.open") == x.id ? -400 : 0)).FirstOrDefault() is { g: { } goal, id: var story } ? Holds(w, story, goal) : null;
+    /// <summary>A small story stays the goal until it is over, or until nothing has gone on for five minutes.</summary>
+    private static Goal Holds(ProjectGame w, string story, Goal goal) { if (w.Fact("goal.open") == story && Stands(w) > 60 * 300) w.Facts["goal.later"] = story; w.Facts["goal.open"] = story; return goal; }
     /// <summary>Nobody asks for anything, and it is too early for the last night: there are places that one has not seen.</summary>
     private static Goal? Unseen(ProjectGame w)
     {
@@ -185,6 +191,7 @@ internal static class Goals
     {
         if (w.Fact("goal.pick") is not { Length: > 0 } pick || Isle.Places.FirstOrDefault(p => p.Id == pick) is not { } place) return null;
         if (Tales.FirstOrDefault(t => t.May(w) && !t.Over(w) && Far(t.At(w), place.At) < place.Radius + 30) is { } tale) { if (Far(place.At, w.Hunter.Feet) < place.Radius) { w.Facts["goal.open"] = tale.Id; w.Facts.Remove("goal.pick"); } return Goes(w, tale); }
+        if (Told(w, place.At, place.Radius + 45) is { } told) return told;
         return new("place." + pick, "Go to " + Named(place), Heard.Only(w, pick) ? Ground.On(Heard.About(place)) : Ground.On(place.At)) { Place = pick };
     }
     /// <summary>On the map: this place is where one wants to go, or not any more.</summary>
