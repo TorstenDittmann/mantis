@@ -39,6 +39,10 @@ public sealed class DetailStream
         set => field = value is >= 1 and <= 16 ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = 2;
 
+    /// <summary>Optional likely next camera. Live terrain uses its view and lights to warm weight maps.
+    /// Foliage uses its eye to prepare plants within the existing retention distance.</summary>
+    public Scene? TerrainPrefetch { get; set; }
+
     /// <summary>Weight texels or scatter candidates per live call on the drawing thread, per terrain or
     /// foliage set. A row of weights can finish. Complete-detail draws ignore this limit.</summary>
     public int TerrainSamples

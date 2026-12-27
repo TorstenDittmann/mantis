@@ -588,4 +588,76 @@ public class TerrainMaterialTests
         Assert.Equal(0, ground.Waiting);
         Assert.Equal(65, Assert.IsType<TextureMap>(scene.Batches[0].Mesh.Shading!.Texture("weights")).Image.Width);
     }
+
+    [Fact]
+    public void CancelledWeightWorkerCannotPublishOverReloadedGround()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(default);
+        using var started = new ManualResetEventSlim();
+        using var gate = new ManualResetEventSlim();
+        int calls = 0;
+        float Mask(float x, float z)
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                started.Set();
+                gate.Wait(TimeSpan.FromSeconds(15));
+                throw new InvalidDataException("cancelled tile");
+            }
+            return .5f;
+        }
+        var materials = new TerrainMaterials(new("soil"), new("moss", Mask: Mask)) { ParallelMasks = true };
+        using var ground = new TerrainGeometry(terrain) { Background = true, Materials = materials, Shading = GroundShader() };
+        var scene = new Scene { ViewProjection = Lighting.DirectionalShadow(new(16, 0, 16), Vector3.UnitY, 40), Details = new() };
+        int Draw()
+        {
+            scene.Batches.Clear();
+            ground.AppendVisible(scene, 640, 480);
+            return Assert.IsType<TextureMap>(Assert.Single(scene.Batches).Mesh.Shading!.Texture("weights")).Image.Width;
+        }
+        try
+        {
+            Assert.Equal(1, Draw());
+            Assert.True(started.Wait(TimeSpan.FromSeconds(10)));
+            terrain.Set(8, 8, 1);
+            terrain.Unload(default);
+            terrain.Load(default);
+            Assert.Equal(1, Draw());
+            Assert.Equal(1, Volatile.Read(ref calls));
+        }
+        finally { gate.Set(); }
+        Assert.True(SpinWait.SpinUntil(() => Draw() == 65, TimeSpan.FromSeconds(10)));
+        Assert.Equal(0, ground.Waiting);
+        Assert.Equal(1 + 65 * 65, calls);
+    }
+
+    [Fact]
+    public void NextViewWarmsOutsideTheMarginWithoutChangingCurrentCoverage()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(default);
+        terrain.Load(new(3, 0));
+        int calls = 0;
+        var owner = Thread.CurrentThread;
+        float Mask(float x, float z) { Assert.Same(owner, Thread.CurrentThread); calls++; return .5f; }
+        using var ground = new TerrainGeometry(terrain)
+        {
+            Background = true, Materials = new(new("soil"), new("grass", Mask: Mask)), Shading = GroundShader()
+        };
+        var next = new Scene { ViewProjection = Lighting.DirectionalShadow(new(112, 0, 16), Vector3.UnitY, 12) };
+        var scene = new Scene
+        {
+            ViewProjection = Lighting.DirectionalShadow(new(16, 0, 16), Vector3.UnitY, 12),
+            Details = new() { TerrainPrefetch = next, Ahead = 0, TerrainSamples = 100000 }
+        };
+        ground.AppendVisible(scene, 640, 480);
+        Assert.Single(scene.Batches);
+        Assert.Equal(2 * 65 * 65, calls);
+        scene.ViewProjection = next.ViewProjection;
+        scene.Batches.Clear();
+        ground.AppendVisible(scene, 640, 480);
+        Assert.Equal(65, Assert.IsType<TextureMap>(Assert.Single(scene.Batches).Mesh.Shading!.Texture("weights")).Image.Width);
+        Assert.Equal(2 * 65 * 65, calls);
+    }
 }

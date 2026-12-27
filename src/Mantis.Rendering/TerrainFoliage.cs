@@ -151,6 +151,7 @@ public sealed class TerrainFoliage : IDisposable
     private readonly List<Task> _retiring = [];
     private Placement? _partial;
     private bool _packing;
+    private (Vector3 Eye, float Ahead, Vector3? Next)? _queueFor;
 
     // Exercises the same path on machines where threads are available.
     internal bool Incremental { get; init; } = OperatingSystem.IsBrowser();
@@ -267,6 +268,7 @@ public sealed class TerrainFoliage : IDisposable
     public void Clear()
     {
         CancelPartial();
+        _queueFor = null;
         _packing = false;
         Waiting = 0;
         foreach (var kind in _kinds)
@@ -312,6 +314,7 @@ public sealed class TerrainFoliage : IDisposable
 
     private void Invalidate(TerrainArea area)
     {
+        _queueFor = null;
         if (!area.Edit)
         {
             var tile = TerrainTile.FromQuad(area.X0, area.Z0);
@@ -358,41 +361,12 @@ public sealed class TerrainFoliage : IDisposable
         int samples = details?.TerrainSamples ?? 0;
         int edits = workers ? (_packing ? 0 : details!.Loads) : int.MaxValue;
         if (_own && _kinds.Length > 0) Follow(new(eye.X, eye.Z), ahead, workers ? details!.Loads : maxTiles);
-        _missing.Clear();
-        for (int k = 0; k < _kinds.Length; k++)
-        {
-            var kind = _kinds[k];
-            // Keep a tile a little longer than needed, so that small movements do not place it over and over.
-            float reach = kind.Layer.Reach, keep = reach + ahead + size / 2;
-            _remove.Clear();
-            foreach (var (tile, patch) in kind.Patches)
-                if (patch.Stale || Distance(tile) > keep) _remove.Add(tile);
-            foreach (var tile in _remove)
-            {
-                if (Distance(tile) > keep) Remove(kind, tile);
-                else if (Replace(kind, tile) is { } replacement)
-                {
-                    Remove(kind, tile);
-                    Join(kind, tile, replacement);
-                }
-            }
-            _remove.Clear();
-            foreach (var (tile, job) in kind.Jobs)
-                if (job.Stale || Distance(tile) > keep) _remove.Add(tile);
-            foreach (var tile in _remove)
-            {
-                Cancel(kind, tile);
-                // Ground that changes every tick would otherwise never show its plants.
-                if (Distance(tile) < reach && Replace(kind, tile) is { } replacement) Join(kind, tile, replacement);
-            }
-            foreach (var tile in _terrain.Tiles)
-                if (Distance(tile) is var distance && (distance < reach || workers && (distance < reach + ahead || kind.Jobs.ContainsKey(tile))) &&
-                    !kind.Patches.ContainsKey(tile))
-                    _missing.Add(new(distance >= reach, distance, k, tile));
-        }
-        _missing.Sort();
-        if (_partial is { } p && !p.Kind.Patches.ContainsKey(p.Tile) &&
-            (!Incremental || Distance(p.Tile) >= p.Kind.Layer.Reach + ahead)) CancelPartial();
+        // A stationary camera can consume the sorted queue in place. Any terrain change,
+        // failed call or memory arbitration requires a fresh distance order.
+        Vector3? next = workers ? details!.TerrainPrefetch?.Lighting?.EyeTime.AsVector3() : null;
+        bool reuse = workers && MaxInstanceBytes == long.MaxValue && _queueFor == (eye, ahead, next);
+        _queueFor = null;
+        if (!reuse) Refresh();
         // Count each placed tile and reserve what a previously refused tile would cost. A new tile
         // only changes this balance by the difference. Distance order matters only on overflow.
         int first = 0;
@@ -443,11 +417,12 @@ public sealed class TerrainFoliage : IDisposable
         // A tile without heights is not in the list yet.
         Waiting = _missing.Count(static want => !want.Later) + _unloaded * _kinds.Length;
         var uploads = new ResidentScene.UploadBudget(workers ? details!.TerrainUploadBytes : long.MaxValue);
+        bool stale = false;
         foreach (var kind in _kinds)
         {
             foreach (var patch in kind.Patches.Values)
             {
-                if (patch.Stale) Waiting++;
+                if (patch.Stale) { Waiting++; stale = true; }
                 if (kind.Layer.Shadow != null) Cast(patch, eye, kind.Layer.ShadowReach);
             }
             kind.Color.AppendTo(scene, ref uploads);
@@ -455,6 +430,64 @@ public sealed class TerrainFoliage : IDisposable
         }
         _packing = uploads.Pending > 0;
         Waiting += uploads.Pending;
+        if (workers && !limited && !stale) _queueFor = (eye, ahead, next);
+
+        void Refresh()
+        {
+            _missing.Clear();
+            for (int k = 0; k < _kinds.Length; k++)
+            {
+                var kind = _kinds[k];
+                // Keep a tile a little longer than needed, so that small movements do not place it over and over.
+                float reach = kind.Layer.Reach, keep = reach + ahead + size / 2;
+                _remove.Clear();
+                foreach (var (tile, patch) in kind.Patches)
+                    if (patch.Stale || Distance(tile) > keep) _remove.Add(tile);
+                foreach (var tile in _remove)
+                {
+                    if (Distance(tile) > keep) Remove(kind, tile);
+                    else if (Replace(kind, tile) is { } replacement)
+                    {
+                        Remove(kind, tile);
+                        Join(kind, tile, replacement);
+                    }
+                }
+                _remove.Clear();
+                foreach (var (tile, job) in kind.Jobs)
+                    if (job.Stale || Distance(tile) > keep) _remove.Add(tile);
+                foreach (var tile in _remove)
+                {
+                    Cancel(kind, tile);
+                    // Ground that changes every tick would otherwise never show its plants.
+                    if (Distance(tile) < reach && Replace(kind, tile) is { } replacement) Join(kind, tile, replacement);
+                }
+            }
+            // Finish the current scan even if two nearby tiles trade places. A newly visible
+            // tile still takes priority over speculative work. Keep exact distance order for Fit.
+            bool resume = false;
+            // Each layer has its own reach, but all of them use the same terrain bounds.
+            foreach (var tile in _terrain.Tiles)
+            {
+                float distance = Distance(tile);
+                float future = next is { } camera ? From(camera, tile) : float.PositiveInfinity;
+                for (int k = 0; k < _kinds.Length; k++)
+                {
+                    var kind = _kinds[k];
+                    float reach = kind.Layer.Reach;
+                    if ((distance < reach || workers && (distance < reach + ahead || kind.Jobs.ContainsKey(tile) ||
+                        future < reach && distance <= reach + ahead + size / 2)) &&
+                        !kind.Patches.ContainsKey(tile))
+                    {
+                        bool partial = _partial?.Tile == tile && _partial.Kind == kind;
+                        resume |= partial;
+                        float order = partial && MaxInstanceBytes == long.MaxValue ? -1 : distance;
+                        _missing.Add(new(distance >= reach, order, k, tile));
+                    }
+                }
+            }
+            _missing.Sort();
+            if (!resume && _partial is { } p && !p.Kind.Patches.ContainsKey(p.Tile)) CancelPartial();
+        }
 
         Plan? Replace(Kind kind, TerrainTile tile)
         {
@@ -526,11 +559,13 @@ public sealed class TerrainFoliage : IDisposable
             _missing.RemoveRange(_missing.Count - dropped, dropped);
         }
 
-        float Distance(TerrainTile tile)
+        float Distance(TerrainTile tile) => From(eye, tile);
+
+        float From(Vector3 camera, TerrainTile tile)
         {
             var (low, high) = _terrain.Range(tile);
             var min = new Vector3((float)((double)tile.X * size), low, (float)((double)tile.Z * size));
-            return Vector3.Distance(eye, Vector3.Clamp(eye, min, new(min.X + size, high, min.Z + size)));
+            return Vector3.Distance(camera, Vector3.Clamp(camera, min, new(min.X + size, high, min.Z + size)));
         }
     }
 

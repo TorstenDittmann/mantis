@@ -30,6 +30,7 @@ internal sealed class View : IDisposable
         _globals.SetTexture("gravel", Scenes.Ground("gravel"));
         _ground = new(game.Terrain)
         {
+            Background = true,
             Materials = Valley.Ground,
             Shading = assets.Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))
                 .With("needles", Scenes.Ground("needles")).With("moss", Scenes.Ground("moss")).With("rock", Scenes.Ground("rock")),
@@ -119,6 +120,16 @@ internal sealed class View : IDisposable
         _scene.Wind = ProjectGame.Weather.Wind(tick);
         // The eye opens below the trees.
         sky.Apply(_scene, .9f * Valley.Shade(camera.Eye.X, camera.Eye.Z));
+        // Tab can cut to the nearest bookmark at any time. Warm its ground and casters
+        // with spare streaming capacity while walking towards it.
+        if (!_details.Wait)
+        {
+            var next = game.NearbyView();
+            var future = _details.TerrainPrefetch ??= new Scene { SunShadows = _scene.SunShadows, LodPixelError = _scene.LodPixelError };
+            future.ViewProjection = next.ViewProjection(aspect, .1f, 3200);
+            future.Lighting = new(Lighting.DirectionalShadow(next.Eye, sky.LightDirection, 60), new(next.Eye, 0),
+                new(sky.LightDirection, 1), default, default);
+        }
         _ground.AppendVisible(_scene, (int)(1080 * aspect), 1080);
         _plants.Append(_scene);
         _scene.Batches.Add(_land);
