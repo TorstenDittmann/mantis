@@ -40,7 +40,22 @@ internal sealed class Resting
             if (_more-- <= 0) { _more = _dice.Next(6, 14); Now.Add(("wheel-stands", Watermill.Hub, _dice.Range(.5f, 1))); }
             Now.Add(("wheel-drips", Watermill.Hub + new Vector3(_dice.Range(-1, 1), -1.4f, _dice.Range(-1, 1)), _dice.Range(.5f, 1))); _wait = _dice.Next(35, 170);
         }
-        else if (Skies.Air.Dark(w) && Far(w.Hunter.Feet, Isle.Of("icefall").At) < 40) { _wait = _dice.Next(420, 1100); Now.Add(("ice-tightens", Isle.Of("icefall").At + new Vector3(_dice.Range(-9, 9), _dice.Range(3, 9), -14.6f), _dice.Range(.4f, 1))); }
+        else if (Far(w.Hunter.Feet, Isle.Of("icefall").At) < 40)
+        {
+            // By day the sun lies on it and it drips, by night it tightens.
+            bool cold = Skies.Air.Dark(w); _wait = cold ? _dice.Next(420, 1100) : _dice.Next(24, 130); Now.Add((cold ? "ice-tightens" : "ice-drips", Ground.On(Isle.Of("icefall").At + new Vector3(_dice.Range(-9, 9), 0, -14.6f), cold ? _dice.Range(3, 9) : .2f), _dice.Range(.4f, 1)));
+        }
+        else if (Far(w.Hunter.Feet, Isle.Of("bamboo").At) < 34)
+        {
+            // Small birds sleep in there and are gone by day. In the dark the stalks rub on each other.
+            bool dark = Skies.Air.Dark(w); _wait = dark ? _dice.Next(150, 420) : _dice.Next(260, 700); var (s, c) = SinCos(_dice.Range(0, 6.283f)); float off = _dice.Range(6, 15); Now.Add((dark ? "stalks-rub" : "bulbul", w.Hunter.Eyes + new Vector3(s * off, dark ? 2 : 6, c * off), _dice.Range(.45f, 1)));
+        }
+        else if (Far(w.Hunter.Feet, Isle.Of("hermit").At) < 30)
+        {
+            // By day the tits go through the eaves of the hut, one after another. At night there is an old roof, and what is left of the fire.
+            bool dark = Skies.Air.Dark(w); if (_more <= 0) { _more = dark ? 1 : _dice.Next(2, 6); var (s, c) = SinCos(_dice.Range(0, 6.283f)); _at = Ground.On(Isle.Of("hermit").At + new Vector3(s * 6, 0, c * 6), 3); }
+            Now.Add((!dark ? "tit" : _dice.Next(0, 3) == 0 ? "night-beam" : "embers-far", dark ? Ground.On(Isle.Of("hermit").At, 1) : _at, _dice.Range(.5f, 1))); _wait = --_more > 0 ? _dice.Next(30, 90) : dark ? _dice.Next(140, 460) : _dice.Next(300, 800);
+        }
         else if (w.Hour is > 19.5f or < 1.5f && Far(w.Hunter.Feet, Isle.Of("momiji").At) < 45 && w.Fact("hunt.wake") != "wake")
         {
             // Two cups, a door, somebody laughs. It comes always from the same house.

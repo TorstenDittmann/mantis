@@ -92,8 +92,9 @@ internal static partial class Roots
 
     public static void Tick(ProjectGame w)
     {
-        var h = w.Hunter; var p = h.Feet - Middle; var n = Of(w); n.PhaseBefore = n.Phase; n.BrightBefore = n.Bright; bool over = Over(w); float want = over ? .10f : n.Flinch > 0 ? .16f : n.Light; if (n.Flinch > 0) n.Flinch--; n.Bright += (want - n.Bright) * (n.Snap ? .16f : n.Flinch > 0 ? .06f : .012f); n.Phase += n.Rate / 60; if (n.Phase > 1000) { n.Phase -= 1000; n.PhaseBefore -= 1000; }
+        var h = w.Hunter; var p = h.Feet - Middle; var n = Of(w); n.PhaseBefore = n.Phase; n.BrightBefore = n.Bright; bool over = Over(w); float want = Buried(w) ? .46f : over ? .10f : n.Flinch > 0 ? .16f : n.Light; if (n.Flinch > 0) n.Flinch--; n.Bright += (want - n.Bright) * (n.Snap ? .16f : n.Flinch > 0 ? .06f : .012f); n.Phase += n.Rate / 60; if (n.Phase > 1000) { n.Phase -= 1000; n.PhaseBefore -= 1000; }
         for (int i = 0; i < Threads; i++) if (n.Fell[i] is > 0 and < 1) n.Fell[i] = Min(1, n.Fell[i] + 1 / 34f); if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land + .5f) { n.Stood = 0; return; }
+        Great.Promise.Goes_(w);
         // Nobody walks over a closed grave, and nobody goes through a gap that has grown shut.
         if (Buried(w) && Pit(w) is { } rim) h.Feet = rim; else if (Buried(w)) { float x = p.X / 1.35f, z = p.Z / 2.15f, d = Sqrt(x * x + z * z); if (d is < 1 and > .001f) h.Feet = Ground.Walk(h.Feet, new Vector3(p.X / d - p.X, 0, p.Z / d - p.Z), .34f); }
         for (int g = 0; g < Gaps.Length; g++) if (n.Shut[g] >= .6f)

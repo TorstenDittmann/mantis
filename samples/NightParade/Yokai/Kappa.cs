@@ -192,6 +192,7 @@ internal sealed partial class Kappa : Foe
     }
 
     /// <summary>Ticks until the blow is there.</summary>
+    public override Vector3 Striker => Mood is KappaMood.Swipe or KappaMood.Reach ? Body[ForeR].B : Head;
     public override int Soon => _hit ? -1 : Mood switch { KappaMood.Swipe => 24, KappaMood.Push => 34, KappaMood.Reach => 33, KappaMood.Leap => 47, _ => -1 } is >= 0 and var at && Ticks <= at ? at - Ticks : -1;
     public override void Touch()
     {

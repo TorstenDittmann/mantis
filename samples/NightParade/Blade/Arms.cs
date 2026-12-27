@@ -62,6 +62,8 @@ internal static class Arms
             if (h.Hook.Out) { h.Hook.Draw(canvas, Limbs, move * .5f, eyes); return; }
             float t = MathF.Min(1, (h.Hook.Change + blend) / (Hook.Takes / 2f)); if (t >= 1) t = MathF.Max(0, 2 - (h.Hook.Change + blend) / (Hook.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
         }
+        // Who fills a grave has the spade in both hands.
+        if (Great.Spade.Hands(canvas, game, Limbs, eyes)) return;
         // Nobody kneels with a sword before a god.
         if (h.Seated && game.Running is Great.Offering) return;
         // Who sits at a meal has other things in the hands.

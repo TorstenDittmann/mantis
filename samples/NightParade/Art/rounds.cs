@@ -2199,32 +2199,38 @@ if (args is ["curve", ..])
         if (Enumerable.Range(0, runs).Count(c => found[a, 2, c].Never) > 1) Wrong($"{ids[a]}: not even whoever knows it gets through");
     }
     float Hurt(int a) => Enumerable.Range(0, runs).Average(c => found[a, 1, c].Hurt); if (Hurt(0) + Hurt(1) + Hurt(2) > Hurt(7) + Hurt(8) + Hurt(9)) Wrong("the first three fights are harder than the last three");
+    wrong_ += View(["view", "3"]);
     Console.WriteLine($"{wrong_} wrong"); return wrong_ > 0 ? 1 : 0;
 }
-if (args is ["view", ..])
+if (args is ["view", ..]) return View(args) > 0 && args is [_, "check", ..] ? 1 : 0;
+int View(string[] args)
 {
-    // rounds.cs -- view [runs] [id ...]: does whoever follows the signs see what a foe does? For the 24 ticks before each blow of the foe that they fight: how often its head and what strikes are in the picture, how much of its body, how far the eyes are from it. And of all ticks: how often the eyes are inside a body.
-    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; string[] ids = args.Length > 2 ? args[2..] : ["ape", "mill", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots"]; var told = new string[ids.Length];
+    // rounds.cs -- view [runs] [id or id=stage ...]: does whoever follows the signs see what a foe does? For the 24 ticks before each blow of the foe that they fight, if it could reach them: how often its head and what strikes are in the picture, how much of its body, how far the eyes are from it. And of all ticks: how often the eyes are inside a body. WRONG is whoever shows what strikes less than 75 times of a hundred. "curve check" asks this too.
+    if (args is [_, "check", ..]) args = ["view", "3"]; int runs = args.Length > 1 ? int.Parse(args[1]) : 4, blind = 0; string[] ids = args.Length > 2 ? args[2..] : ["ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "soldiers=marsh:day@21", "askers=longroads:ask@21", "wheel=longroads:wheel@21", "spear=longroads:drill@20.5", "stander=still:none:goes@15", "nozuchi=nozuchi:near@11", "wetwoman=wetwoman:road@15", "round=hunt:parade:dark@4.1"]; var told = new string[ids.Length];
     Parallel.For(0, ids.Length, new() { MaxDegreeOfParallelism = 4 }, a =>
     {
-        int before = 0, head = 0, hand = 0, both = 0, all = 0, inside = 0, blows = 0, seen = 0; float body = 0, far = 0, least = 99; string where = "";
+        int before = 0, head = 0, hand = 0, both = 0, all = 0, inside = 0, blows = 0, seen = 0; float body = 0, far = 0, least = 99; string where = ""; var missed = new Dictionary<string, int>();
         for (int c = 0; c < runs; c++)
         {
-            string id = ids[a]; int seed = c * 7 + 1, fights = 0; bool ape = id == "ape"; var g = new ProjectGame { Staged = ape ? "litter" : "hunt:" + id + "@16.5" }; g.Reset(); var pilot = new Pilot(g, seed, .8f); var hand_ = new MantisProject.Blade.Reader("signs", seed); int last = -1; bool whole = true;
-            while (g.Tick < 60 * 60 * 25 && fights < 60 * 60 * 5 && g.Falls < 6 && !(ape ? g.Chapter == Chapter.Page : g.Chapter == Chapter.Free && g.Fact("hunt." + id) is "killed" or "bound" or "settled" or "none"))
+            string id = ids[a].Split('=')[0]; int seed = c * 7 + 1, fights = 0; bool ape = id == "ape", small = ids[a].Contains('='); var g = new ProjectGame { Staged = small ? ids[a].Split('=')[1] : ape ? "litter" : "hunt:" + id + "@16.5" }; g.Reset(); var pilot = new Pilot(g, seed, .8f); if (small) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+            var marsh = id == "soldiers" ? new MantisProject.Blade.MarshGuide("both", .8f, c) : null; var asks = id == "askers" ? new MantisProject.Blade.AskGuide("win", .8f, c) : null; var road = id == "spear" ? new MantisProject.Blade.RoadGuide("fight", .8f, c) : null; var stands = id == "stander" ? new MantisProject.Blade.StillGuide() : null; var rolls = id == "wheel" ? new MantisProject.Blade.WheelGuide("up", .8f, c) : null; var wet = id == "wetwoman" ? new MantisProject.Yokai.WetWomanGuide("beside") : null; var rushes = id == "nozuchi" ? new MantisProject.Blade.Reader("strikes", seed) : null;
+            PlayerCommand Leads() => marsh?.Press(g) ?? asks?.Press(g) ?? road?.Press(g) ?? stands?.Press(g) ?? rolls?.Press(g) ?? wet?.Press(g) ?? (rushes != null && g.Foes.FirstOrDefault(f => f.Here) is { } one ? rushes.Press(g, one) : (PlayerCommand?)null) ?? pilot.Think();
+            var hand_ = new MantisProject.Blade.Reader("signs", seed); int last = -1; bool whole = true;
+            while (g.Tick < 60 * 60 * (small ? 3 : 25) && fights < 60 * 60 * 5 && g.Falls < 6 && !(!small && (ape ? g.Chapter == Chapter.Page : g.Chapter == Chapter.Free && g.Fact("hunt." + id) is "killed" or "bound" or "settled" or "none")))
             {
-                var press = pilot.Think(); var h = g.Hunter; var foe = g.Stage == Stage.Play && h.Act != Act.Down && !g.Reading ? g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, h.Feet) < 26).MinBy(f => Exact.Far(f.Feet, h.Feet)) : null; if (foe != null) { fights++; press = hand_.Press(g, foe); }
+                var press = Leads(); var h = g.Hunter; var foe = g.Stage == Stage.Play && h.Act != Act.Down && !g.Reading ? g.Foes.Where(f => (f.Hostile || f.Soon >= 0) && f.Here && Exact.Far(f.Feet, h.Feet) < 26).MinBy(f => Exact.Far(f.Feet, h.Feet)) : null; if (foe != null) { fights++; press = hand_.Press(g, foe); }
                 g.StepCommand(press); if (foe == null || h.Act is Act.Held or Act.Down or Act.Thrown) { last = -1; continue; }
                 all++; float gap = foe.Body.Min(b => { var o = b.B - b.A; float t = o.LengthSquared() < .0001f ? 0 : Math.Clamp(System.Numerics.Vector3.Dot(h.Eyes - b.A, o) / o.LengthSquared(), 0, 1); return System.Numerics.Vector3.Distance(h.Eyes, b.A + o * t) - b.Radius; }); least = MathF.Min(least, gap); if (gap < .05f) { inside++; if (where == "") where = $"{foe}".Split(' ')[0] + " " + g.Tick; }
-                int soon = foe.Soon; if (soon is < 0 or > 24) { if (last >= 0) { blows++; if (whole) seen++; whole = true; } last = -1; continue; }
-                last = soon; before++; bool u = In(foe.Head), v = In(foe.Striker); if (u) head++; if (v) hand++; if (u && v) both++; else whole = false; body += foe.Body.Average(b => (In(b.A) ? .5f : 0) + (In(b.B) ? .5f : 0)); far += System.Numerics.Vector3.Distance(h.Eyes, foe.Head);
+                int soon = foe.Soon; if (soon is < 0 or > 24 || foe.Marks is { } lands && lands.Leave(h.Feet) is { Out: > .3f }) { if (last >= 0) { blows++; if (whole) seen++; whole = true; } last = -1; continue; }
+                last = soon; before++; bool u = In(foe.Head), v = In(foe.Striker); if (u) head++; if (v) hand++; if (u && v) both++; else { whole = false; string miss = $"{foe}".Split(' ')[0]; miss = miss.Contains('.') ? miss.Split('.')[^1] : miss; if (Environment.GetEnvironmentVariable("WHY") != null) miss += $" '{MantisProject.Tale.Goals.Current(g)?.Do}' {last} {Exact.Far(foe.Feet, h.Feet):0.0} {h.Act}"; missed[miss] = missed.GetValueOrDefault(miss) + 1; } body += foe.Body.Average(b => (In(b.A) ? .5f : 0) + (In(b.B) ? .5f : 0)); far += System.Numerics.Vector3.Distance(h.Eyes, foe.Head);
                 // The picture is 70 degrees high and 16 to 9.
                 bool In(Vector3 at) { var o = at - h.Eyes; var z = h.Sight; var x = Exact.Right(h.Ahead); var y = System.Numerics.Vector3.Cross(x, z); float d = System.Numerics.Vector3.Dot(o, z); if (d < .25f) return false; float t = MathF.Tan(.61f); return MathF.Abs(System.Numerics.Vector3.Dot(o, y)) < d * t && MathF.Abs(System.Numerics.Vector3.Dot(o, x)) < d * t * 16 / 9; }
             }
         }
-        float n = Math.Max(1, before); told[a] = $"{ids[a],-10}| {blows,5} | {100 * head / n,5:0} {100 * hand / n,5:0} {100 * both / n,5:0} | {100 * body / n,5:0} | {far / n,5:0.0} | {100f * seen / Math.Max(1, blows),5:0} | {100f * inside / Math.Max(1, all),5:0.0} | {least,5:0.00} {where}";
+        // Who stands still in the bamboo strikes from behind, and one is to hear it. The guest has no blow that one could read.
+        float n = Math.Max(1, before); bool hides = before > 0 && 100 * hand / n < 75 && !ids[a].StartsWith("stander"); if (hides) Interlocked.Increment(ref blind); told[a] = (hides ? "WRONG " : "") + $"{ids[a].Split('=')[0],-10}| {blows,5} | {100 * head / n,5:0} {100 * hand / n,5:0} {100 * both / n,5:0} | {100 * body / n,5:0} | {far / n,5:0.0} | {100f * seen / Math.Max(1, blows),5:0} | {100f * inside / Math.Max(1, all),5:0.0} | {least,5:0.00} {where} | {string.Join(", ", missed.OrderByDescending(m => m.Value).Take(4).Select(m => $"{m.Key} {100 * m.Value / n:0}"))}";
     });
-    Console.WriteLine($"{"",-10}| blows |  head  hand  both |  body |   far | whole | inside% | nearest"); foreach (string line in told) Console.WriteLine(line); return 0;
+    Console.WriteLine($"{"",-10}| blows |  head  hand  both |  body |   far | whole | inside% | nearest | not seen during"); foreach (string line in told) Console.WriteLine(line); return blind;
 }
 if (args is ["contract", var id, ..])
 {
