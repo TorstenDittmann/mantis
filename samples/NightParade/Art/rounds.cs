@@ -1329,6 +1329,35 @@ if (args is ["parade", "echo"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "stones"])
+{
+    // The game of stones along the roads: it begins after the mill, the answer always lies where the thing under the cup said, it ends at the teacher's hut, and whoever walks ahead knows you.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); Wait(g, 130); return g; }
+    void Wait(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(default); } void Goes(ProjectGame g, Vector3 to) { g.Hunter.Feet = g.Hunter.FeetBefore = Ground.On(to); Wait(g, 130); }
+    Vector3 Spot(string id) => MantisProject.Tale.Stones.Everywhere.First(s => s.Id == id).At; Vector3 Seat(string id) => MantisProject.Tale.Stones.Everywhere.First(s => s.Id == id).Eye; Vector3 Away(string id) => MantisProject.Tale.Stones.Everywhere.Where(s => s.Id != id).MaxBy(s => MantisProject.Exact.Far(s.At, Spot(id))).Eye; const string Before = "hunt.ape=settled+ape.name=Hihi+hunt.wake=none+hunt.home=none+otama=told+hunt.otama=none+hunt.night=none";
+    foreach (var (site, at, _) in MantisProject.Tale.Stones.Everywhere) Ask($"{site}: {MantisProject.Exact.Far(at, Isle.Of(site).At):0} m from the place, {Isle.RoadOff(at.X, at.Z):0.0} m beside the road", MantisProject.Exact.Far(at, Isle.Of(site).At) is > 8 and < 90 && Isle.RoadOff(at.X, at.Z) is > 3 and < 6);
+    Ask("nothing stands there before the mill", At($"at:-420,-235,90:{Before}+roads.first=tokuji@11").Fact("stones.at") == ""); Ask("afterwards something does", At($"at:-420,-235,90:{Before}+hunt.mill=settled+mill.paid=1+roads.first=tokuji@11").Fact("stones.at") != "");
+    foreach (string how in new[] { "strong", "careless" })
+    {
+        var w = At("stones:charcoal@11"); string road = "charcoal", end = ""; int put = 0; bool true_ = true;
+        for (; put < 40 && end == ""; )
+        {
+            string at = w.Fact("stones.at"), board = w.Fact("stones.board"); var hand = MantisProject.Tale.Stones.Handles(w).ToArray(); if (hand.FirstOrDefault(x => x.Id == "stones.bow") is { } bow) { bow.Use(w); end = w.Fact("stones.end"); break; }
+            if (!hand.Any(x => x.Id == "stones.board")) { Ask($"{how}: no stone can be put down at {at}, {MantisProject.Exact.Far(w.Hunter.Feet, Spot(at)):0.0} m away", false); break; }
+            int cross = how == "strong" ? MantisProject.Tale.Stones.Answer(board, 'w') : board.IndexOf('.', 9 * (put % 9)); MantisProject.Tale.Stones.Plays(w, at, cross); put++; end = w.Fact("stones.end"); string next = w.Fact("stones.next"); if (w.Fact("told." + next) == "") Ask($"{how}: the map says nothing about {next}", false);
+            if (MantisProject.Tale.Stones.Handles(w).Any()) Ask($"{how}: a second stone at {at}", false); Goes(w, Away(at)); Goes(w, Seat(next)); true_ &= w.Fact("stones.at") == next; road += " " + next; if (end == "") { if (w.Fact("stones.board").Count(c => c == 'b') != board.Count(c => c == 'b') + 1) Ask($"{how}: no answer at {next}", false); if (put < 7 && MantisProject.Tale.Stones.Five(w.Fact("stones.board"), 'b') != null) Ask($"{how}: over after {put}", false); }
+        }
+        if (end == "lost") { Goes(w, Away(w.Fact("stones.at"))); Goes(w, Seat("hermit")); }
+        Ask($"{how}: {end} after {put} stones, {road}", end != "" && true_ && put >= 5 && w.Fact("stones.at") == "hermit" && w.Tick > 0); var tea = MantisProject.Tale.Stones.Handles(w).FirstOrDefault(x => x.Id == "stones.tea"); Ask($"{how}: a cup stands there", tea != null); tea?.Use(w); Ask($"{how}: once", !MantisProject.Tale.Stones.Handles(w).Any() && MantisProject.Tale.Stones.Calls(w) == null);
+    }
+    foreach (var (put, ends) in new[] { ("", ""), ("4", ""), ("9", "won") })
+    {
+        var w = At("hunt:parade:lead@3.7"); if (put != "") w.Facts["stones.n"] = put; if (ends != "") w.Facts["stones.end"] = ends; var random = new Mantis.Core.SeededRandom(3, 5); float low = 0; for (int i = 0; i < 60 * 45 && w.Running != null; i++) { w.StepCommand(w.Running.Guide(w, random, .8f)); low = MathF.Max(low, MantisProject.Tale.Front.Bowed(w)); }
+        Ask($"with {(put == "" ? "no" : put)} stones whoever walked ahead bows by {low:0.00}, light in hand: {w.Hunter.Lamp.Lit}", put == "" ? low == 0 : low > .9f);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "omens"])
 {
     // The two signs in words for what helps against each great one: said once, to somebody known, and gone when the great one is gone.

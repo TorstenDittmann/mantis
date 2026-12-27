@@ -115,7 +115,7 @@ internal sealed class Morning(int which) : Hunt
     private void Hops(ProjectGame w, Follower f, Vector3 to, float pace) { if (f.Home) { f.Up *= .6f; f.Ahead = Turn(f.Ahead, Scale(Unit(Flat(Road.On(Road.At.Length - 12) - f.Feet)), 1), .06f); return; } Hop(w, f, to, pace); if (Far(f.Feet, to) < .12f) f.Home = true; }
     private void Hop(ProjectGame w, Follower f, Vector3 to, float pace)
     {
-        var way = Flat(to - f.Feet); float far = Length(way), step = Math.Min(far, pace / 60); if (far < .02f) return; f.Ahead = Turn(f.Ahead, Unit(way), .16f); f.Feet = Ground.On(f.Feet + Scale(Unit(way), step)); float was = f.Went; f.Went += step / .62f; f.Up = MathF.Abs(MathF.Sin(f.Went * MathF.PI));
+        var way = Flat(to - f.Feet); float far = Length(way), step = Math.Min(far, pace / 60); if (far < .02f) return; f.Ahead = Turn(f.Ahead, Unit(way), .16f); f.Feet = Ground.On(f.Feet + Scale(Unit(way), step)); float was = f.Went; f.Went += step / (pace > 2 ? 1.25f : .62f); f.Up = MathF.Abs(MathF.Sin(f.Went * MathF.PI));
         if ((int)was != (int)f.Went) w.Cue(Mine.Sound, f.Feet, f.Pace > 2 ? .75f : .45f);
     }
 
