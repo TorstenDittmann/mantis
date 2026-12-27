@@ -295,7 +295,8 @@ public sealed partial class GameSession
         for (int i = 0; i <= last; i++)
         {
             if (!JsonNode.DeepEquals(frameAt(i), session.Snapshot()))
-                throw new InvalidDataException($"Replay disagrees with game state or events at tick {game.Tick}.");
+                throw new InvalidDataException($"Replay disagrees with game state or events at tick {game.Tick}."
+                    + ((string?)data["build"] != game.Build ? " The run comes from another build of the game. If this one is older, leave out --no-build (noBuild), otherwise record the run again." : ""));
             if (game.Tick < session.LastTick && !session.Step())
                 throw new InvalidDataException($"Replay continued after completion at tick {game.Tick}.");
         }

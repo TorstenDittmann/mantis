@@ -23,8 +23,8 @@ public static class RecordedPlay
 
     private static JsonObject Open(Game game, string path)
     {
-        using var stream = Assets.Open(game.GetType().Assembly, path) ?? throw new InvalidDataException(
-            $"There is no Assets/{path} yet. Play the game with mantis play --steps STEPS --route Assets/{path}, or with saveAs in the MCP tool play.");
+        using var stream = Assets.Open(game.GetType().Assembly, path) ?? throw new FileNotFoundException(
+            $"There is no Assets/{path} yet. Play the game with mantis play --steps STEPS --route Assets/{path}, or with saveAs in the MCP tool play.", path);
         using var reader = new StreamReader(stream);
         return Parse(reader.ReadToEnd());
     }

@@ -29,6 +29,8 @@ internal static class Api
         if (dot <= 0 || Find(name[..dot]) is not { Count: > 0 } owners) return null;
         string member = name[(dot + 1)..];
         var found = owners.SelectMany(o => Members(o).Where(m => m.Name.Equals(member, StringComparison.OrdinalIgnoreCase)).Select(m => (Owner: o, Member: m))).ToArray();
+        // What a game overrides is often declared further down.
+        if (found.Length == 0 && Bases(owners[0]) is [var below, ..]) return Read($"{below}.{member}", all);
         if (found.Length == 0)
             throw new ArgumentException($"{owners[0].Name} has no public member '{member}'. It has {string.Join(", ", owners.SelectMany(Members).Select(m => m.Name).Distinct())}.");
         return string.Join("\n\n", found.Select(f => $"# {f.Owner.Name}.{f.Member.Name}\n\n```csharp\n{f.Member.Signature}\n```\n"

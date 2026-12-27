@@ -8,6 +8,10 @@ Torsten asked how a coding agent that builds a game with Mantis could have it ea
 - **Doctor:** `targets.android` and `targets.ios` are true only where an export can work, and `missing` says what to install.
 - **Setup:** `mantis new` writes `.mcp.json` and `.codex/config.toml` with the plain command `mantis`. The installer of the other change has to put it on the `PATH`.
 
+## What fresh agents tripped over
+
+Four agents built the same small game, two with the tool from before this change and two with it. Their reports led to these fixes: a warning when `--no-build` shows an older game, `check` without a recording, events that are not pushed out by footsteps, lookup of inherited members, and notes on lamps, exposure, win screens and enemies that react.
+
 ## Left open
 
 - `walkTo` goes straight and does not find a way around walls. It could ask a `NavMesh` when the game has one.

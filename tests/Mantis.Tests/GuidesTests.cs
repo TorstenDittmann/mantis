@@ -95,6 +95,7 @@ public sealed class GuidesTests
         Assert.Contains("protected abstract void OnCommand(PlayerCommand command)", Guides.Read("commandgame"));
         Assert.Contains("members of Game", Guides.Read("CommandGame"));
         Assert.Contains("orbit by player input", Guides.Read("CameraDirector.Turn"));
+        Assert.Contains("# Simulation.IsComplete", Guides.Read("CommandGame.IsComplete"));
         Assert.Contains("It has ", Assert.Throws<ArgumentException>(() => Guides.Read("CameraDirector.Fly")).Message);
         Assert.Contains(Guides.Search("SeededRandom"), f => f.Topic == "SeededRandom");
     }

@@ -53,6 +53,8 @@ mantis compare before.json after.json
 mantis capture --tick 120 --out look.png
 ```
 
+Leave out `--no-build` after an edit. `run` and `capture` have hosts of their own, and a build of one does not update the other.
+
 Exit code 1 from compare means that the recordings differ. Use a new file name for each recording and picture.
 
 ## Show it to the owner

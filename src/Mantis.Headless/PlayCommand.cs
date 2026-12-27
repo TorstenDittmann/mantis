@@ -189,13 +189,21 @@ internal static class PlayCommand
             if (stopped != null) summary["notPlayed"] = stopped;
             if (route != null) summary["saved"] = !stuck;
             if (route != null && stuck) summary["notSaved"] = "A step was blocked, so the file was left as it was. Go on from a tick before that step.";
-            summary["events"] = new JsonArray([.. _events.TakeLast(MaxEvents).Select(e =>
+            // Footsteps must not push out the one hit that matters: leave out the oldest of the most frequent kind first.
+            var shown = _events.ToList();
+            while (shown.Count > MaxEvents)
+            {
+                string often = shown.CountBy(e => e.Event.Kind).MaxBy(k => k.Value).Key;
+                shown.RemoveAt(shown.FindIndex(e => e.Event.Kind == often));
+            }
+            summary["events"] = new JsonArray([.. shown.Select(e =>
             {
                 var item = TraceData.Event(e.Event);
                 item.Insert(0, "tick", e.Tick);
                 return (JsonNode)item;
             })]);
-            if (_events.Count > MaxEvents) summary["earlierEvents"] = _events.Count - MaxEvents;
+            if (shown.Count < _events.Count)
+                summary["eventCounts"] = new JsonObject(_events.CountBy(e => e.Event.Kind).Select(k => KeyValuePair.Create(k.Key, (JsonNode?)k.Value)));
             if (_changed) summary["note"] = "The game has changed since the earlier run, so its inputs led to another state than before.";
             output.WriteLine(summary.ToJsonString());
             return 0;
