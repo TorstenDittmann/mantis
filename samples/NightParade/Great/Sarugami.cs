@@ -57,7 +57,7 @@ internal sealed class Sarugami : Foe
     /// <summary>Its eyes go from one to the other. Five times in thirteen seconds is more than an old head can bear.</summary>
     private void Turns(bool dogward)
     {
-        if (Dogward == dogward) return; Dogward = dogward; _since = Age; _turns.RemoveAll(t => Age - t > 780); _turns.Add(Age); if (_turns.Count < 5) return;
+        if (Dogward == dogward) return; Dogward = dogward; _since = Age; _turns.RemoveAll(t => Age - t > 780); _turns.Add(Age); if (_turns.Count < (Repairs.Bare(_w) ? 3 : 5)) return;
         _turns.Clear(); Dizzies++; _bled = 0; Go(Rite.Dizzy); _w.Cue("breath", Head, 1.4f); if (Dizzies == 1) _w.Once("It does not know any more where to look. Now.", 100);
     }
     /// <summary>Your back, or its baskets in the grass.</summary>
@@ -115,6 +115,7 @@ internal sealed class Sarugami : Foe
         switch (Mood)
         {
             case Rite.Regards:
+                if (Age == 110 && !Favour.None && !Repairs.Bare(_w)) _w.Once("It holds its sleeve before its face when it turns to the altar.", 260);
                 if (dog.Mood is Dogs.Away or Dogs.Hurt && Dogward) Turns(false); if (Ticks > (Dogward ? 70 : 150)) Go(Dogward ? Ashamed ? Rite.Calls : Rite.Reaches : Rite.Comes); break;
             // It answers a bow. A god has time.
             case Rite.Bows: face = Ticks < 74 ? toward : Unit(it); if (Ticks > 104) Go(Rite.Regards); break;
@@ -130,6 +131,7 @@ internal sealed class Sarugami : Foe
                 if (Ticks == 480) _w.Once("It holds your dog like a child. Each time it looks at the baskets, the dog barks.", 220); if (Ticks % 1500 == 1100) _w.Tell("Kick over a basket. It cannot bear that.", 220); break;
             case Rite.Opens: if (Ticks == 26) Free(); if (Ticks > 60) { _wait = 30; _strikes = 0; Go(Rite.Comes); Turns(false); } break;
             case Rite.Comes:
+                if (_vain > 0) { _vain--; face = Unit(Flat(Repairs.Mirror - Feet)); turn = .08f; break; }
                 speed = far > 2.9f ? far > 6 ? 3.4f : 2.5f : 0;
                 if (_strikes >= 2 && _anger == 0) { Go(Rite.Regards); Turns(true); break; }
                 if (--_wait <= 0 && h.Act is not (Act.Down or Act.Thrown))
@@ -169,7 +171,9 @@ internal sealed class Sarugami : Foe
         var dog = _w.Dog; if (dog.Mood is Dogs.Away or Dogs.Hurt) { Go(Rite.Regards); return; } way = Unit(it); float left = Length(it); speed = left > 2.6f ? 2.1f : 0; if (Ticks == 40 && Taken == 0) _w.Once("It looks at your dog. Offend it: turn your back, or kick over the baskets.", 220); if (Ticks > long_ && left < 4.6f) Take();
     }
     private float _slips;
-    private void Rest() { _wait = (Ashamed ? 80 : 100) + _dice.Next(0, 70) - 12 * Math.Min(_anger, 4); Go(Rite.Comes); }
+    /// <summary>With the mirror uncovered it looks over to itself after every blow, and whoever stands behind it then has its back.</summary>
+    private int _vain;
+    private void Rest() { if (Repairs.Bare(_w)) { _vain = 80; _w.Once("It looks past you, into the mirror.", 200); } _wait = (Ashamed ? 80 : 100) + _dice.Next(0, 70) - 12 * Math.Min(_anger, 4); Go(Rite.Comes); }
     private bool Falls() { if (Ashamed || Health > 50) return false; Ashamed = true; _w.Hush(); Go(Rite.Drops); return true; }
     /// <summary>Where the dog lies: in the arm, and before that in the hand that lifts it.</summary>
     public Vector3 Lap { get { float low = Mood == Rite.Takes ? 1 - Easing.Smooth((Ticks - 24) / 56f) : 0; return Feet + new Vector3(0, float.Lerp(1.10f, .34f, low) * Size, 0) + Scale(Ahead, float.Lerp(.42f, .86f, low) * Size) + Scale(Right(Ahead), -.02f * Size); } }

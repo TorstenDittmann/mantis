@@ -69,7 +69,7 @@ internal sealed class Nurse : Foe
         {
             // She teaches it without a word. The light stops for one beat, and then a root lies there. It stands still. Something creaks behind you, and when you turn back, the first one is closer.
             case Care.Sleeps:
-                n.Snap = Age < 60; if (Age < 40) n.Light = 0; if (Age == 1) _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); if (Age == 24) Front(1)?.Lies(h.Feet, 13); if (Age == 330) { var r = Front(-1); if (r != null) { _w.Cue("roots-grow", Roots.Foot(r.Gap, .5f), 1.3f); r.Lies(h.Feet, 5); } } break;
+                n.Snap = Age < 60; if (Age < 40) n.Light = 0; if (Age == 1) _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); if (Age == 24) Front(1)?.Lies(h.Feet, 13); if (Age == 330) { var r = Front(-1); if (r != null) { _w.Cue("roots-grow", Roots.Foot(r.Gap, .5f), 1.3f); r.Lies(h.Feet, 5); } } if (Age == 760 && !Favour.None && !Repairs.Smokes(_w)) _w.Once("At the foot of the grave stands cold incense. Round it nothing grows.", 280); break;
             case Care.Wall: if (Health <= 50) { Go(Care.Lets); _w.Facts["roots.half"] = "1"; Dark = true; Turns = 110; Nights = 1; _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1.3f); _w.Stop(3); return; } if (Far(h.Feet, Feet) < 3.1f && Ticks > 150 && !seen && h.Act is not (Act.Down or Act.Thrown)) { Go(Care.Reaches); _w.Cue("roots-grow", Heart, 1); } break;
             case Care.Reaches: if (seen && Ticks < Reach) { Ticks--; break; } if (Ticks > Reach + 60) Go(Care.Wall); break;
             // She lets go of the wall.

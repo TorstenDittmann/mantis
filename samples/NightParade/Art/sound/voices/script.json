@@ -803,6 +803,60 @@
   "text": "“We were four,” says somebody. “If I had not let go, we would be four.”"
  },
  {
+  "id": "f6e888fc",
+  "who": "-",
+  "says": "We only wanted you to be warm tonight.",
+  "text": "“We only wanted you to be warm tonight.”"
+ },
+ {
+  "id": "58001a30",
+  "who": "-",
+  "says": "My wife says that I laugh in my sleep.",
+  "text": "“My wife says that I laugh in my sleep.”"
+ },
+ {
+  "id": "5825f240",
+  "who": "-",
+  "says": "You never told me about it, never.",
+  "text": "“You never told me about it, never.”"
+ },
+ {
+  "id": "1f840349",
+  "who": "-",
+  "says": "Somebody stood before my door tonight.",
+  "text": "“Somebody stood before my door tonight.”"
+ },
+ {
+  "id": "7e14f055",
+  "who": "-",
+  "says": "The village made the bargain, not I.",
+  "text": "“The village made the bargain, not I.”"
+ },
+ {
+  "id": "9f7351a9",
+  "who": "-",
+  "says": "I have measured it with my own hand.",
+  "text": "“I have measured it with my own hand.”"
+ },
+ {
+  "id": "3a05665d",
+  "who": "-",
+  "says": "That is not what I saw up there.",
+  "text": "“That is not what I saw up there.”"
+ },
+ {
+  "id": "b5a75b0c",
+  "who": "-",
+  "says": "Upstairs is let, to somebody else.",
+  "text": "“Upstairs is let, to somebody else.”"
+ },
+ {
+  "id": "aa26ad45",
+  "who": "-",
+  "says": "The road goes down to the river there.",
+  "text": "“The road goes down to the river there.”"
+ },
+ {
   "id": "250c4ff1",
   "who": "oyuki",
   "says": "I have to be up there before it gets dark. It does not light the lamp when it is alone.",
@@ -6684,6 +6738,42 @@
   "text": "“I only carry them,” says Matahachi."
  },
  {
+  "id": "37d5bb28",
+  "who": "-",
+  "says": "Last watch.",
+  "text": "A helmet stands on the road. Inside it somebody has written: “Last watch.”"
+ },
+ {
+  "id": "1c1fba8e",
+  "who": "-",
+  "says": "Momiji",
+  "text": "A broom stands on the road, and leans on nothing. “Momiji” is cut into its handle."
+ },
+ {
+  "id": "bddd2eb8",
+  "who": "-",
+  "says": "Wolf shrine.",
+  "text": "A pail stands on the road. It is dry, and into its bottom is burnt: “Wolf shrine.”"
+ },
+ {
+  "id": "6b87653b",
+  "who": "-",
+  "says": "Last watch.",
+  "text": "“Last watch.”\\nWritten in a helmet"
+ },
+ {
+  "id": "2dd7cb73",
+  "who": "-",
+  "says": "Momiji.",
+  "text": "“Momiji.”\\nCut into a broom"
+ },
+ {
+  "id": "837658e5",
+  "who": "-",
+  "says": "Wolf shrine.",
+  "text": "“Wolf shrine.”\\nBurnt into a pail"
+ },
+ {
   "id": "b6883d33",
   "who": "roll",
   "says": "What do they call you?",
@@ -9214,6 +9304,12 @@
   "says": "No light? On this road? Take that one. No, no money. Take it.",
   "text": "“No light? On this road? Take that one. No, no money. Take it.”",
   "how": "friendly, worried"
+ },
+ {
+  "id": "1c48b286",
+  "who": "keeper",
+  "says": "The owl on the dead pine looks at me when I pass. One night she looked past me. I went home.",
+  "text": "“The owl on the dead pine looks at me when I pass. One night she looked past me. I went home.”"
  },
  {
   "id": "bf1a8b2b",

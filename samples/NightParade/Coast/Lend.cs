@@ -184,6 +184,8 @@ internal sealed class Lend : Hunt
     /// <summary>For whoever has bound them: whenever it stops raining, something in the bag knocks three times.</summary>
     internal static void Bag(ProjectGame w)
     {
+        // The contract ends while the eyes are still closed, and after it nobody else opens them.
+        if (w.Running is not Lend) { var n = Of(w); n.LidWas = n.Lid; n.Lid = MathF.Max(0, n.Lid - 1 / 34f); }
         // This one morning is dry until the nets are out.
         if (w.Fact("ladle.dawn") != "" && w.Hour is > 9 or < 4.6f && !Night(w)) w.Facts.Remove("ladle.dawn");
         if (w.Tick % 60 == 0 && Beached(w) && Done(w) != "" && (w.Hour is > 10 or < 5 || Far(w.Hunter.Feet, Isle.Of("amagaura").At) > 250)) w.Facts["ladle.shed"] = "1";
