@@ -3,7 +3,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.sh | sh
 #
-# MANTIS_VERSION=0.4.0-beta.13  installs that version, also an older one.
+# MANTIS_VERSION=X.Y.Z          installs that version, also an older one.
 # MANTIS_NO_PATH=1              leaves your shell profile alone.
 # GITHUB_TOKEN                  is sent to api.github.com only, if it is set, for a higher rate limit.
 #
@@ -66,7 +66,7 @@ main() {
     version="${MANTIS_VERSION:-}"
     version="${version#v}"
     if [ -z "$version" ]; then
-        list=$(releases) || fail "GitHub did not list the releases. Try again later, or name a version with MANTIS_VERSION=0.4.0-beta.13."
+        list=$(releases) || fail "GitHub did not list the releases. Try again later, or name a version with MANTIS_VERSION=X.Y.Z."
         version=$(printf '%s\n' "$list" | newest)
         [ -n "$version" ] || fail "no release with a download was found at https://github.com/$repo/releases"
     fi

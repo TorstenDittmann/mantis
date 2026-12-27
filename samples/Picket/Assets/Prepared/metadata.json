@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "9f413eb5d71e817a5ed4a2d26c7d82a607cd929ef2941af2f8fe12e6a014680f",
+  "fingerprint": "17af09eac2e9c739e5e94f5effeda201258a13b9f0c418dbf106ef080861bf74",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original sounds and surface function by the Mantis authors, MIT",
@@ -45,6 +45,6 @@
     "Prepared/e945e7bd895b0db7116354038dbb640c94e2bcff506818b12c503cdbfd7d689a.wav": "e945e7bd895b0db7116354038dbb640c94e2bcff506818b12c503cdbfd7d689a",
     "manifest.json": "0c09bff6ca8fe6401f394fafd8e753dec7b7c862cb5e7075cd4f0e8d254b3125"
   },
-  "toolVersion": "0.4.0-beta.14",
+  "toolVersion": "0.4",
   "target": "universal"
 }

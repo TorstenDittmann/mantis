@@ -3,7 +3,8 @@ name: Deploy website
 on:
   push:
     branches: [main]
-    paths: ['website/**']
+    # The guides and the list of releases come from docs.
+    paths: ['website/**', 'docs/*.md']
   workflow_dispatch:
 
 permissions:

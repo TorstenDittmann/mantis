@@ -1,4 +1,4 @@
-// Install published releases with install.sh or install.ps1, and with the mise configuration in the docs, the way a new
+// Install published releases with install.sh or install.ps1, and with mise, the way a new
 // user does: in an empty home folder, from GitHub. It needs a network. Set GITHUB_TOKEN if the API limits your address.
 // Usage: dotnet run tests/install.cs -- [--mise]
 //   --mise  also install through mise, which has to be on the PATH
@@ -13,15 +13,29 @@ using Mantis.Tools;
 
 // Two published betas. The newer one has two digits, so sorting versions as text would put beta.9 above it.
 const string Old = "0.4.0-beta.12", Pinned = "0.4.0-beta.13";
+// These kits have no bin folder, so mise needs more than the line in the guide.
+const string MiseConfig = $$"""
+    [tools]
+    dotnet = "11"
+
+    [tools."github:TorstenDittmann/mantis"]
+    version = "{{Pinned}}"
+    prerelease = true
+    version_order = "semver"
+    strip_components = 1
+    bin_path = "bin"
+    depends = ["dotnet"]
+    postinstall = '''{% if os() == "windows" %}{% set kit = "%MISE_TOOL_INSTALL_PATH%" %}{% else %}{% set kit = "$MISE_TOOL_INSTALL_PATH" %}{% endif %}dotnet tool install Mantis.Cli.Local --prerelease --source "{{{{ kit }}}}/packages" --tool-path "{{{{ kit }}}}/bin"'''
+    """;
 
 return await Check.Run(() =>
 {
     bool windows = OperatingSystem.IsWindows(), ci = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
     Check.That(!windows || ci, "This would change the PATH of your account. It only runs in CI on Windows.");
-    var guide = File.ReadAllText(Path.Combine(Repo.Root, "docs", "beta-start.md")).ReplaceLineEndings("\n");
+    var guide = File.ReadAllText(Path.Combine(Repo.Root, "docs", "install.md")).ReplaceLineEndings("\n");
     string Block(string heading, string language) =>
         Regex.Match(guide, $@"\n### {heading}\n.*?\n```{language}\n(.*?)\n```", RegexOptions.Singleline) is { Success: true } match
-            ? match.Groups[1].Value : throw new CheckFailed($"docs/beta-start.md has no {language} block under {heading}");
+            ? match.Groups[1].Value : throw new CheckFailed($"docs/install.md has no {language} block under {heading}");
 
     // The website shows the same prompt from a template literal.
     var site = File.ReadAllText(Path.Combine(Repo.Root, "website", "src", "lib", "site.ts")).ReplaceLineEndings("\n");
@@ -119,9 +133,7 @@ return await Check.Run(() =>
     if (args.Contains("--mise"))
     {
         var game = Directory.CreateDirectory(Path.Combine(home, "mise game")).FullName;
-        // The configuration for releases before the kit had a bin folder.
-        var config = Block("Install an older version with mise", "toml");
-        File.WriteAllText(Path.Combine(game, "mise.toml"), Regex.Replace(config, "(?m)^version = \".*\"$", $"version = \"{Pinned}\""));
+        File.WriteAllText(Path.Combine(game, "mise.toml"), MiseConfig);
         // mise keeps its downloads of .NET, so the folders of the account stay in use, but not its settings.
         environment["MISE_GLOBAL_CONFIG_FILE"] = Path.Combine(home, "none.toml");
         environment["MISE_TRUSTED_CONFIG_PATHS"] = game;

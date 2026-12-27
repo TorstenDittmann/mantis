@@ -1,7 +1,20 @@
 // Everything the site says about the engine: features, samples, releases and plans.
 export const REPO = "https://github.com/TorstenDittmann/mantis";
-export const VERSION = "0.4.0-beta.14";
-export const RELEASE = `${REPO}/releases/tag/v${VERSION}`;
+
+export interface Release {
+  version: string;
+  date: string;
+  items: string[];
+  picture?: { name: string; alt: string };
+}
+// vite.config.ts reads these from docs/changes.md, newest first. A new release needs no change here.
+declare const __RELEASES__: Release[];
+export const releases = __RELEASES__.map((release) => ({
+  ...release,
+  url: `${REPO}/releases/tag/v${release.version}`,
+}));
+export const VERSION = releases[0].version;
+export const RELEASE = `${REPO}/releases/latest`;
 export const ROADMAP = "https://github.com/users/TorstenDittmann/projects/2";
 
 export interface Feature {
@@ -982,7 +995,7 @@ export const install: {
     more: [
       { p: "On Windows, run this in PowerShell.", code: installWindows },
       {
-        p: `Both fetch the newest release from <a href="${REPO}/releases">GitHub</a>, check it and put <code>mantis</code> on your PATH. Run the same command again to update. You can also <a href="guide-beta-start.html#install-with-mise">install with mise</a>.`,
+        p: `Both fetch the newest release from <a href="${REPO}/releases">GitHub</a>, check it and put <code>mantis</code> on your PATH. Run the same command again to update. You can also <a href="guide-install.html#install-with-mise">install with mise</a>.`,
       },
     ],
   },
@@ -997,7 +1010,7 @@ export const install: {
     code: "mantis export desktop --project MyGame --out desktop\nmantis export web --project MyGame --out web",
   },
 ];
-// The same prompt is in docs/beta-start.md. tests/install.cs compares the two.
+// The same prompt is in docs/install.md. tests/install.cs compares the two.
 export const setupPrompt = `Set up Mantis, a C# game engine, on this computer and make a first game with it.
 
 1. Run \`dotnet --list-sdks\`. If no 11.x SDK is listed, install the .NET 11 SDK: with \`mise use -g dotnet@11\` if I use mise, otherwise from https://dotnet.microsoft.com/download/dotnet/11.0. Ask me before anything that needs administrator rights.
@@ -1015,125 +1028,6 @@ export const agentConfig = `{
 export const agentPrompt =
   "Read AGENTS.md in MyGame. Check the project through MCP. Run with seed 17 and verification enabled. Inspect duck-1 at tick 15. Change RescueRange from 1 to 2 and run again on the same server. Compare the two runs and explain the first difference.";
 
-export const releases = (
-  [
-    [
-      "0.4.0-beta.14",
-      "27 December 2026",
-      [
-        "Night Parade, a yokai hunter on a painted island, still in progress",
-        "Terrain and plants that prepare in small steps during play",
-        "Fewer shader builds in the middle of play",
-        "Clouds, rain, snow and smoke in brush strokes, and a Milky Way",
-        "Far trees that keep the color of near ones",
-      ],
-    ],
-    [
-      "0.4.0-beta.13",
-      "27 December 2026",
-      [
-        "At the Mountains of Madness, a horror game in fourteen chapters, and more than 20 other new games and samples",
-        "Split-screen play for up to four people and online rooms for desktop and browser players",
-        "A 2D kit with tile maps, physics and lamps",
-        "Caves to dig, ground that holds ruts, and levels from a seed",
-        "Rewind, instant replays and photo mode",
-        "Soft bodies that spring back and solids that break into pieces",
-        "Dialogue, subtitles and translations",
-        "Android and iOS apps",
-        "Playtests, guides and playable examples in the installed tool",
-      ],
-    ],
-    [
-      "0.4.0-beta.12",
-      "23 December 2026",
-      [
-        "Oathbreaker, a sword fighting game in a vampire's castle",
-        "Live bounce light that follows walls, lamps and moving objects",
-        "A cinematic timeline that players can skip",
-        "Facial animation and dialogue mouths",
-        "Seasons in which leaves turn, fall and sprout again",
-      ],
-    ],
-    [
-      "0.4.0-beta.11",
-      "22 December 2026",
-      [
-        "Spanbreaker, a race across the bridge of the film",
-        "Mesh and texture detail that streams within memory budgets",
-        "Levels of detail that blend on terrain and plants",
-        "Cheaper reflections, rain fog and lamp glow",
-      ],
-    ],
-    [
-      "0.4.0-beta.10",
-      "22 December 2026",
-      [
-        "Ready-made fire, smoke, explosions, sparks and dust",
-        "One wind through plants, rain and smoke",
-        "Rain and snow that stop at roofs",
-        "Crash reports, and play that goes on through sound errors",
-        "Frame traces that name the cause of a slow frame",
-      ],
-    ],
-    [
-      "0.4.0-beta.9",
-      "22 December 2026",
-      [
-        "Navigation meshes and crowds",
-        "Hinges, springs, ropes and joint limits",
-        "Full-body IK and foot placement",
-        "Breakable structures",
-        "Seeded heightmap terrain",
-        "Baked indirect light",
-      ],
-    ],
-    [
-      "0.4.0-beta.7",
-      "21 December 2026",
-      [
-        "Rigid bodies",
-        "Climbing, ledge hangs and mantles",
-        "Animation state machines and blend spaces",
-        "Camera rigs that avoid walls",
-      ],
-    ],
-    [
-      "0.4.0-beta.6",
-      "21 December 2026",
-      [
-        "The Bridge Wakes, a film drawn in real time",
-        "Scenes that the GPU culls by itself",
-        "Asset checks and hot reload for games with their own main loop",
-      ],
-    ],
-    [
-      "0.4.0-beta.5",
-      "20 December 2026",
-      [
-        "Rain, snow, wet surfaces and lightning",
-        "Temporal anti-aliasing",
-        "Render debug captures and pixel tracing",
-        "Projected decals",
-        "Exposure, grading, depth of field and motion blur",
-      ],
-    ],
-    [
-      "0.4.0-beta.4",
-      "18 December 2026",
-      [
-        "Surface shaders written by the project",
-        "First Light",
-        "Object picking and camera bookmarks",
-        "Up to 1,024 local lights",
-      ],
-    ],
-  ] as [string, string, string[]][]
-).map(([v, date, items]) => ({
-  v,
-  date,
-  items,
-  url: `${REPO}/releases/tag/v${v}`,
-}));
 export const roadmap = (
   [
     [

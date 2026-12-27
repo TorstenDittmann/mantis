@@ -11,7 +11,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 - **Runs without a screen.** Simulate, test and inspect a game on a CPU, on your machine or in CI.
 - **One renderer.** Desktop and browser share a WebGPU renderer written in C#.
 
-[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.14) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
+[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download](https://github.com/TorstenDittmann/mantis/releases/latest) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
 
 ## Features
 
@@ -45,7 +45,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 
 - **Debugging:** deterministic replay, tick-by-tick comparison and frame profiling
 
-The [documentation](docs/README.md) has a guide for each of these. All of them are included in beta.14.
+The [documentation](docs/README.md) has a guide for each of these.
 
 ### Whole games made with it
 
@@ -79,7 +79,7 @@ On Windows, in PowerShell:
 irm https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.ps1 | iex
 ```
 
-Run it again to update. You can also [install with mise](docs/beta-start.md#install-with-mise), or [paste a prompt](docs/beta-start.md#let-an-agent-set-it-up) that lets a coding agent set everything up. Then create a game and play it.
+Run it again to update. You can also [install with mise](docs/install.md#install-with-mise), or [paste a prompt](docs/install.md#let-an-agent-set-it-up) that lets a coding agent set everything up. Then create a game and play it.
 
 ```sh
 mantis new MyGame
@@ -123,7 +123,7 @@ mantis compare before.json after.json
 
 ![Two runs of the starter game at tick 15. The first misses the duck and the second rescues it](docs/tick-review.webp)
 
-`mantis inspect after.json duck-1 --tick 15` shows that object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/beta-start.md#connect-an-agent) to try it.
+`mantis inspect after.json duck-1 --tick 15` shows that object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/install.md#connect-an-agent) to try it.
 
 ## Use the CLI
 
@@ -135,6 +135,6 @@ mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
 mantis run --project samples/Outpost --verify --expect-complete
 ```
 
-[Documentation](docs/README.md) · [Samples](samples) · [Beta compatibility](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
+[Documentation](docs/README.md) · [Samples](samples) · [Changes](docs/changes.md) · [Report a problem](docs/feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
 
 Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md), and so do [The Storm](samples/Storm/ASSETS.md) and [The Metropolis](samples/Metropolis/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.

@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "2bcaf25aae37c08d027e81b62c25a5e39b1de5ba83af94c5cd1d029ba18a916b",
+  "fingerprint": "27e3496064a072d85aba3132e83407df9b62ed7814588a38eb3aab1cefac0f16",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT. Barlow Condensed, SIL Open Font License 1.1",
@@ -88,6 +88,6 @@
     "Prepared/e0deb7aff66b28903d049158d87b9293a50cf1defe788f183f15243e1ddbe374.surface": "659cde32cfd9877c0a14adaabb70141049a25189032aef54584427d1c670cfb4",
     "manifest.json": "3033be647610f056a857d52f989799d7a4a054371d38e87b8af1ac1bfe506f8b"
   },
-  "toolVersion": "0.4.0-beta.14",
+  "toolVersion": "0.4",
   "target": "universal"
 }
