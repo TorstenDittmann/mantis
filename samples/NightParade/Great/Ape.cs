@@ -106,7 +106,7 @@ internal sealed partial class Ape : Foe
     public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;
     public bool Lame => Hurt[(int)Part.ThighL] + Hurt[(int)Part.ShinL] + Hurt[(int)Part.ThighR] + Hurt[(int)Part.ShinR] >= 14;
     public bool Maimed(bool right) => (right ? Hurt[(int)Part.ArmR] + Hurt[(int)Part.ForeR] : Hurt[(int)Part.ArmL] + Hurt[(int)Part.ForeL]) >= 14;
-    public override Vector3 Head => Body[(int)Part.Head].B;
+    public override Vector3 Head => Body[(int)Part.Head].B; public override Vector3 Striker => Blow is { Right: false } ? Body[(int)Part.ForeL].B : Body[(int)Part.ForeR].B;
     public override Vector3 Heart => Body[(int)Part.Chest].A;
     /// <summary>The share of the windup that has passed, or 0. A person sees it in the arms.</summary>
     public float Threat => Mood == Mood.Attack && Blow is { } b && Ticks <= Wind(b) + b.Strike ? Math.Clamp(Ticks / (float)Wind(b), .01f, 1) : 0;

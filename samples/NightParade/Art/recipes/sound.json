@@ -1171,6 +1171,50 @@
     "geta_5": "sound/made/geta_5.ogg",
     "geta_6": "sound/made/geta_6.ogg",
     "geta_7": "sound/made/geta_7.ogg",
+    "goal_done_0": {
+      "path": "sound/made/goal_done_0.ogg",
+      "stream": true
+    },
+    "goal_done_1": {
+      "path": "sound/made/goal_done_1.ogg",
+      "stream": true
+    },
+    "goal_done_2": {
+      "path": "sound/made/goal_done_2.ogg",
+      "stream": true
+    },
+    "goal_done_3": {
+      "path": "sound/made/goal_done_3.ogg",
+      "stream": true
+    },
+    "goal_new_0": {
+      "path": "sound/made/goal_new_0.ogg",
+      "stream": true
+    },
+    "goal_new_1": {
+      "path": "sound/made/goal_new_1.ogg",
+      "stream": true
+    },
+    "goal_new_2": {
+      "path": "sound/made/goal_new_2.ogg",
+      "stream": true
+    },
+    "goal_new_3": {
+      "path": "sound/made/goal_new_3.ogg",
+      "stream": true
+    },
+    "goal_plain_0": {
+      "path": "sound/made/goal_plain_0.ogg",
+      "stream": true
+    },
+    "goal_plain_1": {
+      "path": "sound/made/goal_plain_1.ogg",
+      "stream": true
+    },
+    "goal_plain_2": {
+      "path": "sound/made/goal_plain_2.ogg",
+      "stream": true
+    },
     "growl_0": "sound/ogg/growl_0.ogg",
     "growl_1": {
       "path": "sound/ogg/growl_1.ogg",

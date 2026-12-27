@@ -23,7 +23,7 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
 
     public void Draw(float w, float l, float pass, float time)
     {
-        var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
+        var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || Great.Promise.Quiet(game) || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
         _shown = Math.Clamp(_shown + (quiet ? -5 : 2.5f) * pass, 0, 1); _line = Math.Clamp(_line + pass * 3, 0, 1); if (_shown <= 0 || _goal == null) return;
         Says(w, pass); if (_goal.At is { } at) { Way(w, l, time); Mark(w, l, at, pass, time); }
     }
