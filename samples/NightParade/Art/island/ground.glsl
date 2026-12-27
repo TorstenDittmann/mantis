@@ -65,5 +65,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.puddles *= 1. - .9 * smoothstep(10., 38., away) * (1. - .7 * trod);
     // Far away the wet bends of the ground are too small to see, and a whole slope would mirror the sky like a pane.
     s.wet *= 1. - .7 * max(1. - smoothstep(.94, .99, normalize(i.normal).y), smoothstep(18., 70., away));
+    // Between blades the floor is rough and dark. Only a trodden way or a shore is smooth enough to mirror the sky, or the grass against the sun would be a white hole in the picture.
+    float open_ = max(trod, share.w); s.wet *= mix(.30, 1., open_); s.puddles *= open_; s.specular *= mix(.5, 1., open_);
     snowed(s, p, normalize(i.normal), raised, .035 + .0006 * away); snowWay(s, p, share.z / max(1. - share.w, .02));
 }
