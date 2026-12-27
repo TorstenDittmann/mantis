@@ -1,4 +1,5 @@
 using System.Numerics;
+using MantisProject.Island;
 
 namespace MantisProject.Pass;
 
@@ -14,4 +15,16 @@ internal static class Steps
     {
         "water" => ColdWater.Next(w), "lord" => Castle.Next(w), "roots" => Roots.Next(w), "gate" => ShutGate.Next(w), "watch" => Watch.Next(w), "nobody" => Nobody.Next(w), "harp" => Harp.Next(w), _ => null
     };
+
+    /// <summary>
+    /// What lies at the place where one stands and is not done yet, for whoever came here without being sent: the watchman, the bathhouse for nobody, the blind woman, the gate, the castle.
+    /// Yunomori and the hall of roots have a goal of their own. The bathhouse asks for its first night only, and then again while one sits in its water.
+    /// </summary>
+    public static string? Here(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free || w.Running != null || w.Rival != null) return null; var h = w.Hunter.Feet;
+        foreach (var (id, place, far) in Small) if (Exact.Far(h, Isle.Of(place).At) < far && (id != "nobody" || w.Fact("nobody.nights") == "" || w.Hunter.Seated) && Next(w, id) != null) return id;
+        return null;
+    }
+    private static readonly (string Id, string Place, float Far)[] Small = [("watch", "watch", 75), ("nobody", "bathhouse", 26), ("harp", "icefall", 32), ("gate", "gatehouse", 40), ("lord", "castle", 60)];
 }

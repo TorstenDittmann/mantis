@@ -268,6 +268,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => Mood == Wets.Lunges && !_hit && Ticks <= Rears + 4 ? Rears + 4 - Ticks : Mood == Wets.Sweeps && !_hit && Ticks <= Swings + 4 ? Swings + 4 - Ticks : -1;
     public override string NowComes => Mood == Wets.Sweeps ? "hair" : "serpent"; public override bool CanTurn => Mood != Wets.Sweeps;
+    public override Lands? Marks => Mood == Wets.Sweeps && !_hit ? Blade.Lands.Fan(Feet with { Y = Depth(Feet) > 0 ? Level : -99 }, Ahead, 2.0f, .3f, Swings + 4 - Ticks, Swings, Tone.Water, 4) : null;
     public override void Touch()
     {
         var h = w.Hunter; if (Mood == Wets.Sweeps && !_hit && Ticks is >= Swings + 4 and < Swings + 9)

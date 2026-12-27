@@ -126,7 +126,7 @@ internal sealed partial class Abbot : Foe
             case Sermon.Lands: Alights(); turn = .1f; break;
             case Sermon.Dives:
             {
-                if (Ticks <= 12) { _spot = h.Feet; _dir = Unit(Flat(_spot - _start)); } Ahead = Turn(Ahead, _dir, .2f); face = null; float k = Ticks / (float)_long; var end = Under(_spot + Scale(_dir, 1.4f)) + new Vector3(0, .15f, 0); var next = Bend(_start, Under(_spot - Scale(_dir, 3.2f)) + new Vector3(0, .1f, 0), end, k * (.62f + .38f * k)); _go = Scale(next - Feet, 60); Feet = next;
+                if (Ticks <= 6) { _spot = h.Feet; _dir = Unit(Flat(_spot - _start)); } Ahead = Turn(Ahead, _dir, .2f); face = null; float k = Ticks / (float)_long; var end = Under(_spot + Scale(_dir, 1.4f)) + new Vector3(0, .15f, 0); var next = Bend(_start, Under(_spot - Scale(_dir, 3.2f)) + new Vector3(0, .1f, 0), end, k * (.62f + .38f * k)); _go = Scale(next - Feet, 60); Feet = next;
                 // The wind stands against him. For a moment he hangs on it, and then nothing holds him.
                 if (k is > .30f and < .75f && Against) { Dropped++; _w.Cue("cloth", Heart, 1.4f); _go = Scale(_go, .25f); if (Dropped == 1) _w.Once("The wind lets him fall.", 90); Pride = Math.Max(_least, Pride - 1); _back = _last; _most = 8; _wary = true; Go(Sermon.Stalls); break; }
                 if (k > .45f && !_hit && !With && Silent(h) && _silent < 2 && Length(Flat(Heart - h.Feet)) < 2.6f) { Silences++; _silent++; _hit = true; _most = Top ? 5.5f : 6.5f; if (Silences == 1) _w.Once("He waited for an answer.", 100); Falls_(); break; }
@@ -181,6 +181,11 @@ internal sealed partial class Abbot : Foe
 
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => _hit ? -1 : Mood == Sermon.Pecks && Ticks <= 35 ? 35 - Ticks : Mood == Sermon.Buffets && Ticks <= 34 ? 34 - Ticks : Mood == Sermon.Dives && Ticks <= _long ? _long - Ticks : -1;
+    public override Lands? Marks => _hit ? null : Mood switch
+    {
+        Sermon.Buffets => Blade.Lands.Fan(Feet, Ahead, 2.9f, .1f, 33 - Ticks, 33, Tone.Wind, 9),
+        Sermon.Hangs => Blade.Lands.Lane(Feet, _w.Hunter.Feet + Scale(Unit(Flat(_w.Hunter.Feet - Feet)), 1.4f), 1.15f, Hang + 32 - Ticks, Hang + 32, Tone.Wind), Sermon.Dives => Blade.Lands.Lane(_start, _spot + Scale(_dir, 1.4f), 1.15f, (int)(_long * .7f) - Ticks, (int)(_long * .7f) + Hang, Tone.Wind, _long / 3), _ => null
+    };
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || h.Flying) return; var to = Flat(h.Feet - Feet); float far = Length(to);
