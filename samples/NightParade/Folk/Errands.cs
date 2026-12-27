@@ -187,13 +187,13 @@ internal static class Shovelled
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
     /// <summary>When Koyuki plays he keeps off her battlefield.</summary>
-    private static float End(ProjectGame w) => Relief.Of(w) is Relief.Mood.Freed or Relief.Mood.Killed ? 3.0f : Way.Long;
+    private static float Begins(ProjectGame w) => Relief.Of(w) is Relief.Mood.Freed or Relief.Mood.Killed ? 10.4f : 0;
     public static void Tick(ProjectGame w)
     {
-        var n = Of(w); var his = Way.At(n.S); float far = Far(w.Hunter.Feet, his); if (!n.Known || far > 100 || Lane.Staged && w.Tick < 5) { n.Known = true; bool was = n.Here; n.Here = Lane.Free(w) && w.Hour is > 7.8f and < 13.6f; if (n.Here && !was) { n.Child.At = n.Child.Before = On(Man); n.S = n.Before = MathF.Min(n.S, End(w) * .5f); } }
+        var n = Of(w); var his = Way.At(n.S); float far = Far(w.Hunter.Feet, his); if (!n.Known || far > 100 || Lane.Staged && w.Tick < 5) { n.Known = true; bool was = n.Here; n.Here = Lane.Free(w) && w.Hour is > 7.8f and < 13.6f; if (n.Here && !was) { n.Child.At = n.Child.Before = On(Man); n.S = n.Before = MathF.Max(n.S, Begins(w) + .6f); } }
         if (!n.Here || far > 125) return; n.Ticks++; (n.Before, n.BeatBefore, n.StopsBefore) = (n.S, n.Beat, n.Stops); n.Near = far < 4.2f ? 90 : Math.Max(0, n.Near - 1);
         // He finishes the stroke, and only then stands and looks.
-        float part = n.Beat - MathF.Floor(n.Beat); if (n.Near == 0 || part > .02f) { n.Beat += .42f / 60; if (n.Near > 0 && n.Beat - MathF.Floor(n.Beat) < part) n.Beat = MathF.Floor(n.Beat); else { float now = n.Beat - MathF.Floor(n.Beat); if (now > .56f) { n.S += (n.On_ ? 1 : -1) * .34f * .42f / 60; if (n.S > End(w)) n.On_ = false; else if (n.S < 0) n.On_ = true; } } }
+        float part = n.Beat - MathF.Floor(n.Beat); if (n.Near == 0 || part > .02f) { n.Beat += .42f / 60; if (n.Near > 0 && n.Beat - MathF.Floor(n.Beat) < part) n.Beat = MathF.Floor(n.Beat); else { float now = n.Beat - MathF.Floor(n.Beat); if (now > .56f) { n.S += (n.On_ ? 1 : -1) * .34f * .42f / 60; if (n.S > Way.Long) n.On_ = false; else if (n.S < Begins(w)) n.On_ = true; } } }
         n.Stops += Math.Clamp((n.Near > 0 && part <= .02f ? 1 : 0) - n.Stops, -.03f, .03f);
         // To the man of snow, to him, a round further up the street, and back.
         int round = n.Ticks / 420 % 3; bool fears = Relief.Fears(w); var goal = fears ? his - Scale(Way.Ahead(n.S, n.On_), .75f) : round switch { 0 => On(Man), 1 => his + Scale(Way.Ahead(n.S, n.On_), 1.5f) + Scale(Right(Way.Ahead(n.S, n.On_)), .8f), _ => Way.At(n.S + 6) }; n.Child.Tick(w.Hunter.Feet, his, goal, n.Ticks / 420 * 37, fears ? 7 : 2.8f);
