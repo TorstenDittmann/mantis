@@ -27,7 +27,7 @@ internal sealed class WetWomanGuide(string how)
         if (n.Mood is Wets.Away or Wets.Washes && !n.Carried && w.Fact("wet") == "") { _leg = 0; if (n.Mood == Wets.Washes) { if (Far(h.Feet, n.Feet) > 5) to = n.Feet; } else if (Woke) to = null; else to = new(-1246, 0, 599); }
         else if (n.Mood == Wets.Offers && !n.Carried) { if (how == "refuses") Walk((-1262, 599), (-1290, 600), (-1360, 598), (-1400, 598)); else { if (Far(h.Feet, n.Feet) > 2.4f) to = n.Feet; Use("wet.take"); } }
         else if (n.Mood == Wets.Lies) { if (how == "circle" && n.Carried) { look = n.Feet; if (Far(h.Feet, n.Feet) > 2.3f) to = n.Feet; Use("wet.back"); } else if (how == "beside" && n.Lies_ is { } child) { look = child; if (Far(h.Feet, child) > 1.2f) to = child; Use("wet.child"); } else { look = n.Knot ?? n.Feet; if (Far(h.Feet, look) > 1.6f) to = look; Use("wet.bind"); } }
-        else if (n.Mood is Wets.Circles or Wets.Lunges or Wets.Reels) Fights(w, n, h, ref to, ref look, ref held, ref pressed, ref side);
+        else if (n.Mood is Wets.Circles or Wets.Lunges or Wets.Sweeps or Wets.Reels) Fights(w, n, h, ref to, ref look, ref held, ref pressed, ref side);
         else switch (how)
         {
             case "refuses": Walk((-1262, 599), (-1290, 600), (-1360, 598), (-1400, 598)); break;
@@ -50,10 +50,12 @@ internal sealed class WetWomanGuide(string how)
         return new(MoveX: side, MoveY: go, LookX: -Math.Clamp(yaw * .22, -.09, .09), LookY: Math.Clamp(pitch * .14, -.05, .05), Held: held, Pressed: pressed);
     }
     // They look at her head, cut at what comes near, step aside when she rears, and cut the ring before it is shut.
+    private bool _ducks;
     private void Fights(ProjectGame w, WetWoman n, Hunter h, ref Vector3? to, ref Vector3 look, ref PlayerButtons held, ref PlayerButtons pressed, ref double side)
     {
         look = n.Head; if (how == "beside" && n.Lies_ is { } child && Far(child, h.Feet) > 1.9f) { to = child; }
         var near = n.Body.Skip(2).Select(b => Mix(b.A, b.B, .5f)).MinBy(p => Far(p, h.Feet)); if (n.Mood == Wets.Lunges) { if (n.Ticks == WetWoman.Rears + 4 && _dice.Range(0f, 1) < .8f) { side = 1; pressed |= PlayerButtons.Jump; held |= PlayerButtons.Jump; } if (n.Ticks > WetWoman.Darts + 6 && w.Tick % 34 == 0) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } return; }
+        if (n.Mood == Wets.Sweeps) { if (n.Ticks == 1) _ducks = _dice.Range(0f, 1) < .8f; if (_ducks && n.Ticks > 26) held |= PlayerButtons.Crouch; return; }
         if (n.Mood == Wets.Reels) { if (Far(n.Head, h.Feet) > 1.7f) { to = n.Feet; } if (w.Tick % 34 == 0) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } return; }
         if (Far(near, h.Feet) < 2.3f) { look = near; if (w.Tick % 40 == 0 && Dot(h.Ahead, Unit(Flat(near - h.Feet))) > .85f && !(how == "beside" && n.Lies_ is { } c && Dot(h.Ahead, Unit(Flat(c - h.Feet))) > .2f)) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } }
     }

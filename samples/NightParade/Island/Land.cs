@@ -42,6 +42,22 @@ internal sealed class Land
         Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w), look => Blade.SwimShape.Below(w, look)); Blade.Marsh.Pour(canvas, w.Tick); Yokai.WetPool.Pour(canvas, w); Hounds.Whale.Over(w, canvas);
     }
 
+    private Task? _learns;
+    /// <summary>One square of the close land for each picture, the nearest first. Its heights take ten milliseconds to find out, so that happens beside the game.</summary>
+    private void Come(Vector2 at)
+    {
+        const int Side = TerrainTile.Size; var ahead = new List<(float Far, TerrainTile Tile)>();
+        for (int z = (int)MathF.Floor((at.Y - Close) / Side); z <= (int)MathF.Floor((at.Y + Close) / Side); z++) for (int x = (int)MathF.Floor((at.X - Close) / Side); x <= (int)MathF.Floor((at.X + Close) / Side); x++)
+        {
+            var gap = Vector2.Max(Vector2.Max(new Vector2(x, z) * Side - at, at - new Vector2(x + 1, z + 1) * Side), default);
+            if (gap.Length() < Close - .01f && new TerrainTile(x, z) is var tile && !_near.Contains(tile)) ahead.Add((gap.Length(), tile));
+        }
+        ahead.Sort((a, b) => a.Far.CompareTo(b.Far));
+        foreach (var (_, tile) in ahead) if (_near.Count < _near.Capacity && Ground.Known(tile.X, tile.Z)) { _near.Load(tile); break; }
+        if (_learns is { IsCompleted: false }) return;
+        var next = ahead.Where(a => !Ground.Known(a.Tile.X, a.Tile.Z)).Take(6).Select(a => a.Tile).ToArray(); if (next.Length > 0) _learns = Backstage.Run(() => { foreach (var tile in next) Ground.Learn(tile.X, tile.Z); });
+    }
+
     /// <summary>The far land lies a little lower, so that it never comes through the close one.</summary>
     private static float Low(float x, float z)
     {
@@ -92,9 +108,9 @@ internal sealed class Land
         bool jump = Vector3.Distance(eye, _was) > 60; if (_was.X > 1e5f) Woods.Heights.Begin(eye); _was = eye;
         // A picture for looking at waits for everything. In play the closest is there at once, and the far land shows until the rest has come.
         bool whole = w.Whole; var at = new Vector2(eye.X, eye.Z); if (jump && !whole) _near.Stream(at, 56);
-        else _near.Stream(at, Close, whole ? int.MaxValue : 1);
-        _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
-        int first = scene.Batches.Count; _farShape.AppendVisible(scene, 1280, 720); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
+        else if (_near.Stream(at, Close, whole ? int.MaxValue : 0) > 0) Come(at);
+        Weight.Part("near land", scene); _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
+        int first = scene.Batches.Count; _farShape.AppendVisible(scene, 1280, 720); Weight.Part("far land", scene); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         // Leaves move with the wind, and their motion is written where their depth is, so that nothing is drawn twice for it.
         scene.Wind ??= WindField.Steady(new(4.2f, 2.1f), .9f, canvas.Time, gustSize: 30);
         scene.Details ??= _details; scene.LodPixelError = 1.5f;

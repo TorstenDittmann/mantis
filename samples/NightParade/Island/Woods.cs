@@ -333,9 +333,10 @@ internal sealed class Woods
         // A stroke of the brush on the ground is a dozen pixels wide, so its shape may be off by a few.
         scene.LodPixelError = Rough * fine; int land = Floor.AppendVisible(scene, width, height); scene.LodPixelError = fine; for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         if (scene.Lighting is { } light && Vector3.Normalize(light.SunExposure.AsVector3()) is var sun) { int kept = first; for (int i = first; i < scene.Batches.Count; i++) if (scene.Batches[i] is var b && (b.Passes != RenderPass.Shadow || Lee.Shades(b.Mesh, sun))) scene.Batches[kept++] = b; scene.Batches.RemoveRange(kept, scene.Batches.Count - kept); }
+        Weight.Part("floor", scene);
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
         var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;
-        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 3); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2);
+        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 3); Weight.Part("trees", scene); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2); Weight.Part("undergrowth", scene);
         if (Terraces.Shown && Cost.Bare < 2) { if (_paddies == null || _grows != Terraces.Grows) (_paddies, _grows) = (_paddy(Terraces.Grows), Terraces.Grows); _paddies.Append(scene, sudden ? 30 : 2); }
         if (Graves.Blooms && Cost.Bare < 1) (_orchard ??= _cherries()).Append(scene, sudden ? 30 : 2);
         scene.Details = details; Cost.Tell(scene, _near, _all, land);

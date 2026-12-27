@@ -186,9 +186,11 @@ internal sealed class Teahouse : Hunt
         // Who is careful puts out the light and follows. The others run after it, and it lets them, as far as the door.
         if (n.Plan < 0) { n.Plan = random.Chance(.35f) ? 0 : 1; n.Pick = random.Value() < .3f + skill * .7f ? 1 : random.Chance(.5f) ? 0 : 2; n.Wish = w.Wishes(random); }
         PlayerCommand Tap() { n.Wait = 20; return new(Held: HandLamp.Key, Pressed: HandLamp.Key); }
+        // Up a slope the road turns back on itself, and the light stands above. There one goes round by the road.
+        Vector3 Along() { if (n.Bed is not { } bed) return s.Feet; var (mine, off) = Walker.On(bed, h.Feet); float its = Walker.On(bed, s.Feet).S; return MathF.Abs(its - mine) < 5 ? s.Feet : Walker.At(bed, off > 2.5f ? mine : mine + 4 * MathF.Sign(its - mine)); }
         if (!s.Hostile && s.Mood != SpiritMood.Plead)
         {
-            if (n.Plan == 0 && lamp.Lit && lamp.Yours && n.Wait == 0) return Tap(); if (s.Mood == SpiritMood.Lead) return far > 3 ? Walk(s.Feet, far > 9) : Look(s.Head, default);
+            if (n.Plan == 0 && lamp.Lit && lamp.Yours && n.Wait == 0) return Tap(); if (s.Mood == SpiritMood.Lead) return far > 3 ? Walk(Along(), far > 9) : Look(s.Head, default);
             if (n.Bed != null) return n.Plan == 0 ? far > 3 ? Walk(s.Feet, false) : Look(s.Head, default) : n.Pick == 1 ? Look(s.Head, default) : far > 1.5f ? Walk(s.Feet, false) : Look(s.Heart, n.Wait == 0 ? Press(Fire) : default); if (w.Fact("lantern.name") != Boards[n.Pick].Id) return Use_("lantern.name." + Boards[n.Pick].Id, Board(n.Pick)); if (n.Plan == 0 && n.Pick == 1) return Use_("lantern.home", s.Heart);
             return far > 1.5f ? Walk(s.Feet, false) : Look(s.Heart, n.Wait == 0 ? Press(Fire) : default);
         }
@@ -203,6 +205,7 @@ internal sealed class Teahouse : Hunt
         switch (s.Mood)
         {
             case SpiritMood.Snap when t < 66: return good ? t is >= 46 and < 64 ? Look(s.Heart, new(Held: Aim), .3) : Look(s.Heart, default, .3) : n.Answer == 2 ? Look(s.Heart, new(Held: Aim)) : Look(s.Heart, new(MoveY: -.4));
+            case SpiritMood.Swallow when t < 62: return good && t > 20 + (1 - skill) * 16 ? Swing(s.Heart) : n.Answer == 2 && t > 40 ? Look(s.Heart, new(Held: Aim)) : Look(s.Heart, new(MoveY: -.5));
             case SpiritMood.Spit when t < 72: return good && t == 36 ? Look(s.Heart, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(s.Heart, new(MoveX: n.Answer > 0 && t > 26 ? 1 : 0));
         }
         if (s.Open) return Swing(s.Heart); if (w.Fact("lantern.name") != "" && !n.Thrown && s.Mood == SpiritMood.Stalk && far < 6 && s.Glow > .5f && skill > .5f && Dot(Unit(s.Heart - h.Eyes), h.Sight) > .93f) return Press(Use);

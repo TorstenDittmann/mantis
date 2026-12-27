@@ -177,12 +177,12 @@ internal static class Reading
         // The one with the brush. The back is turned to everybody, and only what the small light reaches is to be seen.
         One(canvas, l.Last, l.Leaves < 0);
     }
-    internal static void One(Canvas canvas, Walker last, bool sits, bool light = true, float sleeps = 0)
+    internal static void One(Canvas canvas, Walker last, bool sits, bool light = true, float sleeps = 0, float bows = 0)
     {
-        var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f + .25f * sleeps : .10f, Idles: false));
-        float high = sits ? .755f : 1.405f;
+        var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f + .25f * sleeps : .10f + .55f * bows, Idles: false));
+        float high = sits ? .755f : 1.405f - .20f * bows;
         // Whoever comes round to see the face sees the brim. It goes down on that side.
-        var you = Flat(canvas.Eye - feet); float ahead = Dot(Unit(you), last.Ahead), side = Dot(Unit(you), Right(last.Ahead)), near = Math.Clamp((14 - Length(you)) / 5, 0, 1), hides = near * Math.Clamp((ahead + .55f) * 1.6f, 0, 1) * .62f; Hat.Draw(canvas, Matrix4x4.CreateRotationX((sits ? .30f + .30f * sleeps : .14f) + hides * Math.Max(.35f, ahead)) * Matrix4x4.CreateRotationZ(hides * side) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet + new Vector3(0, high - .04f * hides, 0) + Scale(last.Ahead, sits ? .14f : .08f) + Scale(you, hides * .10f / Math.Max(1, Length(you)))), moves: true);
+        var you = Flat(canvas.Eye - feet); float ahead = Dot(Unit(you), last.Ahead), side = Dot(Unit(you), Right(last.Ahead)), near = Math.Clamp((14 - Length(you)) / 5, 0, 1), hides = near * Math.Clamp((ahead + .55f) * 1.6f, 0, 1) * .62f; Hat.Draw(canvas, Matrix4x4.CreateRotationX((sits ? .30f + .30f * sleeps : .14f + .60f * bows) + hides * Math.Max(.35f, ahead)) * Matrix4x4.CreateRotationZ(hides * side) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet + new Vector3(0, high - .04f * hides, 0) + Scale(last.Ahead, sits ? .14f : .08f + .30f * bows) + Scale(you, hides * .10f / Math.Max(1, Length(you)))), moves: true);
         if (!light) return; var lamp = sits ? Gate.Dish + new Vector3(0, .22f, 0) : feet + Scale(last.Ahead, .55f) + new Vector3(0, .85f, 0); float beat = 1 + .06f * MathF.Sin(canvas.Time * 9) + .04f * MathF.Sin(canvas.Time * 21); canvas.Glow(Matrix4x4.CreateScale(.007f, .020f, .007f) * Matrix4x4.CreateTranslation(lamp)); canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .57f, .25f) * .5f * beat, 5) with { Scatter = .3f });
     }
 
