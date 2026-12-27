@@ -15,7 +15,7 @@ internal static partial class All
         Child,
         Castle,
         Charcoal,
-        Dolls,
+        Dolls, Dreaded,
         Empty,
         Faces,
         Fan,
