@@ -79,7 +79,7 @@ internal static class Steps
 
     private static (string, Vector3)? Grave(ProjectGame w)
     {
-        var h = w.Hunter; if (Promise.Of(w).It is not { } it ) return null; if (it.Mood == Care.Falls) return (Done, it.Heart); if (it.Mood == Care.Lies) return Promise.Next(w) ?? ("Wait until the light comes back", Roots.Grave + new Vector3(0, .3f, 0));
+        var h = w.Hunter; if (Promise.Of(w).It is not { } it ) return null; if (it.Mood == Care.Falls) return (Done, it.Heart); if (it.Mood == Care.Lies) return Promise.Next(w) ?? (Promise.Of(w).Strokes >= 8 ? "It is done. Stay with her for a moment" : "Wait until the light comes back", Roots.Grave + new Vector3(0, .3f, 0));
         if (it.Mood == Care.Stops) return it.Ticks <= 60 ? ("Look at her", it.Heart) : w.Fact("roots.took") != "" && w.Fact("roots.paid") == "" ? ("[look] Give the root back what you ate, then it lets go of the spade", Roots.Spade_ + new Vector3(0, -.45f, 0)) : ("[look] Take the spade and bury her. Or end it with your blade", Roots.Spade_);
         return it.Helps;
     }
