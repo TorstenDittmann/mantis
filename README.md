@@ -11,7 +11,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 - **Runs without a screen.** Simulate, test and inspect a game on a CPU, on your machine or in CI.
 - **One renderer.** Desktop and browser share a WebGPU renderer written in C#.
 
-[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.13) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
+[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.14) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
 
 ## Features
 
@@ -45,7 +45,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 
 - **Debugging:** deterministic replay, tick-by-tick comparison and frame profiling
 
-The [documentation](docs/README.md) has a guide for each of these. All of them are included in beta.13.
+The [documentation](docs/README.md) has a guide for each of these. All of them are included in beta.14.
 
 ### Whole games made with it
 
@@ -67,10 +67,10 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 ## Quickstart
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.13), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.14), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.13
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.14
 ./tools/mantis new MyGame
 ./tools/mantis play --project MyGame --watch
 ```

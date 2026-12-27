@@ -1,6 +1,6 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.13 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.14 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
 
 ## From beta.6
 
@@ -48,6 +48,16 @@ Rebuild the game with the new SDK. If it has `Art/prepare.json`, run `mantis pre
 - **Web exports.** Export to a fresh directory. Games on the same site now keep separate pipeline records. The first visit after the update starts with an empty pipeline cache, so measure startup again on a return visit.
 - **Recordings.** If you switch to `PartyGame` for local multiplayer, update any tools that read your recordings. The new `mantis.game/3` format stores each player's commands and seat changes. Single-player games keep their existing formats.
 
+## From beta.13
+
+Rebuild the game with the new SDK. Games compile without changes. If it has `Art/prepare.json`, run `mantis prepare` with the same target as before, or its export stops with a "stale" error. The formats of prepared files, recordings and saves are the same.
+
+- **Terrain that streams.** In a scene with a [`DetailStream`](terrain.md#streaming-weight-maps), a new tile shows the first material until its weight map is ready, and edited ground keeps its last map and plants until the new ones are. Set `Wait = true` for a capture or a seek. Without a stream every draw still finishes all it needs.
+- **Loading on the desktop.** `mantis play` and exported games open their window at once and compile the shaders of the last start behind the [loading bar](pipeline-cache.md).
+- **Custom shaders.** `windGust` is now a [function of the engine](wind.md). Rename a function of your own that has this name.
+
+GPU culling for [secondary cameras](visibility.md#secondary-cameras), [background weight maps](terrain.md#streaming-weight-maps), upscaling that a scene [asks for itself](temporal-antialiasing.md) and `LooksEnough` are off until a game uses them.
+
 ## Platform scope
 
 [Supported systems](supported-systems.md) lists versions, controllers and the hardware that games have been seen working on.
@@ -75,7 +85,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.13 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.14 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -84,7 +94,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.13 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.14 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 
