@@ -6,20 +6,21 @@ using Mantis.Rendering;
 namespace MantisProject.Blade;
 
 /// <summary>
-/// What a hit looks like, in few large strokes: a splash in the colour of whoever is cut, an outline of ink that jumps around them for a few hundredths of a second, a ring of gold leaf for a blow
+/// What a hit looks like, in few large strokes: a splash in the colour of whoever is cut, an outline of ink that jumps around them for a few hundredths of a second, sparks and one short stroke of light for a blow
 /// that was turned away in time, and a short plain dab for one that was only stopped. All of it is dry within a quarter of a second, before the next blow of anybody can begin.
 /// </summary>
 internal static class Paint
 {
-    /// <summary>How many ticks a splash, a ring and a dab live.</summary>
-    public const float Splash = 15, Ring = 22, Dab = 9;
+    /// <summary>How many ticks a splash, the sparks and a dab live.</summary>
+    public const float Splash = 15, Sparks = 34, Dab = 9;
     private static readonly ShaderMaterial Ink = Assets.Load(typeof(ProjectGame).Assembly).Surface("blade_rim").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None, Fog = false });
-    private static readonly PbrMaterial Thick = new(Vector4.One, 0, .75f), Gold = new(Vector4.One, .55f, .36f, new(.10f, .050f, .008f)), Iron = new(new(.80f, .84f, .86f, 1), 0, .8f);
+    private static readonly PbrMaterial Thick = new(Vector4.One, 0, .75f), Iron = new(new(.80f, .84f, .86f, 1), 0, .8f);
     private static readonly Mesh[] Blots = [Blot(1), Blot(2), Blot(3)];
-    private static readonly Mesh[] Leaves = [Leaf(1, Gold), Leaf(2, Gold), Leaf(3, Gold)];
-    private static readonly Mesh Stroke = Dabbed();
+    // Sparks cool from almost white over gold to red. Each heat is a mesh of its own, and a spark goes from one to the next.
+    private static readonly Mesh[] Heats = [Drawn(new(.95f, .80f, .52f, 1), new(.15f, .070f, .012f)), Drawn(new(.80f, .42f, .08f, 1), new(.17f, .058f, .006f)), Drawn(new(.50f, .13f, .03f, 1), new(.07f, .012f, .002f))];
+    private static readonly Mesh Stroke = Dabbed(), Light = Drawn(new(.98f, .92f, .74f, 1), new(.42f, .29f, .11f));
     /// <summary>For the loading bar.</summary>
-    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Leaves, Stroke, Blots[0].WithShading(Ink)];
+    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Heats, Light, Stroke, Earth, Pale_, Blots[0].WithShading(Ink)];
     /// <summary>The same ink around a body that bends, for the loading bar.</summary>
     public static Mesh Inked(Mesh mesh) => mesh.WithShading(Ink);
 
@@ -47,13 +48,16 @@ internal static class Paint
         }
         return new([.. v], [.. f]) { Material = Thick };
     }
-    // One piece of leaf, torn at both ends and crumpled, so that each of its flat places takes the light in its own way. Along Y, one long.
-    private static Mesh Leaf(int seed, PbrMaterial of)
+    // One thin pull of the brush, thickest a third behind its front and pointed at both ends. Along Y, one long and one wide.
+    internal static Mesh Drawn(Vector4 paint, Vector3 shines)
     {
-        const int Many = 3; var v = new List<Vertex>(); var f = new List<uint>(); (Vector3 L, Vector3 R) Row(int i) { float t = i / (float)Many, broad = .055f + .10f * MathF.Sqrt(MathF.Sin(MathF.PI * (.08f + .84f * t))); return (new(-broad * (.65f + .7f * Any(i, seed)), t - .5f + .05f * (Any(i, seed + 5) - .5f), .05f * Any(i, seed + 7)), new(broad * (.65f + .7f * Any(i, seed + 20)), t - .5f + .05f * (Any(i, seed + 9) - .5f), .05f * Any(i, seed + 11))); }
-        void Flat(Vector3 a, Vector3 b, Vector3 c, float tone) { var n = Vector3.Cross(b - a, c - a); n = n.Z < 0 ? -n : n; n = Vector3.Normalize(Vector3.Normalize(n) * .6f + Vector3.UnitZ); var paint = Vector4.Lerp(new(.62f, .27f, .035f, 1), new(.72f, .43f, .11f, 1), tone); uint at = (uint)v.Count; v.Add(new(a, n, paint, default)); v.Add(new(b, n, paint, default)); v.Add(new(c, n, paint, default)); f.AddRange([at, at + 1, at + 2]); }
-        for (int i = 0; i < Many; i++) { var (a, b) = Row(i); var (c, d) = Row(i + 1); Flat(a, b, c, Any(i, seed + 30)); Flat(c, b, d, Any(i, seed + 31)); }
-        return new([.. v], [.. f]) { Material = of };
+        const int Many = 8; var v = new List<Vertex>(); var f = new List<uint>();
+        for (int i = 0; i <= Many; i++)
+        {
+            float t = i / (float)Many, broad = 1.92f * t * MathF.Sqrt(1 - t) * .65f; v.Add(new(new(-broad, t - .5f, 0), Vector3.UnitZ, paint, default)); v.Add(new(new(broad, t - .5f, 0), Vector3.UnitZ, paint, default));
+            if (i > 0) { uint a = (uint)i * 2 - 2; f.AddRange([a, a + 1, a + 2, a + 2, a + 1, a + 3]); }
+        }
+        return new([.. v], [.. f]) { Material = new(Vector4.One, 0, 1, shines) };
     }
     // A dab: set down broad and lifted to a point, pale with a rim of ink on one side. Along Y, one long.
     private static Mesh Dabbed()
@@ -68,7 +72,7 @@ internal static class Paint
         return new([.. v], [.. f]) { Material = Iron };
     }
     // A flat thing that is seen from the front, with its Y along a way.
-    private static Matrix4x4 Facing(Vector3 at, Vector3 seen, Vector3 way, float wide, float high)
+    internal static Matrix4x4 Facing(Vector3 at, Vector3 seen, Vector3 way, float wide, float high)
     {
         var y = way - seen * Vector3.Dot(way, seen); y = y.LengthSquared() < .01f ? Vector3.Normalize(Vector3.Cross(seen, Vector3.UnitX)) : Vector3.Normalize(y); var x = Vector3.Cross(y, seen);
         return new(x.X * wide, x.Y * wide, x.Z * wide, 0, y.X * high, y.Y * high, y.Z * high, 0, seen.X, seen.Y, seen.Z, 0, at.X, at.Y, at.Z, 1);
@@ -98,19 +102,44 @@ internal static class Paint
         }
     }
 
-    /// <summary>A blow that was turned away in time: twelve leaves of gold leave the place where steel met steel as one ring, and then each of them falls on its own.</summary>
-    public static void Turned(Scene scene, Vector3 at, in Matrix4x4 eyes, float age)
+    /// <summary>A blow that was turned away in time: one short stroke of light where steel met steel, gone at once, and sparks that fly along it, fall and go out. Whoever struck stays in sight.</summary>
+    /// <param name="which">Another number is another throw of sparks.</param>
+    public static void Turned(Scene scene, Vector3 at, in Matrix4x4 eyes, float age, int which)
     {
-        if (age >= Ring) return; const float Opens = 13; float open = 1 - MathF.Pow(1 - MathF.Min(1, age / Opens), 3), free = MathF.Max(0, age - 7) / 60, last = Math.Clamp((Ring - age) / 11, 0, 1); var seen = Vector3.TransformNormal(Vector3.UnitZ, eyes); var leaves = new List<Instance>[] { [], [], [] };
-        for (int i = 0; i < 12; i++)
+        if (age is < 0 or >= Sparks) return; var seen = Vector3.TransformNormal(Vector3.UnitZ, eyes); float t = age / 60, lean = 1.95f + .5f * (Any(which % 97, 1) - .5f);
+        if (age < 5)
         {
-            // As long as they are one ring they lie along it. Then each turns over, sails a little to its side and sinks.
-            float turn = (i + .35f * (Any(i, 9) - .5f)) * MathF.Tau / 12 + open * .35f, r = (.045f + .205f * open) * (.90f + .20f * Any(i, 7)), own = free * (9 + 8 * Any(i, 11)) * (Any(i, 12) > .5f ? 1 : -1); var (sin, cos) = MathF.SinCos(turn);
-            var out_ = Vector3.TransformNormal(new(cos, sin, 0), eyes); var along = Vector3.TransformNormal(new(-sin, cos, 0), eyes); float size = (.75f + .5f * Any(i, 5)) * last, long_ = (.050f + .055f * open) * size, broad = (.125f + .060f * Any(i, 3)) * (.35f + .65f * MathF.Abs(MathF.Cos(own))) * size;
-            var falls = along * (.10f * free * (Any(i, 13) - .5f)) - Vector3.UnitY * ((.25f + .5f * Any(i, 14)) * free + 1.6f * free * free); var lies = Vector3.Normalize(along + out_ * (.15f + MathF.Sin(own)));
-            leaves[i % 3].Add(new(Facing(at + out_ * r + falls, Vector3.Normalize(seen + out_ * (.5f * MathF.Sin(age * .4f + i))), lies, broad, long_), Vector4.One));
+            var (sin, cos) = MathF.SinCos(lean); var way = Vector3.TransformNormal(new(cos, sin, 0), eyes); float grown = MathF.Min(1, (age + 1.5f) / 2.5f), thin = 1 - age / 5;
+            scene.Batches.Add(new(Light, [new(Facing(at + way * (.02f + .008f * age), seen, way, .016f * thin, .21f * grown), Vector4.One)]) { FirstPerson = true, Id = "light", Passes = RenderPass.Color });
         }
-        for (int k = 0; k < 3; k++) scene.Batches.Add(new(Leaves[k], [.. leaves[k]]) { FirstPerson = true, Id = "gold", Passes = RenderPass.Color });
+        var hot = new List<Instance>[] { [], [], [] };
+        for (int i = 0; i < 18; i++)
+        {
+            // Two of three go on the way the blow went, the others back. They leave fast, the air holds them, and then they sink.
+            int own = i + which % 89 * 18; float lives = Sparks * (.45f + .55f * Any(own, 2)); if (age >= lives) continue; float turn = lean + (i % 3 == 0 ? MathF.PI : 0) + 1.5f * (Any(own, 3) - .5f), fast = 1.4f + 4.2f * Any(own, 4) * Any(own, 5), held = MathF.Exp(-7 * t);
+            var (sin, cos) = MathF.SinCos(turn); var out_ = Vector3.TransformNormal(Vector3.Normalize(new(cos, sin, -.9f * Any(own, 6))), eyes); var flies = out_ * (fast * held) - Vector3.UnitY * (4.5f * t); float left = 1 - age / lives;
+            var on = at + out_ * (fast * (1 - held) / 7) - Vector3.UnitY * (2.25f * t * t); float long_ = Math.Clamp(flies.Length() * .020f, .016f, .060f), broad = (.0034f + .0034f * Any(own, 7)) * (.45f + .65f * left);
+            hot[left > .66f ? 0 : left > .33f ? 1 : 2].Add(new(Facing(on, seen, flies, broad, long_), Vector4.One));
+        }
+        for (int k = 0; k < 3; k++) if (hot[k].Count > 0) scene.Batches.Add(new(Heats[k], [.. hot[k]]) { FirstPerson = true, Id = "spark", Passes = RenderPass.Color });
+    }
+
+    private static readonly Mesh Earth = Drawn(new(.33f, .24f, .15f, 1), default), Pale_ = Drawn(new(.46f, .56f, .62f, 1), new(.010f, .015f, .018f));
+    /// <summary>For how many ticks earth flies.</summary>
+    public const float Flung = 40;
+    /// <summary>Something heavy has come down here: earth jumps up around it in a few broad dabs, flies out in a ring and falls. On wet ground every other one is water.</summary>
+    /// <param name="wide">How wide the thing is that fell, in metres.</param>
+    public static void Fling(Canvas canvas, Vector3 at, float age, float wide, bool wet, int which)
+    {
+        if (age is < 0 or >= Flung || !canvas.Sees(at, wide + 2, 45)) return; float t = age / 60; List<Instance> earth = [], water = [];
+        // Eleven jets, unequal. In each the pieces fly one after the other: the first are small and fast, the last large and slow.
+        for (int jet = 0; jet < 11; jet++) for (int k = 0; k < 7; k++)
+        {
+            int one = jet + which * 11, own = 300 + one * 7 + k; float a = (jet + .7f * Any(one, 1)) / 11 * MathF.Tau + .22f * (Any(own, 1) - .5f), first = 1 - k / 7f, strong = .55f + .75f * Any(one, 2), up = (1.3f + 2.7f * first) * strong, out_ = (.7f + 1.5f * first) * (.7f + .6f * Any(one, 3)); var (sin, cos) = MathF.SinCos(a); var go = new Vector3(cos * out_, up - 9.8f * t, sin * out_);
+            var p = at + new Vector3(cos * (wide * .5f + out_ * t), .05f + up * t - 4.9f * t * t, sin * (wide * .5f + out_ * t)); if (p.Y < Ground.Height(p.X, p.Z) - .02f) continue; var seen = Vector3.Normalize(canvas.Eye - p); float size = (.012f + .026f * (1 - first) + .014f * Any(own, 5)) * Math.Clamp((Flung - age) / 12, 0, 1);
+            (wet && (jet + k) % 3 != 0 ? water : earth).Add(new(Facing(p, seen, go, size, size * (2.2f + .9f * go.Length())), Vector4.One));
+        }
+        if (earth.Count > 0) canvas.Scene.Batches.Add(new(Earth, [.. earth]) { Id = "fling", Passes = RenderPass.Color }); if (water.Count > 0) canvas.Scene.Batches.Add(new(Pale_, [.. water]) { Id = "fling", Passes = RenderPass.Color });
     }
 
     /// <summary>A blow that was only stopped: three short dabs without any gold, across the blade.</summary>

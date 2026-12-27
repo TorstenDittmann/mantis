@@ -94,7 +94,7 @@ internal static partial class Round
 
         private void Leads(Shade[] up, bool lit)
         {
-            var h = w.Hunter; int fight = up.Count(s => !s.Still); Fell = All_ - fight; bool busy = All.Any(s => s.Comes || s.Mood is Moods.Open or Moods.Falls);
+            var h = w.Hunter; int fight = up.Count(s => !s.Still); Fell = All_ - fight; bool busy = All.Any(s => s.Comes || s.Mood == Moods.Open || s.Mood == Moods.Falls && s.Ticks <= 40);
             if (Pauses)
             {
                 // One gets one's breath back, and the lantern has oil for one look.

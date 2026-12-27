@@ -9,6 +9,7 @@ internal static partial class All
     public static Site[] Each => _each ??=
     [
         Abbot,
+        Afar,
         Bathhouse,
         Bell,
         Child,
@@ -23,7 +24,7 @@ internal static partial class All
         Icefall,
         WindStonesSite,
         Ladle,
-        Keel,
+        Keel, Tarry,
         Row,
         DryStep, Net, Line, Cave,
         LongRoads,
@@ -34,6 +35,7 @@ internal static partial class All
         Own,
         Paper,
         PaperHouse,
+        Stones,
         Count,
         UnderDam,
         Parade,
@@ -42,7 +44,7 @@ internal static partial class All
         Salt,
         Smithy,
         Snare,
-        Sled, Letters, Loot, Forgot, Fort, Well, Knots, Bees, Five, Slats, Refuge, Homing,
+        Sled, Letters, Loot, Forgot, Fort, Well, Knots, Bees, Five, Slats, Refuge, Homing, Crossers, Shelter,
         Grave,
         Monkeys,
         Stall,
@@ -60,9 +62,10 @@ internal static partial class All
         Wary,
         Watch,
         Wayside,
+        WhiteRoads,
         WetWoman,
         Whale,
-        Wreck,
+        Wreck, Kite,
     ];
 
     private static readonly Lazy<Func<Vector3, bool>[]> _open = new(() => [.. Each.Select(s => s.Open).OfType<Func<Vector3, bool>>()]), _bare = new(() => [.. Each.Select(s => s.Bare).OfType<Func<Vector3, bool>>()]);

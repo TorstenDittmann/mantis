@@ -68,7 +68,7 @@ internal sealed class Fort
     /// <summary>What is asked just now: the word at the gate, or the plea.</summary>
     public string Ask { get; private set; } = ""; private string _said = ""; private int _heard, _since, _wrong, _parried, _shot, _bump = -999; private bool _late, _begun, _gives;
     private string _text = "", _who = ""; private long _at; private IEnumerator<Func<bool>>? _does; private Func<bool>? _until; private bool _dog; private Vector3 _paws; private string? _act;
-    public string Who => _who; public float Falls { get; private set; } public float FallsBefore { get; private set; } private bool _falling;
+    public string Who => _who; internal static Vector3 Gate_ => World(0, Ring + 1.2f, .8f); internal static Vector3 Inner => World(0, Ring - 1.4f, .8f); internal static Vector3 Straw => World(Doll.X, Doll.Y, 1.1f); public float Falls { get; private set; } public float FallsBefore { get; private set; } private bool _falling;
     public bool Barred(ProjectGame w) => w.Fact("fort.in") == "" && w.Fact("astray.fort") == "";
 
     public static void Tick(ProjectGame w)

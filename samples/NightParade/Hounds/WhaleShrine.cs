@@ -160,10 +160,14 @@ internal static class WhaleShrine
     public static bool Morning(ProjectGame w) => w.Hour is >= 8 and < 12;
     private static bool Over_(ProjectGame w) => w.Fact("whale.end") != ""; private static bool Has(ProjectGame w) => w.Fact("whale.ear") == "mine"; private static bool Doll(ProjectGame w) => w.Fact("whale.ear") == "" && !Over_(w);
     private static bool Beside_(ProjectGame w) => w.Fact("whale.told") == "truth" || w.Fact("whale.end") == "grave";
-    private static Vector3 Umi => World(Mat_.X, Mat_.Y, .06f); private static Vector3 Sango(ProjectGame w) => Beside_(w) ? World(.45f, 14.2f, .04f) : World(-.75f, 10.3f, .04f);
+    internal static Vector3 Little => World(Small_.X, Small_.Y, .15f); internal static Vector3 Umi => World(Mat_.X, Mat_.Y, .06f); private static Vector3 Sango(ProjectGame w) => Beside_(w) ? World(.45f, 14.2f, .04f) : World(-.75f, 10.3f, .04f);
     private static void Says(ProjectGame w, Now n, string who, string text) { (n.Text, n.Who, n.Said) = (text, who, w.Tick); w.Speak(text, 100 + text.Length * 4); }
     public static Vector3? Mouth(ProjectGame w, string text) => Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? (n.Who == "umi" ? Umi : Sango(w)) + new Vector3(0, n.Who == "umi" || Beside_(w) ? .72f : 1.1f, 0) : null;
 
+    /// <summary>Somebody is still speaking and does not want to be asked.</summary>
+    internal static bool Speaks(ProjectGame w) => Games.TryGetValue(w, out var n) && n.Next.Count > 0;
+    /// <summary>Until which hour one can sleep on the mat of the smallest child: until she comes, or until the bay is dark.</summary>
+    internal static float? Until(ProjectGame w) => w.Chapter != Chapter.Free || w.Running != null || w.Rival != null || Tale.Quiet.Here(w) || Tale.Eve.Cut(w) && w.Fact("parade.end") == "" ? null : Doll(w) && !Morning(w) ? 8.3f : w.Fact("whale.end") == "grave" && w.Fact("whale.hand") == "" && w.Hour is > 5.1f and < 18.7f ? 19.6f : null;
     public static bool Asks(ProjectGame w) => Games.TryGetValue(w, out var n) && n.Asks;
     private static (Mantis.Game.PlayerButtons Press, string Text, string Does)[] Sayings(ProjectGame w) => [(Mantis.Game.PlayerButtons.Interact, w.Fact("whale.stone") != "" ? "[look] “It is an ear. It belongs to her child.”" : "[look] “Where did you find it?”", w.Fact("whale.stone") != "" ? "truth" : "where"), w.Charms > 0 ? (Mantis.Game.PlayerButtons.Reload | Mantis.Game.PlayerButtons.Inventory, "[scroll] Offer a charm for it", "charm") : (Mantis.Game.PlayerButtons.Reload | Mantis.Game.PlayerButtons.Inventory, "[scroll] “It is only a stone.”", "lie"), (Mantis.Game.PlayerButtons.Use, "[charm] Let her keep it", "leave")];
     public static (string Do, string Then)[]? Choices(ProjectGame w) => Asks(w) ? [.. Sayings(w).Select(s => (s.Text, ""))] : null;
@@ -206,7 +210,7 @@ internal static class WhaleShrine
         if (w.Tick % 540 == 77 && Skies.Air.Over(w, Middle).Rain > .15f && Hums(w) is { } at && Exact.Far(at, w.Hunter.Feet) < 14) w.Cue("ear-hum", at, Has(w) ? .35f : .8f);
         if (w.Fact("whale.ear") == "sinks" && w.Tick % 60 == 0) { int left = int.TryParse(w.Fact("whale.sinks"), out int t) ? t - 1 : 3; if (left > 0) w.Facts["whale.sinks"] = left.ToString(); else { w.Facts.Remove("whale.sinks"); w.Facts["whale.ear"] = "back"; w.Cue("splash", Back_, .6f); w.Tell("A wave lays it back on the rock. Nobody was there to take it.", 260); } }
     }
-    private static Vector3 Back_ => new(-261.9f, Isle.Sea + High + .05f, 689.4f); private static Vector3 Step_ => Vector3.Transform(new Vector3(House_.X, Land(House_.X, House_.Y) + .60f, House_.Y - .33f), Place);
+    internal static Vector3 Back_ => new(-261.9f, Isle.Sea + High + .05f, 689.4f); internal static Vector3 Step_ => Vector3.Transform(new Vector3(House_.X, Land(House_.X, House_.Y) + .60f, House_.Y - .33f), Place);
     private static Vector3? Hums(ProjectGame w) => Over_(w) ? w.Fact("whale.end") == "grave" ? World(Small_.X, Small_.Y, .1f) : null : w.Fact("whale.ear") switch { "mine" => w.Hunter.Feet + new Vector3(0, .9f, 0), "back" => Back_, "" => Morning(w) ? Umi + new Vector3(0, .4f, 0) : Step_, _ => null };
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
@@ -220,6 +224,7 @@ internal static class WhaleShrine
             else if (Has(w)) yield return new("whale.bury", small, "Lay the bone under the small stone", g => { g.Facts["whale.end"] = "grave"; g.Facts.Remove("whale.ear"); g.Cue("stone", small, .6f); g.Cue("ear-hum", small, .8f); g.Tell("It hums once more. Down in the bay it is quiet.", 320); }) { Reach = 2.7f };
             if (Morning(w)) { var u = Umi + new Vector3(0, .62f, 0); var s = Sango(w) + new Vector3(0, Beside_(w) ? .62f : 1.05f, 0); if (n.Next.Count == 0) { yield return new("whale.umi", u, Doll(w) ? "Ask about the doll" : "Talk to Umi", g => Talk(g, "umi")) { Reach = 2.8f }; yield return new("whale.sango", s, "Talk to Sango", g => Talk(g, "sango")) { Reach = 2.8f }; } }
             else if (Doll(w)) yield return new("whale.take", Step_, "Take the doll", g => { g.Facts["whale.ear"] = "mine"; g.Facts["whale.how"] = "taken"; g.Cue("cloth", Step_, .6f); g.Cue("ear-hum", Step_, .8f); g.Tell("A doll in a red coat. Its face is a bone, and in the hand it hums.", 300); }) { Reach = 2.5f };
+            if (!Morning(w) && Until(w) is { } until && !Doze.Now(w)) yield return new("whale.rest", Umi + new Vector3(0, .1f, 0), Doze.Says(w, until), g => Doze.Begin(g, until)) { Reach = 2.6f };
             if (Has(w)) yield return new("whale.return", Step_, "Lay the doll before the doors", g => { g.Facts.Remove("whale.ear"); g.Facts.Remove("whale.how"); g.Cue("cloth", Step_, .5f); }) { Reach = 2.5f };
         }
         if (!down) yield break; var whale = Whale.Of(w);

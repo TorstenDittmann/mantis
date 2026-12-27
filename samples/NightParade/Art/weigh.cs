@@ -14,7 +14,7 @@ const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFl
 var resident = typeof(Batch).GetProperty("Resident", Any)!; var blocksOf = resident.PropertyType.GetField("Blocks", Any)!; var countOf = resident.PropertyType.GetField("BlockCount", Any)!; var reachesOf = resident.PropertyType.GetField("Reaches", Any)!; var block = blocksOf.FieldType.GetElementType()!;
 PropertyInfo first = block.GetProperty("First", Any)!, size = block.GetProperty("Count", Any)!, parent = block.GetProperty("Parent", Any)!; var inRange = block.GetMethod("InRange", Any)!;
 var box = typeof(Batch).Assembly.GetType("Mantis.Rendering.InstanceBlocks")!.GetMethod("LocalBox", Any)!;
-{ var g = new ProjectGame(); g.Reset(); foreach (float _ in g.Loading()) { } }
+{ var g = new ProjectGame(); g.Reset(); g.Rehearse(); }
 foreach (string stage in args)
 {
     var game = new ProjectGame { Staged = stage, Output = new(W, H) }; game.Reset(); Scene scene = null!; for (int i = 0; i < 240; i++) { game.StepCommand(i == 29 ? new(Held: Mantis.Game.PlayerButtons.Jump, Pressed: Mantis.Game.PlayerButtons.Jump) : default); if (i % 4 == 0 || i > 230) { scene = game.DrawFrame(true, 16f / 9, 0); Thread.Sleep(15); } }

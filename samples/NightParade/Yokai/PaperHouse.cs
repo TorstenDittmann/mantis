@@ -22,7 +22,7 @@ internal static class PaperHouse
     private static float Dice(int k) => Maker.Dice(k, 5200);
 
     public static Homestead Home => _home ??= Make(); private static Homestead? _home;
-    private static Homestead Make() { var at = Momiji.On(33, -26); return new() { House = Room, At = at with { Y = 0 }, Turn = Momiji.Toward(1), Near = 9, Room = new(X, 0, 2.7f), Moonlit = .6f, Walls = Boxes, Step = 1.1f }; }
+    private static Homestead Make() { var at = Momiji.On(33, -26); return new() { House = Room, At = at with { Y = 0 }, Turn = Momiji.Toward(1), Near = 9, Room = new(X, 0, 2.7f), Daylit = .42f, Moonlit = .60f, Window = new(-1.0f, 1.86f, 2.75f), Walls = Boxes, Step = 1.1f }; }
     public static Vector3 On(float x, float y, float z) => Home.On(x, y, z);
     public static Vector3 On(Vector3 p) => Home.On(p.X, p.Y, p.Z);
     /// <summary>A point of the world in the measures of the house.</summary>
@@ -45,7 +45,7 @@ internal static class PaperHouse
     public static bool Shows(Canvas canvas, ProjectGame w) { var p = In(canvas.Eye); return Within(p) || PaperEyes.Slid(w) && p.Z > 3 && Abs(p.X) < 14 && p.Z < 22; }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var at = Home.Place; Room.Draw(canvas, at); Table.Draw(canvas, at); bool burns = PaperEyes.Burns(w); Shine.Draw(canvas, at, RenderPass.Color, false, 0, burns ? 1 : 0); if (!burns) return;
+        var at = Home.Place; Room.Draw(canvas, at); Table.Draw(canvas, at); bool burns = PaperEyes.Burns(w); Shine.Draw(canvas, at, RenderPass.Color, false, 0, burns ? 1 : .8f); if (!burns) return;
         float t = canvas.Time, flicker = 1 + .05f * Sin(t * 8.7f) * Sin(t * 2.9f) + .03f * Sin(t * 21); canvas.Lights.Add(LocalLight.Point(On(Lamp + new Vector3(0, .36f, 0)), new Vector3(1, .58f, .26f) * .34f * flicker, 7.5f, true) with { Falloff = 1.25f, Scatter = .1f });
     }
 
@@ -163,6 +163,10 @@ internal static class PaperHouse
         // The screen lies across it, and a pile of sheets under a stone waits for a buyer.
         for (int i = 0; i < 2; i++) { foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Hinoki, new(tx - .45f + i * .50f, .80f + .05f * i, tz + s * .30f), new(tx + .27f + i * .50f, .80f + .03f * i, tz + s * .30f), .035f, .025f, Vector3.UnitZ, new(.7f, .56f, .43f), .001f); m.Timber(Looks.Hinoki, new(tx - .09f + s * .36f + i * .50f, .80f + .04f * i, tz - .30f), new(tx - .09f + s * .36f + i * .50f, .80f + .04f * i, tz + .30f), .035f, .025f, Vector3.UnitX, new(.7f, .56f, .43f), .001f); } }
         for (int i = 0; i < 26; i++) { int k = i; float y = F + i * .0062f; m.Sheet(Looks.Sheet, (u, v) => new(2.02f + u * .60f + .012f * (Dice(k + 100) - .5f), y + .006f * Pow(Abs(u * 2 - 1), 6) * Dice(k + 130), -.82f + v * .42f + .012f * (Dice(k + 160) - .5f)), 6, 4, Vector3.UnitY, (u, v) => new(u, v), (_, _) => new(new Vector3(.92f, .84f, .68f) * (.8f + .2f * Dice(k + 190)), 1)); } m.Stone(Looks.Field, new(2.32f, F + .195f, -.62f), new(.17f, .10f, .13f), .7f, .4f, new(.7f), 14);
+        // The last sheets that he made still hang to dry along the wall, as long as doors, and beside them his coat and his hat.
+        m.Bamboo(Looks.Bamboo, new(-X + .16f, 2.22f, -1.55f), new(-X + .16f, 2.24f, 1.45f), .016f, new(.8f, .7f, .55f), 8);
+        for (int i = 0; i < 3; i++) { int k = i; float z = -1.12f + i * .74f, l = 1.32f - .16f * i; m.Sheet(Looks.Sheet, (u, v) => new(-X + .19f + .030f * Sin(u * 5 + k * 2) * v + .05f * v * v * (k == 1 ? 1 : .3f), 2.225f - v * l, z + (u - .5f) * .60f), 10, 14, Vector3.UnitX, (u, v) => new(u * .6f, v * l), (u, v) => new(new Vector3(1.08f, .98f, .78f) * (.86f + .12f * Maker.Wave(u * 3 + k, v * 4, 5209) - .10f * v), 1)); }
+        Put(m, new(X - .10f, 1.98f, 1.12f), -PI / 2, q => Three.Robe(q, Looks.Indigo, new(1.5f, 1.45f, 1.35f), .86f, 7, 1.12f)); m.Tube(Looks.Smoked, [new(X, 1.96f, 1.12f), new(X - .13f, 1.99f, 1.12f)], _ => .012f, null, 7, null, 0, true); Put(m, new(X - .05f, 1.86f, .50f), -PI / 2, Hat);
         // Bundles of mulberry bark hang from the beam.
         for (int b = 0; b < 4; b++) { float x = .55f + b * .52f, z = 3.05f; fine.Cord(Looks.Hemp, .004f, new(x, High - .1f, z), new(x, 2.28f, z)); for (int i = 0; i < 34; i++) { float a = i * 2.4f, r = .055f * Sqrt(i / 34f); fine.Stalk(Looks.Straw, new(x + Cos(a) * r * .5f, 2.30f, z + Sin(a) * r * .5f), new(x + Cos(a) * r * 1.6f, 1.80f - .10f * Dice(i + b * 40), z + Sin(a) * r * 1.6f), .013f, new Vector3(.62f, .47f, .32f) * (.6f + .5f * Dice(i + b * 40 + 9)), new(.01f, 0, 0)); } }
         // Two cushions, both worn. Dust lies on the nearer one. On the other one there is none, and nobody says why.

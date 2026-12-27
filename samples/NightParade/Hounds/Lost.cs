@@ -19,9 +19,17 @@ internal static class Lost
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     private static Vector3 Hole => Ground.On(Astray.Child.To);
     /// <summary>It sticks upright in the near edge of the mud, where one comes from.</summary>
-    private static Vector3 Lies { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return Ground.On(Hole + Scale(way, -.50f) + Scale(Right(way), .10f)); } }
+    internal static Vector3 Lies { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return Ground.On(Hole + Scale(way, -.50f) + Scale(Right(way), .10f)); } }
     private static float Turned { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return MathF.Atan2(-way.Z, way.X); } }
-    private static bool Has(ProjectGame w) => w.Fact("astray.child") == "up" && w.Fact("child.sandal") == "";
+    /// <summary>The bog behind the hole: that is what she ran out onto. Its level is that of the marsh.</summary>
+    internal static readonly Vector3 Bog = new(-117.27f, 1.97f, 511.47f); private static readonly Vector3 Out = new(.880f, 0, .475f), Across = new(-.475f, 0, .880f);
+    private static Vector3 In(float side, float up, float far) => Bog + Out * far + Across * side + new Vector3(0, up, 0);
+    public static float Dig(float x, float z, float land) { float dx = x - Bog.X, dz = z - Bog.Z, d = dx * dx + dz * dz; return d > 12.25f ? land : land - .24f * MathF.Min(1, 1.6f * (1 - d / 12.25f)); }
+    public static bool Bare(Vector3 p) => Far(p, Bog) < 3.5f || Far(p, Astray.Child.To) < 1.1f;
+    public static IEnumerable<Pillar> Solids() { yield return new(In(2.1f, 0, 2.5f), .30f, 2.2f, Pillar.Post); }
+    /// <summary>Where the pinwheel stands, just out of reach of an arm.</summary>
+    private static Vector3 Wheel => In(-.55f, 1.30f, -.35f);
+    internal static bool Has(ProjectGame w) => w.Fact("astray.child") == "up" && w.Fact("child.sandal") == "";
 
     // ---------------------------------------------------------------- what the ground says
 
@@ -45,6 +53,7 @@ internal static class Lost
     public static void Tick(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free || w.Tick % 20 != 0) return; var n = Games.GetValue(w, _ => new()); float far = Far(w.Hunter.Feet, Hole); if (far > 240) n.Laid = false; else if (!n.Laid && far < 205) { n.Laid = true; Trail(w); }
+        if (far < 16 && w.Tick % 100 == 0 && !Tale.Quiet.Here(w)) w.Cue("paper", Wheel, .10f); if (far < 5 && Astray.Done(w, "child") && Dot(Unit(Flat(Wheel - w.Hunter.Feet)), w.Hunter.Ahead) > .8f) w.Once("The pinwheel stands where she could not reach it either.", 240);
         // If the one who carried her is not there any more, it is where he used to hang his cape.
         if (w.Fact("child.sandal") == "kept" && Far(w.Hunter.Feet, Tale.Remains.Hung) > 130) w.Facts["child.sandal"] = "cape";
     }
@@ -82,12 +91,48 @@ internal static class Lost
         for (int i = 0; i < 40; i++) { float a = MathF.Tau * Dice(i, 1), r = Rim(a) * (1.2f + 1.0f * Dice(i, 2)); float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r, s = .012f + .022f * Dice(i, 3) * Dice(i, 4); m.Stone(Wet, new(x, High(x, z) + s * .25f, z), new(s * 2, s, s * 1.6f), i, .3f, null, 8); }
     }, 1.3f) { Casts = 0b0011, Plain = 12 }, One = new("child-sandal", (m, fine, _) => { Few.Steps(m, fine); Things.Sandal(m, .185f); foreach (int s in (int[])[-1, 1]) fine.Cord(Red, .0062f, new(-.028f, .012f, s * .030f), new(-.035f, .050f, s * .018f), new(-.030f, .062f, 0)); fine.Cord(Red, .0055f, new(-.030f, .062f, 0), new(.004f, .088f, .034f), new(-.018f, .052f, .020f), new(-.030f, .062f, 0), new(-.050f, .086f, -.034f), new(-.058f, .050f, -.014f), new(-.030f, .062f, 0)); foreach (int s in (int[])[-1, 1]) fine.Cord(Red, .0042f, new(-.030f, .062f, 0), new(-.050f, .050f, s * .030f), new(-.062f, .020f, s * .050f)); }, .2f) { Casts = 0b0001 };
 
-    public static IEnumerable<Action> Parts() { yield return () => { while (Mire.Ahead()) { } while (One.Ahead()) { } }; }
+    private static readonly Look Water = new("clay", default) { Plain = new(new(.055f, .050f, .040f, 1), 0, .16f) }, Weed = new("washi", new Wear(.1f, 0) { Uneven = .8f, Tint = new(.30f, .42f, .12f, .95f) }), Alder = new("cedar", new Wear(.6f, .3f) { Uneven = 1, Relief = 1.2f, Tint = new(.26f, .24f, .27f, 1) }), Break = new("cedar", new Wear(.2f, .2f) { Uneven = .6f, Tint = new(.86f, .62f, .40f, 1) }), Leaf = new("washi", new Wear(.1f, 0) { Uneven = .4f, Both = true, Tint = new(1, 1, 1, .95f) });
+    /// <summary>Black water between reeds, a dead alder that leans over it, and the branch he broke off and laid across the mud to get to her.</summary>
+    private static readonly House Reeds = new("child-bog", (m, fine, _) =>
+    {
+        Few.Steps(m, fine); float High(float x, float z) => Ground.Height(Bog.X + x, Bog.Z + z) - Bog.Y; static Vector3 L(float side, float up, float far) => Out * far + Across * side + new Vector3(0, up, 0);
+        m.Sheet(Water, (u, v) => { float a = u * MathF.Tau, r = v * 3.25f; return new(MathF.Cos(a) * r, -.02f, MathF.Sin(a) * r); }, 40, 8, Vector3.UnitY, (u, v) => new(u, v));
+        // Where nobody has stirred it the water is green.
+        for (int i = 0; i < 15; i++) { float a = i * 2.4f, r = .8f + 2.0f * MathF.Sqrt(Dice(i, 70)), big = .16f + .42f * Dice(i, 71); var at = L(MathF.Sin(a) * r, 0, MathF.Cos(a) * r); if (Length(at - L(-.3f, 0, -1.5f)) < 1.2f) continue; int k = i; m.Sheet(Weed, (u, v) => { float b = u * MathF.Tau, q = v * big * (1 + .22f * MathF.Sin(b * 3 + k) + .12f * MathF.Sin(b * 7 + k)); return at + new Vector3(MathF.Cos(b) * q, -.008f, MathF.Sin(b) * q); }, 22, 3, Vector3.UnitY, (u, v) => new(u * .3f, v * .3f), (u, v) => new(Vector3.Lerp(new(.75f, .85f, .6f), new(1.35f, 1.4f, .8f), v > .6f ? 1 : Dice(k, 72)), 1)); }
+        for (int i = 0; i < 230; i++)
+        {
+            // In clumps, tall at the back, and none where one comes from.
+            float c = (i % 13) * .483f * 1.0f - 1.15f + .22f * Dice(i % 13, 73), a = c + .30f * (Dice(i, 74) - .5f), r = 2.55f + .55f * Dice(i % 13, 75) + .55f * (Dice(i, 76) - .5f); if (MathF.Cos(a) < -.55f) continue; var foot = L(MathF.Sin(a) * r, 0, MathF.Cos(a) * r); foot.Y = MathF.Max(-.05f, High(foot.X, foot.Z));
+            float tall = (.8f + .9f * Dice(i, 77)) * (MathF.Cos(a) > 0 ? 1.15f : .75f), t = Dice(i, 78) * MathF.Tau; var lean = new Vector3(MathF.Sin(t), 0, MathF.Cos(t)) * (.12f + .22f * Dice(i, 79)); var top = foot + lean * tall + new Vector3(0, tall, 0); var tint = Vector3.Lerp(new(.62f, .85f, .34f), new(1.75f, 1.45f, .75f), Dice(i, 80) > .80f ? .9f : Dice(i, 81) * .30f);
+            m.Stalk(Looks.Grey, foot, top, .017f + .012f * Dice(i, 82), tint, lean * .35f); if (i % 9 != 0) continue; var up = Unit(top - foot); fine.Stalk(Looks.Grey, top - up * .1f, top + up * .24f, .008f, tint); fine.Tube(Alder, [top - up * .02f, top + up * .03f, top + up * .13f, top + up * .17f], q => .019f * MathF.Sqrt(MathF.Max(.05f, 1 - MathF.Pow(2 * q - 1, 6))), new(1.5f, .85f, .5f), 8, null, i, true);
+        }
+        var root = L(2.1f, 0, 2.5f); root.Y = High(root.X, root.Z) - .1f; Vector3[] trunk = [root, root + L(-.12f, .8f, -.10f), root + L(-.42f, 1.75f, -.42f), root + L(-1.05f, 2.75f, -.95f), root + L(-1.95f, 3.45f, -1.55f), root + L(-2.9f, 3.85f, -2.1f)];
+        m.Tube(Alder, trunk, t => .26f * (1 - .80f * t) + .20f * MathF.Exp(-t * 16), null, 14, (a, t) => 1 + .10f * MathF.Sin(a * MathF.Tau * 5 + t * 7), 5, true); for (int i = 0; i < 5; i++) { float a = i * 1.26f + .4f; m.Log(Alder, root + new Vector3(0, .28f, 0), root + new Vector3(MathF.Sin(a) * .75f, -.02f, MathF.Cos(a) * .75f), .12f, .03f, new(0, .08f, 0), null, .1f, 7); }
+        for (int i = 0; i < 11; i++) { float t = .38f + .056f * i; float at = t * 5; int k = Math.Min(4, (int)at); var from = Vector3.Lerp(trunk[k], trunk[k + 1], at - k); int s = i % 2 * 2 - 1; float l = 1.5f - .9f * t + .5f * Dice(i, 90); var to = from + L(s * l * (.55f + .3f * Dice(i, 91)), l * (.25f + .5f * Dice(i, 92)), -l * .35f); m.Log(Alder, from, to, .055f * (1.25f - t), .012f, new(0, .10f, 0), null, .08f, 6); for (int j = 0; j < 3; j++) { var half = Vector3.Lerp(from, to, .45f + .2f * j); fine.Log(Alder, half, half + L((Dice(i * 3 + j, 93) - .5f) * .9f, .15f + .35f * Dice(i * 3 + j, 94), -.30f * Dice(i * 3 + j, 95)), .012f, .004f, default, null, .05f, 5); } }
+        // The scar on the trunk, and what was torn off it.
+        var scar = Vector3.Lerp(trunk[1], trunk[2], .6f); m.Stone(Break, scar + L(-.10f, .02f, -.14f), new(.10f, .13f, .10f), 0, .5f, new(1.5f, 1.35f, 1.1f), 10); Vector3 A = L(-.95f, .10f, -3.35f), B = L(-.20f, .06f, -.75f); m.Log(Alder, A, B, .075f, .035f, new(.04f, .05f, 0), null, .12f, 9); m.Stone(Break, A, new(.075f, .075f, .05f), 0, .6f, new(1.6f, 1.4f, 1.1f), 8);
+        for (int i = 0; i < 4; i++) m.Log(Break, A, A + L(-.10f + .06f * i, .05f * (i % 3 - 1), -.22f - .10f * Dice(i, 96)), .022f, .004f, default, new(1.7f, 1.45f, 1.1f), .1f, 5); for (int i = 0; i < 6; i++) { var p = Vector3.Lerp(A, B, .35f + .12f * i); m.Log(Alder, p, p + L((i % 2 == 0 ? 1 : -1) * (.35f + .3f * Dice(i, 97)), .04f + .28f * Dice(i, 98), .35f), .022f, .006f, default, null, .1f, 5); }
+        // Its stem, pushed into the mud by a small hand that wanted it to stand.
+        m.Tube(Looks.Bamboo, [Wheel - Bog - new Vector3(.03f, 1.5f, .05f), Wheel - Bog + new Vector3(.01f, -.5f, 0), Wheel - Bog], _ => .010f, new(1.1f, 1.0f, .7f), 7, null, 1, true);
+    }, 4.5f) { Casts = 0b0011 };
+    /// <summary>Four corners of red paper folded to the middle.</summary>
+    private static readonly House Turns = new("child-wheel", (m, _, _) =>
+    {
+        for (int k = 0; k < 4; k++) { float q = k * MathF.PI / 2; Vector3 P(float x, float y, float z) => new(x * MathF.Cos(q) - y * MathF.Sin(q), x * MathF.Sin(q) + y * MathF.Cos(q), z); int one = k; m.Sheet(Leaf, (u, v) => { float x = .23f * v, y = .20f * v * (1 - u); return P(x - .10f * u * v, y, .075f * MathF.Sin(MathF.PI * u) * v + .012f); }, 7, 6, Vector3.UnitZ, (u, v) => new(u * .3f, v * .3f), (u, v) => new(one % 2 == 0 ? new Vector3(1.0f, .10f, .07f) : v > .72f ? new Vector3(1.0f, .10f, .07f) : new Vector3(1.0f, .93f, .82f), 1)); }
+        m.Stone(Break, new(0, 0, .03f), new(.018f, .018f, .018f), 0, 0, null, 8);
+    }, .9f) { Casts = 0b0001 };
+
+    public static IEnumerable<Action> Parts() { yield return () => { while (Mire.Ahead()) { } while (One.Ahead()) { } while (Turns.Ahead()) { } }; yield return () => { while (Reeds.Ahead()) { } }; }
     
     private static void Stand(Canvas canvas, Vector3 at, float turn, float lean = 0) => One.Draw(canvas, Matrix4x4.CreateRotationZ(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at));
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (canvas.Sees(Hole, 1.5f, 60)) { Mire.Draw(canvas, Matrix4x4.CreateTranslation(Hole)); if (!Astray.Done(w, "child")) Stand(canvas, Lies + new Vector3(0, .055f + .022f * Games.GetValue(w, _ => new()).Pulls, 0), Turned, .95f); }
+        if (canvas.Sees(Bog, 5, 170))
+        {
+            // The wind comes in long breaths, and between them it almost stands.
+            float t = canvas.Time, spin = t * 3.4f + 2.6f * MathF.Sin(t * .43f) + 1.1f * MathF.Sin(t * 1.13f); Reeds.Draw(canvas, Matrix4x4.CreateTranslation(Bog)); Turns.Draw(canvas, Matrix4x4.CreateScale(1.35f) * Matrix4x4.CreateRotationZ(spin) * Matrix4x4.CreateRotationY(MathF.Atan2(-Out.X, -Out.Z) + .25f) * Matrix4x4.CreateTranslation(Wheel - Out * .02f));
+        }
         // Beside her on the porch stands one, until it is two.
         string end = w.Fact("child.sandal"); if (end == "cape") { var hung = Tale.Remains.Hung; if (canvas.Sees(hung, 1, 30)) Stand(canvas, Ground.On(hung + new Vector3(.22f, 0, .16f)) + new Vector3(0, .01f, 0), .4f); }
         if (Vector3.Distance(canvas.Eye, Amagaura.In(0, 0, 0)) > 110) return; var umi = Neighbours.Of(w)["umi"]; if (umi is not { Settled: true, At.Sits: true } || !canvas.Sees(umi.Feet, 1, 25)) return;

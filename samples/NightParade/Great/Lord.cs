@@ -31,6 +31,7 @@ internal sealed class Lord : Foe
     public bool Patient { get; init; }
 
     public Lord(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 59); Health = 100; Guard = new(w); }
+    public override bool Cuttable => false;
     public override Vector3 Ink => new(.10f, .40f, .88f); public override bool Here => Mood != Order.Gone;
     public override bool Hostile => Mood is not (Order.Gone or Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers);
     public override bool Open => Mood == Order.Bursts; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
@@ -155,6 +156,21 @@ internal sealed class Lord : Foe
 
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => Mood == Order.Shoves && !_met && Ticks <= 26 ? 26 - Ticks : Mood == Order.Strikes && Ticks <= Winds ? Winds - Ticks : Guard.Soon;
+    public override string NowComes => Mood == Order.Shoves ? "order.shove" : "";
+    /// <summary>His hilt, a spear that comes for you, and of all that hangs only what you stand in while the castle breathes in: from within one does not see the ice. Never more than one: what you stand in comes before what is beside you, and then whichever is there first.</summary>
+    public override Lands? Marks
+    {
+        get
+        {
+            Lands? best = Mood == Order.Shoves && !_met && Ticks <= 29 ? Blade.Lands.Fan(Feet, Ahead, 1.95f, .5f, 26 - Ticks, 26, Tone.Frost, 3) : Guard.Marks; int left = best?.In ?? 999, hangs = 0; bool under = best != null;
+            foreach (var s in Strokes)
+            {
+                if (s.Gone >= 0 || s.Melts > 0) continue; int comes = s.Lands >= 0 ? s.Lands : Beat <= Warns ? Beat + 12 + (Late ? 26 : 2) * hangs++ : 999; if (comes > Warns) continue;
+                var mark = s.Marks(_w.Hunter.Feet, comes); float out_ = mark.Leave(_w.Hunter.Feet).Out; if (out_ < .45f && (out_ < 0 && !under || out_ < 0 == under && comes < left)) (best, left, under) = (mark, comes, out_ < 0);
+            }
+            return best;
+        }
+    }
     public override void Touch()
     {
         var h = _w.Hunter; if (Mood != Order.Shoves || _met || Ticks is < 25 or > 29) return; var to = Flat(h.Feet - Feet); if (Length(to) > 1.95f || Dot(Unit(to), Ahead) < .5f) return; var a = h.Struck(11, Feet, true, "order.shove"); if (a == Answer.Miss) return; if (a == Answer.Parried) { _shoved = 200; Go(Order.Reels); } else { _met = true; Hits++; }

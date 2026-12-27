@@ -48,6 +48,8 @@ internal sealed class PaidInLeaves : Hunt
     public static bool Sells(ProjectGame w) => !Tale.Quiet.Here(w) && w.Fact("leaves") == "asked" && (!Over(w) || w.Fact("hunt.leaves") == "settled" ? !Over(w) || !Late(w) : w.Fact("leaves.paid") is "" or "fresh" && !Late(w));
     public static Vector3 Seller => Ground.On(Homes.Stall.Middle + Scale(Way_, 1.42f) - Scale(Right(Way_), 0)); private static Vector3 Way_ => Unit(Flat(Roadside.On(Road, 358) - Roadside.On(Road, 356)));
     public static Vector3 Buyer => Ground.On(Homes.Stall.Middle - Scale(Way_, 1.42f)); public static Vector3 Front => On(357, -1.15f); private const float From = 385;
+    /// <summary>The post of the stall that one knocks on.</summary>
+    internal static Vector3 Beam => Homes.Stall.Middle + Scale(Way_, .86f) + Scale(Unit(Flat(Front - Homes.Stall.Middle)), .5f) + new Vector3(0, 1.1f, 0);
     /// <summary>He is the one of the seven who was not there by day.</summary>
     public static Vector3 False(Now n) => At(n.Slot);
     /// <summary>Whose mouth it comes from: the seller behind his coal, or the one who pays, whatever he is at the moment.</summary>
@@ -102,7 +104,7 @@ internal sealed class PaidInLeaves : Hunt
             case Trick.Away: if (!Late(w) || n.Ticks > 60 * 60 * 3) { w.Facts.Remove("leaves.name"); Games.Remove(w); } break;
         }
         // A blade that meets him in any shape at all is an answer too.
-        if (h.JustSwung && Dot(h.Ahead, Unit(Flat(Thing(n) - h.Feet))) > .5f && Far(Thing(n), h.Feet) < 2.4f) Cut(w, n);
+        if (h.JustSwung && Dot(h.Ahead, Unit(Flat(Thing(n) - h.Feet))) > .5f && Far(Thing(n), h.Feet) < 2.4f || n.Mood == Trick.Shown && h.Bow.Flown.Any(a => Length(a.At - Thing(n) - new Vector3(0, .4f, 0)) < .7f)) Cut(w, n); // An arrow as well.
     }
 
     private static void Walks(ProjectGame w, Now n, float to, Trick then)
@@ -218,7 +220,7 @@ internal sealed class PaidInLeaves : Hunt
             var head = Seller + new Vector3(0, 1.38f, 0); yield return new("leaves.seller", head, "Talk to the seller", Talk) { Reach = 2.6f }; if (!Has(w, "feet")) yield return new("leaves.feet", Seller + new Vector3(0, .12f, 0) + Scale(Unit(Flat(Front - Seller)), .16f), "Look at his sandals", g => { g.Facts["leaves.sign.feet"] = "1"; g.Tell("The left one is on the right foot, and the right one on the left. He stands very well in them.", 280); }) { Reach = 2.6f };
             // Only whoever goes round him finds this.
             if (runs && w.Fact("leaves.two") == "" && Dot(Unit(Flat(h.Feet - Seller)), Unit(Flat(Seller - Front))) > .25f) yield return new("leaves.tail", Seller + new Vector3(0, .25f, 0) + Scale(Unit(Flat(Seller - Front)), .22f), "Pull at what hangs below his coat", g => { var m = Of(g); if (m.Second < 0) { m.Second = 30; g.Cue("yip", Seller + new Vector3(0, .9f, 0), .8f); } }) { Reach = 2.4f };
-            if (runs) yield return new("leaves.post", Homes.Stall.Middle + Scale(Way_, .86f) + Scale(Unit(Flat(Front - Homes.Stall.Middle)), .5f) + new Vector3(0, 1.1f, 0), "Knock on the post, twice", g => Knock(g, Homes.Stall.Middle + new Vector3(0, 1.1f, 0), "knock-twice")) { Reach = 2.3f };
+            if (runs) yield return new("leaves.post", Beam, "Knock on the post, twice", g => Knock(g, Homes.Stall.Middle + new Vector3(0, 1.1f, 0), "knock-twice")) { Reach = 2.3f };
             if (runs && n.Mood == Trick.Day && !Late(w) && w.Fact("leaves.told") != "") yield return new("leaves.dusk", Homes.Stall.Middle + new Vector3(0, .5f, 0), "Sit down behind the sacks until dusk", g => { g.Hour = 18.4f; g.Cue("cloth", g.Hunter.Feet, .5f); }) { Reach = 2.5f };
         }
         for (int i = 0; i < Six; i++)
@@ -300,8 +302,8 @@ internal sealed class PaidInLeaves : Hunt
                 return Look(n.Feet + new Vector3(0, .9f, 0), new(MoveX: n.Pose == "push" || n.Pose == "sumo" && n.Posed > 112 && random.Chance(skill) ? 1 : 0));
             case Trick.Shown:
                 if (n.Ticks < 100) return Look(n.Feet + new Vector3(0, .5f, 0), default); if (n.Plan == 1) { if (w.Fact("leaves.name") == "" && n.Wait == 0) { n.Wait = 30; w.Facts["leaves.name"] = random.Chance(skill) || w.Fact("leaves.fined") != "" ? "tanuki" : "kitsune"; } return Look(n.Feet + new Vector3(0, .5f, 0), new(Held: Reload)); }
-                if (Far(h.Feet, n.Feet) > 1.7f) return Walk(n.Feet); return Look(n.Feet + new Vector3(0, .5f, 0), n.Wait == 0 ? Press(n.Plan == 2 ? Fire : Interact, 60) : default);
-            case Trick.Follows: if (Far(n.Feet, Buyer) < .7f && w.Fact("leaves.two") == "" && Far(h.Feet, Front) < 2.6f) return Use_("leaves.post", Homes.Stall.Middle + Scale(Way_, .86f) + Scale(Unit(Flat(Front - Homes.Stall.Middle)), .5f) + new Vector3(0, 1.1f, 0), 2.0f); { var (s, _) = Roadside.Along(Road, h.Feet); return Far(h.Feet, On(357.8f, -.9f)) < .7f ? Look(n.Feet + new Vector3(0, .5f, 0), default) : MathF.Abs(s - 357.8f) > 5 ? Walk(On(s - 4 * Math.Sign(s - 357.8f), 0)) : Walk(On(357.8f, -.9f)); }
+                if (Far(h.Feet, n.Feet) > 1.7f) return Walk(n.Feet); if (Far(h.Feet, n.Feet) < .8f) return Look(n.Feet + new Vector3(0, .5f, 0), new(MoveY: -.6)); return Look(n.Feet + new Vector3(0, .5f, 0), n.Wait == 0 ? Press(n.Plan == 2 ? Fire : Interact, 60) : default);
+            case Trick.Follows: if (Far(n.Feet, Buyer) < .7f && w.Fact("leaves.two") == "" && Far(h.Feet, Front) < 2.6f) return Use_("leaves.post", Beam, 2.0f); { var (s, _) = Roadside.Along(Road, h.Feet); return Far(h.Feet, On(357.8f, -.9f)) < .7f ? Look(n.Feet + new Vector3(0, .5f, 0), default) : MathF.Abs(s - 357.8f) > 5 ? Walk(On(s - 4 * Math.Sign(s - 357.8f), 0)) : Walk(On(357.8f, -.9f)); }
             default: return Rests();
         }
     }

@@ -121,27 +121,33 @@ public sealed partial class ProjectGame
         {
             if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to); if (Noticed != null && far < 9 && h.When?.Invoke(this) != false) Noticed.Add(h);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
-            float straight = Dot(Unit(to), Hunter.Sight);
+            float straight = Dot(Unit(to), Hunter.Sight) + (Tale.Goals.Asks(this, h.At) ? .1f : 0); // What the mark stands on comes before what hangs beside it.
             if (straight > near) (best, near) = (h, straight);
         }
-        if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
-        if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
-        foreach (var h in Island.Wayside.Handles(this)) Try(h);
-        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Sites.All.Handles(this)) Try(h);
-        foreach (var h in Beams.Handles(this)) Try(h); foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h); foreach (var h in Coast.Ferry.Handles(this)) Try(h);
-        foreach (var h in White.Neighbours.Handles(this)) Try(h);
-        foreach (var h in Tale.Evening.Left(this)) Try(h);
-        foreach (var h in Tale.Remains.Handles(this)) Try(h);
-        foreach (var h in Tale.Count.Handles(this)) Try(h);
-        foreach (var h in Tale.Tablet.Handles(this)) Try(h);
-        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h); foreach (var h in Yokai.Silk.Handles(this)) Try(h);
-        foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h);
-        if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
-        if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
+        foreach (var h in Everything()) Try(h);
+        return best;
+    }
+    /// <summary>All that lies near and could be done now, also what is not in reach yet.</summary>
+    internal IEnumerable<Handle> Everything()
+    {
+        if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) yield return h; yield break; }
+        if (Here != null) foreach (var h in Here.Plan.Handles) yield return h;
+        foreach (var h in Island.Wayside.Handles(this)) yield return h;
+        foreach (var h in Tale.Parting.Hands(this)) yield return h; foreach (var h in Pass.Neighbours.Handles(this)) yield return h; foreach (var h in Sites.All.Handles(this)) yield return h;
+        foreach (var h in Beams.Handles(this)) yield return h; foreach (var h in Coast.Skiff.Handles(this)) yield return h; foreach (var h in Coast.Knocks.Handles(this)) yield return h; foreach (var h in Coast.Ferry.Handles(this)) yield return h;
+        foreach (var h in White.Neighbours.Handles(this)) yield return h;
+        foreach (var h in Tale.Evening.Left(this)) yield return h;
+        foreach (var h in Tale.Remains.Handles(this)) yield return h;
+        foreach (var h in Tale.Count.Handles(this)) yield return h;
+        foreach (var h in Tale.Tablet.Handles(this)) yield return h;
+        foreach (var h in Tale.Bride.Handles(this)) yield return h; foreach (var h in Tale.Offering.Handles(this)) yield return h; foreach (var h in Tale.Byway.Handles(this)) yield return h; foreach (var h in Yokai.Beans.Handles(this)) yield return h; foreach (var h in Yokai.Silk.Handles(this)) yield return h;
+        foreach (var h in Hounds.Kuzuha.Handles(this)) yield return h; foreach (var h in Hounds.Tarn.Handles(this)) yield return h; foreach (var h in Hounds.Sling.Handles(this)) yield return h; foreach (var h in Hounds.Coldfire.Handles(this)) yield return h; foreach (var h in Hounds.Whiteout.Handles(this)) yield return h; foreach (var h in Hounds.Roadside.Handles(this)) yield return h; foreach (var h in Hounds.Shoal.Handles(this)) yield return h;
+        if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) yield return h; foreach (var h in Hounds.Cats.Handles(this)) yield return h; }
+        foreach (var h in Tale.Goals.Handles(this)) yield return h;
+        if (Running != null) foreach (var h in Running.Handles(this)) yield return h;
         foreach (var soul in Souls)
             if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
-                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + (soul.Name.StartsWith("The ") ? "the " + soul.Name[4..] : soul.Name), w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
-        return best;
+                yield return new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + (soul.Name.StartsWith("The ") ? "the " + soul.Name[4..] : soul.Name), w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f };
     }
 
     // ---------------------------------------------------------------- contracts
@@ -260,6 +266,8 @@ public sealed partial class ProjectGame
             case "ape": Hour = 22.2f; return Great.Ape.Stage(words[1], words.Length > 2 ? int.Parse(words[2]) : 0);
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; if (words.Length > 2 && words[2] == "eel") Facts["trap.eel"] = "mine"; else if (words.Length > 2) foreach (string fact in words[2].Split('+')) if (fact.Split('=') is [var name, var value]) Facts[name] = value; break;
+            // room:NAME stands in a corner of a room and looks through it, room:NAME:FACTS with facts as for "at". The names are in Homestead.Named.
+            case "room": var inside = Homes.Homestead.Named(words[1]); at = inside.On(inside.Room.X * .72f, inside.Rise, inside.Room.Z * .70f); var across = inside.On(-inside.Room.X * .5f, inside.Rise, -inside.Room.Z * .6f) - at; yaw = Math.Atan2(-across.X, -across.Z); if (words.Length > 2) foreach (string fact in words[2].Split('+')) if (fact.Split('=') is [var key, var worth]) Facts[key] = worth; break;
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { Facts["sandals"] = "1"; at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Yokai.Otama && words is [_, _, "morning"]) { Facts["otama.face"] = "1"; Facts["trap.eel"] = "mine"; } if (hunt is Yokai.Otama && words.Length > 3) { at = Homes.Loft.Pillow with { Y = Homes.Loft.Middle.Y }; var out_ = Homes.Loft.Window - at; yaw = Math.Atan2(-out_.X, -out_.Z); } if (hunt is Pass.ColdWater && words is [_, _, "after", ..]) { (Facts["water.end"], Facts["water.name"], Facts["water.sign.comb"]) = (words.Length > 3 ? words[3] : "settled", "tsurara", "1"); at = Pass.BathYard.Stand(-2.6f, -4.9f); var to = Pass.BathYard.Stand(-6, -9) - at; yaw = Math.Atan2(-to.X, -to.Z); } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "foxgate": at = Isle.Of("foxgate").At + new Vector3(0, 0, 14); Facts["fox.end"] = words[1]; break;
             // skiff:lent at the end of the pier, skiff:out in the boat at the end of its rope, skiff:wet with water in it. A third word is the ladle one has: skiff:out:whole, skiff:out:open.

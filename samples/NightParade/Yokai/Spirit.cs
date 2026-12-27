@@ -6,7 +6,7 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Yokai;
 
-internal enum SpiritMood { Lead, Wait, Stalk, Snap, Spit, Laugh, Hurt, Gutter, Fallen, Out, Lodge, Plead, Gone }
+internal enum SpiritMood { Lead, Wait, Stalk, Snap, Spit, Swallow, Laugh, Hurt, Gutter, Fallen, Out, Lodge, Plead, Gone }
 
 /// <summary>
 /// The sending lantern of the mill road. It goes ahead of you and keeps its distance, as long as you have a light of your own: then nobody needs it. It lives from light. Yours feeds it, and without any
@@ -29,7 +29,8 @@ internal sealed class Spirit : Foe
     public Vector3 Hook { get; private set; }
     /// <summary>The old lantern lies here, once it is empty.</summary>
     public (LanternJoints Joints, bool Lies) Husk;
-    private int _wait = 40, _side = 1, _glared; private bool _hit; private string _last = ""; private float _up = 1.15f, _held; private Vector3 _way;
+    /// <summary>Its bite was turned away, or went past and it was cut for it. Now it knows the blade, and wants to have it.</summary>
+    private bool _turned; private int _wait = 40, _side = 1, _glared; private bool _hit; private string _last = ""; private float _up = 1.15f, _held; private Vector3 _way;
 
     public Spirit(ProjectGame w, int seed) : base(3) { _w = w; _dice = new SeededRandom(seed, 21); Health = 100; }
 
@@ -79,6 +80,10 @@ internal sealed class Spirit : Foe
             case SpiritMood.Spit:
                 if (Ticks == 3) _w.Teach("lantern-spit"); if (Ticks < 34) { speed = far > 4 ? 2.5f : 0; } else { face = false; Ahead = Turn(Ahead, toward, .011f); } if (Ticks == 40) _w.Cue("burn", Head, 1.2f); if (Ticks is > 40 and < 70) Glow = Math.Max(.05f, Glow - .0045f); if (Ticks > 96) Rest(26);
                 break;
+            case SpiritMood.Swallow:
+                // It opens as wide as it can and breathes in, and its own fire flutters in the breath. A blade that is held before it goes in as well. Whoever cuts into the open mouth meanwhile cuts the breath.
+                if (Ticks == 1) _w.Unsay(Teach("lantern-snap")); up = Ticks < Shuts ? 1.62f : 1.2f; if (Ticks < 52) speed = far > 1.5f ? 3.2f : 0; if (Ticks is 1 or 26) _w.Cue("breath", Head, Ticks == 1 ? 1.3f : 1); if (Ticks == 14) _w.Cue("ring-stretch", Head, 1); if (Ticks is > 14 and < Shuts && far is > 1.1f and < 4.5f) h.Shove(Scale(toward, -.006f)); if (Ticks == Shuts) _w.Cue("ring-snap", Head, 1);
+                if (Ticks > 104) Rest(16); break;
             case SpiritMood.Laugh: if (Ticks == 2) _w.Cue("ring-laugh", Head, 1.2f); if (Ticks > 125) Rest(10); break;
             case SpiritMood.Hurt: way = Scale(toward, -1); speed = Ticks < 14 ? 2.6f : 0; if (Ticks > 40) After(); break;
             case SpiritMood.Fallen: up = Lodged ? .5f : .80f; face = false; if (Ticks > 95) After(); break;
@@ -127,15 +132,18 @@ internal sealed class Spirit : Foe
     private void Fall(bool cut = false) { Health = 0; LastFlame.Begin(_w, this, cut); Go(SpiritMood.Plead); _w.Cue("ring-fall", Head, 1); }
     public void Anger() { _w.Cue("burn", Head, .8f); Go(SpiritMood.Laugh); }
 
+    /// <summary>When the mouth shuts again.</summary>
+    public const int Shuts = 58;
     private void Choose(float far)
     {
+        if (_turned) { if (far > 4.2f) { _wait = 12; return; } _turned = false; Go(SpiritMood.Swallow); return; }
         string next = far > 7 ? "" : far > 3.4f ? "spit" : _dice.Value() is var f && f < .58f ? "snap" : f < .88f ? "spit" : "laugh"; if (next == "") { _wait = 20; return; }
         if (next == _last) next = next == "snap" ? "spit" : "snap"; if (next == "spit" && Glow < .28f) next = "snap"; _last = next; Go(next switch { "snap" => SpiritMood.Snap, "spit" => SpiritMood.Spit, _ => SpiritMood.Laugh }); _w.Cue(next == "spit" ? "breath" : "paper", Head, .9f);
     }
 
     private (string Act, int Since) Pose() => Mood switch
     {
-        SpiritMood.Lead => ("carried", Ticks), SpiritMood.Wait or SpiritMood.Stalk => ("still", 200), SpiritMood.Snap => ("spring", Ticks), SpiritMood.Spit => ("spit", Ticks), SpiritMood.Laugh => ("laugh", Ticks), SpiritMood.Hurt => ("hurt", Ticks),
+        SpiritMood.Lead => ("carried", Ticks), SpiritMood.Wait or SpiritMood.Stalk => ("still", 200), SpiritMood.Snap => ("spring", Ticks), SpiritMood.Spit => ("spit", Ticks), SpiritMood.Swallow => ("swallow", Ticks), SpiritMood.Laugh => ("laugh", Ticks), SpiritMood.Hurt => ("hurt", Ticks),
         SpiritMood.Out => ("dark", Ticks), SpiritMood.Plead => (Ticks < LastFlame.Over - 30 ? "spent" : "ember", Ticks), SpiritMood.Lodge => Ticks > 60 ? ("gape", Ticks - 60) : ("still", Ticks), _ => ("gutter", Ticks)
     };
 
@@ -150,13 +158,18 @@ internal sealed class Spirit : Foe
     private Vector3 On(Vector3 p) { var about = Joints.HandleAt.At + Scale(Joints.HandleAt.Up, .118f); return about + Scale(p - about, Size); }
 
     /// <summary>Ticks until the blow is there.</summary>
-    public override int Soon => Mood == SpiritMood.Snap && !_hit && Ticks <= 52 ? 52 - Ticks : Mood == SpiritMood.Spit && Ticks <= 41 ? 41 - Ticks : -1;
+    public override int Soon => Mood == SpiritMood.Snap && !_hit && Ticks <= 52 ? 52 - Ticks : Mood == SpiritMood.Spit && Ticks <= 41 ? 41 - Ticks : Mood == SpiritMood.Swallow && !_hit && Ticks <= Shuts ? Shuts - Ticks : -1;
+    public override Lands? Marks => Mood == SpiritMood.Spit ? Blade.Lands.Fan(Feet, Ahead, 4.4f, .90f, 41 - Ticks, 40, Tone.Fire, 30) : Mood == SpiritMood.Swallow && !_hit ? Blade.Lands.Fan(Feet, Ahead, 1.9f, .4f, Shuts - Ticks, Shuts, Tone.Fire, 4) : null;
     public override void Touch()
     {
         var h = _w.Hunter; if (h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); float far = Length(to);
         if (Mood == SpiritMood.Spit && Ticks is > 40 and < 72 && Ticks % 10 == 1 && far < 4.4f && Dot(Ahead, Unit(to)) > (far < 1.2f ? .5f : .90f)) { if (h.Struck(9 * Force, Feet, false, "fire") == Answer.Hit) _w.Cue("burn", h.Feet, .8f); return; }
+        if (Mood == SpiritMood.Swallow && !_hit && Ticks is >= Shuts and < Shuts + 5 && far < 1.9f && Dot(Ahead, Unit(to)) > .4f)
+        {
+            if (h.Struck(12, Feet, false, "swallow") == Answer.Miss) return; _hit = true; Glow = Math.Min(1, Glow + .3f); Health = Math.Min(Lodged ? 50 : 100, Health + 7); _w.Cue("burn", Head, 1); return;
+        }
         if (Mood != SpiritMood.Snap || _hit || Ticks is < 48 or > 66) return; bool near = false; foreach (var b in Body) near |= Closest(b.A, b.B, h.Feet + new Vector3(0, .2f, 0), h.Eyes).Distance < b.Radius + .30f; if (!near) return;
-        var answer = h.Struck(24, Feet, true, "snap"); if (answer == Answer.Miss) return; _hit = true; if (answer == Answer.Parried) { Glow = Math.Max(.05f, Glow - .22f); _motion.Push(Scale(Ahead, -2.5f)); Go(SpiritMood.Fallen); _w.Cue("paper", Heart, 1.2f); } else if (answer == Answer.Hit) _w.Cue("flesh", h.Feet, .8f);
+        var answer = h.Struck(24, Feet, true, "snap"); if (answer == Answer.Miss) return; _hit = true; if (answer == Answer.Parried) { _turned = true; Glow = Math.Max(.05f, Glow - .22f); _motion.Push(Scale(Ahead, -2.5f)); Go(SpiritMood.Fallen); _w.Cue("paper", Heart, 1.2f); } else if (answer == Answer.Hit) _w.Cue("flesh", h.Feet, .8f);
     }
 
     public override float Wound(int part, float force, Vector3 at, string how)
@@ -165,10 +178,12 @@ internal sealed class Spirit : Foe
         // Fire is no wound for a flame. It is a meal.
         if (how == "fire") { if (!Lodged) { Glow = Math.Min(1, Glow + .5f); _w.Teach("lantern-fire"); } return 0; }
         bool open = Open; var push = Unit(Flat(Feet - _w.Hunter.Feet)); float cost = force * (open ? .95f : .42f) * (part == Lid ? .5f : part == Mouth ? 1.15f : 1); Health -= cost; Hurt[part] += cost; _motion.Push(Scale(push, .8f + .06f * force)); Glow = Math.Max(.02f, Glow - (open ? .04f : .025f)); _w.Cue("paper", at, 1.2f); _w.Cue("cut", at, .6f); if (part == Lid) _w.Cue("wood", at, .8f);
+        if (Mood == SpiritMood.Swallow && Ticks is > 22 and < Shuts) { float more = force * .5f; Health -= more; cost += more; Glow = .12f; _w.Cue("burn", Head, 1.2f); _w.Cue("paper", at, 1.2f); Go(SpiritMood.Fallen); } else if (Mood == SpiritMood.Snap && open && !_hit) _turned = true;
         if (!open && Mood == SpiritMood.Stalk && cost > 2.4f) Go(SpiritMood.Hurt);
         if (!Lodged && Health <= 50) { Health = 50; Go(SpiritMood.Out); _w.Stop(6); } else if (Health <= 0) Fall(true); return cost;
     }
     /// <summary>Its own name lets it forget for a moment what it wanted. A strange one makes it blaze.</summary>
+    public override bool HeedsPaper => _w.Fact("lantern.name") != "" && Mood == SpiritMood.Stalk;
     public override void Named(bool right) { if (right) { Glow = .1f; Go(SpiritMood.Gutter); } else { Glow = 1; Fury += .3f; Anger(); } }
     public override bool Bite() => false;
 
@@ -176,7 +191,7 @@ internal sealed class Spirit : Foe
     {
         "lantern-snap" => "[guard] Turn it away, when it has folded flat", "lantern-spit" => "[step] Out of its breath", "lantern-gutter" => "It is nearly out. It looks for a light.", "lantern-fire" => "It drinks the fire.", _ => ""
     };
-    public override void Draw(Canvas canvas) { if (canvas.Sees(Feet, 2, 160)) SpiritPicture.Of(this).Draw(canvas, this, _w); Scraps.Draw(canvas, _w); }
+    public override void Draw(Canvas canvas) { if (canvas.Sees(Feet, 2, 160)) SpiritPicture.Of(this).Draw(canvas, this, _w); Scraps.Draw(canvas, _w, this); }
 }
 
 /// <summary>The picture of one of them, and of the empty paper that it leaves.</summary>
@@ -196,9 +211,21 @@ internal static class Scraps
         var flesh = new Flesh(); for (int side = 0; side < 2; side++) flesh.Sheet(6, 5, (u, v) => { float x = u - .5f, z = v - .5f, torn = 1 - .45f * Noise.Dice((int)(u * 6), (int)(v * 5), 9) * (Math.Abs(x) + Math.Abs(z)); return new(x * torn, .16f * MathF.Sin(u * 4) * v, z * .7f * torn); }, (_, _) => new(0, 1), (u, v, _) => new(.4f + .02f * u, .16f + .02f * v, .5f, LanternBody.Paper), (_, _) => new(1, 1), side == 1);
         return flesh.Net(LanternLook.Wood);
     }
-    public static void Draw(Canvas canvas, ProjectGame w)
+    public static void Draw(Canvas canvas, ProjectGame w, Spirit s)
     {
         var scraps = new List<Instance>(); var sparks = new List<Instance>();
+        // While it breathes in, whatever lies before it goes up into its mouth: old paper and the sparks of its own fire.
+        if (s.Mood == SpiritMood.Swallow && s.Ticks is > 10 and < Spirit.Shuts)
+        {
+            float age = s.Ticks + canvas.Turns; var mouth = Vector3.Lerp(s.Earlier.Fire, s.Joints.Fire, canvas.Blend); var ahead = Vector3.Normalize(s.Ahead); var beside = new Vector3(ahead.Z, 0, -ahead.X);
+            for (int i = 0; i < 26; i++)
+            {
+                float R(int k) => Noise.Dice(i, k, 67); float born = 8 + 30 * R(1), lasts = 13 + 9 * R(2), u = (age - born) / lasts; if (u is < 0 or > 1) continue;
+                var from = Ground.On(mouth + ahead * (.25f + 1.0f * R(3)) + beside * (1.5f * (R(4) - .5f))) + new Vector3(0, .01f, 0); float go = u * u, a = u * 5 + i; var p = Vector3.Lerp(from, mouth, go) + (beside * MathF.Sin(a) + Vector3.UnitY * MathF.Cos(a)) * .09f * u * (1 - u) * 4;
+                if (i % 2 == 0) { float size = (.030f + .035f * R(5)) * (1 - .6f * go); scraps.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(a * 1.7f) * Matrix4x4.CreateRotationY(a) * Matrix4x4.CreateTranslation(p), new(0, 0, 0, 0))); }
+                else { var to = Vector3.Normalize(canvas.Eye - p); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); float size = .012f + .008f * R(5); sparks.Add(new(new(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, to.X, to.Y, to.Z, 0, p.X, p.Y, p.Z, 1), new(1.5f, i, 0, 0))); }
+            }
+        }
         foreach (var b in w.Hunter.Blows)
         {
             float t = (w.Tick - b.Tick + canvas.Turns) / 60; if (!b.Dry || t is < 0 or > 40) continue; int seed = (int)(b.Tick % 9973); float R(int i, int k) => Noise.Dice(seed + i, k, 61);

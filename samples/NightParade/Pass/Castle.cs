@@ -148,9 +148,22 @@ internal static partial class Castle
     private static readonly Vector3 GripL = World(Men[Spearman], Poses[10].HandL), GripR = World(Men[Spearman], Poses[10].HandR), SpearWay = Vector3.Normalize(GripL - GripR), SpearEnd = GripR - SpearWay * .55f, Knife = World(Men[Boy], Poses[11].HandR);
     private static readonly Vector3 StoneAt = World(Men[Carrier], new(.02f, 1.62f, .30f)), StoneFrom = new(StoneAt.X + .2f, Court + Rise + 5.0f, 2.1f), StoneLies = new(StoneAt.X - 1.15f, Court + .16f, StoneAt.Z + .55f); private static Vector3 StoneTo => Middle + StoneLies;
 
+    /// <summary>What to do here now, in one plain line, and where. Until he rises: his fight is Great's. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (!There(w) || Thawed(w) || Is(w, "awake")) return null; var door = At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f);
+        if (w.Fact("gate.word") == "") return w.Fact("said.castle.door") != "" && int.TryParse(w.Fact("said.castle.hear"), out _) && Exact.Far(w.Hunter.Feet, Middle) < 40 ? ("[look] Listen to one man after the other until one says the word", World(Men[4], new(0, 1.2f, 0)) + Middle) : ShutGate.Next(w);
+        // One way leads in: over the dam in the west and through the gate.
+        float x = w.Hunter.Feet.X - Middle.X, z = w.Hunter.Feet.Z - Middle.Z; if (Outside(x, z) > -5 && !Within(w.Hunter.Eyes)) return ("Go into the castle through its gate", Abs(z - GateAt.Y) < 3.4f && x is > -56 and < 0 ? At(-27, Court + 1.4f, GateAt.Y) : At(-54, 3.5f, GateAt.Y));
+        // The door lies at the top of steps that begin in the south.
+        if (!Is(w, "knock") && w.Hunter.Feet.Y < Middle.Y + Court + Rise - .3f && Abs(x - KeepAt.X - .3f) > 1.6f) return ("Go to the steps of the keep", At(KeepAt.X + .3f, Court + 1.4f, 8.5f));
+        if (w.Fact("said.castle.door") == "") return ("[look] Lay your hand on the great door", door); if (!Is(w, "knock")) return ("[look] Say the word of the gate", door);
+        var h = w.Hunter.Feet; if (!Within(w.Hunter.Eyes)) return ("Go into the hall", Hall + new Vector3(0, 1.2f, 12)); int lit = w.Fact("castle.fires").Length; int near = Enumerable.Range(0, Basins.Length).Where(i => !Burns(w, i)).DefaultIfEmpty(0).MinBy(i => Exact.Far(Hall + Basins[i], h));
+        return lit >= 2 ? null : (lit == 0 ? "[look] Light two of the fire basins" : "[look] Light one more basin", Hall + Basins[near] + new Vector3(0, 1.1f, 0));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!There(w)) yield break; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (Outside(x, z) > 2) yield break; var n = Of(w); if (Within(h.Eyes)) { foreach (var one in InHall(w)) yield return one; yield break; }
+        if (!There(w)) yield break; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (!Thawed(w)) foreach (var one in Fires(w)) yield return one; if (Outside(x, z) > 2) yield break; var n = Of(w); if (Within(h.Eyes)) { foreach (var one in InHall(w)) yield return one; yield break; }
         if (Thawed(w)) { foreach (var one in After(w, n)) yield return one; yield break; }
         if (!Is(w, "arrow")) yield return new("castle.arrow", Middle + Nock + ArrowWay * .35f, "Take the arrow out of the air", g => { g.Facts["castle.arrow"] = "1"; g.Cue("still-arrow", Middle + Nock, 1); g.Tell("It lets go of the air as a fruit lets go of a twig. The captain looks past you, at the place where it was.", 420); }) { Reach = 2.2f };
         if (!Is(w, "spear")) yield return new("castle.spear", Middle + SpearEnd + SpearWay * 1.5f, "Take the spear out of his hands", g => { g.Facts["castle.spear"] = "1"; Of(g).Slip = 0; g.Cue("still-fingers", Middle + GripL, 1); g.Tell("One finger after the other. Now he stands bent over a boy, and holds nothing.", 380); }) { Reach = 2.2f };
@@ -204,6 +217,7 @@ internal static partial class Castle
     {
         Vector4 none = new(1, 1, 1, 0); void Box(float x, float z, float y, float wide, float high, float deep) => plan.Box(At(x, y, z), new(wide, high, deep), 0, none);
         float kx = KeepAt.X, kz = KeepAt.Y; Box(kx, kz, Court - 1, 2 * Wide + 2.0f, 1 + Rise, 2 * Deep + 2.0f); foreach (int s in (int[])[-1, 1]) { Box(kx + s * (Wide - Thick / 2), kz, Court, Thick, 14, 2 * Deep); if (s < 0) Box(kx, kz - (Deep - Thick / 2), Court, 2 * Wide, 14, Thick); else foreach (int q in (int[])[-1, 1]) Box(kx + q * (Wide + 1.6f) / 2, kz + Deep - Thick / 2, Court, Wide - 1.6f, 14, Thick); Box(kx + s * 3.45f, Steps * .19f + 1.05f, Court - 1, .6f, 1 + Rise + .1f, Steps * .38f + .6f); }
+        for (int i = 0; i < Baskets.Length; i++) plan.Post(Foot(i), .42f, 1.8f);
         // The great door is no block, because it opens: Tick keeps one out as long as it is shut. Only the wall above it is one.
         Box(kx, kz + Deep - .15f, Court + Rise + 3.4f, 3.2f, 9, .3f); HallSolids((x, z, y, wide, high, deep) => Box(kx + x, kz + z, Court + Rise + y, wide, high, deep));
         for (int i = 0; i < Steps; i++) { float deep = (Steps - i) * .38f + 1.0f; Box(kx, deep / 2, Court - 1, 6.4f, 1 + Rise * (i + 1) / Steps, deep); }
@@ -311,7 +325,7 @@ internal static partial class Castle
     });
     public static IEnumerable<Action> Parts()
     {
-        yield return () => _ = Made.Value; foreach (var h in (House[])[Keep_, .. Ring_, Ice_, Surge, .. Armies, Spent_]) { var house = h; yield return () => { while (house.Ahead()) { } }; } yield return () => { foreach (var h in (House[])[Shaft, Pike_, Blade_, Block_, Leaves, Seam, .. HallParts, Wake, Mat]) while (h.Ahead()) { } };
+        yield return () => _ = Made.Value; foreach (var h in (House[])[Keep_, .. Ring_, Ice_, Surge, .. Armies, Spent_]) { var house = h; yield return () => { while (house.Ahead()) { } }; } yield return () => { foreach (var h in (House[])[Shaft, Pike_, Blade_, Block_, Leaves, Seam, .. HallParts, Wake, Mat, Basket, Fire_, Over, Flight, Torch]) while (h.Ahead()) { } };
         foreach (var part in Folk.People.Ahead([.. Names.Select(n => (n, Folk.Likeness.Kind.Out, false))])) yield return part;
     }
     private static readonly House[] Armies = [Army(0), Army(1), Army(2), Army(3)];
@@ -330,7 +344,7 @@ internal static partial class Castle
         if (!thawed) Ice_.Draw(canvas, Matrix4x4.CreateTranslation(RingHeart) * here); if (away > 190) return; var army = Matrix4x4.CreateTranslation(ArmyHeart) * here; Spent_.Draw(canvas, army); if (!Open(w)) Leaves.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here); if (!thawed && !Open(w)) Seam.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here);
         // One window at the top has light. Somebody up there has not blown out his lamp for a long time.
         canvas.Lights.Add(LocalLight.Point(At(KeepAt.X - 5.2f, Court + Rise + 28.4f, KeepAt.Y + 1.0f), new Vector3(1, .55f, .22f) * 1.4f, 7, false));
-        if (thawed) { Later(canvas, w, n); return; }
+        DrawFires(canvas, w, thawed, here); if (thawed) { Later(canvas, w, n); return; }
         for (int k = 0; k < 4; k++) Armies[k].Draw(canvas, Matrix4x4.CreateTranslation(Troops[k]) * here); Surge.Draw(canvas, army); Lay(men, ArmyHeart, "men-snow", 26);
         // Three of them have a face of their own. One will see it again.
         for (int i = 0; i < 3; i++)

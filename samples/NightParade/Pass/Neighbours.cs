@@ -31,8 +31,13 @@ internal static class Neighbours
     {
         if (Far(w.Hunter.Feet, Isle.Of("yunomori").At) > 60) yield break; string end = w.Fact("hunt.water");
         if (end is not ("killed" or "bound" or "settled")) yield return new("water.notice", Notice, "Read the notice", x => { x.Facts["water.read"] = "1"; x.Tell("“Sixty mon for a dead woman of the snow. She knocks at night. No questions. Shino, in the bath.”", 330); }) { Reach = 2.6f };
+        // By night she who counts sleeps. Whoever has to talk to her can wait on the bench at the water.
+        if (Mornings(w)) yield return new("water.morning", ColdWater.Bench - new Vector3(0, .1f, 0), "Sit down and wait for the morning", x => { x.Hour = 6.2f; x.Cue("wood", x.Hunter.Feet, .4f); x.Tell("The steam turns grey, then pink. In the hall somebody begins to count.", 260); }) { Reach = 2.6f };
         foreach (var (id, name, mouth) in People(w)) yield return new("talk." + id, mouth, name, x => { string text = Line(x, id); var n = Games.GetValue(x, _ => new()); (n.Who, n.Text, n.At) = (id, text, x.Tick); x.Speak(text, 90 + text.Length * 4); }) { Reach = 2.7f };
     }
+
+    /// <summary>One needs the woman who counts, and she sleeps.</summary>
+    internal static bool Mornings(ProjectGame w) => w.Running == null && !Rooms.Counts(w) && !Tale.Quiet.Here(w) && (w.Fact("water.asked") == "" && w.Fact("hunt.water") == "" || w.Fact("hunt.water") is "killed" or "bound" or "settled" && w.Fact("water.paid") == "");
 
     /// <summary>How often somebody has already answered. The last answer stays.</summary>
     private static string Next(ProjectGame w, string id, params string[] lines) { int i = int.TryParse(w.Fact("said." + id), out int n) ? n : 0; w.Facts["said." + id] = $"{i + 1}"; return lines[Math.Min(i, lines.Length - 1)]; }

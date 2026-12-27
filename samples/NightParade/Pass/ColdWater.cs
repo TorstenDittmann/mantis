@@ -201,15 +201,45 @@ internal sealed class ColdWater : Hunt
         else if (n.Nosed == "child" && (n.Walks > 640 || Far(w.Hunter.Feet, child) > 11)) { n.Nosed = "done"; w.Dog.Leave(); }
     }
 
+    /// <summary>What to do here now, in one plain line, and where. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free || Tale.Quiet.Here(w)) return null; var n = Of(w); string step = w.Fact("hunt.water"); var shino = Rooms.Shino + new Vector3(0, .85f, 0); var comb = Clues.First(c => c.Id == "comb");
+        if (step is "killed" or "bound" or "settled") return w.Fact("water.paid") != "" ? null : Rooms.Counts(w) ? ("[look] Talk to Shino about your pay", shino) : ("[look] Sit down on the bench and wait for the morning", Bench);
+        if (w.Fact("water.asked") == "") return Rooms.Counts(w) ? ("[look] Talk to Shino, the woman who counts, in the bath hall", shino) : ("[look] Sit down on the bench and wait for the morning", Bench);
+        // While another evening runs here nothing can be found in the yard.
+        if (step == "" && w.Running != null) return null;
+        if (step is "" or "signs")
+        {
+            var open = Clues.Where(c => w.Fact("water.sign." + c.Id) == "").ToArray();
+            // The comb first of all: without it she cannot be helped, only ended or bound.
+            if (w.Fact("water.sign.comb") == "") return ("[look] Take what lies in the drain of the bath", comb.At());
+            if (Found(w) < 2 && open.Length > 0) { var next = open.MinBy(c => Far(c.At(), w.Hunter.Feet)); return ("[look] " + next.Look, next.At()); }
+            return w.Fact("water.name") == "" ? ("[scroll] Write down what she is", w.Hunter.Feet) : ("[look] Sit down on the bench and wait for the night", Bench);
+        }
+        if (step == "knock") return ("Stay on the bench and be quiet", Bench); if (step != "fight" || n.Guest is not { } g) return null;
+        if (g.Mood == GuestMood.Kneels) return w.Fact("water.sign.comb") == "" ? ("[look] Take what lies in the drain of the bath", comb.At()) : Right_(w) ? ("Decide what happens to her", g.Heart) : ("[scroll] Hold: cross out the name and write another", g.Heart);
+        // Two lines for each half of the fight and no more: whoever is hunted cannot read a new one every second.
+        bool holds = g.Mood is GuestMood.Holds or GuestMood.Bitten;
+        if (g.Second)
+        {
+            // Nothing is warm any more but a breath: the longer it was held, the longer she reaches into it.
+            if (g.Mood == GuestMood.Freezes) return ("Wait until she comes back from the water", g.Heart);
+            return holds || Breath.Much(w) > 1.5f && Breath.Held(w) == 0 ? ("When she reaches into your breath, [fire] strike", g.Heart) : ("[low] Hold your breath for a while, then breathe out and step aside", g.Heart);
+        }
+        if (holds || n.Stone != null && n.Carries <= 0) return ("[low] Hold your breath until she takes the stone, then [fire] strike", g.Heart);
+        return ("[look] Take a hot stone from the stove, and roll it to her", n.Carries > 0 ? w.Hunter.Eyes + Scale(w.Hunter.Sight, 2) : BathYard.Fire + new Vector3(0, .25f, 0));
+    }
+
     // ---------------------------------------------------------------- the hands
 
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {
         string step = w.Fact("hunt.water"); var n = Of(w);
-        if (step == "signs")
+        if (step == "signs" || step == "fight" && n.Guest is { Mood: GuestMood.Kneels })
         {
-            foreach (var c in Clues) if (w.Fact("water.sign." + c.Id) == "") yield return new("water." + c.Id, c.At(), c.Look, x => { x.Facts["water.sign." + c.Id] = "1"; x.Tell(c.Text, 280); x.Cue(c.Id switch { "comb" => "splash", "towel" => "ice-crack", _ => "brush" }, c.At(), .5f); }) { Reach = c.Reach };
-            if (w.Fact("water.night") == "") yield return new("water.wait", Bench - new Vector3(0, .1f, 0), w.Hour is > 21.2f or < 4 ? "Sit down and listen" : "Sit down and wait for the night", x => { x.Facts["water.night"] = "1"; x.Cue("wood", x.Hunter.Feet, .4f); }) { Reach = 2.6f };
+            foreach (var c in Clues) if ((step == "signs" || c.Id == "comb") && w.Fact("water.sign." + c.Id) == "") yield return new("water." + c.Id, c.At(), c.Look, x => { x.Facts["water.sign." + c.Id] = "1"; x.Tell(c.Text, 280); x.Cue(c.Id switch { "comb" => "splash", "towel" => "ice-crack", _ => "brush" }, c.At(), .5f); }) { Reach = c.Reach, Fights = step == "fight" };
+            if (step == "signs" && w.Fact("water.night") == "") yield return new("water.wait", Bench - new Vector3(0, .1f, 0), w.Hour is > 21.2f or < 4 ? "Sit down and listen" : "Sit down and wait for the night", x => { x.Facts["water.night"] = "1"; x.Cue("wood", x.Hunter.Feet, .4f); }) { Reach = 2.6f };
         }
         if (step != "fight" || n.Guest is not { Hostile: true, Second: false }) yield break;
         if (n.Carries > 0) yield return new("water.set", w.Hunter.Eyes + Scale(w.Hunter.Sight, .8f), "Roll the stone away from you", x =>
@@ -226,7 +256,7 @@ internal sealed class ColdWater : Hunt
         {
             var to = g.Heart - w.Hunter.Eyes; if (Length(to) > 14 || Dot(Unit(to), w.Hunter.Sight) < .84f) return true; n.Thrown = true; w.Cue("paper", w.Hunter.Eyes, 1); g.Named(Right_(w)); if (Right_(w)) w.Speak("“That is what he called me,” she says, and stands still.", 260); else { w.Cue("burn", g.Heart, 1); w.Tell($"The paper burns. She is no {Names.First(x => x.Id == name).Name}.", 220); } return true;
         }
-        if (g.Mood != GuestMood.Kneels) return false; if (g.Ticks < 90) return true;
+        if (g.Mood != GuestMood.Kneels) return false; if (g.Ticks < 90) return true; if (Has(Interact) && w.Offer?.Id == "water.comb") return false;
         if ((input.Held & (Reload | Inventory)) != 0) { w.Bound += 1 / 75f; if (w.Bound >= 1) { w.Bound = 0; if (Right_(w)) End(w, "bound"); else
             {
                 // Whoever has written the wrong name is not left with the sword alone. The book has three, and one crosses them out one after the other.
@@ -236,7 +266,7 @@ internal sealed class ColdWater : Hunt
         if (Has(Interact) && Far(w.Hunter.Feet, g.Feet) < 4)
         {
             // Who only knows what she is does not yet know what was done. The comb says it, and he who heated the water.
-            if (!Right_(w)) w.Tell("You ask what she wants. She does not answer to the name that you use.", 200); else if (w.Fact("water.sign.comb") == "") w.Tell("“Ask him who heated the water,” she says. You have nothing in your hand that he would know.", 260); else End(w, "settled");
+            if (!Right_(w)) w.Tell("You ask what she wants. She does not answer to the name that you use.", 200); else if (w.Fact("water.sign.comb") == "") w.Tell("“My comb lies where the water runs out,” she says.", 260); else End(w, "settled");
         }
         return true;
     }

@@ -64,6 +64,9 @@ internal sealed class Morning(int which) : Hunt
 
     // ---------------------------------------------------------------- what comes along
 
+    /// <summary>What one does while it runs, for <see cref="Goals"/>. Whoever goes another way is not called back.</summary>
+    internal Goal? Next(ProjectGame w) => Of(w) is var n && Far(w.Hunter.Feet, n.Big.Feet) < 45 ? n.Met == 0 ? new(Id + ".look", "Look at what stands on the road", n.Big.Feet + new Vector3(0, .5f, 0)) : new(Id + ".walk", "Go on to " + Goals.Named(Isle.Of(Mine.To)) + ". It comes along while you do not look", Road.End) { Place = Mine.To } : null;
+
     /// <summary>One of them. It follows in the steps of the hunter, and lies still as soon as somebody looks.</summary>
     internal sealed class Follower
     {
@@ -93,7 +96,7 @@ internal sealed class Morning(int which) : Hunt
         var n = Of(w); n.Ticks++; var h = w.Hunter; var r = Road; foreach (var f in (Follower[])[n.Big, n.Small]) (f.Before, f.WentBefore, f.UpBefore) = (f.Feet, f.Went, f.Up);
         if (n.Steps.Count == 0 || Far(n.Steps[^1], h.Feet) > .3f) n.Steps.Add(h.Feet); if (n.Met == 0) return;
         if (n.Carried) { n.Big.Feet = h.Feet + Scale(Unit(Flat(h.Ahead)), .5f) + new Vector3(0, .86f, 0); n.Big.Ahead = Unit(Flat(h.Ahead)); }
-        n.Away = Far(h.Feet, n.Big.Feet) > 60 && n.Goes < 0 ? n.Away + 1 : 0;
+        n.Away = Far(h.Feet, n.Big.Feet) > 60 && n.Goes < 0 ? n.Away + (Far(h.Feet, Isle.Of("hermit").At) < 90 ? 60 : 1) : 0; // Up at the hut nothing keeps one waiting.
         // Where they belong nobody has to look away any more.
         if (n.Goes < 0 && !n.Carried && Far(h.Feet, r.End) < 9 && Far(n.Big.Feet, h.Feet) < 14) { n.Goes = 0; w.Dog.Visit(r.End + Scale(Unit(Flat(h.Feet - r.End)), 2.6f), r.End); }
         if (n.Goes >= 0) { n.Goes++; if (n.Laid) return; Hops(w, n.Big, r.End, 2.4f); if (n.Small.Comes && Far(n.Small.Feet, r.End) < 26) { if (n.Goes > 50) Hops(w, n.Small, r.Beside, 2.6f); if (!n.Small.Home) n.Goes = Math.Min(n.Goes, 300); } return; }
@@ -115,7 +118,7 @@ internal sealed class Morning(int which) : Hunt
     private void Hops(ProjectGame w, Follower f, Vector3 to, float pace) { if (f.Home) { f.Up *= .6f; f.Ahead = Turn(f.Ahead, Scale(Unit(Flat(Road.On(Road.At.Length - 12) - f.Feet)), 1), .06f); return; } Hop(w, f, to, pace); if (Far(f.Feet, to) < .12f) f.Home = true; }
     private void Hop(ProjectGame w, Follower f, Vector3 to, float pace)
     {
-        var way = Flat(to - f.Feet); float far = Length(way), step = Math.Min(far, pace / 60); if (far < .02f) return; f.Ahead = Turn(f.Ahead, Unit(way), .16f); f.Feet = Ground.On(f.Feet + Scale(Unit(way), step)); float was = f.Went; f.Went += step / .62f; f.Up = MathF.Abs(MathF.Sin(f.Went * MathF.PI));
+        var way = Flat(to - f.Feet); float far = Length(way), step = Math.Min(far, pace / 60); if (far < .02f) return; f.Ahead = Turn(f.Ahead, Unit(way), .16f); f.Feet = Ground.On(f.Feet + Scale(Unit(way), step)); float was = f.Went; f.Went += step / (pace > 2 ? 1.25f : .62f); f.Up = MathF.Abs(MathF.Sin(f.Went * MathF.PI));
         if ((int)was != (int)f.Went) w.Cue(Mine.Sound, f.Feet, f.Pace > 2 ? .75f : .45f);
     }
 
@@ -192,7 +195,7 @@ internal sealed class Morning(int which) : Hunt
     /// <summary>Two small feet in straw sandals. One only sees them where nobody has to look away any more.</summary>
     private static readonly House Foot = new("morning-foot", (m, _, _) => { m.Box(Looks.Straw, new(.075f, .018f, .15f), new Vector3(0, .009f, .02f), new(1.2f, .85f, .45f)); m.Tube(Looks.Rubbed, [new(0, .035f, .07f), new(0, .045f, 0), new(0, .17f, -.03f)], u => .030f - .010f * u, new(1.25f, .80f, .58f), 6, null, 0, true); m.Tube(Looks.Thread, [new(-.03f, .02f, .03f), new(0, .06f, .06f), new(.03f, .02f, .03f)], _ => .008f, new(1.5f, .22f, .14f), 4); }, .3f);
     /// <summary>Four thin poles, a slanted roof of straw to the road, a mat, and a bundle for the head.</summary>
-    private static readonly House Hut = new("morning-hut", (m, _, _) =>
+    internal static readonly House Hut = new("morning-hut", (m, _, _) =>
     {
         foreach (float x in (float[])[-1.05f, 1.05f]) { m.Tube(Looks.Rubbed, [new(x, -.3f, .80f), new(x * .98f, 1.75f, .84f)], _ => .045f, new(.95f, .60f, .38f), 6); m.Tube(Looks.Rubbed, [new(x * 1.02f, -.3f, -1.05f), new(x, .72f, -1.08f)], _ => .045f, new(.85f, .52f, .34f), 6); m.Tube(Looks.Rubbed, [new(x, .60f, -1.35f), new(x, 1.86f, 1.12f)], _ => .035f, new(.95f, .60f, .38f), 5); }
         m.Tube(Looks.Rubbed, [new(-1.3f, 1.72f, .84f), new(1.3f, 1.76f, .84f)], _ => .04f, new(.95f, .60f, .38f), 6);

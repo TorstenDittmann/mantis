@@ -69,7 +69,7 @@ public sealed partial class ProjectGame
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();
             var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
-            _canvas.Begin(pose.Eye, front, blend, time, turns);
+            _canvas.Begin(pose.Eye, front, blend, time, turns); Folk.Needed.Begin(game); Folk.Tempers.World = game;
             Later.Come(game); _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)
             {
@@ -80,12 +80,12 @@ public sealed partial class ProjectGame
             if (!title && Yokai.UnderDam.Within(pose.Eye))
             {
                 Yokai.UnderDamPicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); SwimShape.Draw(_canvas, game); Yokai.UnderDamPicture.Dark(_canvas, game); _canvas.End(); Weight.Of("under the dam", Scene);
-                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
+                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Weight.Of("shades", Scene); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
             }
             if (!title && Coast.Cave.Within(pose.Eye))
             {
                 Coast.CavePicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); Coast.CavePicture.Dark(_canvas, game); _canvas.End(); Weight.Of("the cave", Scene);
-                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
+                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Weight.Of("shades", Scene); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
             }
             _land.Draw(_canvas, game); Weight.Of("land", Scene);
             Homestead.Draw(_canvas, game); Weight.Of("homes", Scene);
@@ -97,7 +97,7 @@ public sealed partial class ProjectGame
             {
                 Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene); Yokai.MikoshiPicture.Draw(game, _canvas); Yokai.Beans.Draw(game, _canvas); Yokai.SilkPicture.Draw(game, _canvas); Weight.Of("mikoshi", Scene);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120) && !Folk.People.Draw(_canvas, soul, game)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
-                int first = Scene.Batches.Count; foreach (var foe in game.Foes) if (foe != game.Ape || game.Ape.Visits && game.Ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; foe.Draw(_canvas); Blade.Paint.Outline(_canvas, game, foe, from); } Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
+                int first = Scene.Batches.Count; foreach (var foe in game.Foes) if (foe != game.Ape || game.Ape.Visits && game.Ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; foe.Draw(_canvas); Blade.Paint.Outline(_canvas, game, foe, from); foe.Marks?.Draw(_canvas); } Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Tale.Round.Moon(_canvas, game, first); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
@@ -108,11 +108,12 @@ public sealed partial class ProjectGame
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };
             if (game.Chapter == Chapter.Free) Yokai.LastFlame.Draw(_canvas, game);
+            if (!title && (!studio || Folk.Needed.Forced != "")) Folk.Needed.Draw(_canvas);
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
             _air.Cover(_canvas, game); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas); Weight.Of("prints", Scene);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
-            Shades.Choose(Scene, pose.Eye); Arms.Alone(_canvas); Weight.Tell(Scene);
+            Shades.Choose(Scene, pose.Eye); Weight.Of("shades", Scene); Arms.Alone(_canvas); Weight.Tell(Scene);
             if (Look != null) Scene.Lens = (Scene.Lens ?? new Mantis.Rendering.Lens()) with { Screen = Look, Time = time }; return Scene;
         }
 
@@ -150,7 +151,7 @@ public sealed partial class ProjectGame
             int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);
             var ape = game.Ape;
             if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(_canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart) + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
-            if (ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; ape.Draw(_canvas); Blade.Paint.Outline(_canvas, game, ape, from); } game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
+            if (ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; ape.Draw(_canvas); Blade.Paint.Outline(_canvas, game, ape, from); ape.Marks?.Draw(_canvas); } game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             Thrown.Draw(_canvas, game);
             BellRope.Draw(_canvas, game);

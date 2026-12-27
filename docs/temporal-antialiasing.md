@@ -41,6 +41,8 @@ This example shades 1440 × 810 for a 1920 × 1080 output. Color and motion use 
 
 Inspect `host.TemporalUpscalingActive` after drawing. A scene can ask for it by itself with `scene.Temporal = new TemporalAntialiasing { Upscale = true }`, which also works in games that do not own their host and with adaptive scales. Motion blur then runs on the larger picture. The geometry keeps the detail levels of the output's size, and materials read textures .8 levels finer, so that hair and leaves keep their thin parts. Native resolution, disabled temporal AA, automatic exposure and depth of field retain their existing paths. A cut or new resolution settings discard old samples. A scale change by the controller stretches them, which softens the picture for a few frames. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
 
+Set `Detail` below one when the finished picture does not show every sample, as with a screen function that paints it in strokes. `new TemporalAntialiasing { Upscale = true, Detail = .75f }` draws 1440 × 810 for a 1080p output on every host and multiplies with an adaptive scale, down to its minimum.
+
 For a repeatable windowed comparison, `host.SetFixedOutput(1920, 1080)` pins the final image even if the OS constrains the window. Only the presentation blit fits the drawable. Use `host.SetFixedOutput(0, 0)` to resume following the window. Offscreen hosts use `Resize`.
 
 Run `dotnet run tests/temporal-upscale.cs` on a hardware device for scale, history, HUD, resize and disocclusion checks.

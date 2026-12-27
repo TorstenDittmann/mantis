@@ -110,7 +110,7 @@ public sealed partial class ProjectGame : MenuGame
         Homes.ThreeYards.Forget(this);
         White.Neighbours.Forget(this);
         // A clock that still stands at the hour of the game before would count a night that nobody has played.
-        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
+        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Blade.Lessons.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
@@ -122,6 +122,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
+        Tale.Goals.Begins(this, saved != null);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
     }
 
@@ -218,7 +219,7 @@ public sealed partial class ProjectGame : MenuGame
         // Whoever falls for the third time in the den keeps what he has done to it, and it begins with the trick that threw him.
         if (Falls >= 3 && Chapter == Chapter.Den && _check != null) { _check["health"] = (double)Ape.Health; var hurt = new JsonArray(); foreach (float x in Ape.Hurt) hurt.Add((JsonNode)(double)x); _check["hurt"] = hurt; _check["trick"] = Hunter.LastBlow; }
         // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
-        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
+        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); if (text == "") text = Blade.Lessons.Of(this).After(this); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
     }
 
     // ---------------------------------------------------------------- one tick
@@ -255,8 +256,9 @@ public sealed partial class ProjectGame : MenuGame
         Dog.Tick();
         Fly();
         if (Chapter == Chapter.Free) Wander(); else Story();
-        Grips();
+        Grips(); Blade.Lessons.Of(this).Tick(this);
         if (Rival == null && Hunter.Act != Act.Down) Hunter.Health = MathF.Min(100, Hunter.Health + .12f);
+        Tale.Goals.Tick(this);
         Listen();
     }
 
@@ -265,12 +267,14 @@ public sealed partial class ProjectGame : MenuGame
     private readonly HashSet<string> _taught = [];
     private readonly Dictionary<string, (int Times, long Last)> _lessons = [];
     /// <summary>What answers a blow of the ape, or nothing.</summary>
+    internal string Answers_(string blow) => Answer(blow);
     private static string Answer(string blow) => blow switch
         {
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
             "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands",
             "kappa-swipe" => "[guard] Turn it away, and its water spills", "kappa-reach" => "[guard] One arm grows while the other shrinks", "kappa-push" => "[step] After the stamp it comes, and no guard holds it",
-            "boar" => "[step] Aside, and late: she cannot turn any more", "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
+            "boar" => "[step] Aside, and late: she cannot turn any more", "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under",
+            "guest-hands" => "[low] Hold your breath: she reaches for what is warm", "guest-ring" => "[step] Away from her, when ice grows round her feet", "guest-breath" => "[step] Aside, out of her breath", _ => ""
         };
     /// <summary>
     /// When a blow comes, a line says what answers it. In the middle of a fight nobody reads everything, so it comes back, up to four times, until that blow has been answered once.
@@ -287,6 +291,9 @@ public sealed partial class ProjectGame : MenuGame
 
     /// <summary>Says it only the first time. After that the eyes know it.</summary>
     internal void Once(string text, int ticks = 0) { if (_taught.Add(text)) Tell(text, ticks); }
+
+    /// <summary>Takes this text away while it is still being read, for it is not true any more.</summary>
+    internal void Unsay(string text) { if (Line == text) LineTicks = 0; }
 
     /// <summary>From here on it is silent: no text stands on the picture any more, not even one that somebody is still reading.</summary>
     internal void Hush() => (LineTicks, VoiceTicks, Silent) = (0, 0, Tick);
@@ -401,7 +408,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             if (Near is { } sign) Read(sign);
             else if (Hunter.Lamp.Near) Hunter.Lamp.Take();
-            else if (Offer is { } handle) handle.Use(this);
+            else if (Offer is { } handle) { handle.Use(this); Tale.Goals.Did(this, handle); }
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
         if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
@@ -487,6 +494,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         _leaf = go;
         if ((input.Pressed & (Reload | Inventory | Aim | Crouch)) != 0) { Reading = false; Cue("paper", Hunter.Eyes, .5f); return; }
+        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump)) != 0 && Leafed == Leaves.Map && Chapter == Chapter.Free && Leaves.Known(this) is { Length: > 0 } known) Tale.Goals.Picks(this, known[Math.Clamp(Spotted, 0, known.Length - 1)].Id);
         if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) != 0 && Leafed == Leaves.Names && riddle is { Bar: "" }) riddle.Write(Focus);
     }
     internal void Write(int name)

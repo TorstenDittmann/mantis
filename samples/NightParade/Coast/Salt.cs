@@ -80,7 +80,7 @@ internal sealed class Salt
     public void Tick(ProjectGame w)
     {
         // What was done at night shows when it gets light, and never while somebody watches.
-        string bowl = w.Fact("salt.bowl"); if (bowl != "" && w.Fact("salt") == "" && w.Hour is > 4.8f and < 21) { if (bowl != "eaten") w.Facts["salt"] = "one"; else if (Far(w.Hunter.Feet, Middle) > 45) w.Facts["salt"] = "two"; }
+        string bowl = w.Fact("salt.bowl"); if (bowl != "" && w.Fact("salt") == "" && w.Hour is > 4.8f and < 21) { if (bowl != "eaten") w.Facts["salt"] = "one"; else if (Far(w.Hunter.Feet, Middle) > 45 || Tarry.Shut(w)) w.Facts["salt"] = "two"; }
         bool near = w.Chapter == Chapter.Free && Far(w.Hunter.Feet, Middle) < Used; if (!near) { _here = false; return; }
         var now = At(w); bool jump = !_here; if (now != Now) { Now = now; if (now == Hours.Rake) _t = 0; } _here = true; if (jump) _t = (int)(w.Hour * 9000) % (Row * Rows * 2); else if (Suga.Settled && Masa.Settled) _t++;
         foreach (var s in Both)
@@ -160,10 +160,13 @@ internal sealed class Salt
     // ---------------------------------------------------------------- the picture
 
     private const float Reach = 430, Late = 60; private static bool _made; private ParticleEmitter[]? _steam, _smoke; private readonly ParticleEmitter[]?[] _fire = new ParticleEmitter[2][];
+    /// <summary>What one sees of the pans from the water: a white column over each roof that leans inland. Masa's is thin, until the two of them speak.</summary>
+    private static ParticleEffect Column(float size) => EffectLibrary.Smoke(size, .92f).Layers[0].Effect with { Capacity = 96, Rate = 2.6f, Lifetime = new(24, 30), ShapeSize = new(.35f * size), Spread = .07f, Speed = new(1.5f, 1.8f), Gravity = new(0, .03f, 0), Drag = .05f, Size = new(1.5f * size, 2.1f * size), SizeCurve = new(.6f, 1.3f, 2.1f, 3.0f), Opacity = new(.35f, .95f, .75f, 0) };
+    private readonly List<Instance> _lit = []; private readonly ParticleEmitter?[] _column = new ParticleEmitter?[3];
     private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Backstage.Run(() => { foreach (var piece in People.Ahead(("suga", Likeness.Kind.Out, false), ("masa", Likeness.Kind.Out, false), ("suga", Likeness.Kind.Out, true), ("masa", Likeness.Kind.Out, true))) piece(); }); }
     public void Draw(Canvas canvas, ProjectGame w)
     {
-        float away = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time, hour = w.Hour; if (away > Reach) return; if (away < 190) Come(); bool one = One(w), two = Two(w); bool ready = !SaltYard.Fields.Beside() & !SaltYard.Huts[0].Beside() & !SaltYard.Huts[1].Beside() & !SaltYard.Boils.Beside() & (!one || !SaltYard.Cold.Beside()) & (!two || !SaltYard.Sacks.Beside()); if (!ready && away > Late) return;
+        float away = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time, hour = w.Hour; if (away > Reach) return; if (away < 190) Come(); bool one = One(w), two = Two(w); bool ready = !SaltYard.Fields.Beside() & !SaltYard.Huts[0].Beside() & !SaltYard.Huts[1].Beside() & !SaltYard.Boils.Beside() & (!one || !SaltYard.Cold.Beside()) & (!two || !SaltYard.Sacks.Beside()); if (!ready && Show.Stage != null) foreach (var piece in SaltYard.Parts()) piece(); else if (!ready && away > Late) return;
         if (!canvas.Sees(Middle, 22, Reach)) return; SaltYard.Fields.Draw(canvas, SaltYard.Place(default)); if (two) SaltYard.Sacks.Draw(canvas, SaltYard.Place(default));
         for (int i = 0; i < 2; i++)
         {
@@ -171,11 +174,20 @@ internal sealed class Salt
             if (one && side > 0) { SaltYard.Cold.Draw(canvas, at); continue; } SaltYard.Boils.Draw(canvas, at); if (!Burns(w)) continue;
             // Two fires on the dark shore: one sees them from the pier. The steam goes out under the ridge at both ends.
             var pan = Vector3.Transform(SaltYard.Pan, at); if (away < 260) { var steam = (_steam ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.80f, .80f).Layers[0].Effect, 61 + (uint)s, SaltYard.On(s * SaltYard.HutX, SaltYard.Rim + .15f, SaltYard.HutZ - .1f), 0))])[i]; steam.Advance(t); steam.Draw(canvas.Scene); var smoke = (_smoke ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.34f, .50f).Layers[0].Effect, 71 + (uint)s, SaltYard.On(s * SaltYard.HutX, 3.75f, SaltYard.HutZ), 0))])[i]; smoke.Advance(t); smoke.Draw(canvas.Scene); }
+            if (away is > 34 and < Reach)
+            {
+                int which = side < 0 ? 0 : two ? 2 : 1; var column = _column[which] ??= new(Column(which == 1 ? .62f : 1.25f), 91 + (uint)which, SaltYard.On(side * SaltYard.HutX, 4.6f, SaltYard.HutZ), t - 32) { Wind = new(.42f, 0, -.62f) }; column.Advance(t); column.Draw(canvas.Scene);
+            }
             // Masa's fire is the lower one, until the two of them speak. From the pier one sees that they are not one house.
             float strong = side > 0 && !two ? .42f : 1, low = SaltYard.Low(foot.X, foot.Z + .6f); var mouth = Vector3.Transform(new Vector3(0, low + .10f, .42f), at); if (away < 34) foreach (var fire in _fire[i] ??= [new(EffectLibrary.Flames(i == 0 ? .17f : .12f), 81 + (uint)i, mouth, 0), new(EffectLibrary.Embers(.18f), 83 + (uint)i, mouth, 0)]) { fire.Advance(t); fire.Draw(canvas.Scene); }
             float dark = MathF.Max(Easing.Smooth((hour - 17) / 1.4f), Easing.Smooth((6.4f - hour) / 1.2f)), f = t + i * 5.3f, flicker = 1 + .16f * (.5f * MathF.Sin(f * 8.3f) + .3f * MathF.Sin(f * 21.7f) + .4f * MathF.Sin(f * 2.9f)); float near = Vector3.Distance(canvas.Eye, mouth);
+            // At night two fires on the shore.
+            if (dark > .02f && near > 24) { var flame = Vector3.Transform(new Vector3(0, low + 1.25f, 2.3f), at); if (Island.Wayside.Burning(canvas, flame, 1.5f, .016f, 1.5f * dark * strong * flicker, 50 + i) is { } one_) _lit.Add(one_);
+                // The land hides the fires from the water, so one sees what they light: the steam where it leaves the roof.
+                var glow = SaltYard.On(side * SaltYard.HutX, 5.0f, SaltYard.HutZ); if (away > 40 && Island.Wayside.Burning(canvas, glow, 3.0f, .030f, 1.1f * dark * strong * flicker, 54 + i) is { } over) _lit.Add(over); }
             canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new Vector3(.03f * MathF.Sin(f * 5.1f), low + .32f, 1.10f), at), new Vector3(1, .42f, .14f) * (.16f + .40f * dark) * strong * flicker, 9, near < 22) with { Scatter = .3f, Falloff = 1.4f });
         }
+        Island.Wayside.Flames(canvas, _lit, "salt-flames"); _lit.Clear();
         var (suga, masa) = Bowls(w); string bowl = w.Fact("salt.bowl"); if (away < 40)
         {
             float gap = bowl is "together" ? .085f : .23f; void Set(int side, bool eaten) => (eaten ? SaltYard.Eaten : SaltYard.Full).Draw(canvas, SaltYard.Place(new(side * gap, SaltYard.Stone.Y, SaltYard.Stone.Z), side < 0 ? .12f : -.2f), copy: side + 1);

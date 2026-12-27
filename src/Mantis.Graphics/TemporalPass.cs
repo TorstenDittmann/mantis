@@ -27,7 +27,8 @@ public partial class GpuHost
     /// <summary>Whether the last frame reconstructed directly at output resolution.</summary>
     public bool TemporalUpscalingActive { get; private set; }
     private bool _reconstruct;
-    private bool Upscales(Scene scene) => Scaled && scene.Lighting.HasValue && scene.Temporal is { } temporal && (TemporalUpscaling || temporal.Upscale) &&
+    private bool Upscales(Scene scene) => Scaled && Reconstructs(scene);
+    private bool Reconstructs(Scene scene) => scene.Lighting.HasValue && scene.Temporal is { } temporal && (TemporalUpscaling || temporal.Upscale) &&
         scene.AutoExposure == null && scene.DepthOfField == null;
     // Last frame's motion and history at the old render size, until StretchTemporal copies them to the new one.
     private nint _oldMotion, _oldHistory;

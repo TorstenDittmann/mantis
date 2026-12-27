@@ -42,6 +42,8 @@ internal sealed class Mine
     {
         var said = w.Fact("boat.at").Split(' '); if (said.Length != 3) return (Berth, Amagaura.Turn); float N(int i) => float.Parse(said[i], CultureInfo.InvariantCulture); return (new(N(0), Berth.Y, N(1)), N(2));
     }
+    /// <summary>Where one steps into it, also while nobody is near.</summary>
+    internal Vector3 Waits(ProjectGame w) { var (at, _) = _world == null ? Lies(w) : (_world[_body].Position, 0); return at + new Vector3(0, .6f, 0); }
     private void Keeps(ProjectGame w) { var p = _world![_body].Position; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{p.X:0.00} {p.Z:0.00} {Heading:0.000}"); }
     /// <summary>For hands that pull it along a rope: it lies there and looks there, as far as they already have it, from 0 to 1.</summary>
     internal void Put(Vector3 at, float heading, float held) { var b = _world![_body]; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, heading); _world.SetPose(_body, at, Quaternion.Slerp(b.Orientation, turn, .15f + .85f * held * held)); _world.SetVelocity(_body, new(0, b.Velocity.Y, 0), default); }

@@ -87,6 +87,8 @@ internal sealed class Woods
         var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles");
         for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; /* The old ones of Tokowa stand between the houses. */ var set = kind == Forest.Cherry ? White.Yard.Cherries(b.Radius) : null; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }, own: set), leaf, b.Needles ? needles : broad)); if (set != null && !Ahead.Ready) trees.Add(Broad(assets, b, new PlacedPlants(set), leaf, broad)); }
         var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.All[0], new PlacedPlants([Hounds.FortShape.Crown]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants([Hounds.Bees.Crown]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.All[Forest.Cherry - Forest.Maple], new PlacedPlants([Hounds.Five.Crown]), leaf, broad));
+        // The high ones that one sees from the roads.
+        trees.Add(Tree(assets, Cedar.All[Cedar.Dead], new PlacedPlants([Afar.Cloth]), leaf, sprays, Horizon)); trees.Add(Broad(assets, Broadleaf.All[Forest.Cherry - Forest.Maple], new PlacedPlants([Afar.Pale]), leaf, broad)); trees.Add(Broad(assets, old, new PlacedPlants([Afar.Crimson, Afar.Alone]), leaf, broad));
         trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants(Orchard.Trees(-1)), leaf, broad)); for (int k = 0; k < 3; k++) trees.Add(Broad(assets, Broadleaf.Pears[k], new PlacedPlants(Orchard.Trees(k)), leaf, broad));
 
         float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
@@ -126,7 +128,7 @@ internal sealed class Woods
         for (int k = 0; k < 2; k++) { uint seed = 31 + 8 * (uint)k; low.Add(new(new TerrainScatter(170 + (ulong)k, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .3f ? 0 : Room(p) * .5f * (Path(p.X, p.Z) < .9f ? .12f : 1)) { MinScale = .6f, MaxScale = 1.5f }, new FoliageLevel(0, Undergrowth.Twigs(dry, seed, 0)), new FoliageLevel(.008f, Undergrowth.Twigs(dry, seed, 1))) { Reach = 34, Dense = .5f, Tilt = 1 }); }
 
         // The large roots of the trees lie on the ground, whichever way it leans, and stay where one can walk over them.
-        void Grips(Cedar c, FoliageLayer tree) => low.Add(new(tree.Scatter, new FoliageLevel(0, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 0)), new FoliageLevel(.03f, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 1))) { Reach = c.Radius < .3f ? 34 : 60, Dense = .8f, Tilt = 1 });
+        void Grips(Cedar c, FoliageLayer tree) => low.Add(new(tree.Scatter, new FoliageLevel(0, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 0)), new FoliageLevel(.010f, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 1)), new FoliageLevel(.03f, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 2))) { Reach = c.Radius < .3f ? 34 : 60, Dense = .8f, Tilt = 1 });
         for (int k = 0; k < stands.Count; k++) Grips(stands[k], trees[k]);
 
         // On a slope the wood holds the earth with its roots.
@@ -331,11 +333,12 @@ internal sealed class Woods
     {
         scene.Globals = _shared; float fine = scene.LodPixelError; int first = scene.Batches.Count;
         // A stroke of the brush on the ground is a dozen pixels wide, so its shape may be off by a few.
-        scene.LodPixelError = Rough * fine; int land = Floor.AppendVisible(scene, width, height); scene.LodPixelError = fine; for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
+        scene.LodPixelError = Rough * fine; Floor.WeightsTogether = sudden || ProjectGame.Looking; int land = Floor.AppendVisible(scene, width, height); scene.LodPixelError = fine; for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         if (scene.Lighting is { } light && Vector3.Normalize(light.SunExposure.AsVector3()) is var sun) { int kept = first; for (int i = first; i < scene.Batches.Count; i++) if (scene.Batches[i] is var b && (b.Passes != RenderPass.Shadow || Lee.Shades(b.Mesh, sun))) scene.Batches[kept++] = b; scene.Batches.RemoveRange(kept, scene.Batches.Count - kept); }
+        Weight.Part("floor", scene);
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
         var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;
-        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 3); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2);
+        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 3); Weight.Part("trees", scene); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2); Weight.Part("undergrowth", scene);
         if (Terraces.Shown && Cost.Bare < 2) { if (_paddies == null || _grows != Terraces.Grows) (_paddies, _grows) = (_paddy(Terraces.Grows), Terraces.Grows); _paddies.Append(scene, sudden ? 30 : 2); }
         if (Graves.Blooms && Cost.Bare < 1) (_orchard ??= _cherries()).Append(scene, sudden ? 30 : 2);
         scene.Details = details; Cost.Tell(scene, _near, _all, land);

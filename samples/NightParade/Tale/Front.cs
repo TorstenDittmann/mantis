@@ -118,7 +118,7 @@ internal static class Front
 
     internal static void Tick(ProjectGame w, Now n)
     {
-        if (!All.TryGetValue(n, out var l)) return; var h = w.Hunter; l.Since++; var one = l.One; one.Before = one.Feet; one.WentBefore = one.Went; n.DoubtBefore = n.Doubt;
+        if (!All.TryGetValue(n, out var l)) return; var h = w.Hunter; l.Since++; var one = l.One; one.Before = one.Feet; one.WentBefore = one.Went; one.BowsBefore = one.Bows; n.DoubtBefore = n.Doubt;
         foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows); var lamp = n.All[^1]; float speed = Far(h.Feet, h.FeetBefore) * 60;
         if (!l.Taken)
         {
@@ -128,7 +128,9 @@ internal static class Front
         else
         {
             // Whoever let go steps aside, and turns to where they have come from. The dog looks after you, and sits down.
-            var back = Scale(one.Ahead, -1); if (l.Since < 90) { var to = l.Track[Math.Clamp((int)(l.First / Crumb) - 1, 0, l.Track.Count - 1)]; one.Feet = Ground.On(one.Feet + Scale(Right(Roads.Value.Home.Way(l.His)), 1.5f / 90)); one.Went += 1.5f / 90; } else if (l.Since < 200) one.Ahead = Turn(one.Ahead, Scale(Roads.Value.Home.Way(l.His), -1), .03f);
+            // Two who have sat at the same board know each other: before that, there is a bow.
+            bool knows = Stones.Knows(w); int since = l.Since - (knows ? 130 : 0); one.Bows += ((knows && l.Since is > 25 and < 105 ? 1 : 0) - one.Bows) * .06f; if (since < 0) one.Ahead = Turn(one.Ahead, Unit(Flat(h.Feet - one.Feet)), .09f);
+            var back = Scale(one.Ahead, -1); if (since is >= 0 and < 90) { var to = l.Track[Math.Clamp((int)(l.First / Crumb) - 1, 0, l.Track.Count - 1)]; one.Feet = Ground.On(one.Feet + Scale(Right(Roads.Value.Home.Way(l.His)), 1.5f / 90)); one.Went += 1.5f / 90; } else if (since is >= 0 and < 200) one.Ahead = Turn(one.Ahead, Scale(Roads.Value.Home.Way(l.His), -1), .03f);
             if (w.Fact("parade.dog") == "his") w.Dog.Visit(Ground.On(one.Feet + Scale(Right(Roads.Value.Home.Way(l.His)), .7f)), h.Feet); lamp.Feet = lamp.Before = h.Feet - new Vector3(0, 40, 0);
             if (Far(h.Feet, l.Track[^1]) >= Crumb) { var from = l.Track[^1]; int steps = Math.Min(40, (int)(Far(h.Feet, from) / Crumb)); for (int i = 1; i <= steps; i++) l.Track.Add(Ground.On(Mix(from, h.Feet, i / (float)steps))); }
             float gone = l.Walked - l.First; w.Hour = 4.1f + 2.8f * Math.Clamp(gone / Dawns, 0, 1); Burns(w, n, l, speed);
@@ -136,6 +138,8 @@ internal static class Front
         Follow(w, n, l, speed); Late(w, n, l); if (l.Taken) l.Trail.Tick(w, l.At, l.Walked, l.Gone, l.Walked - l.First, l.Out, l.Stands > 30, Dawn(n));
     }
 
+    /// <summary>How far whoever has let go of the lantern bows to you just now.</summary>
+    internal static float Bowed(ProjectGame w) => w.Running is Parade && All.TryGetValue(Parade.Of(w), out var l) ? l.One.Bows : 0;
     /// <summary>The flame does not like to be carried fast, and it does not like hands.</summary>
     private static void Burns(ProjectGame w, Now n, Lead l, float speed)
     {
@@ -145,7 +149,7 @@ internal static class Front
             // It is dark. All of them stand, and all of them turn round. There is time to light it again.
             if (l.Dark++ == 0) { w.Cue("breath", y.Flame, .8f); w.Cue("silk-tightens", w.Hunter.Eyes, .6f); } n.Doubt = Math.Min(1, n.Doubt + .0032f); y.Lit = false; return;
         }
-        l.Dark = 0; y.Lifts = Math.Max(y.Lifts, 20); float gain = speed > 4.2f ? -.0052f * (1 - calm) : l.Close < Near + .5f && speed < .3f ? -.0030f * (1 - calm) : .0026f; l.Flame = Math.Clamp(l.Flame + gain, 0, 1); n.Doubt = Math.Max(0, n.Doubt - .006f);
+        l.Dark = 0; y.Lifts = Math.Max(y.Lifts, 20); float gain = speed > 4.2f ? -.0052f * (1 - calm) : l.Close < Near + .5f && speed < .3f ? -.0030f * (1 - calm) : .0026f; if (gain < 0 && w.Fact("stones.end") == "won") gain *= .75f; l.Flame = Math.Clamp(l.Flame + gain, 0, 1); n.Doubt = Math.Max(0, n.Doubt - .006f);
         if (l.Flame <= 0) { l.Out = true; y.Lit = false; return; } y.Lit = l.Flame > .30f || w.Tick % 9 < (l.Flame > .15f ? 7 : 4); if (l.Flame < .30f && w.Tick % 40 == 0) w.Cue("breath", y.Flame, .25f);
     }
 
@@ -190,7 +194,7 @@ internal static class Front
 
     internal static void Draw(ProjectGame w, Now n, Canvas canvas)
     {
-        if (!All.TryGetValue(n, out var l)) return; if (!l.Taken || Far(l.One.Feet, w.Hunter.Feet) < 70 && Dawn(n) < .5f) Reading.One(canvas, l.One, false);
+        if (!All.TryGetValue(n, out var l)) return; if (!l.Taken || Far(l.One.Feet, w.Hunter.Feet) < 70 && Dawn(n) < .5f) Reading.One(canvas, l.One, false, bows: float.Lerp(l.One.BowsBefore, l.One.Bows, canvas.Blend));
         if (l.Taken) l.Trail.Draw(canvas); var y = w.Hunter.Lamp; if (l.Taken && y.Yours && y.Lit) canvas.Lights.Add(LocalLight.Point(canvas.Between(y.Before, y.At) - new Vector3(0, HandLamp.Hangs * .83f, 0), new Vector3(1, .50f, .19f) * .75f * (.35f + .65f * l.Flame) * (1 - .8f * Dawn(n)) * (1 + .05f * MathF.Sin(canvas.Time * 8.3f) + .03f * MathF.Sin(canvas.Time * 19)), 13) with { Scatter = .2f });
         if (l.Late >= 0 && Far(l.LateAt, w.Hunter.Feet) < 90) { var feet = canvas.Between(l.LateBefore, l.LateAt); Folk.People.Draw(canvas, new("sakubei", feet, l.LateLooks, l.Saw && l.LateStands < 150 ? canvas.Eye : null, Lamp: false)); }
     }
@@ -199,6 +203,12 @@ internal static class Front
 
     internal static (Vector3 At, Vector3 To) From(string step) { var r = Roads.Value; return (Gate.On(.6f, 0, 2.5f), r.Home.On(16)); }
     /// <summary>A good player takes the lantern, walks, and goes far round whoever comes along the road. A bad one goes straight on. Without any skill one runs.</summary>
+    /// <summary>What one does here, for <see cref="Goals"/>.</summary>
+    internal static (string Do, Vector3? At) Next(ProjectGame w, Now n)
+    {
+        if (!All.TryGetValue(n, out var l)) return ("Go on with them", null); if (!l.Taken) return (Far(n.All[^1].Feet, w.Hunter.Feet) < 2.1f ? "[look] Take the lantern" : "Go to the front, to the one with the lantern", n.All[^1].Feet + new Vector3(0, 1.0f, 0));
+        if (l.Out) return ("[lamp] Light the lantern again", null); if (l.Trail.Waits) return ("Stand still until they have come up behind you", null); var lane = Roads.Value.Away; return ("Lead them down the road. Walk, and look after the light", lane.On(lane.Find(w.Hunter.Feet) + 9, 0) + new Vector3(0, 1.2f, 0));
+    }
     internal static PlayerCommand Guide(ProjectGame w, Now n, Func<Vector3, PlayerCommand, PlayerCommand> look, float skill)
     {
         if (!All.TryGetValue(n, out var l)) return default; var h = w.Hunter; if (!l.Taken)

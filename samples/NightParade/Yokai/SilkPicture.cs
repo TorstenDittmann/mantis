@@ -22,13 +22,15 @@ internal sealed class SilkPicture
 
     private static Task? _coming; private static IEnumerator<House>? _parts; private static int _pictures;
     private static IEnumerable<(string Id, Folk.Likeness.Kind Dressed, bool Sits)> Girls_ => Girl.SelectMany(g => (IEnumerable<(string, Folk.Likeness.Kind, bool)>)[(g, Folk.Likeness.Kind.Within, false), (g, Folk.Likeness.Kind.Within, true)]);
+    /// <summary>Begin with it.</summary>
+    public static void Early() => _coming ??= Backstage.Run(() => { foreach (var h in SilkHouse.All) while (h.Ahead()) { } _ = Panes[0].Value; _ = Panes[1].Value; _ = Lady.Parts.Count; foreach (var piece in Folk.People.Ahead([.. Girls_])) piece(); });
     /// <summary>All of it is made while one is still far away: beside the game on a computer, and one house in every few pictures in a browser.</summary>
     public static bool Stands(Canvas canvas)
     {
         float far = Vector3.Distance(canvas.Eye, SilkHouse.Home.At); if (far > 420) return false;
         if (OperatingSystem.IsBrowser()) { _parts ??= SilkHouse.All.GetEnumerator(); if (++_pictures % 4 == 0 && _parts.Current?.Ahead() != true && _parts.MoveNext()) _parts.Current!.Ahead(); return far < 200; }
-        _coming ??= Backstage.Run(() => { foreach (var h in SilkHouse.All) while (h.Ahead()) { } _ = Panes[0].Value; _ = Panes[1].Value; _ = Lady.Parts.Count; foreach (var piece in Folk.People.Ahead([.. Girls_])) piece(); });
-        if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null || far < 90) _coming.Wait(); return _coming.IsCompleted;
+        Early();
+        if (_coming!.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null || far < 90) _coming.Wait(); return _coming.IsCompleted;
     }
 
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);

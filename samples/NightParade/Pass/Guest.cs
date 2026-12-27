@@ -30,6 +30,7 @@ internal sealed class Guest : Foe
     private int _wait = 70, _sure, _dog, _blown = -999; private float _cost; private bool _hit; private Vector3 _lost;
 
     public Guest(ProjectGame w, ColdWater.Now n, int seed) : base(5) { _w = w; _n = n; _dice = new SeededRandom(seed, 21); Health = 100; }
+    public override bool Cuttable => false;
     public override Vector3 Ink => new(.62f, .74f, .80f); public override bool Here => Mood != GuestMood.Gone;
     public override bool Hostile => Mood is not (GuestMood.Comes or GuestMood.Kneels or GuestMood.Drinks or GuestMood.Gone);
     public override bool Open => Mood is GuestMood.Holds or GuestMood.Bitten;
@@ -42,6 +43,13 @@ internal sealed class Guest : Foe
     public override bool Bitten => Mood == GuestMood.Bitten;
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} has {Has} far {Far(Feet, _w.Hunter.Feet):F1}";
 
+    /// <summary>Her hands go to whatever is warm there. The lane is where she comes, and at its end they close.</summary>
+    public override Lands? Marks => Mood switch
+    {
+        GuestMood.Goes when Far(Flat(To), Flat(Feet)) > .4f => Blade.Lands.Lane(Feet, To + Scale(Unit(Flat(To - Feet)), 1.05f), 1.05f, Math.Max(6, (int)(Far(Flat(To), Flat(Feet)) * 7) + Tell - Ticks) + 12, 70, Tone.Frost), GuestMood.Shuts when !_hit => Blade.Lands.Lane(Feet, To + Scale(Ahead, 1.05f), 1.05f, 12 + 3 * Mercy - Ticks, 70, Tone.Frost),
+        GuestMood.Bursts => Blade.Lands.Ring(Feet, 2.15f, 46 + 5 * Mercy - Ticks, 46 + 5 * Mercy, Tone.Frost), GuestMood.Blows when !_hit => Blade.Lands.Fan(Feet, Ahead, 12, .955f, 50 - Ticks, 50, Tone.Frost, 38), _ => null
+    };
+    private int Tell => (Second ? 22 : 28) + 5 * Mercy;
     public void Go(GuestMood mood) { (Mood, Ticks, _hit) = (mood, 0, false); }
     public void Place(Vector3 at, Vector3 ahead, GuestMood mood) { Feet = FeetBefore = Floor(at); Ahead = AheadBefore = Unit(Flat(ahead)); To = ToBefore = Feet + new Vector3(0, 1.3f, 0) + Scale(Ahead, .4f); Go(mood); Stand(); Array.Copy(Body, Before, Body.Length); }
     public void Wait(int ticks) => _wait = ticks;
@@ -76,7 +84,7 @@ internal sealed class Guest : Foe
     public override void Tick()
     {
         Array.Copy(Body, Before, Body.Length); (FeetBefore, AheadBefore, ToBefore, TookBefore) = (Feet, Ahead, To, Took); Age++; Ticks++; if (Mood == GuestMood.Gone) return; if (_sure > 0) _sure--; if (_dog > 0) _dog--;
-        var h = _w.Hunter; float reach = 0; int tell = (Second ? 22 : 28) + 5 * Mercy;
+        var h = _w.Hunter; float reach = 0; int tell = Tell;
         void Toward(Vector3 at, float speed, float turn = .12f) { var way = Flat(at - Feet); if (Length(way) < .02f) return; Ahead = Turn(Ahead, Unit(way), turn); if (speed > 0) Feet = Floor(Feet + Scale(Unit(way), MathF.Min(speed / 60, Length(way)))); }
         switch (Mood)
         {

@@ -22,7 +22,7 @@ internal sealed class Whiteout
     public Does Now { get; private set; } public string Ends { get; private set; } = ""; public int Falls { get; private set; }
     /// <summary>Whether what looks like your dog is not your dog.</summary>
     public static bool Wears(ProjectGame w) => Games.TryGetValue(w, out var n) && n.Now is Does.Comes or Does.Leads;
-    public Vector3 Fox => _fox; private int _since, _in = -1, _pulls, _thin; private float _s; private Vector3 _at, _back, _fox, _foxAhead; private int _broke = -1; private bool _heard, _warned; private readonly float[] _open = new float[3], _hole = new float[3];
+    public Vector3 Fox => _fox; public Vector3 Before_ => Ground.On(_fox + Scale(_foxAhead, 1.1f)); public bool Hung => _in > 40; public bool Asks => Now == Does.Sits && _since >= 200; private int _since, _in = -1, _pulls, _thin; private float _s; private Vector3 _at, _back, _fox, _foxAhead; private int _broke = -1; private bool _heard, _warned; private readonly float[] _open = new float[3], _hole = new float[3];
     private readonly FoxMotion _body = new(5); private FoxSight? _sight; private readonly Slips _slips = new(); private FoxAct _act = FoxAct.Sits; private int _acts;
 
     // ---------------------------------------------------------------- the storm

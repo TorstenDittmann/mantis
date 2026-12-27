@@ -35,6 +35,8 @@ void Hear(ProjectGame game)
     player.Advance(game); mixer.Mix(block); if (game.Tick < first) return;
     foreach (float v in block) { power += v * v; worst = Math.Max(worst, Math.Abs(v)); if (Math.Abs(v) > .88f) loud++; }
 }
+// In the middle of a place, as "place:" shows it from outside. A pond has no middle to stand in: there one stands at its edge.
+static string Middle(string place) { var ask = place.Split('@'); var spot = Isle.Of(ask[0]); return ask[0] is "mill" or "fireflies" ? "place:" + place : FormattableString.Invariant($"at:{spot.At.X + 3:F1},{spot.At.Z + 3:F1},0@{ask[1]}"); }
 // The title waits for a button.
 var begin = new PlayerCommand(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump);
 if (what == "wake") what = "contract:wake";
@@ -95,15 +97,17 @@ else if (what.StartsWith("roads:"))
     void Step() { MantisProject.Tale.Parting.Of(game).Pick = game.Fact("roads.first") == "" ? pick : ask.ElementAtOrDefault(2) switch { "more" or "called" => 1, "silent" or "kept" => 2, _ => 0 }; game.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(game, random, .5f)); }
     if (ask.Length > 1) while (game.Fact("hunt.roads") != ask[1] && game.Tick < 60 * 1500) Step(); if (ask.Length > 1) (first, last) = (first + (int)game.Tick, last + (int)game.Tick); while (game.Tick < last) { Step(); Hear(game); }
 }
-else if (what.StartsWith("whole:"))
+else if (what.StartsWith("whole:") || what.StartsWith("rest:"))
 {
     // The whole game as the player of "rounds.cs -- whole" plays it: whole:shy, whole:curious, whole:hurried. OUT.wav holds FROM and SECONDS of it, and OUT.txt says of every second: when, where, what runs, how loud in dB (mean, loudest tick, highest peak),
     // what speaks, which loops play how loud, and every cue with its distance. --minutes is the length. With --only one group of sounds is measured. See whole.py.
-    var kind = Enum.Parse<MantisProject.Wanderer.Kind>(what[6..], true); var game = new ProjectGame { Leans = MantisProject.Wanderer.Mild(kind) }; game.Reset(); var guide = new MantisProject.Wanderer(game, int.Parse(Flag("--seed", "4")), kind); int most = 3600 * int.Parse(Flag("--minutes", "240"));
+    // rest:PLACE@HOUR writes the same of somebody who stands still there. See rest.py.
+    bool rests = what.StartsWith("rest:"); var kind = rests ? default : Enum.Parse<MantisProject.Wanderer.Kind>(what[6..], true); var game = rests ? new ProjectGame { Staged = Middle(what[5..]) } : new ProjectGame { Leans = MantisProject.Wanderer.Mild(kind) }; game.Reset(); if (rests) game.StepCommand(begin);
+    var guide = rests ? null : new MantisProject.Wanderer(game, int.Parse(Flag("--seed", "4")), kind); int most = rests ? last : 3600 * int.Parse(Flag("--minutes", "240"));
     using var log = new StreamWriter(Path.ChangeExtension(path, ".txt")); var cues = new List<string>(); double sum = 0, tick = 0, peak = 0; var loops = new AudioLoops(); string voice = ""; static double Db(double v) => Math.Round(10 * Math.Log10(v + 1e-12));
     while (game.Tick < most && !(game.Fact("parade.end") != "" && game.Running == null))
     {
-        game.StepCommand(guide.Think()); cues.AddRange(game.Told); if (game.VoiceTicks > 0) voice = game.Voice;
+        game.StepCommand(guide?.Think() ?? default); cues.AddRange(game.Told); if (game.VoiceTicks > 0) voice = game.Voice;
         if (only != "") foreach (var group in Enum.GetValues<AudioGroup>()) if (!only.Split(',').Contains(group.ToString().ToLowerInvariant())) game.Audio[group] = 0;
         if (game.Tick >= first && game.Tick < last) mixer.Capture ??= WaveRecorder.Create(path, 48000); else if (mixer.Capture != null) { mixer.Capture.Dispose(); mixer.Capture = null; }
         player.Advance(game); mixer.Mix(block); double now = 0; foreach (float v in block) { now += v * v; peak = Math.Max(peak, Math.Abs(v)); if (Math.Abs(v) > .88f) loud++; } sum += now; tick = Math.Max(tick, now); if (game.Tick % 60 != 0) continue;

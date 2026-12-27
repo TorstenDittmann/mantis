@@ -74,12 +74,12 @@ internal sealed class Nozuchi : Foe
 
     public override Vector3? Lurks => Mood is Blind.Lies or Blind.Listens or Blind.Feels or Blind.Near ? Spine[0] : null;
     public override bool Here => Mood != Blind.Dead; public override bool Hostile => Mood is Blind.Snaps or Blind.Curls or Blind.Rolls or Blind.Uncurls or Blind.Stunned && Far(Spine[0], _w.Hunter.Feet) < 26; public override bool Open => Mood == Blind.Stunned; public override bool Reachable => false; public override Vector3 Head => Spine[0]; public override Vector3 Heart => Spine[5];
-    public static bool Done(ProjectGame w) => w.Fact("nozuchi") != "";
+    public bool Sure => _sure > .3f; public static bool Done(ProjectGame w) => w.Fact("nozuchi") != "";
     private void Go(Blind mood) { (Mood, Ticks, _hit) = (mood, 0, false); if (mood != Blind.Feels) _side = null; }
     private void Lay(Vector3 head, Vector3 way) { _trail.Clear(); Ahead = Unit(Flat(way)); for (int i = 70; i >= 0; i--) _trail.Add(Ground.On(head - Scale(Ahead, i * .08f))); Feet = _trail[^1]; _look = Ahead; Shape(); Array.Copy(Spine, SpineBefore, Joints); Side = SideBefore = Right(Ahead); }
     private void Reset()
     {
-        (Health, _sure, _spot, _rest, _knocks, _found, Gape, Rears, Curl, Belly, _speed, _falls) = (100, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, _w.Falls); Array.Clear(Hurt); Heard = -9999;
+        (Health, _sure, _spot, _rest, _knocks, _found, Gape, Rears, Curl, Belly, _speed, _falls) = (100, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, _w.Falls); _dying = false; Array.Clear(Hurt); Heard = -9999;
         if (_w.Fact("nozuchi") == "heard") { Coil(); Go(Blind.Sleeps); return; } Lay(Spots[0], new(.55f, 0, .83f)); Go(_w.Fact("nozuchi") switch { "bound" => Blind.Bound, "killed" => Blind.Dead, _ => Blind.Lies });
         if (Mood is Blind.Dead or Blind.Bound) Lay(Rock + new Vector3(-2.6f, 0, -1.2f), new(.9f, 0, .4f)); if (Mood == Blind.Dead) Belly = BellyBefore = 1;
     }
@@ -162,10 +162,35 @@ internal sealed class Nozuchi : Foe
             case Blind.Rounds:
                 gape = .4f; var (rs, rc) = SinCos(_round * .5 + .4); var next = Ground.On(Spring + new Vector3((float)rc * Round_, 0, (float)rs * Round_)); if (Far(next, Spine[0]) < .55f) _round++; Crawls(next, 1.2f, 99, h.Feet, .07f); if (_round > 16) { Go(Blind.Sleeps); _w.Facts["nozuchi"] = "heard"; _w.Hush(); } break;
             case Blind.Sleeps: gape = _w.Tick % Beat is > Knocks and < Knocks + 70 ? .30f : .06f; if (_w.Tick % 260 == 40) _w.Cue("nozuchi-sleep", Spine[0], .7f); break;
-            case Blind.Bound: gape = 0; break; case Blind.Dead: gape = .5f; belly = 1; curl = .12f; break;
+            case Blind.Bound: gape = 0; break; case Blind.Dead: belly = 1; if (_dying) gape = Falls(); else (gape, curl) = (.5f, .12f); break;
         }
         void _sees() { Ahead = Turn(Ahead, _look, .012f); if (_w.Tick - Heard > 200) _look = Turn(_look, Unit(Ahead + Scale(Right(Ahead), 1.3f * SinCos(_w.Tick * .016).Sin)), .02f); }
-        Gape += (gape - Gape) * (gape > Gape ? .12f : Mood == Blind.Snaps ? .45f : .08f); Rears += (rears - Rears) * .07f; Curl = curl; Belly += (belly - Belly) * .2f; if (Mood is not (Blind.Sleeps or Blind.Dead or Blind.Bound) || Ticks < 3) Shape(); else if (Mood == Blind.Dead) Shape();
+        Gape += (gape - Gape) * (gape > Gape ? .12f : Mood == Blind.Snaps ? .45f : .08f); Rears = _dying ? _head : Rears + (rears - Rears) * .07f; Curl = curl; Belly += (belly - Belly) * .2f; if (Mood is not (Blind.Sleeps or Blind.Dead or Blind.Bound) || Ticks < 3) Shape(); else if (Mood == Blind.Dead) Shape();
+    }
+
+    // ---- How it dies. It is as heavy as a tree: the head stands up once more and falls, and behind it one piece after the other turns over. The tail comes last.
+
+    private bool _dying; private float _head, _reared; private readonly Vector3[] _lay = new Vector3[Joints]; private const int Up_ = 30, Down_ = 44, Over_ = 70, Whips = 128, Strikes = 140;
+    private static float Soft(float from, float to, float at) { float t = Math.Clamp((at - from) / (to - from), 0, 1); return t * t * (3 - 2 * t); }
+    /// <summary>How far one of its pieces lies on its back.</summary>
+    public float Turned(int joint, float blend) { if (!_dying) return float.Lerp(BellyBefore, Belly, blend); float t = Ticks - 1 + blend, from = Down_ - 6 + joint * (Over_ - 14) / (Joints - 1f), over = Math.Clamp((t - from) / 16, 0, 1); return MathF.Max(_onBack * (1 - Soft(0, 24, t)), over * over * (1 + .12f * (1 - over))); }
+    private float _onBack;
+    /// <summary>Where a piece of it comes down: at which tick, which joint, and how hard.</summary>
+    private static readonly (int At, int Joint, float Hard)[] Lands_ = [(Down_, 1, .9f), (Down_ + 26, 5, .55f), (Down_ + 50, 9, .4f), (Strikes, Joints - 1, .6f)];
+    /// <summary>The same for the picture: how long ago it was. Earth flies up there, see <see cref="Blade.Paint.Fling"/>.</summary>
+    public IEnumerable<(Vector3 At, float Age, float Wide, int Which)> Struck(float blend) { if (_dying && Ticks < 240) for (int i = 0; i < Lands_.Length; i++) if (Ticks - 1 + blend - Lands_[i].At is >= 0 and var age) yield return (Ground.On(Spine[Lands_[i].Joint]), age, .9f + 1.0f * Lands_[i].Hard, i); }
+    private float Falls()
+    {
+        foreach (var (at, joint, hard) in Lands_) if (Ticks == at) _w.Quake(Spine[joint], hard);
+        float t = Ticks, fall = Math.Clamp((t - Up_) / (Down_ - Up_), 0, 1); _head = t < Up_ ? Mix(_reared, 1.25f, Soft(0, Up_ - 4, t)) : 1.25f * (1 - fall * fall);
+        if (Ticks == Down_) { _w.Cue("thud", Spine[0], 1.5f); _w.Cue("leaves", Spine[0], .8f); } if (Ticks == Down_ + 26) _w.Cue("thud", Spine[5], 1.1f); if (Ticks == Down_ + 50) _w.Cue("thud", Spine[9], .9f); if (Ticks == Strikes) { _w.Cue("thud", Spine[Joints - 1], 1.3f); _w.Cue("leaves", Spine[Joints - 1], .7f); }
+        return t < Down_ ? 1 : .5f;
+    }
+    /// <summary>From where it lay when it was struck, and at the end the tail once up and down.</summary>
+    private void Dying()
+    {
+        float t = Ticks, from = Soft(0, 24, t), tail = t < Strikes - 7 ? Soft(Whips - 26, Strikes - 7, t) : 1 - Math.Clamp((t - Strikes + 7) / 7, 0, 1) * Math.Clamp((t - Strikes + 7) / 7, 0, 1);
+        for (int i = 0; i < Joints; i++) { if (from < 1) Spine[i] = Mix(_lay[i], Spine[i], from); if (i > 7) { float share = (i - 7f) / (Joints - 8); Spine[i].Y += tail * share * share * 1.15f; } }
     }
 
     /// <summary>Down a slope and far away it comes as a wheel. Uphill or close by it crawls.</summary>
@@ -237,7 +262,7 @@ internal sealed class Nozuchi : Foe
         if (Mood is Blind.Dead or Blind.Bound or Blind.Sleeps) return 0; float cost = force * (Mood == Blind.Stunned ? 1.1f : .22f); Health -= cost; Hurt[part] += cost; if (Health <= 0) { Dies(); return cost; }
         if (Mood is Blind.Stunned or Blind.Rolls or Blind.Curls) return cost; _w.Cue("nozuchi-roar", Spine[0], .8f); if (how == "arrow") { _sure = 1; return cost; } _heard = _w.Hunter.Feet; Heard = _w.Tick; _look = Unit(Flat(_heard - Spine[0])); if (Far(_heard, Spine[0]) < 2.8f && Mood != Blind.Snaps) Go(Blind.Snaps); else _sure = 1; return cost;
     }
-    private void Dies() { Go(Blind.Dead); _w.Facts["nozuchi"] = "killed"; _w.Cue("nozuchi-moan", Spine[0], 1.2f); _w.Hush(); }
+    private void Dies() { bool curled = Mood is Blind.Stunned or Blind.Rolls or Blind.Curls or Blind.Uncurls; Array.Copy(Spine, _lay, Joints); if (curled) { Lay(Feet + Scale(Ahead, Long / 2), Ahead); Array.Copy(_lay, Spine, Joints); Array.Copy(_lay, SpineBefore, Joints); } (_dying, _reared, _head, _onBack) = (true, Rears, Rears, Belly); _look = Ahead; Go(Blind.Dead); _w.Facts["nozuchi"] = "killed"; _w.Cue("nozuchi-moan", Spine[0], 1.2f); _w.Hush(); }
     /// <summary>The paper lies on its brow.</summary>
     public void Bind() { Go(Blind.Bound); _w.Facts["nozuchi"] = "bound"; _w.Cue("nozuchi-sleep", Spine[0], 1); _w.Hush(); }
     /// <summary>One can reach its brow, and it does not know who is there.</summary>
@@ -262,6 +287,7 @@ internal sealed class Nozuchi : Foe
             float ring = Long / (Joints - 1) * Joints / 6.2831853f, blend = Math.Clamp(Curl * 3.2f, 0, 1); var (ps, pc) = SinCos(_phase); bool turns = Mood == Blind.Rolls || Mood == Blind.Uncurls;
             for (int i = 0; i < Joints; i++) { var q = flat[i]; if (turns && Mood == Blind.Rolls) { q -= new Vector2(0, ring); q = new(q.X * (float)pc + q.Y * (float)ps, -q.X * (float)ps + q.Y * (float)pc); q += new Vector2(0, ring); } float loose = MathF.Min(1, Curl) * MathF.Min(1, .4f + _moves / 9); q.X *= 1 + .07f * loose; q.Y *= 1 - (.09f + .05f * SinCos(_phase * 2 + .7).Sin) * loose; q *= 1 + .05f * loose * SinCos(i * 1.9).Sin; q.Y -= Thick * .34f * loose * MathF.Max(0, 1 - q.Y / .55f); var p = Feet + Scale(Ahead, q.X); p.Y = Mix(Ground.Height(p.X, p.Z), Feet.Y, Curl) + Thick * .92f + q.Y; if (Mood == Blind.Stunned) p += Scale(Right(Ahead), .10f * SinCos(Ticks * .16 + i * .9).Sin); Spine[i] = Mix(Spine[i], p, Mood is Blind.Curls ? blend : 1); }
         }
+        if (_dying) Dying();
         Side = Right(Curl > .02f ? Ahead : Unit(Flat(Spine[2] - Spine[8]) + Scale(Ahead, .001f)));
         for (int b = 0; b < Body.Length; b++) Body[b] = new(Spine[Math.Min(Joints - 1, (int)(b * 1.5f))], Spine[Math.Min(Joints - 1, (int)((b + 1) * 1.5f))], Thick * (b == 7 ? .55f : .92f));
     }
