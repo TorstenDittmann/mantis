@@ -238,8 +238,9 @@ internal static class BathYard
         // The gate: two posts, a lintel, one leaf that leans against the fence, and the bar.
         Vector2 g0 = new(-3.1f, -1.0f), g1 = new(-.3f, -1.9f); var way = Vector3.Normalize(P(g1) - P(g0)); foreach (var g in (Vector2[])[g0, g1]) { m.Timber(Looks.Grime, P(g, -.1f), P(g, 2.75f), .20f, .20f, way, new(1.2f, 1.15f, 1.1f), .008f); m.Stone(Looks.Field, P(g, .04f), new(.46f, .3f, .46f), 2, .7f); }
         m.Timber(Looks.Grime, P(g0, 2.62f) - way * .45f, P(g1, 2.62f) + way * .45f, .20f, .17f, Vector3.UnitY, new(1.2f, 1.15f, 1.1f), .008f); var over = Matrix4x4.CreateRotationY(Atan2(-way.Z, way.X)) * Matrix4x4.CreateTranslation(P(Vector2.Lerp(g0, g1, .5f), 2.73f)); snow.At = over; snow.Load(-1.95f, 1.95f, -.17f, .17f, (_, _) => 0, .24f, 990, null, .16f); snow.At = Matrix4x4.Identity;
-        m.Timber(Pale, P(-3.45f, -1.30f, .06f), P(-3.15f, -1.32f, 2.25f), .115f, .10f, way, null, .002f);
     }
+    /// <summary>The bar of the gate, from this winter. Shino burns it when nobody has to be kept out any more.</summary>
+    public static readonly House Bar = new("yunomori-bar", (m, _, _) => m.Timber(Pale, P(-3.45f, -1.30f, .06f), P(-3.15f, -1.32f, 2.25f), .115f, .10f, Vector3.Normalize(P(-.3f, -1.9f) - P(-3.1f, -1.0f)), null, .002f), 4);
 
     /// <summary>Where the water of the inner bath is heated: a wall of clay with a black mouth, wood for the night, and a bench.</summary>
     public static void Fireplace(Maker m, Maker fine, Snow snow)
