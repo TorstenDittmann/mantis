@@ -29,6 +29,10 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Simple => Once(ref _joined, "plain and joined", true, true, true);
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Looks => Once(ref _plain, "plain", true, false, true);
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Made => Once(ref _made, "whole", false, false, Throws && Plain == float.PositiveInfinity);
+    /// <summary>What the two far maps of the sun get: one bare shape that lies nowhere further than a hand's breadth from the house. Their points are larger than that.</summary>
+    private Mesh[]? _dim; private const int Dimly = 0b1100, Worth = 900;
+    private Mesh[] Dim { get { if (Volatile.Read(ref _dim) is { } was) return was; lock (this) { if (_dim is { } now) return now; var from = Plain < float.PositiveInfinity ? Simple.Shell : Made.Shell; Mesh[] made = from.Sum(m => m.IndexCount) / 3 < Worth ? [] : [Lean.Shadow(from.Select(m => Lean.Broad(m, radius > 5 ? 1.3f : .5f)), .22f, .07f)]; Volatile.Write(ref _dim, made); return made; } } }
+    private bool Dims => (Casts & Dimly) != 0 && (Throws || Plain < float.PositiveInfinity);
     /// <summary>The maps of the sun that it is drawn into, a bit for each, from the nearest to the furthest. What is low or small is not missed in the far ones.</summary>
     public int Casts { get; init; } = radius < .8f ? 0b0001 : radius < 2 ? 0b0011 : radius < 4.5f ? 0b0111 : Batch.AllCascades;
     /// <summary>Whether it throws shadows itself. What does not is made of fewer meshes.</summary>
@@ -43,7 +47,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public bool Ahead()
     {
         bool copied = Plain < float.PositiveInfinity; if (copied && _joined == null) { _ = Simple; return true; } if (copied && _plain == null && Joined > radius + 2) { _ = Looks; return true; }
-        if (!copied && _whole == null && Joined < float.PositiveInfinity) { _ = Whole; return true; } if (_made == null && (copied || Joined > 0)) { _ = Made; return true; } return false;
+        if (!copied && _whole == null && Joined < float.PositiveInfinity) { _ = Whole; return true; } if (_made == null && (copied || Joined > 0)) { _ = Made; return true; } if (_dim == null && Dims && (copied || _made != null)) { _ = Dim; return true; } return false;
     }
 
     /// <summary>Many of it at once, each with its own light, for lanterns and other small things. They throw no shadow.</summary>
@@ -72,6 +76,9 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         var middle = at.Translation; if (!canvas.Sees(middle, radius * 1.5f, 1400)) return;
         float far = Vector3.Distance(canvas.Eye, middle); if (far > MathF.Min(radius + 200, 15 + radius * 30) || !Throws && Plain == float.PositiveInfinity) passes &= ~RenderPass.Shadow; /* What throws none has given up its shapes, and the rain would ask for them. */ if (passes == 0) return; Instance[] here = [new(at, new Vector4(light, light, light, 1))];
         void Add(Mesh[] meshes, string part, RenderPass own, int maps = Batch.AllCascades, int layers = 0) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = !moves, Passes = own & passes, ShadowCascades = maps & Casts, Layers = layers == 0 ? Layers : layers, Id = $"home-{id}-{copy}-{part}{i}" }); }
+        // While its bare shape is not made yet, it throws the shadow of all it has into the far maps too.
+        int full = Batch.AllCascades; void Walls(Mesh[] meshes, string part, RenderPass own, int layers = 0) { Add(meshes, part, own, full, layers); }
+        void Dimmed() { if ((passes & RenderPass.Shadow) == 0 || !Dims) return; if (Show.Still || OperatingSystem.IsBrowser()) _ = Dim; if (Volatile.Read(ref _dim) is not [var one]) return; full = ~Dimly & Batch.AllCascades; canvas.Scene.Batches.Add(new(one, here) { StaticTransforms = !moves, Passes = RenderPass.Shadow, ShadowCascades = Casts & Dimly, Layers = Shades.Fine, Id = $"home-{id}-{copy}-dim" }); }
         // A plain copy throws the shadows: that of the walls into all maps, and that of small things and of what stands inside only into the nearest.
         bool copied = Plain < float.PositiveInfinity;
         // No picture waits for a house. It is made beside the game, and until then its plain copy stands there, or nothing if one is still some steps away.
@@ -83,8 +90,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         }
         // While one stands outside, no lamp throws the shadow of bowls and shelves: it would draw the whole room for each of its sides.
         int still = far > radius + 1 && Layers == 1 ? Shades.Fine : 0;
-        if (copied) { bool one = far > Joined || far <= Plain; Add(one ? Simple.Shell : Looks.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow, layers: radius > 8 && far > radius + 4 && Layers == 1 ? Shades.Walls : 0); if (far > Plain && Plain > radius + 10) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001, still); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001, still); }
-        var (shell, fine, inside) = !copied && far > Joined ? Whole : Made; if (far <= Plain) Add(shell, "shell", copied ? RenderPass.Color : RenderPass.Both, layers: Within != 0 && far < radius ? Shades.Around : 0);
+        Dimmed(); if (copied) { bool one = far > Joined || far <= Plain; Walls(one ? Simple.Shell : Looks.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow, layers: radius > 8 && far > radius + 4 && Layers == 1 ? Shades.Walls : 0); if (far > Plain && Plain > radius + 10) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001, still); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001, still); }
+        var (shell, fine, inside) = !copied && far > Joined ? Whole : Made; if (far <= Plain) Walls(shell, "shell", copied ? RenderPass.Color : RenderPass.Both, layers: Within != 0 && far < radius ? Shades.Around : 0);
         // From some steps away the plain copy of small things and of the room looks the same, for a quarter of the triangles.
         if (copied && far >= radius + 3 && far < radius + 45) Add(far > Joined ? Simple.Fine : Looks.Fine, "far-fine", RenderPass.Color, layers: Within); if (copied && far >= radius + 2 && far < radius + 28) Add(far > Joined ? Simple.Inside : Looks.Inside, "far-inside", RenderPass.Color, layers: Within);
         if (far < radius + (copied ? 3 : 45)) Add(fine, "fine", far < radius + 15 && !copied ? RenderPass.Both : RenderPass.Color, 0b0011, Within != 0 ? Within : FineLayer);
