@@ -55,7 +55,7 @@ internal static class Yunomori
     private static readonly Vector2[] Bow = [new(.17f, .12f), new(.12f, .34f), new(.13f, .56f), new(.19f, .74f), new(.24f, .56f), new(.36f, .37f), new(.55f, .27f), new(.74f, .31f), new(.86f, .46f), new(.83f, .63f), new(.69f, .74f), new(.52f, .73f), new(.41f, .63f)], Stem = [new(.54f, .05f), new(.585f, .28f), new(.575f, .54f), new(.50f, .77f), new(.33f, .95f)];
     private static Vector2 Round(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float t) => .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * (t * t) + (3 * b - a - 3 * c + d) * (t * t * t));
     /// <summary>Whether a point of a square lies on the brush strokes of ゆ, hot water.</summary>
-    private static bool Yu(float x, float y)
+    internal static bool Yu(float x, float y)
     {
         static float Off(Vector2[] line, Vector2 p) { float best = 9; for (int i = 0; i + 1 < line.Length; i++) for (int k = 0; k < 6; k++) { Vector2 a = line[Math.Max(0, i - 1)], b = line[i], c = line[i + 1], d = line[Math.Min(line.Length - 1, i + 2)]; best = Min(best, Vector2.Distance(Round(a, b, c, d, k / 6f), p) - .012f * Sin((i + k / 6f) / line.Length * PI)); } return best; }
         var at = new Vector2(x, y); return x is > -.05f and < 1.05f && y is > -.05f and < 1.05f && (Off(Bow, at) < .046f || Off(Stem, at) < .050f);
@@ -125,7 +125,7 @@ internal static class Yunomori
         return made;
     });
     private static readonly House Lamp = new("yunomori-lamp", (m, _, _) => { Dress.Lantern(m, default, .17f, Looks.Lit, .30f); }, 1), Out = new("yunomori-lamp-out", (m, _, _) => Dress.Lantern(m, default, .17f, Looks.Pane, .30f), 1);
-    private static readonly PuffField Steam = new(700, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
+    private static readonly PuffField Steam = new(760, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
     private static ParticleEmitter[]? _fire;
 
     public static void Draw(Canvas canvas, ProjectGame game)
@@ -186,7 +186,7 @@ internal static class Yunomori
         if (much <= .01f) return;
         Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); int id = 0;
         // Steam before a lamp has the colour of the lamp.
-        var hall = Bath.Value.At; Vector3[] shine = [BathYard.Hook - new Vector3(0, .34f, 0), BathYard.Light + new Vector3(0, .15f, 0), hall.On(-1.28f, 2.0f, 3.6f + Reach), hall.On(1.28f, 2.0f, 3.6f + Reach)];
+        var hall = Bath.Value.At; Vector3[] shine = [BathYard.Hook - new Vector3(0, .34f, 0), BathYard.Light + new Vector3(0, .15f, 0), hall.On(-1.28f, 2.0f, 3.6f + Reach), hall.On(1.28f, 2.0f, 3.6f + Reach), Homes.Boiler.Mouth];
         Vector3 Tinted(Vector3 p) { float near = 0; if (lamps > 0) foreach (var one in shine) near += Exp(-Vector3.DistanceSquared(p, one) / 5.5f); return Vector3.Min(Vector3.Lerp(pale, new(1.25f, .74f, .38f), Min(.8f, near) * lamps), Vector3.One); } // The engine takes no colour above 1.
         void Rise(Vector3 from, float life, float high, float from_, float to, float cover, Vector3 blow, int own)
         {
@@ -197,6 +197,8 @@ internal static class Yunomori
         for (int i = 0; i < 150; i++) { float a = Dice(i + 100) * Tau, r = Sqrt(Dice(i + 200)); Rise(On(BathYard.Pool.X + Cos(a) * r * 3.3f, BathYard.Pool.Y + Sin(a) * r * 2.4f, .25f), 6 + 4 * Dice(i + 300), 1.1f + 2.3f * Pow(Dice(i + 400), 2), .55f, 1.9f, .20f + .14f * Dice(i + 450), wind, i); }
         for (int i = 0; i < 130; i++) { var p = BathYard.Stream((i + .5f) / 130); if (Vector3.Distance(p, canvas.Eye) < 70) Rise(p, 3 + 2 * Dice(i + 500), .5f + .5f * Dice(i + 520), .22f, .80f, .11f, wind, i + 1200); }
         var vent = Bath.Value.At.On(0, Bath.Value.Roof(0) + .45f, 0); for (int i = 0; i < 44; i++) Rise(vent + new Vector3(2.0f * (Dice(i + 600) - .5f), 0, (i % 2 * 2 - 1) * .55f), 9 + 4 * Dice(i + 620), 5 + 3 * Dice(i + 640), .7f, 4.2f, .60f, wind * 2.2f, i + 1300);
+        // The great barrel behind the bath: the column that one sees from the roads.
+        var barrel = Homes.Boiler.Mouth; for (int i = 0; i < 48; i++) { float a = Dice(i + 740) * Tau; Rise(barrel + new Vector3(Cos(a) * 2.8f, .2f * Dice(i + 760), Sin(a) * 2.8f), 11 + 5 * Dice(i + 780), 10 + 8 * Dice(i + 800), 2.2f, 8.5f, .62f, wind * 3.4f, i + 1700); }
         for (int i = 0; i < BathYard.Towels * 5; i++) if (i % BathYard.Towels != BathYard.Frozen) Rise(BathYard.Steams(i % BathYard.Towels), 2.4f + 1.4f * Dice(i + 700), .75f, .15f, .45f, .28f, wind, i + 1400);
         if (Steam.Count > 0) Steam.Draw(canvas.Scene);
     }
