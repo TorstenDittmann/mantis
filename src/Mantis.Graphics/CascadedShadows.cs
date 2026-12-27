@@ -211,9 +211,13 @@ public partial class GpuHost
         // Array identity distributes the keys. Equality still checks every cutout and depth input.
         public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
 
-        // Equality that turns most other casters away before it copies one. It still compares every field.
+        // Written out, because the one that a record gets asks a comparer for each field, and a browser interprets those.
+        public bool Equals(StaticCaster other) => Same(other);
         public bool Same(in StaticCaster other) => ReferenceEquals(Instances, other.Instances)
-            && ReferenceEquals(Vertices, other.Vertices) && Equals(other);
+            && ReferenceEquals(Vertices, other.Vertices) && ReferenceEquals(Indices, other.Indices) && ReferenceEquals(Uv1, other.Uv1)
+            && Cascades == other.Cascades && Images == other.Images && Season == other.Season && Shaded == other.Shaded
+            && ReferenceEquals(Data, other.Data) && DataRevision == other.DataRevision && Equals(Maps, other.Maps)
+            && Equals(VertexProgram, other.VertexProgram) && Eye == other.Eye && Material == other.Material && Bounds == other.Bounds;
     }
 
     // One object for each distinct caster, so the sets below compare references instead of a dozen fields.

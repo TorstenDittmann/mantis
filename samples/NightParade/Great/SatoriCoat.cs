@@ -51,11 +51,11 @@ internal static class SatoriCoat
             // Over the shoulder and down the upper arm.
             foreach (var (o, w, l) in ((Vector3, Vector3, float)[])[(V(-.1f, 1, .3f), V(.9f, -.3f, .25f), .25f), (V(.1f, 1, -.6f), V(.75f, -.6f, -.35f), .23f), (V(.3f, .8f, .9f), V(.7f, -.7f, .45f), .25f), (V(.8f, 1, 0), V(.8f, -.9f, 0), .24f)]) On(N(B.Shoulder), N(o), N(w), l, .120f, .86f, .20f, .9f, .95f, arm);
             foreach (var (t, o, l) in ((float, Vector3, float)[])[(.35f, V(1, .2f, -.4f), .19f), (.40f, V(.8f, .2f, .8f), .22f), (.62f, V(1, .2f, .2f), .20f), (.66f, V(.2f, 0, 1), .22f)]) On(N(B.Shoulder + (B.Elbow - B.Shoulder) * t), N(o), N(u + o * .25f), l, .095f, .60f, .4f, .4f, .8f, arm);
-            // The sheaf at the elbow, which points back, and a ragged cuff half way down.
+            // The sheaf at the elbow, which points back, and a ragged cuff half way down, black with coal: it digs in what the burner has left.
             foreach (var (o, w, l) in ((Vector3, Vector3, float)[])[(V(.5f, .2f, 1), V(.35f, -.25f, 1), .25f), (V(1, .2f, .3f), V(.95f, -.5f, .5f), .21f), (V(-.2f, -.1f, 1), V(-.05f, -.7f, .8f), .20f)]) On(N(B.Elbow + f * .02f), N(o), N(w), l, .095f, .78f, .5f, .5f, .85f);
-            for (int i = 0; i < 6; i++) { float turn = i * Tau / 6 + .3f; var o = B.Across * Cos(turn) - B.Palm * Sin(turn); On(N(B.Elbow + f * (.07f + .035f * (i & 1))), N(o), N(f + o * .32f), .165f, .080f, .52f + .10f * (i % 3), .35f, .15f, .8f); }
-            // The thigh in three rings, the last of which hangs over the knee.
-            var k = Vector3.Normalize(B.Knee - B.Hip); foreach (var (t, many, l) in ((float, int, float)[])[(.22f, 6, .20f), (.50f, 6, .19f), (.76f, 6, .18f)]) for (int i = 0; i < many; i++) { float turn = (i + t) / many * Tau; var o = V(Sin(turn), .05f, Cos(turn)); if (o.X < -.8f && t < .3f) continue; On(N(Vector3.Lerp(B.Hip, B.Knee, t)), N(o), N(k + o * .30f), l, .100f, .36f + .13f * (i % 3), .4f, .25f, .75f); }
+            for (int i = 0; i < 6; i++) { float turn = i * Tau / 6 + .3f; var o = B.Across * Cos(turn) - B.Palm * Sin(turn); On(N(B.Elbow + f * (.07f + .035f * (i & 1))), N(o), N(f + o * .32f), .185f, .088f, .03f + .05f * (i % 3), .42f, .15f, .8f); }
+            // The thigh in three rings, the last of which hangs over the knee and has been in the ash.
+            var k = Vector3.Normalize(B.Knee - B.Hip); foreach (var (t, many, l) in ((float, int, float)[])[(.22f, 6, .24f), (.50f, 6, .23f), (.76f, 6, .20f)]) for (int i = 0; i < many; i++) { float turn = (i + t) / many * Tau; var o = V(Sin(turn), .05f, Cos(turn)); if (o.X < -.8f && t < .3f) continue; On(N(Vector3.Lerp(B.Hip, B.Knee, t)), N(o), N(k + o * .30f), l, .100f, (t > .7f ? .03f : t > .4f ? .22f : .40f) + .07f * (i % 3), .4f, .25f, .75f); }
         }
 
         // ---- The head. The mane stands out around the cheeks, and leaves the ears free.
@@ -71,6 +71,8 @@ internal static class SatoriCoat
             // From the crown it falls forward over the brow and the eyes. One end leaves a gap through which an eye gleams.
             Hair(.012f, .105f, -.045f, V(.2f, 1, -.5f), V(.18f, -.45f, -1), .135f, .044f, .95f, .20f, 1.25f, s); Hair(.034f, .092f, -.040f, V(.5f, 1, -.5f), V(.42f, -.55f, -.9f), s == 0 ? .150f : .115f, .042f, .88f, .20f, 1.25f, s); Hair(.050f, .070f, -.035f, V(.8f, .7f, -.5f), V(.70f, -.75f, -.6f), .125f, .042f, .96f, .25f, 1.2f, s);
             Hair(.020f, .110f, .00f, V(.3f, 1, .1f), V(.7f, .15f, .8f), .150f, .060f, .92f, .5f, .7f, s); Hair(.024f, .112f, -.018f, V(.35f, 1, -.1f), V(.55f, .2f, .75f), .120f, .060f, .90f, .18f, .5f, s); Hair(.045f, .085f, .03f, V(.7f, .8f, .4f), V(.85f, -.1f, .8f), .150f, .060f, .82f, .5f, .7f, s);
+            // Over the crown itself two more rows lie forward across the roots of the first one, so that no skin shows when it bows its head.
+            Hair(.013f, .116f, -.016f, V(.15f, 1, -.1f), V(.10f, -.10f, -1), .105f, .050f, .93f, .14f, 1.0f, s); Hair(.036f, .104f, -.014f, V(.5f, 1, -.1f), V(.42f, -.25f, -1), .110f, .050f, .86f, .16f, 1.05f, s); Hair(.052f, .082f, -.012f, V(.9f, .8f, -.1f), V(.75f, -.6f, -.8f), .105f, .046f, .90f, .22f, 1.0f, s); Hair(.026f, .116f, .008f, V(.3f, 1, 0), V(.25f, .05f, -1), .085f, .050f, .97f, .30f, .9f, s); Hair(.010f, .118f, .020f, V(.1f, 1, .1f), V(.05f, .0f, -1), .090f, .052f, .95f, .16f, .8f, s); Hair(.046f, .098f, .012f, V(.7f, 1, .1f), V(.35f, .0f, -1), .095f, .050f, .91f, .16f, .9f, s);
             // Brows that grow past the temples.
             Hair(.030f, .034f, -.09f, V(.2f, .1f, -1), V(1, .22f, -.35f), .105f, .026f, .98f, .5f, .25f, s);
         }
