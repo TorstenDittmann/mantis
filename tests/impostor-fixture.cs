@@ -93,7 +93,7 @@ public static partial class Program
         ("above", new(18, 17, 14), new(-.6f, .7f, .2f)), ("snow", new(-20, 5, 16), new(.2f, .7f, .6f)),
         ("night", new(10, 4, 23), default), ("sway", new(-14, 5, 21), new(.7f, .6f, .3f)),
     ];
-    private static readonly Batch[] MeshTrees, CardTrees, ShyTrees;
+    private static readonly Batch[] MeshTrees, CardTrees, ShyTrees, GlossyTrees, DullTrees;
 
     static Program()
     {
@@ -105,6 +105,10 @@ public static partial class Program
         // The snow slides off these leaves, but not off the trunk.
         var shy = Impostor.Bake([Trunk, Crown], new() { Columns = 8, Rows = 2, Size = 64, Samples = 2, Sway = Sway, Shade = static (Mesh mesh, ref ImpostorSample s) => s.Snow = mesh.Maps != null ? 0 : 1 });
         ShyTrees = [new(shy.Mesh, trees) { Passes = RenderPass.Color }, caster];
+        // Glossy leaves that lean up mirror the sun behind them, unless the card keeps no highlight.
+        var glossy = new ImpostorOptions { Columns = 8, Rows = 2, Size = 64, Samples = 2, Sway = Sway, Shade = static (Mesh _, ref ImpostorSample s) => (s.Normal, s.Roughness) = (Vector3.UnitY, .4f) };
+        GlossyTrees = [new(Impostor.Bake([Trunk, Crown], glossy).Mesh, trees) { Passes = RenderPass.Color }, caster];
+        DullTrees = [new(Impostor.Bake([Trunk, Crown], glossy with { Specular = 0 }).Mesh, trees) { Passes = RenderPass.Color }, caster];
         static Instance Tree(Vector3 at, float scale, float turn, Vector3 tint) =>
             new(Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), new(tint, 1));
     }
@@ -131,7 +135,7 @@ public static partial class Program
             scene.Temporal = new();
         }
         scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]));
-        if (mode != "empty") scene.Batches.AddRange(mode == "mesh" ? MeshTrees : mode == "shy" ? ShyTrees : CardTrees);
+        if (mode != "empty") scene.Batches.AddRange(mode == "mesh" ? MeshTrees : mode == "shy" ? ShyTrees : mode == "glossy" ? GlossyTrees : mode == "dull" ? DullTrees : CardTrees);
         return scene;
     }
 
@@ -222,10 +226,10 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain, the hedge with its depth drawn first and trees whose leaves hold no snow.</summary>
-    private const int Shots = 19;
+    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain, the hedge with its depth drawn first, trees whose leaves hold no snow and glossy trees against the sun with their highlight and without it.</summary>
+    private const int Shots = 21;
     private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12)
-        : i == 18 ? Look(mode == "impostor" ? "shy" : mode, 3, 0) : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
+        : i == 18 ? Look(mode == "impostor" ? "shy" : mode, 3, 0) : i > 18 ? Look(mode == "impostor" ? i == 19 ? "glossy" : "dull" : mode, 1, 0) : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }

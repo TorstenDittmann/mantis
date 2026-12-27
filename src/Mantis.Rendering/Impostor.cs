@@ -26,6 +26,12 @@ public sealed record ImpostorOptions
     /// </summary>
     public ImpostorSeason? Season { get; init; }
     /// <summary>
+    /// Share of the white highlight that the card keeps, from 0 to 1, like <c>Surface.specular</c> in a surface function.
+    /// Lower it when the surface function of the near mesh does: normals that lean up for softer light reflect the sky
+    /// towards every eye on the ground, and the card would look paler and greyer than the mesh.
+    /// </summary>
+    public float Specular { get; init; } = 1;
+    /// <summary>
     /// Changes what a sample shows before it is kept, for meshes whose look comes from a surface function: the CPU cannot
     /// run it. Views bake in parallel, so it must not write shared state. Leave out per-instance tints: cards read them.
     /// </summary>
@@ -121,7 +127,7 @@ public sealed partial class Impostor
     // Coarser levels would mix neighboring views.
     internal int Levels => BitOperations.Log2((uint)Math.Min(TileWidth, TileHeight)) - 2;
     internal ImpostorUniforms Uniforms => new(new(Center, Radius), new(Half, Options.Columns, Options.Rows, Options.Elevation),
-        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, Material.Height == Color.Height ? 1 : 0),
+        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, (Material.Height == Color.Height ? 2 : 0) + 1 - Options.Specular),
         Options.Season is { } season ? new(season.Autumn, Layers) : default);
 
     /// <summary>
@@ -140,6 +146,7 @@ public sealed partial class Impostor
         var sway = options.Sway;
         if (!float.IsFinite(sway.X + sway.Y + sway.Z) || sway.X != 0 && !(sway.Y > 0 && sway.Z >= 0))
             throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite sway with a positive height.");
+        if (!(options.Specular is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(options), "Expected a share of the highlight from 0 to 1.");
         if (options.Season is { Autumn: var autumn } && !(float.IsFinite(autumn.X + autumn.Y + autumn.Z) && autumn.X >= 0 && autumn.Y >= 0 && autumn.Z >= 0))
             throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite autumn color without negative parts.");
         Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
