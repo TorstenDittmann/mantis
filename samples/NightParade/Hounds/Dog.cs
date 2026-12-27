@@ -37,6 +37,8 @@ internal sealed class Dog(ProjectGame game)
     public bool Ready => Mood == Dogs.Fight && Rest == 0 && _flies == 0 && _lands == 0 && game.Rival is { Reachable: true };
 
     public void Go(Dogs mood) { if (mood != Mood) (Mood, Ticks) = (mood, 0); }
+    /// <summary>On a trail nobody is farther from it than this for long: it lets everything be and comes.</summary>
+    private const float Lone = 15;
     public void Place(Vector3 at, Dogs mood) { _flies = _lands = 0; Feet = Before = Ground.On(at); (Mood, Ticks) = (mood, 0); }
 
     private (Vector3 At, Vector3 Face, bool Stroked)? _visit;
@@ -147,8 +149,8 @@ internal sealed class Dog(ProjectGame game)
                 // Too far ahead it stops, looks back, and after a while it comes to fetch you.
                 _waits = lead > (_waits ? 7 : 12) && ahead > 7;
                 float left = Far(Feet, sign);
-                if (_still > 110 && _waits && ahead > 8) _fetches = true; if (ahead < 4.5f) _fetches = false;
-                if (_fetches) { Eye = goal = hunter.Feet; want = MathF.Max(4.6f, _pace + 1.2f); }
+                if (_still > 110 && _waits && ahead > 8 || ahead > Lone) _fetches = true; if (ahead < 4.5f) _fetches = false;
+                if (_fetches) { Eye = goal = hunter.Feet; want = ahead > 9 ? MathF.Min(8.6f, _pace + 3.4f) : MathF.Max(4.6f, _pace + 1.2f); }
                 else if (_waits) { Eye = hunter.Feet; want = 0; }
                 else
                 {
@@ -163,14 +165,14 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Point:
                 Low = .6f;
                 if (Ticks % 170 == 169) game.Cue("bark", Feet, .6f);
-                if ((game.Trail.Scent(Feet, hunter.Feet).Next ?? game.Trail.Sought?.At) is not { } s || Far(s, Feet) > 2.4f) Go(Dogs.Lead);
+                if ((game.Trail.Scent(Feet, hunter.Feet).Next ?? game.Trail.Sought?.At) is not { } s || Far(s, Feet) > 2.4f || Far(Feet, hunter.Feet) > Lone) Go(Dogs.Lead);
                 break;
             case Dogs.Lost:
                 Low = .8f;
                 goal = Feet + Scale(Right(Ahead), 2); want = Ticks % 120 < 60 ? 1.1f : 0;
                 if (Ticks % 200 == 100) game.Cue("whine", Feet, .7f);
                 if (!game.Trail.Scent(Feet, hunter.Feet).Lost) Go(Dogs.Lead);
-                else if (game.Trail.Sought is { } sought) (goal, want) = Search(sought);
+                else if (game.Trail.Sought is { } sought && Far(Feet, hunter.Feet) < Lone) (goal, want) = Search(sought);
                 // It does not know the way either. Whichever one you choose, it comes along at your side.
                 else if (Far(Feet, hunter.Feet) is > 3.5f and var behind) { Eye = goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.3f); want = MathF.Min(8.6f, _pace + (behind - 2.5f) * .8f); }
                 break;
@@ -194,7 +196,7 @@ internal sealed class Dog(ProjectGame game)
                 if (!Knows) Treed = false;
                 break;
             case Dogs.Warn:
-                if (Ticks % 80 == 5) game.Cue("growl", Feet, Shuns == null ? 1 : .6f); if (Shuns is not { } shun) { if (_shy) { _shy = false; Go(Dogs.Heel); } break; }
+                if (Ticks % 80 == 5) game.Cue("growl", Feet, Shuns == null ? 1 : .6f); if (Shuns == null && !_shy && Ticks > 90 && game.Chapter == Chapter.Trail && Far(Feet, hunter.Feet) > 9) { Go(Dogs.Lead); break; } if (Shuns is not { } shun) { if (_shy) { _shy = false; Go(Dogs.Heel); } break; }
                 // It goes back as far as it thinks right, on your side, and does not take its eyes off it.
                 Eye = shun.At; _shy = true; var from = Flat(Feet - shun.At); if (Length(from) < shun.Keep) { goal = shun.At + Scale(Unit(Unit(from) + Scale(Unit(Flat(hunter.Feet - shun.At)), .6f)), shun.Keep + .7f); want = Length(from) < shun.Keep * .7f ? 5.5f : 2.8f; } else if (Far(Feet, hunter.Feet) > 4.5f && Far(hunter.Feet, shun.At) > shun.Keep) { goal = hunter.Feet; want = 2.4f; } break;
             // After a pat it stays until you go on, and then it goes back to work by itself.
@@ -336,6 +338,8 @@ internal sealed class Dog(ProjectGame game)
         {
             Eye = sought.At; Low = 1; if (mine < 1.3f) { Go(Dogs.Point); game.Cue("bark", Feet, .8f); } return (sought.At, 3.4f);
         }
+        // Whoever has not found it after ten seconds is not left alone with it: the dog has it now, goes there with its nose down and waits on the way.
+        if (Ticks > 600) { if (Ticks == 601) game.Cue("bark", Feet, .8f); bool waits = behind > 7; Low = 1; Eye = waits ? hunter.Feet : sought.At; if (!waits && Ticks % 50 == 20) game.Cue("sniff", Feet, .6f); return (sought.At, waits ? 0 : MathF.Max(3.0f, _pace + .6f)); }
         if (_warm > 14) { Low = 1; if (Ticks % 50 == 20) game.Cue("sniff", Feet, .6f); var goal = hunter.Feet + Scale(Unit(to), 3.4f); Eye = goal; return (goal, Far(Feet, goal) > .5f ? _pace + 1.9f : 0); }
         // For a while it circles where the scent ended. Then it waits for you, and does not come unless you really leave.
         if (_pace < .4f && behind < 6) return (Feet + Scale(Right(Ahead), 2), Ticks % 120 < 60 ? 1.1f : 0);
