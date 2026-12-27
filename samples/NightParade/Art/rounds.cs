@@ -1312,6 +1312,21 @@ if (args is ["parade", "echo"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "omens"])
+{
+    // The two signs in words for what helps against each great one: said once, to somebody known, and gone when the great one is gone.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    const string Before = "hunt.ape=settled+ape.name=Hihi+hunt.wake=none+hunt.home=none+hunt.mill=settled+mill.paid=1+otama=told+hunt.otama=none+hunt.night=none+echo.castle.jiro=1";
+    foreach (var s in MantisProject.Tale.Omens.Everything)
+    {
+        string Known = (s.Who is "genzo" or "suma" ? "news." + s.Who : "said." + (s.Who == "ine" ? "quiet" : s.Who)) + "=1"; string? Hear(ProjectGame w) => w.Souls.FirstOrDefault(x => x.Id == s.Who) is { } soul ? soul.Says(w) : MantisProject.Folk.Travellers.Words.For(w, s.Who);
+        List<string?> All(string more) { var w = At($"at:-420,-235,90:{Before}{more}@11"); return [.. Enumerable.Range(0, 8).Select(_ => Hear(w))]; }
+        int known = All("+" + Known).Count(x => x == s.Says), over = All($"+{Known}+{s.End}=settled").Count(x => x == s.Says); string note = MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}@11"), s.Place), later = MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}+{s.End}=settled@11"), s.Place);
+        Ask($"{s.Hunt}: {(s.There ? "is there" : "not yet")}, said {known} times by {s.Who}, {over} times afterwards; the map says {note.Replace('\n', '/')}", known == (s.There ? 1 : 0) && over == 0 && note.Contains(s.Note) == s.There && !later.Contains(s.Note));
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "morning"])
 {
     // The first morning: the dog comes up the road, sits down, and carries a paper. Who sees it in Momiji knows it, and on an evening after the second contract somebody whistles for it.
