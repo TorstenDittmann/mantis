@@ -100,6 +100,28 @@ public sealed class BakedLightTests
     }
 
     [Fact]
+    public void ChangingAWideLampInvalidatesTheProbesNearItsEnds()
+    {
+        // Only one end of the lamp reaches the floor. Its center is ten units away.
+        var floor = Box(new(9, -.5f, -1), new(11, 0, 1));
+        var lamp = LocalLight.Area(new(0, 1, 0), new(20), 3, -Vector3.UnitY, 40, 2);
+        var at = new Vector3(10, .5f, 0);
+        var cache = new LightBakeCache();
+        foreach (LocalLight[] lamps in new LocalLight[][] { [], [lamp], [lamp with { Intensity = new(6) }], [] })
+        {
+            var bake = new LightBake("wide") { LocalLights = lamps, Samples = 64, ProbeVolume = new(at, at) }.Add(floor, false);
+            var (light, report) = LightBaker.Bake(bake, cache);
+            Assert.Equal(1, report.BlocksBaked);
+            Assert.Equal(Bytes(LightBaker.Bake(bake).Light), Bytes(light));
+            using var stream = new MemoryStream();
+            cache.Save(stream);
+            stream.Position = 0;
+            cache = LightBakeCache.Load(stream);
+            Assert.Equal(0, LightBaker.Bake(bake, cache).Report.BlocksBaked);
+        }
+    }
+
+    [Fact]
     public void ARedWallTintsTheFloorNextToIt()
     {
         var wall = Box(new(2, 0, -4), new(2.5f, 3, 4), Paint(new(.9f, .05f, .05f)));
@@ -186,6 +208,29 @@ public sealed class BakedLightTests
         var first = Bytes(LightBaker.Bake(Describe(room, 16), threads: 1).Light);
         room.Reverse();
         Assert.Equal(first, Bytes(LightBaker.Bake(Describe(room, 16), threads: 3).Light));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void AOneOffBakeMatchesBothCachePaths(int inside)
+    {
+        // With no blockers, with several rings of hidden probes, and with no visible probe.
+        var bake = new LightBake("grid")
+        {
+            Samples = 17, ProbeSpacing = 1, ProbeVolume = new(new(-2), new(2))
+        };
+        if (inside > 0) bake.Add(Box(new(-inside * .5f), new(inside * .5f)), lightmap: false);
+        var (once, report) = LightBaker.Bake(bake, threads: 1);
+        Assert.Equal(inside * inside * inside, report.InvalidProbes);
+        Assert.Equal(125, report.BlocksBaked);
+        var cache = new LightBakeCache();
+        var (first, _) = LightBaker.Bake(bake, cache, threads: 3);
+        var (second, reused) = LightBaker.Bake(bake, cache, threads: 2);
+        Assert.Equal(0, reused.BlocksBaked);
+        Assert.Equal(Bytes(once), Bytes(first));
+        Assert.Equal(Bytes(once), Bytes(second));
     }
 
     [Theory]
