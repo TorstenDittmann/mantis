@@ -193,6 +193,15 @@ internal sealed class Hanzaki : Foe
     /// <summary>For the seat by the drum: how far its throat has lifted.</summary>
     public float Breathes;
     /// <summary>As it lies when somebody comes back who has killed it.</summary>
+    /// <summary>What shone in its gills and its eyes when it died, and nothing is left of it.</summary>
+    public const float Out = -.54f;
+    /// <summary>How bright its gills are. After the last blow they burn down to a glow while it lies there and waits, so that one sees its face. If it dies the rest goes out, once more a little brighter, as embers do.</summary>
+    private float Burns(float ticks)
+    {
+        const float Low = .03f; float angry = Half ? 1 : 0; float Over(float from, float to) => Easing.Smooth((ticks - from) / (to - from));
+        if (Mood == Deep.Stops) return Mix(angry, Low, Over(15, 170)); if (Mood is Deep.Turns or Deep.Home) return Low; if (Mood != Deep.Falls) return angry;
+        float t = Math.Clamp((ticks - 20) / 200, 0, 1); return Mix(Low, Out, Easing.Smooth(t)) + .30f * MathF.Max(0, SinCos(t * 9).Sin) * t * (1 - t);
+    }
     public void Dies() { Mood = Deep.Falls; Place(Sunken.On(3.6f, 0, 2.6f), Sunken.On(1, 0, .25f) - Sunken.On(0, 0, 0)); Motion.Rolls = 1.95f; Motion.Open = .2f; Line(true); Shape(true); }
     /// <summary>From which side it comes back, and along which row of columns.</summary>
     private void Choose() { var l = Sunken.In(_w.Hunter.Feet); float s = _dice.Value() < .5 ? -1 : 1, z = l.Z < -.1f ? -2.55f : 2.55f; LaneFrom = Sunken.On(s * 13.5f, 0, z); Lane = Sunken.On(-s * 5.2f, Sunken.Floor, z); }
@@ -272,7 +281,7 @@ internal sealed class Hanzaki : Foe
 
     public override void Draw(Canvas canvas)
     {
-        if (Mood is Deep.Gone or Deep.Waits or Deep.Home) return; HanzakiLook.Draw(canvas, Motion, Matrix4x4.Identity, false, Sunken.Middle.Y + _n.Level, Half ? 1 : 0); if (Wears_) Sunken.Lid.Draw(canvas, Between(_bell[1], _bell[0], canvas.Blend), moves: true);
+        if (Mood is Deep.Gone or Deep.Waits or Deep.Home) return; HanzakiLook.Draw(canvas, Motion, Matrix4x4.Identity, false, Sunken.Middle.Y + _n.Level, Burns(Ticks + canvas.Blend)); if (Wears_) Sunken.Lid.Draw(canvas, Between(_bell[1], _bell[0], canvas.Blend), moves: true);
         // The little light that there is lies on it, so that one never loses it in the hall.
         var at = Vector3.Lerp(_was, Feet, canvas.Blend) + new Vector3(0, 1.9f, 0); var side = Vector3.Cross(Ahead, Vector3.UnitY); canvas.Lights.Add(LocalLight.Point(at + side * 1.7f + Ahead * 1.2f, new Vector3(.55f, .80f, .85f) * .28f, 6, false) with { Scatter = 0, Falloff = .9f, Specular = .32f }); if (Wears_) canvas.Lights.Add(LocalLight.Point(at + Ahead * 4.2f - side * 1.1f, new Vector3(.62f, .80f, .74f) * .62f, 6, false) with { Scatter = 0, Falloff = .8f, Specular = .32f }); canvas.Lights.Add(LocalLight.Point(_line[5] - side * 1.6f + new Vector3(0, 1.8f, 0), new Vector3(.50f, .85f, .70f) * .34f, 7, false) with { Scatter = 0, Falloff = .8f, Specular = .32f });
     }
