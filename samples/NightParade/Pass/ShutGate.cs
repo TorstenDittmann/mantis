@@ -149,6 +149,14 @@ internal static class ShutGate
         return Next(w, "guard", "“I ask, and you answer,” says the guard. “That is how a gate works.”", "“Nobody has known it for forty winters,” he says. “Not even I. It is a good word.”", "“Plum,” he says to the gate, and waits. “No. Not plum.”", "“Forty came once,” he says. “I kept to the rule.”", "“Pine,” he says to the gate. It stays shut.");
     }
 
+    /// <summary>What to do here now, in one plain line, and where. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (!There(w) || Open(w)) return null; Games.TryGetValue(w, out var n); if (n is { Forty: true }) return null; var him = n != null ? Mouth(w, n) : On(Post, 1.5f);
+        if (w.Fact("gate.word") != "") return ("[look] Say the word to the guard", him - new Vector3(0, .62f, 0)); if (w.Fact("gate.met") == "") return ("[look] Talk to the guard at the gate", him);
+        if (n is { Spear: Spear.Leans }) return ("[look] Unwind the red thread from his spear", On(Leans, 1.30f));
+        return n is { Out_: true } ? ("Wait until the guard puts his spear down", him) : ("[look] Put snow on his fire, so that he fetches wood", On(Fire, .75f));
+    }
     private static Vector3 Dents => Middle + Out(-.82f, .60f, .16f);
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {

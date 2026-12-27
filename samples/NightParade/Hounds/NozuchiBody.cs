@@ -104,14 +104,14 @@ internal static class NozuchiBody
     {
         private readonly SkinPose?[] _poses = new SkinPose?[2]; private readonly Bone[] _bones = new Bone[Bones];
         /// <param name="open">How far the mouth is open, from 0 to 1.</param>
-        /// <param name="belly">How far it is turned on its back, from 0 to 1.</param>
-        public void Draw(Scene scene, Vector3 eye, ReadOnlySpan<Vector3> spine, Vector3 side, float belly, float open, float time, float wet, float blood, string id)
+        /// <param name="belly">How far each piece is turned on its back, from 0 to 1.</param>
+        public void Draw(Scene scene, Vector3 eye, ReadOnlySpan<Vector3> spine, Vector3 side, ReadOnlySpan<float> belly, float open, float time, float wet, float blood, string id)
         {
             var middle = spine[Joints / 2]; int level = Vector3.Distance(eye, middle) < 13 ? 0 : 1; if (Models[level] is not { } model) return; Matrix4x4 head = default;
             for (int i = 0; i < Joints; i++)
             {
                 var along = Vector3.Normalize(spine[Math.Min(Joints - 1, i + 1)] - spine[Math.Max(0, i - 1)]); var x = side - along * Vector3.Dot(side, along); x = x.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(x); var y = Vector3.Cross(along, x);
-                if (belly > 0) { var (s, c) = SinCos(belly * PI); (x, y) = (x * c + y * s, y * c - x * s); } var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1);
+                if (belly[i] > 0) { var (s, c) = SinCos(belly[i] * PI); (x, y) = (x * c + y * s, y * c - x * s); } var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1);
                 // It breathes, and when it listens it holds its breath.
                 float breath = 1 + (.022f - .016f * open) * Sin(time * 1.5f - i * .5f) * Smooth(0, 3, i); var at = spine[i] - middle; // Where it lies on the ground it is broad and flat.
                 float press = Smooth(Nozuchi.Thick * .95f, Nozuchi.Thick * .50f, spine[i].Y - Ground.Height(spine[i].X, spine[i].Z)); if (i == 0 || Abs(y.Y) < .5f) press *= Abs(y.Y); _bones[i] = new($"nozuchi{i}", -1, at, Quaternion.CreateFromRotationMatrix(m), V(breath * (1 + .24f * press), breath * (1 - .34f * press), 1)); if (i == 0) { head = m; head.Translation = at; }
@@ -131,7 +131,7 @@ internal static class NozuchiBody
         void Add(string name, float open, bool ring) => Show.Add(name, canvas =>
         {
             Ready(); var spine = new Vector3[Joints]; for (int i = 0; i < Joints; i++) if (ring) { var (s, c) = SinCos(i * Tau / Joints + canvas.Time * 0); spine[i] = V(0, Nozuchi.Ring * 1.08f + Nozuchi.Thick + c * Nozuchi.Ring * 1.08f, -s * Nozuchi.Ring * 1.08f); } else { float t = i / 12f; spine[i] = V(.30f * Sin(t * 5), Nozuchi.Thick * .86f + open * (i < 4 ? new float[] { .95f, .92f, .62f, .24f }[i] : 0) - Max(0, i - 9) * .055f, Front + i * Nozuchi.Each + open * (i < 4 ? new float[] { .55f, .28f, .12f, .02f }[i] : 0)); }
-            Shown.Draw(canvas.Scene, canvas.Eye, spine, Vector3.UnitX, 0, open, canvas.Time, .8f, 0, "nozuchi");
+            Shown.Draw(canvas.Scene, canvas.Eye, spine, Vector3.UnitX, new float[Nozuchi.Joints], open, canvas.Time, .8f, 0, "nozuchi");
         });
         Add("nozuchi", 0, false); Add("nozuchi-open", 1, false); Add("nozuchi-wheel", .25f, true);
     }
