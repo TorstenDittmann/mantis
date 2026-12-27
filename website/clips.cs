@@ -56,7 +56,7 @@ Clip[] clips =
     new("sunset", "Courtyard", 30, "14M", new Shot(1500, 1980) { Seed = 1 }),
     new("rain", "Courtyard", 30, "14M", new Shot(1500, 1980) { Seed = 2 }),
     // The ridge at sunrise, the cliff, the edge and her face in the sun.
-    new("climb", "Expedition", 30, "16M", new(1500, 1620), new(2860, 3010), new(4160, 4280), new(5000, 5150)),
+    new("climb", "Expedition", 30, "16M", new(1500, 1620), new(2860, 3010), new(4180, 4270), new(5010, 5190)),
     // Dunes, a slipface, the mud of the lake and the snow on the pass, seen from beside the truck.
     new("truck", "Slipface", 30, "16M",
         Truck(640, 760, "-7,0.4,3:0,0.5,0.5:48>-7,0.5,0.6:0,0.5,0.3:48"),
