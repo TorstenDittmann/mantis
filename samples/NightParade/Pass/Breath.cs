@@ -55,7 +55,7 @@ internal static class Breath
     }
 
     private static readonly PuffField Puffs = new(260, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f, Strokes = 1 });
-    private static readonly Vector3 White = new(.70f, .74f, .80f);
+    private static readonly Vector3 White = new(.62f, .73f, .88f);
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         Puffs.Clear(); float still = ColdWater.Calm(w), life = Life(w);
@@ -65,8 +65,9 @@ internal static class Breath
             int many = 14 + (int)(8 * MathF.Max(0, c.Much - 1)); for (int i = 0; i < many; i++)
             {
                 float own = Math.Clamp((age - i * 22.4f / many) / 60, 0, 1), a = Homes.Maker.Dice(i + (int)(c.Tick % 97)) - .5f, b = Homes.Maker.Dice(i * 3 + 7) - .5f; if (own <= 0) continue; float wide = own * (.13f + .12f * still) * c.Much;
-                var p = Middle(c, age * (.6f + .8f * Homes.Maker.Dice(i + 40))) + side * (a * 2 * wide) + new Vector3(0, b * 1.5f * wide + (1 - still) * .22f * part, 0); float far = Vector3.Distance(p, canvas.Eye);
-                float seen = (.075f + .10f * still) * MathF.Min(1.4f, c.Much) * Easing.Smooth(Math.Clamp(own * 5, 0, 1)) * Easing.Smooth(Math.Clamp((1 - part) * 1.8f, 0, 1)) * Math.Clamp((far - .18f) / .35f, 0, 1);
+                var p = Middle(c, age * (.6f + .8f * Homes.Maker.Dice(i + 40))) + side * (a * 2 * wide) + new Vector3(0, b * 1.5f * wide + (1 - still) * (.12f * part - .21f), 0) + side * ((1 - still) * .16f * part); float far = Vector3.Distance(p, canvas.Eye);
+                // On an ordinary way it comes from the mouth, under what one looks at, and drifts off to the side. Only where somebody hunts for it does it stand before the eyes.
+                float seen = (.046f + .129f * still) * MathF.Min(1.4f, c.Much) * Easing.Smooth(Math.Clamp(own * 5, 0, 1)) * Easing.Smooth(Math.Clamp((1 - part) * 1.8f, 0, 1)) * Math.Clamp((far - .18f) / .35f, 0, 1);
                 // Where her hands close, it falls down as snow: small, white, and faster and faster.
                 if (froze > 0) { float drop = froze * (.7f + .6f * Homes.Maker.Dice(i + 70)); p.Y -= 1.9f * drop * drop; for (int k = 0; k < 3; k++) { var bit = p + new Vector3(Homes.Maker.Dice(i * 5 + k) - .5f, Homes.Maker.Dice(i * 7 + k) - .5f, Homes.Maker.Dice(i * 11 + k) - .5f) * (.5f * wide + .12f); Puffs.Add(new Puff(bit, .035f + .02f * k, new(.86f, .90f, .96f), .55f * Easing.Smooth((1 - froze) * 2), a + .5f, 0, .1f, canvas.Time - age / 60, .03f)); } seen *= 1 - Easing.Smooth(froze * 3); }
                 if (seen > .004f) Puffs.Add(new Puff(p, (.09f + .26f * own) * (.7f + .5f * MathF.Min(1.8f, c.Much)), White, seen, a + .5f, 0, .2f + .6f * part, canvas.Time - age / 60, .4f));
