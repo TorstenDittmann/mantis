@@ -192,7 +192,21 @@ internal sealed class Loot
         fine.Cord(Looks.Red, .0042f, new(-.10f, .070f, .10f), new(-.06f, .062f, .15f), new(.01f, .058f, .155f), new(.06f, .062f, .11f), new(.05f, .060f, .06f), new(.02f, .056f, .045f));
     }, 1.8f) { Casts = 0b0011 };
 
-    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Den, Shut, Open, Stick, Shoe, Mitt, Spoon, Brush]) yield return () => { while (h.Ahead()) { } }; }
+    private static readonly Look Cap = new("washi", new Wear(.2f, 0) { Uneven = .7f, Tint = new(.50f, .27f, .10f, .92f) }), Gills = new("ash", default) { Plain = new(new(.72f, .60f, .38f, 1), 0, .7f, new(.007f, .078f, .054f)) };
+    /// <summary>Moon-night mushrooms on the dead wood, brown by day. By night they glow under their caps, and one sees through the fog where he lived.</summary>
+    private static readonly House Caps = new("loot-caps", (m, _, _) =>
+    {
+        for (int i = 0; i < 17; i++)
+        {
+            int s = i % 2 * 2 - 1; float a = s * (.72f + 1.05f * Dice(i, 30)), y = .16f + .62f * Dice(i, 31), size = .085f + .10f * Dice(i, 32) * Dice(i, 33) + (i < 4 ? .05f : 0); var out_ = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); var side = new Vector3(out_.Z, 0, -out_.X); var at = out_ * (.50f + .20f * MathF.Exp(-y * 4)) + new Vector3(0, y, 0); int k = i;
+            Vector3 Shelf(float u, float v, float thick) { float t = (u - .5f) * 3.3f, r = v * size * (1 + .10f * MathF.Sin(t * 4 + k)); return at + out_ * (MathF.Cos(t) * r) + side * (MathF.Sin(t) * r * 1.15f) + new Vector3(0, size * (.30f - .34f * v * v - thick * (1 - v)), 0); }
+            // Dark where it grows from the wood, paler toward the edge in two steps, and under the edge a rim of what glows.
+            m.Sheet(Cap, (u, v) => Shelf(u, v, 0), 10, 4, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(Vector3.Lerp(new(.42f, .34f, .50f), new(1.5f, 1.25f, .95f), v > .9f ? 1 : v > .55f ? .55f : v * .6f) * (.88f + .24f * Dice(i * 10 + (int)(u * 9), 34)), 1));
+            m.Sheet(Gills, (u, v) => Shelf(u, v * 1.05f, .42f) - new Vector3(0, .10f * size * v, 0), 10, 2, -Vector3.UnitY, (u, v) => new(u, v));
+        }
+    }, 1.2f) { Throws = false };
+
+    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Den, Caps, Shut, Open, Stick, Shoe, Mitt, Spoon, Brush]) yield return () => { while (h.Ahead()) { } }; }
     private static Matrix4x4 On_(int i) { var at = Heap(i); float dx = Ground.Height(at.X + .4f, at.Z) - Ground.Height(at.X - .4f, at.Z), dz = Ground.Height(at.X, at.Z + .4f) - Ground.Height(at.X, at.Z - .4f); var up = Vector3.Normalize(new Vector3(-dx / .8f, 1, -dz / .8f)); var z = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(new Vector3(1, 0, 0) - up * up.X), up)); return Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateWorld(at, -z, up); }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
@@ -202,7 +216,8 @@ internal sealed class Loot
             var at = On_(i); bool open = Opened(w, i); (open ? Open : Shut).Draw(canvas, at); if (!open) continue; var low = Matrix4x4.CreateTranslation(0, .016f, 0) * at; if (i == 1) Stick.Draw(canvas, low); if (i == 4) Shoe.Draw(canvas, low);
             if (i == holds && Thing(w) is var what) (what == "glove" ? Mitt : what == "spoon" ? Spoon : Brush).Draw(canvas, Matrix4x4.CreateRotationZ(.12f) * low);
         }
-        var home = Home; var out_ = Flat(Middle - home); Den.Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(home));
+        var home = Home; var out_ = Flat(Middle - home); var stands = Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(home); Den.Draw(canvas, stands); Caps.Draw(canvas, stands);
+        float late = MathF.Max(Easing.Smooth((w.Hour - 17.6f) / 1.4f), Easing.Smooth((6.7f - w.Hour) / 1.5f)); if (late > .02f) canvas.Lights.Add(LocalLight.Point(home + Unit(out_) * .95f + new Vector3(0, .62f, 0), new Vector3(.22f, 1, .70f) * (.34f * late), 9) with { Scatter = .32f, Falloff = 1.1f });
         Flies(canvas, w, n);
     }
     /// <summary>Earth on its way from under two paws, or from between two hands.</summary>
