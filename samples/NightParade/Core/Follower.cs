@@ -31,6 +31,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
+        if (game.Hunter.Bow.Out && game.Rival == null && game.Tick % 40 == 0) return new(Held: Aim, Pressed: Aim); // The bow is put away when nothing is there to shoot at.
         if (game.Chapter is Chapter.Judge || game.Running?.Asks(game) == true && (game.Running.Choices(game) is not { } ends || ends[0].Do.StartsWith("[fire]"))) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
         return Does(goal);
     }
@@ -52,10 +53,11 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (key == "guard" && Coast.Skiff.Of(game).Aboard) return _hands.Think(); // The boat hook needs hands that see a ladle come up.
         if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
         var low = goal.Do.Contains(" low") || goal.Do.Contains("Crouch") ? new PlayerCommand(Held: Crouch) : default; // It stays low as long as the line says so.
+        if (goal.Id.StartsWith("refuge") && far < 8 && Hounds.Refuge.Of(game) is { Fear: > .3f, Bolted: false }) return Look(at, low); // It sees the ears go up.
         // Told to stay, it stays. Told to turn its back, it does.
-        if (!goal.Do.Contains(" go ") && new[] { "Stay", "Keep still", "Stand still", "Listen", "Wait" }.Any(x => goal.Do.StartsWith(x)) && far < 30 && (h.Seated || far < 10)) return Look(at, press == Crouch ? new(Held: Crouch) : default); if (goal.Do.StartsWith("Turn your back")) return Look(h.Eyes * 2 - at, default);
+        if (!goal.Do.Contains(" go ") && new[] { "Stay", "Keep still", "Stand still", "Listen", "Wait" }.Any(x => goal.Do.StartsWith(x)) && far < 30 && (h.Seated || far < (goal.Do.StartsWith("Wait") ? 5 : 10))) return Look(at, press == Crouch ? new(Held: Crouch) : default); if (goal.Do.StartsWith("Turn your back")) return Look(h.Eyes * 2 - at, default);
         // Whoever sits and is told to go somewhere stands up.
-        if (h.Seated && far > 3 && key != "look") return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
+        if (h.Seated && far > (key == "look" ? 4.5f : 3)) return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
         // Whoever sits and is shown something in reach stays where they sit, looks at it, and only then presses the key.
         if (h.Seated && far <= 3 && (key == "" || offers || game.Tick - _still < 60 * 6)) { var c0 = Look(at, default); return key != "" && Math.Abs(c0.LookX) + Math.Abs(c0.LookY) > .0012 ? c0 : Look(at, Press(default)); }
         if (key == "look" && offers && far < 4.5f && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && !game.Everything().Any(x => Length(x.At - at) < Math.Min(.5f, Length(game.Offer.At - at) - .02f)))) return Look(at, Press(low));

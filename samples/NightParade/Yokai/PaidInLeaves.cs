@@ -104,7 +104,7 @@ internal sealed class PaidInLeaves : Hunt
             case Trick.Away: if (!Late(w) || n.Ticks > 60 * 60 * 3) { w.Facts.Remove("leaves.name"); Games.Remove(w); } break;
         }
         // A blade that meets him in any shape at all is an answer too.
-        if (h.JustSwung && Dot(h.Ahead, Unit(Flat(Thing(n) - h.Feet))) > .5f && Far(Thing(n), h.Feet) < 2.4f) Cut(w, n);
+        if (h.JustSwung && Dot(h.Ahead, Unit(Flat(Thing(n) - h.Feet))) > .5f && Far(Thing(n), h.Feet) < 2.4f || n.Mood == Trick.Shown && h.Bow.Flown.Any(a => Length(a.At - Thing(n) - new Vector3(0, .4f, 0)) < .7f)) Cut(w, n); // An arrow as well.
     }
 
     private static void Walks(ProjectGame w, Now n, float to, Trick then)
