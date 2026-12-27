@@ -39,7 +39,7 @@ internal static class Bends
         if (n.Corner is { } old && Far(old, feet) > .9f && Straight(w, feet, old, .3f)) return old + new Vector3(0, 1.2f, 0);
         // Of the whole way only the last point that one can walk to straight on.
         int near = 0; for (int i = 1; i < n.Way.Count; i++) if (Far(n.Way[i], feet) < Far(n.Way[near], feet)) near = i;
-        int next = Math.Min(near + 1, n.Way.Count - 1); while (next < n.Way.Count - 1 && Far(n.Way[next], feet) < 1) next++; /* A mark at one's feet leads nobody on. */ for (int step = 24; step >= 3; step /= 2) { int i = Math.Min(near + step, n.Way.Count - 1); if (Straight(w, feet, n.Way[i], .3f)) { next = i; break; } }
+        int next = Math.Min(near + 1, n.Way.Count - 1); while (next < n.Way.Count - 1 && Far(n.Way[next], feet) < 1 && (Far(n.Way[next], feet) < .35f || Straight(w, feet, n.Way[next + 1], .3f))) next++; /* A mark at one's feet leads nobody on, but the step beside the wall is not left out. */ for (int step = 24; step >= 3; step /= 2) { int i = Math.Min(near + step, n.Way.Count - 1); if (Straight(w, feet, n.Way[i], .3f)) { next = i; break; } }
         if (next == n.Way.Count - 1 && Far(n.Way[next], to) < 2.5f) { n.Corner = null; return to; } n.Corner = n.Way[next]; return n.Way[next] + new Vector3(0, 1.2f, 0);
     }
 
