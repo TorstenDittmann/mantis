@@ -96,6 +96,15 @@ internal static class EmptyLitter
         if (g.Fact("empty.rides") == "") g.Tell("It broke on the mountain. Here not one bar is missing. Nobody is at the poles, and it leans a little, as if somebody held it.", 330);
     }
 
+    /// <summary>For the test players, who know what a person would do: where it stands, if it stands near and would save them half a kilometre or more on the way to a goal.</summary>
+    internal static Vector3? Toward(ProjectGame w, Vector3 goal)
+    {
+        var n = Of(w); if (n.Sits || n.Here < 0 || !Stands(w) || Far(w.Hunter.Feet, n.At) > 45) return null; var known = Known(w, n.Here);
+        return known.Count > 0 && known.Min(i => Far(Places.Value[i].At, goal)) + 500 < Far(w.Hunter.Feet, goal) ? n.At : null;
+    }
+    /// <summary>Whether it names the place that lies nearest to the goal.</summary>
+    internal static bool Names(ProjectGame w, Vector3 goal) { var n = Of(w); var known = Known(w, n.Here); return known.Count > 0 && known[n.Asked % known.Count] == known.MinBy(i => Far(Places.Value[i].At, goal)); }
+
     internal static bool Asks(ProjectGame w) => Games.TryGetValue(w, out var n) && n.Sits && n.T < 0;
     internal static (string Do, string Then)[]? Choices(ProjectGame w)
     {
