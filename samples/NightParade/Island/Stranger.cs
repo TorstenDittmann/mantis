@@ -58,7 +58,7 @@ internal static class Stranger
     private static (float From, float To)? Hole(float y, int k) { float h = (y - 1.05f) / 1.72f; if (MathF.Abs(h) >= 1) return null; float w = 2.05f * MathF.Sqrt(1 - h * h); return (4.6f - w - .7f * Dice(k, 1) * Dice(k, 2), 4.6f + w + .8f * Dice(k, 3) * Dice(k, 4)); }
     private static readonly float[] Ports = [-8.6f, -5.0f, -1.4f, 6.4f, 9.2f];
     /// <summary>Openings between the decks, as X and Z: the stair out of the hold, the stair to the deck, and the hatch that lets light down.</summary>
-    private static readonly (float X0, float X1, float Z0, float Z1) First = (-3.89f, -1.5f, .55f, 1.65f), Second = (-8.49f, -6.1f, -1.75f, -.65f), Hatch = (3.4f, 5.6f, -1.0f, 1.0f);
+    private static readonly (float X0, float X1, float Z0, float Z1) First = (-3.89f, -1.0f, .55f, 1.65f), Second = (-8.49f, -5.55f, -1.75f, -.65f), Hatch = (3.4f, 5.6f, -1.0f, 1.0f);
     private static bool At((float X0, float X1, float Z0, float Z1) o, float x, float z) => x > o.X0 && x < o.X1 && z > o.Z0 && z < o.Z1;
     private const int Rises = 6; private const float Run = .36f;
 
@@ -100,6 +100,31 @@ internal static class Stranger
         return (at, Math.Atan2(at.X - to.X, at.Z - to.Z));
     }
 
+    /// <summary>The way through the ship: in by the hole, up the stairs, and the next bend of it. 0 is outside, 1 the hold, 2 between the decks, 3 the deck.</summary>
+    private static (string, Vector3) Aboard(ProjectGame w, string line, Vector3 goal, int to)
+    {
+        var p = w.Hunter.Feet - In(0, 0, 0); bool inside = p.X is > Stern and < Bow && MathF.Abs(p.Z) < 3.75f, second = p.X is > -8.8f and < -5.8f && MathF.Abs(p.Z + 1.2f) < .65f && p.Y > Tween + .25f && p.Y < Deck - .08f, first = p.X is > -4.3f and < -1.2f && MathF.Abs(p.Z - 1.1f) < .65f && p.Y > Hold + .25f && p.Y < Tween - .08f;
+        // Whoever is on a stair goes on to its end.
+        int on = !inside ? 0 : second ? to == 3 ? 2 : 3 : first ? 1 : p.Y > Deck - .35f ? 3 : p.Y > Tween - .25f ? 2 : 1; bool cabin = p.X < -7.0f; Vector3 Door(float x) => In(x, Deck + 1, .1f);
+        const string enter = "Go into the ship through the hole in its side", up = "Climb the stairs in the ship", down = "Go down the stairs in the ship", aft = "Go into the cabin at the stern";
+        // Between the decks one goes round the hatch, along the side of the road.
+        if (on == 2 && !second) { float x = to == 2 ? goal.X - In(0, 0, 0).X : -5.3f; bool lane = MathF.Abs(p.Z + 1.9f) < .45f; Vector3 Side(float at) => In(at, Tween + .6f, -1.9f); if (x > 6 && p.X < 6.0f) return ("Go to the bow, past the hatch", Side(lane || p.X > 2.2f ? 6.4f : 2.4f)); if (x < 3 && p.X > 3.0f) return ("Go back to the stairs, past the hatch", Side(lane || p.X < 6 ? 2.4f : 6.6f)); }
+        if (on == to) return to != 3 || goal.X < In(-7, 0, 0).X == cabin ? (line, goal) : cabin ? ("Go out on the deck", Door(MathF.Abs(p.Z - .1f) < .35f ? -5.8f : -8.9f)) : (aft, Door(MathF.Abs(p.Z - .1f) < .35f || p.X < -6.4f ? -8.9f : -6.0f));
+        return (on < to, on) switch
+        {
+            (true, 0) => (enter, p.Z is < -6.6f or > -3 || MathF.Abs(p.X - 4.6f) > 1.5f ? In(4.6f, Hold + .4f, -5.2f) : In(4.6f, Hold + .4f, -1.5f)),
+            (true, 1) => (up, p.X > -1.2f && MathF.Abs(p.Z - 1.1f) > .3f ? In(-1.0f, Hold + .4f, 1.1f) : In(-4.6f, Tween + .4f, 1.1f)),
+            (true, _) => (up, p.X > -5.7f && MathF.Abs(p.Z + 1.2f) > .3f ? In(-5.3f, Tween + .4f, -1.2f) : In(-9.2f, Deck + .4f, -1.2f)),
+            _ => second || cabin && MathF.Abs(p.Z + 1.2f) < .45f ? (down, In(-5.2f, Tween + .4f, -1.2f)) : cabin ? (down, In(-9.0f, Deck + .4f, -1.2f)) : (aft, Door(MathF.Abs(p.Z - .1f) < .35f || p.X < -6.4f ? -8.9f : -6.0f))
+        };
+    }
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; string end = End(w); if (end is "home" or "shop") return w.Fact("wreck.thanks") != "" ? null : Aboard(w, end == "home" ? "[look] Look at the last drawing in the cabin" : "[look] Look at what the stranger sells", In(-11.1f, Deck + .84f, 0), 3); if (end != "" || Feet(w) is not { } him) return null; him += new Vector3(0, .82f, 0);
+        if (w.Fact("wreck.talk") == "") return Aboard(w, "[look] Talk to the stranger on the ship", him, 3); if (w.Fact("wreck.turned") == "") return Aboard(w, "[look] Turn round the drawing that hangs the wrong way, in the bow between the decks", In(Wrong.X, Wrong.Y, Wrong.Z), 2);
+        return Aboard(w, "[look] Show the stranger who drew the ship ashore, or let him believe in the village", him, 3);
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) yield break; string end = End(w); var basket = Ground.On(Fire, 1.25f); if (Far(w.Hunter.Feet, Fire) < 4)

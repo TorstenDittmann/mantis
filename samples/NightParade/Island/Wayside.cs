@@ -81,6 +81,12 @@ internal static class Wayside
         if (now == "found" || Stop(w) == 6) w.Facts["kasa"] = "gone"; else if (far < 45) w.Facts["kasa.at"] = (Stop(w) + 1).ToString(); else return; w.Cue("geta", at, .9f);
     }
 
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; var up = new Vector3(0, .75f, 0); if (Kasa(w) is not { } kasa) return w.Fact("kasa") == "home" && w.Fact("kasa.thanks") == "" ? ("[look] Pick up the red paper under the maple with the sandals", Under.Value + new Vector3(0, .1f, 0)) : null;
+        return (w.Fact("kasa"), w.Fact("kasa.sandal")) switch { ("", _) => ("[look] Look under the umbrella that stands on the road", kasa + up), ("found", _) or (_, "down") => ("Turn your back to the umbrella for a moment", kasa + up), (_, "") => ("[look] Take the sandal without a partner from the golden maple", Single), _ => ("[look] Put the wooden sandal down before the umbrella", kasa + up) };
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!There(w)) yield break; foreach (var h in Finds.Handles(w)) yield return h; foreach (var h in Driftwood.Handles(w)) yield return h; foreach (var h in Handrail.Handles(w)) yield return h; foreach (var h in Terraces.Handles(w).Concat(Hushed.Handles(w)).Concat(Graves.Handles(w))) yield return h; var up = new Vector3(0, .75f, 0);
