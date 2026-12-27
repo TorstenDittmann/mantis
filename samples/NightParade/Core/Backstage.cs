@@ -11,7 +11,10 @@ namespace MantisProject;
 internal static class Backstage
 {
     // Whoever asks for a single picture waits for everything, so all processors help then.
-    private static readonly int Hands = Show.Still ? Environment.ProcessorCount : Math.Clamp((Environment.ProcessorCount - 2) / 2, 1, 4);
+    private static readonly int Few = Show.Still ? Environment.ProcessorCount : Math.Clamp((Environment.ProcessorCount - 2) / 2, 1, 4);
+    private static int Hands => Everybody ? Environment.ProcessorCount : Few;
+    /// <summary>Behind the loading bar nobody plays, so all processors help.</summary>
+    public static bool Everybody { get; set; }
     private static readonly ConcurrentQueue<Action> Soon = [], Later = []; private static readonly SemaphoreSlim Work = new(0);
     [ThreadStatic] private static bool _mine; private static int _hired;
 
@@ -53,7 +56,7 @@ internal static class Backstage
 
     private static void Hire()
     {
-        if (Volatile.Read(ref _hired) >= Hands || Interlocked.Increment(ref _hired) > Hands) return;
-        new Thread(() => { _mine = true; while (true) { Work.Wait(); if (Soon.TryDequeue(out var job) || Later.TryDequeue(out job)) job(); } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "beside", }.Start();
+        if (Volatile.Read(ref _hired) >= Hands) return; if (Interlocked.Increment(ref _hired) > Hands) { Interlocked.Decrement(ref _hired); return; }
+        new Thread(() => { _mine = true; while (true) { Work.Wait(); if (Soon.TryDequeue(out var job) || Later.TryDequeue(out job)) job(); if (Volatile.Read(ref _hired) > Hands) { if (Interlocked.Decrement(ref _hired) >= Hands) return; Interlocked.Increment(ref _hired); } } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "beside", }.Start();
     }
 }

@@ -154,6 +154,16 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// </summary>
     public virtual IEnumerable<Scene> Looks(bool is3D, float aspect) => [];
 
+    /// <summary>How much of <see cref="Looks"/> has been shown, from 0 to 1, for the loading bar. It stands still meanwhile if a game does not say.</summary>
+    public virtual float LooksDone => 0;
+
+    /// <summary>
+    /// True once the looks so far hold what the first minutes of play show, and the rest only brings shaders for later. A
+    /// host stops there if the graphics card already has the shaders from an earlier start of the same game, so put what
+    /// comes first first.
+    /// </summary>
+    public virtual bool LooksEnough => false;
+
     /// <summary>
     /// Prepare what play changes to soon, while something else covers the picture: the page before a chapter, a map, the
     /// dark between two places. Hosts ask after each picture they show and prepare a look they get as they do with

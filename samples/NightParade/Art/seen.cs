@@ -16,7 +16,7 @@ string folder = args[0]; var kind = Enum.Parse<Wanderer.Kind>(args.Length > 1 ? 
 int from = 3600 * int.Parse(Environment.GetEnvironmentVariable("FROM") ?? "0"), until = 3600 * int.Parse(Environment.GetEnvironmentVariable("UNTIL") ?? "9999");
 var during = Environment.GetEnvironmentVariable("DURING")?.Split(',');
 Directory.CreateDirectory(folder); using var list = new StreamWriter(Path.Combine(folder, "seen.txt"), from > 0) { AutoFlush = true };
-var g = new ProjectGame { Leans = Wanderer.Mild(kind), Output = new(width, height), Staged = Environment.GetEnvironmentVariable("STAGE") }; g.Reset(); foreach (float _ in g.Loading()) { }
+var g = new ProjectGame { Leans = Wanderer.Mild(kind), Output = new(width, height), Staged = Environment.GetEnvironmentVariable("STAGE") }; g.Reset(); g.Rehearse();
 using var host = new NativeHost(width, height, true, "Night Parade", "review"); var player = new Wanderer(g, seed, kind); int number = 0;
 while (g.Tick < most && !(g.Fact("parade.end") != "" && g.Running == null))
 {

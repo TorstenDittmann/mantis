@@ -100,6 +100,12 @@ public sealed class TerrainGeometry : IDisposable
     }
 
     /// <summary>
+    /// Work out the weights of <see cref="Materials"/> on all processors. For a loading screen or a cut, which shows many
+    /// new tiles at once. The masks of the materials have to allow calls from several threads.
+    /// </summary>
+    public bool WeightsTogether { get; set; }
+
+    /// <summary>
     /// Weights per terrain quad along one axis, from 1 to 4. More follow narrow paths better.
     /// <see cref="SetWeightDetail"/> changes it for single tiles.
     /// </summary>
@@ -396,8 +402,13 @@ public sealed class TerrainGeometry : IDisposable
         if (entry.Shading != null) return entry.Shading;
         int detail = DetailOf(tile), side = Size * detail + 1;
         var shares = new Vector4[side * side];
-        for (int z = 0; z < side; z++)
+        void Row(int z)
+        {
             for (int x = 0; x < side; x++) shares[z * side + x] = Share(_terrain.Samples(tile), x, z, detail);
+        }
+        if (WeightsTogether) Parallel.For(0, side, Row);
+        else
+            for (int z = 0; z < side; z++) Row(z);
         // A neighbor with fewer weights filters between those it has. Take the same line along the shared edge.
         Match(new(tile.X - 1, tile.Z), 0, side, along => (0, along));
         Match(new(tile.X + 1, tile.Z), side - 1, side, along => (Size, along));
