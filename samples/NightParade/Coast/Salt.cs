@@ -80,7 +80,7 @@ internal sealed class Salt
     public void Tick(ProjectGame w)
     {
         // What was done at night shows when it gets light, and never while somebody watches.
-        string bowl = w.Fact("salt.bowl"); if (bowl != "" && w.Fact("salt") == "" && w.Hour is > 4.8f and < 21) { if (bowl != "eaten") w.Facts["salt"] = "one"; else if (Far(w.Hunter.Feet, Middle) > 45) w.Facts["salt"] = "two"; }
+        string bowl = w.Fact("salt.bowl"); if (bowl != "" && w.Fact("salt") == "" && w.Hour is > 4.8f and < 21) { if (bowl != "eaten") w.Facts["salt"] = "one"; else if (Far(w.Hunter.Feet, Middle) > 45 || Tarry.Shut(w)) w.Facts["salt"] = "two"; }
         bool near = w.Chapter == Chapter.Free && Far(w.Hunter.Feet, Middle) < Used; if (!near) { _here = false; return; }
         var now = At(w); bool jump = !_here; if (now != Now) { Now = now; if (now == Hours.Rake) _t = 0; } _here = true; if (jump) _t = (int)(w.Hour * 9000) % (Row * Rows * 2); else if (Suga.Settled && Masa.Settled) _t++;
         foreach (var s in Both)

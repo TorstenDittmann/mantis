@@ -39,6 +39,15 @@ internal static partial class Roots
     /// <summary>The middle of the floor of the hall, the foot of the hollow in the north where she grows out of the wood, and the grave: its middle at the height of the floor.</summary>
     /// <summary>The way down, from the mouth beside the road to the floor before the board.</summary>
     internal static Vector3[] WayIn => [.. Enumerable.Range(0, (int)(Long / 2) + 1).Select(i => On(i * 2f)).Append(On(Long)).Select(m => In(m.X, 0, m.Y))];
+    /// <summary>Under the hill, in the hall or on the way down, and not on the land above it.</summary>
+    private static bool Under(Vector3 p, Vector3[] way) { if (Exact.Far(p, Middle) < 14 && p.Y < Middle.Y + 5) return true; int near = Nearest(p, way); return near > 2 && Exact.Far(way[near], p) < 2.6f && p.Y < Middle.Y + 5.6f; }
+    private static int Nearest(Vector3 p, Vector3[] way) => Enumerable.Range(0, way.Length).MinBy(i => Exact.Far(way[i], p));
+    /// <summary>Whoever is down here and wants to go somewhere else has to go up the way first: its next point. Null for everybody else.</summary>
+    internal static Vector3? Out(ProjectGame w, Vector3 to)
+    {
+        var h = w.Hunter.Feet; if (Exact.Far(h, Middle) > 60 || h.Y > Middle.Y + 5.6f) return null; var way = WayIn; if (!Under(h, way) || Under(to with { Y = to.Y - 1.2f }, way)) return null;
+        int near = Nearest(h, way); return (Exact.Far(way[near], h) > 2.6f ? way[near] : way[Math.Max(near - 3, 0)]) with { Y = h.Y + 1 };
+    }
     public static Vector3 Middle => In(0, 0, 0); public static Vector3 Hollow => In(0, .4f, -10.4f); public static Vector3 Grave => In(0, 0, 0);
     /// <summary>A point of the floor, from its middle. And where a root of the hunt comes out of the ground behind a gap, t from one pillar to the other.</summary>
     public static Vector3 Bed(float x, float z) => Low(x, z);
@@ -107,6 +116,7 @@ internal static partial class Roots
     /// <summary>What to do here now, in one plain line, and where. Until she wakes: her fight is Great's. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
     internal static (string Do, Vector3 At)? Next(ProjectGame w)
     {
+        if (w.Chapter == Chapter.Free && Great.Promise.Next(w) is { } fills) return fills;
         if (w.Chapter != Chapter.Free || w.Fact("roots.grave") != "" || w.Fact("hunt.roots") is not ("" or "wakes")) return null; var h = w.Hunter.Feet; 
         if (Exact.Far(h, Middle) > 12 || h.Y > Middle.Y + 3)
         {

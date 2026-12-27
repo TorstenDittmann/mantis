@@ -21,7 +21,7 @@ internal static class Workshop
     public static Matrix4x4 Place(Vector3 at, float turn = 0) => Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(On(at.X, at.Y, at.Z));
 
     public static readonly Vector3 Lamp = new(-2.9f, 1.95f, -4.9f), Kneels = new(-1.7f, Floor + .03f, -5.9f), Work = new(-1.7f, Floor, -5.05f), Door = new(3.05f, 1.3f, Front);
-    public static readonly Vector3 Tub = new(.55f, .52f + Low(.55f, -.55f), -.55f), Mast = new(7.9f, Low(7.9f, -4.7f), -4.7f), Hub = new(2.5f, 8.7f, -5.0f);
+    public static readonly Vector3 Tub = new(.10f, .52f + Low(.10f, -.55f), -.55f), Mast = new(7.9f, Low(7.9f, -4.7f), -4.7f), Hub = new(2.5f, 8.7f, -5.0f);
     /// <summary>The hook beside the door.</summary>
     public static readonly Vector3 Hers = new(2.18f, 2.02f, Front + .10f);
     /// <summary>The hook on the other side of the door. Behind it the boards are still pale in the shape of an umbrella that hung there for years.</summary>
