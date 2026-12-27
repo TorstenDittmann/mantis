@@ -57,7 +57,7 @@ internal sealed partial class Abbot
         if (Ticks == 1) { _w.Cue("abbot-dives", Feet, .8f); if (Taken == 0) Says("“Come up! One cannot see anything down here!”", 150); _long = 64; } if (Ticks <= 34) { _spot = h.Feet; _dir = Unit(Flat(_spot - _start)); }
         Ahead = Turn(Ahead, _dir, .2f); float k = Ticks / (float)_long; var end = Ground.On(_spot + Scale(_dir, 1.2f)) + new Vector3(0, .5f, 0); var next = Bend(_start, Ground.On(_spot - Scale(_dir, 3.4f)) + new Vector3(0, .9f, 0), end, k * (.62f + .38f * k)); _go = Scale(next - Feet, 60); Feet = next;
         if (k > .55f && !h.Dodging && !h.Flying && Length(Flat(Heart - h.Feet)) < 1.35f) { Taken++; _start = Feet; _perch = -2.6f; h.Seated = false; h.Seized(); _w.Cue("seized", Heart, .8f); _w.Cue("abbot-beat", Heart, 1.3f); Go(Sermon.Carries); return; }
-        if (k >= 1) { Missed++; _most = 5.5f; Falls_(); if (Missed is 1 or 3) _w.Once("He wanted to take you with him.", 100); }
+        if (k >= 1) { Missed++; _most = 9; Falls_(); if (Missed is 1 or 3) _w.Once("He wanted to take you with him.", 100); }
     }
     /// <summary>The second half from its first moment: you at one end, he at the other.</summary>
     public void Begins(Hunter h)
