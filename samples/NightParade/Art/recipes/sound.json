@@ -1034,6 +1034,27 @@
       "path": "sound/made/ear_hum_2.ogg",
       "stream": true
     },
+    "eaves_bell_0": {
+      "path": "sound/made/eaves_bell_0.ogg",
+      "stream": true
+    },
+    "eaves_bell_1": "sound/made/eaves_bell_1.ogg",
+    "eaves_bell_2": {
+      "path": "sound/made/eaves_bell_2.ogg",
+      "stream": true
+    },
+    "eaves_bell_3": {
+      "path": "sound/made/eaves_bell_3.ogg",
+      "stream": true
+    },
+    "eaves_bell_4": {
+      "path": "sound/made/eaves_bell_4.ogg",
+      "stream": true
+    },
+    "eaves_bell_5": {
+      "path": "sound/made/eaves_bell_5.ogg",
+      "stream": true
+    },
     "embers_0": "sound/made/embers_0.ogg",
     "embers_1": "sound/made/embers_1.ogg",
     "embers_2": "sound/made/embers_2.ogg",
@@ -1542,6 +1563,9 @@
       "path": "sound/made/icefall_1.ogg",
       "stream": true
     },
+    "incense_0": "sound/made/incense_0.ogg",
+    "incense_1": "sound/made/incense_1.ogg",
+    "incense_2": "sound/made/incense_2.ogg",
     "kappa_breath_0": "sound/made/kappa_breath_0.ogg",
     "kappa_breath_1": "sound/made/kappa_breath_1.ogg",
     "kappa_breath_2": "sound/made/kappa_breath_2.ogg",
@@ -1604,6 +1628,26 @@
     "kappa_whine_1": "sound/made/kappa_whine_1.ogg",
     "kappa_whine_2": "sound/made/kappa_whine_2.ogg",
     "kappa_whine_3": "sound/made/kappa_whine_3.ogg",
+    "kiln_roars_0": {
+      "path": "sound/made/kiln_roars_0.ogg",
+      "stream": true
+    },
+    "kiln_roars_1": {
+      "path": "sound/made/kiln_roars_1.ogg",
+      "stream": true
+    },
+    "kiln_roars_2": {
+      "path": "sound/made/kiln_roars_2.ogg",
+      "stream": true
+    },
+    "kiln_roars_3": {
+      "path": "sound/made/kiln_roars_3.ogg",
+      "stream": true
+    },
+    "kiln_roars_4": {
+      "path": "sound/made/kiln_roars_4.ogg",
+      "stream": true
+    },
     "kite_0": {
       "path": "sound/made/kite_0.ogg",
       "stream": true
@@ -1826,6 +1870,10 @@
     "meow_3": "sound/made/meow_3.ogg",
     "meow_4": "sound/made/meow_4.ogg",
     "meow_5": "sound/made/meow_5.ogg",
+    "mirror_cloth_0": "sound/made/mirror_cloth_0.ogg",
+    "mirror_cloth_1": "sound/made/mirror_cloth_1.ogg",
+    "mirror_cloth_2": "sound/made/mirror_cloth_2.ogg",
+    "mirror_cloth_3": "sound/made/mirror_cloth_3.ogg",
     "monk_laugh_0": {
       "path": "sound/made/monk_laugh_0.ogg",
       "stream": true
