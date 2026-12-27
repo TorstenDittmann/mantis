@@ -54,6 +54,8 @@ return await Check.Run(() =>
     {
         ["HOME"] = home, ["USERPROFILE"] = home, ["DOTNET_CLI_HOME"] = home, ["SHELL"] = "/bin/zsh",
         ["DOTNET_NOLOGO"] = "1", ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1", ["DOTNET_GENERATE_ASPNET_CERTIFICATE"] = "false",
+        // A build server would outlive the test and keep Windows from deleting the .NET that mise put into this folder.
+        ["MSBUILDDISABLENODEREUSE"] = "1", ["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0", ["UseSharedCompilation"] = "false",
     };
     string[] unset = ["MANTIS_ROOT", "MANTIS_VERSION", "MANTIS_NO_PATH", "ZDOTDIR"];
     string Run(string directory, string file, string[] command, params (string Key, string Value)[] changes)
