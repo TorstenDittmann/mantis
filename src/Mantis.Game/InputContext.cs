@@ -31,30 +31,31 @@ public sealed class InputContext
             if ((uint)index >= input.Count) throw new ArgumentOutOfRangeException(nameof(consume));
             _skip[index] = -1;
         }
-        output.ClearTriggers();
+        // Most actions pass through unchanged. Copy them together and visit only the exceptions.
+        input.States.AsSpan().CopyTo(output.States);
         for (int i = 0; i < input.Count; i++)
         {
-            var state = input.States[i];
-            if (_skip[i] < 0 || (_blocked[i] && !state.PressedAgain))
+            if (_skip[i] == 0 && !_blocked[i]) continue;
+            ref var state = ref output.States[i];
+            if (_skip[i] < 0 || !state.PressedAgain)
             {
                 _skip[i] = -1;
                 _blocked[i] = state.Held;
-                output.States[i] = default;
+                state = default;
             }
-            else if (_blocked[i])
+            else
             {
                 // Only the old release belongs to the menu. The new press may itself be a tap.
                 _skip[i] = state.EarlierTriggers;
                 _blocked[i] = false;
-                output.States[i] = new() { Held = state.Held, Pressed = true, Released = state.ReleasedAgain, Axis = state.Axis };
+                state = new() { Held = state.Held, Pressed = true, Released = state.ReleasedAgain, Axis = state.Axis };
             }
-            else output.States[i] = state;
         }
-        for (int i = 0; i < input.Triggers.Count; i++)
+        output.TriggerList.Clear();
+        foreach (var trigger in input.TriggerList)
         {
-            var trigger = input.Triggers[i];
             ref int skip = ref _skip[trigger.Action];
-            if (skip == 0) output.Add(trigger);
+            if (skip == 0) output.TriggerList.Add(trigger);
             else if (skip > 0) skip--;
         }
     }

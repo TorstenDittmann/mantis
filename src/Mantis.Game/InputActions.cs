@@ -200,7 +200,7 @@ internal struct ActionState
 public sealed class ActionFrame
 {
     internal ActionState[] States { get; }
-    private readonly List<ActionTrigger> _triggers = [];
+    internal List<ActionTrigger> TriggerList { get; } = [];
 
     public ActionFrame(int actions)
     {
@@ -221,10 +221,7 @@ public sealed class ActionFrame
     /// </summary>
     public float Axis(int action) => States[action].Axis;
     /// <summary>Payloads of the presses during the tick, in order.</summary>
-    public IReadOnlyList<ActionTrigger> Triggers => _triggers;
-
-    internal void ClearTriggers() => _triggers.Clear();
-    internal void Add(ActionTrigger trigger) => _triggers.Add(trigger);
+    public IReadOnlyList<ActionTrigger> Triggers => TriggerList;
 }
 
 /// <summary>
@@ -375,7 +372,6 @@ public sealed class ActionInput
     public void Sample(ActionFrame frame)
     {
         if (frame.Count != _map.Actions.Count) throw new ArgumentException("The frame was made for another action map.");
-        frame.ClearTriggers();
         for (int a = 0; a < _map.Actions.Count; a++)
         {
             var state = _states[a];
@@ -388,7 +384,8 @@ public sealed class ActionInput
             frame.States[a] = state;
             _states[a] = new() { Held = state.Held };
         }
-        foreach (var trigger in _triggers) frame.Add(trigger);
+        frame.TriggerList.Clear();
+        frame.TriggerList.AddRange(_triggers);
         _triggers.Clear();
         for (int i = 0; i < InputControls.Relative.Count; i++) _values.Remove(InputControls.Relative[i]);
     }
