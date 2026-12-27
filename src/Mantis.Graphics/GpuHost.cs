@@ -1061,6 +1061,7 @@ public partial class GpuHost : IDisposable
     {
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
+        if (_liveBit != 0 && view != null && LiveTooSmall(batch)) return 0;
         if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
         if (batch.Shown is { } shown)
         {

@@ -598,6 +598,9 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         return true;
     }
 
+    // The longest gap between two runs that one draw covers, in instances and in triangles.
+    private const int MostBeside = 64, TrianglesBeside = 1500;
+
     // Direct reference path, also used for secondary cameras and shadow maps. A hidden caster can
     // still reach the camera. Always test the pass's own projection.
     internal int Visible(in Matrix4x4 volume, Vector3 eye, bool cull, Span<(int First, int Count)> runs,
@@ -607,17 +610,33 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         // A block of plants can be far larger than the volume, so a block that reaches into it tests each instance.
         bool refine = cull && Refine;
         var (center, radius) = refine ? InstanceBlocks.LocalBounds(packed.Mesh) : default;
+        // One more draw costs far more than some instances beside the volume, which clipping drops. So a run goes on
+        // over a short gap, but never over instances of another level: those would be drawn twice.
+        int gap = Math.Min(MostBeside, 3 * TrianglesBeside / Math.Max(1, packed.Mesh.IndexCount)), beside = 0;
         foreach (ref readonly var block in Blocks.AsSpan(0, BlockCount))
         {
-            if (cull && !Geometry.Visible(block.Min, block.Max, volume)) continue;
+            if (cull && !Geometry.Visible(block.Min, block.Max, volume))
+            {
+                beside = Ranged ? gap + 1 : beside + block.Count;
+                continue;
+            }
             int step = PerInstance || refine ? 1 : block.Count;
             for (int first = block.First; first < block.First + block.Count; first += step)
             {
-                if (Ranged && !InRange(block, eye, lod, first)) continue;
-                if (refine && !InVolume(volume, packed.Instances[first].Model, center, radius)) continue;
-                if (n != 0 && runs[n - 1].First + runs[n - 1].Count == first)
-                    runs[n - 1].Count += step;
+                if (Ranged && !InRange(block, eye, lod, first))
+                {
+                    beside = gap + 1;
+                    continue;
+                }
+                if (refine && !InVolume(volume, packed.Instances[first].Model, center, radius))
+                {
+                    beside += step;
+                    continue;
+                }
+                if (n != 0 && beside <= gap && runs[n - 1].First + runs[n - 1].Count + beside == first)
+                    runs[n - 1].Count += beside + step;
                 else runs[n++] = (first, step);
+                beside = 0;
             }
         }
         return n;

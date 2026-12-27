@@ -15,6 +15,8 @@ public partial class GpuHost
         public LiveReflection Probe = null!;
         public int Slot;
         public bool Listed, Drawn;
+        // Whether a floor has a picture from the last frame that drew floors.
+        public bool Shown;
         // The kept scenery of each face, then the light and distances of all six.
         public readonly nint[] Color = new nint[6], Depth = new nint[6];
         public readonly bool[] Moved = new bool[6];
@@ -62,6 +64,10 @@ public partial class GpuHost
     // With and without the jitter of TAA. A mirror is drawn without, and with the other each pixel finds the same place
     // in it in every frame. Reflections do not move with the surface, so TAA could not smooth out a jitter in them.
     private Matrix4x4 _liveCamera, _jitteredCamera;
+    // The camera of the pictures that floors show, and how many frames ago they were drawn.
+    private Matrix4x4 _mirrorCamera;
+    private int _mirrorAge;
+    private bool _mirrorWide;
     private (GPUTextureFormat Format, int Samples) _liveShape;
     private EnvironmentAtlas? _liveReflectionImage;
     // Targets that one face after another uses, by size.
@@ -71,7 +77,8 @@ public partial class GpuHost
     private nint _livePackPipeline, _liveRestorePipeline;
     // While a face is drawn: its bit, the layers it shows and whether it draws the scenery that it keeps.
     private int _liveBit, _liveLayers;
-    private LodProjection _liveLod;
+    // The detail of a face, and how large a thing must be at each distance to be in it.
+    private LodProjection _liveLod, _liveSmallest;
     private bool _liveKeeps;
 
     /// <summary>Probes of <see cref="Scene.LiveReflections"/> in the last frame.</summary>
@@ -251,13 +258,14 @@ public partial class GpuHost
 
     private void PlanLiveReflections(Scene scene)
     {
+        bool rests = MirrorsRest(scene);
         for (int i = 0; i < _probeFaces.Count; i++)
         {
             var faces = _probeFaces[i];
-            if (faces.Probe.IsFloor)
+            if (faces.Probe.IsFloor && !rests)
             {
                 var sun = scene.Lighting.GetValueOrDefault().EyeTime;
-                faces.Mirror = faces.Probe.MirrorOf(_liveCamera, new(sun.X, sun.Y, sun.Z));
+                faces.Mirror = faces.Probe.MirrorOf(_mirrorCamera, new(sun.X, sun.Y, sun.Z));
                 if (faces.Mirror is { } mirror)
                     faces.Views[0] = new(faces.Image, mirror.Clipped, mirror.Eye);
             }
@@ -270,7 +278,9 @@ public partial class GpuHost
                 if (faces.Probe.IsFloor)
                 {
                     // It follows the camera, so it is new every frame, or waits.
-                    need = face == 0 && seen && faces.Mirror != null ? LiveReflectionPlan.Need.Everything : LiveReflectionPlan.Need.Hidden;
+                    bool drawn = seen && !rests && faces.Mirror != null;
+                    if (!rests) faces.Shown = drawn;
+                    need = face == 0 && drawn ? LiveReflectionPlan.Need.Everything : LiveReflectionPlan.Need.Hidden;
                     continue;
                 }
                 if (LiveMoves(scene, faces, face) || faces.Moved[face]) need |= LiveReflectionPlan.Need.Movement;
@@ -280,6 +290,26 @@ public partial class GpuHost
         int turns = _reflectionPlan.Turns.Count;
         while (_liveTurns.Count < turns) _liveTurns.Add(new ViewTarget(_localLights));
         LiveReflectionFaces = (turns, _reflectionPlan.Turns.Count(t => t.Scenery));
+    }
+
+    // Whether the floors in view go on with their last pictures. Otherwise choose the camera for the next ones.
+    private bool MirrorsRest(Scene scene)
+    {
+        int every = 0;
+        bool ready = !_preparing;
+        var sun = scene.Lighting.GetValueOrDefault().EyeTime;
+        foreach (var faces in _probeFaces)
+        {
+            if (!faces.Probe.IsFloor || !faces.Probe.Reaches(scene.ViewProjection)) continue;
+            every = every == 0 ? faces.Probe.Every : Math.Min(every, faces.Probe.Every);
+            // A floor that comes into view has no picture, and one that the camera went below has none any more.
+            ready &= faces.Drawn && faces.Shown && sun.Y > faces.Probe.Center.Y;
+        }
+        if (every > 1 && ready && ++_mirrorAge < every) return true;
+        _mirrorAge = 0;
+        _mirrorWide = every > 1;
+        _mirrorCamera = _mirrorWide ? _liveCamera * Matrix4x4.CreateScale(1 / LiveReflection.Margin, 1 / LiveReflection.Margin, 1) : _liveCamera;
+        return false;
     }
 
     // Whether a face sees something that it does not keep and that can look different from its last turn.
@@ -306,6 +336,15 @@ public partial class GpuHost
         if (pass == RenderPass.Transparent) return false;
         bool kept = _liveBatchOf[index] is { } record && (record.Kept & _liveBit) != 0;
         return kept != _liveKeeps;
+    }
+
+    // Whether nobody would see the thing in the face. Whatever touches the plane of the eye counts as large.
+    private bool LiveTooSmall(in Batch batch)
+    {
+        if (_liveSmallest.ErrorPerW == 0 || batch.Mesh.Surface == Surface.Sky) return false;
+        var box = LiveBox(batch);
+        var size = box.Max - box.Min;
+        return MathF.Max(size.X, MathF.Max(size.Y, size.Z)) < _liveSmallest.AllowedError(box);
     }
 
     // Every face has its own light clusters, like a camera view.
@@ -378,6 +417,8 @@ public partial class GpuHost
         var probeView = faces.Views[face];
         _liveLod = LodProjection.Create(faces.Mirror?.Camera ?? probeView.ViewProjection, probeView.Target.Width, probeView.Target.Height,
             scene.LodPixelError * faces.Probe.LodError);
+        _liveSmallest = LodProjection.Create(faces.Mirror?.Camera ?? probeView.ViewProjection, probeView.Target.Width, probeView.Target.Height,
+            faces.Probe.Smallest);
         (target.MultisampleColor, target.MultisampleDepth) = (work.MultisampleColor, work.MultisampleDepth);
         if (faces.Probe.IsFloor)
         {
@@ -574,7 +615,8 @@ public partial class GpuHost
         if (LiveReflections == 0 || _liveBit != 0 || _environmentMap == null) Array.Clear(_liveReflectionData);
         else
         {
-            LiveReflection.Write(_liveReflectionData, _shownReflections, _environmentMap, _jitteredCamera, _activeView == null);
+            LiveReflection.Write(_liveReflectionData, _shownReflections, _environmentMap,
+                _mirrorWide ? LiveReflection.Jittered(_mirrorCamera, _liveCamera, _jitteredCamera) : _jitteredCamera, _activeView == null);
         }
         return _liveReflectionData;
     }
