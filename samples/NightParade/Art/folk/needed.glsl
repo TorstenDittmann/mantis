@@ -6,7 +6,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float wide = mix(1.5, 4.6, smoothstep(-.05, .95, y)) + .5 * sin(y * 5. + 1.) + tooth * .9, lean = .9 * sin(y * 2.6 - .4), top = 26. - .40 * (p.x - 1.) + grain * 1.6;
     float stroke = max(abs(p.x - lean) - wide, max((p.y - 11.) - top, -(p.y - 11.) - .45 * p.x * .6));
     vec2 q = p - vec2(.1, 4.2); float drop = length(q * vec2(1., 1. + .06 * sin(atan(q.y, q.x) * 3.))) - 3.7 + tooth * .5;
-    float d = min(stroke, drop), soft = max(max(fwidth(d), i.instance.z * .7), .12), paper = max(.7, i.instance.z * .75);
+    float d = min(stroke, drop), soft = max(max(fwidth(d), i.instance.z * .7), .12), paper = max(.8, i.instance.z * 1.1);
     float ink = smoothstep(soft, -soft, d), all = smoothstep(soft, -soft, d - paper);
     // The one that stands in the picture is solid, so that the haze before it is only its own. It comes and goes grain by grain. The other shines faintly through what is before it.
     if (i.instance.w > 5.) { if (all < .5 || i.instance.x < fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))))) discard; }
