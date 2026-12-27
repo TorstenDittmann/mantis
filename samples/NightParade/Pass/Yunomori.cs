@@ -187,7 +187,7 @@ internal static class Yunomori
         Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); int id = 0;
         // Steam before a lamp has the colour of the lamp.
         var hall = Bath.Value.At; Vector3[] shine = [BathYard.Hook - new Vector3(0, .34f, 0), BathYard.Light + new Vector3(0, .15f, 0), hall.On(-1.28f, 2.0f, 3.6f + Reach), hall.On(1.28f, 2.0f, 3.6f + Reach)];
-        Vector3 Tinted(Vector3 p) { float near = 0; if (lamps > 0) foreach (var one in shine) near += Exp(-Vector3.DistanceSquared(p, one) / 5.5f); return Vector3.Lerp(pale, new(1.25f, .74f, .38f), Min(.8f, near) * lamps); }
+        Vector3 Tinted(Vector3 p) { float near = 0; if (lamps > 0) foreach (var one in shine) near += Exp(-Vector3.DistanceSquared(p, one) / 5.5f); return Vector3.Min(Vector3.Lerp(pale, new(1.25f, .74f, .38f), Min(.8f, near) * lamps), Vector3.One); } // The engine takes no colour above 1.
         void Rise(Vector3 from, float life, float high, float from_, float to, float cover, Vector3 blow, int own)
         {
             float clock = time / life + Dice(own * 7 + 1); int turn = (int)Floor(clock); float age = clock - turn, a = Dice(own * 31 + turn * 17), b = Dice(own * 37 + turn * 13); var p = from + new Vector3(0, high * (1 - Pow(1 - age, 1.6f)) * (1 - .94f * still), 0) + blow * (age * age * life * (1 - still)) + new Vector3(a - .5f, 0, b - .5f) * (.5f * from_ + age * to * .5f);
