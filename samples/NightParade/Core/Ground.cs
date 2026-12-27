@@ -160,6 +160,14 @@ internal static class Ground
         return p with { Y = Floor(p with { Y = from.Y }) };
     }
 
+    /// <summary>Whether somebody this wide can stand here without touching anything. Between two walls that are too close <see cref="Walk"/> is pushed to and fro and may end where it began.</summary>
+    public static bool Free(Vector3 p, float radius)
+    {
+        foreach (var pillar in Around(p)) if (p.Y <= pillar.Foot.Y + pillar.Height && Far(p, pillar.Foot) < pillar.Radius + radius) return false;
+        foreach (var b in Near(p).Blocks) { if (b.Top <= p.Y + Step || b.Bottom >= p.Y + 1.7f) continue; var (x, z) = b.Inside(p); if (b.Half.X + radius > MathF.Abs(x) && b.Half.Z + radius > MathF.Abs(z)) return false; }
+        return true;
+    }
+
     /// <summary>Whether a trunk, a stone or a wall hides one point from another.</summary>
     public static bool Hidden(Vector3 a, Vector3 b)
     {

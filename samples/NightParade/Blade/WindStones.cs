@@ -21,6 +21,13 @@ internal static class WindStones
     private static readonly Vector3 Root = new(-489.5f, 55.2f, -167.5f), Tip = new(-477.2f, 51.0f, -180.2f); private const float Tongue = 2.0f;
     public static Vector3 Middle => On(2); private static Vector3 On(int i) => new(Stones[i].X, Stones[i].Top, Stones[i].Z);
     internal static Vector3 Spot(int i) => i < 0 ? Tip : On(i);
+    /// <summary>The next leap on the way to the papers, from wherever one stands: out on the tongue, then down from one stone to the next. The papers lie on the third.</summary>
+    public static (string Do, Vector3 At) Onward(Vector3 feet)
+    {
+        bool flies = feet.Y > Ground.Floor(feet) + .5f, out_ = Length(Flat(feet - Tip)) < 3 || Enumerable.Range(0, 2).Any(i => Length(Flat(feet - On(i))) < Stones[i].Wide + 1.5f);
+        if (Close(feet.X, feet.Z) && (flies || out_)) for (int i = 0; i < 3; i++) if (Stones[i].Top < feet.Y - .6f) return (i == 0 ? "[leap] Run and leap down to the first stone" : "[leap] Run and leap down to the next stone", On(i));
+        return ("Climb to the rim and go out on the tongue of rock", Tip);
+    }
     private static bool Close(float x, float z) => x is > -502 and < -462 && z is > -247 and < -158;
     private static float Rough(float x, float z) => 1.1f * (SeededNoise.Value(new Vector2(x / 2.3f, z / 2.3f), 3301) - .5f);
 

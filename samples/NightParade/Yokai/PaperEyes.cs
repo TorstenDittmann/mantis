@@ -76,6 +76,8 @@ internal sealed class PaperEyes : Hunt
         var n = Of(w); int moves = w.Fact("hunt.let") == "settled" ? Whole_ : Stopped + Laid(w); bool back = Back(w) || w.Fact("hunt.let") == "settled"; int key = moves * 4 + (back ? 1 : 0) + (n.Holds ? 2 : 0); if (n.Drawn == key) return n.Stones;
         n.Stones = After(moves); if (!back) { n.Stones[True.Y * 19 + True.X] = 0; n.Stones[False.Y * 19 + False.X] = (byte)(n.Holds ? 0 : 2); } n.Drawn = key; return n.Stones;
     }
+    /// <summary>The point of the board that the eyes ask for now, in the measure of the house.</summary>
+    internal static Vector3 Looked(ProjectGame w) { var n = Of(w); var (x, y) = n.Mood == Eyes_.Stares ? n.Holds ? True : False : Wanted(w); return Point(x, y); }
     private static (int X, int Y) Wanted(ProjectGame w) => Move(Stopped + Laid(w)) ?? (9, 9);
 
     // ---------------------------------------------------------------- sixty times a second
@@ -173,7 +175,7 @@ internal sealed class PaperEyes : Hunt
 
     // ---------------------------------------------------------------- the hands
 
-    private static readonly Vector3 Leaf_ = new(-1.32f, 1.15f, 3.62f), Cups = Jar + new Vector3(.24f, .05f, 0), Strokes = new(X - .1f, 1.32f, Wall + 1.83f), Pile = new(2.3f, F + .24f, -.62f), Script = new(0, 1.42f, Wall);
+    internal static readonly Vector3 Leaf_ = new(-1.32f, 1.15f, 3.62f), Cups = Jar + new Vector3(.24f, .05f, 0), Strokes = new(X - .1f, 1.32f, Wall + 1.83f), Pile = new(2.3f, F + .24f, -.62f), Script = new(0, 1.42f, Wall);
     public static IEnumerable<Handle> Handles_(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free || Far(w.Hunter.Feet, Home.At) > 12) yield break; var n = Of(w); var h = w.Hunter; var p = In(h.Feet); bool inside = Within(p), runs = w.Running is PaperEyes;
