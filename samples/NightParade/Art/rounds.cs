@@ -916,6 +916,22 @@ if (args is ["wheel", ..])
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The wheel is as it should be." : $"{wrong} WRONG"); return wrong;
 }
+if (args is ["next", ..])
+{
+    // rounds.cs -- next: somebody who knows only the line and the point of Blade.Steps ends the story of the marsh, by day and by night, and opens the ice.
+    int wrong = 0; foreach (var (tale, stage, end) in new[] { ("marsh", "marsh:road@12", "marsh.end"), ("marsh", "marsh:road@21", "marsh.end"), ("sister", "sister@12", "sister.seen") })
+    {
+        var g = new ProjectGame { Staged = stage }; g.Reset(); if (tale == "sister") g.Facts["hands.warm"] = "given"; g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); string was = ""; int same = 0, t = 0; Console.WriteLine($"{tale} {stage}");
+        for (; t < 60 * 900 && g.Fact(end) == ""; t++)
+        {
+            var h = g.Hunter; if (MantisProject.Blade.Steps.Next(g, tale) is not { } next) { Console.WriteLine($"   {t / 60} s: nothing to do"); break; } if (next.Do != was) { was = next.Do; same = 0; Console.WriteLine($"   {t / 60} s, {Exact.Far(next.At, h.Feet):0} m: {was}"); } if (++same > 60 * 150) { Console.WriteLine("   stands still"); break; }
+            if (was.StartsWith("Wait")) { g.Hour = 21; continue; } var d = next.At - h.Eyes; double yaw = Math.IEEERemainder(Math.Atan2(-d.X, -d.Z) - h.Yaw, Math.Tau), pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)) - h.Pitch; float far = Exact.Length(Exact.Flat(d)); bool near = far < 1.5f; var key = was.StartsWith("[lamp]") ? HandLamp.Key : PlayerButtons.Interact; bool press = t % 40 == 0 && (g.Offer != null || was.StartsWith("[lamp]"));
+            g.StepCommand(new(MoveY: near || Math.Abs(yaw) > .8 ? 0 : .8, MoveX: same % 600 > 480 ? .7 : 0, LookX: -Math.Clamp(yaw * .2, -.09, .09), LookY: Math.Clamp(pitch * .2, -.09, .09), Held: press ? key : 0, Pressed: press ? key : 0));
+        }
+        bool fine = g.Fact(end) != ""; if (!fine) wrong++; Console.WriteLine($"   {(fine ? "ok" : "WRONG")} after {t / 60} s, {end} is '{g.Fact(end)}', falls {g.Falls}");
+    }
+    Console.WriteLine($"{wrong} wrong"); return wrong == 0 ? 0 : 1;
+}
 if (args is ["keys", ..])
 {
     // rounds.cs -- keys: who has never fought before is told the keys at the moment they are needed. One stands still, one only cuts, one does what the words say. Prints what each of them reads, and when.

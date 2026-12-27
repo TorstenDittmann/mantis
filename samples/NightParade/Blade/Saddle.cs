@@ -67,6 +67,8 @@ internal static class Saddle
     private sealed class Now { public int Ticks, Fell, Since = 999; public float Blows, Was; public bool Held; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new()); public static void Forget(ProjectGame w) => Games.Remove(w);
+    /// <summary>Where one stands to take the wind from him.</summary>
+    public static Vector3 Front => On(Stands + 2.6f, 0, 0);
     public static bool Held(ProjectGame w) => w.Fact("saddle.end") == "held";
     private static int Stood(ProjectGame w) => int.TryParse(w.Fact("saddle.stood"), out int n) ? n : 0;
     /// <summary>How much of the storm there is, from 0 to 1.</summary>
