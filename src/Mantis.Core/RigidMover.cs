@@ -202,7 +202,7 @@ public sealed partial class RigidWorld
     internal bool RayMover(Vector3 from, Vector3 d, in MoverView view, out MoverContact hit)
     {
         hit = new(-1, 1, 0, default, default);
-        foreach (int i in Along(from, d))
+        foreach (int i in Along(BoxSweep.Ray(from, d)))
             if (Blocks(view, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal) && t < hit.Time)
                 hit = new(_parts[i].Body, t, 0, from + Scale(d, t), normal);
         foreach (int ground in _grounds)

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
@@ -8,9 +9,11 @@ namespace Mantis.Rendering;
 /// </summary>
 public sealed class StaticGeometry
 {
-    private readonly record struct Cluster(Batch Batch, Vector3 Min, Vector3 Max);
     private readonly record struct Item(Instance Instance, Vector3 Center, Vector3 Radius, Vector4 Chart);
-    private readonly List<Cluster> _clusters = [];
+    private readonly List<Batch> _clusters = [];
+    private readonly List<BatchBounds> _bounds = [];
+    private readonly List<BoundsGroup>? _groups;
+    private readonly bool _hasSky, _casts;
 
     public StaticGeometry(IEnumerable<Batch> batches, int clusterSize = 256)
     {
@@ -23,6 +26,8 @@ public sealed class StaticGeometry
                 throw new ArgumentException("Static geometry requires immutable instances.", nameof(batches));
             if (batch.Passes == RenderPass.None || batch.Instances.Length == 0 || batch.Mesh.VertexCount == 0)
                 continue;
+            _hasSky |= batch.Mesh.Surface == Surface.Sky;
+            _casts |= (batch.Passes & RenderPass.Shadow) != 0 && batch.Mesh.Surface is not (Surface.Water or Surface.Smoke or Surface.Sky);
             var (min, max) = InstanceBlocks.LocalBox(batch.Mesh);
             var center = (min + max) * .5f;
             var radius = (max - min) * .5f;
@@ -41,6 +46,7 @@ public sealed class StaticGeometry
             }
             Partition(batch, items, clusterSize);
         }
+        _groups = BoundsGroup.Build(CollectionsMarshal.AsSpan(_bounds));
     }
 
     public int ClusterCount => _clusters.Count;
@@ -93,7 +99,8 @@ public sealed class StaticGeometry
                 batch = batch with { Lightmap = lightmap.With(charts) };
             }
         }
-        _clusters.Add(new Cluster(batch, min, max));
+        _clusters.Add(batch);
+        _bounds.Add(new(min, max));
     }
 
     /// <summary>Append to the existing draw list. Set the scene's camera, lighting and live reflections before calling.</summary>
@@ -107,21 +114,39 @@ public sealed class StaticGeometry
     {
         ArgumentNullException.ThrowIfNull(scene);
         int occluded = 0;
-        var camera = scene.ViewProjection;
+        var camera = new Geometry.ClipVolume(scene.ViewProjection);
         var sky = camera;
         // The sky shader pins depth to w, even beyond the camera's far plane.
-        if (scene.Lighting.HasValue)
-            sky.M13 = sky.M23 = sky.M33 = sky.M43 = 0;
-        foreach (var cluster in _clusters)
+        if (_hasSky && scene.Lighting.HasValue)
         {
-            var batch = cluster.Batch;
+            var pinned = scene.ViewProjection;
+            pinned.M13 = pinned.M23 = pinned.M33 = pinned.M43 = 0;
+            sky = new(pinned);
+        }
+        // A group may contain different passes. Only skip it when no view needs it.
+        var groups = CollectionsMarshal.AsSpan(_groups);
+        for (int i = 0, next = 0; i < _clusters.Count;)
+        {
+            if (next < groups.Length && groups[next].First == i)
+            {
+                ref readonly var group = ref groups[next++];
+                if (!sky.Visible(group.Min, group.Max) &&
+                    !scene.Reflects(group.Min, group.Max) && !(_casts && scene.VisibleToLight(group.Min, group.Max)))
+                {
+                    i = group.End;
+                    next = group.Next;
+                }
+                continue;
+            }
+            var cluster = _bounds[i];
+            var batch = _clusters[i++];
             var surface = batch.Mesh.Surface;
             var cameraPass = batch.Passes & (RenderPass.Color | RenderPass.Transparent | RenderPass.Accumulate);
             RenderPass passes = RenderPass.None;
             if (cameraPass != RenderPass.None && surface != Surface.Sky && scene.Reflects(cluster.Min, cluster.Max))
                 passes |= cameraPass;
             else if (cameraPass != RenderPass.None &&
-                Geometry.Visible(cluster.Min, cluster.Max, surface == Surface.Sky ? sky : camera))
+                (surface == Surface.Sky ? sky : camera).Visible(cluster.Min, cluster.Max))
             {
                 if (surface != Surface.Sky && occluders != null && occluders.Occludes(scene, eye, cluster.Min, cluster.Max))
                     occluded++;
