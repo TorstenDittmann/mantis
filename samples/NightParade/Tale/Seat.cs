@@ -195,7 +195,7 @@ internal sealed class Seat : Hunt
         PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .16, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * .16, -.12, .12) }; }
         PlayerCommand Walk(Vector3 to) { n.Stuck = Far(n.Was, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Was = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = (int)((random.Value() - .5f) * 120); } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .8f ? 1 : 0)); }
         bool inside = Within(h.Feet, 2.55f), porch = Within(h.Feet, 4.9f);
-        PlayerCommand Into(string what, Vector3 at) => inside ? id == what ? Look(at, Press(Interact)) : Far(Flat(at), Flat(h.Feet)) > 1.1f ? Walk(at) : Look(at, default) : porch ? Walk(Sill) : Far(h.Feet, Foot) > 1 && Far(Flat(h.Feet), Flat(Foot)) > .8f && !Within(h.Feet, 6.2f) ? Walk(Foot) : Walk(Sill);
+        PlayerCommand Into(string what, Vector3 at) => inside ? id == what ? Look(at, Press(Interact)) : Far(Flat(at), Flat(h.Feet)) > 1.1f ? Walk(at) : Look(at, default) : Beside(h.Feet) ? Walk(Foot) : porch ? Walk(Sill) : Far(h.Feet, Foot) > 1 && Far(Flat(h.Feet), Flat(Foot)) > .8f && !Within(h.Feet, 6.2f) ? Walk(Foot) : Walk(Sill);
         // Zero sits by the fire, claps and holds the light. One sits by the door, keeps still and takes the ladle. Two sits by the fire, keeps still and waits for the rain. Three claps and goes to sleep.
         if (n.Shuts) return default; if (n.Asks) return Look(One(w, "nami").Feet + new Vector3(0, 1.1f, 0), Press(Sayings[n.Pick % 3].Press & (Interact | Reload | Use)));
         if (step == "rain") return h.Seated ? default : n.Pick % 2 == 0 ? Into("seat.sit", Spare) : Into("seat.door", Draught);
@@ -213,6 +213,8 @@ internal sealed class Seat : Hunt
         return default;
     }
     /// <summary>Under this roof, as far out as this.</summary>
+    /// <summary>On the ground, but not before the steps: from there the porch is only an edge that one runs against.</summary>
+    private static bool Beside(Vector3 at) => at.Y < H(0, F - .2f, 0).Y && MathF.Abs(Dot(Flat(at - Foot), Unit(Flat(H(1, 0, 0) - H(0, 0, 0))))) > .4f;
     private static bool Within(Vector3 at, float out_) { var o = H(0, 0, 0); var x = Unit(Flat(H(1, 0, 0) - o)); var z = Unit(Flat(H(0, 0, 1) - o)); var p = Flat(at - o); return MathF.Abs(Dot(p, x)) < 4.5f && Dot(p, z) is > -2.7f && Dot(p, z) < out_; }
     /// <summary>Where one is on the pier, or nothing.</summary>
     private static Vector3? On(Vector3 at) { var o = Amagaura.On(0, 0, 0); var x = Unit(Flat(Amagaura.On(1, 0, 0) - o)); var z = Unit(Flat(Amagaura.On(0, 0, 1) - o)); var p = Flat(at - o); var q = new Vector3(Dot(p, x), 0, Dot(p, z)); return MathF.Abs(q.X) < 2.4f && q.Z > -33 ? q : null; }

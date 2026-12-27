@@ -16,6 +16,7 @@
 #:include ../../Great/SatoriClay.cs
 #:include ../../Great/SatoriFace.cs
 #:include ../../Great/SatoriCoat.cs
+#:include ../../Great/Toll.cs
 #:include ../../Great/SaruBones.cs
 #:include ../../Great/SaruClay.cs
 #:include ../../Great/SaruFace.cs

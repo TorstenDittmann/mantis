@@ -82,8 +82,8 @@ internal static class Hermit
         if (mine && (w.Rival != null || w.Fact("hermit.in") != "" && far > 15)) { d.Lies = false; d.Leave(); w.Facts["hermit.leaves"] = "1"; w.Facts.Remove("hermit.in"); }
         if (!mine && d.Lies && d.Goes == null && far < 60) d.Lies = false;
         if (far < 4) w.Facts["hermit.in"] = "1"; if (far > 70) { w.Facts.Remove("hermit.leaves"); w.Facts.Remove("hermit.in"); }
-        // By night there is light behind the paper, until one comes near.
-        bool night = w.Hour is > 19 or < 4.6f; if (night && far < 27 && w.Fact("hermit.out") == "" && !Own.Burns(w)) { w.Facts["hermit.out"] = "1"; _out = w.Tick; w.Cue("lamp-out", Home.On(1.8f, F + .5f, .5f), .55f); } if (!night && w.Fact("hermit.out") != "") w.Facts.Remove("hermit.out");
+        // By night there is light behind the paper, until one comes near. In the night in which one is awaited it stays on, and goes out with the sign over the roof.
+        bool night = w.Hour is > 19 or < 4.6f, awaited = Mountain.Sign.Share(w) > .5f; if (awaited) w.Facts.Remove("hermit.out"); if (night && !awaited && far < 27 && w.Fact("hermit.out") == "" && !Own.Burns(w)) { w.Facts["hermit.out"] = "1"; _out = w.Tick; w.Cue("lamp-out", Home.On(1.8f, F + .5f, .5f), .55f); } if (!night && w.Fact("hermit.out") != "") w.Facts.Remove("hermit.out");
         // Bamboo that fills, tips over and strikes the stone.
         if (far < 60 && w.Tick % Fills == 0) w.Cue("wood", Home.On(Bowl_.X - .30f, .55f, Bowl_.Y), .42f);
         // Whoever is called already when they come for the first time need not go away for half a night: whoever has drunk the tea and looks away from the hut out in the yard finds it done, and so does whoever closes their eyes here.
@@ -343,6 +343,8 @@ internal static class Hermit
         // The lamp stands by the hearth, and its light falls out through the door as far as the first stones.
         if (lit > 0 && far < 110 && !Own.Burns(w)) canvas.Lights.Add(LocalLight.Point(Home.On(1.3f, F + .75f, .7f), new Vector3(1, .58f, .26f) * (.55f * lit), 9));
         float day = Easing.Smooth((6.6f - Abs(w.Hour - 12)) / 1.6f);
+        // The lights that rise over the roof lie warm on the thatch and on the yard, and each brightens it a little while it leaves.
+        if (day < 1 && far < 110 && Mountain.Sign.Share(w) * (1 - day) is > .02f and var sign) { canvas.Lights.Add(LocalLight.Point(Mountain.Sign.Foot + new Vector3(0, 2.2f, 0), new Vector3(1, .55f, .22f) * (7f * sign * (1 + .15f * Sin(canvas.Time * .42f))), 28)); canvas.Lights.Add(LocalLight.Point(Home.On(.6f, F + 1.0f, Z + 1.7f), new Vector3(1, .58f, .26f) * (1.6f * sign), 13)); }
         // By night the moon stands behind the bars and draws the desk and the edges of the posts out of the dark.
         if (day < 1 && lit < 1 && far < 24) { float moon = (1 - day) * (1 - lit); canvas.Lights.Add(LocalLight.Point(Home.On(-X + .45f, F + 1.35f, -.55f), new Vector3(.50f, .74f, 1.15f) * (.085f * moon), 4.5f)); canvas.Lights.Add(LocalLight.Point(Home.On(.5f, F + .9f, Z - .25f), new Vector3(.46f, .66f, 1.1f) * (.13f * moon), 5)); }
         if (far > 45) return; float t = w.Tick - 1 + canvas.Turns; Falls.Draw(canvas, here, RenderPass.Color); Tips.Draw(canvas, Matrix4x4.CreateRotationZ(-Leans(t)) * Matrix4x4.CreateTranslation(Hinge) * here, moves: true);

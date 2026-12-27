@@ -46,6 +46,8 @@ internal struct SatoriPose
 internal class SatoriMotion(Physique body)
 {
     public SatoriMotion() : this(B.Body) { }
+    /// <summary>What it has lost in the fight, from 0 to 2, see <see cref="Toll"/>.</summary>
+    public int Lost;
     public readonly Joint[] Now = [.. body.Rest], Was = [.. body.Rest];
     public readonly float[] Face = new float[SatoriFace.Shapes.Length], FaceWas = new float[SatoriFace.Shapes.Length];
     /// <summary>What the face goes to. It gets there in a few ticks.</summary>

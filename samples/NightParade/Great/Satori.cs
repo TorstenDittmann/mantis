@@ -258,9 +258,11 @@ internal sealed class Satori : Foe
             case Hears.Douses: p.Spine += new Vector3(0, -.1f, -.35f); p.WristL = new(-.14f, .72f, -.42f); p.WristR = new(.14f, .72f, -.42f); p.AlongL = new(.6f, 0, -.8f); p.AlongR = new(-.6f, 0, -.8f); p.PalmL = p.PalmR = new(0, 1, -.1f); if (_slip > 0) { float t = Math.Clamp((Ticks - _slip) / 26f, 0, 1); p.WristL.Y += .3f * t - .5f * t * t; p.WristR.Y += .3f * t - .5f * t * t; } Face("squint", .7f); break;
             case Hears.Kneels: p.Front = new(.1f, -.10f, -1); p.Tilt = .35f; Face("worry", .7f); Face("smile", .35f); quick = .06f; break;
         }
-        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); var q = _pose; _soles.Step(ref q, Feet, Ahead, cut); _motion.Tick(q, cut);
+        // The burnt arm stays at its body, and later it drags a leg.
+        if (_lost > 0 && Mood is Hears.Listens or Hears.Aside or Hears.Slips) { p.Spine.X -= .10f; if (_lost > 1) { float drags = MathF.Max(0, _soles.Arms) * MathF.Min(1, step); p.WristL = new(-.10f, 1.02f, -.17f); p.AlongL = new(.9f, .25f, -.2f); p.PalmL = new(0, 0, 1); p.Hips.Y -= .05f + .09f * drags; p.Hips.X += .05f; p.Spine += new Vector3(.16f + .12f * drags, 0, -.18f); p.Tilt += .10f; } }
+        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); var q = _pose; _soles.Step(ref q, Feet, Ahead, cut); _motion.Lost = _lost = Toll.Of(_lost, Health); _motion.Tick(q, cut);
     }
-    private readonly Soles _soles = new(1);
+    private readonly Soles _soles = new(1); private int _lost;
     /// <summary>The snow that it carries to the fire.</summary>
     public bool Carries => Mood == Hears.Douses && (_slip == 0 || Ticks < _slip + 20);
 

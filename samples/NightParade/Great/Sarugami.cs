@@ -286,6 +286,8 @@ internal sealed class Sarugami : Foe
             case Rite.Rises: float deep = S((t - 130) / 50) * (1 - S((t - 250) / 50)); p.Waist = Vector3.Lerp(p.Waist, new(0, .60f, -1), deep); p.Spine = Vector3.Lerp(new(0, 1, -.02f), new(0, .25f, -1), deep); p.Hips += new Vector3(0, .02f - .02f * deep, .16f * deep); p.Front = Vector3.Lerp(p.Front, new(0, -1, -.5f), deep); p.Lids = .75f - .6f * deep; Face("smile", .6f); quick = .07f; break;
             case Rite.Kneels: Knees(); p.Front = new(0, -.35f + .2f * S((t - 60) / 120), -1); p.Lids = .5f; Face("worry", .8f); quick = .07f; break;
         }
+        // Without the outer robes it is cold and small: it holds what is left together, and one knee gives way at every second step.
+        int lost = Toll.Of(_motion.Lost, Health); if (lost > _motion.Lost && Age > 5) _w.Cue("cloth", Heart, 2); _motion.Lost = lost; if (lost > 1 && steps && Mood is Rite.Comes or Rite.Regards) { float drags = MathF.Max(0, _soles.Arms); p.WristL = new(.06f, 1.06f, -.24f); p.AlongL = new(1, .15f, -.1f); p.PalmL = new(0, 0, 1); p.Hips.Y -= .05f + .08f * drags; p.Spine += new Vector3(.10f + .14f * drags, 0, -.16f); }
         _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); var q = _pose; if (steps) { _soles.Step(ref q, Feet, Ahead, cut || !_stood); if (_soles.Down >= 0 && went > .5f) _w.Cue("tread", _soles.At(_soles.Down), .45f); } _stood = steps; _motion.Blown = new Vector3(0, 0, MathF.Min(.0012f, went * .00012f)); _motion.Tick(q, cut);
     }
     private bool _stood = true;

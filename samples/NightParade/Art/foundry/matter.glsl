@@ -8,6 +8,9 @@
 //   hue   colour to multiply, and how much the picture keeps its own colour
 // The brush lies over all of this, see look/after.glsl: here are only the large things that it can carry. One look at each picture, one noise, no grain, no pores.
 
+//+ ../island/white.glsl
+//+ ../island/snow.glsl
+
 #ifdef MATERIAL_TABLE
 vec4 weave, state, upon, hue; vec3 thin;
 #endif
@@ -89,4 +92,6 @@ void surface(inout Surface s, SurfaceInput i) {
     if (upon.x > .5) s.translucency *= mix(1.25, .30, smoothstep(.15, .95, high)) * mix(1., .8, dirt);
     // Paper and white plaster hang under eaves and see little of the sky. By night they must not shine brighter than a window with a lamp behind it.
     if (upon.x > 1.5) s.occlusion *= mix(1., .14, night.x); else if (upon.x < -.5) s.occlusion *= mix(1., .35, night.x);
+    // On roofs, stones and gravel the snow lies as on the ground beside them, in drifts of the wind and first in the grooves.
+    snowed(s, p, n, .22 + .50 * high * open, .05); s.metallic *= 1. - snowLies; s.translucency *= 1. - snowLies;
 }

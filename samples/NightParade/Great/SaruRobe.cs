@@ -60,12 +60,13 @@ internal static class SaruRobe
         flesh.Add(new Hide(at, skin.Normal, [.. faces]), p => body.At(p, .018f).Hold, (p, n) => new(.25f, .60f, Smooth(.045f, .004f, Inside(p - n * .011f)), 1), (p, n) => new Vector2(p.Y, p.X + p.Z) * B.Size);
     }
 
-    public static void Sew(Flesh flesh, Clay body, float fine)
+    /// <param name="only">One of the robes, or -1 for all of them. The rope goes with the innermost one.</param>
+    public static void Sew(Flesh flesh, Clay body, float fine, int only = -1)
     {
         int Few(int n) => Math.Max(4, (int)(n / fine));
         for (int layer = 0; layer < Layers; layer++)
         {
-            int l = layer; float tone = (l + .5f) / 10, inside = .020f * l;
+            if (only >= 0 && layer != only) continue; int l = layer; float tone = (l + .5f) / 10, inside = .020f * l;
             // ---- Above the belt: from the collar down. In front it crosses, the left side over the right one, and each robe shows a finger's breadth more of its collar.
             float Top(float round) => Collar(round, l);
             Vector3 Upper(float u, float v)
@@ -108,6 +109,7 @@ internal static class SaruRobe
                 }, (u, v) => new(tone, (.40f + .60f * Smooth(1, .96f, v)) * (.66f + .34f * Smooth(-.55f, .45f, Rib(Max(0, Cos(u * Tau)), Bag(u, v).Down, v) * (Sin(u * Tau) >= 0 ? 1 : -1))), Max(Smooth(.90f, 1, v), 0), 1), new(.62f, whole), side == 1); Flatten(flesh, bagged, Few(28), Few(22));
             }
         }
+        if (only is 0 or 1) return;
         // ---- A rope of straw round the belly instead of a belt, with a big knot in front, and paper in it.
         for (int k = 0; k < 3; k++)
         {

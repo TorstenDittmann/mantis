@@ -16,7 +16,7 @@ internal static class SaruLook
         var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque };
         var skin = stock.Surface("great_mask").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), solid); var robe = stock.Surface("great_robe").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), solid with { Cull = MaterialCull.None }); var hair = stock.Surface("great_mane").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), solid);
         using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/saru-{Names[level]}.cast") ?? throw new InvalidDataException("Sarugami is missing under Assets/Great. Run Art/recipes.cs.");
-        return Models[level] = new([.. Cast.Load(file).Select(p => p.Name switch { "shade" => p.Part(SaruBones.At, null, null), "coat" => p.Part(SaruBones.At, hair, null), "robe" => p.Part(SaruBones.At, robe, null), _ => p.Part(SaruBones.At, skin, null) })], SaruBones.Body.Rest, []);
+        return Models[level] = new([.. Cast.Load(file).Select(p => Toll.Name(p.Name) switch { "shade" => p.Part(SaruBones.At, null, null), "coat" => p.Part(SaruBones.At, hair, null), "robe" => p.Part(SaruBones.At, robe, null), _ => p.Part(SaruBones.At, skin, null) })], SaruBones.Body.Rest, []);
     }
 
     private static readonly SkinnedModel?[] Troops = new SkinnedModel?[3];
@@ -35,7 +35,7 @@ internal static class SaruLook
         float far = Vector3.Distance(Vector3.Transform(motion.Now[SatoriBones.Skull].Translation, place), canvas.Eye); int level = detail ?? (far < 6.5f ? 0 : far < 20 ? 1 : 2); var model = Model(level); var pose = poses[level] ??= model.CreatePose(SkinningMode.Gpu);
         Span<float> face = stackalloc float[model.Morphs.Count]; for (int i = 0; i < SatoriFace.Shapes.Length; i++) face[model.FindMorph(SatoriFace.Shapes[i])] = float.Lerp(motion.FaceWas[i], motion.Face[i], canvas.Blend);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
-        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(0, shine, 0, 0));
+        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(0, shine, 0, 0)); Toll.Bare(canvas, first, model, motion.Lost);
         for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = i == canvas.Scene.Batches.Count - 1 ? RenderPass.Shadow : RenderPass.Color };
     }
 

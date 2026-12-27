@@ -27,7 +27,7 @@ internal static class TenguLook
         if (Bodies[level] is { } made) return made; var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque }; var both = solid with { Cull = MaterialCull.None };
         var skin = stock.Surface("great_crow").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.30f, .10f, .07f), ScatterDepth = .010f }, solid); var robe = stock.Surface("great_habit").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), both); var plume = stock.Surface("great_feather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), both);
         var threads = new SurfaceMaps(new TextureMap(SaruRobe.Threads(), TexCoord: 1, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .5f, DoubleSided: true); using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/tengu-{Names[level]}.cast") ?? throw new InvalidDataException("The abbot is missing under Assets/Great. Run Art/recipes.cs.");
-        return Bodies[level] = new([.. Cast.Load(file).Select(p => p.Name switch { "shade" => p.Part(TenguBones.At, null, null), "robe" => p.Part(TenguBones.At, robe, threads, v => new(v.UV.X * 2.2f, v.Color.Z)), "plume" => p.Part(TenguBones.At, plume, null), _ => p.Part(TenguBones.At, skin, null) })], TenguBones.Body.Rest, []);
+        return Bodies[level] = new([.. Cast.Load(file).Select(p => Toll.Name(p.Name) switch { "shade" => p.Part(TenguBones.At, null, null), "robe" => p.Part(TenguBones.At, robe, threads, v => new(v.UV.X * 2.2f, v.Color.Z)), "plume" => p.Part(TenguBones.At, plume, null), _ => p.Part(TenguBones.At, skin, null) })], TenguBones.Body.Rest, []);
     }
 
     /// <summary>Put the whole abbot into the picture, between his last two ticks. <paramref name="at"/> is the ground below him, wherever his hips are.</summary>
@@ -37,16 +37,16 @@ internal static class TenguLook
         float far = Vector3.Distance(middle, canvas.Eye); int level = detail ?? (far < 6 ? 0 : far < 20 ? 1 : 2); var model = Body(level); var pose = motion.Bodies[level] ??= model.CreatePose(SkinningMode.Gpu);
         Span<float> face = stackalloc float[model.Morphs.Count]; for (int i = 0; i < SatoriFace.Shapes.Length; i++) face[model.FindMorph(SatoriFace.Shapes[i])] = float.Lerp(motion.FaceWas[i], motion.Face[i], canvas.Blend);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
-        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(0, shine, 0, 0)); for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = i == canvas.Scene.Batches.Count - 1 ? RenderPass.Shadow : RenderPass.Color };
+        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(0, shine, 0, 0)); Toll.Bare(canvas, first, model, motion.Lost); for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = i == canvas.Scene.Batches.Count - 1 ? RenderPass.Shadow : RenderPass.Color };
         // The wings are as large as they are. Only the place where they grow is measured on the small body.
-        var (where, way) = motion.Yoke(canvas.Blend); Draw(canvas, motion.Wings, motion.Spread, Matrix4x4.CreateFromQuaternion(way) * Matrix4x4.CreateTranslation(where * TenguBones.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at), detail);
+        var (where, way) = motion.Yoke(canvas.Blend); Draw(canvas, motion.Wings, motion.Spread, Matrix4x4.CreateFromQuaternion(way) * Matrix4x4.CreateTranslation(where * TenguBones.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at), detail, motion.Lost);
     }
 
     /// <summary>Put a pair of wings into the picture, between their last two ticks. <paramref name="place"/> is the middle between the shoulders.</summary>
-    public static void Draw(Canvas canvas, WingMotion motion, SkinPose?[] poses, Matrix4x4 place, int? detail = null)
+    public static void Draw(Canvas canvas, WingMotion motion, SkinPose?[] poses, Matrix4x4 place, int? detail = null, int lost = 0)
     {
         if (!canvas.Sees(place.Translation, 4.2f, 600)) return; float far = Vector3.Distance(place.Translation, canvas.Eye); int level = detail ?? (far < 9 ? 0 : far < 28 ? 1 : 2); var pose = poses[level] ??= Wing(level).CreatePose(SkinningMode.Gpu);
-        var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend); pose.SetLocal(bones, []); pose.AddTo(canvas.Scene, place, default);
+        var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend); pose.SetLocal(bones, []); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, default); Toll.Bare(canvas, first, Wing(level), lost);
     }
 
     // ---------------------------------------------------------------- the turntable

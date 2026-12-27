@@ -148,10 +148,11 @@ internal sealed class Heaven
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
         // Pebbles let the rain through, so hardly a puddle stands on the shore of the bay.
         float bay = 1 - Easing.Smooth((Coast.Bay.Off(sight.Eye.X, sight.Eye.Z) - 60) / 90);
+        // What lies has fallen in many winds, so a roof keeps the ground bare close to its wall and not ten metres into the lee of this one.
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
             // Rain and snow themselves are hardly a haze: behind it the clouds and the light at the horizon would be gone.
-            Rain = .15f * air.Rain, Streaks = air.Rain, Ripples = air.Rain, Snow = air.Snow * (.14f + .86f * air.Thick), Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f * (1 - (sky.Moonlit ? .30f : .85f) * bay), SnowCover = air.White, ShelteredSnow = MathF.Min(.96f, 4 * air.Thick) * air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = .3f * air.Rain, StreakDepth = 1, FlakeVariety = 1, Strokes = 1 - .5f * MathF.Min(1, 3 * air.Rain), Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = (sky.Moonlit ? 1.8f : float.Lerp(1.2f, .65f, air.Rain)) * Vector3.Lerp(Vector3.One, new(.84f, .94f, 1.06f), MathF.Min(1, 3 * air.Rain))
+            Rain = .15f * air.Rain, Streaks = air.Rain, Ripples = air.Rain, Snow = air.Snow * (.14f + .86f * air.Thick), Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f * (1 - (sky.Moonlit ? .30f : .85f) * bay), SnowCover = air.White, ShelteredSnow = MathF.Min(.96f, 4 * air.Thick) * air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * float.Lerp(1.4f, .4f, air.White), StreakWeight = .3f * air.Rain, StreakDepth = 1, FlakeVariety = 1, Strokes = 1 - .5f * MathF.Min(1, 3 * air.Rain), Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = (sky.Moonlit ? 1.8f : float.Lerp(1.2f, .65f, air.Rain)) * Vector3.Lerp(Vector3.One, new(.84f, .94f, 1.06f), MathF.Min(1, 3 * air.Rain))
         };
         var travel = air.Wind * sight.Seconds;
         // From a height one looks over a whole night, and that is dark: a few warm points in it count for more than the trees.
