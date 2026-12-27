@@ -212,6 +212,8 @@ internal static class Layers
         // ---- Stone, fire, paper that means something
         On("stone", new Layer("stone", .9f, 3, 70) { Priority = 2 }, new Layer("sub", .4f, 3, 30) { Dry = true, Least = 1.2f });
         On("burn", new Layer("burn", .9f, 3, 50) { Priority = 3 });
+        // Until Sound has a recording of its own for it: a fire that draws, deep and close.
+        On("kiln-roars", new Layer("burn", 1, 3, 60) { Priority = 3, Pitch = .7f }, new Layer("blow", .8f, 2, 40) { Pitch = .6f });
         On("bound", new Layer("bound", 1, 4, 80) { Priority = 4, Hush = .6f }, new Layer("sub", .6f, 3, 40) { Dry = true });
         On("cut", new Layer("cut_edge", .5f, 2, 20)); On("clash", new Layer("steel_block", .8f, 3, 60) { Priority = 3 });
 
@@ -326,6 +328,8 @@ internal static class Layers
         // The child in the silk house. It laughs in another room, and one must know in which.
         On("child-laughs", new Layer("child_laugh", 1, 5, 46) { Throat = true, Priority = 5, Vary = .02f, Clear = true }); On("child-cries", new Layer("child_cry", .8f, 3, 40) { Throat = true, Priority = 4, Vary = .02f });
         On("shoji", new Layer("shoji", .8f, 3, 40) { Vary = .04f });
+        // What people do with their hands afterwards. Wood on wood carries over the water, a hoe does not carry over a field.
+        On("mallet", new Layer("mallet_board", 1, 9, 130) { Vary = .03f, Dull = 3200 }); On("hoe", new Layer("hoe", .8f, 4, 46) { Vary = .05f }); On("door-shuts", new Layer("door_shuts", .9f, 5, 60) { Vary = .02f, Clear = true }); On("door-opens", new Layer("door_opens", .8f, 5, 60) { Vary = .02f, Clear = true });
         On("patter", new Layer("foot_small", 1, 5, 36) { Vary = .08f, Priority = 3 }); On("patter-earth", new Layer("foot_small", 1, 4, 30) { Pitch = .85f, Dull = 900, Vary = .08f, Priority = 3 }); On("ball", new Layer("silk_ball", .7f, 2.5f, 30) { Vary = .05f });
         On("yip", new Layer("tanuki_yip", 1, 6, 80) { Throat = true, Priority = 3 });
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });

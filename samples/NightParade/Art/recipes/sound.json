@@ -376,6 +376,10 @@
       "path": "sound/made/bed_pool.ogg",
       "stream": true
     },
+    "bed_pot_0": {
+      "path": "sound/made/bed_pot_0.ogg",
+      "stream": true
+    },
     "bed_rain": {
       "path": "sound/made/bed_rain.ogg",
       "stream": true
@@ -967,6 +971,30 @@
       "path": "sound/made/door_3.ogg",
       "stream": true
     },
+    "door_opens_0": {
+      "path": "sound/made/door_opens_0.ogg",
+      "stream": true
+    },
+    "door_opens_1": {
+      "path": "sound/made/door_opens_1.ogg",
+      "stream": true
+    },
+    "door_opens_2": {
+      "path": "sound/made/door_opens_2.ogg",
+      "stream": true
+    },
+    "door_shuts_0": {
+      "path": "sound/made/door_shuts_0.ogg",
+      "stream": true
+    },
+    "door_shuts_1": {
+      "path": "sound/made/door_shuts_1.ogg",
+      "stream": true
+    },
+    "door_shuts_2": {
+      "path": "sound/made/door_shuts_2.ogg",
+      "stream": true
+    },
     "drawer_0": "sound/made/drawer_0.ogg",
     "drawer_1": {
       "path": "sound/made/drawer_1.ogg",
@@ -1348,6 +1376,12 @@
     "hiss_0": "sound/made/hiss_0.ogg",
     "hiss_1": "sound/made/hiss_1.ogg",
     "hiss_2": "sound/made/hiss_2.ogg",
+    "hoe_0": "sound/made/hoe_0.ogg",
+    "hoe_1": "sound/made/hoe_1.ogg",
+    "hoe_2": "sound/made/hoe_2.ogg",
+    "hoe_3": "sound/made/hoe_3.ogg",
+    "hoe_4": "sound/made/hoe_4.ogg",
+    "hoe_5": "sound/made/hoe_5.ogg",
     "howl_0": {
       "path": "sound/made/howl_0.ogg",
       "stream": true
@@ -1769,6 +1803,12 @@
       "path": "sound/made/lone_bell_0.ogg",
       "stream": true
     },
+    "mallet_board_0": "sound/made/mallet_board_0.ogg",
+    "mallet_board_1": "sound/made/mallet_board_1.ogg",
+    "mallet_board_2": "sound/made/mallet_board_2.ogg",
+    "mallet_board_3": "sound/made/mallet_board_3.ogg",
+    "mallet_board_4": "sound/made/mallet_board_4.ogg",
+    "mallet_board_5": "sound/made/mallet_board_5.ogg",
     "marsh_dull_0": "sound/made/marsh_dull_0.ogg",
     "marsh_dull_1": "sound/made/marsh_dull_1.ogg",
     "marsh_dull_2": "sound/made/marsh_dull_2.ogg",
@@ -2735,6 +2775,10 @@
     },
     "say_x1c3a92fa": {
       "path": "sound/said/say_x1c3a92fa.ogg",
+      "stream": true
+    },
+    "say_x1c48b286": {
+      "path": "sound/said/say_x1c48b286.ogg",
       "stream": true
     },
     "say_x1ca178ef": {

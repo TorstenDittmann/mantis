@@ -102,7 +102,7 @@ internal static partial class Travellers
         /// <summary>What somebody says at this meeting. There is one line at each.</summary>
         public static string For(ProjectGame w, string id)
         {
-            if (Today(w, id) is { } news) return news; switch (id)
+            if ((Today(w, id) ?? Tale.Omens.Says(w, id)) is { } news) return news; switch (id)
             {
                 case "tazu":
                     if (Home(w)) return Next(w, "tazu.lives"); if (w.Fact("tazu.sack") != "") return Of("tazu.no"); if (Dead(w) && w.Fact("said.tazu.looks") == "" && w.Fact("met.tazu") != "") { w.Facts["said.tazu.looks"] = "1"; return Of("tazu.looks"); } return Next(w, "tazu");
