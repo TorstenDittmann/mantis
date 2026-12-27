@@ -95,6 +95,12 @@ else if (what.StartsWith("roads:"))
     void Step() { MantisProject.Tale.Parting.Of(game).Pick = game.Fact("roads.first") == "" ? pick : ask.ElementAtOrDefault(2) switch { "more" or "called" => 1, "silent" or "kept" => 2, _ => 0 }; game.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(game, random, .5f)); }
     if (ask.Length > 1) while (game.Fact("hunt.roads") != ask[1] && game.Tick < 60 * 1500) Step(); if (ask.Length > 1) (first, last) = (first + (int)game.Tick, last + (int)game.Tick); while (game.Tick < last) { Step(); Hear(game); }
 }
+else if (what == "armour")
+{
+    // The armour on the road after the last cut, three seconds after the beginning. Nobody has to win for it.
+    var game = new ProjectGame { Staged = "longroads:fight@" + Flag("--hour", "22") }; game.Reset(); game.StepCommand(begin);
+    while (game.Tick < last) { if (game.Tick == 180) { MantisProject.Blade.Nights.Of(game).Lost.Go(MantisProject.Blade.Alone.Falls); game.Hush(); } game.StepCommand(default); Hear(game); }
+}
 else if (what.StartsWith("hands:"))
 {
     // What people do with their hands afterwards: hands:pier the mallet, hands:pot the supper on the beach, hands:hoe the grave, hands:shuts and hands:opens the door of Kume. --off says how many metres away one stands.
