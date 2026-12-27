@@ -28,11 +28,11 @@
   ];
   const picks = [
     "oathbreaker",
+    "night-parade",
     "madness",
     "hush",
     "spanbreaker",
     "expedition",
-    "storm",
   ].map((id) => G[id]);
 
   let shown = $state(0);

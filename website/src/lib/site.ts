@@ -496,6 +496,25 @@ export const games: Work[] = [
     },
   ),
   s(
+    "night-parade",
+    "Night Parade",
+    "Game",
+    "You hunt yokai on a painted island in old Japan, with a sword, a bow and a dog that finds the trail. Track a giant ape, work out what it is and decide how it ends. The game is still in progress.",
+    "night-parade",
+    {
+      src: "NightParade",
+      shots: [
+        "night-parade-street",
+        "night-parade-satori",
+        "night-parade-armour",
+        "night-parade-gate",
+        "night-parade-snow-town",
+        "night-parade-grave",
+      ],
+      uses: ["seasons", "weather", "ai", "audio"],
+    },
+  ),
+  s(
     "madness",
     "At the Mountains of Madness",
     "Game",
