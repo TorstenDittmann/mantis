@@ -349,8 +349,8 @@ clips['load'] = loop(lambda u: rifle(0, 1 - .45 * (ease(0, .25, u) - ease(.8, 1,
 record(clips)
 
 NEAR = {'clothes': 46000, 'mittens': 9000, 'hood_up': 7000}
-MID = {'clothes': 11000, 'mittens': 1800, 'hood_up': 1800, 'hood_down': 1000, 'cap': 1300, 'helmet': 1300, 'wool': 500, 'goggles_on': 500, 'goggles_up': 500, 'goggles_cap': 500, 'goggles_helmet': 500, 'hands': 1200, 'gloves': 1200}
-FAR = {'clothes': 2600, 'mittens': 500, 'hood_up': 520, 'hood_down': 260, 'cap': 260, 'helmet': 260, 'wool': 100, 'goggles_on': 100, 'goggles_up': 100, 'goggles_cap': 100, 'goggles_helmet': 100, 'hands': 300, 'gloves': 300}
+MID = {'clothes': 11000, 'mittens': 1800, 'hood_up': 1800, 'hood_down': 1000, 'cap': 1300, 'helmet': 1300, 'wool': 500, 'goggles_on': 500, 'goggles_up': 500, 'goggles_cap': 500, 'goggles_helmet': 500, 'gloves': 1200}
+FAR = {'clothes': 2600, 'mittens': 500, 'hood_up': 520, 'hood_down': 260, 'cap': 260, 'helmet': 260, 'wool': 100, 'goggles_on': 100, 'goggles_up': 100, 'goggles_cap': 100, 'goggles_helmet': 100, 'gloves': 300}
 fewer(parts, lambda o: NEAR.get(o.name, 1e9) / size(o)); write(OUT + '/man.glb', parts, True, rig)
 fewer(parts, lambda o: MID[o.name] / size(o)); write(OUT + '/man_mid.glb', parts, False, rig)
 fewer(parts, lambda o: FAR[o.name] / size(o)); write(OUT + '/man_far.glb', parts, False, rig)

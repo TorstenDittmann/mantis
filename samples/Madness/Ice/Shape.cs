@@ -92,8 +92,9 @@ internal sealed class Shape
 /// <summary>The materials of Ice: wood, canvas, metal, rope, snow and old ice. See Art/ice/prop.glsl, ice.glsl and land.glsl.</summary>
 internal static class Looks
 {
-    private static Mantis.Game.Assets? _from; private static readonly Dictionary<string, ShaderMaterial> Made = Stock.Passing(new Dictionary<string, ShaderMaterial>());
-    private static ShaderMaterial Of(string name, Func<ShaderMaterial> make) { var assets = Stock.Of("c01"); if (_from != assets) { _from = assets; Made.Clear(); } return Made.TryGetValue(name, out var old) ? old : Made[name] = make(); }
+    // Several threads pack a sledge at once, and each of them asks for the same wood. The next chapter clears this without the lock.
+    private static Mantis.Game.Assets? _from; private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ShaderMaterial> Made = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<string, ShaderMaterial>());
+    private static ShaderMaterial Of(string name, Func<ShaderMaterial> make) { var assets = Stock.Of("c01"); if (_from == assets && Made.TryGetValue(name, out var old)) return old; lock (Made) { if (_from != assets) { Made.Clear(); _from = assets; } return Made.GetOrAdd(name, _ => make()); } }
 
     /// <param name="picture">A surface of the foundry.</param>
     /// <param name="bright">How bright its picture is on average, in linear light.</param>

@@ -102,6 +102,49 @@ public class TerrainMaterialTests
     }
 
     [Fact]
+    public void LongDiagonalPathsVisitABandOfCells()
+    {
+        var path = new TerrainPath([new(-512, 3, 384), new(512, 5, -384)], width: 2, shoulder: 1);
+        // Even at a shallow angle, a narrow path should visit cells along its length.
+        Assert.InRange(path.Lattice(1).Count(), 1, (int)path.Length * 32);
+        var flat = path.WithFlatEnds(28, 40);
+        Assert.True(flat.Find(-532, 399, out var start));
+        Assert.Equal(-25, start.Past, 4);
+        Assert.True(flat.Find(540, -405, out var end));
+        Assert.Equal(35, end.Past, 4);
+    }
+
+    [Theory]
+    [InlineData(127, 89)]
+    [InlineData(-51, -113)]
+    [InlineData(-83, 3)]
+    [InlineData(1, -85)]
+    [InlineData(0, 100)]
+    [InlineData(-100, 0)]
+    public void CarvingAndGradingReachEverySampleAlongAStrip(int dx, int dz)
+    {
+        const float cell = .75f, inner = 1, outer = 3;
+        Vector3 a = new(-47, 1, -37), b = a + new Vector3(dx, 0, dz);
+        var carved = new Terrain((_, _) => 0, cell);
+        var graded = new Terrain((_, _) => 0, cell);
+        carved.Carve(new([a, b], 2 * inner, outer - inner));
+        graded.Grade(a, b, inner, outer);
+
+        // Check the entire rectangle independently of the rows and the path's spatial index.
+        for (int z = (int)Math.Floor((Math.Min(a.Z, b.Z) - outer) / cell); z <= Math.Ceiling((Math.Max(a.Z, b.Z) + outer) / cell); z++)
+            for (int x = (int)Math.Floor((Math.Min(a.X, b.X) - outer) / cell); x <= Math.Ceiling((Math.Max(a.X, b.X) + outer) / cell); x++)
+            {
+                double u = x * cell - a.X, v = z * cell - a.Z;
+                double t = Math.Clamp((u * dx + v * dz) / (dx * dx + dz * dz), 0, 1);
+                double distance = Math.Sqrt(Math.Pow(u - t * dx, 2) + Math.Pow(v - t * dz, 2));
+                double weight = Math.Clamp((outer - distance) / (outer - inner), 0, 1);
+                float expected = (float)(weight * weight * (3 - 2 * weight));
+                Assert.Equal(expected, carved.Sample(x, z), 6);
+                Assert.Equal(expected, graded.Sample(x, z), 6);
+            }
+    }
+
+    [Fact]
     public void FlatEndsStopThePathStraightAcross()
     {
         var round = new TerrainPath([new(0, 5, 0), new(40, 5, 0)], width: 4, shoulder: 3);

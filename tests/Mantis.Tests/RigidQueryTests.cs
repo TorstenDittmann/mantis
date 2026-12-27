@@ -187,6 +187,55 @@ public class RigidQueryTests
         Assert.True(hits > 300, $"{hits}");
     }
 
+    [Fact]
+    public void SweptBoxesIncludeEveryContactAlongTheWay()
+    {
+        var random = new Random(4321);
+        for (int i = 0; i < 10000; i++)
+        {
+            Vector3 from = Place(random, 500), delta = Place(random, 1000);
+            var size = Vector3.Abs(Place(random, 4));
+            float t = i % 3 == 0 ? 0 : i % 3 == 1 ? 1 : random.NextSingle();
+            // The moving upper corner touches the stationary lower corner.
+            var corner = from + size + t * delta;
+            var path = BoxSweep.Move(from - size, from + size, delta, Slop);
+            Assert.False(path.Misses(corner, corner + Vector3.One));
+        }
+        var diagonal = BoxSweep.Move(-Vector3.One, Vector3.One, new(100, 0, 100), Slop);
+        Assert.True(diagonal.Misses(new(90, 0, 10), new(91, 1, 11)));
+    }
+
+    [Fact]
+    public void ObliqueCastsFollowARotatedMeshAllTheWayToItsEdges()
+    {
+        const int side = 32;
+        var vertices = new Vector3[(side + 1) * (side + 1)];
+        var indices = new List<int>();
+        for (int z = 0; z <= side; z++)
+        for (int x = 0; x <= side; x++)
+        {
+            int a = z * (side + 1) + x, b = a + side + 1;
+            vertices[a] = new(x, 0, z);
+            if (x < side && z < side) indices.AddRange([a, b, a + 1, a + 1, b, b + 1]);
+        }
+        var world = new RigidWorld();
+        var rotation = Quaternion.CreateFromYawPitchRoll(.75f, -.4f, .2f);
+        var origin = new Vector3(-11, 5, 30);
+        world.Add(RigidMotion.Static, [RigidShape.Triangles(new(vertices, [.. indices]))], origin, rotation);
+        var offset = new Vector3(.25f, .5f, -1);
+        var ball = RigidShape.Sphere(.5f, offset);
+        Vector3 Place(Vector3 v) => origin + Vector3.Transform(v, rotation) - offset;
+        for (int i = 0; i < side; i++)
+        {
+            var point = new Vector3(.1f + i, 0, side - i - .1f);
+            var from = Place(point + new Vector3(-20, 5.5f, 14));
+            var to = Place(point + new Vector3(20, -4.5f, -14));
+            Assert.True(world.CastShape(ball, from, to, out var hit));
+            Assert.InRange(hit.Fraction, .4999f, .5001f);
+            Assert.InRange(Vector3.Distance(Place(point) + offset, hit.Point), 0, .002f);
+        }
+    }
+
     // Every body alone in a world of its own, so no search structure and no order is involved.
     [Fact]
     public void AnswersMatchASearchOverEveryBody()

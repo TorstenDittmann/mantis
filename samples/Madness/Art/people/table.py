@@ -1,8 +1,8 @@
 """Dress Lake for the dissecting table: a fisherman's sweater with its sleeves pushed up, a leather apron, wire spectacles, and bare arms.
 
-  blender -b --python table.py -- PACKS WORK
+  blender -b --python table.py -- WORK
 
-Reads WORK/man.blend for trousers and boots, and bodies/own_lake.glb for the face that the spectacles sit on. Writes WORK/table.blend with the parts sweater,
+Reads WORK/body.blend for his body and arms, WORK/man.blend for trousers and boots, and bodies/own_lake.glb for the face that the spectacles sit on. Writes WORK/table.blend with the parts sweater,
 collar, apron, lower, arms, frame and lenses on the skeleton of everybody. arms.py paints the arms and exports it all.
 """
 import os, sys
@@ -42,11 +42,7 @@ lower.name = 'lower'; print('LOWER', len(lower.data.vertices), max(v.co.z for v 
 
 # ---- The sweater: thick wool that hangs a little and gathers at the elbows
 
-keep = {i for i in helper['helper-tights'] if co[i].co.z > WAIST - .17 or main_arm(co[i].co)}
-keep = {i for i in keep if not (main_arm(co[i].co) and along(co[i].co) > SLEEVE + .12) and co[i].co.z < NECK.z + .035 and not (main.get(i, '').startswith('calf'))}
-faces = [tuple(p.vertices) for p in body.data.polygons if all(i in keep for i in p.vertices)]
-used = sorted({i for f in faces for i in f}); index = {i: k for k, i in enumerate(used)}
-sweater = make('sweater', [co[i].co for i in used], [tuple(index[i] for i in f) for f in faces])
+sweater = cloth('sweater', lambda p, bone: (p.z > WAIST - .17 or main_arm(p)) and not (main_arm(p) and along(p) > SLEEVE + .12) and p.z < NECK.z + .026 + .25 * (p.y - NECK.y) and not bone.startswith('calf'))
 bm = bmesh.new(); bm.from_mesh(sweater.data); bm.normal_update()
 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, WAIST - .125), plane_no=(0, 0, -1), clear_outer=True)
 moves = {v: v.normal * (.018 + (.012 if abs(v.co.x) > .19 else .008 * ease(WAIST + .2, WAIST, v.co.z))) for v in bm.verts}
@@ -71,7 +67,7 @@ for v in sweater.data.vertices:
 # The collar rises out of the sweater.
 for v in collar.data.vertices:
     t = ease(NECK.z - .012, NECK.z - .05, v.co.z); v.co.x *= 1 - .20 * t; v.co.y = NECK.y - .02 + (v.co.y - NECK.y + .02) * (1 - .26 * t)
-unwrap(sweater); weights_from(body, sweater, 3); kind(sweater, 'knit')
+unwrap(sweater); weights_from(under, sweater, 3); kind(sweater, 'knit')
 wool_ = tree_of(sweater)
 
 
@@ -92,7 +88,7 @@ for s in 'lr':
         ring = sleeve(s, max(-.02, t)); c = sum(ring, Vector()) / len(ring); w = way_[s].normalized()
         at = [p + w * ((p - c).dot(Vector((0, 0, 1))) * lean + .004 * math.sin(3 * TAU * i / len(ring) + k * 2)) - (p - c).normalized() * thick * .35 for i, p in enumerate(ring)]
         o = roll(f'fold{s}{k}', at, lambda x, h=thick, q=r.random() * 9: h * (1 + .30 * math.sin(TAU * x + q) + .16 * math.sin(TAU * 3 * x + q * 2)), .10, 12, seed=k); rolls.append(o)
-for o in rolls: weights_from(body, o, 3, only=['lowerarm_l', 'lowerarm_r', 'upperarm_l', 'upperarm_r']); kind(o, 'knit')
+for o in rolls: weights_from(under, o, 3, only=['lowerarm_l', 'lowerarm_r', 'upperarm_l', 'upperarm_r']); kind(o, 'knit')
 join('sweater', [sweater] + rolls)
 
 # ---- The apron: oiled leather, stiff, held by two straps and a string
@@ -127,14 +123,25 @@ for v in apron.data.vertices:
 settle(apron, 40, grow=-.012, stiff=34, bend=9, pins=pins)
 s = apron.modifiers.new('s', 'SUBSURF'); s.levels = 1
 apply(apron, {'SUBSURF'})
-# The bib is worn soft and lies on his chest.
-chest = tree_of(sweater)
+# The bib is worn soft and lies on his chest. Below the string it hangs straight down from where the hem of the sweater holds it off.
+chest = tree_of(sweater); HEM, BINS = min(v.co.z for v in sweater.data.vertices), 72; off = [0.0] * BINS
+
+
+def turn_of(p): return (math.atan2(p.x, -(p.y - MIDDLE)) / TAU * BINS) % BINS
+
+
+for v in sweater.data.vertices:
+    if v.co.z < WAIST - .035 and abs(v.co.x) < .24: k = int(turn_of(v.co)); off[k] = max(off[k], math.hypot(v.co.x, v.co.y - MIDDLE) + .009)
+off = [max(off[k - 1], off[k], off[(k + 1) % BINS]) for k in range(BINS)]
+for _ in range(4): off = [(off[k - 1] + off[k] * 2 + off[(k + 1) % BINS]) / 4 for k in range(BINS)]
 for v in apron.data.vertices:
     at, n = chest.find_nearest(v.co)[:2]; near = ease(WAIST + .02, WAIST + .11, v.co.z)
     if n.dot(v.co - at) > .007: v.co = v.co.lerp(at + n * .007, near)
-    # Below the string it has room for the hem of the sweater, down to where that ends.
-    room = .022 * ease(WAIST - .012, WAIST - .045, v.co.z)
-    if abs(at.z - v.co.z) < .004 and n.dot(v.co - at) < room: v.co = v.co + n * (room - n.dot(v.co - at))
+    x = turn_of(v.co); k = int(x); r = math.hypot(v.co.x, v.co.y - MIDDLE); least = off[k] + (off[(k + 1) % BINS] - off[k]) * (x - k) + .05 * max(0, HEM - v.co.z) + .004 * math.sin(x * .9 + 1); more = max(0, least - r) * ease(WAIST - .004, WAIST - .050, v.co.z)
+    v.co += Vector((v.co.x, v.co.y - MIDDLE, 0)) / r * more
+bm = bmesh.new(); bm.from_mesh(apron.data)
+for _ in range(24): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary and HEM - .06 < v.co.z < WAIST - .035], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+bm.to_mesh(apron.data); bm.free()
 m = apron.modifiers.new('t', 'SOLIDIFY'); m.thickness, m.offset = .0032, 1
 apply(apron, {'SOLIDIFY'}); unwrap(apron); front_ = tree_of(apron)
 weights_from(sweater, apron, 4)
@@ -148,19 +155,29 @@ kind(apron, 'leather', lambda p: .35 * ease(WAIST - .1, LOW, p.z))
 
 extra = []
 wool_ = tree_of(sweater)
+
+
+def on_wool(x, z, front):
+    """A place on the sweater, a little lower where the shoulder has ended already."""
+    while (hit := wool_.ray_cast(Vector((x, -.6 if front else .6, z)), Vector((0, 1 if front else -1, 0)))[0]) is None: z -= .004
+    return hit
+
+
 for s in (1, -1):
     # A strap goes from the bib over the shoulder, and crosses to the other hip behind.
-    path = []; knots = [(.098, TOP - .012, -1), (.092, TOP + .06, -1), (.088, NECK.z - .045, -1)]
-    for x, z, f in knots: path.append(wool_.ray_cast(Vector((s * x, -.6, z)), Vector((0, 1, 0)))[0])
-    path.append(wool_.ray_cast(Vector((s * .087, NECK.y + .005, NECK.z + .25)), Vector((0, 0, -1)))[0])
-    for x, z in ((.080, NECK.z - .06), (.045, NECK.z - .16), (-.01, NECK.z - .26), (-.07, WAIST + .08), (-.105, WAIST + .015)): path.append(wool_.ray_cast(Vector((s * x, .6, z)), Vector((0, -1, 0)))[0])
+    path = []; knots = [(.098, TOP - .012, -1), (.103, TOP + .06, -1), (.110, NECK.z - .062, -1)]
+    for x, z, f in knots: path.append(on_wool(s * x, z, True))
+    path.append(next(h for h in (wool_.ray_cast(Vector((s * (.118 + .003 * k), NECK.y + .005, NECK.z + .25)), Vector((0, 0, -1)))[0] for k in range(20)) if h is not None))
+    for x, z in ((.106, NECK.z - .07), (.058, NECK.z - .16), (-.01, NECK.z - .26), (-.07, WAIST + .08), (-.105, WAIST + .015)): path.append(on_wool(s * x, z, False))
     fine = []
     for i in range(len(path) - 1):
         a, b, c, d = path[max(0, i - 1)], path[i], path[i + 1], path[min(len(path) - 1, i + 2)]
         for k in range(12): t = k / 12; q = ((b * 2) + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) / 2; fine.append(wool_.find_nearest(q)[0])
     fine.append(path[-1])
     for _ in range(26): fine = [fine[0]] + [(fine[i - 1] + fine[i] * 2 + fine[i + 1]) / 4 for i in range(1, len(fine) - 1)] + [fine[-1]]
-    o = ribbon(fine, .026, lambda p, i: wool_.find_nearest(p)[1], .0032, f'strap{s}', over=wool_, out=.0012 if s > 0 else .0046); weights_from(sweater, o, 1); kind(o, 'leather'); extra.append(o)
+    ups = [wool_.find_nearest(p)[1] for p in fine]
+    for _ in range(14): ups = [(ups[max(0, i - 1)] + ups[i] * 2 + ups[min(len(ups) - 1, i + 1)]) / 4 for i in range(len(ups))]
+    o = ribbon(fine, .026, lambda p, i: ups[i], .0032, f'strap{s}', over=wool_, out=.0012 if s > 0 else .0046); weights_from(sweater, o, 1); kind(o, 'leather'); extra.append(o)
     # Its brass button on the bib.
     at = front_.ray_cast(Vector((s * .096, -.6, TOP - .022)), Vector((0, 1, 0)))[0]
     if at is not None: o = tube('button', [[at + Vector((math.cos(TAU * i / 20) * r, -y, math.sin(TAU * i / 20) * r)) for i in range(20)] for r, y in ((.0088, .000), (.0088, .0032), (.0072, .0046), (.0030, .0040), (.0002, .0040))], flip=True); weights_from(sweater, o, 0); kind(o, 'metal'); extra.append(o)
@@ -190,16 +207,6 @@ for i in range(17):
 wire.append(roll('bridge', bridge, .00105, 0, 8, close=False))
 frame = join('frame', wire); rigid(frame, 'head'); kind(frame, 'metal'); lenses = join('lenses', panes); rigid(lenses, 'head'); kind(lenses, 'glass')
 for o in new: bpy.data.objects.remove(o)
-
-# ---- Bare arms from under the rolls to the nails
-
-own = {i for i in helper['body'] if main_arm(co[i].co) and along(co[i].co) > SLEEVE - .30}
-faces = [p for p in body.data.polygons if all(i in own for i in p.vertices)]; used = sorted({i for f in faces for i in f.vertices}); index = {i: k for k, i in enumerate(used)}
-arms = make('arms', [co[i].co for i in used], [tuple(index[i] for i in f.vertices) for f in faces]); layer = body.data.uv_layers[0].data; put = arms.data.uv_layers[0].data
-for p, q in zip(arms.data.polygons, faces):
-    for a_, b_ in zip(p.loop_indices, q.loop_indices): put[a_].uv = layer[b_].uv
-weights_from(body, arms, 0); m = arms.modifiers.new('s', 'SUBSURF'); m.levels, m.uv_smooth, m.boundary_smooth = 1, 'PRESERVE_BOUNDARIES', 'PRESERVE_CORNERS'; apply(arms, {'SUBSURF'}); limit(arms)
-at = [d.uv for d in arms.data.uv_layers[0].data]; print('ARMS', len(arms.data.vertices), 'uv', min(u.x for u in at), max(u.x for u in at), 1 - max(u.y for u in at), 1 - min(u.y for u in at))
 
 parts = [bpy.data.objects[n] for n in ('sweater', 'collar', 'apron', 'lower', 'arms', 'frame', 'lenses') if n in bpy.data.objects or n == 'collar' and not setattr(collar, 'name', 'collar')]
 for o in list(bpy.data.objects):
