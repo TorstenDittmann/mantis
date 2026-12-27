@@ -53,6 +53,8 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
         // Whoever sits and is told to go somewhere stands up.
         if (h.Seated && far > 3 && key != "look") return beat == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : new(MoveY: 1);
+        // Whoever sits and is shown something in reach stays where they sit, looks at it, and only then presses the key.
+        if (h.Seated && far <= 3 && (key == "" || offers || game.Tick - _still < 60 * 6)) { var c0 = Look(at, default); return key != "" && Math.Abs(c0.LookX) + Math.Abs(c0.LookY) > .0012 ? c0 : Look(at, Press(default)); }
         if (key == "look" && offers && far < 4.5f && (game.Near != null || Far(game.Offer!.At, at) < .3f || far < 1.2f)) return Look(at, Press(default));
         if (far < (key == "look" ? .9f : goal.Person != "" ? 2 : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
