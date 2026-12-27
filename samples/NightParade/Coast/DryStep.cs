@@ -145,9 +145,9 @@ internal static class DryStep
     private sealed class Now { public int Bell = 400; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
-    private static bool Dry(ProjectGame w) => Tides.Level(w) < On(0, Step(Low).Y - .05f, 0).Y;
-    private static Vector3 Bowl(int which) { var (y, z) = Step(Low); return On(which == 0 ? .34f : .56f, y + .005f, z + .02f); }
-    private static readonly Vector3 Laid = new(.20f, Top + .34f, -.90f);
+    internal static bool Dry(ProjectGame w) => Tides.Level(w) < On(0, Step(Low).Y - .05f, 0).Y;
+    internal static Vector3 Bowl(int which) { var (y, z) = Step(Low); return On(which == 0 ? .34f : .56f, y + .005f, z + .02f); }
+    internal static readonly Vector3 Laid = new(.20f, Top + .34f, -.90f);
     internal static void Tick(ProjectGame w)
     {
         float away = Exact.Far(w.Hunter.Feet, Middle); if (away > 260) return; var n = Games.GetValue(w, _ => new()); string bowl = w.Fact("rock.bowl");
