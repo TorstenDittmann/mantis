@@ -111,7 +111,7 @@ internal static class Steps
 
     private static (string, Vector3)? Grave(ProjectGame w)
     {
-        var h = w.Hunter; if (Promise.Of(w).It is not { } it ) return null; if (it.Mood == Care.Falls) return (Done, it.Heart); if (it.Mood == Care.Lies) return Promise.Next(w) ?? ("Wait until the light comes back", Roots.Grave + new Vector3(0, .3f, 0));
+        var h = w.Hunter; if (Promise.Of(w).It is not { } it ) return null; if (it.Mood == Care.Falls) return (Done, it.Heart); if (it.Mood == Care.Lies) return Promise.Next(w) ?? (Promise.Of(w).Strokes >= 8 ? "It is done. Stay with her for a moment" : "Wait until the light comes back", Roots.Grave + new Vector3(0, .3f, 0));
         if (it.Mood == Care.Stops) return it.Ticks <= 60 ? ("Look at her", it.Heart) : w.Fact("roots.took") != "" && w.Fact("roots.paid") == "" ? ("[look] Give the root back what you ate, then it lets go of the spade", Roots.Spade_ + new Vector3(0, -.45f, 0)) : ("[look] Take the spade and bury her. Or end it with your blade", Roots.Spade_);
         if (it.Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } holds) return ("[fire] Cut the root round your leg", holds.Line[^Math.Min(2, holds.Line.Count)]);
         if (it.Mood == Care.Feeds) return ("Look away from her until you have what she gives you", h.Eyes + Scale(Unit(Flat(h.Feet - it.Feet)), 3)); if (it.Open) return (Cut, it.Heart); if (it.Mood is Care.Sweeps or Care.Reaches) return ("[guard] Turn her arm away", it.Heart);
