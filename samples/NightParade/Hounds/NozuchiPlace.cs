@@ -113,8 +113,8 @@ internal static class NozuchiPlace
         }
         if (spout == "" && canvas.Sees(Nozuchi.Tube, 1, 60)) made.Spout.Draw(canvas, Matrix4x4.CreateRotationY(.9f) * Matrix4x4.CreateRotationZ(.1f) * Matrix4x4.CreateTranslation(Nozuchi.Tube + new Vector3(0, .07f, 0)));
         if (w.Fact("nozuchi") is "heard" or "killed" && w.Fact("nozuchi.bell") == "") made.Bell.Draw(canvas, Matrix4x4.CreateRotationX(1.3f) * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(Bell(w)));
-        Mudfly(canvas, w, made.Clod); var n = Nozuchi.Of(w); if (!body || !canvas.Sees(n.Spine[6], 4, 220)) return; Span<Vector3> spine = stackalloc Vector3[Nozuchi.Joints]; for (int i = 0; i < spine.Length; i++) spine[i] = Vector3.Lerp(n.SpineBefore[i], n.Spine[i], canvas.Blend);
-        Sights.GetOrCreateValue(w).Draw(canvas.Scene, canvas.Eye, spine, Vector3.Normalize(Vector3.Lerp(n.SideBefore, n.Side, canvas.Blend)), float.Lerp(n.BellyBefore, n.Belly, canvas.Blend), float.Lerp(n.GapeBefore, n.Gape, canvas.Blend), canvas.Time, float.Lerp(.75f, 1, n.Curl), Math.Clamp((100 - n.Health) / 130, 0, 1), "nozuchi");
+        Mudfly(canvas, w, made.Clod); var n = Nozuchi.Of(w); if (!body || !canvas.Sees(n.Spine[6], 4, 220)) return; Span<float> turned = stackalloc float[Nozuchi.Joints]; for (int i = 0; i < turned.Length; i++) turned[i] = n.Turned(i, canvas.Blend); Span<Vector3> spine = stackalloc Vector3[Nozuchi.Joints]; for (int i = 0; i < spine.Length; i++) spine[i] = Vector3.Lerp(n.SpineBefore[i], n.Spine[i], canvas.Blend);
+        Sights.GetOrCreateValue(w).Draw(canvas.Scene, canvas.Eye, spine, Vector3.Normalize(Vector3.Lerp(n.SideBefore, n.Side, canvas.Blend)), turned, float.Lerp(n.GapeBefore, n.Gape, canvas.Blend), canvas.Time, float.Lerp(.75f, 1, n.Curl), Math.Clamp((100 - n.Health) / 130, 0, 1), "nozuchi");
     }
     /// <summary>Three torn lumps that belong together, with roots hanging out of them.</summary>
     private static Maker Clods()

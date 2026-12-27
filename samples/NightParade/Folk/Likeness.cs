@@ -652,6 +652,7 @@ internal sealed partial class Likeness
         }
         if (Lean != 0) { var over = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -Lean * .5f); bones[spine] = bones[spine] with { Rotation = over * bones[spine].Rotation }; bones[chest] = bones[chest] with { Rotation = over * bones[chest].Rotation }; }
         if (Sunk_ != default) foreach (var (bone, down) in new[] { ("arm.L", Sunk_.Left), ("arm.R", Sunk_.Right) }) { int arm = B(bone); bones[arm] = bones[arm] with { Translation = bones[arm].Translation - new Vector3(0, down, 0) }; }
+        if (!sits && Built(_model) != null) foreach (string side in (string[])[".L", ".R"]) { int arm = B("arm" + side); bones[arm] = bones[arm] with { Translation = bones[arm].Translation - new Vector3(0, Slope, 0) }; }
         if (Hang > 0 && !sits && Built(_model) is not { Folded: true })
         {
             // Out of the lap and down to the thighs, the palms to the cloth. With each step the arm across from the foot goes forward a little.
@@ -696,6 +697,7 @@ internal sealed partial class Likeness
             }
         }
         if (Clings > 0) Cling(model, bones, own.Tall); if (Does != Work.None) Toil(model, bones, sits); else (_left, _right) = (0, Lamp && !sits ? .92f : 0); _nape = Quaternion.Identity; if (Stands != null && !sits) { Stood(model, bones); _nape = Quaternion.Normalize(bones[neck].Rotation); } if (sits && Rises > .001f) new Stance(model, bones, _fists).Rise(Rises);
+        if (!sits) foreach (string side in (string[])[".L", ".R"]) Droops(model, bones, B("elbow" + side), B("hand" + side));
         if (Built(_model) is { } build) foreach (string side in (string[])[".L", ".R"]) { int hand = B("hand" + side); bones[hand] = bones[hand] with { Scale = new Vector3(build.Hand) }; }
         var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = Years_ > 0 ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.24f * Years_) * turn : _nape * turn }; bones[head] = bones[head] with { Rotation = turn }; var now = Worlds(bones); { var made = Worlds([.. model.Bones])[chest]; Matrix4x4.Invert(made, out var undone); Back = undone * now[chest] * place; int waist = model.FindBone("hips"); Matrix4x4.Invert(Worlds([.. model.Bones])[waist], out undone); Waist = undone * now[waist] * place; }
         var pose = _bodies[dot ? which + 7 : which] ??= model.CreatePose(SkinningMode.Gpu); if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = model.Morphs[i] switch { "hold" when Grip > 0 => Math.Clamp(1.2f - Grip * 6, .7f, 1), "fist.L" => _left, "fist.R" => _right, _ => 0 }; pose.SetLocal(bones, few); } else pose.SetLocal(bones); bool edge = Does == Work.Edge && !sits; /* Over an edge the rougher cloth below bends in another place than the one that is seen, and would throw its shadow on it. */ RenderPass Pass(string name) => name switch { "shade" => RenderPass.Shadow, "hands" when which is 0 or 1 or 6 or 8 => RenderPass.Both, "silk" when !dot && which is 4 or 5 && !edge => RenderPass.Color, "silk" or "legs" when which is (> 3 and < 8) or 10 || edge => RenderPass.Both, "straw" => RenderPass.Both, "tail" => RenderPass.Both, _ => RenderPass.Color };
@@ -706,6 +708,16 @@ internal sealed partial class Likeness
         Grasped(model, now, sits, place);
         // The head was made on a standing body, so it is moved to where the neck is now.
         if (!Headless) Draw(canvas, Matrix4x4.CreateTranslation(-Worlds([.. Full.Bones])[Full.FindBone("neck")].Translation) * Matrix4x4.CreateScale(1 / own.Wide, 1, 2 / (1 + own.Wide)) * Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromRotationMatrix(now[chest])) * Matrix4x4.CreateTranslation(now[neck].Translation) * place, _rest - model.Bones[neck].Translation);
+    }
+
+    /// <summary>The bag of a sleeve hangs down whichever way the arm goes: the forearm turns about itself until it does, and the hand stays as it is.</summary>
+    private static void Droops(SkinnedModel model, Bone[] bones, int elbow, int hand)
+    {
+        var rest = Worlds([.. model.Bones]); var now = Worlds(bones); var was = Vector3.Normalize(rest[hand].Translation - rest[elbow].Translation); var way = Vector3.Normalize(now[hand].Translation - now[elbow].Translation); var bag = Vector3.Normalize(-Vector3.UnitY + was * was.Y);
+        var own = Quaternion.CreateFromRotationMatrix(now[elbow]); var hangs = Vector3.Transform(bag, own); var down = -Vector3.UnitY + way * way.Y; float level = down.Length(); if (level < .05f) return; down /= level; float turn = Atan2(Vector3.Dot(Vector3.Cross(hangs, down), way), Vector3.Dot(hangs, down));
+        // An arm that hangs has no below, and one that would have to go right round stops on the way.
+        turn = Math.Clamp(turn, -1.7f, 1.7f) * Math.Clamp((level - .10f) / .35f, 0, 1) * Math.Clamp((PI - Abs(turn)) / .7f, 0, 1); var roll = Quaternion.CreateFromAxisAngle(way, turn); var above = Quaternion.Inverse(own) * roll * own;
+        bones[elbow] = bones[elbow] with { Rotation = Quaternion.Normalize(bones[elbow].Rotation * above) }; bones[hand] = bones[hand] with { Rotation = Quaternion.Normalize(Quaternion.Inverse(above) * bones[hand].Rotation) };
     }
 
     // Where fingers point and where the palm looks.

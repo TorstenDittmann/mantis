@@ -36,7 +36,7 @@ internal static class Chores
     /// <summary>What they hold, made before anybody comes near.</summary>
     public static IEnumerable<Action> Ahead(string who)
     {
-        House[] all = who switch { "genzo" => [Blade, Hammer], "oyuki" => [Basket, Cane, Fruit], "chiyo" or "yasu" => [Cloth], "kichi" => [Twig, Temari], "tadasuke" => [Book, Brush], "suma" => [Wool, Yarn], "otama" or "shichi" => [Cup, Rag], "jinbei" => [Coil, Line], "miller" => [Sieve], "suzu" => [Temari], _ => [] };
+        House[] all = who switch { "genzo" => [Blade, Hammer], "oyuki" => [Basket, Cane, Fruit], "chiyo" or "yasu" => [Cloth], "kichi" => [Twig, Temari], "tadasuke" => [Book, Brush], "suma" => [Wool, Yarn], "otama" or "shichi" => [Cup, Rag], "jinbei" => [Coil, Line], "miller" => [Sieve], "suzu" => [Temari], _ => Postures.Held };
         foreach (var h in all) yield return () => { while (h.Ahead()) { } };
     }
 
