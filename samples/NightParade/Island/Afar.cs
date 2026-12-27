@@ -40,7 +40,7 @@ internal static class Afar
 
     // ---------------------------------------------------------------- shapes
 
-    private static readonly Look Ice = new("ash", default) { Plain = new(new(.24f, .56f, .84f, 1), 0, .22f, new(.010f, .045f, .090f)) }, Snow = new("lime", new Wear(.02f, 0) { Uneven = .3f, Tint = new(1.25f, 1.32f, 1.45f, 1) });
+    private static readonly Look Ice = new("ash", default) { Plain = new(new(.27f, .54f, .78f, 1), 0, .22f, new(.010f, .045f, .090f)) };
 
     /// <summary>One crystal: a crooked column with flat sides and a point that lies beside its middle. Each side has a tone of its own.</summary>
     private static void Crystal(Maker m, Vector3 foot, Vector3 top, float wide, int sides, int seed)
@@ -50,15 +50,19 @@ internal static class Afar
         for (int ring = 0; ring < 4; ring++) for (int k = 0; k < sides; k++)
         {
             Vector3 a = P(ring, k), b = P(ring, k + 1), c = ring == 3 ? top : P(ring + 1, k + 1), d = ring == 3 ? top : P(ring + 1, k), out_ = (a + b) / 2 - foot; out_ -= up * Vector3.Dot(out_, up); float tone = .55f + .75f * Dice(k * 5 + ring * 3 + seed * 17, 4);
-            m.Quad(Ice, a, b, ring == 3 ? Vector3.Lerp(b, top, .999f) : c, d, out_, new(new Vector3(tone * .92f, tone, tone * 1.04f), 1), default, new(1, 0), new(1, 1), new(0, 1));
+// Each side is laid on in slanting strokes: pale at an edge and near the point, deep in the middle.
+            Vector3 On(float u, float v) => Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, ring == 3 ? Vector3.Lerp(b, top, .995f) : c, u), v); int across = m.Coarse ? 1 : 3, along = m.Coarse ? 1 : ring == 0 ? 5 : 3;
+            for (int v = 0; v < along; v++) for (int u = 0; u < across; u++)
+            {
+                float Up(int e, int f) => f == 0 ? 0 : f == along ? 1 : (f + .55f * (Dice(k * 7 + ring * 41 + f * 3 + seed * 17, 20) - .5f) + .5f * (e / (float)across - .5f)) / along; float edge = MathF.Abs((u + .5f) / across * 2 - 1), light = m.Coarse ? tone : tone * (.62f + .62f * Dice(k * 11 + ring * 5 + u * 3 + v * 13 + seed * 7, 21)) + .30f * edge * edge * Dice(u + v * 5 + k * 3 + seed, 22) + .12f * ring; float x0 = u / (float)across, x1 = (u + 1f) / across;
+                m.Quad(Ice, On(x0, Up(u, v)), On(x1, Up(u + 1, v)), On(x1, Up(u + 1, v + 1)), On(x0, Up(u, v + 1)), out_, new(new Vector3(light * (.55f + .55f * light), light * (.86f + .14f * light), light), 1), default, new(1, 0), new(1, 1), new(0, 1));
+            }
         }
     }
     private static readonly House Finger = new("afar-ice", (m, _, _) =>
     {
         Crystal(m, new(0, -1.5f, 0), new(1.6f, 27, -.8f), 2.3f, 7, 1);
-        for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = 1.7f + .9f * Dice(i, 5), h = 3 + 9.5f * Dice(i, 6) * Dice(i, 7) + (i == 2 ? 6 : 0); var foot = new Vector3(MathF.Cos(a) * r, -1.2f, MathF.Sin(a) * r); Crystal(m, foot, foot + new Vector3(MathF.Cos(a) * h * .26f, h, MathF.Sin(a) * h * .26f), .55f + .06f * h, 5, 3 + i); }
-        // The wind has heaped the snow against its foot.
-        for (int i = 0; i < 7; i++) { float a = i * .9f + .4f; m.Stone(Snow, new(MathF.Cos(a) * 2.9f, -.15f, MathF.Sin(a) * 2.9f), new Vector3(2.6f, 1.1f, 2.0f) * (.8f + .5f * Dice(i, 8)), -a, .1f, null, m.Coarse ? 7 : 12); }
+        for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = 2.5f + 1.1f * Dice(i, 5), h = 3.5f + 9.5f * Dice(i, 6) * Dice(i, 7) + (i == 2 ? 6 : 0); var foot = new Vector3(MathF.Cos(a) * r, -1.2f, MathF.Sin(a) * r); Crystal(m, foot, foot + new Vector3(MathF.Cos(a) * h * .32f, h, MathF.Sin(a) * h * .32f), .55f + .06f * h, 5, 3 + i); }
     }, 9) { Plain = 120, Casts = 0b0111 };
 
     private static readonly Lazy<Vector3[]> Stakes = new(() => [.. Enumerable.Range(0, 7).Select(i => { float a = i * MathF.Tau / 7 + .25f * Dice(i, 10), r = 13f + 3f * Dice(i, 11); return Ground.On(Dead.Value + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r)); })]);
@@ -107,7 +111,16 @@ internal static class Afar
     private static Vector3[] Hung(int many, float round, float high, uint row) => [.. Enumerable.Range(0, many).Select(i => { float a = i * 2.4f + Dice(i, row), r = round * (.45f + .55f * Dice(i, row + 1)); return new Vector3(MathF.Cos(a) * r, high + 2.4f * Dice(i, row + 2), MathF.Sin(a) * r); })];
 
     /// <summary>Beside the road from Amagaura to the umbrella maker.</summary>
-    private static readonly Lazy<Vector3[]> Row = new(() => [.. Enumerable.Range(0, 6).Select(i => { var p = Mix(new Vector3(-360, 0, 556.5f), new Vector3(-421, 0, 538.5f), i / 5f); return Ground.On(p + new Vector3(.8f * Dice(i, 62), 0, -.8f * Dice(i, 63))); })]);
+    private static readonly Lazy<Vector3[]> Row = new(() =>
+    {
+        var bed = Isle.Beds.First(b => Far(b[0], Isle.Of("amagaura").At) < 1 && Far(b[^1], Isle.Of("tokowa").At) < 1); var all = new Vector3[7]; float s = 0; int next = 0;
+        for (int i = 0; i + 1 < bed.Count && next < all.Length; i++)
+        {
+            float long_ = Far(bed[i], bed[i + 1]); var on = Unit(Flat(bed[i + 1] - bed[i]));
+            while (next < all.Length && s + long_ >= 74 + next * 11.5f) { all[next] = Ground.On(Mix(bed[i], bed[i + 1], (74 + next * 11.5f - s) / long_) + Scale(Right(on), (next % 2 * 2 - 1) * (3.4f + .5f * Dice(next, 62)))); next++; } s += long_;
+        }
+        return all[..next];
+    });
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
@@ -123,7 +136,7 @@ internal static class Afar
         {
             Great.Draw(canvas, Matrix4x4.CreateScale(Spread) * Matrix4x4.CreateTranslation(Kasa.Value)); Hang(Kasa.Value, Under, 260, 41); Shine(Kasa.Value + new Vector3(0, 11.8f, 1.7f), warm, 9, 18);
             // Small ones lead there from the town, one behind the other along the road.
-            for (int i = 0; i < Row.Value.Length; i++) { var at = Row.Value[i]; if (!canvas.Sees(at + new Vector3(0, 2, 0), 3, 260)) continue; Great.Draw(canvas, Matrix4x4.CreateScale(.36f) * Matrix4x4.CreateRotationX(.10f * (Dice(i, 60) - .5f)) * Matrix4x4.CreateRotationZ(.12f * (Dice(i, 61) - .5f)) * Matrix4x4.CreateRotationY(i * 1.9f) * Matrix4x4.CreateTranslation(at), copy: 1 + i); if (dark > 0) { var lamp = at + new Vector3(0, 2.75f, .35f); if (Wayside.Burning(canvas, lamp, .30f, .012f, 1.6f * dark, i) is { } one) lit.Add(one); if (Vector3.Distance(canvas.Eye, at) < 90) canvas.Lights.Add(LocalLight.Point(lamp, warm * (.55f * dark), 6, false)); } }
+            for (int i = 0; i < Row.Value.Length; i++) { var at = Row.Value[i]; if (!canvas.Sees(at + new Vector3(0, 2, 0), 3, 260)) continue; Great.Draw(canvas, Matrix4x4.CreateScale(.36f) * Matrix4x4.CreateRotationX(.10f * (Dice(i, 60) - .5f)) * Matrix4x4.CreateRotationZ(.12f * (Dice(i, 61) - .5f)) * Matrix4x4.CreateRotationY(i * 1.9f) * Matrix4x4.CreateTranslation(at), copy: 1 + i); if (dark > 0) { var lamp = at + new Vector3(0, 2.75f, .35f); if (Wayside.Burning(canvas, lamp, .30f, .012f, 1.6f * dark, i) is { } one) lit.Add(one); if (Vector3.Distance(canvas.Eye, at) < 90) canvas.Lights.Add(LocalLight.Point(lamp, warm * (1.7f * dark), 7, false)); } }
         }
         if (Seen(White.Value, 34, 700)) { Hang(White.Value, Cherry, 260, 0); Shine(White.Value + new Vector3(-7, 6.5f, 6), new(1, .70f, .48f), 16, 30); Shine(White.Value + new Vector3(5, 8, 7), new(1, .70f, .48f), 10, 26); }
         if (Seen(Red.Value, 42, 900)) { Hang(Red.Value, Maple, 260, 20); Shine(Red.Value + new Vector3(8, 10, 5), warm, 24, 42); Shine(Red.Value + new Vector3(2, 9, -8), warm, 13, 34); }
