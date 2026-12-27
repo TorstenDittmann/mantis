@@ -1323,7 +1323,7 @@ if (args is ["parade", "omens"])
         string Known = (s.Who is "genzo" or "suma" ? "news." + s.Who : "said." + (s.Who == "ine" ? "quiet" : s.Who)) + "=1"; string? Hear(ProjectGame w) => w.Souls.FirstOrDefault(x => x.Id == s.Who) is { } soul ? soul.Says(w) : MantisProject.Folk.Travellers.Words.For(w, s.Who);
         List<string?> All(string more) { var w = At($"at:-420,-235,90:{Before}{more}@11"); return [.. Enumerable.Range(0, 8).Select(_ => Hear(w))]; }
         int known = All("+" + Known).Count(x => x == s.Says), over = All($"+{Known}+{s.End}=settled").Count(x => x == s.Says); string note = MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}@11"), s.Place), later = MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}+{s.End}=settled@11"), s.Place);
-        Ask($"{s.Hunt}: {(s.There ? "is there" : "not yet")}, said {known} times by {s.Who}, {over} times afterwards; the map says {note.Replace('\n', '/')}", known == (s.There ? 1 : 0) && over == 0 && note.Contains(s.Note) == s.There && !later.Contains(s.Note));
+        Ask($"{s.Hunt}: said {known} times by {s.Who}, {over} times afterwards; the map says {note.Replace('\n', '/')}", known == 1 && over == 0 && note.Contains(s.Note) && !later.Contains(s.Note) && (s.Right == "" || !MantisProject.Tale.Leaves.Thought(At($"at:-420,-235,90:{Before}+{s.Right}=1@11"), s.Place).Contains(s.Note)));
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
