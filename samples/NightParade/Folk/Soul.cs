@@ -17,7 +17,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     public Func<ProjectGame, (Folk.Work Does, bool Sits)>? Busy { get; init; }
     public bool Here { get; private set; }
     private int _met, _goes;
-    public string Says(ProjectGame w) => Tale.After.Says(w, id) ?? Tale.Heard.Says(w, id) ?? says(w);
+    public string Says(ProjectGame w) => Tale.After.Says(w, id) ?? Tale.Heard.Says(w, id) ?? Tale.Omens.Says(w, id) ?? says(w);
 
     public void Tick(ProjectGame w)
     {

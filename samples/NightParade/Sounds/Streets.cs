@@ -35,8 +35,8 @@ internal sealed class Streets
         // When they have all gone home somebody sweeps, once. Then nobody begins with anything for a minute and a half, not even a hen.
         if (w.Told.Any(t => t.StartsWith("last-broom"))) _still = Pause; else if (_wake && !wake && _still == 0) { _still = Pause; Now.Add(("last-broom", Homes.Momiji.On(Homes.Street.Wake, 0) + new Vector3(0, .5f, 0), 1)); }
         _wake = wake; if (_still > 0) _still--; bool quiet = wake || _still > 0;
-        // Nine strokes and a pause, in which the iron goes back into the coals.
-        if (!quiet && Works(h, 7, 18) && --_iron <= 0) { if (_left <= 0) _left = _dice.Next(5, 11); bool last = --_left == 0; _iron = last ? _dice.Next(600, 1500) : _dice.Next(36, 41); Now.Add(("anvil", _smith, last ? .5f : _dice.Range(.75f, 1))); }
+        // Nine strokes and a pause, in which the iron goes back into the coals. Only one town has a smith.
+        if (!quiet && _town.Id == "momiji" && Works(h, 7, 18) && --_iron <= 0) { if (_left <= 0) _left = _dice.Next(5, 11); bool last = --_left == 0; _iron = last ? _dice.Next(600, 1500) : _dice.Next(36, 41); Now.Add(("anvil", _smith, last ? .5f : _dice.Range(.75f, 1))); }
         if (!quiet && Works(h, 5.5f, 9.5f) && --_sweep <= 0) { if (_sweeps <= 0) _sweeps = _dice.Next(7, 16); bool last = --_sweeps == 0; _sweep = last ? _dice.Next(300, 900) : _dice.Next(62, 84); Now.Add(("broom", _broom, _dice.Range(.7f, 1))); }
         if (!quiet && (Works(h, 10, 12) || Works(h, 16, 19)) && --_chop <= 0) { if (_chops <= 0) _chops = _dice.Next(12, 30); bool last = --_chops == 0; _chop = last ? _dice.Next(400, 1200) : _dice.Next(11, 15); Now.Add(("chop", _kitchen, _dice.Range(.6f, 1))); }
         if (!quiet && Works(h, 5.5f, 18) && --_hen <= 0) { _hen = _dice.Next(240, 900); Now.Add(("hen", _yard + new Vector3(_dice.Range(-2, 2), 0, _dice.Range(-2, 2)), _dice.Range(.6f, 1))); }
@@ -51,7 +51,8 @@ internal sealed class Streets
     private void Find(ProjectGame w)
     {
         _town = Isle.Places.FirstOrDefault(p => p.Kind is "town" or "village" && Far(p.At, w.Hunter.Feet) < p.Radius + 60); if (_town is not { } town) return;
-        Vector3 At(float angle, float share) { var (s, c) = SinCos(angle); return Ground.On(town.At + new Vector3(s, 0, c) * (town.Radius * share), 1); }
+        // A village at the sea has half of its circle in the water, where nobody keeps hens.
+        Vector3 At(float angle, float share) { for (int i = 0; i < 12; i++, angle += .5f) { var (x, z) = SinCos(angle); if (Ground.Height(town.At.X + x * town.Radius * share, town.At.Z + z * town.Radius * share) > Isle.Sea + .4f) break; } var (s, c) = SinCos(angle); return Ground.On(town.At + new Vector3(s, 0, c) * (town.Radius * share), 1); }
         (_smith, _broom, _yard, _kitchen, _play) = (town.Id == "momiji" ? Tale.Town.Smith + new Vector3(0, .8f, 0) : At(1, .5f), At(2.4f, .3f), At(4, .7f), At(5.3f, .4f), At(3.1f, 1.1f));
     }
 }

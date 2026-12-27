@@ -109,6 +109,8 @@ internal static class SatoriFight
         PlayerCommand Swing() { if (far > 1.35f) return Walk(it.Feet, far > 3); double side = n.Cuts % 3 == 0 ? .5 : n.Cuts % 3 == 1 ? -.5 : 0; if (h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4) { n.Cuts++; return Look(it.Heart, new(MoveX: side, Held: Fire, Pressed: Fire), .25); } return Look(it.Heart, new(MoveY: far > 1 ? .4 : 0), .25); }
         if (it.Open) return it.Ticks > 12 + (1 - skill) * 40 ? Swing() : Look(it.Heart, default);
         if (Mind == 2) return far < 2.6f && h.Guard > 30 ? Swing() : Look(it.Heart, new(MoveY: far > 2.2f ? .8 : 0));
+        if (Mind == 0 && w.Offer?.Id != "kiln.open" && Repairs.AtKiln(w).Any() && it.Dark) return Far(h.Feet, Charcoal.On(2.35f, .75f)) > .5f ? Walk(Charcoal.On(2.35f, .75f), far > 3) : Look(Repairs.Mouth, default); if (Mind == 0 && w.Offer?.Id == "kiln.open" && it.Dark) return Look(Repairs.Mouth, n.Wait == 0 ? Press(Interact) : default);
+        if (Mind == 0 && Repairs.Loud(w)) return h.Guard > 30 ? Swing() : Look(it.Heart, new(MoveY: far > 2.6f ? .7 : 0));
         bool stares = Mind == 1 || random.Chance((1 - skill) * .004f) && n.Plan < 0; if (stares && Mind != 1) n.Plan = 70; if (n.Plan > 0) { n.Plan--; if (n.Plan == 0) n.Plan = -1; }
         if (!it.Dark && it.Bamboo is { } laid) return Mind == 1 || n.Plan > 0 ? Look(laid.At + new Vector3(0, .1f, 0), default) : Far(h.Feet, laid.At) > 2.2f ? Drift(laid.At) : Look(it.Heart, default);
         if (it is { Dark: false, Stock: > 0 }) return Far(h.Feet, Charcoal.Fire) > 1.7f ? Walk(Charcoal.Fire) : Look(Charcoal.Fire + new Vector3(0, .15f, 0), w.Offer?.Id == "satori.bamboo" && n.Wait == 0 ? Press(Interact) : default);

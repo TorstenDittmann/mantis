@@ -95,6 +95,13 @@ else if (what.StartsWith("roads:"))
     void Step() { MantisProject.Tale.Parting.Of(game).Pick = game.Fact("roads.first") == "" ? pick : ask.ElementAtOrDefault(2) switch { "more" or "called" => 1, "silent" or "kept" => 2, _ => 0 }; game.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(game, random, .5f)); }
     if (ask.Length > 1) while (game.Fact("hunt.roads") != ask[1] && game.Tick < 60 * 1500) Step(); if (ask.Length > 1) (first, last) = (first + (int)game.Tick, last + (int)game.Tick); while (game.Tick < last) { Step(); Hear(game); }
 }
+else if (what.StartsWith("hands:"))
+{
+    // What people do with their hands afterwards: hands:pier the mallet, hands:pot the supper on the beach, hands:hoe the grave, hands:shuts and hands:opens the door of Kume. --off says how many metres away one stands.
+    string which = what[6..]; float off = float.Parse(Flag("--off", "4"), CultureInfo.InvariantCulture); var at = which switch { "pier" => MantisProject.Coast.Supper.Works(-.3f, -off), "pot" => MantisProject.Coast.Supper.Fire, "hoe" => MantisProject.Folk.Answers.Digger, _ => MantisProject.White.EarlyDoor.Before }; if (which is "shuts" or "opens") at += MantisProject.White.EarlyDoor.Out * off; else if (which != "pier") at.Z += off;
+    var game = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X:F2},{at.Z:F2},0{(which == "pier" ? ":hunt.ladle=killed" : which == "hoe" ? ":hunt.roots=bound" : "")}@{Flag("--hour", which switch { "pier" => "10", "pot" => "18", "hoe" => "11", "shuts" => "16.9", _ => "4.6" })}") }; game.Reset(); game.StepCommand(begin);
+    float was = -1; while (game.Tick < last) { game.StepCommand(default); Hear(game); if (which is "shuts" or "opens" && MantisProject.White.Tokowa.Opened(game) is var open && open != was) { if (was is 0 or 1 or -1 || open is 0 or 1 || MathF.Abs(open - was) > .2f) Console.WriteLine($"{game.Tick / 60.0,7:F2}  the door stands open {open:F2}"); was = open; } }
+}
 else if (what.StartsWith("silk:")) { var game = new ProjectGame { Staged = "silk:guide@19.5" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.SilkGuide(what[5..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("beans:")) { var game = new ProjectGame { Staged = what + "@10" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.BeansGuide(what[6..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("coldfire:"))

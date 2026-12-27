@@ -17,7 +17,7 @@ internal static class EarlyDoor
     public static Vector3 Out { get { var (s, c) = MathF.SinCos(Home.At.Turn); return new(s, 0, c); } }
     /// <summary>How many seconds she stands there, and in which of them the door moves.</summary>
     public const float Stays = 9, From = 1.6f, Until = 4.4f;
-    /// <summary>How far it stands open after that many seconds.</summary>
+    /// <summary>How far it stands open after that many seconds. In the morning she walks the same way backwards, the seconds run down, and it opens.</summary>
     public static float Open(float since) { float t = Math.Clamp((since - From) / (Until - From), 0, 1); return 1 - t * t * (3 - 2 * t); }
 
     private static readonly House Leaf = new("tokowa-leaf", (m, _, _) => { H.Coarse = false; H.Leaf(m, m, new(), 0, 0); }, 1.4f), Hall = new("tokowa-hall", (m, _, _) => Behind.Hall(m, -H.X, H.Z), 1.6f) { Throws = false };
