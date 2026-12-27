@@ -85,6 +85,8 @@ internal static class Steps
             return Hand(w, all, "night.water", "Give the dog water") ?? Hand(w, all, "night.scroll") ?? Hand(w, all, "night.bed", "Lie down and sleep") ?? At("night.in", "Go into the room", loft);
         }
         bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room in the Maple Rest and sleep until the evening" : "Go up to your room in the Maple Rest and sleep";
+        // The room begins behind its door. On the landing the line is still the one from below, so that it does not change with every step.
+        if (up && Homes.Loft.Way(h.Feet, true) is { } next) return new("night.up", say, next) { Near = true, Place = "momiji" };
         if (up) return new("night.sleep", day ? "[look] Sleep until the evening" : "Lie down and sleep", loft) { Near = true };
         return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
     }

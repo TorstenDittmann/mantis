@@ -33,6 +33,8 @@ internal sealed class Teahouse : Hunt
     /// <summary>The lantern of this hunt, while there is one.</summary>
     internal static Spirit? Living(ProjectGame w) => Games.TryGetValue(w, out var n) ? n.Spirit : null;
     public static Spirit? Now_(ProjectGame w) => Of(w).Spirit;
+    /// <summary>Whether the light goes to its own house now, and not along some other road.</summary>
+    internal static bool Homeward(ProjectGame w) => Of(w).Bed == null;
     /// <summary>How many stops the night is darker while it is about. When it goes out there is nothing left to see by for two seconds.</summary>
     public static float Gloom(ProjectGame w, float blend)
     {
@@ -127,10 +129,10 @@ internal sealed class Teahouse : Hunt
         ("rin", "Rin", 1.1f, -1.4f, "A small board, black at the edges: Rin. Below it, scratched with a nail, a lantern and seven strokes. The eighth is only begun."),
         ("maple", "The Maple Rest", -.4f, 3.0f, "The sign of the house: The Maple Rest. Tea, rice, a light for the way home.")
     ];
-    private static Vector3 Board(int i) => Ground.On(Where_ + new Vector3(Boards[i].X, 0, Boards[i].Z), .25f);
+    internal static Vector3 Board(int i) => Ground.On(Where_ + new Vector3(Boards[i].X, 0, Boards[i].Z), .25f);
     private static Vector3 Where_ => Isle.Of("teahouse").At;
     private static Vector3 Bar => Ground.On(Where_ + new Vector3(3.1f, 0, .1f), .15f);
-    private static bool Right_(ProjectGame w) => w.Fact("lantern.name") == "rin";
+    internal static bool Right_(ProjectGame w) => w.Fact("lantern.name") == "rin";
 
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {
