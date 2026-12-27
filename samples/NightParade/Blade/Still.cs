@@ -27,6 +27,7 @@ internal sealed class Stander : Foe
     public void Go(Stills mood) => (Mood, Ticks, _hit) = (mood, 0, false);
     public override bool Here => Mood is Stills.Strikes or Stills.Goes or Stills.Shown; public override bool Hostile => false; public override bool Reachable => false; public override bool Dry => true; public override bool Treads => false;
     public override Vector3? Lurks => Mood == Stills.Waits && _w.Fact("still.end") == "" ? Still.Spot : null;
+    public override Vector3 Striker => Body[4].A;
     public override int Soon => Mood == Stills.Strikes && !_hit && Ticks <= Lands ? Lands - Ticks : -1;
     public override Vector3 Head => Body[0].A; public override Vector3 Heart => Body[1].A;
     /// <summary>How much of him is there to be seen, from 0 to 1.</summary>

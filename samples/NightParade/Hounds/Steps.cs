@@ -72,10 +72,11 @@ internal static partial class Steps
 
     private static (string, Vector3)? Spring(ProjectGame w)
     {
-        var h = w.Hunter; string end = w.Fact("nozuchi"), spout = w.Fact("nozuchi.spout"); if (end == "bound" || end != "" && w.Fact("nozuchi.bell") != "") return null; if (Far(h.Feet, Nozuchi.Middle) > 40) return ("Go to the old spring in the wood, where the rain comes in waves", Nozuchi.Spring);
+        var h = w.Hunter; string end = w.Fact("nozuchi"), spout = w.Fact("nozuchi.spout"); if (end == "bound" || end != "" && w.Fact("nozuchi.bell") != "") return null; if (Far(h.Feet, Nozuchi.Middle) > 40) return ("Go to the broken spout in the wood, where the rain comes in waves", Nozuchi.Spring);
         var n = Nozuchi.Of(w); var hands = NozuchiPlace.Handles(w).ToArray(); if (end != "") return Hand(hands, ("nozuchi.bell", "Pick up what fell out of its mouth")) ?? ("Look at what lies before its mouth", n.Spine[0]);
         float far = n.Spine.Min(p => Far(p, h.Feet)); switch (n.Mood)
         {
+            case Blind.Snaps when n.Soon >= 0: return ("It snaps. Turn its mouth away [guard]", n.Spine[0]);
             case Blind.Rolls or Blind.Curls: return ("Step aside, out of the line in which it rolls [step]", n.Spine[4]);
             case Blind.Stunned: return ("Strike its belly while it lies on its back [fire]", n.Spine[5]);
             case Blind.Near or Blind.Snaps or Blind.Listens or Blind.Feels when far < 4.5f && Nozuchi.Roar(w) < .7f: return ("Stand still. It cannot see, it only hears", n.Spine[0]);

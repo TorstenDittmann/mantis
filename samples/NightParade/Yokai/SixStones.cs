@@ -123,6 +123,9 @@ internal static class SixStones
     public static IEnumerable<House> All => [Body, Skull, Hat, Towel, Brush, Leaf, Sign_, Pot, Butt];
     public static IEnumerable<Action> Parts() { foreach (var h in All) { var one = h; yield return () => { while (one.Ahead()) { } }; } foreach (var part in TanukiSight.Parts()) yield return part; }
     public static void Solids(Plan plan) { for (int i = 0; i < Six; i++) plan.Post(At(i), .24f, 1.0f); }
-    public static bool Clear(Vector3 p) { var (s, _) = Roadside.Along(Road, p); if (s is < 355 or > 460) return false; for (int i = -1; i <= Six; i++) if (Exact.Far(p, At(i)) < 1.5f) return true; return Exact.Far(p, On(Post.S, Post.Side)) < 1.6f || Exact.Far(p, On(Stump.S, Stump.Side)) < 2.2f || Exact.Far(p, On(Stump.S, Stump.Side / 2)) < 2.4f; }
-    public static bool Trodden(Vector3 p) { var (s, _) = Roadside.Along(Road, p); if (s is > 448 and < 458) return Exact.Far(p, On(Stump.S, Stump.Side)) < 1.5f; if (s is < 362 or > 380) return false; for (int i = -1; i <= Six; i++) if (Exact.Far(p, At(i)) < .8f) return true; return false; }
+    // Every plant of the island asks these two, and nearly all of them stand far away.
+    private static readonly Lazy<(float X, float Z, float Far)> Round = new(() => { Vector3[] all = [.. Enumerable.Range(-1, Six + 2).Select(At), On(Post.S, Post.Side), On(Stump.S, Stump.Side), On(Stump.S, Stump.Side / 2)]; var mid = all.Aggregate((a, b) => a + b) / all.Length; return (mid.X, mid.Z, all.Max(q => Exact.Far(q, mid)) + 2.5f); });
+    private static bool Away(Vector3 p) { var (mx, mz, far) = Round.Value; float x = p.X - mx, z = p.Z - mz; return x * x + z * z > far * far; }
+    public static bool Clear(Vector3 p) { if (Away(p)) return false; var (s, _) = Roadside.Along(Road, p); if (s is < 355 or > 460) return false; for (int i = -1; i <= Six; i++) if (Exact.Far(p, At(i)) < 1.5f) return true; return Exact.Far(p, On(Post.S, Post.Side)) < 1.6f || Exact.Far(p, On(Stump.S, Stump.Side)) < 2.2f || Exact.Far(p, On(Stump.S, Stump.Side / 2)) < 2.4f; }
+    public static bool Trodden(Vector3 p) { if (Away(p)) return false; var (s, _) = Roadside.Along(Road, p); if (s is > 448 and < 458) return Exact.Far(p, On(Stump.S, Stump.Side)) < 1.5f; if (s is < 362 or > 380) return false; for (int i = -1; i <= Six; i++) if (Exact.Far(p, At(i)) < .8f) return true; return false; }
 }

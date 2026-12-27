@@ -52,7 +52,7 @@ internal static class Keel
     internal static IEnumerable<Action> Parts() { yield return () => { while (Made.Ahead()) { } }; }
 
     internal static void Solids(Plan plan) { foreach (float x in (float[])[-1.55f, 1.25f]) foreach (int s in (int[])[-1, 1]) plan.Post(On(x, 0, s * .76f), .10f, High); plan.Box(On(0, .22f, -.28f), new(2.6f, .46f, .33f), Place.Value.Turn, default); plan.Box(On(0, High + .32f, 0), new(6.0f, .5f, 1.15f), Place.Value.Turn, default); }
-    internal static bool Stands(Vector3 p, float more) { var d = Vector3.Transform(p, Matrix4x4.CreateTranslation(-At) * Matrix4x4.CreateRotationY(-Place.Value.Turn)); return MathF.Abs(d.X) < 2.4f + more && MathF.Abs(d.Z) < 1.0f + more; }
+    internal static bool Stands(Vector3 p, float more) { float x = p.X - At.X, z = p.Z - At.Z, far = 3.5f + 1.5f * more; if (x * x + z * z > far * far) return false; var d = Vector3.Transform(p, Matrix4x4.CreateTranslation(-At) * Matrix4x4.CreateRotationY(-Place.Value.Turn)); return MathF.Abs(d.X) < 2.4f + more && MathF.Abs(d.Z) < 1.0f + more; }
 
     internal static void Tick(ProjectGame w)
     {

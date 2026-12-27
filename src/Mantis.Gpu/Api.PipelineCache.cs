@@ -103,6 +103,9 @@ public static unsafe partial class Api
         public bool Deferred, Dirty;
         // The build of the game whose looks were all prepared with what this cache holds.
         public string? Looks;
+        // Pipelines that another one replaced before anybody compiled them, by the hash of their recipe, and what the
+        // renderer noted about the other one.
+        public readonly Dictionary<string, int> Replaced = [];
         public string Shaders => Path.Combine(Directory, "shaders");
         public string Index => Path.Combine(Directory, "index.json");
     }
@@ -254,7 +257,12 @@ public static unsafe partial class Api
     /// </summary>
     public static bool KnowsGPULooks(nint device, string build)
     {
-        if (Get<Device>(device).Cache is not { } cache || cache.Looks != build) return false;
+        if (Get<Device>(device).Cache is not { } cache || cache.Looks != build)
+        {
+            // All looks come again now and find out anew what replaces what.
+            Get<Device>(device).Cache?.Replaced.Clear();
+            return false;
+        }
         // Opening the cache made everything a session older. What the last session used, or kept like this, has an age of one.
         foreach (var entry in cache.Entries.Values)
             if (entry.Idle == 1) entry.Idle = 0;
@@ -285,6 +293,12 @@ public static unsafe partial class Api
                 json.WriteNumber("format", RecipeFormat);
                 json.WriteString("driver", cache.Driver);
                 if (cache.Looks != null) json.WriteString("looks", cache.Looks);
+                if (cache.Replaced.Count > 0)
+                {
+                    json.WriteStartObject("replaced");
+                    foreach (var (recipe, note) in cache.Replaced) json.WriteNumber(recipe, note);
+                    json.WriteEndObject();
+                }
                 json.WriteStartArray("entries");
                 foreach (var (key, entry) in cache.Entries)
                 {
@@ -409,6 +423,8 @@ public static unsafe partial class Api
                 return;
             }
             if (root.TryGetProperty("looks", out var looks)) cache.Looks = looks.GetString();
+            if (root.TryGetProperty("replaced", out var replaced))
+                foreach (var one in replaced.EnumerateObject()) cache.Replaced[one.Name] = one.Value.GetInt32();
             foreach (var item in root.GetProperty("entries").EnumerateArray())
             {
                 cache.Entries[item.GetProperty("key").GetString()!] = new CacheEntry
@@ -426,6 +442,7 @@ public static unsafe partial class Api
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             cache.Entries.Clear();
+            cache.Replaced.Clear();
             cache.Looks = null;
             counters.Invalidated = "unreadable";
         }
