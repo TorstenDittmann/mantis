@@ -205,24 +205,44 @@ public partial class GpuHost
     private const UnusedFeatures Tested = UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
         | UnusedFeatures.ContactShadows | UnusedFeatures.CloudShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows | UnusedFeatures.LiveReflections;
 
-    // Specialized only finds a richer program that came first. When a loading screen prepares a plain title before the
-    // game behind it, each surface would compile twice. Drop the planned programs that a later one can stand in for.
+    // The opening looks may each need something the others lack. Keep the union of their runtime-tested features,
+    // leaving out only what every look disables. The base program fixes the material, target and sample count.
+    // Keep every other variant choice exact, including the sun texture dimension and depth state.
     private void MergePlannedPrograms()
     {
-        foreach (var programs in _specialized.GroupBy(p => p.Key.Pipeline).Where(g => g.Skip(1).Any()).ToList())
-            // The plainest first, so that each one ends at a program that stays.
-            foreach (var (key, handle) in programs.OrderByDescending(p => int.PopCount((int)p.Key.Variant.Unused)).ToList())
+        var groups = _specialized.GroupBy(p => (p.Key.Pipeline, Variant: p.Key.Variant with
+        {
+            Unused = p.Key.Variant.Unused & ~Tested
+        }));
+        foreach (var group in groups.Where(g => g.Skip(1).Any()).ToList())
+        {
+            // Prefer an existing superset, even one the cache has already built. Only combine remaining requests
+            // that have draws in the queue. Never broaden a program that is in use or on a compiler thread.
+            var pending = group.Where(p => IsGPUPlannedPipeline(_device, p.Value)).ToList();
+            foreach (var candidate in pending.ToArray())
             {
-                var (pipeline, variant) = key;
-                nint richer = programs.Where(p => p.Key.Variant != variant && _specialized.ContainsKey(p.Key)
-                    && (p.Key.Variant.Unused & ~variant.Unused) == 0
-                    && p.Key.Variant with { Unused = variant.Unused } == variant
-                    && (variant.Unused & ~p.Key.Variant.Unused & ~Tested) == 0).Select(p => p.Value).FirstOrDefault();
-                if (richer == 0 || !ReplaceGPUPlannedPipeline(_device, handle, richer)) continue;
-                _specialized.Remove(key);
-                _richer[key] = richer;
-                foreach (var other in _richer.Where(r => r.Value == handle).Select(r => r.Key).ToList()) _richer[other] = richer;
+                var unused = candidate.Key.Variant.Unused;
+                var existing = group.FirstOrDefault(p => p.Value != candidate.Value && _specialized.ContainsKey(p.Key)
+                    && (p.Key.Variant.Unused & ~unused) == 0);
+                if (existing.Value == 0) continue;
+                Replace(candidate.Key, candidate.Value, existing.Value);
+                pending.Remove(candidate);
             }
+            if (pending.Count < 2) continue;
+            var (pipeline, variant) = group.Key;
+            var combined = variant with { Unused = pending.Select(p => p.Key.Variant.Unused).Aggregate((a, b) => a & b) };
+            nint richer = _specializable[pipeline](combined);
+            _specialized.Add((pipeline, combined), richer);
+            foreach (var (key, handle) in pending) Replace(key, handle, richer);
+        }
+
+        void Replace((nint Pipeline, ShaderVariant Variant) key, nint handle, nint richer)
+        {
+            if (!ReplaceGPUPlannedPipeline(_device, handle, richer)) return;
+            _specialized.Remove(key);
+            _richer[key] = richer;
+            foreach (var other in _richer.Where(r => r.Value == handle).Select(r => r.Key).ToList()) _richer[other] = richer;
+        }
     }
 
     // Destroy a program and any specialized copies of it. ReleasePipeline keeps it for a later request instead.

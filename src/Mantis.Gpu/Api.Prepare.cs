@@ -13,7 +13,14 @@ public static unsafe partial class Api
     /// <param name="Name">What the renderer called it, such as the program, its state and the features it keeps.</param>
     /// <param name="Ms">The time spent on it, with its shader modules. A browser page that compiles in the background reports only the call.</param>
     /// <param name="Prepared">True when it was compiled ahead of its first draw.</param>
-    public readonly record struct GPUPipelineBuild(string Name, double Ms, bool Prepared);
+    public readonly record struct GPUPipelineBuild(string Name, double Ms, bool Prepared)
+    {
+        /// <summary>Binding signatures distinguish texture and vertex layouts with the same program name.</summary>
+        public ulong FragmentSignature { get; init; }
+        public ulong VertexSignature { get; init; }
+        /// <summary>Whether an actual draw has bound this build since compilation. Planning does not count.</summary>
+        public bool Drawn { get; init; }
+    }
 
     private sealed class PipelinePlan
     {
@@ -47,6 +54,15 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         return owner.Plan.Queue.Count(Wanted) + owner.Builder.Planned.Values.Count(j => !j.Done)
             + (W.IsBrowser ? N.Browser.CompilingPipelines() : 0);
+    }
+
+    // A pass may bind a program without ever drawing with it. Only queued draws should influence specialization.
+    internal static bool IsGPUPlannedPipeline(nint device, nint pipeline)
+    {
+        var owner = Get<Device>(device);
+        var candidate = Get<Pipeline>(pipeline);
+        return candidate.Variants.Count == 0 && owner.Plan.Queue.Any(q => q.Pipeline == candidate)
+            && !owner.Builder.Planned.Keys.Any(k => k.Item1 == candidate);
     }
 
     /// <summary>
@@ -144,7 +160,8 @@ public static unsafe partial class Api
         Record(pipeline, fragment, vertex, job.Ms, prepared: !stalled);
         var variant = new Variant
         {
-            Handle = job.Handle, VertexTextures = job.Layouts.VertexTextures, FragmentTextures = job.Layouts.FragmentTextures
+            Handle = job.Handle, VertexTextures = job.Layouts.VertexTextures, FragmentTextures = job.Layouts.FragmentTextures,
+            BuildNumber = counters.Builds.Count
         };
         pipeline.Variants[(fragment, vertex)] = variant;
         return variant;
