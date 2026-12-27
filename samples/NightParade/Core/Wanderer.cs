@@ -376,7 +376,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     }
     /// <summary>The leaves of the gate are no wall for the ground, only for whoever walks against them.</summary>
     private bool Barred(Vector3 from, Vector3 to) => Barred(game, from, to);
-    private static bool Barred(ProjectGame game, Vector3 from, Vector3 to) { if (Far(from, Isle.Of("gatehouse").At) > 4 || game.Fact("gate.end") == "open") return false; Vector2 a = MantisProject.Pass.ShutGate.In(from), b = MantisProject.Pass.ShutGate.In(to); return a.Y > 0 != b.Y > 0 && MathF.Abs(a.X) < 2.1f; }
+    internal static bool Barred(ProjectGame game, Vector3 from, Vector3 to) { if (Far(from, Isle.Of("gatehouse").At) > 4 || game.Fact("gate.end") == "open") return false; Vector2 a = MantisProject.Pass.ShutGate.In(from), b = MantisProject.Pass.ShutGate.In(to); return a.Y > 0 != b.Y > 0 && MathF.Abs(a.X) < 2.1f; }
     /// <summary>Out of a house or round a wall: the reachable spot nearest to where it wants to go, and the way there.</summary>
     private List<Vector3> Out(Vector3 to) => Out(game, to);
     internal static List<Vector3> Out(ProjectGame game, Vector3 to)
