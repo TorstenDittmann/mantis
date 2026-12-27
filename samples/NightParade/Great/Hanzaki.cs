@@ -211,6 +211,18 @@ internal sealed class Hanzaki : Foe
     private int _snaps;
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => _met || Ticks == 0 ? -1 : Mood == Deep.Draws && Ticks <= _snaps ? _snaps - Ticks : Mood == Deep.Snaps && Ticks <= 4 ? 4 - Ticks : -1;
+    public override string NowComes => Mood == Deep.Rolls ? "hanzaki.roll" : Wears_ ? "hanzaki.bell" : "hanzaki.bite"; public override bool CanTurn => Mood != Deep.Rolls;
+    /// <summary>On the water: how far its jaws come, and how wide it rolls.</summary>
+    public override Lands? Marks
+    {
+        get
+        {
+            if (_met) return null; float broad = Body[Skull].Radius + .42f; Vector3 On(Vector3 p) => p with { Y = MathF.Max(Sunken.On(0, _n.Level, 0).Y, Ground.Floor(p)) }; int most = Math.Max(1, _snaps - 4);
+            if (Mood == Deep.Draws && Ticks > 0) return Blade.Lands.Lane(On(Body[Skull].A), Body[Skull].B + Scale(Ahead, MathF.Min(1.35f, MathF.Max(.2f, Far(_aim, Feet) - 1.1f)) + broad), broad, most + 4 - Ticks, most + 4, Tone.Water, 6);
+            if (Mood == Deep.Snaps && Ticks <= Blow + 2) return Blade.Lands.Lane(On(Body[Skull].A), Body[Skull].B + Scale(Ahead, broad), broad, 4 - Ticks, most + 4, Tone.Water, Blow - 2);
+            if (Mood == Deep.Rolls && Ticks < Rolls_ + 26) return Blade.Lands.Lane(On(Body[Tail - 1].B), Body[Trunk].A, Body[Trunk].Radius + .55f, Rolls_ + 6 - Ticks, Rolls_ + 6, Tone.Water, 20); return null;
+        }
+    }
     public override void Touch()
     {
         if (_met) return; var h = _w.Hunter; if (Mood == Deep.Snaps && Ticks is > 2 and <= Blow + 2) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.4f, 0), Body[Skull].A, Body[Skull].B); if (d > Body[Skull].Radius + .42f) return; var a = h.Struck(Wears_ ? 17 : 19, Feet, true, Wears_ ? "hanzaki.bell" : "hanzaki.bite"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried) { _w.Cue(Wears_ ? "lid-shakes" : "gulp", Head, 1.1f); Go(Deep.Reels); } }

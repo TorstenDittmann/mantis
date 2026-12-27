@@ -198,6 +198,14 @@ internal sealed class Sarugami : Foe
 
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => _hit ? -1 : Mood == Rite.Palm && Ticks <= 58 ? 58 - Ticks : Mood == Rite.Sweeps && Ticks <= 47 ? 47 - Ticks : Mood == Rite.Runs && Ticks <= 40 ? 40 - Ticks : Mood == Rite.Spreads && Ticks <= Opens + 4 ? Opens + 4 - Ticks : -1;
+    public override string NowComes => Mood switch { Rite.Palm => "slam", Rite.Sweeps => "sleeve", Rite.Runs => "leap", Rite.Spreads => "embrace", _ => "" }; public override bool CanTurn => Mood is not (Rite.Palm or Rite.Runs or Rite.Spreads);
+    /// <summary>The palm comes down at the end of its lane, the run goes through all of it.</summary>
+    public override Lands? Marks => _hit ? null : Mood switch
+    {
+        Rite.Palm when Ticks is > 0 and <= 61 => Blade.Lands.Lane(Feet, _spot + Scale(Unit(Flat(_spot - Feet)), 1.05f), 1.05f, 58 - Ticks, 58, Tone.Wind, 3),
+        Rite.Runs when Ticks < 78 => Blade.Lands.Lane(Feet, Feet + Scale(Ticks < 34 ? Unit(Flat(_w.Hunter.Feet - Feet)) : _way, 9.5f / 60 * (78 - Math.Max(34, Ticks)) + 1.35f), 1.35f, 40 - Ticks, 40, Tone.Wind, 38),
+        Rite.Spreads when Ticks <= Opens + 13 => Blade.Lands.Fan(Feet, Ahead, 1.95f + 6.5f / 60 * Math.Clamp(Opens + 12 - Ticks, 0, 12), .30f, Opens + 3 - Ticks, Opens, Tone.Wind, 10), _ => null
+    };
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || h.Flying) return; var to = Flat(h.Feet - Feet); float far = Length(to);
