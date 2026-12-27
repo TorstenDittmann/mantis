@@ -182,7 +182,7 @@ internal static class Loft
 
     public static void Solids(Townhouse h, Homestead at, Plan plan)
     {
-        plan.Post(Stake, .10f, 1.9f); var board = Stake + new Vector3(0, 1.36f, 0); plan.Handles.Add(new("loft.sign", board, "Read the board", g => { g.Facts["loft.sign"] = "1"; g.Cue("rub", board, .3f); g.Tell("“The hunter.” The stair beside it leads up to your room. The door is open, and a bowl for the dog stands ready.", 340); }) { Reach = 2.4f, When = g => g.Fact("loft.sign") == "" });
+        var board = Stake + new Vector3(0, 1.36f, 0); plan.Handles.Add(new("loft.sign", board, "Read the board", g => { g.Facts["loft.sign"] = "1"; g.Cue("rub", board, .3f); g.Tell("“The hunter.” The stair beside it leads up to your room. The door is open, and a bowl for the dog stands ready.", 340); }) { Reach = 2.4f, When = g => g.Fact("loft.sign") == "" });
         var (sx, sz) = Dress.Foot(h); const float up = Dress.Rise; float step = Dress.Run / Dress.Steps; for (int i = 0; i < Dress.Steps; i++) at.Solid(plan, sx, sz - (i + .5f) * step, .94f, step, -.2f, (i + 1) * up / Dress.Steps); at.Solid(plan, sx + .02f, sz - Dress.Run - .56f, 1.2f, 1.12f, up - .3f, up);
         // The rail keeps one on the stair, and on the landing.
         at.Solid(plan, sx - .50f, sz - Dress.Run - .56f, .08f, 1.12f, up, up + .95f); at.Solid(plan, sx, sz - Dress.Run - 1.15f, 1.1f, .08f, up, up + .95f);
