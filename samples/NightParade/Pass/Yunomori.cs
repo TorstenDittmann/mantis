@@ -206,7 +206,7 @@ internal static class Yunomori
     internal static readonly (string, Likeness.Kind, bool)[] Folk_ =
     [
         ("goro", Likeness.Kind.Out, false), ("tami", Likeness.Kind.Out, false), ("isaku", Likeness.Kind.Out, false), ("koyuki", Likeness.Kind.Out, false), ("yasu", Likeness.Kind.Out, false), ("tokuji", Likeness.Kind.Out, false), .. Bathers.Names.Select(n => (n, Likeness.Kind.Bathing, n == "toyo")),
-        ("shino", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Within, true), ("tokuji", Likeness.Kind.Within, true), ("koyuki", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Out, true)
+        ("shino", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Within, true), ("tokuji", Likeness.Kind.Within, true), ("koyuki", Likeness.Kind.Within, true), ("koyuki", Likeness.Kind.Within, false), ("isaku", Likeness.Kind.Out, true)
     ];
 
     /// <summary>Koyuki stands before the towel of her mother, and Isaku watches her from the porch. His breath smokes in the cold. Hers does not.</summary>

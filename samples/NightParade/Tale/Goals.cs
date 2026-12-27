@@ -157,6 +157,7 @@ internal static class Goals
     {
         if (Picked(w) is { } picked) return picked; if (First(w) is { } first) return first;
         if (w.Fact("parade.end") == "" && (Eve.Cut(w) || Eve.Called(w))) return Hut(w);
+        if (Homes.TwoHares.Next(w) is { } hare) return Put("hares", hare)! with { Near = true };
         // A story of the land that one has begun and still stands beside.
         // One where nothing has gone on for three minutes is left alone until another one stands still.
         bool looks = w.Fact("goal.open").StartsWith("place."); var by = Island.Steps.Beside(w, looks, w.Fact("goal.aside")); if (by is { } old && Stands(w) > 60 * 180 && Of(w).Goal?.Id.StartsWith(old.Id + ".") == true) { w.Facts["goal.aside"] = old.Id; by = Island.Steps.Beside(w, looks, old.Id); }
