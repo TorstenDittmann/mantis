@@ -22,8 +22,12 @@ internal static partial class Steps
     /// <summary>Which of them one is in the middle of, for whoever shows only what is at hand: the fox when she is there, a place when one stands in it or when the dog leads there.</summary>
     public static string? Here(ProjectGame w)
     {
-        var h = w.Hunter; if (w.Chapter != Chapter.Free) return null; if (Tarn.Of(w).In >= 0 || Meets(w) && Fox(w) != null) return "fox"; if (Far(h.Feet, Nozuchi.Middle) < 45 && Spring(w) != null) return "nozuchi"; if ((Far(h.Feet, WhaleShrine.Umi) < 26 || Far(h.Feet, WhaleShrine.Rock) < 20) && Bay(w) != null) return "whale";
-        if (w.Dog.Mood == Dogs.Heel && w.Dog.Leads is { } led && Small(w, led) != null) return led.Name; return Astray.Here(w) is { } l && Small(w, l) != null ? l.Name : null;
+        var h = w.Hunter; if (w.Chapter != Chapter.Free) return null; if (Tarn.Of(w).In >= 0 || Meets(w) && Fox(w) != null) return "fox"; if (Far(h.Feet, Nozuchi.Middle) < 45 && Spring(w) != null) return "nozuchi"; if ((Far(h.Feet, WhaleShrine.Umi) < 26 || Far(h.Feet, WhaleShrine.Rock) < 20 || w.Fact("whale.ear") != "" && w.Fact("whale.end") == "" && Far(h.Feet, WhaleShrine.Rock) < 230) && Bay(w) is { } bay && (w.Fact("whale.ear") != "" || Far(bay.Item2, h.Feet) < 60)) return "whale";
+        if (!Astray.Done(w, "knots") && Knots.Off(h.Feet) < 9 && Small(w, Astray.Knots) != null) return "knots"; if (w.Fact("sled.box") != "empty" && Far(h.Feet, Astray.Sled.To) < 45 && Small(w, Astray.Sled) != null) return "sled";
+        // Whoever has driven the animals out of the hollow can only go away, and needs no mark for that.
+        if (Refuge.Of(w).Bolted && Far(h.Feet, Astray.Refuge.To) < 60) return null; if (w.Dog.Mood == Dogs.Heel && w.Dog.Leads is { } led && Small(w, led) != null) return led.Name; if (Astray.Here(w) is { } l && Small(w, l) != null) return l.Name;
+        // The dog leads only for a few seconds. Whoever has followed him into a trail is in the middle of it, until they turn back to the road or walk away through the wood.
+        foreach (var way in Astray.All) if (!Astray.Done(w, way.Name) && Far(h.Feet, way.To) < way.Length + 10 && Astray.Along(way, h.Feet) is (> 5, < 9) && Small(w, way) != null) return way.Name; return null;
     }
     private static bool Meets(ProjectGame w) => w.Fact("fox") == "" ? Vixen.Of(w).Now is Vixen.Does.Sees or Vixen.Does.Leads : Kuzuha.Of(w).Now is not (Kuzuha.Does.Away or Kuzuha.Does.Gone) || Coldfire.Of(w).Now is not (Coldfire.Does.Away or Coldfire.Does.Gone) || Whiteout.Of(w).Now is not (Whiteout.Does.Away or Whiteout.Does.Gone);
 
@@ -53,7 +57,7 @@ internal static partial class Steps
         };
         if (s.Now is not (Whiteout.Does.Away or Whiteout.Does.Gone)) return s.Now switch
         {
-            Whiteout.Does.Rises => ("Go on up the road, the storm comes", Vixen.On(Vixen.Along(h.Feet) + 10)), Whiteout.Does.Lost => ("Whistle for your dog [dog]", Vixen.On(Vixen.Along(h.Feet) + 8) + up), Whiteout.Does.Comes => ("Wait until your dog is with you", w.Dog.Feet + up),
+            Whiteout.Does.Rises => ("Go on up the road, the storm comes", Vixen.On(Vixen.Along(h.Feet) + 10)), Whiteout.Does.Lost => ("Stand still and whistle for your dog [dog]", h.Feet), Whiteout.Does.Comes => ("Wait until your dog is with you", w.Dog.Feet + up),
             Whiteout.Does.Leads => ("Walk exactly where your dog walks, there are cracks", w.Dog.Feet + up), _ => !s.Asks ? ("Stand still before the white fox", s.Fox + up) : F("sling") != "" ? ("Tell the white fox where the small one is [look]", s.Fox + up) : ("Unroll the scroll before the white fox [look]", s.Before_)
         };
         // Between the meetings: first what one needs for the answer, then the hour, then the place.
@@ -87,7 +91,7 @@ internal static partial class Steps
     {
         var h = w.Hunter; string end = w.Fact("whale.end"), ear = w.Fact("whale.ear"); var n = Whale.Of(w); var umi = WhaleShrine.Umi + new Vector3(0, .62f, 0); bool rock = WhaleShrine.OnRock(h.Feet), lit = h.Lamp is { Lit: true, Yours: true };
         (string, Vector3)? Mat() => WhaleShrine.Until(w) is { } until ? (until < 12 ? "Sleep on the mat before the whale's stone until morning [look]" : "Sleep on the mat before the whale's stone until it gets dark [look]", WhaleShrine.Umi + new Vector3(0, .1f, 0)) : null;
-        if (end == "sea") return n.Curious ? ("Hold out a hand to the small whale [look]", n.Calf.At with { Y = n.Mother.Sea + .55f } + Scale(n.Calf.Ahead, 1.3f)) : n.Warm ? ("Lay a hand on the big whale [look]", new(n.Mother.At.X - 1.45f, n.Mother.Sea + .35f, Math.Clamp(h.Feet.Z, n.Mother.At.Z - 1, n.Mother.At.Z + 4))) : n.Now == Whale.Does.Meets ? ("Stay on the rock and watch them", n.Mother.At with { Y = n.Mother.Sea + 1 }) : w.Fact("whale.gift") == "" ? ("Pick up what lies on the rock in the bay [look]", WhaleShrine.Back_) : null;
+        if (end == "sea") return n.Curious ? ("Reach out to the small whale [look]", n.Calf.At with { Y = n.Mother.Sea + .55f } + Scale(n.Calf.Ahead, 1.3f)) : n.Warm ? ("Lay a hand on the big whale [look]", new(n.Mother.At.X - 1.45f, n.Mother.Sea + .35f, Math.Clamp(h.Feet.Z, n.Mother.At.Z - 1, n.Mother.At.Z + 4))) : n.Now == Whale.Does.Meets ? ("Stay on the rock and watch them", n.Mother.At with { Y = n.Mother.Sea + 1 }) : w.Fact("whale.gift") == "" ? ("Pick up what lies on the rock in the bay [look]", WhaleShrine.Back_) : null;
         bool lies = n.Now == Whale.Does.Lies; if (end == "grave") return w.Fact("whale.hand") != "" ? null : Mat() ?? (lies && rock ? ("Lay a hand on the bones beside the rock [look]", new(n.Mother.At.X - 1.45f, n.Mother.Sea + .35f, Math.Clamp(h.Feet.Z, n.Mother.At.Z - 1, n.Mother.At.Z + 4))) : ("Wait on the flat rock in the bay until she lies beside it", WhaleShrine.Rock));
         if (ear == "")
         {

@@ -61,7 +61,7 @@ internal sealed class Monkeys
     private static Ape One(Vector3 home, Does act, float size) => new() { Home = home, Goal = home, At = home, Before = home, Act = act, Own = act, Size = MacaqueBody.Size * size };
 
     private int _sat = -1, _fear, _stare, _stared, _near, _took = -1; private Vector3 _stood; private float _down; private bool _begun;
-    public bool Sits => _sat >= 0;
+    public bool Sits => _sat >= 0; public bool Frightened => _fear > 0;
     /// <summary>Where one of them is, for tests.</summary>
     public Vector3 Where(int i) => On(_all[i].At.X, _all[i].At.Y, _all[i].At.Z);
     internal static bool Has(ProjectGame w) => w.Fact("monkeys.has") != "";
@@ -105,7 +105,7 @@ internal sealed class Monkeys
     private void Troop(ProjectGame w, float far)
     {
         var h = w.Hunter; var you = In(h.Feet); var eyes = In(h.Eyes); float speed = Roadside.Speed(w); bool cuts = h.Act is Blade.Act.Draw or Blade.Act.Cut || w.Rival != null;
-        if (far < 9 && (cuts || speed > 4.2f && !Sits) || far < 22 && cuts && w.Rival != null) Scare(w); else if (_fear > 0) _fear--;
+        if (far < 9 && (cuts || speed > 4.2f && !Sits) || far < 22 && cuts && w.Rival != null) Scare(w); else if (_fear > 0) _fear = Math.Max(0, _fear - (Sits ? 8 : 1)); // Whoever sits in the water and does nothing is soon forgiven.
         var thief = _all[Thief]; var comber = _all[Comber]; bool ended = w.Fact("astray.monkeys") != "", has = Has(w);
 
         // The one who combs comes when you have sat for a while, and goes back when you get up.

@@ -81,6 +81,9 @@ internal sealed class Amble(ProjectGame game)
     {
         var h = game.Hunter; var lead = Lead!; _since++; var (mine, _) = Astray.Along(lead, feet); var (yours, off) = Astray.Along(lead, h.Feet); float all = lead.Length, gap = Far(h.Feet, feet), left = all - mine; _came |= yours > _begun + 9;
         (Vector3, float)? Stop() { if (!_came) game.Facts["dog.not." + lead.Name] = Astray.Day(game); (Lead, Act, _left) = (null, null, 200); return null; }
+        // A voice, a page or somebody who asks something does not call it off the trail: it stands, and goes on when all is said. A fight does.
+        bool waits = !Quiet && game.Chapter == Chapter.Free && game.Rival == null;
+        if (waits && Act != "there" && gap < 34) { _since--; return (feet, 0); }
         if (!Quiet && Act != "there" || gap > 34 || off > 40) return Stop();
         if (Act == "point") { if (_since == 70) game.Cue(lead.Mood == Moods.Funny ? "pant" : lead.Mood == Moods.Sad ? "whine" : "growl", feet, .5f); if (_since > 130) (Act, _since) = ("track", 0); return (feet, 0); }
         if (Act == "there")
