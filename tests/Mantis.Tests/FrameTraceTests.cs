@@ -54,7 +54,7 @@ public sealed class FrameTraceTests
     }
 
     [Fact]
-    public void RecentFramesKeepStageAndPhaseNamesIncludingUnusedGpuSlots()
+    public void RecentFramesKeepStageAndPhaseNamesAndGroupTheFogSlots()
     {
         var run = new Run();
         var phases = Enum.GetValues<FramePhase>();
@@ -67,11 +67,16 @@ public sealed class FrameTraceTests
             string key = JsonNamingPolicy.CamelCase.ConvertName(phase.ToString());
             Assert.Equal(1d, frame["phaseMs"]![key]!.GetValue<double>(), 3);
         }
+        var stages = frame["gpuStageMs"]!.AsObject();
+        Assert.Equal(ticks.Length - 2, stages.Count);
         for (int i = 0; i < ticks.Length; i++)
         {
+            if (i is FrameTrace.FogMarch or FrameTrace.FogResolve) continue;
             string key = JsonNamingPolicy.CamelCase.ConvertName(((Mantis.Rendering.FrameStage)i).ToString());
-            Assert.Equal(1d, frame["gpuStageMs"]![key]!.GetValue<double>());
+            Assert.Equal(i == (int)Mantis.Rendering.FrameStage.Atmosphere ? 3d : 1d, stages[key]!.GetValue<double>());
         }
+        Assert.Equal(1d, frame["fogGpuMs"]!["march"]!.GetValue<double>());
+        Assert.Equal(1d, frame["fogGpuMs"]!["resolve"]!.GetValue<double>());
     }
 
     [Fact]
