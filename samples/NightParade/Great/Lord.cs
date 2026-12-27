@@ -192,6 +192,7 @@ internal sealed class Lord : Foe
         float k = Easing.Smooth((Ticks - 70) / 70f); if (Ticks > 70) { var seat = Castle.Hall + Castle.Seat; Feet = Mix(new Vector3(seat.X, Castle.Hall.Y + .28f, seat.Z + .45f), new Vector3(seat.X, Castle.Hall.Y, seat.Z + 3.1f), k); Feet.Y = MathF.Max(Castle.Hall.Y, Feet.Y); }
     }
 
+    public override Blade.Coat Wears(int part) => Ice != 0 ? Blade.Coat.Ice : Blade.Coat.Plate; public override Blade.Drift? Drifts => Blade.Drift.Rime; public override float Recoils => .9f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (!Open && Ice != 0) { _w.Cue("ice-chip", at, 1); _w.Once("No blade goes through this ice.", 200); return .1f; }

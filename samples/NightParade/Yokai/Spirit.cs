@@ -175,6 +175,7 @@ internal sealed class Spirit : Foe
         var answer = h.Struck(24, Feet, true, "snap"); if (answer == Answer.Miss) return; _hit = true; if (answer == Answer.Parried) { _turned = true; Glow = Math.Max(.05f, Glow - .22f); _motion.Push(Scale(Ahead, -2.5f)); Go(SpiritMood.Fallen); _w.Cue("paper", Heart, 1.2f); } else if (answer == Answer.Hit) _w.Cue("flesh", h.Feet, .8f);
     }
 
+    public override Blade.Coat Wears(int part) => part == Lid ? Blade.Coat.Wood : Blade.Coat.Paper; public override Blade.Drift? Drifts => Blade.Drift.Ash; public override float Recoils => .5f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is SpiritMood.Out or SpiritMood.Lodge or SpiritMood.Plead or SpiritMood.Gone) return 0; if (Mood is SpiritMood.Lead or SpiritMood.Wait) { Anger(); }

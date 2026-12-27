@@ -14,9 +14,15 @@ using Mantis.Native;
 using Mantis.Game;
 using MantisProject;
 
-int at = args.Length > 2 ? int.Parse(args[2]) : 0, step = args.Length > 3 ? int.Parse(args[3]) : 3, width = args.Length > 4 ? int.Parse(args[4]) : 800, height = width * 9 / 16, lead = int.Parse(Environment.GetEnvironmentVariable("BEFORE") ?? "4"), until = at > 0 ? at + 30 * step : 60 * 60 * 5;
+int at = args.Length > 2 ? int.Parse(args[2]) : 0, step = args.Length > 3 ? int.Parse(args[3]) : 3, width = args.Length > 4 ? int.Parse(args[4]) : 800, height = width * 9 / 16, lead = int.Parse(Environment.GetEnvironmentVariable("BEFORE") ?? "4"), until = at > 0 ? at + 30 * step : int.Parse(Environment.GetEnvironmentVariable("UNTIL") ?? "18000");
 var g = new ProjectGame { Staged = args[0], Output = new(width, height) }; g.Reset(); var pilot = new Pilot(g, int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "11"), .8f);
-var reads = Environment.GetEnvironmentVariable("SIGNS") != null ? new MantisProject.Blade.Reader("signs", int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "11")) : null; Foe? last_ = null; bool ends = Environment.GetEnvironmentVariable("ENDS") != null, stay = Environment.GetEnvironmentVariable("STAY") != null, near = Environment.GetEnvironmentVariable("NEAR") != null; var wet = Environment.GetEnvironmentVariable("WET") is { } how ? new MantisProject.Yokai.WetWomanGuide(how) : null; PlayerCommand Think()
+var reads = Environment.GetEnvironmentVariable("SIGNS") != null ? new MantisProject.Blade.Reader("signs", int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "11")) : null; Foe? last_ = null; bool ends = Environment.GetEnvironmentVariable("ENDS") != null, stay = Environment.GetEnvironmentVariable("STAY") != null, near = Environment.GetEnvironmentVariable("NEAR") != null; var wet = Environment.GetEnvironmentVariable("WET") is { } how ? new MantisProject.Yokai.WetWomanGuide(how) : null; // HEAVY=1 makes every cut a heavy one.
+int loads = 0; bool heavy = Environment.GetEnvironmentVariable("HEAVY") != null; PlayerCommand Loads(PlayerCommand c)
+{
+    if (!heavy) return c; if ((c.Pressed & PlayerButtons.Fire) != 0 && loads <= 0) { loads = 26; return c; }
+    return loads-- > 0 ? c with { Held = c.Held | PlayerButtons.Fire, Pressed = c.Pressed & ~PlayerButtons.Fire } : c with { Held = c.Held & ~PlayerButtons.Fire, Pressed = c.Pressed & ~PlayerButtons.Fire };
+}
+PlayerCommand Think()
 {
     var press = Plays(); if (reads == null || g.Stage != Stage.Play || g.Hunter.Act == MantisProject.Blade.Act.Down || g.Reading) return press;
     return g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } foe ? reads.Press(g, foe) : press;
@@ -31,7 +37,7 @@ if (at == 0)
     object? last = null; int parry = 999, block = 999; float hurt = 999; HashSet<Foe> begun = [], alive = []; var signs = new Dictionary<Foe, string>(); var facts = new Dictionary<string, string>(g.Facts);
     while (g.Tick < until)
     {
-        g.StepCommand(Think()); var h = g.Hunter; string who = g.Rival?.GetType().Name ?? g.Ape.Mood.ToString();
+        g.StepCommand(Loads(Think())); var h = g.Hunter; string who = g.Rival?.GetType().Name ?? g.Ape.Mood.ToString();
         if (h.Blows.Count > 0 && !Equals(last, h.Blows[^1])) { var b = h.Blows[^1]; last = b; Console.WriteLine($"{g.Tick} {(b.Heavy ? "heavy" : "light")} {h.Way} on {b.Who?.GetType().Name}, {b.Who?.Health:F0} left"); }
         if (h.SinceParry < parry && h.SinceParry < 5) Console.WriteLine($"{g.Tick} parry {who}"); if (h.SinceBlock < block && h.SinceBlock < 5) Console.WriteLine($"{g.Tick} block {who}"); if (h.SinceHurt < hurt && h.SinceHurt < 5) Console.WriteLine($"{g.Tick} hurt {who}"); (parry, block) = (h.SinceParry, h.SinceBlock); hurt = h.SinceHurt;
         foreach (var (key, now) in g.Facts) if (facts.GetValueOrDefault(key) != now) { facts[key] = now; if (now.Length < 12) Console.WriteLine($"{g.Tick} {key} is {now}"); }
@@ -45,7 +51,7 @@ int[] when = Environment.GetEnvironmentVariable("AT") is { } list ? [.. list.Spl
 while (shot < when.Length)
 {
     if (g.Tick == at && ends && g.Foes.Where(f => f.Here).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) is { } falls) { last_ = falls; falls.Wound(1, 9999, falls.Heart, "light"); }
-    g.StepCommand(Think()); if (g.Tick < when[shot] - 20) continue;
+    g.StepCommand(Loads(Think())); if (g.Tick < when[shot] - 20) continue;
     if (g.Tick == when[0] - 20) { for (int i = 0; i < 25; i++) { g.DrawFrame(true, 16 / 9f, 0, 1); Thread.Sleep(80); } host.ResetHistory(); }
     host.Draw(g.DrawFrame(true, 16 / 9f, 0, 1), g.Tick == when[shot] ? Path.Combine(folder, $"{shot++}.png") : null);
 }

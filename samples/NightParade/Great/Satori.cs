@@ -223,6 +223,7 @@ internal sealed class Satori : Foe
     /// <summary>What one opening may cost it. Then it slips out of it.</summary>
     private const float Most = 9;
     private float Lose(float cost, bool slips) { cost = MathF.Min(cost, Most - _bled); if (!Dark) cost = MathF.Min(cost, Health - 48); if (cost <= 0) cost = .4f; _bled += cost; Health -= cost; if (Health <= 0) { Health = 0; Go(Hears.Kneels); _w.Cue("breath", Head, 1); _saidAt = -999; Says("“You do not want this.”"); } else if (slips && _bled >= Most - .1f) Slip(1); return cost; }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Hair; public override Blade.Drift? Drifts => Blade.Drift.Bamboo; public override float Recoils => .7f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; float cost = force * (part == Head_ ? 1.25f : part >= Legs ? .8f : 1); Hurt[part] += cost; _w.Cue("cut", at, .9f); _w.Cue("flesh", at, .6f);

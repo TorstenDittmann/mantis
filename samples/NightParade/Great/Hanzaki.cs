@@ -241,6 +241,7 @@ internal sealed class Hanzaki : Foe
         else if (Mood == Deep.Bursts) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.2f, 0), Body[Skull].A, Body[Throat].B); if (d > .95f) return; if (h.Act is Act.Down || h.Dodging) return; _met = true; Blows++; var off = Flat(h.Feet - Feet); var out_ = Scale(Right(Ahead), Dot(off, Right(Ahead)) >= 0 ? 1 : -1); h.Throw(Scale(out_, 2.4f) + Scale(Ahead, 1.2f), .45f, 24); _w.Stop(5); }
     }
 
+    public override Blade.Coat Wears(int part) => part == Skull && Wears_ ? Blade.Coat.Shell : Blade.Coat.None; public override Blade.Drift? Drifts => Blade.Drift.Water; public override float Recoils => .7f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (Bare && part <= Trunk) part = Throat; Hurt[part] += force; if (part == Skull && Wears_)

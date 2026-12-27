@@ -20,7 +20,7 @@ internal static class Paint
     private static readonly Mesh[] Heats = [Drawn(new(.95f, .80f, .52f, 1), new(.15f, .070f, .012f)), Drawn(new(.80f, .42f, .08f, 1), new(.17f, .058f, .006f)), Drawn(new(.50f, .13f, .03f, 1), new(.07f, .012f, .002f))];
     private static readonly Mesh Stroke = Dabbed(), Light = Drawn(new(.98f, .92f, .74f, 1), new(.42f, .29f, .11f));
     /// <summary>For the loading bar.</summary>
-    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Heats, Light, Stroke, Earth, Pale_, Blots[0].WithShading(Ink)];
+    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Heats, Light, Stroke, Give.Gash, Earth, Pale_, Blots[0].WithShading(Ink)];
     /// <summary>The same ink around a body that bends, for the loading bar.</summary>
     public static Mesh Inked(Mesh mesh) => mesh.WithShading(Ink);
 

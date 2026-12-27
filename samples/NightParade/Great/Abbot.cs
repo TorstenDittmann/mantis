@@ -208,6 +208,7 @@ internal sealed partial class Abbot : Foe
         cost = MathF.Min(cost, most + (Patient ? 6 : 0) - _bled); if (!Glad) cost = MathF.Min(cost, Health - 48); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
         Health = 0; Go(Sermon.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.2f); Says("“And now?” he asks. He really wants to know.", 260); return cost;
     }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Feather; public override Blade.Drift? Drifts => Blade.Drift.Maple; public override float Recoils => .7f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; float cost = force * (part is Head_ or Chest ? .60f : part is WingL or WingR ? .35f : .5f); _w.Cue("flesh", at, .7f);
