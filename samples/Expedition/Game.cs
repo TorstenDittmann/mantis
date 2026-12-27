@@ -185,7 +185,10 @@ public sealed class ProjectGame : CommandGame
         _yaw = -.25f;
         _heading = -.3f;
         _hour = Hours(0);
-        _gaze = -Vector3.UnitZ;
+        _eyes = _gaze = -Vector3.UnitZ;
+        _gazeAt = "far";
+        _gust = 0;
+        Array.Clear(_shapes);
         _shift = default;
         _mantle = _haulTick = _fade = _cuts = _flagTick = _takeovers = _climbs = 0;
         _takeover = _sceneTick = -1;
@@ -700,7 +703,7 @@ public sealed class ProjectGame : CommandGame
     {
         Vector3 ahead = new(Sin(_heading), 0, -Cos(_heading));
         var head = Dress.World(_bones, Climber.Head) * _place;
-        Vector3 want = ahead, eyes;
+        Vector3 want = ahead;
         float speed = .22f;
         if (_scene.Playing)
         {
@@ -729,16 +732,23 @@ public sealed class ProjectGame : CommandGame
         want = Vector3.Normalize(want);
         _gaze = Vector3.Normalize(_gaze + (want - _gaze) * (1 - Exp(-Dt / speed)));
         // Eyes jump ahead of the head and never stand quite still.
-        int look = Tick / 47;
-        eyes = want + new Vector3(Hash(look, 1) - .5f, (Hash(look, 2) - .5f) * .6f, Hash(look, 3) - .5f) * (_gazeAt == "camera" ? .015f : .07f);
+        int interval = Tick / 60;
+        int look = Tick % 60 < 12 + 32 * Hash(interval, 4) ? interval : interval + 1;
+        var fixation = want + new Vector3(Hash(look, 1) - .5f, (Hash(look, 2) - .5f) * .6f, Hash(look, 3) - .5f) * (_gazeAt == "camera" ? .015f : .07f);
 
         Aim(Climber.Neck, _gaze, .35f, .5f);
         Aim(Climber.Head, _gaze, .62f, .6f);
-        Aim(Climber.EyeL, eyes, 1, .42f);
-        Aim(Climber.EyeR, eyes, 1, .42f);
+        // A saccade takes a few ticks. Converge on the lens when she meets our eyes.
+        _eyes = Vector3.Normalize(Vector3.Lerp(_eyes, fixation, .52f));
+        var convergence = (_gazeAt == "camera" ? .5f : 0) *
+            ((Dress.World(_bones, Climber.EyeL) * _place).Translation - (Dress.World(_bones, Climber.EyeR) * _place).Translation);
+        Aim(Climber.EyeL, _eyes - convergence, 1, .42f);
+        Aim(Climber.EyeR, _eyes + convergence, 1, .42f);
         _head = (Dress.World(_bones, Climber.Head) * _place).Translation + new Vector3(0, .06f, 0);
     }
 
+    private Vector3 _eyes;
+    private float _gust;
     private string _gazeAt = "far";
     private static float Hash(int a, int b) => Peak.Pick(new(a * 1.37f, 0, b * 2.11f), 77);
 
@@ -757,6 +767,46 @@ public sealed class ProjectGame : CommandGame
     }
 
     // ---- Camera and face
+
+    // Layer short reactions over the slower expression changes, on the same clock as the body.
+    private void React()
+    {
+        ref float Shape(string name) => ref _shapes[Climber.Model.FindMorph(name)];
+        float phase = _breath - Floor(_breath);
+        float inhale = Ease(0, .26f, phase) * Ease(.52f, .33f, phase);
+        float exhale = Ease(.39f, .63f, phase) * Ease(.93f, .68f, phase);
+        float strain = Shape("mouthPressLeft") / .45f;
+        float smile = Shape("mouthSmileLeft");
+        float air = (.035f + .13f * _effort) * (1 - strain) * (1 - .75f * smile);
+        Shape("jawOpen") += air * (.48f * inhale + exhale);
+        Shape("mouthShrugLower") += .38f * air * exhale;
+        Shape("noseSneerLeft") += .08f * inhale * _effort;
+        Shape("noseSneerRight") += .07f * inhale * _effort;
+
+        // Lids follow the vertical component of the eye rotation relative to the skull.
+        var up = Vector3.Transform(Vector3.UnitY, Spun(_bones, Climber.Head) * Quaternion.Inverse(Rests[Climber.Head]));
+        float pitch = Vector3.Dot(Vector3.TransformNormal(up, _place), _eyes);
+        float wind = -Vector3.Dot(Weather.Wind(Tick).At(_head), _eyes) * Gale();
+        _gust = float.Lerp(_gust, Ease(3, 10, wind), .085f);
+        // A quick protective blink when the glare hits, then another as she looks down.
+        float glare = Ease(132, 136, _sceneTick) * Ease(151, 140, _sceneTick);
+        float glance = Ease(232, 236, _sceneTick) * Ease(246, 238, _sceneTick);
+        float blink = Max(Shape("eyeBlinkLeft"), Max(glare, glance));
+        Shape("eyeBlinkLeft") = Shape("eyeBlinkRight") = blink;
+        float open = 1 - blink;
+        Shape("eyeLookDownLeft") = Shape("eyeLookDownRight") = .55f * Ease(0, -.42f, pitch) * open;
+        Shape("eyeLookUpLeft") = Shape("eyeLookUpRight") = .38f * Ease(0, .42f, pitch) * open;
+        float squint = .21f * _gust * (1 - Shape("eyeWideLeft") * 3);
+        Shape("eyeSquintLeft") = Min(1, Shape("eyeSquintLeft") + squint) * open;
+        Shape("eyeSquintRight") = Min(1, Shape("eyeSquintRight") + .82f * squint) * open;
+        Shape("eyeWideLeft") *= open;
+        Shape("eyeWideRight") *= open;
+        Shape("cheekSquintLeft") += .11f * _gust;
+        Shape("cheekSquintRight") += .09f * _gust;
+
+        // One corner lifts first as she begins to smile.
+        Shape("mouthSmileRight") *= .62f + .38f * Ease(.14f, .67f, smile);
+    }
 
     private void Film(PlayerCommand command, Vector3 feet)
     {
@@ -810,6 +860,7 @@ public sealed class ProjectGame : CommandGame
         Array.Clear(_shapes);
         for (int i = 0; i < _shapes.Length; i++) _shapes[i] = Climber.Model.MorphDefaults[i];
         _face.Evaluate(_shapes);
+        React();
 
         var pose = _camera.Pose;
         if (_camera.Shot == shot)
@@ -899,6 +950,7 @@ public sealed class ProjectGame : CommandGame
                 ["face"] = new JsonObject
                 {
                     ["expression"] = _face.Expression, ["smile"] = Q(Shape("mouthSmileLeft")), ["wonder"] = Q(Shape("browInnerUp")), ["blink"] = Q(Shape("eyeBlinkLeft")), ["strain"] = Q(Shape("browDownLeft")),
+                    ["jaw"] = Q(Shape("jawOpen")), ["smileRight"] = Q(Shape("mouthSmileRight")), ["down"] = Q(Shape("eyeLookDownLeft")),
                 },
                 ["scene"] = new JsonObject { ["tick"] = _sceneTick, ["seen"] = _sceneDone, ["takeovers"] = _takeovers, ["returning"] = _takeover >= 0 },
                 ["flag"] = new JsonObject { ["raised"] = Q(Raised), ["up"] = _flagTick > 0 },
