@@ -136,7 +136,7 @@ internal static class Rooms
         Put(fine, new(-1.9f, 1.95f, -z + .06f), 0, Cape); Put(fine, new(-1.25f, 1.95f, -z + .05f), 0, Hat); Put(m, new(-3.0f, Raised, -.30f), .2f, q => Chest(q, .80f, .72f, .42f)); Put(fine, new(-3.02f, Raised + .72f, -.32f), .3f, q => Things.Lamp(q)); Put(m, new(-2.35f, Entry, z - .45f), .1f, q => Firewood(q, .95f, .70f, .36f)); Put(m, new(1.1f, Entry, z - .4f), .5f, q => Tub(q, .24f, .34f, true, .7f)); m.Slab(Looks.Pillar, new(-1.3f, Entry + .06f, at.Edge + .25f), new(1.4f, .13f, .34f), 0, new(.95f, .85f, .74f), 7); for (int i = 0; i < 3; i++) foreach (int s in (int[])[-1, 1]) Put(fine, new(-.35f + i * .32f + s * .055f, Entry, at.Edge + .30f), PI + .2f * (Dice(i + s + 600) - .5f), q => Sandal(q, i == 2 ? .16f : .25f));
         // The bed of the child: a thick quilt thrown back. All others sleep at the fire, and hers stands at the coldest wall.
         var b = Bed; m.Box(Looks.Tatami, new(1.0f, .05f, 1.75f), b + new Vector3(0, .025f, 0), null, .01f); fine.Sheet(Looks.Linen, (u, v) => b + new Vector3((u - .5f) * .84f, .06f + .055f * Pow(1 - Pow(Abs(u * 2 - 1), 6), .5f) * Pow(1 - Pow(Abs(v * 2 - 1), 10), .5f) + .008f * Maker.Wave(u * 5, v * 7, 1045), (v - .5f) * 1.55f), 24, 34, Vector3.UnitY, (u, v) => new(u * .9f, v * 1.6f)); fine.Sheet(Looks.Quilt, (u, v) => { float e = Max(Pow(Abs(u * 2 - 1), 5), Pow(Abs(v * 2 - 1), 5)); return b + new Vector3((u - .5f) * .98f + .06f * Sin(v * 5), .10f + .11f * (1 - e) + .022f * Maker.Wave(u * 6, v * 6, 1046) + .05f * Exp(-Pow((v - .1f) / .09f, 2)) - .05f * e, -.12f + v * .92f); }, 44, 44, Vector3.UnitY, (u, v) => new(u, v), (u, v) => { float c = Abs((u * 6 % 1) - .5f) + Abs((v * 6 % 1) - .5f); return new(c < .20f ? new(5, 4.2f, 3) : new(1.1f, 1.1f, 1.1f), 1); });
-        fine.Tube(Looks.Indigo, [b + new Vector3(-.19f, .15f, -.66f), b + new Vector3(0, .155f, -.67f), b + new Vector3(.19f, .15f, -.66f)], t => .062f * Pow(Max(.05f, Sin(PI * Math.Clamp(t, .02f, .98f))), .25f), new(1.5f, 1.4f, 1.3f), 14, null, 0, true); m.Slab(Looks.Black, Rabbit + new Vector3(0, .012f, 0), new(.26f, .022f, .20f), .3f);
+        fine.Tube(Looks.Indigo, [b + new Vector3(-.19f, .15f, -.66f), b + new Vector3(0, .155f, -.67f), b + new Vector3(.19f, .15f, -.66f)], t => .062f * Pow(Max(.05f, Sin(PI * Math.Clamp(t, .02f, .98f))), .25f), new(1.5f, 1.4f, 1.3f), 14, null, 0, true); m.Slab(Looks.Hinoki, Rabbit + new Vector3(0, .012f, 0), new(.44f, .022f, .36f), .3f, new(.62f, .46f, .32f));
     }
     /// <summary>What stands and hangs over the glow. The flames go round it, so it throws no shadow, or half of the room would be black.</summary>
     private static readonly House Over = new("yunomori-over", (m, fine, _) =>
@@ -151,7 +151,7 @@ internal static class Rooms
     private static readonly House Hare = new("yunomori-hare", (m, _, _) =>
     {
         m.Sheet(Looks.Flour, (u, v) => { float a = u * Tau, q = v * PI / 2, long_ = 1 + .25f * Cos(a); return new(Cos(a) * Sin(q) * .062f * long_, .074f * Cos(q) + .003f * Maker.Wave(Cos(a) * Sin(q) * 5, Sin(a) * Sin(q) * 5, 1047), Sin(a) * Sin(q) * .052f); }, 34, 16, Vector3.UnitY, (u, v) => new(u * .3f, v * .1f), (_, _) => new(1.9f, 2.0f, 2.2f, 1), (u, v, n) => { var o = new Vector3(Cos(u * Tau) * Sin(v * PI / 2), Cos(v * PI / 2), Sin(u * Tau) * Sin(v * PI / 2)); return Vector3.Dot(n, o) < 0 ? -n : n; });
-        foreach (int s in (int[])[-1, 1]) { m.Sheet(Looks.Leafy, (u, v) => new(.030f - v * .062f, .068f + .018f * Sin(v * PI) - .006f * v, s * .014f + (u - .5f) * .018f * Sin(PI * Clamp(v, .04f, .97f)) + s * .012f * v), 6, 12, Vector3.UnitY, (u, v) => new(u * .02f, v * .06f), (_, _) => new(1.6f, 2.0f, 1.3f, 1)); m.Add(Looks.Fruit, Solid.Sphere(.0055f, 10, 8).Mesh, Matrix4x4.CreateTranslation(.060f, .046f, s * .022f), new(1.2f, .15f, .10f)); }
+        foreach (int s in (int[])[-1, 1]) { m.Sheet(Looks.Leafy, (u, v) => new(.030f - v * .090f, .068f + .020f * Sin(v * PI) + .034f * v, s * .014f + (u - .5f) * .030f * Sin(PI * Clamp(v, .04f, .97f)) + s * .012f * v), 6, 12, Vector3.UnitY, (u, v) => new(u * .02f, v * .06f), (_, _) => new(.50f, .95f, .32f, 1)); m.Add(Looks.Fruit, Solid.Sphere(.0085f, 10, 8).Mesh, Matrix4x4.CreateTranslation(.060f, .046f, s * .022f), new(1.2f, .15f, .10f)); }
     }, 1);
     private static float Clamp(float x, float a, float b) => Math.Clamp(x, a, b);
 
@@ -166,7 +166,7 @@ internal static class Rooms
         Made("yunomori-dressing", Bath, Dressing, new() { House = null!, At = Bath.House.At.At, Turn = Bath.House.At.Turn, Lamps = [(Lamp + new Vector3(0, -.08f, 0), new Vector3(1, .58f, .27f) * 2.6f, 12, true), (Stones + new Vector3(0, .62f, 0), new Vector3(1, .36f, .12f) * .34f, 4, false), (new(0, 1.55f, -1.9f), new Vector3(1, .60f, .30f) * .22f, 5, false), (new(-Bath.X + 1.15f, Raised + .75f, 1.55f), new Vector3(1, .60f, .30f) * .20f, 5, false)] }),
         Made("yunomori-fishers", Isaku, Fishers, new() { House = null!, At = Isaku.House.At.At, Turn = Isaku.House.At.Turn, Hearth = Fire + new Vector3(0, -.08f, 0), Lamps = [(Fire + new Vector3(.02f, .42f, .02f), new Vector3(1, .50f, .20f) * .95f, 10, true), (new(-2.92f, Raised + 1.02f, -.22f), new Vector3(1, .60f, .28f) * .26f, 7, false)] })
     ];
-    public static void Ahead() { foreach (var home in All) while (home.House.Ahead()) { } _ = Tub_.Value; foreach (var thing in (House[])[Over, Hare, Hangs]) while (thing.Ahead()) { } }
+    public static void Ahead() { foreach (var home in All) while (home.House.Ahead()) { } _ = Tub_.Value; foreach (var thing in (House[])[Over, Hare, Hangs]) while (thing.Ahead()) { } TwoHares.Ahead(); }
     public static void Solids(Plan plan)
     {
         foreach (var plot in (Plot[])[Bath, Isaku]) Solids(plot, plan); var at = Bath.House.At; float x = Bath.X; at.Solid(plan, 0, Screen - .12f, x * 2, .30f, Raised, Top); at.Solid(plan, -x + .24f, .75f, .50f, 2.5f, Raised, 2.0f); at.Solid(plan, x - .62f, 1.42f, 1.1f, .9f, Raised, 1.6f); at.Solid(plan, Stones.X, Stones.Z, 1.0f, .75f, Raised, .95f); at.Solid(plan, 2.0f, Screen + .24f, 1.3f, .32f, Raised, 1.1f);
@@ -191,6 +191,10 @@ internal static class Rooms
     /// <summary>Where Shino sits, and whether she does.</summary>
     public static Vector3 Shino => Bath.House.At.On(Bath.X - .60f, Raised + .985f, 1.46f);
     public static bool Counts(ProjectGame w) => w.Hour is > 6 and < 22.5f && !ColdWater.Night(w);
+    /// <summary>Whether the fishers are in their house, and whether the old man is at his fire. In the morning he sits on the ice, but whoever wakes in his house sees him before he goes.</summary>
+    internal static bool Home(ProjectGame w) => w.Hour is not (> 15 and < 21.5f) and not (> 1 and < 6) && !ColdWater.Night(w);
+    internal static bool Sits(ProjectGame w) => Home(w) && !Fishing.Here(w);
+    internal static Vector3 AtFire => Isaku.House.At.On(Fire.X - .86f, Raised + .028f, Fire.Z - .05f);
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var bath = Bath.House.At; float far = Vector3.Distance(canvas.Eye, bath.On(0, 1, 0)); if (far < 40)
@@ -206,8 +210,8 @@ internal static class Rooms
                 Folk.People.Draw(canvas, new("shino", seat, over, sees ? canvas.Eye : bath.On(.2f, Raised + .3f, .9f), true, Neighbours.Says(game, "shino").Text, Neighbours.Says(game, "shino").Since, Within: true));
             }
         }
-        var home = Isaku.House.At; if (Vector3.Distance(canvas.Eye, home.On(0, 1, 0)) > 30) return; Over.Draw(canvas, home.Place, RenderPass.Color); Hare.Draw(canvas, Matrix4x4.CreateRotationY(2.5f) * Matrix4x4.CreateTranslation(Rabbit + new Vector3(0, .023f, 0)) * home.Place);
-        if (game.Hour is > 15 and < 21.5f || ColdWater.Night(game)) return; if (game.Hour is > 1 and < 6) return; Vector3 Way(float x, float z) => Vector3.Normalize(home.On(x, 0, z) - home.On(0, 0, 0)); var fire = home.On(Fire.X, Raised + .3f, Fire.Z);
-        Folk.People.Draw(canvas, new("isaku", home.On(Fire.X - .86f, Raised + .028f, Fire.Z - .05f), Way(1, 0), fire, true, Within: true)); if (!Tale.Parting.Abroad(game)) Folk.People.Draw(canvas, new("tokuji", home.On(Fire.X, Raised + .028f, Fire.Z - .88f), Way(0, 1), home.On(Fire.X - .86f, Raised + .8f, Fire.Z), true, Within: true)); Folk.People.Draw(canvas, new("koyuki", home.On(-2.55f, Raised + .028f, Isaku.Edge - .45f), Way(.8f, -.6f), home.On(Rabbit.X, Raised, Rabbit.Z), true, Within: true));
+        var home = Isaku.House.At; if (Vector3.Distance(canvas.Eye, home.On(0, 1, 0)) > 30) return; Over.Draw(canvas, home.Place, RenderPass.Color); TwoHares.Draw(canvas, game, Hare);
+        if (!Home(game)) return; Vector3 Way(float x, float z) => Vector3.Normalize(home.On(x, 0, z) - home.On(0, 0, 0)); var fire = home.On(Fire.X, Raised + .3f, Fire.Z);
+        var (says, since) = TwoHares.Isaku(game); if (says == null) (says, since) = Neighbours.Says(game, "isaku"); if (Sits(game)) Folk.People.Draw(canvas, new("isaku", AtFire, Way(1, 0), says != null && !says.Contains("Seven winters") ? canvas.Eye : fire, true, says, since, Within: true)); if (!Tale.Parting.Abroad(game)) Folk.People.Draw(canvas, new("tokuji", home.On(Fire.X, Raised + .028f, Fire.Z - .88f), Way(0, 1), home.On(Fire.X - .86f, Raised + .8f, Fire.Z), true, Within: true));
     }
 }

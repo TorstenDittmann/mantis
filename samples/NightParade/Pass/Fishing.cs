@@ -24,8 +24,8 @@ internal static class Fishing
     private static float Dice(int i) => Maker.Dice(i, 91);
 
     public static Vector3 Mouth => On(Seat.X, .74f, Seat.Z + .16f); public static Vector3 Out => Vector3.TransformNormal(Vector3.Normalize(new Vector3(0, -.2f, 1)), Place);
-    /// <summary>He is here from the first light until noon.</summary>
-    public static bool Here(ProjectGame w) => w.Hour is > 6.2f and < 12.5f;
+    /// <summary>He is here from the morning until noon. Before that he sits at his fire, see Rooms.Sits.</summary>
+    public static bool Here(ProjectGame w) => w.Hour is > 7.4f and < 12.5f;
 
     private static readonly Lazy<(House House, Mesh Snow)> Made = new(() =>
     {

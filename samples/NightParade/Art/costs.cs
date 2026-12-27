@@ -13,7 +13,7 @@ using MantisProject.Skies;
 string Take(string name, string other) { int at = Array.IndexOf(args, name); if (at < 0) return other; string value = args[at + 1]; args = [.. args[..at], .. args[(at + 2)..]]; return value; }
 var size = Take("--size", "960x540").Split('x').Select(int.Parse).ToArray(); int rounds = int.Parse(Take("--rounds", "3")), frames = int.Parse(Take("--frames", "6")); float scale = float.Parse(Take("--scale", "1"), System.Globalization.CultureInfo.InvariantCulture); string picture = Take("--picture", "");
 string[] tries = ["all", .. args.Length > 1 ? args[1..] : ["clouds", "strokes", "mist", "lamps", "s10", "air"]];
-var game = new ProjectGame { Staged = args[0], Output = new(size[0], size[1]) }; game.Reset(); foreach (float _ in game.Loading()) { }
+var game = new ProjectGame { Staged = args[0], Output = new(size[0], size[1]) }; game.Reset(); game.Rehearse();
 using var host = new NativeHost(size[0], size[1], true, "Night Parade", "standard") { ProfileFrames = true, Resolution = new(null, scale, scale) };
 for (int i = 0; i < 90; i++) game.StepCommand(i == 29 ? new(Held: Mantis.Game.PlayerButtons.Jump, Pressed: Mantis.Game.PlayerButtons.Jump) : default);
 for (int i = 0; i < 20; i++) { game.DrawFrame(true, size[0] / (float)size[1], 0, 1); Thread.Sleep(80); }

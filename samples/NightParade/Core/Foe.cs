@@ -46,6 +46,8 @@ internal abstract class Foe(int bones)
     public virtual bool CanTurn => true;
     /// <summary>Where the blow that is on its way lands, painted on the ground. Null for one that is answered at any distance, or that nobody has to be shown.</summary>
     public virtual Blade.Lands? Marks => null;
+    /// <summary>What helps against it now, for the goal on the picture: one sentence with its key, and where one does it. Few of them, each for one stretch of the fight and not for one blow: whoever fights cannot read a new one every second. Null for a foe that steel and a guard are enough for.</summary>
+    public virtual (string Do, Vector3 At)? Helps => null;
     /// <summary>A blade does something to it. Nobody is told to cut at what no steel goes through.</summary>
     public virtual bool Cuttable => true;
     /// <summary>A paper with a name does something to it now.</summary>
