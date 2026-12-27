@@ -40,6 +40,11 @@ internal sealed class Air
     /// <summary>How much of a ring stands around the moon: in the thin veil of spring, and in the frost over the snow.</summary>
     private static float Ring(ProjectGame w, Vector3 at, in Spell air) => Night(w) * (1 - MathF.Min(1, 4 * (air.Rain + air.Snow))) * Year.At(w, Isle.At(at)) switch { Region.White => .8f, Region.Shut => .55f, _ => 0 };
 
+    /// <summary>The hours that have passed since the first noon.</summary>
+    internal static float Clock(ProjectGame w) => (Moon.Night(w) + 13) * 24 + (w.Hour < 12 ? w.Hour + 24 : w.Hour);
+    /// <summary>How hard it rains on the wet coast at an hour of <see cref="Clock"/>, from 0 to 1.</summary>
+    internal static float Shower(float clock, float night) => Easing.Smooth((SeededNoise.Value(new Vector2(clock * 1.3f, 3), 17) - .80f - .08f * night) / .10f);
+
     /// <summary>The weather of each season, and how it changes in the course of the day. Rain falls in short showers: grey hours in a row look all alike.</summary>
     internal static Spell Over(ProjectGame w, Vector3 at)
     {
@@ -47,7 +52,7 @@ internal sealed class Air
         if (Drill.Rains) return new(1, .8f, .75f, 0, 0, new(2.4f, 1.1f)) { Wet = 1 };
         var out_ = at - Isle.Middle; float Rolls(float hour) => SeededNoise.Value(new Vector2(hour * .55f, 3), 17);
         // Hours are counted on from noon to noon, so every day has a weather of its own. At night less falls: that belongs to the moon.
-        float now = (Moon.Night(w) + 13) * 24 + (w.Hour < 12 ? w.Hour + 24 : w.Hour), wave = Easing.Smooth((Rolls(now) - .35f - .24f * Night(w)) / .3f), rain = Easing.Smooth((SeededNoise.Value(new Vector2(now * 1.3f, 3), 17) - .80f - .08f * Night(w)) / .10f); // A tenth of all hours, and never longer than two of them, which are six minutes.
+        float now = Clock(w), wave = Easing.Smooth((Rolls(now) - .35f - .24f * Night(w)) / .3f), rain = Shower(now, Night(w)), bow = Bow.Share(w, at); // A tenth of all hours, and never longer than two of them, which are six minutes.
         // The four seasons meet softly over a stretch of road, so one walks out of the snow and into the rain.
         float east = Easing.Smooth(out_.X / 160 + .5f), north = Easing.Smooth(-Pass.Tunnel.South_(at) / 160 + .5f), dark = Easing.Smooth((330 - MathF.Sqrt(out_.X * out_.X + out_.Z * out_.Z)) / 80);
         Spell Of(Region region) { var (from, to, share) = Year.Of(w, region); return share >= 1 ? In(to) : Spell.Mix(In(from), In(to), share); }
@@ -55,7 +60,7 @@ internal sealed class Air
         float night = Night(w); Spell In(Region season) => season switch
         {
             Region.Red => Spell.Mix(Spell.Clear, new(.06f, .35f, 0, 0, 0, new(.7f, .3f)) { Silver = new(.06f, .03f, 0) }, night),
-            Region.Rain => Spell.Mix(Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(.52f, .45f, 0, 0, 0, new(3.6f, 1.6f)) { Wet = .9f, Silver = new(-.12f, .08f, -.03f) }, night), new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, rain),
+            Region.Rain => Spell.Mix(Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(.52f, .45f, 0, 0, 0, new(3.6f, 1.6f)) { Wet = .9f, Silver = new(-.12f, .08f, -.03f) }, night), new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, rain) is var wet_ && bow > 0 ? wet_ with { Rain = MathF.Max(wet_.Rain, .10f * bow), Clouds = MathF.Min(wet_.Clouds, float.Lerp(1, .22f, bow)) } : wet_,
             Region.Shut => Spell.Mix(Spell.Mix(new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = .85f }, new(.10f, .15f, 0, 0, 0, new(.3f, -.1f)) { White = 1, Silver = new(.02f, .02f, .08f) }, night), new(.9f, .5f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
             Region.White => Spell.Mix(new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), new(.28f, .9f, 0, 0, 0, new(.4f, .1f)) { Silver = new(.16f, .05f, 0) }, night), _ => Spell.Mix(new(.8f, .9f, 0, 0, 0, new(1.1f, .4f)), Spell.Mix(new(.28f, .35f, 0, 0, 0, new(1.6f, .5f)), new(.08f, .25f, 0, 0, 0, new(1.2f, .4f)) { Silver = new(.05f, .05f, .02f) }, night), Mountain.Cloud.Above(at, w.Hour))
         };
@@ -100,7 +105,7 @@ internal sealed class Air
         float free = Blade.WindStones.Free(w); if (free > 0) _spell = _spell with { Mist = _spell.Mist * (1 - .85f * free) };
         // Who moves the moon also sweeps the air before it.
         if (Sites.All.Sky(w) is { } made) _spell = _spell with { Mist = _spell.Mist * .3f * (1 - .7f * made.Swept), Clouds = _spell.Clouds * (1 - made.Swept) };
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Free = free, Wide = Tale.Parade.Thin(w), Moons = Moon.Ahead(w), Lit = Moon.Lit(w), Halo = Ring(w, canvas.Eye, _spell), Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Free = free, Wide = Tale.Parade.Thin(w), Moons = Moon.Ahead(w), Lit = Moon.Lit(w), Bow = Bow.Share(w, canvas.Eye), Halo = Ring(w, canvas.Eye, _spell), Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
     }

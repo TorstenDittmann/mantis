@@ -91,6 +91,23 @@ if (args is ["hall"])
     foreach (int seat in (int[])[80, 120, 160, 200, 240, 280, 320]) Is($"the seat at {seat}", Walk((seat - 20, 5.5f), (seat - 9, 7.2f), (seat - 20, 5.5f))); Is("nobody walks through a pillar", Exact.Far(Ground.Walk(MantisProject.Mountain.Hall.On(4, 0, 10), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f) - MantisProject.Mountain.Hall.On(4, 0, 10), .34f), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f)) > .3f);
     Is("the crater is deep", Ground.Height(-787, 90) < Ground.Height(-774, 150) - 35); Console.WriteLine(wrong == 0 ? "all of it works" : $"{wrong} mistakes"); return wrong;
 }
+if (args is ["wedding"])
+{
+    // rounds.cs -- wedding: when a shower ends by day on the roads of the wet coast, do the foxes find a way, do they go when nobody comes close, and are they gone when somebody does?
+    int wrong = 0; void Is(string what, bool so) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; }
+    ProjectGame At(Vector3 p, double yaw) { var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{p.X:0.0},{p.Z:0.0},{yaw:0}@15.6@moon.night=6") }; g.Reset(); for (int i = 0; i < 900 && g.Stage != Stage.Play; i++) g.StepCommand(i % 60 == 0 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return g; }
+    var spots = Isle.Beds.SelectMany(b => b.Where((p, i) => i % 9 == 4)).Where(p => Isle.At(p) == Region.Rain && Isle.At(p) != Region.Dark).ToArray(); int went = 0; Vector3 good = default; var from = new List<int>();
+    Console.WriteLine($"{spots.Length} places on the roads"); for (int k = 0; k < spots.Length; k++)
+    {
+        var g = At(spots[k], k * 137 % 360); int t = 0; for (; t < 9000 && !MantisProject.Skies.Wedding.Of(g).Goes; t++) g.StepCommand(default); if (t >= 9000) continue; went++; from.Add(t); if (good == default) good = spots[k];
+        float near = 99; for (int i = 0; i < 60 * 40; i++) { g.StepCommand(default); if (MantisProject.Skies.Wedding.Of(g) is { Goes: true } n && n.Middle != default) near = MathF.Min(near, Exact.Far(n.Middle, g.Hunter.Feet)); } Console.WriteLine($"{spots[k]:0} after {t / 60} s, the bride comes as near as {near:0} m");
+    }
+    Is($"in most places they find a way: {went} of {spots.Length}", went * 2 > spots.Length); if (went == 0) return 1; Is($"while the sun is out, {from.Min() / 60} to {from.Max() / 60} s after 15:36", from.Min() > 60);
+    var w = At(good, 0); while (!MantisProject.Skies.Wedding.Of(w).Goes) w.StepCommand(default); int last = 0; while (MantisProject.Skies.Wedding.Of(w).Goes && last++ < 9000) { var to = MantisProject.Skies.Wedding.Of(w).Middle - w.Hunter.Eyes; if (MantisProject.Skies.Wedding.Of(w).Middle != default) w.Hunter.Yaw = w.Hunter.YawBefore = Math.Atan2(-to.X, -to.Z); w.StepCommand(default); }
+    Is($"whoever stands and looks sees them pass, {last / 60} s: {w.Fact("wedding")}", w.Fact("wedding") == "seen"); string day = w.Fact("wedding.day"); for (int i = 0; i < 6000; i++) w.StepCommand(default); Is("and not again on this day", !MantisProject.Skies.Wedding.Of(w).Goes && w.Fact("wedding.day") == day);
+    w = At(good, 0); while (MantisProject.Skies.Wedding.Of(w).Middle == default) w.StepCommand(default); int ran = 0; while (MantisProject.Skies.Wedding.Of(w).Goes && ran++ < 6000) { var to = MantisProject.Skies.Wedding.Of(w).Middle - w.Hunter.Feet; if (MantisProject.Skies.Wedding.Of(w).Middle != default) { w.Hunter.FeetBefore = w.Hunter.Feet; w.Hunter.Feet = Ground.Walk(w.Hunter.Feet, Exact.Scale(Exact.Unit(Exact.Flat(to)), .08f), .34f); } w.StepCommand(default); }
+    Is($"whoever goes to them finds nobody, after {ran / 60} s: {w.Fact("wedding")}", w.Fact("wedding") == "startled" && ran < 2400); Console.WriteLine(wrong == 0 ? "all of it works" : $"{wrong} mistakes"); return wrong;
+}
 if (args is ["year"])
 {
     // rounds.cs -- year: does every great hunt move the season on? It plays each ending of each contract with the buttons of a person, sings with the choir, and waits for the hour in which the season changes.
@@ -1799,7 +1816,7 @@ if (args is ["whole", ..])
     var words = Environment.GetEnvironmentVariable("WORDS") == null ? null : new HashSet<string>(); var shelf = new MantisProject.Tale.Shelf(); IEnumerable<string> Follow(ProjectGame g) { shelf.Follow(g); return shelf.Rows.Select(r => r.Text); }
     var g = new ProjectGame { Staged = Environment.GetEnvironmentVariable("FROM"), Leans = fool ? Verdict.None : Wanderer.Mild(kind) }; g.Reset(); if (g.Staged != null) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var player = new Wanderer(g, who, kind, fool); var dice = new Mantis.Core.SeededRandom(who, 4711); long opens = 60 * 60 * 4; int opened = 0; var facts = new Dictionary<string, string>(); string wish = "?", contract = "", place = ""; var worst = new Dictionary<string, int>(); var begun = new HashSet<string>(); int troubles = 0, falls = 0, empty = 0, longest = 0, none = 0; long freeAt = 0; var clock_ = Stopwatch.StartNew(); var visited = new List<string>(); var again = new ProjectGame(); again.Reset(); string At(long t) => $"{t / 216000}:{t / 3600 % 60:00}:{t / 60 % 60:00}"; void Say(string what) => Console.WriteLine($"{At(g.Tick)} {g.Hour,4:F1}h {what}");
     // AFTER=30 goes on for half an hour behind the last night.
-    int over = 0, beyond = 3600 * int.Parse(Environment.GetEnvironmentVariable("AFTER") ?? "0");
+    int shut = 0, over = 0, beyond = 3600 * int.Parse(Environment.GetEnvironmentVariable("AFTER") ?? "0");
     while (g.Tick < most)
     {
         g.StepCommand(player.Think());
@@ -1809,6 +1826,8 @@ if (args is ["whole", ..])
             void Word(string sort, string? text) { if (text is { Length: > 0 } && words.Add(sort + text)) Say($"{sort} [{g.Hour:0.0}h {g.Here?.Id ?? "road"}{(g.Running == null ? "" : ", " + g.Running.Id + " " + g.Fact("hunt." + g.Running.Id))}] {text.Replace("\n", " / ")}"); }
             if (g.VoiceTicks > 0) Word("V", g.Voice); Word("T", g.Line); foreach (var row in Follow(g)) if (row != g.Line && row != g.Voice) Word("T", row); Word("H", g.Offer?.Text); if (g.Tick % 10 == 0 && g.Choosing) foreach (var c in MantisProject.Sites.All.Choices(g) ?? []) Word("?", c.Do); foreach (var (k, v) in g.Tick % 30 == 0 ? g.Facts.Where(f => f.Key.StartsWith("told.") && f.Value.Contains(' ')).ToArray() : []) Word("M", v);
         }
+        // Eyes that stay closed are a black picture for the rest of the game.
+        if (MantisProject.Tale.Words.Closed(g) < .5f) shut = 0; else if (++shut == 900) Say($"TROUBLE eyes closed for 15 s, {contract}");
         if (g.Stage != Stage.Play || g.Chapter != Chapter.Free) continue; if (player.Free && freeAt == 0) { freeAt = g.Tick; Say($"THE FIRST HOUR IS OVER. Knows: {string.Join(", ", player.Knows.Keys)}. Wants: {string.Join(", ", player.Wants)}"); }
         string run = g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id); if (run != contract) { if (contract != "" && (run == "" || run.Split(' ')[0] != contract.Split(' ')[0])) Say($"  contract {contract.Split(' ')[0]} ends: {g.Fact("hunt." + contract.Split(' ')[0])}"); if (run != "") { Say("  contract " + run); begun.Add(run.Split(' ')[0]); } contract = run; }
         if (g.Here?.Id is { } here && here != place) { place = here; if (!visited.Contains(here)) { visited.Add(here); Say("  comes to " + here); } }

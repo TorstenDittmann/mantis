@@ -42,22 +42,22 @@ internal static class Repairs
     public static IEnumerable<Handle> AtKiln(ProjectGame w)
     {
         if (Favour.None || Knelt(w) || Exact.Far(w.Hunter.Feet, Charcoal.Fire) > 9 || !Again(w, "kiln.open", Roars)) yield break;
-        yield return new("kiln.open", Mouth, "Pull the moss out of the kiln", g => { g.Facts["kiln.open"] = g.Tick.ToString(); g.Cue("brush", Mouth, 1); g.Cue("kiln-roars", Mouth, 1); g.Once("The fire in the kiln takes a breath, and roars.", 240); }) { Reach = 2.8f, Fights = true };
+        yield return new("kiln.open", Mouth, "Pull the moss out of the kiln", g => { g.Facts["kiln.open"] = g.Tick.ToString(); g.Cue("moss-out", Mouth, 1); g.Cue("kiln-roars", Mouth, 1); g.Once("The fire in the kiln takes a breath, and roars.", 240); }) { Reach = 2.8f, Fights = true };
     }
     public static IEnumerable<Handle> AtShrine(ProjectGame w)
     {
         if (Favour.None || Knelt(w) || w.Fact("orchard.mirror") != "" || Exact.Far(w.Hunter.Feet, Mirror) > 6) yield break;
-        yield return new("orchard.mirror", Mirror, "Take the cloth off the mirror", g => { g.Facts["orchard.mirror"] = "1"; g.Cue("cloth", Mirror, 1); g.Once("On the cloth is the print of a very large hand.", 260); }) { Reach = 2.4f, Fights = true };
+        yield return new("orchard.mirror", Mirror, "Take the cloth off the mirror", g => { g.Facts["orchard.mirror"] = "1"; g.Cue("mirror-cloth", Mirror, 1); g.Once("On the cloth is the print of a very large hand.", 260); }) { Reach = 2.4f, Fights = true };
     }
     public static IEnumerable<Handle> AtHall(ProjectGame w)
     {
         if (Favour.None || Knelt(w) || w.Fact("wind.tongue") != "" || Exact.Far(w.Hunter.Feet, Cord) > 6) yield break;
-        yield return new("wind.tongue", Cord, "Pull the tongue up into the bell", g => { g.Facts["wind.tongue"] = "1"; g.Cue("cloth", Cord, .6f); g.Cue("bell", Bell, 1); g.Once("The bell rings. It has not done that for a long time.", 260); }) { Reach = 2.4f, Fights = true };
+        yield return new("wind.tongue", Cord, "Pull the tongue up into the bell", g => { g.Facts["wind.tongue"] = "1"; g.Cue("cloth", Cord, .6f); g.Cue("eaves-bell", Bell, 1); g.Once("The bell rings. It has not done that for a long time.", 260); }) { Reach = 2.4f, Fights = true };
     }
     public static IEnumerable<Handle> AtGrave(ProjectGame w)
     {
         if (Favour.None || Knelt(w) || w.Fact("roots.grave") == "closed" || Exact.Far(w.Hunter.Feet, Dish) > 6 || !Again(w, "roots.incense", Burns)) yield break;
-        yield return new("roots.incense", Dish + new Vector3(0, .15f, 0), "Light the incense", g => { g.Facts["roots.incense"] = g.Tick.ToString(); g.Cue("kindle", Dish, 1); g.Once("The smoke stands straight up. The roots beside it draw back a little.", 260); }) { Reach = 2.4f, Fights = true };
+        yield return new("roots.incense", Dish + new Vector3(0, .15f, 0), "Light the incense", g => { g.Facts["roots.incense"] = g.Tick.ToString(); g.Cue("incense", Dish, 1); g.Once("The smoke stands straight up. The roots beside it draw back a little.", 260); }) { Reach = 2.4f, Fights = true };
     }
 
     // ---------------------------------------------------------------- what one sees

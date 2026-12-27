@@ -611,6 +611,12 @@
     "license": "CC0-1.0",
     "sha256": "cd958969bb7afb31dbed620e56acaa1782fa7d961a8c775db1bff49a8d8f6fdb"
   },
+  "147016": {
+    "title": "damp wood burning.",
+    "by": "tomaradze",
+    "license": "CC0-1.0",
+    "sha256": "fb129e1e02e38beef44f8868b7c46aa86e510def1e5484e10650489cac5c20b0"
+  },
   "151458": {
     "title": "Machete far 2.",
     "by": "bellick",
@@ -823,6 +829,12 @@
     "license": "CC0-1.0",
     "sha256": "28a7060507041fc79e786c9ab98bb7b0f8b02f47088b4e2b26a2c64f08b05a10"
   },
+  "181970": {
+    "title": "Soleri Windbell.",
+    "by": "stomachache",
+    "license": "CC0-1.0",
+    "sha256": "174fb935dd20861996417a30712d1859c31bb27c80e1d1fd8d590b22d5e69c21"
+  },
   "183450": {
     "title": "Wood Crack 5.",
     "by": "utsuru",
@@ -854,6 +866,12 @@
     "sha256": "17edfa072471db7b24487a316500379fda5cd7d1893ce12f008441b6d3132a5c",
     "split": "train",
     "row": 283549
+  },
+  "185044": {
+    "title": "Curtain.",
+    "by": "justeluis",
+    "license": "CC0-1.0",
+    "sha256": "f8a1a28c7fa6b7f948d9b76358f7842d936f2b49d5faa4fca8d79fb4e86e21af"
   },
   "185418": {
     "title": "Candle Buzz 2.",
@@ -1525,6 +1543,12 @@
     "split": "train",
     "row": 64334
   },
+  "330638": {
+    "title": "Cloth Flapping On A Clothesline Thickly.",
+    "by": "leonelmail",
+    "license": "CC0-1.0",
+    "sha256": "325296f8d9181bceb93f989fb278590a48648c1b61d704cdd96f28e8380c7e1d"
+  },
   "332602": {
     "title": "Smoke Bomb.",
     "by": "vckhaze",
@@ -1687,6 +1711,12 @@
     "split": "train",
     "row": 261029
   },
+  "363091": {
+    "title": "Fire Crackle with Roaring Chimney.",
+    "by": "FractalStudios",
+    "license": "CC0-1.0",
+    "sha256": "5b94c9035914e236097a43ebfe45d213503f56002fbfdc2f75a0ccd3c7747140"
+  },
   "364687": {
     "title": "Gravel being distrubed.",
     "by": "alegemaate",
@@ -1772,6 +1802,12 @@
     "by": "minituffy",
     "license": "CC0-1.0",
     "sha256": "51739e621452979393a8fec876fd03ab6cf720d3b5f40f644244a248e2aec675"
+  },
+  "386164": {
+    "title": "Gas furnace - Ignition long.",
+    "by": "ldezem",
+    "license": "CC0-1.0",
+    "sha256": "330df271dc4347a25ffe9ac3b529cd16d61ce6859f13f7c43de21ff51aab1c00"
   },
   "386227": {
     "title": "Wood - Wood on wood 4 stereo.",
@@ -2410,6 +2446,12 @@
     "sha256": "bec739c36835ad32f87a44c44e056a83f33ac69859d323f1c3f4380f5290f2c5",
     "split": "test",
     "row": 19007
+  },
+  "468076": {
+    "title": "Match Strike, 2x.",
+    "by": "Kinoton",
+    "license": "CC0-1.0",
+    "sha256": "03b4590a4711ab4c6e8801a2ef7dcbebf920396561eb06ebdd7557556f3fa108"
   },
   "471158": {
     "title": "embers 4.",
@@ -3427,6 +3469,12 @@
     "split": "train",
     "row": 284100
   },
+  "554855": {
+    "title": "Wood burning stove fire.",
+    "by": "snds_good",
+    "license": "CC0-1.0",
+    "sha256": "96f225c90ba1b85027760ff627573c0e0a29cbe623d79867b92b5e7040f47c0e"
+  },
   "554856": {
     "title": "Breaking ice on frozen pond.",
     "by": "snds_good",
@@ -3490,6 +3538,12 @@
     "sha256": "6a39e4dcb7dc1bde3195429678e78cc85767c7311a47c87cb37976c70b1f8c0f",
     "split": "train",
     "row": 189320
+  },
+  "567083": {
+    "title": "20180327 Bellows.",
+    "by": "cabled_mess",
+    "license": "CC0-1.0",
+    "sha256": "69bb0650c2e8c4dd00760460e0af7d0a2d6baca12e9d7233e5b907a7b9be0257"
   },
   "567105": {
     "title": "200227 Winter wind in coniferous tree, slow sweeping STRATFORD.",
