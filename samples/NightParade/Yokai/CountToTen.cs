@@ -59,10 +59,10 @@ internal sealed class CountToTen : Hunt
         [Post, new(-1.3f, .2f, -.6f), new(-1.2f, 0, -2.2f), new(-1.2f, 0, -2.9f), new(-4.55f, Up, -2.9f), new(-4.8f, Up, -1.5f), new(1.8f, Up, -1.2f), new(3.15f, Up, -.35f)],
     ];
     private static readonly Vector3[] Room_ = [Post, new(.9f, F, -.4f), new(2.1f, F, .54f), new(3.5f, F, .56f), new(5.0f, F, .75f)], Stair = [new(-4.8f, Up, -1.5f), new(-4.6f, Up, -2.9f), new(-1.2f, 0, -2.9f), new(-1.25f, 0, -1.9f), new(-1.9f, 0, -.9f)];
-    private static readonly string[] Spots = ["Look under the stair", "Look behind the trays", "Look behind the chest", "Ask the old woman", "Look behind the well", "Look behind the post"], Creeps = ["Creep under the stair", "Creep behind the trays", "Creep behind the chest", "", "Crouch behind the well", ""];
-    private static readonly int[] Yours = [0, 1, 2, 4];
+    internal static readonly string[] Spots = ["Look under the stair", "Look behind the trays", "Look behind the chest", "Ask the old woman", "Look behind the well", "Look behind the post"], Creeps = ["Creep under the stair", "Creep behind the trays", "Creep behind the chest", "", "Crouch behind the well", ""];
+    internal static readonly int[] Yours = [0, 1, 2, 4];
     /// <summary>What one touches to look into a place.</summary>
-    private static Vector3 Hand(int i) => Ways[i][^1] + new Vector3(0, i == 3 ? 1.0f : .55f, 0) + (i == 3 ? Mother - Ways[3][^1] : default);
+    internal static Vector3 Hand(int i) => Ways[i][^1] + new Vector3(0, i == 3 ? 1.0f : .55f, 0) + (i == 3 ? Mother - Ways[3][^1] : default);
     /// <summary>A point of the house in the world. Out in the yard it lies on the land.</summary>
     public static Vector3 To(Vector3 p) => p.Y < .1f && (p.Z > 5.1f) ? Silk.Yard(p.X, p.Z) : Silk.To(p);
     public static Vector3 In(Vector3 p) => Silk.In(p); private static bool Within(Vector3 p) => Silk.Within(p) || MathF.Abs(p.X) < SilkHouse.X && p.Z is > 1.8f and < 3.6f;
@@ -157,7 +157,7 @@ internal sealed class CountToTen : Hunt
         if (n.Mine >= 0 && !h.Seated) n.Mine = -1; if (n.Ticks < Its_ * 11) return; n.Order.Clear(); n.Visit = 0; n.Still = 0; (n.Yaw, n.Pitch) = (h.Yaw, h.Pitch);
         if (n.Mine < 0) { Caught(w, n, "“You are standing there,” it says. “That is not hidden.”"); return; } int first = (w.Falls + (int)(w.Hour * 5)) % 4; for (int i = 0; i < 4; i++) if (Yours[(first + i) % 4] != n.Mine) n.Order.Add(Yours[(first + i) % 4]); n.Order.Insert(Lit(w) ? 0 : 2, n.Mine); Runs(n, Ways[n.Order[0]][..^1], 2.0f); Go(n, Game_.Looks);
     }
-    private static bool Lit(ProjectGame w) => w.Hunter.Lamp is { Lit: true, Yours: true };
+    internal static bool Lit(ProjectGame w) => w.Hunter.Lamp is { Lit: true, Yours: true };
     private static void Caught(ProjectGame w, Now n, string says) { w.Hunter.Seated = false; w.Facts["count.round"] = "2"; n.Mine = -1; Laughs(w, n, 1); w.Speak(says, 260); n.Spot = 0; Go(n, Game_.Found); }
     private static void Looks(ProjectGame w, Now n, Blade.Hunter h, Vector3 p)
     {
@@ -314,7 +314,7 @@ internal sealed class CountToTen : Hunt
         }
     }
     /// <summary>The next point on the way through the house, which has a stair, a step and one door.</summary>
-    private static Vector3 Next(Vector3 p, Vector3 to)
+    internal static Vector3 Next(Vector3 p, Vector3 to)
     {
         // The rooms: 0 yard, 1 step and veranda, 2 mats, 3 earth floor, 4 loft, 5 back room. One goes from each to its neighbour.
         static int Part(Vector3 q) => q.Y > 2 || q.X < -1.3f && q.Z < -2.2f && q.Y > .3f ? 4 : q.Z > 4.6f ? 0 : q.Z > 1.9f && q.X > -.95f ? 1 : q.X > 2.75f ? 5 : q.X > -.95f ? 2 : 3; int a = Part(p), b = Part(to); if (a == b) return a == 0 && p.Z > 10.9f != to.Z > 10.9f && Far(p, new(.9f, 0, 10.9f)) > .6f && MathF.Abs(p.X - .9f) > .5f ? new(.9f, 0, 10.9f) : a == 4 && p.Z < -2.1f && p.X > -4.4f ? new(-4.75f, Up, -2.9f) : a == 4 && p.Z < -2.0f && to.Z > -2 && p.X < -4.4f ? new(-4.9f, Up, -1.4f) : to;
