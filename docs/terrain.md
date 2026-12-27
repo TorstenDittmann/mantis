@@ -85,7 +85,19 @@ string step = materials.Find(terrain, feet.X, feet.Z).Name;
 
 Up to four materials lie on top of each other in order, each with an optional height range, slope range and mask. The first one lies everywhere. `At` returns the four shares at a position and `Find` the largest, for footsteps, speed or tracks. Neither needs a GPU.
 
-On a multicore desktop, `TerrainGeometry.AppendVisible` can build several missing weight maps at once. With a custom mask, set `ParallelMasks = true` on `TerrainMaterials` only if every mask can run on worker threads in any order and always returns the same value for the same inputs. Leave it off for masks that read mutable game state. Materials without masks enable this automatically. The draw waits for all maps it needs, including shadow and reflection tiles. Vertex colors and gameplay queries still run on the calling thread. The browser builds the same maps serially.
+### Streaming weight maps
+
+With a [`DetailStream`](detail-streaming.md) on the scene and `Wait = false`, `TerrainGeometry.AppendVisible` prepares one weight map at a time. It starts with camera and reflection tiles, then shadow casters, then a predicted view and tiles within `Ahead` of the current view. A new tile shows the first material. An edit keeps the last complete map on the updated mesh until its replacement arrives. Both passes switch together. `TerrainGeometry.Waiting` counts visible tiles still using a preview, excluding speculative work. Never use it to drive gameplay.
+
+Set `DetailStream.TerrainPrefetch` to a scene with a likely next camera, lighting and shadow settings. Wilderness uses the nearest bookmark. Its weight maps and up to one new vertex grid per call can be prepared before the camera switches. The predicted scene needs no batches. Leave the property null if no camera switch is likely.
+
+`TerrainSamples` defaults to 2,048 per call. By default a live mask runs on the drawing thread and can finish its row. Filtering eight texels costs about one sample in this budget. Only one tile holds scratch space between calls. Unloading a tile, editing its heights or changing its edge detail discards the affected work. Call `Clear` if a mask changes.
+
+For native background preparation, enable `TerrainGeometry.Background` and use materials with `ParallelMasks`. This lets one worker build a map from a copy of the heights while play continues. Only enable it when every mask is safe to run concurrently with simulation. A cancelled callback retains the worker slot until it returns. With either option off or in the browser, preparation stays incremental on the drawing thread.
+
+`TerrainUploadBytes` defaults to 2 MiB per call. It limits the new weight maps a frame introduces, including prefetched maps. One larger map can go alone. The host also uploads meshes and may need to restore previously drawn resources after eviction. These costs are outside this limit.
+
+For a capture or seek, set `Wait = true`. Without a stream or while waiting, the draw finishes every required map. `Get` always finishes the requested tile. On a multicore desktop, `TerrainGeometry.AppendVisible` can then build several missing weight maps at once. With a custom mask, set `ParallelMasks = true` on `TerrainMaterials` only if every mask can run on worker threads in any order and always returns the same value for the same inputs. Leave it off for masks that read mutable game state. Materials without masks enable this automatically. The draw waits for all maps it needs, including shadow and reflection tiles. Vertex colors and gameplay queries still run on the calling thread. The browser builds the same maps serially.
 
 To draw them, set `Materials` and give `Shading` a [surface shader](surface-shaders.md#bind-textures) that declares a `"2d"` texture named `weights`:
 
@@ -199,12 +211,14 @@ scene.Details = details;     // The game's DetailStream.
 foliage.Append(scene);
 ```
 
-With `Background`, worker threads place new tiles for scenes that have a [`DetailStream`](detail-streaming.md). Its `Loads` says how many at once and its `Ahead` how far before a tile comes into reach. The terrain must be loaded that far too. A tile shows no plants until its own are ready. Placing stops when the camera has moved away or the ground has gone. Edited ground is still placed again at once.
+With `Background`, worker threads place new tiles for scenes that have a [`DetailStream`](detail-streaming.md). Its `Loads` says how many at once and its `Ahead` how far before a tile comes into reach. The terrain must be loaded that far too. A predicted camera in `TerrainPrefetch` can also start placements outside `Ahead`, up to the existing retention limit of half a tile beyond that margin. A tile shows no plants until its own are ready. Placing stops when the camera has moved away or the ground has gone. On edited ground, a live frame keeps the last placement while it builds a replacement. Without background streaming edits still take effect immediately.
+
+Each live `Append` has its own `TerrainUploadBytes` allowance. Repacking charges the full changed page, including existing plants, reach data and culling blocks. Each level counts even if another level shares its arrays. One oversized page can proceed alone. The last valid page can still draw while additions wait. An eviction invalidates pages containing removed plants. New placements pause while outstanding pages drain.
 
 - **Densities and tints run on several threads at once.** They may read noise, paths and other data that never changes, but no game state. An exception in one comes out of a later `Append`.
 - **Replays and captures.** A frame with `DetailStream.Wait` places everything in reach before it draws, whatever `maxTiles` says.
-- **Loading screens.** `Waiting` counts the tiles in reach whose plants are still on their way. Gameplay must not read it. Collect the places it needs from the `TerrainScatter`.
-- **Browser builds** have no worker threads. They place one tile with each call.
+- **Loading screens.** `Waiting` counts outstanding placements and pages still awaiting publication. Gameplay must not read it. Collect the places it needs from the `TerrainScatter`.
+- **Browser builds** have no worker threads. Each live call shares `TerrainSamples` across scatter candidates, bucket counts and transforms, resuming in order on the next frame. `Loads` limits the number of placements that can finish. A single callback, finalizing the tile and packing a page can still take time. The limits bound work per call. Elapsed time depends on the callbacks and tile size.
 
 `MaxInstanceBytes` limits the plant transforms, `InstanceBytes`, with and without workers. When the plants in reach need more, the farthest tiles of all layers stay empty. `DetailStream.GpuBytes` does not include plants.
 

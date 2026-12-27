@@ -30,8 +30,9 @@ public sealed class TerrainGeometry : IDisposable
         public Vector3 Min, Max;
         public readonly Drawn Color = new(), Shadow = new();
         public Instance[]? Instances;
-        public ShaderMaterial? Shading;
-        public bool Pinned;
+        public ShaderMaterial? Shading, Preview;
+        public TextureMap? Prefetched;
+        public bool Pinned, Visible, Casting;
     }
 
     // What a tile last drew, and the grids of itself and its neighbors that it was made for.
@@ -39,6 +40,8 @@ public sealed class TerrainGeometry : IDisposable
     {
         public Batch Batch;
         public long Key = -1;
+        public long Selection, Built;
+        public int Step;
         // The last mesh between two grids and the picture that showed this one. The next picture writes into its vertices again.
         public Mesh? Moving;
         public long Picture;
@@ -47,9 +50,13 @@ public sealed class TerrainGeometry : IDisposable
     private readonly Terrain _terrain;
     private readonly Func<Vector3, Vector3, Vector4> _color;
     private readonly Dictionary<TerrainTile, Entry> _tiles = [];
+    private readonly Dictionary<TerrainTile, ShaderMaterial> _previous = [];
     // Tiles with the same level and neighbors share their indices.
     private readonly Dictionary<int, uint[]> _indices = [];
     private bool _disposed;
+    private long _selection;
+    private (Matrix4x4 View, int Width, int Height, float Error, float Shadow)? _lastGrid;
+    private bool _sameGrid;
 
     /// <summary>Draw with <see cref="Shading"/> or <see cref="Material"/> and no tint.</summary>
     public TerrainGeometry(Terrain terrain) : this(terrain, static (_, _) => Vector4.One) { }
@@ -133,8 +140,18 @@ public sealed class TerrainGeometry : IDisposable
         else _weightDetails.Remove(tile);
         if (DetailOf(tile) == before) return;
         foreach (var (x, z) in (ReadOnlySpan<(int, int)>)[(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)])
-            if (_tiles.TryGetValue(new(tile.X + x, tile.Z + z), out var entry))
-                (entry.Color.Key, entry.Shadow.Key, entry.Shading, entry.Instances) = (-1, -1, null, null);
+        {
+            var affected = new TerrainTile(tile.X + x, tile.Z + z);
+            if (Preparing == affected) CancelWeights();
+            _previous.Remove(affected);
+            if (_tiles.TryGetValue(affected, out var entry))
+            {
+                entry.Color.Key = entry.Shadow.Key = -1;
+                entry.Shading = entry.Preview = null;
+                entry.Instances = null;
+                entry.Prefetched = null;
+            }
+        }
     }
 
     private int DetailOf(TerrainTile tile) => _weightDetails.TryGetValue(tile, out int detail) ? detail : WeightDetail;
@@ -176,13 +193,20 @@ public sealed class TerrainGeometry : IDisposable
     /// </summary>
     public void Pin(TerrainTile tile, bool pinned = true)
     {
+        _lastGrid = null;
         if ((pinned ? _pinned.Add(tile) : _pinned.Remove(tile)) && _tiles.TryGetValue(tile, out var entry)) entry.Pinned = pinned;
     }
 
     public int CachedTiles => _tiles.Count;
 
     /// <summary>Drop all cached meshes and weights, for example after changing what the color function or a mask returns.</summary>
-    public void Clear() => _tiles.Clear();
+    public void Clear()
+    {
+        CancelWeights();
+        _tiles.Clear();
+        _previous.Clear();
+        Waiting = 0;
+    }
 
     public void Dispose()
     {
@@ -193,19 +217,33 @@ public sealed class TerrainGeometry : IDisposable
 
     private void Restyle()
     {
-        foreach (var entry in _tiles.Values) (entry.Color.Key, entry.Shadow.Key, entry.Shading) = (-1, -1, null);
+        CancelWeights();
+        _base = null;
+        _previous.Clear();
+        foreach (var entry in _tiles.Values) (entry.Color.Key, entry.Shadow.Key, entry.Shading, entry.Preview) = (-1, -1, null, null);
     }
 
     private void Invalidate(TerrainArea area)
     {
+        _lastGrid = null;
         if (!area.Edit)
         {
-            _tiles.Remove(TerrainTile.FromQuad(area.X0, area.Z0));
+            var tile = TerrainTile.FromQuad(area.X0, area.Z0);
+            if (Preparing == tile) CancelWeights();
+            _tiles.Remove(tile);
+            _previous.Remove(tile);
             return;
         }
         // Normals and weights also depend on the samples next to a changed one.
         for (int z = (area.Z0 - 1) >> 5; z <= area.Z1 >> 5; z++)
-            for (int x = (area.X0 - 1) >> 5; x <= area.X1 >> 5; x++) _tiles.Remove(new(x, z));
+            for (int x = (area.X0 - 1) >> 5; x <= area.X1 >> 5; x++)
+            {
+                var tile = new TerrainTile(x, z);
+                if (Preparing == tile) CancelWeights();
+                // Rebuild the mesh immediately. The last complete weights still cover the new grid.
+                if (_tiles.Remove(tile, out var old) && (old.Shading ?? old.Preview) is { } previous)
+                    _previous[tile] = previous;
+            }
     }
 
     /// <summary>
@@ -217,25 +255,34 @@ public sealed class TerrainGeometry : IDisposable
     // Leave out the tiles that something else draws in this frame.
     internal int AppendVisible(Scene scene, int width, int height, HashSet<TerrainTile>? without)
     {
+        _selection++;
         _replaced = without;
+        // An unmoved camera with the same neighbors can keep its four edge steps.
+        var grid = (scene.ViewProjection, width, height, scene.LodPixelError, ShadowError);
+        _sameGrid = without == null && _lastGrid == grid;
+        _lastGrid = without == null ? grid : null;
         ArgumentNullException.ThrowIfNull(scene);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var projection = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
-        var prepared = PrepareWeights(scene, without);
+        Waiting = 0;
+        bool live = scene.Details is { Wait: false } && Materials != null && Shading != null;
+        if (live) StreamWeights(scene, without, scene.Details!, width, height);
+        else CancelWeights();
+        var prepared = live ? null : PrepareWeights(scene, without);
         int triangles = 0, next = 0;
         foreach (var tile in _terrain.Tiles)
         {
             if (without?.Contains(tile) == true) continue;
             var entry = Get(tile);
             var weights = prepared != null && next < prepared.Count && prepared[next].Grid.Tile == tile ? prepared[next++] : null;
-            if (Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max))
+            if (live ? entry.Visible : Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max))
             {
-                var batch = Build(tile, entry, entry.Color, projection, weights);
+                var batch = Build(tile, entry, entry.Color, projection, weights, live);
                 scene.Batches.Add(batch with { Passes = RenderPass.Color });
                 triangles += batch.Mesh.IndexCount / 3;
             }
-            if (scene.VisibleToLight(entry.Min, entry.Max))
-                scene.Batches.Add(Build(tile, entry, entry.Shadow, null, weights) with { Passes = RenderPass.Shadow });
+            if (live ? entry.Casting : scene.VisibleToLight(entry.Min, entry.Max))
+                scene.Batches.Add(Build(tile, entry, entry.Shadow, null, weights, live) with { Passes = RenderPass.Shadow });
         }
         return triangles;
     }
@@ -244,7 +291,7 @@ public sealed class TerrainGeometry : IDisposable
     public int Level(TerrainTile tile, in LodProjection projection)
     {
         if (!_terrain.Contains(tile)) throw new ArgumentException("The tile is not resident.", nameof(tile));
-        return Step(tile, projection) / Steps;
+        return Step(tile, Get(tile), projection) / Steps;
     }
 
     private HashSet<TerrainTile>? _replaced;
@@ -258,9 +305,20 @@ public sealed class TerrainGeometry : IDisposable
     }
 
     // The grid in steps: how far the vertices have moved towards the next one is the rest. Null stands for the shadows.
-    private int Step(TerrainTile tile, in LodProjection? projection)
+    // Four neighbors need the same step. Keep each pass's selection for just this call.
+    private int SelectedStep(TerrainTile tile, Entry entry, in LodProjection? projection)
     {
-        var entry = Get(tile);
+        var pass = projection == null ? entry.Shadow : entry.Color;
+        if (pass.Selection != _selection)
+        {
+            pass.Step = Step(tile, entry, projection);
+            pass.Selection = _selection;
+        }
+        return pass.Step;
+    }
+
+    private int Step(TerrainTile tile, Entry entry, in LodProjection? projection)
+    {
         if (entry.Pinned || BesideReplaced(tile)) return 0;
         float allowed = projection?.AllowedError(new(entry.Min, entry.Max)) ?? ShadowError;
         int level = Levels - 1;
@@ -277,12 +335,21 @@ public sealed class TerrainGeometry : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var entry = Get(tile);
+        _selection++;
+        _lastGrid = null;
+        _sameGrid = false;
         return Build(tile, entry, entry.Color, projection);
     }
 
-    private Batch Build(TerrainTile tile, Entry entry, Drawn drawn, in LodProjection? projection, WeightJob? weights = null)
+    private Batch Build(TerrainTile tile, Entry entry, Drawn drawn, in LodProjection? projection, WeightJob? weights = null, bool live = false)
     {
-        int step = Step(tile, projection), level = step / Steps, shape = level;
+        if (_sameGrid && drawn.Built == _selection - 1 && drawn.Key >= 0 && (live || entry.Shading != null))
+        {
+            drawn.Built = _selection;
+            drawn.Picture = InstanceBlocks.Pictures;
+            return drawn.Batch;
+        }
+        int step = SelectedStep(tile, entry, projection), level = step / Steps, shape = level;
         long key = step;
         Span<int> sides = stackalloc int[4];
         bool moved = step % Steps != 0;
@@ -291,21 +358,23 @@ public sealed class TerrainGeometry : IDisposable
         {
             var neighbor = new TerrainTile(tile.X + (side == 0 ? -1 : side == 1 ? 1 : 0), tile.Z + (side == 2 ? -1 : side == 3 ? 1 : 0));
             // Both tiles of an edge take the same step there.
-            int other = sides[side] = _terrain.Contains(neighbor) ? Math.Max(step, Step(neighbor, projection)) : step;
+            int other = sides[side] = _terrain.Contains(neighbor) ? Math.Max(step, SelectedStep(neighbor, Get(neighbor), projection)) : step;
             if (other / Steps > level) above = MathF.Max(above, Get(neighbor).Errors[other / Steps]);
             key = key * (Levels * Steps) + other;
             shape = shape * Levels + other / Steps;
             moved |= other % Steps != 0;
         }
+        if (!live && entry.Shading == null && Materials != null && Shading != null) Shade(tile, entry, weights);
         if (drawn.Key == key)
         {
+            drawn.Built = _selection;
             drawn.Picture = InstanceBlocks.Pictures;
             return drawn.Batch;
         }
         if (!_indices.TryGetValue(shape, out var indices)) _indices.Add(shape, indices = Index(shape));
         var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
         var vertices = entry.Vertices[level] ??= Vertices(tile, 1 << level);
-        var shading = Shade(tile, entry, weights);
+        var shading = live ? entry.Shading ?? entry.Preview ?? BaseMaterial() : entry.Shading ?? Shading;
         if (moved)
         {
             // A walk moves some tiles in every picture, and their vertices are some of the largest arrays of a frame.
@@ -322,6 +391,7 @@ public sealed class TerrainGeometry : IDisposable
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
         entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin, DetailOf(tile)))];
         drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true, HeightError = entry.Errors[level] + above };
+        drawn.Built = _selection;
         drawn.Key = key;
         drawn.Picture = InstanceBlocks.Pictures;
         return drawn.Batch;
@@ -409,7 +479,7 @@ public sealed class TerrainGeometry : IDisposable
         List<WeightJob>? jobs = null;
         foreach (var tile in _terrain.Tiles)
         {
-            if (without?.Contains(tile) == true || _tiles.TryGetValue(tile, out var entry) && entry.Shading != null) continue;
+            if (without?.Contains(tile) == true || _tiles.TryGetValue(tile, out var entry) && (entry.Shading != null || entry.Prefetched != null)) continue;
             var (min, max) = entry == null ? Bounds(tile) : (entry.Min, entry.Max);
             if (Geometry.Visible(min, max, scene.ViewProjection) || scene.Reflects(min, max) || scene.VisibleToLight(min, max))
                 (jobs ??= []).Add(new(Grid(tile)));
@@ -440,46 +510,248 @@ public sealed class TerrainGeometry : IDisposable
         if (Materials is not { } materials || Shading is not { } shading) return Shading;
         if (entry.Shading != null) return entry.Shading;
         if (weights?.Error is { } error) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
-        return entry.Shading = shading.With("weights", weights?.Map ?? MakeWeights(Grid(tile), materials));
+        if (Preparing == tile) CancelWeights();
+        var map = weights?.Map ?? entry.Prefetched ?? MakeWeights(Grid(tile), materials);
+        entry.Prefetched = null;
+        entry.Preview = null;
+        entry.Color.Key = entry.Shadow.Key = -1;
+        return entry.Shading = shading.With("weights", map);
+    }
+
+    /// <summary>Camera, reflection and shadow tiles still drawing a preview after the last live call.</summary>
+    public int Waiting { get; private set; }
+
+    private ShaderMaterial? _base;
+    private ShaderMaterial BaseMaterial() => _base ??= Shading!.With("weights",
+        new TextureMap(new Atlas(1, 1, [255, 0, 0, 0]), 0, ClampToEdge, ClampToEdge));
+
+    /// <summary>Let one live weight map run across frames on a worker. Requires ParallelMasks.
+    /// Mask callbacks must be safe to overlap simulation. The browser always uses the owner thread.</summary>
+    public bool Background { get; init; }
+
+    private WeightBuilder? _building;
+    private Task<WeightJob>? _worker;
+    private TerrainTile _working;
+    private CancellationTokenSource? _stop;
+    private TerrainTile? Preparing => _stop != null ? _working : _building?.Grid.Tile;
+    private readonly List<(int Priority, float Distance, TerrainTile Tile)> _wanted = [];
+
+    private void CancelWeights()
+    {
+        _building?.Dispose();
+        _building = null;
+        _stop?.Cancel();
+        _stop?.Dispose();
+        _stop = null;
+        // Keep the slot charged until a cancelled callback returns.
+        if (_worker is { IsCompleted: true }) _worker = null;
+    }
+
+    private void StartWeights(WeightGrid grid, TerrainMaterials materials)
+    {
+        _working = grid.Tile;
+        _stop = new();
+        var token = _stop.Token;
+        _worker = Task.Run(() =>
+        {
+            var job = new WeightJob(grid);
+            try
+            {
+                using var builder = new WeightBuilder(grid, materials);
+                while (!token.IsCancellationRequested)
+                {
+                    int chunk = 2048;
+                    if (!builder.Advance(ref chunk)) continue;
+                    job.Map = builder.Finish();
+                    break;
+                }
+            }
+            catch (Exception error) { job.Error = error; }
+            return job;
+        });
+    }
+
+    // Only one unfinished map holds scratch space, even at detail 16. Prefer it on ties.
+    private void StreamWeights(Scene scene, HashSet<TerrainTile>? without, DetailStream stream, int width, int height)
+    {
+        if (_worker is { IsCompleted: true } finished)
+        {
+            var job = finished.GetAwaiter().GetResult();
+            bool publish = _stop != null;
+            CancelWeights();
+            if (publish)
+            {
+                if (job.Error != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(job.Error).Throw();
+                _tiles[job.Grid.Tile].Prefetched = job.Map;
+            }
+        }
+        _wanted.Clear();
+        Vector3 eye = scene.Lighting?.EyeTime.AsVector3() ?? default;
+        var margin = new Vector3(stream.Ahead);
+        foreach (var tile in _terrain.Tiles)
+        {
+            if (without?.Contains(tile) == true) continue;
+            var entry = Get(tile);
+            var (min, max) = (entry.Min, entry.Max);
+            entry.Visible = Geometry.Visible(min, max, scene.ViewProjection) || scene.Reflects(min, max);
+            entry.Casting = scene.VisibleToLight(min, max);
+            if (entry.Shading != null) continue;
+            int priority = entry.Visible ? 0 : entry.Casting ? 1 : 2;
+            if (priority < 2) Waiting++;
+            else if (entry.Prefetched != null) continue;
+            else if (stream.TerrainPrefetch is not { } future ||
+                !(Geometry.Visible(min, max, future.ViewProjection) || future.VisibleToLight(min, max)))
+            {
+                if (stream.Ahead == 0 || !Geometry.Visible(min - margin, max + margin, scene.ViewProjection)) continue;
+                priority = 3;
+            }
+            float distance = Preparing == tile ? -1 : Vector3.DistanceSquared(eye, Vector3.Clamp(eye, min, max));
+            _wanted.Add((priority, distance, tile));
+        }
+        if (_wanted.Count == 0) { CancelWeights(); return; }
+        _wanted.Sort(static (a, b) => (a.Priority, a.Distance, a.Tile.Z, a.Tile.X).CompareTo((b.Priority, b.Distance, b.Tile.Z, b.Tile.X)));
+        int samples = stream.TerrainSamples;
+        long bytes = stream.TerrainUploadBytes;
+        foreach (var (priority, _, tile) in _wanted)
+        {
+            var entry = _tiles[tile];
+            if (entry.Prefetched == null)
+            {
+                if (samples <= 0) break;
+                if (Preparing != tile) CancelWeights();
+                if (_worker != null) return;
+                if (_building == null)
+                {
+                    // Warm at most one predicted grid on the owner. Otherwise the camera cut
+                    // still has to compute every vertex normal and color in the new view.
+                    if (priority == 2 && stream.TerrainPrefetch is { } camera)
+                    {
+                        LodProjection? view = Geometry.Visible(entry.Min, entry.Max, camera.ViewProjection)
+                            ? LodProjection.Create(camera.ViewProjection, width, height, camera.LodPixelError) : null;
+                        int level = Step(tile, entry, view) / Steps;
+                        entry.Vertices[level] ??= Vertices(tile, 1 << level);
+                    }
+                    var grid = Grid(tile);
+                    grid = grid with { Samples = grid.Samples.ToArray() };
+                    if (Background && Materials!.ParallelMasks && !OperatingSystem.IsBrowser())
+                    {
+                        StartWeights(grid, Materials);
+                        return;
+                    }
+                    _building = new(grid, Materials!);
+                }
+                try
+                {
+                    if (!_building.Advance(ref samples)) return;
+                    entry.Prefetched = _building.Finish();
+                }
+                catch { CancelWeights(); throw; }
+                CancelWeights();
+            }
+            if (priority < 2)
+            {
+                int cost = entry.Prefetched.Image.Prepared!.Fallback.Data.Length;
+                if (bytes < cost && bytes != stream.TerrainUploadBytes) break;
+                bytes -= cost;
+                Shade(tile, entry);
+                Waiting--;
+            }
+            if (bytes <= 0 || priority >= 2) break;
+        }
     }
 
     private static TextureMap MakeWeights(WeightGrid grid, TerrainMaterials materials)
     {
-        var tile = grid.Tile;
-        int detail = grid.Detail, side = Size * detail + 1;
-        var pixels = new byte[PreparedTexture.ChainBytes(TextureFormat.Rgba8, side, side)];
-        // All levels filter the original shares. The space after them holds one edge while
-        // matching neighbors, then the horizontally filtered rows of the largest smaller level.
-        int count = side * side;
-        var scratch = ArrayPool<Vector4>.Shared.Rent(count + side * (side / 2));
-        try
+        using var builder = new WeightBuilder(grid, materials);
+        int all = int.MaxValue;
+        builder.Advance(ref all);
+        return builder.Finish();
+    }
+
+    private sealed class WeightBuilder : IDisposable
+    {
+        public readonly WeightGrid Grid;
+        private readonly TerrainMaterials materials;
+        private readonly TerrainTile tile;
+        private readonly int detail, side, count;
+        private readonly Vector4[] scratch;
+        private readonly byte[] pixels;
+        private int row, edge, size, at;
+
+        public WeightBuilder(WeightGrid grid, TerrainMaterials materials)
         {
-            var samples = grid.Samples.Span;
-            for (int z = 0; z < side; z++)
-                for (int x = 0; x < side; x++) scratch[z * side + x] = Share(samples, x, z, detail);
-            // A neighbor with fewer weights filters between those it has. Take the same line along the shared edge.
-            Match(samples, grid.Left, 0, side, along => (0, along));
-            Match(samples, grid.Right, side - 1, side, along => (Size, along));
-            Match(samples, grid.Top, 0, 1, along => (along, 0));
-            Match(samples, grid.Bottom, (side - 1) * side, 1, along => (along, Size));
-            for (int size = side, at = 0; size > 0; at += size * size * 4, size /= 2)
-                Shrink(scratch.AsSpan(0, count), scratch.AsSpan(count), side, size, pixels.AsSpan(at));
+            Grid = grid;
+            this.materials = materials;
+            tile = grid.Tile;
+            detail = grid.Detail;
+            size = side = Size * detail + 1;
+            pixels = new byte[PreparedTexture.ChainBytes(TextureFormat.Rgba8, side, side)];
+            // All levels filter the original shares. Spare space holds an edge, then the horizontal filter.
+            count = side * side;
+            scratch = ArrayPool<Vector4>.Shared.Rent(count + side * (side / 2));
         }
-        finally { ArrayPool<Vector4>.Shared.Return(scratch); }
-        var image = new Atlas(new PreparedTexture(side, side, TextureRole.Data, 1, [new(TextureFormat.Rgba8, side, side, pixels)]));
-        return new TextureMap(image, 0, ClampToEdge, ClampToEdge, Trilinear, Linear, 4);
+
+        public void Dispose() => ArrayPool<Vector4>.Shared.Return(scratch);
+
+        public bool Advance(ref int samples)
+        {
+            var heights = Grid.Samples.Span;
+            while (edge == 0 && row < side)
+            {
+                if (samples <= 0) return false;
+                for (int x = 0; x < side; x++) scratch[row * side + x] = Share(heights, x, row, detail);
+                samples -= side;
+                row++;
+            }
+            while (edge < 4)
+            {
+                if (samples <= 0) return false;
+                int fewer = edge switch { 0 => Grid.Left, 1 => Grid.Right, 2 => Grid.Top, _ => Grid.Bottom };
+                if (fewer < detail) samples -= side;
+                switch (edge++)
+                {
+                    case 0: Match(heights, Grid.Left, 0, side, along => (0, along)); break;
+                    case 1: Match(heights, Grid.Right, side - 1, side, along => (Size, along)); break;
+                    case 2: Match(heights, Grid.Top, 0, 1, along => (along, 0)); break;
+                    case 3: Match(heights, Grid.Bottom, (side - 1) * side, 1, along => (along, Size)); break;
+                }
+            }
+            while (size > 0)
+            {
+                if (samples <= 0) return false;
+                int end = side + size;
+                // Filtering reads existing shares, with no terrain sampling or mask callbacks.
+                // Charge eight filtered texels per sample, including the horizontal pass.
+                int rowCost = Math.Max(1, side / 8);
+                int rows = Math.Min(end - row, Math.Max(1, samples / rowCost));
+                Shrink(scratch.AsSpan(0, count), scratch.AsSpan(count), side, size, pixels.AsSpan(at), row, row + rows);
+                samples -= rows * rowCost;
+                row += rows;
+                if (row != end) return false;
+                at += size * size * 4;
+                size /= 2;
+                row = 0;
+            }
+            return true;
+        }
+
+        public TextureMap Finish()
+        {
+            var image = new Atlas(new PreparedTexture(side, side, TextureRole.Data, 1, [new(TextureFormat.Rgba8, side, side, pixels)]));
+            return new TextureMap(image, 0, ClampToEdge, ClampToEdge, Trilinear, Linear, 4);
+        }
 
         // The shares at a place of the tile in weights, of which a quad has a number.
-        Vector4 Share(ReadOnlySpan<float> samples, int x, int z, int detail)
+        private Vector4 Share(ReadOnlySpan<float> samples, int x, int z, int detail)
         {
             int i = Math.Min(x / detail, Size - 1), j = Math.Min(z / detail, Size - 1);
-            Terrain.Smooth(samples, i, j, (float)(x - i * detail) / detail, (float)(z - j * detail) / detail, grid.Cell,
+            Terrain.Smooth(samples, i, j, (float)(x - i * detail) / detail, (float)(z - j * detail) / detail, Grid.Cell,
                 out float height, out var gradient);
-            return materials.Blend((float)((tile.X * Size + (double)x / detail) * grid.Cell),
-                (float)((tile.Z * Size + (double)z / detail) * grid.Cell), height, gradient.Length());
+            return materials.Blend((float)((tile.X * Size + (double)x / detail) * Grid.Cell),
+                (float)((tile.Z * Size + (double)z / detail) * Grid.Cell), height, gradient.Length());
         }
 
-        void Match(ReadOnlySpan<float> samples, int fewer, int start, int stride, Func<int, (int X, int Z)> quad)
+        private void Match(ReadOnlySpan<float> samples, int fewer, int start, int stride, Func<int, (int X, int Z)> quad)
         {
             if (fewer >= detail) return;
             var line = scratch.AsSpan(count, Size * fewer + 1);
@@ -499,15 +771,15 @@ public sealed class TerrainGeometry : IDisposable
 
     // Average the weights into a smaller image. Its outer texels take only the weights on the tile's edge, which the
     // neighbor has too, so every level meets its neighbor without a seam.
-    private static void Shrink(ReadOnlySpan<Vector4> shares, Span<Vector4> rows, int side, int size, Span<byte> pixels)
+    private static void Shrink(ReadOnlySpan<Vector4> shares, Span<Vector4> rows, int side, int size, Span<byte> pixels, int first, int end)
     {
         // Average along x for each row, then along z.
         if (size != side)
-            for (int z = 0; z < side; z++)
+            for (int z = first; z < Math.Min(end, side); z++)
                 for (int x = 0; x < size; x++) rows[z * size + x] = Average(shares, z * side, 1, x);
         var rgba = MemoryMarshal.Cast<byte, uint>(pixels);
-        int at = 0;
-        for (int z = 0; z < size; z++)
+        int at = Math.Max(0, first - side) * size;
+        for (int z = Math.Max(0, first - side); z < end - side; z++)
             for (int x = 0; x < size; x++)
             {
                 var weights = (size == side ? shares[z * size + x] : Average(rows, x, size, z)) * 255 + new Vector4(.5f);
@@ -553,6 +825,7 @@ public sealed class TerrainGeometry : IDisposable
         Measure(_terrain.Samples(tile), entry.Errors);
         entry.Errors.CopyTo(entry.Seen, 0);
         if (ColorDetail > 0) MeasureColors(Vertices(tile, 1), entry.Seen);
+        if (_previous.Remove(tile, out var previous)) entry.Preview = previous;
         _tiles.Add(tile, entry);
         return entry;
     }

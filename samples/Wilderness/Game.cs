@@ -139,6 +139,12 @@ public sealed class ProjectGame : CommandGame
     }
 
     // The bookmark for this part of the trail. The last one is for the way home.
+    internal CameraPose NearbyView()
+    {
+        var shot = Bookmarks[Nearest()];
+        return new(shot.Eye, shot.Aim, shot.FieldOfView);
+    }
+
     private int Nearest()
     {
         float along = Along;

@@ -60,6 +60,8 @@ public sealed class ResidentScene
     /// <summary>Instances that share a page. Only a single registration may hold more. Fewer make an edit cheaper, more save draws.</summary>
     internal int PageLimit { get; init; } = PageCapacity;
 
+    internal bool StreamPages { get; init; }
+
     internal readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
         bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap,
         int Layers, bool ReceiveSunShadow);
@@ -71,7 +73,7 @@ public sealed class ResidentScene
         // Ordinary handles sort before the cells of a ResidentGroups, whose slots hold the group above the entry.
         public readonly SortedDictionary<long, Cell> Cells = [];
         public int Count, Blocks;
-        public Batch? Packed;
+        public Batch? Packed, Previous;
         public bool Fits(Cell cell, int limit) => Count + cell.Batch.Instances.Length <= limit && Blocks + cell.Blocks <= MaxBlocks;
     }
     private readonly Dictionary<Key, List<Page>> _pages = [];
@@ -168,7 +170,8 @@ public sealed class ResidentScene
         page.Count -= cell.Batch.Instances.Length;
         page.Blocks -= cell.Blocks;
         page.Cells.Remove(handle);
-        page.Packed = null;
+        // Never replay cells which have been evicted.
+        page.Previous = page.Packed = null;
         if (page.Count == 0)
         {
             var pages = _pages[page.Key];
@@ -261,6 +264,8 @@ public sealed class ResidentScene
         _drawn = null;
         page.Count += instances;
         page.Blocks += cell.Blocks;
+        // An addition may wait for the next frame. Everything in the previous page is still valid.
+        if (StreamPages) page.Previous ??= page.Packed;
         page.Packed = null;
         _locations.Add(handle, page);
     }
@@ -314,8 +319,33 @@ public sealed class ResidentScene
     /// <summary>Append pages, including offscreen ones, so the renderer retains their buffers.</summary>
     public void AppendTo(Scene scene)
     {
+        var unlimited = new UploadBudget(long.MaxValue);
+        AppendTo(scene, ref unlimited);
+    }
+
+    // Charge immutable pages, including edits to existing buffers. A page larger than the frame
+    // allowance goes alone. Once a page has to wait, give it first claim on the next frame.
+    internal struct UploadBudget(long bytes)
+    {
+        private long _used;
+        public int Pending;
+
+        public bool Take(long cost)
+        {
+            if (Pending != 0 || cost > bytes - _used && _used > 0)
+            {
+                Pending++;
+                return false;
+            }
+            _used += cost;
+            return true;
+        }
+    }
+
+    internal void AppendTo(Scene scene, ref UploadBudget budget)
+    {
         ArgumentNullException.ThrowIfNull(scene);
-        var drawn = Drawn();
+        var drawn = Drawn(ref budget);
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn))
             if (batch.Mesh.VertexRevision != 0)
                 throw new InvalidOperationException("A resident mesh changed. Replace it with immutable geometry.");
@@ -325,9 +355,10 @@ public sealed class ResidentScene
     }
 
     // The packed pages in draw order. Kept until an edit, so that a frame copies them in one piece.
-    private List<Batch> Drawn()
+    private List<Batch> Drawn(ref UploadBudget budget)
     {
         if (_drawn != null) return _drawn;
+        int before = budget.Pending;
         var drawn = _held;
         if (drawn == null)
         {
@@ -340,6 +371,15 @@ public sealed class ResidentScene
             {
                 if (page.Packed == null)
                 {
+                    // A reach buffer is padded to a vector. Charge shared data at each level,
+                    // just as TerrainFoliage.InstanceBytes does, and include the culling blocks.
+                    long cost = page.Count * 80L + page.Blocks * 64L;
+                    if (page.Key.Passes == RenderPass.Color) cost += ((page.Count + 3) / 4) * 16L;
+                    if (!budget.Take(cost))
+                    {
+                        if (page.Previous is { } last) drawn.Add(last);
+                        continue;
+                    }
                     ResidentPage? shared = null;
                     bool sameBoxes = false;
                     if (_pages.Count > 1 && page.Key.Passes == RenderPass.Color && page.Cells.Values.First() is { Reaches: { } reaches } first)
@@ -351,13 +391,15 @@ public sealed class ResidentScene
                         else levels[key] = page;
                     }
                     page.Packed = Pack(page, shared, sameBoxes);
+                    page.Previous = null;
                 }
                 drawn.Add(page.Packed.Value);
             }
         }
         _drawnDistance = false;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn)) _drawnDistance |= batch.Resident!.UsesDistance;
-        return _drawn = drawn;
+        if (budget.Pending == before) _drawn = drawn;
+        return drawn;
     }
 
     // One matching cell is only a hint. Mesh parts can split across pages at different places.
