@@ -119,8 +119,8 @@ internal static class WheelShape
     private static float Dice(int k, uint s = 0) => Maker.Dice(k, 2700 + s);
     private static readonly Look Iron = new("castiron", new Wear(.8f, .5f, 0, 0) { Uneven = 1, Relief = 1, Both = true, Tint = new(.10f, .085f, .075f, .8f) }), Burnt = new("cedar", new Wear(.35f, .1f, 0, 0) { Uneven = 1, Relief = 2.4f, Tint = new(.060f, .050f, .045f, .75f) });
     private static readonly Lazy<Mesh[]> Near = new(() => Cut().Done()), Far = new(() => Cut(true).Done(true));
-    public static void Make() { _ = Near.Value; _ = Far.Value; _ = Glows.Value; foreach (var one in Pair) _ = one.Value; }
-    public static IEnumerable<Mesh> Meshes => [.. Near.Value, .. Far.Value, .. Glows.Value];
+    public static void Make() { _ = Near.Value; _ = Far.Value; _ = Glows.Value; _ = Tread.Value; foreach (var one in Pair) _ = one.Value; }
+    public static IEnumerable<Mesh> Meshes => [.. Near.Value, .. Far.Value, .. Glows.Value, .. Tread.Value];
     private static Maker Cut(bool plain = false)
     {
         // It rolls about X. The tyre is iron, worn bright where it meets the road.
@@ -164,6 +164,18 @@ internal static class WheelShape
         }
         return m.Done(true);
     });
+    private static readonly Look Hot = new("ash", default) { Plain = new(new(.012f, .003f, .001f, 1), 0, 1, new(.24f, .044f, .0045f)) }, Red = new("ash", default) { Plain = new(new(.010f, .002f, .001f, 1), 0, 1, new(.10f, .011f, .0011f)) };
+    /// <summary>The tyre while it rolls: hot iron in broken strokes round both edges and across the tread. The flames hang behind it, so from the front this is what one sees come.</summary>
+    private static readonly Lazy<Mesh[]> Tread = new(() =>
+    {
+        var m = new Maker { Spare = true }; const float R = Wheel.Radius, T = Wheel.Thick; Vector3 On(float a, float r, float x) { var (s, c) = MathF.SinCos(a); return new(x, c * r, s * r); }
+        const int Many = 24; for (int i = 0; i < Many; i++) foreach (int side in (int[])[-1, 0, 1])
+        {
+            int k = i * 3 + side + 1; float mid = (i + .5f * Dice(k, 21) + .33f * side) / Many * MathF.Tau, half = MathF.Tau / Many * (.34f + .34f * Dice(k, 22)), x = side * T * .58f, slant = (Dice(k, 23) - .5f) * T * .5f; if (Dice(k, 24) < .12f) continue;
+            m.Tube(Dice(k, 25) < .62f ? Hot : Red, [.. Enumerable.Range(0, 6).Select(j => { float t = j / 5f * 2 - 1; return On(mid + half * t, R + .001f, x + slant * t * (side == 0 ? 1 : .2f)); })], t => (side == 0 ? .013f : .019f) * MathF.Sqrt(MathF.Sin(MathF.PI * (.04f + .92f * t))), null, 5);
+        }
+        return m.Done(true);
+    });
     private static ParticleEmitter[]? _fire, _low; private static ParticleEmitter? _embers; private static float _last = -1; private static Vector3 _at; private static Folk.Likeness? _face;
     public static void Draw(Canvas canvas, Wheel m)
     {
@@ -172,6 +184,7 @@ internal static class WheelShape
         Instance[] at = [new(place, Vector4.One)]; int n = 0; foreach (var mesh in (away < 22 ? Near : Far).Value) canvas.Scene.Batches.Add(new(mesh, at) { Id = $"road-wheel-{(away < 22 ? 0 : 1)}-{n++}" });
         float burns = m.Mood switch { Rolls.Out => MathF.Max(0, 1 - m.Ticks / 60f), Rolls.Lies => .28f, Rolls.Falls => float.Lerp(1, .28f, Math.Clamp((m.Ticks - 20) / 70f, 0, 1)), Rolls.Rises => float.Lerp(.28f, 1, Math.Clamp((m.Ticks - 40) / 90f, 0, 1)), _ => 1 };
         if (burns > .1f && away < 30) foreach (var mesh in Glows.Value) canvas.Scene.Batches.Add(new(mesh, at) { Id = $"road-wheel-glows-{n++}", Passes = RenderPass.Color });
+        if (burns > .5f && away < 120) foreach (var mesh in Tread.Value) canvas.Scene.Batches.Add(new(mesh, at) { Id = $"road-wheel-tread-{n++}", Passes = RenderPass.Color });
         // Seven fires sit in the joints and go round with it. What has left them stays where it was, so it draws its way behind itself.
         Vector3 Joint(int k) { var (s, c) = MathF.SinCos((k + .5f) / 7 * MathF.Tau); return Vector3.Transform(new Vector3(0, c, s) * (Wheel.Radius - .08f), place); }
         if (_fire == null || _low == null || time < _last || time > _last + .5f || Vector3.Distance(_at, hub) > 6) { ParticleEmitter[] All(float size, uint seed) => [.. Enumerable.Range(0, 7).Select(k => new ParticleEmitter(size > .3f ? Tongue : Remnant(k), seed + (uint)k, Joint(k), time - 1.5f))]; _fire = All(.42f, 2710); _low = All(.15f, 2730); _embers = new(EffectLibrary.Embers(.5f), 2720, hub, time - 1.5f); } _last = time; _at = hub;

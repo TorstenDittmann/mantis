@@ -194,7 +194,7 @@ internal sealed class Nights
         if (_w.Facts.ContainsKey("road.stage") || _w.Fact("road.three") != "") return false; int road = -1; float s = 0; foreach (int r in (int[])[Hounds.Roadside.Coast, Hounds.Roadside.Pass]) { var (at, off) = Hounds.Roadside.Along(r, h.Feet); if (off <= 7) (road, s) = (r, at); }
         bool others = road == Hounds.Roadside.Coast ? _w.Fact("road.lost") is "" or "seen" or "struck" : _w.Fact("road.wheel") is "" or "passed" or "left"; if (road < 0 || !Free || others && Night % 2 == 0) { _walks = 0; return false; }
         if (++_walks < 14 || _w.Facts.Keys.Count(k => k.StartsWith("seen.")) < 3 || _w.Fact("road.met").Split(':')[0] == $"{Night}") return others; int way = Hounds.Roadside.Way(road, s, h); if (Lost.Mood is Alone.Follows) return false;
-        for (float on = 76; on < 124; on += 6) { var spot = Hounds.Roadside.On(road, s + way * on); if (Far(spot, h.Feet) < 60 || !Lonely(spot) || !Lonely(Hounds.Roadside.On(road, s + way * (on - 12))) || !Hounds.Wary.Watched(spot, h.Feet)) continue; Three.Place(road, s + way * on, way); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{s + way * on:F0}"); return true; }
+        foreach (bool bird in (bool[])[true, false]) for (float on = 76; on < 124; on += 6) { var spot = Hounds.Roadside.On(road, s + way * on); if (Far(spot, h.Feet) < 60 || !Lonely(spot) || !Lonely(Hounds.Roadside.On(road, s + way * (on - 12))) || bird && !Hounds.Wary.Watched(spot, h.Feet)) continue; Three.Place(road, s + way * on, way); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{s + way * on:F0}"); return true; }
         return true;
     }
     private int _steep, _walks; private bool _shuns;
@@ -203,7 +203,8 @@ internal sealed class Nights
     {
         var (s, off) = Hounds.Roadside.Along(Hounds.Roadside.Coast, h.Feet); if (off > 7 || !Free) { _road = 0; return; } if (++_road < 12 || _w.Facts.Keys.Count(k => k.StartsWith("seen.")) < 3) return; string met = _w.Fact("road.met"); if (met.Split(':')[0] == $"{Night}") return;
         int way = Hounds.Roadside.Way(Hounds.Roadside.Coast, s, h); float before = met.Split(':') is [_, var last] ? float.Parse(last, CultureInfo.InvariantCulture) : -999;
-        for (float on = 72; on < 116; on += 6) { float at = s + way * on; var spot = Hounds.Roadside.On(Hounds.Roadside.Coast, at); if (MathF.Abs(at - before) < 120 || Far(spot, h.Feet) < 60 || !Lonely(spot) || !Hounds.Wary.Watched(spot, h.Feet)) continue; Lost.Place(spot, Flat(h.Feet - spot), Alone.Drills); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{at:F0}"); _w.Facts["road.lost"] = "seen"; return; }
+        // Where a bird can see them first, if there is such a place, and otherwise anywhere: birds sit on few pieces of this road.
+        foreach (bool bird in (bool[])[true, false]) for (float on = 72; on < 116; on += 6) { float at = s + way * on; var spot = Hounds.Roadside.On(Hounds.Roadside.Coast, at); if (MathF.Abs(at - before) < 120 || Far(spot, h.Feet) < 60 || !Lonely(spot) || bird && !Hounds.Wary.Watched(spot, h.Feet)) continue; Lost.Place(spot, Flat(h.Feet - spot), Alone.Drills); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{at:F0}"); _w.Facts["road.lost"] = "seen"; return; }
     }
 
     public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); AskersShape.Draw(canvas, w, n.Three); n.Moku.Draw(canvas); } }
