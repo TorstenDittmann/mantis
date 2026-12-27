@@ -142,6 +142,8 @@ jobs:
           restore-keys: parade-foundry-
       # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # For the release list in tests/install.cs. Runners share their address limits.
         run: MANTIS_FOUNDRY_CACHE=$HOME/.cache/parade-foundry dotnet run tests/ci.cs -- headless
       - name: Keep what they made, also when a check has failed
         if: always() && steps.made.outputs.cache-hit != 'true'
@@ -348,6 +350,10 @@ jobs:
         run: |
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
           dotnet run tests/sdk-smoke.cs -- artifacts/packages
+      - name: Install the newest release with the script and with mise, as a new user does
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet run tests/install.cs -- --mise
       - name: Verify Outpost without a display
         run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
       - name: Measure rigid-body contact quality and cost on this runtime

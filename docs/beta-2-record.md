@@ -29,7 +29,7 @@ cmp artifacts/kit/Mantis-0.4.0-beta.2.zip downloads/Mantis-0.4.0-beta.2.zip
 
 The two raw packages differed only in ZIP timestamps. The [rebuild tool](reproducibility.md) found no changed members, ordering or comments. After timestamp normalization, the two packages matched byte for byte. The locally assembled kit also matched the entire ZIP extracted from the tagged workflow artifact.
 
-Follow the [clean installation commands](beta-start.md#install-the-local-tool) and the [dev.20 transition](beta-compatibility.md) for the pinned tool. Keep the previous feed when upgrading. Run `python3 -B tests/sdk-upgrade.py artifacts/rebuild/release --previous 0.4.0-dev.20` for the automated recovery exercise.
+Follow the [clean installation commands](beta-start.md#install-from-the-zip) and the [dev.20 transition](beta-compatibility.md) for the pinned tool. Keep the previous feed when upgrading. Run `python3 -B tests/sdk-upgrade.py artifacts/rebuild/release --previous 0.4.0-dev.20` for the automated recovery exercise.
 
 ## Open qualification
 

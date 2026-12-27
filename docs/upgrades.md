@@ -4,19 +4,19 @@ This procedure covers a game created by the [packaged .NET tool](projects.md#ins
 
 ## Update and compare
 
-Stop local MCP servers and players using the project. Save your edits in version control and keep the previous package. Place the new package in `./packages`. These commands assume an existing tool in `./tools` and the generated game in `./Tidepool`. Use new file names for each recording.
+Stop local MCP servers and players using the project. Save your edits in version control. These commands assume the [installed `mantis` command](beta-start.md#install) and the generated game in `./Tidepool`. Use new file names for each recording. On Windows, update with the PowerShell command from the same page. With mise, change the version in `mise.toml` and run `mise install`.
 
 ```sh
 unset MANTIS_ROOT
-./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.14 --allow-downgrade
-# If Tidepool has Art/prepare.json, run ./tools/mantis prepare --project Tidepool with the original target here.
-./tools/mantis check --project Tidepool
-./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save after.json
-./tools/mantis compare before.json after.json
+mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json
+curl -fsSL https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.sh | sh
+# If Tidepool has Art/prepare.json, run mantis prepare --project Tidepool with the original target here.
+mantis check --project Tidepool
+mantis run --project Tidepool --seed 17 --verify --expect-complete --save after.json
+mantis compare before.json after.json
 ```
 
-NuGet ranks beta.14 below dev.20, so this pinned transition requires `--allow-downgrade`. You can omit that flag when updating from beta.13. See [changes since beta.13](beta-compatibility.md#from-beta13) and [rollback instructions](beta-compatibility.md#roll-back-without-overwriting-the-candidate).
+The script installs the newest release. To go back, set `MANTIS_VERSION` to the version you had and run it again. A tool that you installed from the ZIP into a `./tools` folder stays as it is and can be deleted. See [changes since beta.13](beta-compatibility.md#from-beta13) and [rollback instructions](beta-compatibility.md#roll-back-without-overwriting-the-candidate).
 
 The CLI uses the installed SDK unless `MANTIS_ROOT` selects a source checkout. Leave `--no-build` off on the first run after an update. A fresh host must compile against the selected SDK. Restart any MCP server with the updated executable.
 
@@ -25,7 +25,7 @@ For the generated game, expect both runs to finish at tick 210. The comparison c
 ## Check the installation
 
 ```sh
-dotnet tool list --tool-path ./tools
+dotnet tool list --global
 dotnet msbuild Tidepool/Game.csproj -getProperty:MantisRoot
 ```
 
@@ -35,7 +35,7 @@ The digest covers runtime and template file names and contents. Packages with id
 
 ## Recover an interrupted first build
 
-If the update stopped after the new tool was installed, run `./tools/mantis check --project Tidepool` again. The previous recordings remain usable through `inspect`, `step` and `compare`, even while compilation is broken. The next build checks the packaged files in the project's generated SDK. Missing or changed files cause a fresh copy to be staged. A damaged directory is retained under `obj/mantis/.damaged-<id>` for inspection. The generated IDE hint changes only after compilation succeeds.
+If the update stopped after the new tool was installed, run `mantis check --project Tidepool` again. The previous recordings remain usable through `inspect`, `step` and `compare`, even while compilation is broken. The next build checks the packaged files in the project's generated SDK. Missing or changed files cause a fresh copy to be staged. A damaged directory is retained under `obj/mantis/.damaged-<id>` for inspection. The generated IDE hint changes only after compilation succeeds.
 
 Earlier SDK directories, abandoned staging directories and build outputs are disposable. Clean the project's `obj` and `bin` folders only while builds and players are stopped. Rebuild with the installed tool before using the project directly from an IDE. Keep source, assets and recordings outside those generated folders.
 
