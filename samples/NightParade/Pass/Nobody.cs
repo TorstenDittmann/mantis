@@ -303,6 +303,9 @@ internal static class Nobody
 
     /// <summary>A wet print of three toes, as long as a hand and a half.</summary>
     private static readonly House Print = new("pass-nobody-print", (m, _, _) => { void Blot(float x, float z, float a, float b, int seed) => m.Sheet(Damp, (u, v) => { float t = u * Tau, r = v * (1 + .10f * Maker.Wave(Cos(t) * 2 + seed, Sin(t) * 2, 2620)); return new(x + Cos(t) * r * a, .0016f * (1 - v * v), z + Sin(t) * r * b); }, 18, 3, Vector3.UnitY, (u, v) => new(u, v)); Blot(0, -.015f, .064f, .070f, 1); Blot(.004f, .060f, .040f, .070f, 3); Blot(0, .120f, .043f, .050f, 2); for (int k = -1; k <= 1; k++) Blot(k * .060f, -.112f + .020f * Abs(k), .027f, .034f, 5 + k); }, .3f) { Throws = false };
+    private static readonly Vector3 Front_ = new(1.9f, 2.25f, Deep + 1.0f);
+    private static House Big(string id, Look paper) => new(id, (m, _, _) => Dress.Lantern(m, default, .28f, paper, .64f), 1) { Throws = false };
+    private static readonly House Large = Big("pass-nobody-front", Looks.Lit), Pale = Big("pass-nobody-front-out", Looks.Pane);
     private static readonly House Paper = new("pass-nobody-lamp", (m, _, _) => Dress.Lantern(m, default, .15f, Looks.Lit, .30f), 1), Out = new("pass-nobody-lamp-out", (m, _, _) => Dress.Lantern(m, default, .15f, Looks.Pane, .30f), 1), Shelf = new("pass-nobody-shelf", (m, _, _) => { m.Slab(Looks.Damp, new(0, .035f, 0), new(1.04f, .020f, .30f), 0); foreach (float x in (float[])[-.36f, .36f]) m.Slab(Looks.Damp, new(x, .013f, 0), new(.06f, .030f, .28f), 0); }, 1);
 
     private static readonly Lazy<(House Hut, Mesh Snow, Mesh Water)> Made = new(() =>
@@ -319,7 +322,7 @@ internal static class Nobody
     /// <summary>Metres from the walls and from the stone before them.</summary>
     private static float Walls(float x, float z) { float D(float cx, float cz, float hx, float hz) => new Vector2(Max(0, Abs(x - cx) - hx), Max(0, Abs(z - cz) - hz)).Length(); return Min(D(0, 0, Half, Deep), D(0, 2.8f, 2.5f, .42f)); }
     private static float Left(float x, float z) => Smooth(.18f, .85f, Walls(x, z) + .16f * Maker.Wave(x * 2.1f, z * 2.1f, 2638));
-    public static IEnumerable<Action> Parts() { yield return () => { while (Made.Value.Hut.Ahead()) { } }; yield return () => { foreach (var h in (House[])[.. Curtain, New, Turns, Rows, Yours, Print, Paper, Out, Shelf]) while (h.Ahead()) { } }; }
+    public static IEnumerable<Action> Parts() { yield return () => { while (Made.Value.Hut.Ahead()) { } }; yield return () => { foreach (var h in (House[])[.. Curtain, New, Turns, Rows, Yours, Print, Paper, Out, Shelf, Large, Pale]) while (h.Ahead()) { } }; }
 
     // ---------------------------------------------------------------- the picture
 
@@ -328,10 +331,12 @@ internal static class Nobody
     {
         if (!There(w) || !canvas.Sees(Middle, 12, 420)) return; var n = Of(w); var (hut, snow, water) = Made.Value; float far = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; bool cold = Cold_(w), theirs = Theirs(w) && !cold; float glow = Homestead.Glow(canvas); bool lit = (w.Hour is > 15.8f or < 7.2f) && !cold && n.Dark < 1;
         hut.Draw(canvas, Place); canvas.Scene.Batches.Add(new(snow, [new(Matrix4x4.CreateTranslation(Middle), Vector4.One)]) { StaticTransforms = true, Id = "pass-nobody-snow", Passes = RenderPass.Color, Layers = Shades.Fine });
+        // And one outside, large enough to be seen from the road.
+        if (far < 330) (lit ? Large : Pale).Draw(canvas, Matrix4x4.CreateRotationZ(.05f * Sin(t * .9f)) * Matrix4x4.CreateTranslation(Front_) * Place, RenderPass.Color, moves: true);
         // Behind the curtain a lamp hangs that nobody lights.
         var lamp = At(-1.45f, 2.60f, .95f); float sway = .03f * Sin(t * 1.1f), strong = Math.Clamp(glow * 1.6f, .30f, 1); if (far < 120) (lit ? Paper : Out).Draw(canvas, Matrix4x4.CreateTranslation(0, -.5f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateTranslation(lamp + new Vector3(0, .5f, 0)), RenderPass.Color, true, 0, lit ? glow * .5f : 1);
-        if (lit) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .56f, .24f) * .85f * strong * (1 + .04f * Sin(t * 9) + .03f * Sin(t * 21)), 9, far < 16) with { Scatter = .25f, Falloff = 1.2f });
-        if (lit) canvas.Lights.Add(LocalLight.Point(At(0, 1.7f, Deep + 1.5f), new Vector3(1, .58f, .26f) * .34f * strong, 9, false) with { Scatter = .08f, Falloff = 1.4f, Specular = .2f });
+        if (lit) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .56f, .24f) * 1.9f * strong * (1 + .04f * Sin(t * 9) + .03f * Sin(t * 21)), 9, far < 16) with { Scatter = .25f, Falloff = 1.2f });
+        if (lit) canvas.Lights.Add(LocalLight.Point(At(0, 1.7f, Deep + 1.5f), new Vector3(1, .54f, .20f) * 3.4f * strong, 16, false) with { Scatter = .08f, Falloff = 1.4f, Specular = .2f });
         float part = float.Lerp(n.PartBefore, n.Part, canvas.Blend); if (far < 160) for (int i = 0; i < Panels; i++)
         {
             float x = -Half + .25f + (i + .5f) * PanelWide, blows = .05f * Sin(t * .9f + i * .7f) + .03f * Sin(t * 2.3f + i * 1.9f), opens = part * Exp(-Pow((x - .25f) / .75f, 2)); Curtain[i].Draw(canvas, Matrix4x4.CreateRotationX(-blows - 1.05f * opens) * Matrix4x4.CreateRotationY(opens * .35f * MathF.Sign(x - .25f)) * Matrix4x4.CreateTranslation(x, 2.56f, Deep + .12f) * Place, moves: true);
