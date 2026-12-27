@@ -94,7 +94,9 @@ return await Check.Run(() =>
     Check.Equal(version, Execute(work, tool, "--version").Trim());
     var report = Mantis(work, "doctor", "--json");
     Check.That((bool)report["ready"]! && (string?)report["version"] == version && (string?)report["engine"] == "package", report);
-    Check.That((string?)report["project"]!["selection"] == "none" && report["targets"]!.AsObject().All(t => Truthy(t.Value)), report);
+    // The package has the files of every host. A phone may still need a workload or a Mac, and doctor says so.
+    Check.That((string?)report["project"]!["selection"] == "none"
+        && report["targets"]!.AsObject().All(t => Truthy(t.Value) || t.Key is "android" or "ios" && report["missing"]!.AsObject().ContainsKey(t.Key)), report);
     Check.That(((string)report["dotnet"]!["sdk"]!).StartsWith("11.") && (string?)report["format"] == "mantis.doctor/1", report);
     // A probe must leave even an invalid project entirely untouched and keep paths out of reports.
     var probe = Directory.CreateDirectory(Path.Combine(work, "private-project-name")).FullName;
