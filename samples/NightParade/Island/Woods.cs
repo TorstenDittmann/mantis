@@ -126,7 +126,7 @@ internal sealed class Woods
         for (int k = 0; k < 2; k++) { uint seed = 31 + 8 * (uint)k; low.Add(new(new TerrainScatter(170 + (ulong)k, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .3f ? 0 : Room(p) * .5f * (Path(p.X, p.Z) < .9f ? .12f : 1)) { MinScale = .6f, MaxScale = 1.5f }, new FoliageLevel(0, Undergrowth.Twigs(dry, seed, 0)), new FoliageLevel(.008f, Undergrowth.Twigs(dry, seed, 1))) { Reach = 34, Dense = .5f, Tilt = 1 }); }
 
         // The large roots of the trees lie on the ground, whichever way it leans, and stay where one can walk over them.
-        void Grips(Cedar c, FoliageLayer tree) => low.Add(new(tree.Scatter, new FoliageLevel(0, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 0)), new FoliageLevel(.03f, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 1))) { Reach = c.Radius < .3f ? 34 : 60, Dense = .8f, Tilt = 1 });
+        void Grips(Cedar c, FoliageLayer tree) => low.Add(new(tree.Scatter, new FoliageLevel(0, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 0)), new FoliageLevel(.010f, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 1)), new FoliageLevel(.03f, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 2))) { Reach = c.Radius < .3f ? 34 : 60, Dense = .8f, Tilt = 1 });
         for (int k = 0; k < stands.Count; k++) Grips(stands[k], trees[k]);
 
         // On a slope the wood holds the earth with its roots.
