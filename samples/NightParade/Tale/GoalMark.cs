@@ -29,8 +29,11 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
         ink.Stroke(w / 2 - 17, foot + 2.2f, 34, 3.2f, _line, Ink.Vermilion with { W = strong });
         var (before, since) = Goals.Earlier(game); string hint = before != "" && since < 60 * 11 ? before : Hint(g);
         if (hint != "") _hints = hint; _hint = Math.Clamp(_hint + (hint != "" && hint == _hints ? 2 : -2) * pass, 0, 1); if (_hint > 0 && _hints != "") { var rows = hint.Length > 0 ? hint : _hints; ink.Pool(w / 2, foot + 20, MathF.Min(420, Ink.Lay(rows, 8.6f).Width) * .72f, 26, .62f * _hint * _shown); ink.Middle(rows, foot + 20 + (Ink.Lay(rows, 8.6f).Width > 420 ? 12 : 0), 8.6f, Ink.Paper with { W = .95f * _hint * _shown }, 420); }
+        // The mark keeps below what stands here, as far as it reaches to both sides.
+        float laid = Ink.Lay(_hints, 8.6f).Width; bool reads = _hint > 0 && _hints != ""; _under = reads ? foot + (laid > 420 ? 46 : 34) : foot + 17; _wide = MathF.Max(wide, reads ? MathF.Min(420, laid) : 0) / 2 + 16;
         ink.Axis = axis;
     }
+    private float _under, _wide;
     /// <summary>The key stands there only where it does something. Until then there are only the words.</summary>
     private string Line(Goal g) => g.At != null && Goals.Left(game) > 4.5f && (g.Do.StartsWith("[look]") || g.Do.StartsWith("[fire]") || g.Do.StartsWith("[rope]")) ? g.Do[(g.Do.IndexOf(']') + 2)..] : g.Do;
     private string Hint(Goal g)
@@ -67,12 +70,12 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     private void Mark(float w, float l, Vector3 at, float pass, float time)
     {
         float left = Goals.Left(game); bool here = left <= Leads + 4; bool foe = game.Rival is { Hostile: true }; if (Folk.Needed.Hangs && left < 12 && game.Rival == null) return; // There the sign over the head takes over.
-        var p = here && Goals.Turn(game) is { } corner ? corner + new Vector3(0, .5f, 0) : here ? at + new Vector3(0, .30f, 0) : (Goals.Ahead(game, Leads) ?? at) + new Vector3(0, 2.1f, 0); var (x, y, far, front) = On(p, w, l); const float Edge = 26;
-        bool out_ = !front || x < Edge || x > w - Edge || y < 44 || y > l - 50; float side = 0; if (foe && !out_ && far < 16) return; // Whoever sees what they fight needs no mark on its face. It only shows where it has gone.
+        var p = here && Goals.Turn(game) is { } corner ? corner + new Vector3(0, .5f, 0) : here ? at + new Vector3(0, .30f, 0) : (Goals.Ahead(game, Leads) ?? at) + new Vector3(0, 2.1f, 0); var (x, y, far, front) = On(p, w, l); const float Edge = 26; float top = MathF.Abs(x - w / 2) < _wide ? MathF.Max(44, _under) : 44;
+        bool out_ = !front || x < Edge || x > w - Edge || y < top || y > l - 50; float side = 0; if (foe && !out_ && far < 16) return; // Whoever sees what they fight needs no mark on its face. It only shows where it has gone.
         if (out_)
         {
             // Behind one, or beside the picture: it waits at the edge on the side to which one turns.
-            var way = Flat(p - game.Hunter.Eyes); float turn = Dot(Unit(way), Right(game.Hunter.Ahead)); if (!front || x < Edge || x > w - Edge) { side = turn < 0 ? -1 : 1; x = side < 0 ? Edge : w - Edge; y = l * .46f; } else y = Math.Clamp(y, 44, l - 50);
+            var way = Flat(p - game.Hunter.Eyes); float turn = Dot(Unit(way), Right(game.Hunter.Ahead)); if (!front || x < Edge || x > w - Edge) { side = turn < 0 ? -1 : 1; x = side < 0 ? Edge : w - Edge; y = l * .46f; } else y = Math.Clamp(y, top, l - 50);
         }
         // It glides, so that nothing jumps when the road bends or the goal walks. At the turn of a head it stays with the world.
         if (float.IsNaN(_x) || side == 0) (_x, _y) = (x, y); else { _x += (x - _x) * MathF.Min(1, pass * 12); _y += (y - _y) * MathF.Min(1, pass * 12); }
