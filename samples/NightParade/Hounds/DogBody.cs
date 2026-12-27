@@ -157,8 +157,8 @@ internal static class DogBody
         var c = Coat(p); float n = Cloud(p * 13) - .5f;
         if (OnHead(p)) { float high = Smooth(.652f, .668f, p.Y + n * .018f), bridge = Smooth(.640f, .654f, p.Y) * Smooth(-.40f, -.43f, p.Z); return new(Max(high, bridge), Max(Smooth(.684f, .700f, p.Y + n * .02f), bridge * .75f * Smooth(.016f, .008f, Abs(p.X))), c.Z); }
         if (OnTail(p)) { float t = Vector3.Dot(p - Root, TailWay) / (TailPiece * TailCount); return new(1, Smooth(.55f, .75f, t + n * .2f), 1); }
-        // A dark saddle that comes down over the shoulders with an edge, grey flanks, and pale only below.
-        float ridge = p.Y + n * .05f + .05f * Smooth(-.02f, -.16f, p.Z); return new(Max(Smooth(.30f, .37f, p.Y + n * .07f) * (1 - Smooth(-.25f, -.29f, p.Z) * Smooth(.055f, .035f, Abs(p.X)) * Smooth(.56f, .50f, p.Y)), .55f * Smooth(.10f, .16f, p.Y) * Smooth(-.02f, .02f, n)), Smooth(.485f, .515f, ridge), 1);
+        // A dark saddle that comes down over the shoulders with an edge, grey flanks and legs that are grey outside, and pale only below, inside and on the paws.
+        float ridge = p.Y + n * .05f + .05f * Smooth(-.02f, -.16f, p.Z); return new(Max(Smooth(.30f, .37f, p.Y + n * .07f) * (1 - Smooth(-.25f, -.29f, p.Z) * Smooth(.055f, .035f, Abs(p.X)) * Smooth(.56f, .50f, p.Y)), (1 - .3f * Smooth(.30f, .20f, p.Y)) * Smooth(.105f, .125f, p.Y) * Smooth(.060f, .066f, Abs(p.X))), Smooth(.485f, .515f, ridge), 1);
     }
     private static bool OnHead(Vector3 p) => p.Y > .60f && p.Z < -.30f;
     private static bool OnTail(Vector3 p) => Vector3.Dot(p - Root, TailWay) > -.005f && p.Z > .25f && p.Y > .47f;
@@ -318,10 +318,10 @@ internal static class DogBody
             if (head) return p.Z > -.400f && p.Z < -.325f && x > .034f && p.Y is > .608f and < .678f ? (.052f, .032f, .06f) : p.Z > -.350f && p.Y > .68f ? (.070f, .034f, .30f) : default;
             if (OnTail(p)) return Vector3.Dot(p - Root, TailWay) > .04f ? (.090f, .040f, .14f) : default;
             if (p.Z < -.06f && p.Y > .50f && x < .050f) return (.105f, .044f, .30f);
-            if (p.Z < -.17f && p.Y > .44f) return p.Z < -.33f && p.Y > .53f ? default : (.092f, .044f, .20f);
-            if (p.Z < -.19f && p.Y > .32f && x < .062f && n.Z < -.2f) return (.090f, .040f, .22f);
-            if (n.Y < -.6f && p.Y > .28f && x < .036f && p.Z < .06f) return (.070f, .034f, .22f);
-            if (p.Y > .49f && x < .032f) return (.064f, .036f, .08f);
+            if (p.Z < -.17f && p.Y > .44f) return p.Z < -.33f && p.Y > .53f || p.Z < -.25f && p.Y > .55f && n.Y < .1f ? default : (.092f, .044f, .20f);
+            if (p.Z < -.19f && p.Y is > .32f and < .54f && x < .062f && n.Z < -.2f) return (.090f, .040f, .22f);
+            if (n.Y < -.6f && p.Y is > .28f and < .46f && x < .036f && p.Z < .06f) return (.070f, .034f, .22f);
+            if (p.Y > .49f && x < .032f && n.Y > 0) return (.064f, .036f, .08f);
             if (p.Z > .205f && p.Y is > .25f and < .43f && n.Z > .25f) return (.066f, .032f, .26f);
             if (p.Z < -.10f && p.Y is > .16f and < .30f && n.Z > .45f) return (.056f, .024f, .26f);
             return default;
