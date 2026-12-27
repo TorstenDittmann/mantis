@@ -20,6 +20,8 @@ internal static class LidPilot
         PlayerCommand Look(Vector3 at, PlayerCommand c, double share = .18) { double most = .055 + .09 * skill; var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * share, -most, most), LookY = Math.Clamp((pitch - h.Pitch) * share, -.12, .12) }; }
         Vector3 Round(Vector3 to)
         {
+            // Whoever has got behind the hall goes round it, because its back is a wall.
+            var l = Sunken.In(h.Feet); if (l.Z < -4.6f && (l.Z < -5.4f || MathF.Abs(l.X) > 6.4f) && Sunken.In(to).Z > -5.5f) { float s = l.X < 0 ? -7.6f : 7.6f; to = MathF.Abs(l.X) < 7.2f ? Sunken.On(s, 0, MathF.Min(-6.6f, l.Z)) : Sunken.On(s, 0, -3.6f); }
             var way = Unit(Flat(to - h.Feet)); foreach (int x in (int[])[-6, -2, 2, 6]) foreach (float z in (float[])[-5.1f, 0, 5.1f]) { if (z == 0 && Math.Abs(x) < 6) continue; var o = Flat(Sunken.On(x, 0, z) - h.Feet); float b = Dot(o, way), off = Dot(o, Right(way)); if (b > 0 && b < 1.6f && MathF.Abs(off) < .62f) way = Unit(way + Scale(Right(way), off > 0 ? -.9f : .9f)); }
             // Nor through it.
             for (int i = 1; i < (it.Mood == Deep.Stops ? 5 : 9); i++) { var o = Flat(Mix(it.Body[i].A, it.Body[i].B, .5f) - h.Feet); float b = Dot(o, way), off = Dot(o, Right(way)); if (b > -.2f && b < 2.0f && MathF.Abs(off) < 1.15f && Far(to, h.Feet) > 1.4f) way = Unit(way + Scale(Right(way), off > 0 ? -1.2f : 1.2f)); } return way;

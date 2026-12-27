@@ -10,11 +10,11 @@ internal static class Omens
     // Ine and Doan walk together and are asked together: whoever is named in the line says it.
     private static readonly (bool There, string Hunt, string End, string Place, string Who, string Says, string Note)[] All =
     [
-        (false, "satori", "hunt.satori", "charcoal", "genzo", "“When the bellows roar I do not think of anything,” says the smith. “That is my best hour.”", "Somebody has stopped the mouth of the kiln with moss."),
-        (false, "sarugami", "hunt.sarugami", "orchard", "kinu", "“I have sold one mirror in Tokowa, to the shrine,” says Kinu. “They bought a cloth with it.”", "The mirror in the shrine wears a cloth."),
-        (false, "tengu", "hunt.tengu", "monastery", "ine", "“They used to have bells up there,” says Doan. “He asked them not to interrupt him.”", "Four bells, and none of them has a tongue."),
+        (true, "satori", "hunt.satori", "charcoal", "genzo", "“When the bellows roar I do not think of anything,” says the smith. “That is my best hour.”", "Somebody has stopped the mouth of the kiln with moss."),
+        (true, "sarugami", "hunt.sarugami", "orchard", "kinu", "“I have sold one mirror in Tokowa, to the shrine,” says Kinu. “They bought a cloth with it.”", "The mirror in the shrine wears a cloth."),
+        (true, "tengu", "hunt.tengu", "monastery", "ine", "“They used to have bells up there,” says Doan. “He asked them not to interrupt him.”", "Under the eaves hang bells. The tongue of one has been let down on a cord."),
         (true, "lord", "hunt.lord", "castle", "tazu", "“In the afternoon the ice on the pass groans,” says Tazu. “In the morning it says nothing.”", "Late in the day the sun comes in at the west windows."),
-        (false, "roots", "hunt.roots", "roots", "suma", "“I burn a stick for those who have nobody,” says Granny Suma. “As long as it burns, they lie still.”", "A stub of incense, and round it a ring where no root grows."),
+        (true, "roots", "hunt.roots", "roots", "suma", "“I burn a stick for those who have nobody,” says Granny Suma. “As long as it burns, they lie still.”", "A stub of incense, and round it a ring where no root grows."),
         (true, "temple", "temple.end", "temple", "ine", "“When the sea goes out, they sleep in Amagaura,” says Ine. “For an hour. Then it comes back.”", "The bell hums only when the sea stands high."),
     ];
     private static bool Open(ProjectGame w, string end) => !Bride.Waits(w) && w.Fact(end) is not ("killed" or "bound" or "settled") && w.Fact("parade.end") == "";
