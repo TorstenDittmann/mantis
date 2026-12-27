@@ -47,7 +47,7 @@ internal static class Front
 
     private sealed class Lead
     {
-        public readonly Walker One = new(Kind.Person, 0, 0, 90, "front/one"); public readonly List<Vector3> Track = []; public int Joins; public float His, First, Pace, Close = Gap, Gone; public bool Taken, Out; public int Stands, Dark, Since, Left;
+        public readonly Walker One = new(Kind.Person, 0, 0, 90, "front/one"); public readonly List<Vector3> Track = []; public int Joins; public float His, First, Pace, Close = Gap, Gone; public bool Taken, Out; public int Stands, Dark, Since, Left; public readonly Followers Trail = new();
         /// <summary>How well the flame burns, from 0 to 1.</summary>
         public float Flame = 1;
         /// <summary>Whoever comes home late, with the back ahead: how far along the road, and whether they have him.</summary>
@@ -56,6 +56,8 @@ internal static class Front
         public Vector3 At(float s, float side) { float k = Math.Clamp(s / Crumb, 0, Track.Count - 1.001f); int i = (int)k; var at = Mix(Track[i], Track[i + 1], k - i); if (side == 0) return Ground.On(at); var a = Track[Math.Max(0, i - 3)]; var b = Track[Math.Min(Track.Count - 1, i + 4)]; return Ground.On(at + Scale(Right(Unit(Flat(b - a))), side)); }
     }
     private static readonly ConditionalWeakTable<Now, Lead> All = [];
+    /// <summary>The way down from the gate and round the bend, away from the houses.</summary>
+    internal static Vector3 Down(float s) => Roads.Value.Away.On(s); internal static float Bend => Roads.Value.Fork;
     /// <summary>How far the morning is, from 0 to 1.</summary>
     internal static float Dawn(Now n) => All.TryGetValue(n, out var l) && l.Taken ? Easing.Smooth(Math.Clamp((l.Walked - l.First - Dawns * .55f) / (Dawns * .40f), 0, 1)) : 0;
 
@@ -131,7 +133,7 @@ internal static class Front
             if (Far(h.Feet, l.Track[^1]) >= Crumb) { var from = l.Track[^1]; int steps = Math.Min(40, (int)(Far(h.Feet, from) / Crumb)); for (int i = 1; i <= steps; i++) l.Track.Add(Ground.On(Mix(from, h.Feet, i / (float)steps))); }
             float gone = l.Walked - l.First; w.Hour = 4.1f + 2.8f * Math.Clamp(gone / Dawns, 0, 1); Burns(w, n, l, speed);
         }
-        Follow(w, n, l, speed); Late(w, n, l);
+        Follow(w, n, l, speed); Late(w, n, l); if (l.Taken) l.Trail.Tick(w, l.At, l.Walked, l.Gone, l.Walked - l.First, l.Out, l.Stands > 30, Dawn(n));
     }
 
     /// <summary>The flame does not like to be carried fast, and it does not like hands.</summary>
@@ -151,7 +153,7 @@ internal static class Front
     {
         var h = w.Hunter; if (l.Joins > 0) l.Joins--; float lead = l.Walked; if (l.Taken) { l.Stands = speed < .25f ? l.Stands + 1 : 0; float to = l.Stands > 240 ? Near : Gap; l.Close += Math.Clamp(to - l.Close, -.011f, .05f); }
         // They go when the light goes and stand when it stands.
-        float left = lead - l.Close - l.Gone, want = l.Out || l.Joins > 300 ? 0 : Math.Clamp(left * 1.6f, 0, l.Taken ? 5.2f : 1.3f); l.Pace += Math.Clamp(want - l.Pace, -.07f, .05f); if (l.Pace < .03f && want == 0) l.Pace = 0; l.Gone += l.Pace / 60; n.V = MathF.Min(l.Pace, Parade.Pace * 1.6f); n.Lift += ((l.Taken && l.Stands > 30 ? .6f : -.1f) - n.Lift) * .05f; bool falls = l.Pace > .4f && w.Tick % 34 == 0; int turn = (int)(w.Tick / 34);
+        float left = lead - l.Close - l.Gone, want = l.Out || l.Joins > 300 || l.Trail.Waits ? 0 : Math.Clamp(left * 1.6f, 0, l.Taken ? 5.2f : 1.3f); l.Pace += Math.Clamp(want - l.Pace, -.07f, .05f); if (l.Pace < .03f && want == 0) l.Pace = 0; l.Gone += l.Pace / 60; n.V = MathF.Min(l.Pace, Parade.Pace * 1.6f); n.Lift += ((l.Taken && l.Stands > 30 ? .6f : -.1f) - n.Lift) * .05f; bool falls = l.Pace > .4f && w.Tick % 34 == 0; int turn = (int)(w.Tick / 34);
         for (int i = 0; i < n.All.Length - 1; i++)
         {
             var a = n.All[i]; var was = a.Feet; float at = l.Gone - a.Back_; if (at < 0) at = 0; a.Feet = l.At(at, a.Side_); if (l.Joins > 0) { var goes = Flat(a.Feet - was); float left_ = Length(goes); if (left_ > .05f) a.Feet = Ground.On(was + Scale(goes, Math.Min(left_, 2.6f / 60) / left_)); } if (Far(a.Feet, was) > 1.5f) a.Before = a.Feet; var way = Flat(l.At(Math.Min(l.Walked - .5f, at + 1.2f), 0) - l.At(Math.Max(0, at - .4f), 0)); if (Length(way) > .2f) a.Ahead = Turn(a.Ahead, Unit(way), .08f); a.Went += l.Pace / 60;
@@ -189,7 +191,7 @@ internal static class Front
     internal static void Draw(ProjectGame w, Now n, Canvas canvas)
     {
         if (!All.TryGetValue(n, out var l)) return; if (!l.Taken || Far(l.One.Feet, w.Hunter.Feet) < 70 && Dawn(n) < .5f) Reading.One(canvas, l.One, false);
-        var y = w.Hunter.Lamp; if (l.Taken && y.Yours && y.Lit) canvas.Lights.Add(LocalLight.Point(canvas.Between(y.Before, y.At) - new Vector3(0, HandLamp.Hangs * .83f, 0), new Vector3(1, .50f, .19f) * .75f * (.35f + .65f * l.Flame) * (1 - .8f * Dawn(n)) * (1 + .05f * MathF.Sin(canvas.Time * 8.3f) + .03f * MathF.Sin(canvas.Time * 19)), 13) with { Scatter = .2f });
+        if (l.Taken) l.Trail.Draw(canvas); var y = w.Hunter.Lamp; if (l.Taken && y.Yours && y.Lit) canvas.Lights.Add(LocalLight.Point(canvas.Between(y.Before, y.At) - new Vector3(0, HandLamp.Hangs * .83f, 0), new Vector3(1, .50f, .19f) * .75f * (.35f + .65f * l.Flame) * (1 - .8f * Dawn(n)) * (1 + .05f * MathF.Sin(canvas.Time * 8.3f) + .03f * MathF.Sin(canvas.Time * 19)), 13) with { Scatter = .2f });
         if (l.Late >= 0 && Far(l.LateAt, w.Hunter.Feet) < 90) { var feet = canvas.Between(l.LateBefore, l.LateAt); Folk.People.Draw(canvas, new("sakubei", feet, l.LateLooks, l.Saw && l.LateStands < 150 ? canvas.Eye : null, Lamp: false)); }
     }
 
@@ -203,7 +205,7 @@ internal static class Front
         {
             if (skill >= 0 && w.Offer?.Id == "parade.lamp" && n.Ticks % 20 == 0) return new(Held: Interact, Pressed: Interact); var to = Ground.On(l.One.Feet + Scale(Right(l.One.Ahead), 1.3f) + Scale(l.One.Ahead, .5f)); float far = Far(to, h.Feet); return look((far < 1 ? n.All[^1].Feet + new Vector3(0, 1.0f, 0) : to + new Vector3(0, 1.4f, 0)), new(MoveY: far > 1 ? 1 : far > .4f ? .3f : 0));
         }
-        if (l.Out) return l.Dark == 40 && skill > .1f ? new(Held: HandLamp.Key, Pressed: HandLamp.Key) : default; var lane = Roads.Value.Away; float s = lane.Find(h.Feet), side = 0; if (skill > .5f && l.Late >= 0 && !l.Joined && l.Late > s - 20 && l.Late < s + 26) side = 6;
+        if (l.Trail.Waits && skill > .3f) return look(l.Trail.Middle + new Vector3(0, 1.5f, 0), default); if (l.Out) return l.Dark == 40 && skill > .1f ? new(Held: HandLamp.Key, Pressed: HandLamp.Key) : default; var lane = Roads.Value.Away; float s = lane.Find(h.Feet), side = 0; if (skill > .5f && l.Late >= 0 && !l.Joined && l.Late > s - 20 && l.Late < s + 26) side = 6;
         return look(lane.On(s + 5, side) + new Vector3(0, 1.4f, 0), new(MoveX: l.Since > 60 && l.Stands > 0 ? w.Tick / 300 % 2 == 0 ? .9 : -.9 : 0, MoveY: 1, Held: skill < .1f ? Sprint : default));
     }
 }
