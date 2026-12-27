@@ -206,7 +206,8 @@ internal static class Rooms
             // Shino sits where everybody has to pass, and counts. Whoever comes in with a blade she looks at, all the way to the shelf.
             if (far < 16 && Counts(game))
             {
-                var seat = Shino; var over = Vector3.Normalize(bath.On(-1, 0, -.18f) - bath.On(0, 0, 0)); bool sees = Vector3.Distance(canvas.Eye, seat) < 5.5f && Vector3.Dot(Vector3.Normalize(canvas.Eye - seat), over) > -.2f;
+                var seat = Shino; var over = Vector3.Normalize(bath.On(-1, 0, -.18f) - bath.On(0, 0, 0)); // While she still owes something she looks up from the counting as soon as somebody stands in the door.
+                bool owes = Tale.Givers.Waits(game, "shino"), sees = Vector3.Distance(canvas.Eye, seat) < (owes ? 11 : 5.5f) && Vector3.Dot(Vector3.Normalize(canvas.Eye - seat), over) > (owes ? -.6f : -.2f);
                 Folk.People.Draw(canvas, new("shino", seat, over, sees ? canvas.Eye : bath.On(.2f, Raised + .3f, .9f), true, Neighbours.Says(game, "shino").Text, Neighbours.Says(game, "shino").Since, Within: true));
             }
         }
