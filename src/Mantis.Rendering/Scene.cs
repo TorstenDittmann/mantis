@@ -114,6 +114,59 @@ public sealed class Mesh
     /// </summary>
     public Mesh WithShading(ShaderMaterial shading) => Stored != null ? throw new InvalidOperationException("A stored mesh keeps its material.")
         : new(_vertices, _indices!) { Surface = Surface, Material = _material, Shading = shading, Ui = Ui, Maps = Maps, Uv1 = Uv1, Skin = Skin };
+    /// <summary>
+    /// Decode sRGB vertex colors to linear light on a copy of a static mesh. Alpha, geometry and texture coordinates
+    /// stay the same. Call once when putting a flattened GLB from Assets.Mesh under PBR lighting. Meshes from a glTF
+    /// scene already have linear colors and should skip this step.
+    /// </summary>
+    /// <param name="material">Optional PBR material for the copy. By default it keeps the original bindings.</param>
+    public Mesh WithLinearVertexColors(PbrMaterial? material = null)
+    {
+        if (Stored != null || Skin != null || Ui != null || Impostor != null)
+            throw new InvalidOperationException("Expected a static world mesh in memory.");
+        if (material != null && (Shading != null || Surface != Surface.Standard))
+            throw new InvalidOperationException("A PBR material needs a standard surface without a custom shader.");
+
+        var source = Vertices;
+        var linear = new Vertex[source.Length];
+        for (int i = 0; i < source.Length; i++)
+        {
+            var c = source[i].Color;
+            linear[i] = source[i] with { Color = new(Decode(c.X), Decode(c.Y), Decode(c.Z), c.W) };
+        }
+        var result = new Mesh(GeometryStore<Vertex>.Of(linear), IndexStore)
+        {
+            Surface = Surface, Material = material ?? _material, Shading = Shading, Maps = Maps, Uv1 = Uv1
+        };
+        if (Source is { } origin) result.Describe(origin);
+        return result;
+
+        static float Decode(float x) => x <= .04045f ? x / 12.92f : MathF.Pow((x + .055f) / 1.055f, 2.4f);
+    }
+
+    /// <summary>
+    /// This mesh over the arrays of another one that holds the same vertices and triangles, such as a wall that was built a second
+    /// time. Hosts know geometry by its arrays, so what they did for the other one is not done again: nothing is ordered or sent
+    /// once more. Surface, material, maps and skin stay. It works after <see cref="DropCpuCopy"/> of the other one too.
+    /// </summary>
+    /// <param name="same">A mesh with equal data. Only the sizes are checked.</param>
+    public Mesh WithGeometry(Mesh same)
+    {
+        ArgumentNullException.ThrowIfNull(same);
+        if (Stored != null || same.Stored != null || same.VertexCount != VertexCount || same.IndexCount != IndexCount) throw new ArgumentException("Only a mesh with the same vertices and triangles can take the place of this one.", nameof(same));
+        return new(same._vertices, same.IndexStore) { Surface = Surface, Material = _material, Shading = Shading, Ui = Ui, Maps = Maps, Uv1 = Uv1, Skin = Skin };
+    }
+    /// <summary>
+    /// Do now what a host would do when it first draws this mesh in a lit scene, such as ordering the triangles for the graphics
+    /// card. Call it on the worker that made the mesh, and the picture that shows it does not have to wait for that. It does
+    /// nothing without a host.
+    /// </summary>
+    /// <returns>This mesh.</returns>
+    public Mesh Prepare()
+    {
+        ResidentGroups.PrepareUpload?.Invoke(this);
+        return this;
+    }
     /// <summary>The same object for all meshes that wrap the same vertex array, also when the array is gone.</summary>
     public object VertexIdentity => _vertices;
     /// <summary>The same object for all meshes that wrap the same index array, also when the array is gone. Null without indices.</summary>
@@ -801,6 +854,7 @@ public sealed class Scene
     // A debug frame has no resolve function, so its accumulation draws wait.
     internal bool Debugged { get; set; }
     public void Add(Mesh mesh, Instance[] instances) => Batches.Add(new(mesh, instances));
+    /// <summary>One draw for one object. For repeated opaque objects, use <see cref="InstanceBatcher"/> or pass an instance array.</summary>
     public void Add(Mesh mesh, Matrix4x4 model, Vector4 color) => Add(mesh, [new Instance(model, color)]);
     /// <summary>
     /// Reorder the transparent batches from the farthest to the nearest eye without moving other batches.

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 
 namespace Mantis.Core;
@@ -32,6 +33,45 @@ public readonly record struct ScatterPoint(Vector3 Position, Vector3 Normal, flo
         float.IsFinite(Turn) && Rank is >= 0 and <= 1 && float.IsFinite(Value) && float.IsFinite(Tint.X + Tint.Y + Tint.Z);
 }
 
+// Public queries append to the caller's list. Rendering uses a temporary array for one tile,
+// rented only when the first plant is found.
+internal ref struct ScatterBuffer
+{
+    private readonly List<ScatterPoint>? _list;
+    private ScatterPoint[]? _rented;
+    private int _count;
+
+    public ScatterBuffer(List<ScatterPoint> list) => _list = list;
+
+    public readonly ReadOnlySpan<ScatterPoint> Rented => _rented.AsSpan(0, _count);
+
+    public void Add(scoped in ScatterPoint point)
+    {
+        if (_list != null)
+        {
+            _list.Add(point);
+            return;
+        }
+        if (_rented == null || _count == _rented.Length)
+        {
+            var larger = ArrayPool<ScatterPoint>.Shared.Rent(_count == 0 ? 16 : checked(_count * 2));
+            if (_rented != null)
+            {
+                _rented.CopyTo(larger, 0);
+                ArrayPool<ScatterPoint>.Shared.Return(_rented);
+            }
+            _rented = larger;
+        }
+        _rented[_count++] = point;
+    }
+
+    public void Dispose()
+    {
+        if (_rented != null) ArrayPool<ScatterPoint>.Shared.Return(_rented);
+        this = default;
+    }
+}
+
 /// <summary>Objects that stand on terrain: random ones from a <see cref="TerrainScatter"/> or given ones from <see cref="PlacedPlants"/>.</summary>
 public abstract class ScatterSource
 {
@@ -55,10 +95,21 @@ public abstract class ScatterSource
     /// <param name="cellSize"><see cref="Terrain.CellSize"/> of the terrain with these samples.</param>
     public void Collect(ReadOnlySpan<float> samples, TerrainTile tile, float cellSize, List<ScatterPoint> points, CancellationToken stop = default)
     {
+        double size = TileSize(samples, cellSize);
+        Checked(null, samples, cellSize, tile.X * size, tile.Z * size, (tile.X + 1) * size, (tile.Z + 1) * size, points, stop);
+    }
+
+    internal void Collect(ReadOnlySpan<float> samples, TerrainTile tile, float cellSize, ref ScatterBuffer points, CancellationToken stop)
+    {
+        double size = TileSize(samples, cellSize);
+        Checked(null, samples, cellSize, tile.X * size, tile.Z * size, (tile.X + 1) * size, (tile.Z + 1) * size, ref points, stop);
+    }
+
+    private static double TileSize(ReadOnlySpan<float> samples, float cellSize)
+    {
         if (samples.Length != TerrainTile.Stride * TerrainTile.Stride) throw new ArgumentException("Expected 35 × 35 samples.", nameof(samples));
         if (!(cellSize > 0) || !float.IsFinite(cellSize)) throw new ArgumentOutOfRangeException(nameof(cellSize));
-        double size = TerrainTile.Size * (double)cellSize;
-        Checked(null, samples, cellSize, tile.X * size, tile.Z * size, (tile.X + 1) * size, (tile.Z + 1) * size, points, stop);
+        return TerrainTile.Size * (double)cellSize;
     }
 
     /// <summary>Append the objects from one corner up to, but not including, the other, for example around a character.</summary>
@@ -70,12 +121,19 @@ public abstract class ScatterSource
         List<ScatterPoint> points, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(points);
+        var output = new ScatterBuffer(points);
+        Checked(terrain, samples, cell, x0, z0, x1, z1, ref output, stop);
+    }
+
+    private void Checked(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
+        ref ScatterBuffer points, CancellationToken stop)
+    {
         if (!(x0 <= x1 && z0 <= z1 && double.IsFinite(x1 - x0) && double.IsFinite(z1 - z0))) throw new ArgumentException("Expected ordered finite corners.");
-        Collect(terrain, samples, cell, x0, z0, x1, z1, points, stop);
+        Collect(terrain, samples, cell, x0, z0, x1, z1, ref points, stop);
     }
 
     private protected abstract void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
-        List<ScatterPoint> points, CancellationToken stop);
+        ref ScatterBuffer points, CancellationToken stop);
 
     private protected static void Ground(Terrain? terrain, ReadOnlySpan<float> samples, float cell, float x, float z, out float height, out Vector2 gradient)
     {
@@ -159,7 +217,7 @@ public sealed class TerrainScatter : ScatterSource
     public Func<ScatterPoint, ScatterPoint>? Adjust { get; init; }
 
     private protected override void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
-        List<ScatterPoint> points, CancellationToken stop)
+        ref ScatterBuffer points, CancellationToken stop)
     {
         int cx0 = (int)Math.Floor(x0 / Spacing), cx1 = (int)Math.Floor(x1 / Spacing);
         int cz0 = (int)Math.Floor(z0 / Spacing), cz1 = (int)Math.Floor(z1 / Spacing);

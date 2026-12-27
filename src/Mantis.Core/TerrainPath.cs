@@ -16,7 +16,7 @@ public sealed class TerrainPath
 
     private readonly Segment[] _segments;
     // By Key. An ahead-of-time web build interprets dictionaries with tuples as keys.
-    private readonly Dictionary<long, int[]> _cells = [];
+    private readonly Dictionary<ulong, int[]> _cells = new(PairHash.Shared);
     private readonly double _cell;
     // Null when the path is as wide everywhere.
     private readonly float[]? _widths;
@@ -65,7 +65,7 @@ public sealed class TerrainPath
         _segments = new Segment[points.Length - 1];
         // Cells around as large as the path is wide leave a few segments to test.
         _cell = Math.Max(8, 2.0 * Reach);
-        var cells = new Dictionary<(int, int), List<int>>();
+        var cells = new Dictionary<ulong, List<int>>(PairHash.Shared);
         for (int i = 0; i < _segments.Length; i++)
         {
             Vector3 a = points[i], b = points[i + 1];
@@ -78,14 +78,20 @@ public sealed class TerrainPath
             // A flat end is a rectangle in the direction of its segment. Its corners can lie farther away than the reach.
             double first = i == 0 && double.IsFinite(start) ? Reach + start : Reach;
             double last = i == _segments.Length - 1 && double.IsFinite(end) ? Reach + end : Reach;
+            int x0 = Cell(Math.Min(a.X - first, b.X - last)), x1 = Cell(Math.Max(a.X + first, b.X + last));
             for (int z = Cell(Math.Min(a.Z - first, b.Z - last)); z <= Cell(Math.Max(a.Z + first, b.Z + last)); z++)
-                for (int x = Cell(Math.Min(a.X - first, b.X - last)); x <= Cell(Math.Max(a.X + first, b.X + last)); x++)
+            {
+                var (left, right) = RowBounds(new(a.X, a.Z), new(b.X, b.Z), Math.Max(first, last), z * _cell, (z + 1) * _cell);
+                int low = Math.Max(x0, Cell(left)), high = Math.Min(x1, Cell(right));
+                for (int x = low; x <= high; x++)
                 {
-                    if (!cells.TryGetValue((x, z), out var list)) cells.Add((x, z), list = []);
+                    ulong key = Key(x, z);
+                    if (!cells.TryGetValue(key, out var list)) cells.Add(key, list = []);
                     list.Add(i);
                 }
+            }
         }
-        foreach (var (key, list) in cells) _cells.Add(Key(key.Item1, key.Item2), [.. list]);
+        foreach (var (key, list) in cells) _cells.Add(key, [.. list]);
 
         // A point turns halfway between its segments, so direction and slope change smoothly along the path.
         _frames = new (double, double, double, double)[points.Length];
@@ -163,7 +169,18 @@ public sealed class TerrainPath
     public float Reach => Width / 2 + Shoulder;
 
     private int Cell(double value) => (int)Math.Floor(value / _cell);
-    internal static long Key(int x, int z) => (long)x << 32 | (uint)z;
+    internal static ulong Key(int x, int z) => (ulong)(uint)x << 32 | (uint)z;
+
+    // Only the part of the segment within reach of this row can affect it. Project that part
+    // onto X and allow the reach on both sides. The caller still tests the exact distance.
+    internal static (double Left, double Right) RowBounds(Vector2 a, Vector2 b, double reach, double z0, double z1)
+    {
+        if (a.Y == b.Y) return (Math.Min(a.X, b.X) - reach, Math.Max(a.X, b.X) + reach);
+        double x0 = At(z0 - reach), x1 = At(z1 + reach);
+        return (Math.Min(x0, x1) - reach, Math.Max(x0, x1) + reach);
+
+        double At(double z) => a.X + ((double)b.X - a.X) * Math.Clamp((z - a.Y) / ((double)b.Y - a.Y), 0, 1);
+    }
 
     /// <summary>
     /// A path that lies on the ground. Draws a smooth curve through the points, samples the ground along it and
@@ -310,7 +327,7 @@ public sealed class TerrainPath
     // Every lattice point that the path may change, once.
     internal IEnumerable<(int X, int Z)> Lattice(double size)
     {
-        foreach (long key in _cells.Keys)
+        foreach (ulong key in _cells.Keys)
         {
             var (cx, cz) = ((int)(key >> 32), (int)key);
             for (int z = (int)Math.Floor(cz * _cell / size); z * size < (cz + 1) * _cell; z++)

@@ -126,8 +126,9 @@ internal static class Skeleton
     /// <param name="last">What the last tick leaves to this one, for a body in motion: where both elbows pointed, right first, so that they do not flip over when two answers are equally good, and how far the legs held the hips back, so that these do not snap out of it. Last comes how far each forearm is rolled.</param>
     /// <param name="span">Where along the weapon a paired left hand holds it, in metres from the right one.</param>
     /// <param name="broad">How much farther each shoulder stands from the neck than in the bind pose, in metres.</param>
-    /// <param name="plated">The trunk wears plate that a paired pair of arms goes around, see <see cref="Cuirass"/>.</param>
-    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> last = default, Packed packed = default, float span = -.155f, float broad = 0, bool plated = false)
+    /// <param name="plated">The trunk wears plate that arms and weapons go around, see <see cref="Cuirass"/>.</param>
+    /// <param name="heel">The rear end of the weapon along its axis, measured from the right hand.</param>
+    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> last = default, Packed packed = default, float span = -.155f, float broad = 0, bool plated = false, float heel = 0)
     {
         float upperArm = Rig.UpperArm * arms, forearm = Rig.Forearm * arms, thighLong = Rig.Thigh * legs, shinLong = Rig.Shin * legs;
         Span<Quaternion> turn = stackalloc Quaternion[Rig.Count]; Span<Vector3> at = stackalloc Vector3[Rig.Count];
@@ -199,8 +200,16 @@ internal static class Skeleton
 
         // Sword arm. The hand sits on the grip and the grip slides a little in the fist, so the wrist never breaks.
         var rolls = last.Length > 6 ? last[6] : new(float.NaN); var sword = pose.Blade; var grip = pose.Grip;
-        Cuirass? cuirass = paired && plated ? new(new(at[Rig.Hips], turn[Rig.Hips]), new(at[Rig.Belly], turn[Rig.Belly]), new(at[Rig.Chest], turn[Rig.Chest])) : null;
-        if (cuirass is { } steel)
+        Cuirass? cuirass = plated && packed.Sword == 0 ? new(new(at[Rig.Hips], turn[Rig.Hips]), new(at[Rig.Belly], turn[Rig.Belly]), new(at[Rig.Chest], turn[Rig.Chest])) : null;
+        // The pommel passes close to the visor on an overhead blow. Check the whole grip as it turns.
+        var helm = at[Rig.Head] + Vector3.Transform(new(0, .05f, .02f), turn[Rig.Head]);
+        Vector3 ClearHelm(Vector3 grip, Vector3 along)
+        {
+            var near = grip + along * Math.Clamp(Vector3.Dot(helm - grip, along), heel, .8f) - helm;
+            float space = near.Length();
+            return space is > .001f and < .18f ? near * ((.18f - space) / space) : default;
+        }
+        if (paired && cuirass is { } steel)
         {
             // Two hands on one grip cannot always pass around a breastplate where they were drawn. Then they carry the weapon out until fists and arms are clear.
             // It begins with what the last tick needed, so the arms do not twitch between two ways out, and three looks a tick are enough.
@@ -208,15 +217,35 @@ internal static class Skeleton
             for (int pass = last.Length > 3 ? 7 : 0; pass < 10; pass++)
             {
                 if (last.Length > 1) last[..2].CopyTo(trial); else trial.Clear(); var roll = rolls; var blade = pose.Blade; Sword(turn, at, local, Rig.ClavR, grip + moved, ref blade, false, pose.ElbowR, -1, trial[..1], ref roll.X); Set(turn, at, local, Rig.Sword, blade);
-                blade = turn[Rig.Sword]; Sword(turn, at, local, Rig.ClavL, at[Rig.Sword] + Vector3.Transform(new(0, 0, span), blade), ref blade, false, pose.ElbowL, 1, trial[1..], ref roll.Y);
+                blade = turn[Rig.Sword]; var along = Vector3.Transform(Vector3.UnitZ, blade); var goal = at[Rig.Sword] + along * span;
+                Sword(turn, at, local, Rig.ClavL, goal, ref blade, false, pose.ElbowL, 1, trial[1..], ref roll.Y);
                 Vector3 most = default; foreach (int arm in (ReadOnlySpan<int>)[Rig.ArmL, Rig.ArmR]) for (int k = 0; k < 7; k++)
                 {
                     var way = k == 6 ? steel.Out(at[arm + 2] + Vector3.Transform(new(0, -Rig.Palm, 0), turn[arm + 2]), Cuirass.Fist) : Beside(steel, at[arm], at[arm + 1], at[arm + 2], k); if (way.LengthSquared() > most.LengthSquared()) most = way;
                 }
+                // Keep the heel of the weapon outside the armour too. A pole extends well behind the lower hand.
+                var pommel = at[Rig.Sword] + along * heel;
+                for (float z = 0; z < .08f - heel; z += .055f)
+                {
+                    var way = steel.Out(pommel + along * z, .024f);
+                    if (way.LengthSquared() > most.LengthSquared()) most = way;
+                }
+                var away = ClearHelm(at[Rig.Sword], along);
+                if (away.LengthSquared() > most.LengthSquared()) most = away;
+                // At full extension let the leading hand give ground so the other one can still close on the grip.
+                var miss = at[Rig.HandL] + Vector3.Transform(new(0, -Rig.Palm, 0), turn[Rig.HandL]) - goal;
+                if (miss.LengthSquared() > .0001f && most.LengthSquared() < .000025f) most = miss;
                 if (most.LengthSquared() < 1e-6f) break; moved += most * .9f; if (moved.Length() > .30f) moved *= .30f / moved.Length();
             }
             if (last.Length > 3) { var change = moved - kept; if (change.Length() > .08f) moved = kept + change * (.08f / change.Length()); last[3] = moved; }
             grip += moved;
+        }
+        else if (cuirass is { } plate)
+        {
+            grip += plate.Out(grip, Cuirass.Fist);
+            var along = Vector3.Transform(Vector3.UnitZ, sword);
+            grip += plate.Out(grip + along * heel, .024f);
+            grip += ClearHelm(grip, along);
         }
         Sword(turn, at, local, Rig.ClavR, grip, ref sword, false, pose.ElbowR, -1, last.Length > 0 ? last[..1] : default, ref rolls.X);
         Set(turn, at, local, Rig.Sword, sword);
@@ -228,7 +257,10 @@ internal static class Skeleton
         }
         else
         {
-            bool free = packed.Shield > .5f; Board(turn, at, local, pose, last.Length > 0 && !free ? last[1..2] : default, last.Length > 5 ? last[3..6] : default);
+            bool free = packed.Shield > .5f;
+            var guard = pose;
+            if (cuirass is { } shell) guard.Fist += shell.Out(guard.Fist, Cuirass.Fist);
+            Board(turn, at, local, guard, last.Length > 0 && !free ? last[1..2] : default, last.Length > 5 ? last[3..6] : default);
             if (packed.Shield > 0)
             {
                 // Between the arm that carries the board and the free one.

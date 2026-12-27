@@ -83,6 +83,8 @@ public partial class GpuHost
     private ReadOnlySpan<byte> FragmentUniforms(ViewTarget? view = null, RenderPass pass = RenderPass.None)
     {
         (view?.Lights ?? _localLights).Data.CopyTo(_fragmentData, 0);
+        // Only transparent surfaces can transmit the opaque image. It is still being drawn in the color pass.
+        if (pass != RenderPass.Transparent) _fragmentData[LocalLightBuffer.RefractionFlag] = 0;
         (view?.Cascades ?? _cascades.Data).CopyTo(_fragmentData, LocalLightBuffer.Floats);
         int clouds = LocalLightBuffer.Floats + CascadeBuffer.Floats;
         _atmosphere.CloudShadow.CopyTo(_fragmentData, clouds);
@@ -211,9 +213,13 @@ public partial class GpuHost
         // Array identity distributes the keys. Equality still checks every cutout and depth input.
         public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
 
-        // Equality that turns most other casters away before it copies one. It still compares every field.
+        // Written out, because the one that a record gets asks a comparer for each field, and a browser interprets those.
+        public bool Equals(StaticCaster other) => Same(other);
         public bool Same(in StaticCaster other) => ReferenceEquals(Instances, other.Instances)
-            && ReferenceEquals(Vertices, other.Vertices) && Equals(other);
+            && ReferenceEquals(Vertices, other.Vertices) && ReferenceEquals(Indices, other.Indices) && ReferenceEquals(Uv1, other.Uv1)
+            && Cascades == other.Cascades && Images == other.Images && Season == other.Season && Shaded == other.Shaded
+            && ReferenceEquals(Data, other.Data) && DataRevision == other.DataRevision && Equals(Maps, other.Maps)
+            && Equals(VertexProgram, other.VertexProgram) && Eye == other.Eye && Material == other.Material && Bounds == other.Bounds;
     }
 
     // One object for each distinct caster, so the sets below compare references instead of a dozen fields.
@@ -364,7 +370,7 @@ public partial class GpuHost
                     var data = DataInstances.Reads(batch) ? batch.Data : null;
                     var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                         mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
-                        vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals),
+                        vertex, ranged ? eye : null, tiles ? BatchBox(batch) : null, CasterImages(mesh, vertex, scene.Globals),
                         CasterSeason(scene, vertex), data, data == null ? 0 : InstanceData.RevisionOf(data));
                     Keep(EntryOf(key, ref next), batch.StaticTransforms, ref cached, ref arrives);
                 }
@@ -498,20 +504,6 @@ public partial class GpuHost
         if (mesh.Shading?.Shader.Vertex != null)
             return batch.ShadowMotion is ShadowVertexMotion.Fixed or ShadowVertexMotion.Eye;
         return mesh.Surface != Surface.Foliage;
-    }
-
-    private static BatchBounds CasterBounds(in Batch batch)
-    {
-        if (batch.Resident != null) return batch.Resident.Bounds;
-        if (batch.Bounds is { } bounds) return bounds;
-        var blocks = InstanceBlocks.Of(batch);
-        Vector3 min = blocks.Min(0), max = blocks.Max(0);
-        for (int i = 1; i < blocks.Count; i++)
-        {
-            min = Vector3.Min(min, blocks.Min(i));
-            max = Vector3.Max(max, blocks.Max(i));
-        }
-        return new(min, max);
     }
 
     private int ChangedTiles(HashSet<CasterEntry> from, HashSet<CasterEntry> to)

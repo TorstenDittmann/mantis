@@ -31,6 +31,26 @@ public class TerrainTests
         Assert.Equal(5, new TerrainNoise(1, 5).Height(-3, 8));
     }
 
+    [Fact]
+    public void AlternatingSeedsAndCellsOnWorkersPreservesEveryHeight()
+    {
+        // A zero first octave key and another key that maps to the same slot.
+        TerrainLayer layer = new(8, 2);
+        TerrainNoise[] fields = [new(unchecked(0UL - 0x9E3779B97F4A7C15UL), 0, layer), new(6, 0, layer), Hills];
+        float[] x = [.5f, -.5f, -8, -8.125f, .75f, 8, 8.25f];
+        var expected = fields.Select(f => x.Select(v => f.Height(v, v / 2)).ToArray()).ToArray();
+        Assert.NotEqual(0, expected[0][0]);
+        Parallel.For(0, 32, i =>
+        {
+            for (int j = 0; j < x.Length; j++)
+            {
+                int at = (j + i) % x.Length;
+                for (int k = 0; k < fields.Length; k++)
+                    Assert.Equal(expected[k][at], fields[k].Height(x[at], x[at] / 2));
+            }
+        });
+    }
+
     [Theory]
     [InlineData(1f)]
     [InlineData(.75f)]
@@ -113,6 +133,76 @@ public class TerrainTests
         terrain.Set(1, 1, Hills.Height(1, 1));
         Assert.Equal(0, terrain.EditCount);
         Assert.Equal(1, terrain.Count);
+    }
+
+    [Fact]
+    public void StreamingMatchesAFullDiscScanInOrder()
+    {
+        var terrain = new Terrain((_, _) => 0, cellSize: .75f);
+        var changes = new List<TerrainTile>();
+        terrain.Changed += area => changes.Add(TerrainTile.FromQuad(area.X0, area.Z0));
+        Check(default, 72);
+        Check(default, 48); // The low edge touches tiles that were already resident.
+        Check(default, 0);
+        Check(new(-24, 48), 0);
+        Check(new(-24, 48), 90);
+        terrain.Unload(new(-1, 2));
+        terrain.Load(new(10, -12));
+        Check(new(-24, 48), 90, 0);
+        Check(new(-24, 48), 90);
+        Check(new(300, 100), 80, 2);
+        Check(new(300, 100), 80, 3);
+        Check(new(304, 98), 80);
+        for (int i = 0; i < 100; i++)
+            Check(new(304 - i * 3.125f, 98 - i * 2), 80 + i % 7, i % 4 == 0 ? 1 : int.MaxValue);
+
+        void Check(Vector2 center, float radius, int budget = int.MaxValue)
+        {
+            double size = terrain.TileSize, square = (double)radius * radius;
+            int Floor(double value) => (int)Math.Floor(value / size);
+            double Distance(TerrainTile tile)
+            {
+                double x = Math.Clamp((double)center.X, tile.X * size, (tile.X + 1) * size) - center.X;
+                double z = Math.Clamp((double)center.Y, tile.Z * size, (tile.Z + 1) * size) - center.Y;
+                return x * x + z * z;
+            }
+
+            var evict = terrain.Tiles.Where(t => Distance(t) > square).OrderBy(t => (t.Z, t.X)).ToArray();
+            var wanted = new List<TerrainTile>();
+            for (int z = Floor(center.Y - radius); z <= Floor(center.Y + radius); z++)
+                for (int x = Floor(center.X - radius); x <= Floor(center.X + radius); x++)
+                    if (Distance(new(x, z)) <= square && !terrain.Contains(new(x, z))) wanted.Add(new(x, z));
+            var load = wanted.OrderBy(t => (Distance(t), t.Z, t.X)).Take(budget).ToArray();
+            var expected = terrain.Tiles.Except(evict).Concat(load).ToHashSet();
+            changes.Clear();
+            Assert.Equal(wanted.Count - load.Length, terrain.Stream(center, radius, budget));
+            Assert.Equal(evict.Concat(load), changes);
+            Assert.True(expected.SetEquals(terrain.Tiles));
+        }
+    }
+
+    [Fact]
+    public void RaysFollowChangesToTheResidentAreaAndItsHighestPoint()
+    {
+        var terrain = new Terrain((_, _) => 0);
+        terrain.Load(default);
+        var origin = new Vector3(-48, 10, 8);
+        bool Hit(float distance) => terrain.Raycast(origin, -Vector3.UnitY, distance, out _);
+        Assert.False(Hit(12));
+        terrain.Load(new(-2, 0));
+        Assert.True(Hit(12));
+        Assert.False(Hit(3));
+        terrain.Set(-48, 8, 8);
+        Assert.True(Hit(3));
+        var raised = terrain.CaptureEdits();
+        terrain.Set(-48, 8, 0);
+        Assert.False(Hit(3));
+        terrain.RestoreEdits(raised);
+        Assert.True(Hit(3));
+        terrain.Unload(new(-2, 0));
+        Assert.False(Hit(12));
+        terrain.Load(new(-2, 0));
+        Assert.True(Hit(3));
     }
 
     [Fact]

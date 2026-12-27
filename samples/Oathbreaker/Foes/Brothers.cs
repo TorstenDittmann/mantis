@@ -28,7 +28,7 @@ internal static class Brothers
             new(32) { Hips = V(.01f, .85f, .10f), Pelvis = V(-6, 10, 0), Chest = V(-12, 16, 1), Grip = V(-.18f, 1.46f, .46f), Tip = V(-.34f, .30f, .89f) },
             new(35) { Hips = V(.03f, .79f, .16f), Pelvis = V(12, 13, 0), Chest = V(22, 32, -4), Grip = V(.08f, 1.02f, .48f), Tip = V(.44f, -.56f, .70f) },
             new(39) { Hips = V(.04f, .78f, .15f), Pelvis = V(18, 13, 0), Chest = V(36, 36, -6), Grip = V(.21f, .89f, .35f), Tip = V(.76f, -.62f, -.16f) },
-            new(50) { Hips = V(.04f, .79f, .12f), Chest = V(40, 34, -6), Grip = V(.24f, .92f, .31f), Tip = V(.78f, -.50f, -.36f) },
+            new(50) { Hips = V(.04f, .79f, .12f), Chest = V(40, 34, -6), Grip = V(.23f, 1.01f, .38f), Tip = V(.86f, -.43f, .25f) },
         ],
     };
 
@@ -38,9 +38,9 @@ internal static class Brothers
         Next = 46, Free = 58, Aim = 22, Turn = 6, Reach = 1.62f, Then = [(Act.Light, "crown")], Steady = (14, 30), Cuts = [new(24, 30, 20, 22) { Heft = Heft.Heavy, Stop = 5, Push = .8f }], Way = [new(12, .02f), new(18, .06f), new(28, .72f), new(38, .82f)], Steps = [new(Foot.Right, 15, 25, -.15f, .34f, -10), new(Foot.Left, 38, 52, .15f, .22f, 8)],
         Keys =
         [
-            new(0) { Hips = V(.04f, .79f, .12f), Pelvis = V(18, 13, 0), Chest = V(40, 34, -6), Grip = V(.24f, .92f, .31f), Tip = V(.78f, -.50f, -.36f) },
-            new(12) { Hips = V(.06f, .78f, .02f), Pelvis = V(28, 12, 0), Chest = V(58, 26, -7), Grip = V(.31f, .96f, .19f), Tip = V(.60f, -.46f, -.66f), Still = true },
-            new(18) { Hips = V(.05f, .79f, .05f), Pelvis = V(22, 12, 0), Chest = V(50, 26, -6), Grip = V(.30f, .94f, .27f), Tip = V(.80f, -.50f, -.32f) },
+            new(0) { Hips = V(.04f, .79f, .12f), Pelvis = V(18, 13, 0), Chest = V(40, 34, -6), Grip = V(.23f, 1.01f, .38f), Tip = V(.86f, -.43f, .25f) },
+            new(12) { Hips = V(.06f, .78f, .02f), Pelvis = V(28, 12, 0), Chest = V(58, 26, -7), Grip = V(.31f, 1.04f, .26f), Tip = V(.84f, -.40f, -.34f), Still = true },
+            new(18) { Hips = V(.05f, .79f, .05f), Pelvis = V(22, 12, 0), Chest = V(50, 26, -6), Grip = V(.29f, 1.02f, .30f), Tip = V(.88f, -.46f, -.12f) },
             new(25) { Hips = V(0, .83f, .12f), Pelvis = V(-2, 10, 0), Chest = V(10, 18, 0), Grip = V(.04f, 1.14f, .52f), Tip = V(.34f, -.16f, .93f) },
             new(29) { Hips = V(-.03f, .87f, .10f), Pelvis = V(-18, 6, 0), Chest = V(-26, 6, 4), Grip = V(-.24f, 1.44f, .40f), Tip = V(-.62f, .56f, .55f) },
             new(35) { Hips = V(-.05f, .89f, .04f), Pelvis = V(-28, 3, 0), Chest = V(-52, 0, 6), Grip = V(-.38f, 1.58f, .10f), Tip = V(-.60f, .74f, -.30f) },
@@ -61,8 +61,8 @@ internal static class Brothers
             new(33) { Hips = V(-.01f, .82f, .04f), Pelvis = V(-16, 8, 0), Chest = V(-44, 14, 3), Grip = V(-.49f, 1.24f, .33f), Tip = V(-.95f, .06f, .30f) },
             new(37) { Hips = V(.02f, .82f, .12f), Pelvis = V(6, 8, 0), Chest = V(4, 15, 0), Grip = V(-.08f, 1.22f, .58f), Tip = V(-.10f, .02f, .99f) },
             new(41) { Hips = V(.05f, .81f, .13f), Pelvis = V(24, 8, 0), Chest = V(46, 16, -5), Grip = V(.24f, 1.20f, .32f), Tip = V(.93f, .02f, .36f) },
-            new(50) { Hips = V(.06f, .80f, .10f), Pelvis = V(34, 9, 0), Chest = V(70, 20, -8), Grip = V(.30f, 1.14f, .08f), Tip = V(.80f, -.06f, -.60f) },
-            new(76) { Hips = V(.03f, .82f, .04f), Chest = V(30, 26, -3), Grip = V(.14f, .92f, .30f), Tip = V(.60f, -.50f, .62f) },
+            new(50) { Hips = V(.06f, .80f, .10f), Pelvis = V(34, 9, 0), Chest = V(70, 20, -8), Grip = V(.30f, 1.14f, .08f), Tip = V(.94f, .10f, -.32f) },
+            new(76) { Hips = V(.03f, .82f, .04f), Chest = V(30, 26, -3), Grip = V(.14f, .92f, .30f), Tip = V(.60f, -.28f, .75f) },
         ],
     };
 
@@ -74,12 +74,12 @@ internal static class Brothers
         Keys =
         [
             new(16) { Hips = V(-.02f, .94f, -.05f), Pelvis = V(-24, -2, 0), Chest = V(-28, -10, 2), Grip = V(-.14f, 1.78f, .06f), Tip = V(-.02f, .80f, -.60f), ElbowR = .5f, ElbowL = .5f },
-            new(28) { Hips = V(-.02f, .95f, -.08f), Pelvis = V(-26, -4, 0), Chest = V(-30, -15, 2), Head = V(-4, 2, 0), Grip = V(-.12f, 1.86f, -.02f), Tip = V(0, .48f, -.88f), ElbowR = .7f, ElbowL = .7f, Still = true },
-            new(34) { Hips = V(0, .93f, .06f), Pelvis = V(-10, 6, 0), Chest = V(-12, 4, 0), Grip = V(-.09f, 1.86f, .28f), Tip = V(0, .96f, .28f), ElbowR = .5f, ElbowL = .5f },
-            new(38) { Hips = V(.01f, .84f, .16f), Pelvis = V(0, 14, 0), Chest = V(0, 28, 0), Grip = V(-.05f, 1.42f, .60f), Tip = V(0, .06f, 1) },
-            new(42) { Hips = V(.01f, .70f, .16f), Pelvis = V(2, 22, 0), Chest = V(4, 50, 0), Grip = V(-.02f, .76f, .52f), Tip = V(.02f, -.52f, .85f) },
-            new(54) { Hips = V(.01f, .68f, .14f), Chest = V(4, 54, 0), Head = V(0, 34, 0), Grip = V(-.02f, .70f, .46f), Tip = V(.02f, -.52f, .85f) },
-            new(78) { Hips = V(.01f, .70f, .11f), Chest = V(2, 50, 0), Head = V(0, 28, 0), Grip = V(-.02f, .72f, .44f), Tip = V(.02f, -.50f, .86f) },
+            new(28) { Hips = V(-.02f, .95f, -.08f), Pelvis = V(-26, -4, 0), Chest = V(-30, -15, 2), Head = V(-4, 2, 0), Grip = V(-.22f, 1.90f, .16f), Tip = V(0, .48f, -.88f), ElbowR = .7f, ElbowL = .7f, Still = true },
+            new(34) { Hips = V(0, .93f, .06f), Pelvis = V(-10, 6, 0), Chest = V(-12, 4, 0), Grip = V(-.13f, 1.89f, .58f), Tip = V(0, .96f, .28f), ElbowR = .5f, ElbowL = .5f },
+            new(38) { Hips = V(.01f, .84f, .16f), Pelvis = V(0, 14, 0), Chest = V(0, 28, 0), Grip = V(-.05f, 1.42f, .81f), Tip = V(0, .06f, 1) },
+            new(42) { Hips = V(.01f, .70f, .16f), Pelvis = V(2, 22, 0), Chest = V(4, 50, 0), Grip = V(-.02f, .76f, .52f), Tip = V(.02f, -.37f, .93f) },
+            new(54) { Hips = V(.01f, .68f, .14f), Chest = V(4, 54, 0), Head = V(0, 34, 0), Grip = V(-.02f, .70f, .46f), Tip = V(.02f, -.37f, .93f) },
+            new(78) { Hips = V(.01f, .70f, .11f), Chest = V(2, 50, 0), Head = V(0, 28, 0), Grip = V(-.02f, .74f, .44f), Tip = V(.02f, -.38f, .93f) },
             new(98) { Hips = V(0, .84f, .02f), Chest = V(-16, 24, 0), Grip = V(-.16f, .98f, .32f), Tip = V(.10f, .30f, .95f) },
         ],
     };
@@ -106,8 +106,8 @@ internal static class Brothers
         Keys =
         [
             new(11) { Hips = V(-.04f, .87f, -.09f), Pelvis = V(-36, 3, 0), Chest = V(-54, 4, 4), Grip = V(-.32f, 1.44f, .06f), Tip = V(-.10f, .72f, -.68f), ElbowR = .5f, Still = true },
-            new(21) { Hips = V(.01f, .84f, .15f), Pelvis = V(2, 10, 0), Chest = V(14, 18, -2), Grip = V(-.08f, 1.50f, .50f), Tip = V(-.10f, .50f, -.86f), ElbowR = .5f },
-            new(28) { Hips = V(.01f, .85f, .13f), Chest = V(12, 17, -2), Grip = V(-.10f, 1.46f, .46f), Tip = V(-.12f, .58f, -.80f) },
+            new(21) { Hips = V(.01f, .84f, .15f), Pelvis = V(2, 10, 0), Chest = V(14, 18, -2), Grip = V(-.14f, 1.50f, .50f), Tip = V(-.60f, .44f, -.67f), ElbowR = .5f },
+            new(28) { Hips = V(.01f, .85f, .13f), Chest = V(12, 17, -2), Grip = V(-.18f, 1.46f, .46f), Tip = V(-.62f, .56f, -.55f) },
         ],
     };
 
@@ -128,11 +128,11 @@ internal static class Brothers
     private static readonly Pose Plow = new Key(0) { Hips = V(-.015f, .905f, -.03f), Pelvis = V(-26, 4, 0), Chest = V(-34, 9, 1), Head = V(-3, 4, 0), Grip = V(-.24f, 1.04f, .22f), Tip = V(.20f, .62f, .76f), Edge = V(.1f, -.75f, .6f) }.On(Stances.Base);
     private static readonly Pose Hanging = new Key(0) { Hips = V(-.01f, .875f, -.04f), Pelvis = V(-24, 6, 0), Chest = V(-28, 12, 2), Head = V(-4, 6, 0), Grip = V(-.12f, 1.33f, .52f), Tip = V(.62f, -.30f, .60f), Edge = V(-.4f, .3f, .85f), ElbowR = .3f, ElbowL = .1f }.On(Stances.Base);
     /// <summary>Both hands on the pommel, the point between his feet.</summary>
-    public static readonly Pose Planted = new Key(0) { Hips = V(0, .965f, -.02f), Pelvis = V(0, 2, 0), Chest = V(0, 9, 0), Head = V(0, 20, 0), Grip = V(-.05f, 1.06f, .37f), Tip = V(.02f, -1, .05f), Edge = V(.40f, 0, .92f), ElbowR = .75f }.On(Stances.Base);
+    public static readonly Pose Planted = new Key(0) { Hips = V(0, .965f, -.02f), Pelvis = V(0, 2, 0), Chest = V(0, 9, 0), Head = V(0, 20, 0), Grip = V(-.09f, 1.14f, .44f), Tip = V(-.08f, -.79f, .61f), Edge = V(.40f, 0, .92f), ElbowR = .75f }.On(Stances.Base);
 
     public static readonly Kind Gate = new("ilie")
     {
-        Scale = 1.05f, Broad = .055f, Plated = true, Health = 540, Might = .43f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
+        Scale = 1.05f, Broad = .055f, Plated = true, WeaponEnds = (-.33f, 1.20f), Health = 540, Might = .43f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
         Stand = Plow, Calm = Planted, Guard = Hanging, Dash = Stances.Dash, CalmFeet = (V(.14f, .02f, 16), V(-.14f, .00f, -16)), Moves = Kind.Book(Wrath, Rising, Crown, Verdict, Point, Pommel, Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "wrath", [(Act.Heavy, When.Stand)] = "verdict", [(Act.Bash, When.Stand)] = "pommel", [(Act.SpecialA, When.Stand)] = "point", [(Act.SpecialB, When.Stand)] = "crown", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
@@ -147,12 +147,12 @@ internal static class Brothers
         Name = "fall", Length = 104, Next = 86, Free = 88, Reach = 1.85f, Charge = (28, 26), Cuts = [new(36, 42, 30, 36) { Heft = Heft.Heavy, Stop = 8, Push = 1.2f }],
         Keys =
         [
-            new(16) { Hips = V(-.02f, .93f, -.06f), Pelvis = V(-30, -2, 0), Chest = V(-40, -8, 2), Grip = V(-.28f, 1.46f, -.10f), Tip = V(.10f, .96f, .06f) },
-            new(28) { Hips = V(-.03f, .94f, -.10f), Pelvis = V(-32, -4, 0), Chest = V(-44, -14, 2), Head = V(-4, 2, 0), Grip = V(-.24f, 1.58f, -.10f), Tip = V(.10f, .84f, -.50f), Still = true },
-            new(34) { Hips = V(0, .92f, .04f), Pelvis = V(-16, 6, 0), Chest = V(-22, 4, 0), Grip = V(-.20f, 1.56f, .06f), Tip = V(.06f, .92f, .36f) },
-            new(38) { Hips = V(.01f, .84f, .14f), Pelvis = V(-4, 14, 0), Chest = V(-4, 24, 0), Grip = V(-.14f, 1.24f, .28f), Tip = V(.03f, .10f, 1) },
-            new(42) { Hips = V(.01f, .72f, .14f), Pelvis = V(0, 20, 0), Chest = V(4, 44, 0), Grip = V(-.12f, .84f, .24f), Tip = V(.02f, -.42f, .90f) },
-            new(56) { Hips = V(.01f, .70f, .12f), Chest = V(4, 48, 0), Head = V(0, 30, 0), Grip = V(-.12f, .80f, .18f), Tip = V(.02f, -.42f, .90f) },
+            new(16) { Hips = V(-.02f, .93f, -.06f), Pelvis = V(-30, -2, 0), Chest = V(-40, -8, 2), Grip = V(-.30f, 1.37f, .21f), Tip = V(.45f, .89f, .07f) },
+            new(28) { Hips = V(-.03f, .94f, -.10f), Pelvis = V(-32, -4, 0), Chest = V(-44, -14, 2), Head = V(-4, 2, 0), Grip = V(-.26f, 1.46f, .24f), Tip = V(.55f, .83f, -.12f), Still = true },
+            new(34) { Hips = V(0, .92f, .04f), Pelvis = V(-16, 6, 0), Chest = V(-22, 4, 0), Grip = V(-.20f, 1.45f, .36f), Tip = V(.48f, .84f, .23f) },
+            new(38) { Hips = V(.01f, .84f, .14f), Pelvis = V(-4, 14, 0), Chest = V(-4, 24, 0), Grip = V(-.30f, 1.23f, .33f), Tip = V(.28f, .09f, .96f) },
+            new(42) { Hips = V(.01f, .72f, .14f), Pelvis = V(0, 20, 0), Chest = V(4, 44, 0), Grip = V(-.25f, .88f, .21f), Tip = V(.14f, -.29f, .95f) },
+            new(56) { Hips = V(.01f, .70f, .12f), Chest = V(4, 48, 0), Head = V(0, 30, 0), Grip = V(-.12f, .80f, .18f), Tip = V(.02f, -.32f, .95f) },
             new(84) { Hips = V(0, .82f, .02f), Chest = V(-20, 22, 0), Grip = V(-.24f, .96f, .10f), Tip = V(.12f, .20f, .97f) },
         ],
     };
@@ -166,11 +166,11 @@ internal static class Brothers
         Steps = [new(Foot.Right, 4, 16, -.20f, -.28f, -60), new(Foot.Left, 26, 35, .18f, .34f, 18), new(Foot.Right, 44, 56, -.14f, .08f, -6), new(Foot.Left, 64, 78, .14f, .20f, 6)],
         Keys =
         [
-            new(14) { Hips = V(-.07f, .83f, -.08f), Pelvis = V(-50, 6, 0), Chest = V(-78, 12, 5), Grip = V(-.28f, 1.10f, .00f), Tip = V(-.88f, .12f, .46f) },
-            new(26) { Hips = V(-.10f, .80f, -.11f), Pelvis = V(-60, 6, 0), Chest = V(-100, 12, 8), Grip = V(-.22f, 1.14f, -.10f), Tip = V(-.94f, .10f, -.32f), Still = true },
-            new(33) { Hips = V(-.02f, .79f, .02f), Pelvis = V(-26, 10, 0), Chest = V(-52, 18, 4), Grip = V(-.32f, 1.08f, .18f), Tip = V(-.78f, -.06f, .62f) },
-            new(37) { Hips = V(.02f, .78f, .10f), Pelvis = V(4, 11, 0), Chest = V(4, 22, 0), Grip = V(-.10f, 1.06f, .32f), Tip = V(.14f, -.10f, .98f) },
-            new(41) { Hips = V(.05f, .78f, .10f), Pelvis = V(24, 11, 0), Chest = V(50, 22, -5), Grip = V(.10f, 1.04f, .24f), Tip = V(.92f, -.08f, .38f) },
+            new(14) { Hips = V(-.07f, .83f, -.08f), Pelvis = V(-50, 6, 0), Chest = V(-78, 12, 5), Grip = V(-.42f, 1.10f, -.23f), Tip = V(-.48f, .12f, .86f) },
+            new(26) { Hips = V(-.10f, .80f, -.11f), Pelvis = V(-60, 6, 0), Chest = V(-100, 12, 8), Grip = V(-.38f, 1.14f, -.43f), Tip = V(-.68f, .10f, .72f), Still = true },
+            new(33) { Hips = V(-.02f, .79f, .02f), Pelvis = V(-26, 10, 0), Chest = V(-52, 18, 4), Grip = V(-.39f, 1.08f, .07f), Tip = V(-.18f, -.06f, .98f) },
+            new(37) { Hips = V(.02f, .78f, .10f), Pelvis = V(4, 11, 0), Chest = V(4, 22, 0), Grip = V(-.20f, 1.06f, .44f), Tip = V(.64f, -.10f, .76f) },
+            new(41) { Hips = V(.05f, .78f, .10f), Pelvis = V(24, 11, 0), Chest = V(50, 22, -5), Grip = V(.04f, 1.07f, .33f), Tip = V(.99f, -.05f, .12f) },
             new(52) { Hips = V(.06f, .78f, .07f), Pelvis = V(32, 11, 0), Chest = V(66, 24, -7), Grip = V(.12f, 1.00f, .16f), Tip = V(.98f, -.04f, -.10f) },
             new(76) { Hips = V(.02f, .83f, .02f), Chest = V(10, 22, -2), Grip = V(-.10f, .98f, .14f), Tip = V(.52f, .20f, .82f) },
         ],
@@ -182,17 +182,17 @@ internal static class Brothers
         Keys =
         [
             new(12) { Hips = V(-.05f, .84f, -.06f), Pelvis = V(-44, 6, 0), Chest = V(-60, 12, 4), Grip = V(-.36f, .88f, -.10f), Tip = V(.20f, .60f, .77f), Still = true },
-            new(22) { Hips = V(.01f, .86f, .13f), Pelvis = V(14, 6, 0), Chest = V(34, 6, -4), Grip = V(-.06f, 1.10f, .44f), Tip = V(.16f, .92f, -.36f) },
-            new(29) { Hips = V(.02f, .87f, .12f), Chest = V(38, 4, -4), Grip = V(-.02f, 1.18f, .40f), Tip = V(.20f, .86f, -.46f) },
+            new(22) { Hips = V(.01f, .86f, .13f), Pelvis = V(14, 6, 0), Chest = V(34, 6, -4), Grip = V(-.06f, 1.10f, .46f), Tip = V(.62f, .77f, -.15f) },
+            new(29) { Hips = V(.02f, .87f, .12f), Chest = V(38, 4, -4), Grip = V(.04f, 1.15f, .47f), Tip = V(.63f, .76f, -.13f) },
         ],
     };
     private static readonly Pose Ported = new Key(0) { Hips = V(-.01f, .90f, -.05f), Pelvis = V(-34, 5, 0), Chest = V(-44, 11, 2), Head = V(-4, 5, 0), Grip = V(-.30f, 1.00f, .00f), Tip = V(.18f, .34f, .92f), Edge = V(.1f, -1, .2f) }.On(Stances.Base);
     private static readonly Pose Barred = new Key(0) { Hips = V(-.01f, .87f, -.05f), Pelvis = V(-22, 6, 0), Chest = V(-26, 13, 2), Head = V(-4, 6, 0), Grip = V(-.34f, 1.02f, .30f), Tip = V(.66f, .70f, .12f), Edge = V(0, 0, 1) }.On(Stances.Base);
     public static readonly Kind Tower = Gate with
     {
-        Name = "matei", Scale = 1.03f, Health = 600, Might = .67f, Stance = 96, Span = .55f, Weapon = Axe, Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
-        Calm = new Key(0) { Hips = V(0, .965f, -.01f), Pelvis = V(-6, 1, 0), Chest = V(-10, 5, 0), Head = V(0, 8, 0), Grip = V(-.30f, .86f, .24f), Tip = V(.10f, .99f, .06f), Edge = V(0, 0, 1) }.On(Stances.Base),
-        Moves = Kind.Book(Fall, Pike, Pike2, Mow, Butt, Away, Salute with { Keys = [new(22) { Hips = V(0, .97f, 0), Pelvis = V(0, 0, 0), Chest = V(0, -3, 0), Head = V(0, 4, 0), Grip = V(-.18f, .98f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }, new(46) { Hips = V(0, .96f, 0), Chest = V(0, 8, 0), Head = V(0, 22, 0), Grip = V(-.18f, .96f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }] }),
+        Name = "matei", Scale = 1.03f, Health = 600, Might = .67f, Stance = 96, Span = .55f, Weapon = Axe, WeaponEnds = (-.955f, 1.78f), Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
+        Calm = new Key(0) { Hips = V(0, .965f, -.01f), Pelvis = V(-6, 1, 0), Chest = V(-10, 5, 0), Head = V(0, 8, 0), Grip = V(-.31f, 1.02f, .27f), Tip = V(.10f, .99f, .04f), Edge = V(0, 0, 1) }.On(Stances.Base),
+        Moves = Kind.Book(Fall, Pike, Pike2, Mow, Butt, Away, Salute with { Keys = [new(12) { Grip = V(-.36f, 1.02f, .24f), Tip = V(.24f, .78f, .6f) }, new(22) { Hips = V(0, .97f, 0), Pelvis = V(0, 0, 0), Chest = V(0, -3, 0), Head = V(0, 4, 0), Grip = V(-.12f, 1.01f, .45f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }, new(46) { Hips = V(0, .96f, 0), Chest = V(0, 8, 0), Head = V(0, 22, 0), Grip = V(-.12f, 1.00f, .45f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }] }),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "pike", [(Act.Heavy, When.Stand)] = "fall", [(Act.Bash, When.Stand)] = "butt", [(Act.SpecialB, When.Stand)] = "mow", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
 

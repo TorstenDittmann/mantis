@@ -54,7 +54,11 @@ public sealed class InstanceBlocks
     private GpuSkin? _skin;
     private ulong _vertexRevision, _instanceRevision, _skinRevision;
     private bool _sway, _valid;
-    private Vector3[] _min = [], _max = [];
+    private BatchBounds[] _blocks = [];
+    private List<BoundsGroup>? _groups;
+    // A sparse edit can change the winding of one block without changing its box.
+    private byte[]? _mirroredByBlock;
+    private int _mirrored;
 
     /// <summary>The middle of all instances, once <see cref="TransparentOrder"/> has asked for it.</summary>
     internal Vector3? Mean;
@@ -65,20 +69,12 @@ public sealed class InstanceBlocks
     public int Count { get; private set; }
 
     /// <summary>Lower corner of one block's world bounds.</summary>
-    public Vector3 Min(int block) => _min[block];
+    public Vector3 Min(int block) => _blocks[block].Min;
     /// <summary>Upper corner of one block's world bounds.</summary>
-    public Vector3 Max(int block) => _max[block];
+    public Vector3 Max(int block) => _blocks[block].Max;
 
     /// <summary>The union of all blocks.</summary>
-    internal BatchBounds Box
-    {
-        get
-        {
-            var (min, max) = (new Vector3(float.PositiveInfinity), new Vector3(float.NegativeInfinity));
-            for (int i = 0; i < Count; i++) (min, max) = (Vector3.Min(min, _min[i]), Vector3.Max(max, _max[i]));
-            return new(min, max);
-        }
-    }
+    internal BatchBounds Box { get; private set; }
 
     /// <summary>
     /// 1 when no instance mirrors the mesh, -1 when every instance does and 0 when the batch mixes both.
@@ -151,56 +147,76 @@ public sealed class InstanceBlocks
     }
 
     private bool Current(Mesh mesh, Instance[] instances, ulong revision) =>
+        SameGeometry(mesh, instances) && _instanceRevision == revision;
+
+    private bool SameGeometry(Mesh mesh, Instance[] instances) =>
         Volatile.Read(ref _valid) && ReferenceEquals(_vertices, mesh.VertexStore) && _vertexRevision == mesh.VertexRevision &&
         ReferenceEquals(_skin, mesh.Skin) && _skinRevision == (mesh.Skin?.Revision ?? 0) &&
-        _instanceRevision == revision && _sway == (mesh.Surface == Surface.Foliage) && Count == (instances.Length + Size - 1) / Size;
+        _sway == (mesh.Surface == Surface.Foliage) && Count == (instances.Length + Size - 1) / Size;
 
     private void Refresh(Mesh mesh, Instance[] instances, ulong revision)
     {
-        bool sway = mesh.Surface == Surface.Foliage;
-        var skin = mesh.Skin;
-        ulong skinRevision = skin?.Revision ?? 0;
-        if (Current(mesh, instances, revision)) return;
+        bool same = SameGeometry(mesh, instances);
+        if (same && _instanceRevision == revision) return;
+        Volatile.Write(ref _valid, false);
         Mean = null;
         _vertexRevision = mesh.VertexRevision;
-        _skin = skin;
-        _skinRevision = skinRevision;
-        _instanceRevision = revision;
-        _sway = sway;
+        _skin = mesh.Skin;
+        _skinRevision = _skin?.Revision ?? 0;
+        _sway = mesh.Surface == Surface.Foliage;
         Count = (instances.Length + Size - 1) / Size;
-        if (_min.Length < Count)
-        {
-            _min = new Vector3[Count];
-            _max = new Vector3[Count];
-        }
+        if (_blocks.Length < Count) _blocks = new BatchBounds[Count];
 
         var bounds = Bounds(mesh);
-        var pad = sway ? FoliageSway : Vector3.Zero;
+        if (same && _mirroredByBlock != null && DynamicInstances.Owner(instances) is { } owner)
+        {
+            // ChangesSince gives sorted runs, or one run over the whole array if its history ran out.
+            Span<InstanceRange> ranges = stackalloc InstanceRange[128];
+            int runs = owner.ChangesSince(_instanceRevision, ranges), next = 0;
+            foreach (var (start, length) in ranges[..runs])
+            {
+                // Several runs can touch the same block. Measure it once with all the edits in place.
+                int first = Math.Max(next, start / Size), end = (start + length + Size - 1) / Size;
+                if (first >= end) continue;
+                MeasureBlocks(instances, bounds, first, end);
+                if (_groups != null) BoundsGroup.Refit(CollectionsMarshal.AsSpan(_groups), _blocks, first, end);
+                next = end;
+            }
+        }
+        else
+        {
+            // Small pools track uploads too, but have at most four blocks to measure.
+            if (revision != 0 && instances.Length >= DynamicInstances.LargeCount) _mirroredByBlock ??= new byte[Count];
+            if (_mirroredByBlock == null) _mirrored = 0;
+            MeasureBlocks(instances, bounds, 0, Count);
+            _groups = bounds.Empty ? null : BoundsGroup.Build(_blocks.AsSpan(0, Count), _groups);
+        }
+        Box = _groups == null ? BoundsGroup.Union(_blocks.AsSpan(0, Count)) : _groups[0].Bounds;
+        Orientation = _mirrored == 0 ? 1 : _mirrored == instances.Length ? -1 : 0;
+        _instanceRevision = revision;
+        Volatile.Write(ref _valid, true);
+    }
+
+    private void MeasureBlocks(Instance[] instances, (Vector3 Center, Vector3 Radius, bool Empty) bounds, int first, int end)
+    {
+        var pad = _sway ? FoliageSway : Vector3.Zero;
         var (c, r, empty) = bounds;
-        // Read the matrices in place. Dynamic arrays refresh every frame they change.
+        // Read the matrices in place, testing winding and transforming bounds in the same pass.
         var models = MemoryMarshal.Cast<Instance, float>(instances.AsSpan());
         const int Stride = 20;
-        int mirrored = 0;
-        for (int i = 0; i < instances.Length; i++)
-        {
-            var m = models.Slice(i * Stride, 12);
-            var x = new Vector3(m[0], m[1], m[2]);
-            var y = new Vector3(m[4], m[5], m[6]);
-            var z = new Vector3(m[8], m[9], m[10]);
-            if (Vector3.Dot(x, Vector3.Cross(y, z)) < 0) mirrored++;
-        }
-        Orientation = mirrored == 0 ? 1 : mirrored == instances.Length ? -1 : 0;
-        for (int block = 0; block < Count; block++)
+        for (int block = first; block < end; block++)
         {
             var min = new Vector3(float.PositiveInfinity);
             var max = new Vector3(float.NegativeInfinity);
-            int end = Math.Min(instances.Length, (block + 1) * Size);
-            for (int i = block * Size; i < end && !empty; i++)
+            int mirrored = 0, limit = Math.Min(instances.Length, (block + 1) * Size);
+            for (int i = block * Size; i < limit; i++)
             {
                 var m = models.Slice(i * Stride, 16);
                 var x = new Vector3(m[0], m[1], m[2]);
                 var y = new Vector3(m[4], m[5], m[6]);
                 var z = new Vector3(m[8], m[9], m[10]);
+                if (Vector3.Dot(x, Vector3.Cross(y, z)) < 0) mirrored++;
+                if (empty) continue;
                 var center = x * c.X + y * c.Y + z * c.Z + new Vector3(m[12], m[13], m[14]);
                 var extent = Vector3.Abs(x) * r.X + Vector3.Abs(y) * r.Y + Vector3.Abs(z) * r.Z + pad;
                 min = Vector3.Min(min, center - extent);
@@ -212,10 +228,14 @@ public sealed class InstanceBlocks
                 min = new Vector3(float.NegativeInfinity);
                 max = new Vector3(float.PositiveInfinity);
             }
-            _min[block] = min;
-            _max[block] = max;
+            _blocks[block] = new(min, max);
+            if (_mirroredByBlock != null)
+            {
+                _mirrored -= _mirroredByBlock[block];
+                _mirroredByBlock[block] = (byte)mirrored;
+            }
+            _mirrored += mirrored;
         }
-        Volatile.Write(ref _valid, true);
     }
 
     internal static (Vector3 Center, Vector3 Radius) LocalBounds(Mesh mesh)
@@ -267,15 +287,35 @@ public sealed class InstanceBlocks
     /// </summary>
     public int Visible(in Matrix4x4 viewProjection, int instances, Span<(int First, int Count)> runs)
     {
-        int written = 0, start = -1;
-        for (int block = 0; block < Count; block++)
+        int written = 0, start = -1, next = 0;
+        var groups = CollectionsMarshal.AsSpan(_groups);
+        var volume = new Geometry.ClipVolume(viewProjection);
+        for (int block = 0; block < Count;)
         {
-            bool seen = _min[block].X <= _max[block].X &&
-                (float.IsInfinity(_min[block].X) || Geometry.Visible(_min[block], _max[block], viewProjection));
+            bool seen;
+            int end;
+            if (next < groups.Length && groups[next].First == block)
+            {
+                ref readonly var group = ref groups[next++];
+                if (float.IsInfinity(group.Min.X)) continue;
+                seen = volume.Visible(group.Min, group.Max);
+                if (seen && !volume.Contains(group.Min, group.Max)) continue;
+                end = group.End;
+                next = group.Next;
+            }
+            else
+            {
+                ref readonly var box = ref _blocks[block];
+                seen = box.Min.X <= box.Max.X && (float.IsInfinity(box.Min.X) || volume.Visible(box.Min, box.Max));
+                end = block + 1;
+            }
             if (seen && start < 0) start = block;
-            if (seen || start < 0) continue;
-            runs[written++] = (start * Size, (block - start) * Size);
-            start = -1;
+            if (!seen && start >= 0)
+            {
+                runs[written++] = (start * Size, (block - start) * Size);
+                start = -1;
+            }
+            block = end;
         }
         if (start >= 0) runs[written++] = (start * Size, instances - start * Size);
         return written;

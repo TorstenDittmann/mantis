@@ -102,6 +102,49 @@ public class TerrainMaterialTests
     }
 
     [Fact]
+    public void LongDiagonalPathsVisitABandOfCells()
+    {
+        var path = new TerrainPath([new(-512, 3, 384), new(512, 5, -384)], width: 2, shoulder: 1);
+        // Even at a shallow angle, a narrow path should visit cells along its length.
+        Assert.InRange(path.Lattice(1).Count(), 1, (int)path.Length * 32);
+        var flat = path.WithFlatEnds(28, 40);
+        Assert.True(flat.Find(-532, 399, out var start));
+        Assert.Equal(-25, start.Past, 4);
+        Assert.True(flat.Find(540, -405, out var end));
+        Assert.Equal(35, end.Past, 4);
+    }
+
+    [Theory]
+    [InlineData(127, 89)]
+    [InlineData(-51, -113)]
+    [InlineData(-83, 3)]
+    [InlineData(1, -85)]
+    [InlineData(0, 100)]
+    [InlineData(-100, 0)]
+    public void CarvingAndGradingReachEverySampleAlongAStrip(int dx, int dz)
+    {
+        const float cell = .75f, inner = 1, outer = 3;
+        Vector3 a = new(-47, 1, -37), b = a + new Vector3(dx, 0, dz);
+        var carved = new Terrain((_, _) => 0, cell);
+        var graded = new Terrain((_, _) => 0, cell);
+        carved.Carve(new([a, b], 2 * inner, outer - inner));
+        graded.Grade(a, b, inner, outer);
+
+        // Check the entire rectangle independently of the rows and the path's spatial index.
+        for (int z = (int)Math.Floor((Math.Min(a.Z, b.Z) - outer) / cell); z <= Math.Ceiling((Math.Max(a.Z, b.Z) + outer) / cell); z++)
+            for (int x = (int)Math.Floor((Math.Min(a.X, b.X) - outer) / cell); x <= Math.Ceiling((Math.Max(a.X, b.X) + outer) / cell); x++)
+            {
+                double u = x * cell - a.X, v = z * cell - a.Z;
+                double t = Math.Clamp((u * dx + v * dz) / (dx * dx + dz * dz), 0, 1);
+                double distance = Math.Sqrt(Math.Pow(u - t * dx, 2) + Math.Pow(v - t * dz, 2));
+                double weight = Math.Clamp((outer - distance) / (outer - inner), 0, 1);
+                float expected = (float)(weight * weight * (3 - 2 * weight));
+                Assert.Equal(expected, carved.Sample(x, z), 6);
+                Assert.Equal(expected, graded.Sample(x, z), 6);
+            }
+    }
+
+    [Fact]
     public void FlatEndsStopThePathStraightAcross()
     {
         var round = new TerrainPath([new(0, 5, 0), new(40, 5, 0)], width: 4, shoulder: 3);
@@ -249,14 +292,125 @@ public class TerrainMaterialTests
         Assert.Equal("grass", materials.Find(new Terrain((_, _) => 0), 0, 200).Name);
     }
 
+    private static ShaderMaterial GroundShader() =>
+        new SurfaceShader("ground", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}",
+            textures: [new("weights", MaterialTextureKind.Data)]).CreateMaterial(new(Vector4.One, 0, 1));
+
+    [Fact]
+    public void WeightMapsRoundAllFourChannelsInOrderAtEveryLevel()
+    {
+        var terrain = new Terrain((_, _) => 0);
+        terrain.Load(default);
+        using var ground = new TerrainGeometry(terrain)
+        {
+            Shading = GroundShader(),
+            Materials = new(new("soil"), new("rock", Mask: (_, _) => .25f),
+                new("grass", Mask: (_, _) => .5f), new("snow", Mask: (_, _) => .5f))
+        };
+        var map = Assert.IsType<TextureMap>(ground.Get(default, default).Mesh.Shading!.Texture("weights"));
+        var bytes = map.Image.Prepared!.Fallback.Data;
+        // The final shares are 3/16, 1/16, 1/4 and 1/2. The last one rounds up from 127.5.
+        ReadOnlySpan<byte> expected = [48, 16, 64, 128];
+        for (int i = 0; i < bytes.Length; i += 4) Assert.Equal(expected, bytes.AsSpan(i, 4));
+    }
+
+    [Fact]
+    public void ParallelWeightsMatchEveryLevelAndKeepCameraAndShadowDrawsInOrder()
+    {
+        var terrain = new Terrain(Hills.Height);
+        foreach (int x in new[] { 0, 1, 2, 10 }) terrain.Load(new(x, 0));
+        var owner = Thread.CurrentThread;
+        Vector4 Tint(Vector3 p, Vector3 n) => Thread.CurrentThread == owner ? new(p, n.Y) : throw new InvalidOperationException();
+        static float Mask(float x, float z) => x > 200 ? throw new InvalidOperationException("Hidden tile.") : Road.Coverage(x, z);
+        var soil = new TerrainMaterial("soil");
+        var rock = new TerrainMaterial("rock", Slope: TerrainBand.Above(.1f, .25f));
+        var serial = new TerrainMaterials(soil, rock, new("path", Mask: (x, z) =>
+            Thread.CurrentThread == owner ? Mask(x, z) : throw new InvalidOperationException()));
+        var parallel = new TerrainMaterials(soil, rock, new("path", Mask: Mask)) { ParallelMasks = true };
+        Assert.False(serial.ParallelMasks);
+        Assert.True(new TerrainMaterials(soil, rock).ParallelMasks);
+        using var direct = new TerrainGeometry(terrain, Tint) { Materials = serial, Shading = GroundShader() };
+        using var workers = new TerrainGeometry(terrain, Tint) { Materials = parallel, Shading = direct.Shading };
+        direct.SetWeightDetail(new(1, 0), 4);
+        workers.SetWeightDetail(new(1, 0), 4);
+
+        var first = Compare();
+        var again = Compare();
+        Assert.All(first.Zip(again), pair => Assert.Same(pair.First.Mesh, pair.Second.Mesh));
+        terrain.Set(48, 16, 10);
+        terrain.Unload(new(2, 0));
+        terrain.Load(new(2, 0));
+        Compare();
+        workers.Materials = serial;
+        Compare();
+
+        List<Batch> Compare()
+        {
+            var expected = Draw(direct);
+            var actual = Draw(workers);
+            Assert.Single(actual, b => b.Passes == RenderPass.Color);
+            Assert.Equal(3, actual.Count(b => b.Passes == RenderPass.Shadow));
+            Assert.Equal(expected.Count, actual.Count);
+            foreach (var (a, b) in expected.Zip(actual))
+            {
+                Assert.Equal(a.Passes, b.Passes);
+                Assert.Equal(a.Instances, b.Instances);
+                Assert.Equal(Weights(a), Weights(b));
+            }
+            return actual;
+        }
+
+        static byte[] Weights(Batch batch) =>
+            Assert.IsType<TextureMap>(batch.Mesh.Shading!.Texture("weights")).Image.Prepared!.Fallback.Data;
+
+        static List<Batch> Draw(TerrainGeometry ground)
+        {
+            var sun = Lighting.DirectionalShadow(new(48, 0, 16), Vector3.UnitY, 110);
+            var scene = new Scene
+            {
+                ViewProjection = Lighting.DirectionalShadow(new(16, 0, 16), Vector3.UnitY, 28),
+                Lighting = new(sun, default, new(Vector3.UnitY, 1), default, default)
+            };
+            ground.AppendVisible(scene, 640, 480);
+            return scene.Batches;
+        }
+    }
+
+    [Fact]
+    public void ParallelMasksReportTheFirstFailureInDrawOrderAndRetryMissingTiles()
+    {
+        var terrain = new Terrain((_, _) => 0);
+        for (int i = 0; i < 4; i++) terrain.Load(new(2 * i, 0));
+        var tiles = terrain.Tiles.ToArray();
+        var first = new InvalidDataException("First failure.");
+        bool fail = true;
+        float Mask(float x, float z)
+        {
+            if (fail && x == tiles[1].X * TerrainTile.Size) throw first;
+            if (fail && x == tiles[2].X * TerrainTile.Size) throw new InvalidDataException("Later failure.");
+            return .5f;
+        }
+        using var geometry = new TerrainGeometry(terrain)
+        {
+            Materials = new(new("soil"), new("grass", Mask: Mask)) { ParallelMasks = true },
+            Shading = GroundShader()
+        };
+        var scene = new Scene { ViewProjection = Lighting.DirectionalShadow(new(112, 0, 16), Vector3.UnitY, 256) };
+        Assert.Same(first, Assert.Throws<InvalidDataException>(() => geometry.AppendVisible(scene, 640, 480)));
+        var drawn = Assert.Single(scene.Batches);
+        fail = false;
+        scene.Batches.Clear();
+        geometry.AppendVisible(scene, 640, 480);
+        Assert.Equal(tiles.Length, scene.Batches.Count);
+        Assert.Same(drawn.Mesh, scene.Batches[0].Mesh);
+    }
+
     [Fact]
     public void TilesKeepTheirWeightsUntilTheGroundOrTheMaterialsChange()
     {
-        var shader = new SurfaceShader("ground", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}",
-            textures: [new("weights", MaterialTextureKind.Data)]);
         var terrain = new Terrain(Hills.Height);
         terrain.Stream(default, 60);
-        using var geometry = new TerrainGeometry(terrain) { Shading = shader.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)) };
+        using var geometry = new TerrainGeometry(terrain) { Shading = GroundShader() };
         Assert.Same(geometry.Shading, geometry.Get(default, default).Mesh.Shading);
         var materials = geometry.Materials = new(new("grass"), new("rock", Slope: TerrainBand.Above(.3f, .2f)));
         var fine = Image(default);
@@ -314,7 +468,7 @@ public class TerrainMaterialTests
         var own = geometry.Get(default, default).Instances[0].Color;
         Assert.Equal(256.5f / 257, 32 * own.X + own.Z, .0001f);
         geometry.SetWeightDetail(default, null);
-        Assert.Equal(fine.Pixels, Image(default).Pixels);
+        Assert.Equal(chain.Data, Image(default).Prepared!.Fallback.Data);
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.SetWeightDetail(default, 17));
 
         geometry.WeightDetail = 1;

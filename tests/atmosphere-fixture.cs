@@ -23,7 +23,7 @@ internal static partial class Program
     // A spotlight in fog that thins with height, the same without fog, and the lamp without fog.
     internal const int SpotFog = 11, SpotClear = 12, LampClear = 13;
     // The lamp inside a ball of even smoke, which is stepped, and the lamp in fog with a volume too thin to see.
-    internal const int SteppedLamp = 14, FaintVolume = 15;
+    internal const int SteppedLamp = 14, FaintVolume = 15, DenseLamps = 16;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.3f, .3f, .3f, 1), 0, 1)
@@ -66,7 +66,7 @@ internal static partial class Program
             {
                 Density = variant == Smoke ? .01f : variant == SteppedLamp ? 0 : .06f, Falloff = variant == SpotFog ? .25f : 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
                 SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps, HalfResolution = half,
-                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter or SpotFog or SteppedLamp or FaintVolume ? 1 : variant == HalfLights ? .5f : 0,
+                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter or SpotFog or SteppedLamp or FaintVolume or DenseLamps ? 1 : variant == HalfLights ? .5f : 0,
                 Volumes = variant == Smoke
                     ? [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }]
                     : variant == SteppedLamp ? [new FogVolume(new(2.5f, 1, 3), 3, .1f, new(.9f, .9f, .9f)) { Billows = 0 }]
@@ -77,7 +77,9 @@ internal static partial class Program
                     : null
             };
         }
-        if (variant is Smoke or >= SunlessLamp)
+        if (variant == DenseLamps)
+            result.LocalLights = Enumerable.Repeat(LocalLight.Point(new(2.5f, 1, 3), new Vector3(4, 2, .6f) / 80, 4, false), 80).ToArray();
+        else if (variant is Smoke or >= SunlessLamp)
             result.LocalLights = variant is SpotFog or SpotClear
                 ? [LocalLight.Spot(new(2.5f, 2.5f, 3), new(4, 2, .6f), 4, Vector3.Normalize(new(-.5f, -1, .2f)), .4f, .8f)]
                 : [LocalLight.Point(new(2.5f, 1, 3), new(4, 2, .6f), 4, false) with

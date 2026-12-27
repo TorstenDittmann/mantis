@@ -256,6 +256,21 @@ internal sealed class View : IDisposable
 
     // The prints of the rear tires as strips along the bottom of each rut. A strip comes in pieces, and only the piece with the newest steps
     // changes, because the ground under a print stays as it is once the truck has gone on.
+    // The opening has no tire trail yet. Prepare the same transparent strip in the opening light
+    // while the loading bar is up, without adding a mark to the drive.
+    public Scene WithTirePrints(ProjectGame game, float aspect, double tick)
+    {
+        var scene = Draw(game, 1, aspect, tick, wait: true);
+        var at = game.Vehicle.Body.Position;
+        var side = Vector3.UnitX * (game.Pressure.Width * .5f);
+        var first = new Marks.Step(at, side, 1, 0, Marks.Kind.Sand, false);
+        var last = first with { At = at + Vector3.UnitZ, Along = 1 };
+        if (Strip(game.Terrain, [first, last], 0, 2) is { } strip) scene.Batches.Add(PrintBatch(strip));
+        return scene;
+    }
+
+    private static Batch PrintBatch(Mesh mesh) => new(mesh, _here) { Passes = RenderPass.Transparent, Id = "prints", StaticTransforms = true };
+
     private void Prints(ProjectGame game)
     {
         var marks = game.Marks;
@@ -276,7 +291,7 @@ internal sealed class View : IDisposable
                     _printed.Add(mesh);
                 }
         }
-        foreach (var mesh in _printed) _scene.Batches.Add(new(mesh, _here) { Passes = RenderPass.Transparent, Id = "prints", StaticTransforms = true });
+        foreach (var mesh in _printed) _scene.Batches.Add(PrintBatch(mesh));
     }
 
     private static readonly Instance[] _here = [new(Identity, Vector4.One)];

@@ -71,6 +71,91 @@ public sealed class InstanceBlocksTests
     }
 
     [Fact]
+    public void GroupedRunsMatchTestingEachBlockAfterChanges()
+    {
+        const int count = 137 * InstanceBlocks.Size + 17;
+        var live = new DynamicInstances(Row(count));
+        var mesh = Box();
+        var random = new Random(36);
+        for (int frame = 0; frame < 100; frame++)
+        {
+            if (frame == 20) live[0] = new(Matrix4x4.CreateTranslation(count, 0, 0), Vector4.One);
+            if (frame == 40) live[count - 1] = new(Matrix4x4.CreateTranslation(-100, 0, 0), Vector4.One);
+            var blocks = InstanceBlocks.Of(live.Bind(mesh));
+            float left = random.Next(-200, count);
+            var view = frame switch
+            {
+                0 => Window(-100, count + 100),
+                20 => Window(count - 1, count + 1),
+                40 => Window(-110, -90),
+                _ => Window(left, left + random.Next(1, 2000))
+            };
+            var expected = new List<(int First, int Count)>();
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                if (!Geometry.Visible(blocks.Min(i), blocks.Max(i), view)) continue;
+                int first = i * InstanceBlocks.Size, length = Math.Min(InstanceBlocks.Size, count - first);
+                if (expected.Count > 0 && expected[^1].First + expected[^1].Count == first)
+                    expected[^1] = (expected[^1].First, expected[^1].Count + length);
+                else expected.Add((first, length));
+            }
+            Assert.Equal(expected, Runs(blocks, view, count));
+        }
+    }
+
+    [Fact]
+    public void SparseEditsMatchFreshBoundsAfterGrowthShrinkageAndHistoryLoss()
+    {
+        const int count = 37 * InstanceBlocks.Size + 17;
+        var row = Row(count);
+        var live = new DynamicInstances(row);
+        var mesh = Box();
+        var mirror = Matrix4x4.CreateScale(-1, 1, 1);
+        Check();
+
+        // Two runs in the first block, a run crossing a block boundary and a partial last block.
+        live[0] = new(mirror * Matrix4x4.CreateTranslation(-100, 0, 0), Vector4.One);
+        live[5] = live[0];
+        live[63] = live[64] = live[count - 1] = new(Matrix4x4.CreateTranslation(count + 100, 0, 0), Vector4.One);
+        Check();
+        foreach (int i in new[] { 0, 5, 63, 64, count - 1 }) live[i] = row[i];
+        Check();
+
+        // A reader that missed the edit history must refresh even the earliest changed blocks.
+        for (int i = 0; i < count; i++) live[i] = row[i] with { Model = mirror * row[i].Model };
+        Check();
+        live[7] = row[7];
+        Check();
+
+        // Neither a vertex edit nor a change of sway is confined to the blocks that moved.
+        mesh.Vertices[1] = mesh.Vertices[1] with { Position = new(.5f, 3, .5f) };
+        mesh.MarkVerticesChanged();
+        live[2] = row[2];
+        Check();
+        mesh = new(mesh.Vertices, mesh.Indices) { Surface = Surface.Foliage };
+        live[9] = row[9];
+        Check();
+
+        void Check()
+        {
+            var batch = live.Bind(mesh);
+            var copy = new Batch(mesh, batch.Instances.ToArray());
+            var actual = InstanceBlocks.Of(batch);
+            var fresh = InstanceBlocks.Of(copy);
+            Assert.Equal(fresh.Orientation, actual.Orientation);
+            Assert.Equal(fresh.Box, actual.Box);
+            Assert.Equal(TransparentOrder.Position(copy), TransparentOrder.Position(batch));
+            for (int i = 0; i < fresh.Count; i++)
+            {
+                Assert.Equal(fresh.Min(i), actual.Min(i));
+                Assert.Equal(fresh.Max(i), actual.Max(i));
+            }
+            foreach (var view in new[] { Window(-120, -80), Window(65, 201), Window(count + 80, count + 120) })
+                Assert.Equal(Runs(fresh, view, count), Runs(actual, view, count));
+        }
+    }
+
+    [Fact]
     public void SeparateVisibleBlocksBecomeSeparateRuns()
     {
         // Instances 0-63 and 128-191 sit together near the origin; 64-127 and 192-255 far away.

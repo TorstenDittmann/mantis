@@ -65,7 +65,7 @@ public sealed class PlacedPlants : ScatterSource
     }
 
     private protected override void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
-        List<ScatterPoint> points, CancellationToken stop)
+        ref ScatterBuffer points, CancellationToken stop)
     {
         // No plant lies beyond the extent, so a rectangle that does costs nothing.
         int cx0 = Key(Math.Max(x0, -Terrain.MaxExtent)), cx1 = Key(Math.Min(x1, Terrain.MaxExtent));

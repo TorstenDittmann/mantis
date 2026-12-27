@@ -101,6 +101,7 @@ internal static class CompactVertices
 
     public sealed record Layouts(GPUVertexLayout Color, GPUVertexLayout Data);
     private sealed record IndexWidth(bool Short);
+    private static readonly IndexWidth ShortIndices = new(true), WideIndices = new(false);
 
     /// <summary>The smallest layout for a mesh with ordinary colors, and for one whose colors may hold data.</summary>
     public static Layouts LayoutsOf(GeometryStore<Vertex> store)
@@ -119,13 +120,8 @@ internal static class CompactVertices
 
     /// <summary>Find the forms of data that the store itself does not hold.</summary>
     public static void Learn(GeometryStore<Vertex> store, Vertex[] vertices) => store.Encoding ??= Choose(vertices);
-    public static void Learn(GeometryStore<uint> store, uint[] indices)
-    {
-        if (store.Encoding != null) return;
-        uint largest = 0;
-        foreach (uint index in indices) largest = Math.Max(largest, index);
-        store.Encoding = new IndexWidth(largest <= ushort.MaxValue);
-    }
+    public static void Learn(GeometryStore<uint> store, uint[] indices) =>
+        store.Encoding ??= indices.AsSpan().ContainsAnyExceptInRange(0u, ushort.MaxValue) ? WideIndices : ShortIndices;
 
     public static Layouts Choose(ReadOnlySpan<Vertex> vertices)
     {
@@ -280,7 +276,17 @@ internal static class CompactVertices
             return;
         }
         var to = MemoryMarshal.Cast<byte, ushort>(destination);
-        for (int i = 0; i < indices.Length; i++) to[i] = (ushort)indices[i];
+        int i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            for (; i <= indices.Length - Vector<ushort>.Count; i += Vector<ushort>.Count)
+            {
+                var low = new Vector<uint>(indices[i..]);
+                var high = new Vector<uint>(indices[(i + Vector<uint>.Count)..]);
+                Vector.Narrow(low, high).CopyTo(to[i..]);
+            }
+        }
+        for (; i < indices.Length; i++) to[i] = (ushort)indices[i];
         // Buffers are whole words.
         if (to.Length > indices.Length) to[indices.Length..].Clear();
     }

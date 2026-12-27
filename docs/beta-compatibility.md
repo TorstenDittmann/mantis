@@ -1,6 +1,6 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.12 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.13 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
 
 ## From beta.6
 
@@ -40,6 +40,14 @@ Rebuild with the updated SDK. Games compile without changes. Run `mantis prepare
 
 [Live bounce light](live-light.md), [seasons](seasons.md), the [timeline](timeline.md) and [faces](faces.md) are off until a game uses them.
 
+## From beta.12
+
+Rebuild the game with the new SDK. If it has `Art/prepare.json`, run `mantis prepare` with the same target as before. For example, a web-only game named Tidepool uses `./tools/mantis prepare --project Tidepool --target web`.
+
+- **Custom shaders.** The GPU now uses reversed camera depth. Mantis rejects older prepared surface and resolve shaders. Check that preparation produced `mantis.surface/3` and `mantis.resolve/2` for the shaders you use. Keep your existing projection matrices. The host reverses depth when it sends them to the GPU.
+- **Web exports.** Export to a fresh directory. Games on the same site now keep separate pipeline records. The first visit after the update starts with an empty pipeline cache, so measure startup again on a return visit.
+- **Recordings.** If you switch to `PartyGame` for local multiplayer, update any tools that read your recordings. The new `mantis.game/3` format stores each player's commands and seat changes. Single-player games keep their existing formats.
+
 ## Platform scope
 
 [Supported systems](supported-systems.md) lists versions, controllers and the hardware that games have been seen working on.
@@ -58,7 +66,7 @@ Desktop play, native capture and rendering profiles require a suitable graphics 
 - **C# and projects.** Keep source, original artwork, recipes and global.json. Rebuild after changing SDKs. Engine APIs and generated host files may change. Treat the SDK as source dependencies and pin the exact tool version. Existing games keep their own code and templates.
 - **MCP.** Initialize the session and discover tool schemas at startup. Supported protocol dates are 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. Read isError before using results. Older clients receive JSON text. More recent clients also get structuredContent for successful calls. Tool fields may be added during the beta.
 - **Assets.** Run prepare again when a recipe, target or SDK changes. Keep hand-authored files and their licenses. SDK cache keys and generated files may change. Prepared-only games should keep a copy of the matching SDK.
-- **Recordings.** This build reads mantis.game/1, mantis.game/2 and mantis.segments/1 at 60 ticks per second. Preserve the original game, SDK, inputs and seed for each baseline. Use compare to detect behavior changes between builds. Replay verification within one build cannot guarantee identical pixels or physics across releases.
+- **Recordings.** This build reads mantis.game/1, mantis.game/2, mantis.game/3 and mantis.segments/1 at 60 ticks per second. Preserve the original game, SDK, inputs and seed for each baseline. Use compare to detect behavior changes between builds. Replay verification within one build cannot guarantee identical pixels or physics across releases.
 - **Saves.** Retain an independent backup before opening existing saves. The mantis.save/1 envelope and game-specific schema versions are separate. A game must provide its own migrations. Older versions can reject newer saves. The local backup slot cannot replace an external copy.
 
 ## Upgrade from dev.20
@@ -67,7 +75,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.12 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.13 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -76,7 +84,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.12 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.13 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 
