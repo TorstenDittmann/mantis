@@ -103,10 +103,11 @@ internal static class Yunomori
     private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Sturdy = true, Snowy = true, Rear = true, Steep = .74f + .05f * (seed % 4) }, Place.At + new Vector3(x, 0, z), turn);
 
     /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>
-    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; foreach (var part in Field.Parts()) yield return part; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame, BathYard.Eleventh]) while (thing.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; foreach (var part in Footbath.Parts()) yield return part; foreach (var part in Field.Parts()) yield return part; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame, BathYard.Eleventh]) while (thing.Ahead()) { } }; }
 
     public static void Solids(Plan plan)
     {
+        Footbath.Solids(plan);
         foreach (var c in Village.Value.Skip(1)) c.House.Solids(c.At, plan); Rooms.Solids(plan); var hall = Bath.Value.At; foreach (int s in (int[])[-1, 1]) hall.Solid(plan, s * Porch, 3.6f + Reach - .25f, .22f, .22f, -.2f, Eave); hall.Solid(plan, 0, 4.55f, 3.3f, .85f, -.2f, .25f); BathYard.Solids(plan); Street.Solids(plan); Field.Solids(plan);
     }
 
@@ -193,7 +194,7 @@ internal static class Yunomori
     /// <summary>Who is met here, and how: first those in the yard and the pool in the evening, then those in the rooms.</summary>
     internal static readonly (string, Likeness.Kind, bool)[] Folk_ =
     [
-        ("isaku", Likeness.Kind.Out, false), ("koyuki", Likeness.Kind.Out, false), ("yasu", Likeness.Kind.Out, false), ("tokuji", Likeness.Kind.Out, false), .. Bathers.Names.Select(n => (n, Likeness.Kind.Bathing, n == "toyo")),
+        ("goro", Likeness.Kind.Out, false), ("tami", Likeness.Kind.Out, false), ("isaku", Likeness.Kind.Out, false), ("koyuki", Likeness.Kind.Out, false), ("yasu", Likeness.Kind.Out, false), ("tokuji", Likeness.Kind.Out, false), .. Bathers.Names.Select(n => (n, Likeness.Kind.Bathing, n == "toyo")),
         ("shino", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Within, true), ("tokuji", Likeness.Kind.Within, true), ("koyuki", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Out, true)
     ];
 
@@ -201,11 +202,13 @@ internal static class Yunomori
     /// <summary>Where the old man stands in the yard.</summary>
     public static Vector3 Isaku => BathYard.Stand(-9.15f, -15.2f);
     public static Vector3 Koyuki => BathYard.Stand(-5.62f, -10.2f);
+    /// <summary>When nobody comes any more who sang for her she stands at the street and asks whoever walks by whether they have seen somebody all in white.</summary>
+    public static Vector3 Asks => BathYard.Stand(4.4f, -2.75f);
     /// <summary>Whether the old man and the child are in the yard.</summary>
     public static bool Outside(ProjectGame w) => w.Hour is > 15 and < 21.5f && !ColdWater.Night(w);
     private static void People(Canvas canvas, ProjectGame game)
     {
-        Bathers.Draw(canvas, game); Neighbours.Draw(canvas, game); if (!Outside(game)) return; var old = Isaku; var child = Koyuki; var (asks, since) = Neighbours.Says(game, "isaku"); var (tells, from) = Neighbours.Says(game, "koyuki"); var towel = BathYard.Steams(BathYard.Frozen); Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), asks != null ? canvas.Eye : child + new Vector3(0, 1.0f, 0), Says: asks, Since: since)); Folk.People.Draw(canvas, new("koyuki", child, Vector3.Normalize(new Vector3(.86f, 0, .5f)), tells != null ? canvas.Eye : towel + new Vector3(0, .1f, .55f), Says: tells, Since: from, Holds: true));
+        Bathers.Draw(canvas, game); Footbath.Draw(canvas, game); Neighbours.Draw(canvas, game); if (!Outside(game) || Footbath.Koyuki(game)) return; var old = Isaku; var child = Koyuki; var (asks, since) = Neighbours.Says(game, "isaku"); var (tells, from) = Neighbours.Says(game, "koyuki"); var towel = BathYard.Steams(BathYard.Frozen); if (!Footbath.Isaku(game)) Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), asks != null ? canvas.Eye : child + new Vector3(0, 1.0f, 0), Says: asks, Since: since)); bool asksAll = Footbath.Isaku(game); if (asksAll) child = Asks; Folk.People.Draw(canvas, new("koyuki", child, asksAll ? Vector3.Normalize(new Vector3(.95f, 0, .2f)) : Vector3.Normalize(new Vector3(.86f, 0, .5f)), tells != null || asksAll && Vector3.Distance(canvas.Eye, child) < 7 ? canvas.Eye : asksAll ? child + new Vector3(12, 1.2f, 2) : towel + new Vector3(0, .1f, .55f), Says: tells, Since: from, Holds: true));
         if (Folk.People.Has("koyuki") && canvas.Sees(child, 2, 60)) Soup.Draw(canvas, Matrix4x4.CreateTranslation(0, .006f, .05f) * Folk.People.Held("koyuki"), RenderPass.Color);
     }
 }

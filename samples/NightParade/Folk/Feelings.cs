@@ -39,8 +39,6 @@ internal static class Feelings
         (Feeling.Shut, ["Eight", "Six", "Two", "Twice", "Sixty mon", "I ask you nothing either", "It said dead", "The price stays the same", "Ask me about fish", "Father says it was nobody", "I did not ask who", "It is quiet", "Quiet", "Dead, it said", "I count the bags", "It is polite", "They never say it", "It was a quiet night", "A quiet night", "At my age one notices that", "I forgot to shut the door", "No questions", "and no questions", "There is not", "You do not have to know", "I know nothing today", "It is the draught", "That is the draught", "It comes through there", "Everybody meant well", "Nobody says anything to him", "I cannot, I still owe them", "She does not write", "It stands in the book", "She says that I have ruined it",
             "there are no children here", "We have bells against that", "I would like it better", "It rained that night", "Nobody heard a thing", "It did not rain", "I slept", "I asked", "I got no answer", "It counts", "Then let it lie", "I had only thought it", "One does not ask at a fire", "Upstairs is let", "Mind the heap", "Good", "I know what I look like", "Not now", "His father promised things"])
     ];
-    /// <summary>How much further than its own measure a brow or a corner of the mouth goes with a feeling.</summary>
-    public const float Strong = 1.75f;
     /// <summary>What belongs to this sentence. The longest piece of it that is known decides.</summary>
     public static Feeling Of(string sentence)
     {
@@ -49,22 +47,35 @@ internal static class Feelings
         static bool Fits(string sentence, string words) => words.Length < 8 ? sentence.Equals(words, StringComparison.Ordinal) || words == "either" && sentence.EndsWith(words, StringComparison.Ordinal) : sentence.Contains(words, StringComparison.Ordinal);
     }
 
-    /// <summary>Brows, mouth and lids of a feeling, where the eyes go, and what the head does: to the left, up, and over to one side. Side is 1 or -1, so that not everybody looks away to the same one.</summary>
-    public static ((string Shape, float Much)[] Face, Vector2 Eyes, Vector3 Head) Shape(Feeling feeling, float side)
+    /// <summary>
+    /// Brows, mouth and lids of a feeling, where the eyes go, what the head does (to the left, up, and over to one side), what the shoulders do (turned to the left, bent forward, over to one side), and how warm the face gets:
+    /// 1 is red cheeks, -1 a face without blood. Side is 1 or -1, so that not everybody looks away to the same one. No two of them share the way of the head, since that is what one sees first.
+    /// </summary>
+    public static ((string Shape, float Much)[] Face, Vector2 Eyes, Vector3 Head, Vector3 Body, float Warm) Shape(Feeling feeling, float side)
     {
         string near = side > 0 ? "Left" : "Right", far = side > 0 ? "Right" : "Left"; return feeling switch
         {
-            Feeling.Fond => ([("mouthSmileLeft", .62f), ("mouthSmileRight", .55f), ("cheekSquintLeft", .50f), ("cheekSquintRight", .45f), ("browInnerUp", .40f), ("browOuterUpLeft", .15f), ("browOuterUpRight", .15f)], default, new(.03f * side, -.03f, .11f * side)),
-            Feeling.Laughs => ([("mouthSmileLeft", .95f), ("mouthSmileRight", .90f), ("cheekSquintLeft", .90f), ("cheekSquintRight", .85f), ("browOuterUpLeft", .45f), ("browOuterUpRight", .40f), ("eyeBlinkLeft", .22f), ("eyeBlinkRight", .22f)], default, new(.05f * side, .06f, .07f * side)),
-            Feeling.Grieves => ([("browInnerUp", 1), ("mouthFrownLeft", .70f), ("mouthFrownRight", .75f), ("mouthPressLeft", .20f), ("eyeBlinkLeft", .18f), ("eyeBlinkRight", .18f)], new(.10f * side, -.34f), new(.07f * side, -.16f, .06f * side)),
-            Feeling.Fears => ([("browInnerUp", .85f), ("browOuterUpLeft", .75f), ("browOuterUpRight", .75f), ("eyeWideLeft", .85f), ("eyeWideRight", .85f), ("mouthFrownLeft", .35f), ("mouthFrownRight", .35f), ("mouthStretchLeft", .40f), ("mouthStretchRight", .40f), ("jawOpen", .06f)], new(.38f * side, .04f), new(-.08f * side, .02f, -.03f * side)),
-            Feeling.Angry => ([("browDownLeft", 1), ("browDownRight", 1), ("mouthPressLeft", .75f), ("mouthPressRight", .75f), ("mouthFrownLeft", .30f), ("mouthFrownRight", .35f), ("eyeSquintLeft", .60f), ("eyeSquintRight", .60f), ("eyeBlinkLeft", .10f), ("eyeBlinkRight", .10f), ("noseSneerLeft", .30f), ("noseSneerRight", .30f)], default, new(0, -.11f, 0)),
-            Feeling.Proud => ([("browOuterUpLeft", .55f), ("browOuterUpRight", .55f), ("mouthSmileLeft", .40f), ("mouthSmileRight", .40f), ("mouthPressLeft", .45f), ("mouthPressRight", .45f), ("eyeBlinkLeft", .20f), ("eyeBlinkRight", .20f)], new(0, -.08f), new(.03f * side, .16f, 0)),
-            Feeling.Doubts => ([("browOuterUp" + near, 1), ("browInnerUp", .25f), ("browDown" + far, .85f), ("mouthFrown" + far, .45f), ("mouthPress" + near, .35f), ("eyeSquint" + far, .35f)], new(.20f * side, .02f), new(.09f * side, .02f, -.12f * side)),
-            Feeling.Shut => ([("mouthPressLeft", 1), ("mouthPressRight", 1), ("mouthFrownLeft", .25f), ("mouthFrownRight", .25f), ("browDownLeft", .30f), ("browDownRight", .25f), ("eyeBlinkLeft", .14f), ("eyeBlinkRight", .14f)], new(.36f * side, -.14f), new(.13f * side, -.05f, 0)),
-            _ => ([], default, default)
+            // The head lies over to one side, the eyes are half shut and smile.
+            Feeling.Fond => ([("mouthSmileLeft", .62f), ("mouthSmileRight", .58f), ("cheekSquintLeft", .60f), ("cheekSquintRight", .60f), ("browInnerUp", .60f), ("eyeBlinkLeft", .34f), ("eyeBlinkRight", .34f)], default, new(.05f * side, -.05f, .30f * side), new(.05f * side, .03f, .07f * side), .55f),
+            // Thrown back, with eyes that are nearly gone.
+            Feeling.Laughs => ([("mouthSmileLeft", 1), ("mouthSmileRight", 1), ("cheekSquintLeft", .90f), ("cheekSquintRight", .90f), ("browOuterUpLeft", .60f), ("browOuterUpRight", .60f), ("eyeBlinkLeft", .62f), ("eyeBlinkRight", .62f), ("jawOpen", .10f)], default, new(.06f * side, .20f, .10f * side), new(0, -.09f, .03f * side), .90f),
+            // Everything sinks.
+            Feeling.Grieves => ([("browInnerUp", 1), ("mouthFrownLeft", .75f), ("mouthFrownRight", .75f), ("eyeBlinkLeft", .40f), ("eyeBlinkRight", .40f)], new(.06f * side, -.40f), new(.10f * side, -.20f, .14f * side), new(0, .09f, .04f * side), -.80f),
+            // Away from you, and the eyes stay at the edge.
+            Feeling.Fears => ([("browInnerUp", 1), ("browOuterUpLeft", .70f), ("browOuterUpRight", .70f), ("eyeWideLeft", 1), ("eyeWideRight", 1), ("mouthFrownLeft", .45f), ("mouthFrownRight", .45f), ("mouthStretchLeft", .55f), ("mouthStretchRight", .55f), ("jawOpen", .12f)], new(.50f * side, .04f), new(-.22f * side, .03f, -.05f * side), new(-.12f * side, -.12f, 0), -1),
+            // Down like a bull.
+            Feeling.Angry => ([("browDownLeft", 1), ("browDownRight", 1), ("mouthPressLeft", .60f), ("mouthPressRight", .60f), ("mouthFrownLeft", .50f), ("mouthFrownRight", .50f), ("eyeSquintLeft", .45f), ("eyeSquintRight", .45f), ("noseSneerLeft", .55f), ("noseSneerRight", .55f)], new(0, .10f), new(0, -.24f, 0), new(0, .11f, 0), 1),
+            // The chin up, and down the nose at whoever stands there.
+            Feeling.Proud => ([("browOuterUpLeft", .85f), ("browOuterUpRight", .85f), ("mouthSmile" + near, .55f), ("mouthPressLeft", .45f), ("mouthPressRight", .45f), ("eyeBlinkLeft", .38f), ("eyeBlinkRight", .38f)], new(0, -.12f), new(.08f * side, .36f, 0), new(.07f * side, -.12f, 0), .25f),
+            // One brow up, one down, and the head to the side of the low one.
+            Feeling.Doubts => ([("browOuterUp" + near, 1), ("browInnerUp", .20f), ("browDown" + far, 1), ("mouthFrown" + far, .60f), ("mouthPress" + near, .50f), ("eyeSquint" + far, .80f), ("eyeBlink" + far, .30f)], new(.10f * side, .05f), new(.20f * side, .02f, -.27f * side), new(.10f * side, -.03f, -.05f * side), 0),
+            // The face goes to the wall.
+            Feeling.Shut => ([("mouthPressLeft", 1), ("mouthPressRight", 1), ("mouthFrownLeft", .35f), ("mouthFrownRight", .35f), ("browDownLeft", .45f), ("browDownRight", .45f), ("eyeBlinkLeft", .36f), ("eyeBlinkRight", .36f)], new(.55f * side, -.22f), new(.42f * side, -.10f, 0), new(.16f * side, .04f, 0), -.25f),
+            _ => ([], default, default, default, 0)
         };
     }
+    /// <summary>How much further than its own measure a shape goes with a feeling. A lid that is shut cannot be shut more.</summary>
+    public static float Strong(string shape) => shape.StartsWith("eyeB", StringComparison.Ordinal) || shape == "jawOpen" ? 1 : shape.StartsWith("eye", StringComparison.Ordinal) ? 1.7f : shape.StartsWith("mouth", StringComparison.Ordinal) ? 2.5f : shape.StartsWith("brow", StringComparison.Ordinal) ? 3.2f : 1.8f;
     /// <summary>A short laugh after the words: three small pushes of breath, each weaker than the one before.</summary>
     public static float Chuckle(float since) => since is < 0 or > .95f ? 0 : Pow(MathF.Max(0, Sin(since * Tau * 3.4f)), 1.5f) * (1 - since);
 }

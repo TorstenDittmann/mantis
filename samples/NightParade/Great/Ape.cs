@@ -98,7 +98,7 @@ internal sealed partial class Ape : Foe
     /// <summary>Who has fallen twice meets a beast that has fought as long as he has.</summary>
     /// <summary>It has only come to ask, in the last night, and does not strike as hard as in its den.</summary>
     internal bool Visits;
-    public override float Force => (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
+    public override float Force => (1 - .28f * _slick) * (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
     public override bool Here => Mood is not (Mood.Gone or Mood.Dead);
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
     public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;
@@ -115,6 +115,8 @@ internal sealed partial class Ape : Foe
     public int Wind(Blow b)
     {
         float t = b.Windup + (_combo > 0 && _lesson == 0 ? -12 : 0) + _lesson;
+        // Without a hold it has to brace itself first.
+        t *= 1 + .30f * _slick;
         if (Rage) t *= .84f;
         if (Fury > 0) t *= .8f;
         if (Calmed) t += Patient(b);
@@ -215,6 +217,7 @@ internal sealed partial class Ape : Foe
     {
         Face(toward, .055f);
         if (Dark && _ground == 0 && Ticks > 12) { Shift(); return; }
+        if (Ticks == 20 && !Favour.None && !Visits && Slick.At(_game, Feet) > .3f) _game.Once("It lifts one foot after the other out of the wet.", 260);
         float want = (Rage ? 3.1f : 4.4f) + (_side > 0 ? .3f : 0);
         var way = Scale(Right(toward), _side * (Lame ? 1.1f : 1.9f)) + Scale(toward, Math.Clamp((far - want) * 1.6f, -2.4f, 3.4f));
         Move(Unit(way), Length(way) * (_ache > 0 ? .30f : 1));
@@ -262,7 +265,7 @@ internal sealed partial class Ape : Foe
         Blows++;
         _lesson = _game.Teach(blow.Name) ? Lesson : 0;
         Go(Mood.Attack);
-        (Blow, _landed, _late) = (blow, false, 0);
+        (Blow, _landed, _late, _lost) = (blow, false, 0, 0); _slick = Lift > .5f || Favour.None ? 0 : Slick.At(_game, Feet);
         _game.Cue(blow == Blow.Slam || blow == Blow.Leap ? "roar" : "grunt", Head, blow.Damage > 30 ? 1 : .8f);
     }
 
@@ -287,7 +290,7 @@ internal sealed partial class Ape : Foe
             return;
         }
         if (t == b.Strike + 1 && b == Blow.Slam) { _game.Cue("slam", Hand(true)); _game.Quake(Hand(true), 1); }
-        if (t == b.Strike + 2) { Stepped(b, far); if (!_landed && b.Lunge > .9f && far > 1.4f) Slips(Ahead, .08f); }
+        if (t == b.Strike + 2) { Stepped(b, far); if (!_landed && b.Lunge > .4f) Slips(Ahead, .04f, .5f); }
         if (!_landed && b.Parry && !back && !Calmed && _combo < (Chapter1 ? 1 : 2) && t == b.Strike + 7 && far < 3.3f && _random.Chance(Rage ? .8f : .6f))
         {
             _combo++;
@@ -326,18 +329,20 @@ internal sealed partial class Ape : Foe
             Lift = 0;
             _game.Cue("slam", Feet, 1.2f); _game.Quake(Feet, 1.2f);
             if (Far(Hunter.Feet, Feet) < 2) Land1(Hunter.Struck(b.Damage, Feet, false, "leap"));
-            if (!_landed) Slips(Unit(Flat(_leapTo - _leapFrom)), .17f);
+            if (!_landed) Slips(Unit(Flat(_leapTo - _leapFrom)), .075f, 1);
             return;
         }
         if (t > b.Strike + b.Recover + _late) { if (_landed && _nature.Laughs) Laugh(); else Go(Mood.Stalk); }
     }
 
-    private Vector3 _glides; private int _late;
-    /// <summary>On wet ground it does not stop where it wants to. What misses slides on past you and needs longer to turn round, the more the wetter it is.</summary>
-    private void Slips(Vector3 way, float fast)
+    private Vector3 _glides; private int _late; private float _lost, _slick;
+    /// <summary>How often it has slid, for the measuring.</summary>
+    public int Slid { get; private set; }
+    /// <summary>On wet ground it does not stop where it wants to. What misses slides on past you and scrabbles for a hold, the longer the wetter it is, and as long as it does every cut goes deeper and it does not tear itself away so soon.</summary>
+    private void Slips(Vector3 way, float fast, float much)
     {
-        float wet = Slick.At(_game, Feet); _late = (int)(26 * wet); if (wet < .2f) return;
-        _glides = Scale(way, fast * wet); _game.Cue("slides", Feet, .6f + .5f * wet); _game.Once("It slides on the wet ground. For a moment its back is open.", 280);
+        _lost = _slick; if (_lost < .2f) { _lost = 0; return; } _lost *= much; _late = (int)(70 * _lost); Slid++;
+        _glides = Scale(way, fast); _game.Cue("slides", Feet, .6f + .5f * _lost); _game.Once("It slides, and finds no hold.", 280);
     }
 
     private void Land1(Answer answer) { if (answer == Answer.Hit) _landed = true; }
@@ -484,7 +489,7 @@ internal sealed partial class Ape : Foe
         if (Mood == Mood.Laugh && part == Part.Head) d *= 1.7f;
         if (Mood == Mood.Harried) d *= _nature.FearsDog ? 1.45f : 1.2f;
         else if (Mood == Mood.Stuck) d *= 1.6f;
-        else if (Open) d *= 1.3f;
+        else if (Open) d *= 1.3f + (Mood == Mood.Attack ? .4f * _lost : 0);
         // Who has seen a blow often enough cuts into the arm that strikes, and it goes down.
         bool met = how == "blade" && Mood == Mood.Attack && Blow is { } b && b.Name != "leap" && Hunter.Knows(b.Name) && Ticks - Wind(b) is >= -6 and var into && into <= b.Strike && (b.Right && part is Part.ArmR or Part.ForeR || b.Left && part is Part.ArmL or Part.ForeL);
         if (met) d *= 2;
@@ -522,7 +527,7 @@ internal sealed partial class Ape : Foe
         return d;
     }
 
-    private float Worth => Mood switch { Mood.Reel => 8, Mood.Fall => 14, Mood.Stuck => _papers > 1 ? 9 : 18, Mood.Laugh => 14, Mood.Attack => 8, _ => _nature.FearsDog ? 16 : 7 };
+    private float Worth => Mood switch { Mood.Reel => 8, Mood.Fall => 14, Mood.Stuck => _papers > 1 ? 9 : 18, Mood.Laugh => 14, Mood.Attack => 8 + 14 * _lost, _ => _nature.FearsDog ? 16 : 7 };
 
     private void Loose()
     {

@@ -40,7 +40,7 @@ internal sealed class Dwelling
         }
         public void Draw(Canvas canvas) { Ahead(); var at = Matrix4x4.CreateTranslation(_middle); _walls!.Draw(canvas, at, RenderPass.Color); _shades!.Draw(canvas, at, RenderPass.Shadow); }
     }
-    private bool Close(Vector3 eye) => Vector3.Distance(eye, Middle) < _round + 3.2f;
+    internal bool Close(Vector3 eye) => Vector3.Distance(eye, Middle) < _round + 3.2f;
 
     /// <summary>Everything of this house that takes long to make, one part after the other.</summary>
     public IEnumerable<Action> Parts() { foreach (var part in (House[])[_far, _near, _day, _night, _dayFar, _nightFar, _shade]) yield return () => { while (part.Ahead()) { } }; }
