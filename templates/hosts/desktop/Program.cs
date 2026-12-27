@@ -383,18 +383,23 @@ try
             // Keep what the looks upload until play shows it, and between two visits to the same place.
             host.UploadCacheLimit = game.KeptUploads;
             host.Prepare(look, known);
+            known &= host.UnknownPipelines == 0;
+            // Nothing of a known look is replaced later, so its shaders are built while the next look is made.
+            if (known) host.BuildPrepared();
             looks++;
             if (!Bar(Stepped + (Looked - Stepped) * Math.Clamp(game.LooksDone, 0, 1))) return false;
-            known &= host.UnknownPipelines == 0;
             if (!known || !game.LooksEnough) continue;
             all = false;
             break;
         }
         // Looks can wait for pipelines that the warm-up has not finished, so a pipeline may count twice here.
-        int total = host.PendingPipelines + host.PendingWarmup;
-        for (int left = total; left > 0; left = host.BuildPrepared() + host.PendingWarmup)
+        // After a known start the warm-up may still have the shaders of later places to do. They come while one plays.
+        int Left() => host.PendingPipelines + (all ? host.PendingWarmup : 0);
+        int total = Left();
+        for (int left = total; left > 0; host.BuildPrepared(), left = Left())
             if (!Bar(1 - (1 - Looked) * left / total)) return false;
-        host.PipelineThreads = 0;
+        // What the warm-up has left should be there before the player is, but not at the cost of the picture.
+        host.PipelineThreads = host.PendingWarmup > 0 ? Math.Max(Environment.ProcessorCount / 2, 1) : 0;
         // If a setting has changed, some looks were only half prepared. The next start does all of them.
         if (all) host.RememberLooks(began == known ? build : "");
         // A game without looks keeps its opening only until the next frame shows it.

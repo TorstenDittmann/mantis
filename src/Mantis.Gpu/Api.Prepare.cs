@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using N = Mantis.Gpu.Native;
 using W = Mantis.Gpu.Native.Gpu;
 
@@ -61,31 +60,16 @@ public static unsafe partial class Api
     /// <summary>
     /// Plan one pipeline for all that another one was planned for, and release the other one. The caller must know that
     /// both draw the same. Returns false and changes nothing when the other one is compiled or about to be.
-    /// The cache keeps the <paramref name="note"/> with which the caller finds the replacement in a later run, see
-    /// <see cref="GetGPUReplacement"/>.
     /// </summary>
-    public static bool ReplaceGPUPlannedPipeline(nint device, nint planned, nint replacement, int note)
+    public static bool ReplaceGPUPlannedPipeline(nint device, nint planned, nint replacement)
     {
         var owner = Get<Device>(device);
         var (from, to) = (Get<Pipeline>(planned), Get<Pipeline>(replacement));
         if (from.Variants.Count > 0 || owner.Builder.Planned.Keys.Any(k => k.Item1 == from)) return false;
         foreach (var next in owner.Plan.Queue.Where(q => q.Pipeline == from).ToArray()) PlanVariant(to, next.Fragment, next.Vertex);
-        if (owner.Cache is { } cache && from.Recipe is { } recipe)
-        {
-            cache.Replaced[Convert.ToHexString(SHA256.HashData(recipe))] = note;
-            cache.Dirty = true;
-        }
         ReleaseGPUGraphicsPipeline(device, planned);
         return true;
     }
-
-    /// <summary>
-    /// What an earlier run noted when it replaced this pipeline before anybody compiled it, or null. The replacement is in
-    /// the cache and this one is not, so a renderer that takes the replacement at once need not compile either.
-    /// </summary>
-    public static int? GetGPUReplacement(nint device, nint pipeline) =>
-        Get<Device>(device).Cache is { Replaced.Count: > 0 } cache && Get<Pipeline>(pipeline).Recipe is { } recipe
-        && cache.Replaced.TryGetValue(Convert.ToHexString(SHA256.HashData(recipe)), out int note) ? note : null;
 
     /// <summary>
     /// Compile planned pipelines on other threads while frames continue. Each call hands over what was planned since the
@@ -118,7 +102,11 @@ public static unsafe partial class Api
             {
                 if (owner.Cache!.Warm.ContainsKey(key) || builder.Warming.ContainsKey(key))
                 {
-                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait) builder.Delayed.Add(next);
+                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait)
+                    {
+                        builder.Hurry(warming);
+                        builder.Delayed.Add(next);
+                    }
                     else Build(next.Pipeline, next.Fragment, next.Vertex);
                     continue;
                 }
@@ -127,7 +115,7 @@ public static unsafe partial class Api
             }
             var planned = new PipelineJob(next.Pipeline, next.Fragment, next.Vertex, Layouts(next.Pipeline, next.Fragment, next.Vertex));
             builder.Planned.Add(next, planned);
-            builder.Start(planned);
+            builder.Start(planned, first: true);
         }
         foreach (var later in builder.Delayed)
             if (plan.Queued.Add(later)) plan.Queue.Enqueue(later);

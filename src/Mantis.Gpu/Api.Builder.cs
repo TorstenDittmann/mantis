@@ -73,6 +73,8 @@ public static unsafe partial class Api
         public nint Handle;
         public double Ms;
         public string? Error;
+        // Only the drawing thread uses it.
+        public bool Hurried;
         private int _claimed;
         private volatile bool _done;
         public bool Done => _done;
@@ -142,19 +144,28 @@ public static unsafe partial class Api
         public readonly Dictionary<string, PipelineJob> Warming = [];
         public readonly Dictionary<(Pipeline, ulong, ulong), PipelineJob> Planned = [];
         public readonly List<(Pipeline, ulong, ulong)> Delayed = [];
-        private readonly Queue<PipelineJob> _jobs = [];
+        // What a look or a draw asked for goes before the rest of a warm-up, which may be a hundred others.
+        private readonly Queue<PipelineJob> _first = [], _jobs = [];
         private int _threads;
 
-        public void Start(PipelineJob job)
+        public void Start(PipelineJob job, bool first = false)
         {
             if (OperatingSystem.IsBrowser()) return;
             lock (_jobs)
             {
-                _jobs.Enqueue(job);
+                (first ? _first : _jobs).Enqueue(job);
                 if (_threads >= Limit) return;
                 _threads++;
             }
             Begin();
+        }
+
+        // Put a job that waits in front. Whoever comes to it a second time leaves it.
+        public void Hurry(PipelineJob job)
+        {
+            if (job.Hurried) return;
+            job.Hurried = true;
+            lock (_jobs) _first.Enqueue(job);
         }
 
         // More threads join waiting jobs at once. With fewer, a thread leaves after the job it is at.
@@ -164,7 +175,7 @@ public static unsafe partial class Api
             lock (_jobs)
             {
                 Limit = threads;
-                more = Math.Clamp(Limit - _threads, 0, _jobs.Count);
+                more = Math.Clamp(Limit - _threads, 0, _first.Count + _jobs.Count);
                 _threads += more;
             }
             for (int i = 0; i < more; i++) Begin();
@@ -180,7 +191,7 @@ public static unsafe partial class Api
             {
                 PipelineJob? job;
                 lock (_jobs)
-                    if (_threads > Limit || !_jobs.TryDequeue(out job))
+                    if (_threads > Limit || !_first.TryDequeue(out job) && !_jobs.TryDequeue(out job))
                     {
                         _threads--;
                         return;
