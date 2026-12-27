@@ -36,6 +36,16 @@ internal static class Loft
     public static Vector3 Landing => Home.On(-X - .62f, 0, (DoorFrom + DoorTo) / 2);
     /// <summary>In the door, on the floor. Out of it one goes along <see cref="West"/>.</summary>
     public static Vector3 Doorway => Home.On(-X, 0, (DoorFrom + DoorTo) / 2);
+    /// <summary>How far somebody is from the back wall of the room towards its door and the stair: below nought in the room, above it on the landing.</summary>
+    public static float Out(Vector3 p) => Vector3.Dot(p - Doorway, West) / West.Length();
+    private static Vector3 Sill_ => Doorway - Vector3.Normalize(West) * .7f;
+    /// <summary>The next point on the way up into the room or down out of it, or null where none lies between.</summary>
+    public static Vector3? Way(Vector3 p, bool rises)
+    {
+        bool high = p.Y > Middle.Y - .5f; float beside = MathF.Abs(Vector3.Dot(p - Doorway, Vector3.Cross(West, Vector3.UnitY))) / West.Length();
+        if (rises) return !high ? Vector2.Distance(new(p.X, p.Z), new(Foot.X, Foot.Z)) < 1.3f || p.Y > Foot.Y + .4f ? Landing : Foot : Out(p) < -.25f ? null : Sill_;
+        return !high ? p.Y > Foot.Y + .5f ? Foot + (Foot - Landing) with { Y = 0 } * .3f : null : Out(p) > .12f ? Foot : beside > .45f && Out(p) < -.4f ? Sill_ : Landing;
+    }
     public static Vector3 West => Home.On(-1, 0, 0) - Home.On(0, 0, 0);
     public static Vector3 Middle => Home.On(0, 0, 0);
     /// <summary>Where the head lies, and where the feet do. From the pillow one sees the mountain in the window.</summary>
