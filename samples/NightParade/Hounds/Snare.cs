@@ -28,7 +28,7 @@ internal sealed class Snare
     public float Work => _work / Works; public bool Covered => _covered;
     private readonly FoxMotion _body = new(9); private FoxSight? _sight;
 
-    public static Vector3 Peg => Ground.On(Astray.Snare.To); private static Vector3 In => Astray.On(Astray.Snare, Astray.Snare.Length - 3);
+    internal bool Held => Now == Does.Held && _work > 0; public static Vector3 Peg => Ground.On(Astray.Snare.To); private static Vector3 In => Astray.On(Astray.Snare, Astray.Snare.Length - 3);
     private void Do(FoxAct act) { if (_act != act) (_act, _acts) = (act, 0); }
     private void To(Does now) => (Now, _since) = (now, 0);
     private void End(ProjectGame w, string how) { w.Facts["astray.snare"] = how; _covered = false; _work = 0; }
@@ -53,6 +53,14 @@ internal sealed class Snare
         for (float s = l.Length - 1.4f; s > l.Length - 22; s -= .66f, k++) { var on = Scale(Astray.On(l, s), -1); prints.Leave(Prints.Before, Mark.Sandal, Astray.Point(l, s) + Scale(Right(on), 1.5f + (k % 2 == 0 ? -.09f : .09f)), on, k % 2 == 0, .30f).Lasts = true; }
     }
 
+    /// <summary>He knows how a hunter kneels down before something that is afraid. He lies down behind you, so far off that the fox can forget him.</summary>
+    private void Dog(ProjectGame w, Blade.Hunter h, float far)
+    {
+        var d = w.Dog; bool wants = Now is Does.Lies or Does.Held or Does.Pulls && h.Crouched && far < 5; if (wants && !_away && d.Mood is Dogs.Heel or Dogs.Sit && d.Goes == null) { _away = true; d.Lies = true; d.Visit(Ground.On(Feet + Scale(Unit(Flat(h.Feet - Feet)), 5.4f)), Feet); }
+        if (_away && (Now is not (Does.Lies or Does.Held or Does.Pulls) || far > 6.5f)) { _away = false; d.Lies = false; d.Leave(); }
+    }
+    private bool _away;
+
     public static void Tick(ProjectGame w) { if (w.Chapter == Chapter.Free) Of(w).Goes(w); }
     private void Goes(ProjectGame w)
     {
@@ -63,6 +71,7 @@ internal sealed class Snare
             float near = Math.Clamp((10 - far) / 7, 0, 1), was = Fear; Fear += h.Noise * near * .020f + (!h.Crouched && far < 3.6f ? .007f : 0) + (h.Crouched && pace > .3f && far < 4.5f ? .0046f : 0) + (Far(w.Dog.Feet, Feet) < 2.6f ? .006f : 0) - (pace < .1f ? .0042f : .0014f) * (_covered ? 1.5f : 1);
             if (far < 9 && (h.Act == Blade.Act.Cut && h.Ticks == 1)) Fear += .8f; Fear = MathF.Max(Fear, .02f); if (was < .55f && Fear >= .55f) w.Cue("growl", Feet, .30f); if (Fear > 1) { Pull(w); }
         }
+        Dog(w, h, far);
         switch (Now)
         {
             case Does.Lies:

@@ -19,9 +19,9 @@ internal static class Lost
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     private static Vector3 Hole => Ground.On(Astray.Child.To);
     /// <summary>It sticks upright in the near edge of the mud, where one comes from.</summary>
-    private static Vector3 Lies { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return Ground.On(Hole + Scale(way, -.50f) + Scale(Right(way), .10f)); } }
+    internal static Vector3 Lies { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return Ground.On(Hole + Scale(way, -.50f) + Scale(Right(way), .10f)); } }
     private static float Turned { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return MathF.Atan2(-way.Z, way.X); } }
-    private static bool Has(ProjectGame w) => w.Fact("astray.child") == "up" && w.Fact("child.sandal") == "";
+    internal static bool Has(ProjectGame w) => w.Fact("astray.child") == "up" && w.Fact("child.sandal") == "";
 
     // ---------------------------------------------------------------- what the ground says
 
