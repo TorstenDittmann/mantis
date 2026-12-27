@@ -18,6 +18,7 @@ internal sealed class Drums
         // A fight has air in the beginning: one hears feet, cloth and breath. They come when it gets close for one of the two.
         bool late = w.Rival != w.Ape || w.Ape.Health - w.Ape.Floor < (Ape.Full - w.Ape.Floor) * .45f || w.Hunter.Health < 45;
         float low = fight && late && _since > 150 ? 1 : 0, high = low * MathF.Max(near, w.Hunter.Health < 45 ? 1 : 0);
+        if (Tale.Parade.Drums(w) is > 0 and var row) { _low += Math.Clamp(row - _low, -.01f, .004f); _high += Math.Clamp(MathF.Max(0, row * 2 - 1) - _high, -.01f, .004f); return; }
         float fall = w.Ape.Dark || w.Ape.Calmed ? -.05f : -.012f; _low += Math.Clamp(low - _low, fall, .02f); _high += Math.Clamp(high - _high, fall / 2, .012f);
     }
 
