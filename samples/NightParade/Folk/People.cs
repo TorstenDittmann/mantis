@@ -105,7 +105,7 @@ internal static class People
         bool old_ = Manners.Old(Whose(now.Id)); float low = Manners.Stages(seen.Low, old_); bool sits = low > .55f; float bow = now.Bow + MathF.Max(0, seen.Far - 1) * .22f + (sits ? 1 - low : 0) * .40f + seen.Sleep * (sits ? 1.22f : .3f), up = sits && now.Id.StartsWith("oyuki") ? (1 - low) * .30f : 0; body.Rises = sits && up == 0 ? Math.Clamp((1 - low) / .45f, 0, 1) : 0;
         var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
         var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f), Mood = Tempers.Of(Tempers.Now(Whose(now.Id))) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f), Mood = Tempers.Of(Tempers.Now(Whose(now.Id))) };
-        mien.Mood = Tempers.Of(Tempers.Now(Whose(now.Id)));
+        var temper = Tempers.Now(Whose(now.Id)); (mien.Mood, mien.Lasts) = (Tempers.Of(temper), Tempers.Lasts(temper));
         // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.
         var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); Matrix4x4.Invert(place, out var back);
         // Nobody sees what is behind their back. The head goes to the front then, at its own pace, and does not snap.

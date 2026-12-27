@@ -20,12 +20,12 @@ internal static class Tempers
         [Temper.Curious] = [("browOuterUpLeft", .70f), ("browInnerUp", .22f), ("browDownRight", .18f), ("mouthSmileLeft", .24f), ("mouthPressRight", .12f)],
         [Temper.Stern] = Both(("browDown", .40f), ("mouthFrown", .26f)),
         [Temper.Calm] = Both(("mouthSmile", .10f)),
-        // What comes of a contract. These are stronger, because somebody has given them a reason.
-        [Temper.Glad] = Both(("mouthSmile", 1.25f), ("cheekSquint", .80f), ("browOuterUp", .55f), ("browInnerUp", .24f)),
-        [Temper.Relieved] = Both(("mouthSmile", .62f), ("browInnerUp", .55f), ("browOuterUp", .30f), ("eyeBlink", .14f)),
-        [Temper.Grieves] = Both(("browInnerUp", 1.5f), ("mouthFrown", 1.15f), ("eyeBlink", .32f), ("mouthPress", .35f)),
-        [Temper.Cold] = Both(("browDown", 1.30f), ("mouthPress", .75f), ("mouthFrown", .60f), ("eyeSquint", .50f)),
-        [Temper.Afraid] = Both(("browInnerUp", 1.35f), ("browOuterUp", .55f), ("eyeWide", .80f), ("mouthStretch", .45f))
+        // What comes of a contract lies in the whole head, see Lasts. Here is only what stays of it while somebody speaks.
+        [Temper.Glad] = Both(("mouthSmile", .40f), ("cheekSquint", .20f), ("browOuterUp", .20f)),
+        [Temper.Relieved] = Both(("mouthSmile", .20f), ("browInnerUp", .20f)),
+        [Temper.Grieves] = Both(("browInnerUp", .50f), ("mouthFrown", .30f)),
+        [Temper.Cold] = Both(("browDown", .40f), ("mouthPress", .20f)),
+        [Temper.Afraid] = Both(("browInnerUp", .50f), ("browOuterUp", .30f))
     };
     private static readonly Dictionary<string, Temper> Born = new (string Names, Temper Has)[]
     {
@@ -35,6 +35,9 @@ internal static class Tempers
     private static readonly Temper[] Others = [Temper.Wary, Temper.Curious, Temper.Tired, Temper.Warm, Temper.Stern];
     /// <summary>The face of a temper, as shapes from 0 to 1. Always the same array for the same temper.</summary>
     public static (string, float)[] Of(Temper temper) => Faces[temper];
+
+    /// <summary>The feeling that never quite leaves somebody after a contract: it draws brows, mouth, eyes and the head on its shoulders as a line does that is said with it, only less.</summary>
+    public static (Feeling Feels, float Much) Lasts(Temper temper) => temper switch { Temper.Glad => (Feeling.Fond, .85f), Temper.Relieved => (Feeling.Fond, .45f), Temper.Grieves => (Feeling.Grieves, .80f), Temper.Cold => (Feeling.Shut, .75f), Temper.Afraid => (Feeling.Fears, .55f), _ => default };
 
     /// <summary>The game that is being drawn. The picture sets it, and the game itself reads nothing of all this.</summary>
     internal static ProjectGame? World;
@@ -47,8 +50,8 @@ internal static class Tempers
     /// <summary>What has come of the contracts for somebody, as their own words say it. Null for whoever has no part in one.</summary>
     private static Temper? Since(ProjectGame w, string who) => who switch
     {
-        // Momiji. Before the ride the bride and her father are afraid. Afterwards it counts what one has told her, and whoever has told her nothing gets that look.
-        "chiyo" => Tale.Bride.Waits(w) ? Temper.Afraid : w.Fact("wake.told") switch { "killed" => Temper.Relieved, "bound" => Temper.Wary, "settled" => Temper.Glad, "silent" => Temper.Cold, _ => null },
+        // Momiji. Before the ride the bride has given up and her father worries. Afterwards it counts what one has told her, and whoever has told her nothing gets that look.
+        "chiyo" => Tale.Bride.Waits(w) ? Temper.Grieves : w.Fact("wake.told") switch { "killed" => Temper.Relieved, "bound" => Temper.Wary, "settled" => Temper.Glad, "silent" => Temper.Cold, _ => null },
         "tadasuke" => Tale.Bride.Waits(w) ? Temper.Worried : w.Fact("wake.pay") switch { "eighth" => Temper.Cold, "kept" => Temper.Stern, _ => null },
         "oyuki" => Ended(w, "ape", Temper.Grieves, Temper.Worried, Temper.Glad),
         "suma" => w.Fact("oyuki.home") == "suma" ? Temper.Glad : null,
