@@ -37,7 +37,10 @@ internal sealed class Lord : Foe
     public override bool Open => Mood == Order.Bursts; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
     public override float Force => Patient ? .55f : 1;
     /// <summary>No steel goes through his ice, but his own strokes do.</summary>
-    public override (string Do, Vector3 At)? Helps => Great.Steps.Next(_w, "lord");
+    public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut where the ice has burst", Heart) : Mood == Order.Commands ? ("Stand as still as his spears do", Heart) : Ice == 0 ? ("[fire] He has no ice left. Cut him, but not inside his strokes", Heart)
+        : Strokes.Where(s => s.Gone < 0).OrderBy(s => Far(s.Middle, Feet)).FirstOrDefault() is { } hangs ? ("Stand behind the stroke that hangs, so that he walks into it", Behind(hangs)) : ("Steel does not go through his ice. Let him strike, and step aside", Heart);
+    /// <summary>On the other side of it, seen from him.</summary>
+    private Vector3 Behind(IceStroke s) => (s.Middle + Scale(Unit(Flat(s.Middle - Feet)), 1.9f)) with { Y = Feet.Y + .3f };
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} ice {Ice} beat {Beat} own {Own} landed {Landed} hits {Hits} turned {Turned} melted {Melted} snuffed {Snuffed} breaths {Breaths} strokes {Strokes.Count} orders {Guard.Orders} caught {Guard.Caught} pierced {Guard.Pierced} awake {Guard.Awake}";
     public void Go(Order mood) => (Mood, Ticks, _met) = (mood, 0, false);
