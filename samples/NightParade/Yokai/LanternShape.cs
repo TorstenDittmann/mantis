@@ -81,7 +81,7 @@ internal static class LanternShow
 {
     public static void Add()
     {
-        foreach (string act in (string[])["still", "carried", "gape", "laugh", "spring", "spit", "hurt", "gutter", "dark", "lick"])
+        foreach (string act in (string[])["still", "carried", "gape", "laugh", "spring", "spit", "swallow", "hurt", "gutter", "dark", "lick"])
         {
             LanternMotion? motion = null; LanternShape? shape = null; int tick = 0;
             Show.Add(act == "still" ? "lantern" : "lantern-" + act, canvas =>

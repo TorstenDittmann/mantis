@@ -11,7 +11,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Yokai;
 
 /// <summary>What the wet woman does. She is away, washes her hair, holds out the child, goes under with a laugh, reads the prints, looks for the next one, lies round the stone, follows whoever refused, fights, and lies there when she can do no more.</summary>
-internal enum Wets { Away, Washes, Offers, Under, Reads, Seeks, Coils, Follows, Circles, Lunges, Reels, Lies, Takes, Sits, Gone }
+internal enum Wets { Away, Washes, Offers, Under, Reads, Seeks, Coils, Follows, Circles, Lunges, Reels, Lies, Takes, Sits, Gone, Sweeps }
 
 /// <summary>
 /// A woman washes her hair at a rain pool beside the road, and asks whoever comes by to hold her child. Toriyama Sekien drew the Nure-onna in 1776: wet hair, and the body of a snake. On the coast of Iwami
@@ -74,7 +74,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
 
     public override Vector3 Ink => new(.06f, .36f, .38f); public override Vector3? Lurks => Mood is Wets.Washes or Wets.Offers ? Feet : null;
     public override bool Here => Mood is not (Wets.Away or Wets.Gone or Wets.Sits) && Sunk < .9f;
-    public override bool Hostile => Mood is Wets.Circles or Wets.Lunges or Wets.Reels || Mood is Wets.Reads or Wets.Seeks or Wets.Coils;
+    public override bool Hostile => Mood is Wets.Circles or Wets.Lunges or Wets.Sweeps or Wets.Reels || Mood is Wets.Reads or Wets.Seeks or Wets.Coils;
     public override bool Open => Mood is Wets.Reels or Wets.Coils || Mood == Wets.Lunges && Ticks > Darts + 6;
     public override bool Treads => false; public override Vector3 Head => Body[0].A; public override Vector3 Heart => Body[1].A; public override bool Reachable => Mood is Wets.Circles or Wets.Reels or Wets.Coils or Wets.Seeks;
     public override string ToString() => $"{Mood} {Ticks} load {w.Hunter.Load:F2} print {_at} health {Health:F0} ring {_ring:F1}";
@@ -171,7 +171,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
             case Wets.Coils:
                 // She lies round the stone and dries it with her hair.
                 high = .7f; float a = Ticks * .02f; if (Ticks < 420) { var (s, c) = SinCos(a); Slides(Lies_!.Value + new Vector3(s * 1.05f, 0, c * 1.05f), 2.0f, .2f); } if (Ticks % 200 == 20) w.Cue("breath", Feet, .6f); if (_home && Ticks > 200) Ends("fed"); else if (Ticks > 60 * 16) { Lies_ = null; Under(); } break;
-            case Wets.Circles or Wets.Lunges or Wets.Reels: Fights(h, ref high, ref veil); break;
+            case Wets.Circles or Wets.Lunges or Wets.Sweeps or Wets.Reels: Fights(h, ref high, ref veil); break;
             case Wets.Lies:
                 high = Mix(High, .25f, .1f); if (Knot != null && Ticks < 110) { var (s, c) = SinCos(Ticks * .21f); Ahead = Turn(Ahead, new(s, 0, c), .1f); if (Ticks % 26 == 4) w.Cue("wet-drag", Feet, .7f); }
                 if (Ticks > 60 * 55) { Knot = null; Health = MathF.Max(Health, 30); Under(); } break;
@@ -236,7 +236,9 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
 
     /// <summary>When her head comes, and when it is there.</summary>
     public const int Rears = 32, Darts = Rears + 13;
-    private void Fight(Hunter h) { if (Health <= 0) Health = 90; (_middle, _ring, _next, _hit) = (h.Feet, 4.6f, 190, false); var to = Flat(Feet - h.Feet); _angle = (float)Math.Atan2(to.X, to.Z); Go(Wets.Circles); w.Cue("hiss", Feet, 1.2f); }
+    /// <summary>The other thing she can do: she stands up high, her face stays shut, and the wet hair goes round. No blade turns hair. It passes over whoever is small. She does it once her head was turned away.</summary>
+    public const int Swings = 50, Round_ = Swings + 12; private int _hair;
+    private void Fight(Hunter h) { if (Health <= 0) Health = 90; (_middle, _ring, _next, _hit) = (h.Feet, 4.6f, 190, false); _hair = 0; var to = Flat(Feet - h.Feet); _angle = (float)Math.Atan2(to.X, to.Z); Go(Wets.Circles); w.Cue("hiss", Feet, 1.2f); }
     private void Fights(Hunter h, ref float high, ref float veil)
     {
         // She does not need the prints now. Her face one sees only when it comes.
@@ -249,10 +251,13 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
                 // Her head goes round, and the rest of her follows until the ring is shut. She never lays it over the child.
                 high = .75f; var drift = Flat(h.Feet - _middle); _middle += Scale(drift, .022f); _ring = MathF.Max(beside ? 3.0f : 1.3f, _ring - .0058f * pace); _angle += _turns * 4.3f * pace / 60 / MathF.Max(1.2f, _ring); { var (s, c) = SinCos(_angle); Slides(_middle + new Vector3(s * _ring, 0, c * _ring), 5.4f * pace, .3f); }
                 if (Ticks % 80 == 20) w.Cue("wet-drag", Feet, .8f); if (_ring < 1.55f && Far(h.Feet, _middle) < 1.3f) { Squeezes(h); return; }
-                if (Ticks > _next && near is > 1.4f and < 6) { Go(Wets.Lunges); _hit = false; w.Cue("hiss", Head, 1); } break;
+                if (Ticks > _next && near is > 1.4f and < 6) { Go(_hair-- > 0 ? Wets.Sweeps : Wets.Lunges); _hit = false; w.Cue("hiss", Head, 1); } break;
             case Wets.Lunges:
                 high = Ticks < Rears ? 1.55f : .95f; if (Ticks < Rears - 6) { Ahead = Turn(Ahead, Unit(Flat(h.Feet - Feet)), .16f); _aim = h.Feet; } if (Ticks == Rears) w.Cue("whoosh", Head, .9f);
-                if (Ticks is >= Rears and < Darts) { var by = Unit(Flat(_aim - Feet)); if (Far(_aim, Feet) > .5f) { Ahead = by; Feet = Ground.Walk(Feet, Scale(by, .30f), .18f); } _way.Add(Flat(Feet)); } if (Ticks > Darts + 44) Again(); break;
+                if (Ticks is >= Rears and < Darts) { var by = Unit(Flat(_aim - Feet)); if (Far(_aim, Feet) > .5f) { Ahead = by; Feet = Ground.Walk(Feet, Scale(by, .30f), .18f); } _way.Add(Flat(Feet)); } if (Ticks > Darts + 44) { if (!_hit) _hair = 1; Again(); } break;
+            case Wets.Sweeps:
+                high = Ticks < Swings ? 1.75f : 1.45f; var on = Flat(h.Feet - Feet); if (Ticks < Swings - 4) Ahead = Turn(Ahead, Unit(on + new Vector3(0, 0, .001f)), .14f); if (Ticks is > 6 and < Round_ && Length(on) > 1.35f) { Feet = Ground.Walk(Feet, Scale(Unit(on), Ticks < Swings - 8 ? .055f : .025f), .18f); _way.Add(Flat(Feet)); }
+                if (Ticks == 12) w.Cue("wet-drag", Head, 1); if (Ticks == Swings) w.Cue("whoosh", Head, 1.2f); if (Ticks > Round_ + 26) Again(); break;
             case Wets.Reels: high = .35f; if (Ticks > 105) Again(); break;
         }
     }
@@ -261,10 +266,15 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
 
     public override void Tick() { }
     /// <summary>Ticks until the blow is there.</summary>
-    public override int Soon => Mood == Wets.Lunges && !_hit && Ticks <= Rears + 4 ? Rears + 4 - Ticks : -1;
+    public override int Soon => Mood == Wets.Lunges && !_hit && Ticks <= Rears + 4 ? Rears + 4 - Ticks : Mood == Wets.Sweeps && !_hit && Ticks <= Swings + 4 ? Swings + 4 - Ticks : -1;
     public override void Touch()
     {
-        var h = w.Hunter; if (Mood != Wets.Lunges || _hit || Ticks is < Rears or > Darts + 2 || Far(Body[0].A, h.Feet) > .95f) return; _hit = true; var answer = h.Struck(20, Feet, true, "serpent"); if (answer == Answer.Parried) { Go(Wets.Reels); w.Cue("scream", Head, .6f); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f);
+        var h = w.Hunter; if (Mood == Wets.Sweeps && !_hit && Ticks is >= Swings + 4 and < Swings + 9)
+        {
+            if (Far(Feet, h.Feet) > 2.0f || Dot(Ahead, Unit(Flat(h.Feet - Feet) + new Vector3(0, 0, .001f))) < .3f) return; _hit = true; if (h.Crouched) { _hair = 0; Go(Wets.Reels); w.Cue("wade", Feet, .9f); return; }
+            if (h.Struck(16, Feet, false, "hair") == Answer.Hit) { w.Cue("wade", h.Feet, 1); w.Cue("flesh", h.Feet, .4f); } return;
+        }
+        if (Mood != Wets.Lunges || _hit || Ticks is < Rears or > Darts + 2 || Far(Body[0].A, h.Feet) > .95f) return; _hit = true; var answer = h.Struck(20, Feet, true, "serpent"); if (answer == Answer.Miss && h.Dodging) _hair = 2; if (answer == Answer.Parried) { _hair = 2; Go(Wets.Reels); w.Cue("scream", Head, .6f); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f);
     }
     public override bool Worries => true; public override bool Heeds => Soon > 6;
     public override void Startles(Vector3 at) { Go(Wets.Reels); Ticks = 52; w.Cue("hiss", Head, .8f); }

@@ -72,7 +72,7 @@ internal static partial class Round
                     if (RoundEnds.Own(a.Kind)) { a.Fell = Math.Min(1, Ticks / (float)RoundEnds.Takes); if (RoundEnds.Heard(a.Kind, Ticks) is (not "", _) and var (cue, loud)) w.Cue(cue, a.Feet, loud); if (Ticks > RoundEnds.Takes) { a.Fell = 1; Go(Moods.Lies); } break; }
                     if (Ticks == 30) w.Cue(a.Kind switch { Kind.Armour => "bar-knock", Kind.Lamp => "paper", _ => "wood" }, a.Feet, 1); if (Ticks > 40) { a.Fell = 1; Go(Moods.Lies); a.Act = a.Kind == Kind.Lamp ? "dark" : ""; } break;
             }
-            a.Lifts = a.Kind == Kind.Lamp ? 0 : _lift; a.Bows = Mix(a.Bows, bows, Mood == Moods.Strikes ? .35f : .08f); a.Looks = Mix(a.Looks, 0, .1f); a.Went += Far(old, a.Feet); a.Stares = false; Feet = a.Feet; Ahead = a.Ahead; Bones(); if (Mood != Moods.Strikes || a.Kind != Kind.Wet) a.Took = Math.Max(0, a.Took - 1 / 24f);
+            a.Lifts = a.Kind == Kind.Lamp ? 0 : _lift; a.Wide = Mix(a.Wide, a.Act == "wide" ? 1 : 0, .28f); a.Bows = Mix(a.Bows, bows, Mood == Moods.Strikes ? .35f : .08f); a.Looks = Mix(a.Looks, 0, .1f); a.Went += Far(old, a.Feet); a.Stares = false; Feet = a.Feet; Ahead = a.Ahead; Bones(); if (Mood != Moods.Strikes || a.Kind != Kind.Wet) a.Took = Math.Max(0, a.Took - 1 / 24f);
         }
         private void Begins() { var a = Who; if (a.Kind == Kind.Kasa) w.Cue("silk-tightens", a.Feet, .4f); if (a.Kind == Kind.Lamp) { a.Act = "spring"; w.Cue("paper", a.Feet, 1.1f); } if (a.Kind == Kind.Kappa) a.Act = "push"; if (a.Kind == Kind.Wet) w.Cue("wade", a.Feet, 1.1f); a.Since = 0; }
         /// <summary>Whoever bows to it is bowed to. It must, and it knows what that costs.</summary>
@@ -100,11 +100,14 @@ internal static partial class Round
         public override void Touch()
         {
             if (Mood != Moods.Strikes || _hit) return; var h = w.Hunter; var (at, _, reach, parry, hurts, how) = Blow; if (Ticks < at || Ticks > at + 4 || h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); if (Length(to) > reach || Length(to) > .5f && Dot(Unit(to), Ahead) < .5f) return;
-            _hit = true; if (Meets()) return; var answer = h.Struck(hurts, Feet, parry, how); var on = h.Eyes + Scale(h.Ahead, .6f); if (answer == Answer.Parried) { Go(Moods.Open); Ticks = -30; w.Cue(Sounds, on, 1); } else if (answer == Answer.Hit) { ring.Hurt(); w.Cue(Who.Kind == Kind.Lamp ? "breath" : Sounds, on, 1); }
+            _hit = true; if (Meets()) return; var answer = h.Struck(hurts, Feet, parry, how); var on = h.Eyes + Scale(h.Ahead, .6f); if (answer == Answer.Parried) { Go(Moods.Open); Ticks = -30; if (Who.Kind == Kind.Kasa) { Who.Act = "wide"; w.Cue("silk-tightens", on, 1); w.Cue("paper", on, 1.2f); } w.Cue(Sounds, on, 1); } else if (answer == Answer.Hit) { ring.Hurt(); w.Cue(Who.Kind == Kind.Lamp ? "breath" : Sounds, on, 1); }
         }
         public override float Wound(int part, float force, Vector3 at, string how)
         {
-            if (!Up) return 0; var a = Who; ring.Cuts.Add((w.Tick, at)); if (Still) { if (!ring.Quiet) { Go(Moods.Back); return 0; } Health = 0; } else Health -= force * (Open ? 1.45f : 1) * (part == 2 ? 1.2f : 1);
+            if (!Up) return 0; var a = Who;
+            // An umbrella whose blow was turned away opens itself wide. A quick cut slides off the oiled paper. A heavy one goes through paper and ribs.
+            if (a.Act == "wide" && !ring.Quiet) { if (force <= 9) { w.Cue("paper", at, .7f); w.Cue("bar-knock", at, .4f); return 0; } if (Lives > 1) Lives = 1; w.Cue("paper", at, 1.4f); w.Cue("wood", at, .8f); }
+            ring.Cuts.Add((w.Tick, at)); if (Still) { if (!ring.Quiet) { Go(Moods.Back); return 0; } Health = 0; } else Health -= force * (Open ? 1.45f : 1) * (part == 2 ? 1.2f : 1);
             w.Cue(a.Kind is Kind.Kasa or Kind.Lamp ? "paper" : a.Kind == Kind.Armour ? "bar-knock" : a.Kind == Kind.Wet ? "wade" : "cloth", at, .9f); w.Cue("cut", at, .5f); if (Health <= 0 && !Still && Breaks(at)) return force; if (Health <= 0) { Health = 0; w.Facts["round.fell"] = w.Fact("round.fell") + "," + a.Seed; Go(Moods.Falls); w.Cue("sigh", at, ring.Quiet ? .4f : .8f); if (a.Kind == Kind.Lamp) a.Act = "hurt"; return force; }
             Go(Moods.Open); if (a.Kind is Kind.Lamp or Kind.Kappa) a.Act = "hurt"; return force;
         }
@@ -213,7 +216,7 @@ internal static partial class Round
                 int left = foe.Blow.At - foe.Ticks, key = foe.Who.Seed * 100000 + r.Ticks - foe.Ticks; if (key != m.Key) { m.Key = key; m.Answers = dice.Chance(skill); }
                 if (m.Answers) { if (foe.Blow.Parry) { if (left is <= 5 and > -6) hold = Aim_; } else if (left == 9) { press = Jump; y = -1; } }
             }
-            else if (foe.Mood == Moods.Open) { if (off > 1.6f) y = .9; if (off < 2.1f && m.Cut == 0 && dice.Chance(.2f + .8f * skill)) { press = Fire; m.Cut = 32; } else if (m.Cut == 0) m.Cut = 10; }
+            else if (foe.Mood == Moods.Open) { if (foe.Who.Act == "wide" && skill > .5f) { if (off > 1.5f) y = .9; if (off < 2.1f && h.Act == Act.Ready) { press = Fire; hold = Fire; } else if (h.Act == Act.Draw && !h.Heavy) hold = Fire; return new(MoveX: x, MoveY: y, LookX: lx, LookY: ly, Held: press | hold, Pressed: press); } if (off > 1.6f) y = .9; if (off < 2.1f && m.Cut == 0 && dice.Chance(.2f + .8f * skill)) { press = Fire; m.Cut = 32; } else if (m.Cut == 0) m.Cut = 10; }
         }
         return new(MoveX: x, MoveY: y, LookX: lx, LookY: ly, Held: press | hold, Pressed: press);
     }

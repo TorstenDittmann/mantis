@@ -26,17 +26,21 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     public static readonly Carry Middle = new(new(.03f, .88f, .34f), new(0, .42f, .90f), new(0, -.9f, .42f)), Down = new(new(.24f, .74f, .16f), new(.10f, -.55f, .82f), new(0, -.82f, -.55f)), Aside = new(new(.40f, 1.02f, .16f), new(.92f, .25f, .10f), new(.1f, -.6f, .8f)), Short_ = new(new(.20f, .92f, .26f), new(-.10f, .30f, .94f), new(0, -.94f, .30f));
     private static readonly Hew[] Hews =
     [
-        new(48, 9, 42, new(new(.04f, 1.44f, .06f), new(.05f, .62f, -.78f), new(0, .78f, .62f)), new(new(.02f, 1.28f, .40f), new(0, .62f, .78f), new(0, -.78f, .62f)), new(new(0, .82f, .46f), new(-.05f, -.22f, .97f), new(0, -.97f, -.22f)), 15, 1.5f),
+        new(48, 9, 42, new(new(.04f, 1.44f, .06f), new(.05f, .62f, -.78f), new(0, .78f, .62f)), new(new(.02f, 1.28f, .40f), new(0, .62f, .78f), new(0, -.78f, .62f)), new(new(0, .82f, .46f), new(-.05f, -.22f, .97f), new(0, -.97f, -.22f)), 13, 1.5f),
         new(37, 8, 36, new(new(.24f, 1.14f, .10f), new(.28f, .94f, -.18f), new(-.2f, .1f, .97f)), new(new(.14f, 1.08f, .40f), new(.45f, .25f, .86f), new(-.85f, -.3f, .4f)), new(new(-.16f, .92f, .34f), new(-.80f, .02f, .60f), new(-.6f, -.1f, -.8f)), 12, 1.3f),
         // The one with the lantern has only one hand for it, and too much courage at the end of it.
         new(58, 11, 58, new(new(.30f, 1.02f, -.04f), new(-.10f, .20f, .97f), new(0, -.97f, .2f)), new(new(.18f, 1.04f, .30f), new(-.12f, .12f, .98f), new(0, -.98f, .12f)), new(new(.04f, 1.06f, .52f), new(-.10f, .05f, .99f), new(0, -.99f, .05f)), 8, 1.9f),
+        // The first one again, but nothing below the arms believes in it. The blade starts and stops. He wants to see what you do.
+        new(48, 5, 30, new(new(.04f, 1.44f, .06f), new(.05f, .62f, -.78f), new(0, .78f, .62f)), new(new(.03f, 1.36f, .22f), new(.02f, .85f, .10f), new(0, -.10f, .99f)), new(new(.03f, 1.34f, .24f), new(.02f, .84f, .16f), new(0, -.16f, .99f)), 0, 0),
     ];
 
     public int Role => role; public Bears_ Mood { get; private set; } = Bears_.Stands; public int Ticks { get; private set; } public int Age { get; private set; }
     public ManPose Pose, Was; public bool Armed { get; private set; } public bool Lies => Mood == Bears_.Falls; public bool Out => Mood is Bears_.Kneels or Bears_.Falls; public float Wounds { get; private set; } public (int Age, Vector3 At) Struck_ = (-999, default);
     /// <summary>Where he wants to stand, how fast he goes there, and what he looks at.</summary>
     public Vector3 Goal; public float Speed = 1.4f; public Vector3 Looks; public float Bows; public int Parried { get; private set; } public int Which { get; private set; }
-    public Hew Now => Hews[Which]; public bool Strikes => Mood == Bears_.Strikes; private bool _hit; private Vector3 _way, _aim; private float _twist, _bow, _low, _fall, _hands; private Carry _steel = Down; private float _gone;
+    public Hew Now => Hews[Which]; public bool Strikes => Mood == Bears_.Strikes; private bool _hit, _quick; private Vector3 _way, _aim;
+    /// <summary>Only shown, not meant. Whoever answers it is cut from the other side, and whoever stands still sees him fall over his own arms.</summary>
+    public bool Feints => Mood == Bears_.Strikes && Which == Shown; public const int Shown = 3; public bool Sly { get; private set; } private float _twist, _bow, _low, _fall, _hands; private Carry _steel = Down; private float _gone;
 
     /// <summary>Nobody sees the third one, but the owl does.</summary>
     public override Vector3? Lurks => role == 2 && !Out && all.Mood is Asks.Waits or Asks.Asks ? Feet : null;
@@ -47,11 +51,11 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     public Vector3 Paper => Pose.World(new(-.26f, .78f + .30f * _hands - .4f * _low, .62f));
 
     public void Go(Bears_ mood) { (Mood, Ticks, _hit) = (mood, 0, false); if (mood is Bears_.Kneels or Bears_.Falls) Armed = false; }
-    public void Place(Vector3 at, Vector3 ahead) { Feet = Goal = Ground.On(at); Ahead = Unit(Flat(ahead)); Looks = Feet + Scale(Ahead, 5); Health = role == 0 ? 30 : role == 1 ? 18 : 14; (Armed, Parried, Wounds, Bows, Speed) = (false, 0, 0, 0, 1.4f); (_twist, _bow, _low, _fall, _hands) = (0, 0, 0, 0, role == 1 ? -.85f : 0); _steel = Down; Struck_ = (-999, default); Array.Clear(Hurt); Go(Bears_.Stands); Set(); Was = Pose; Array.Copy(Body, Before, Body.Length); if (!w.Foes.Contains(this)) w.Foes.Add(this); }
+    public void Place(Vector3 at, Vector3 ahead) { Feet = Goal = Ground.On(at); Ahead = Unit(Flat(ahead)); Looks = Feet + Scale(Ahead, 5); Health = role == 0 ? 30 : role == 1 ? 18 : 14; (Armed, Parried, Wounds, Bows, Speed) = (false, 0, 0, 0, 1.4f); Sly = _quick = false; (_twist, _bow, _low, _fall, _hands) = (0, 0, 0, 0, role == 1 ? -.85f : 0); _steel = Down; Struck_ = (-999, default); Array.Clear(Hurt); Go(Bears_.Stands); Set(); Was = Pose; Array.Copy(Body, Before, Body.Length); if (!w.Foes.Contains(this)) w.Foes.Add(this); }
     public void Leave() { w.Foes.Remove(this); Go(Bears_.Stands); Armed = false; }
     public void Draws() { if (Armed || role == 2) return; Armed = true; _steel = Down; w.Cue("sheath", Feet + new Vector3(0, .9f, 0), role == 0 ? .8f : .5f); }
     public void Lowers() { Armed = false; if (!Out) Go(Bears_.Stands); }
-    public void Strike(int which, Vector3 at) { Which = which; Go(Bears_.Strikes); _aim = at; w.Cue("cloth", Feet + new Vector3(0, 1.1f, 0), .6f); }
+    public void Strike(int which, Vector3 at) { Which = which; _quick = false; Go(Bears_.Strikes); _aim = at; w.Cue("cloth", Feet + new Vector3(0, 1.1f, 0), .6f); }
 
     private void Set()
     {
@@ -70,14 +74,20 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
                 if (role == 1 && fights) hands = 1; if (fights) low = .10f; if (role == 2 && all.Mood == Asks.Fights) twist = .03f * SinCos(Age * .9).Sin; /* his hands shake */ break;
             case Bears_.Strikes:
             {
-                var b = Now; int t = Ticks; goal = Feet; low = .14f; if (t < b.Winds - 7) _aim = all.Known; Looks = _aim;
-                if (t < b.Winds) { (want, quick) = (b.Back, .15f); twist = Which == 1 ? -.45f : Which == 2 ? -.5f : 0; bow = Which == 0 ? -.10f : 0; }
+                if (Feints)
+                {
+                    // Raising the blade or jumping aside: that is what he waits for. Then it comes from the side, at once.
+                    if (Ticks is > 30 and < 60 && (h.Guarding || h.Dodging)) Quick();
+                    else if (Ticks >= 62) { Sly = false; _way = Ahead; w.Cue("road-foot", Feet, 1.6f); Go(Bears_.Reels); break; }
+                }
+                var b = Now; int t = Ticks; goal = Feet; low = Feints ? 0 : .14f; if (t < b.Winds - 7) _aim = all.Known; Looks = _aim;
+                if (t < b.Winds) { (want, quick) = (b.Back, _quick ? .3f : .15f); twist = Which == 1 ? -.45f : Which == 2 ? -.5f : 0; bow = Which == 0 ? -.10f : Feints ? -.24f : 0; }
                 else if (t < b.Winds + b.Falls) { float u = (t - b.Winds + 1) / (float)b.Falls; want = u < .5f ? Carry.Between(b.Back, b.Over, u * 2) : Carry.Between(b.Over, b.End, u * 2 - 1); quick = 1; twist = Which == 1 ? .5f * u : Which == 2 ? .35f * u : 0; bow = .26f * u; }
                 else { want = b.End; quick = .3f; bow = .26f; twist = Which == 0 ? 0 : .4f; if (t > b.Winds + b.Falls + 16) { want = role == 1 ? Short_ : Middle; quick = .08f; bow = .05f; twist = 0; } }
-                if (t == b.Winds) w.Cue("whoosh", Feet + Scale(Ahead, .8f) + new Vector3(0, 1.1f, 0), .75f); if (t > b.Winds - 6 && t <= b.Winds + b.Falls) { var on = Flat(_aim - Feet); float left = Length(on) - (Which == 2 ? .95f : 1.20f); if (left > 0) { goal = Feet + Scale(Unit(on), left); speed = b.Steps * 4; } }
+                if (t == b.Winds && !Feints) w.Cue("whoosh", Feet + Scale(Ahead, .8f) + new Vector3(0, 1.1f, 0), .75f); if (!Feints && t > b.Winds - 6 && t <= b.Winds + b.Falls) { var on = Flat(_aim - Feet); float left = Length(on) - (Which == 2 ? .95f : 1.20f); if (left > 0) { goal = Feet + Scale(Unit(on), left); speed = b.Steps * 4; } }
                 if (t > b.Winds + b.Falls + b.Rests) Go(Bears_.Guards); break;
             }
-            case Bears_.Reels: want = Aside; quick = .32f; bow = -.14f * MathF.Max(0, 1 - Ticks / 46f); twist = .5f * MathF.Max(0, 1 - Ticks / 60f); goal = Feet; if (Ticks < 11) Feet = Ground.Walk(Feet, Scale(_way, .024f), .24f); if (Ticks > 64) Go(Bears_.Guards); break;
+            case Bears_.Reels: want = Aside; quick = .32f; bow = -.14f * MathF.Max(0, 1 - Ticks / 46f); twist = .5f * MathF.Max(0, 1 - Ticks / 60f); goal = Feet; if (Ticks is < 11 or > 34 and < 45) Feet = Ground.Walk(Feet, Scale(_way, .024f), .24f); if (Ticks > 64) Go(Bears_.Guards); break;
             case Bears_.Kneels: low = 1; goal = Feet; bow = MathF.Max(Bows, .20f); hands = 0; break;
             case Bears_.Falls: { float t = Math.Clamp((Ticks - 16) / 30f, 0, 1); low = Ticks < 22 ? .8f : .8f * MathF.Max(0, 1 - (Ticks - 22) / 20f); fall = t * t; goal = Feet; hands = 0; if (Ticks == 46) { w.Cue("geta", Feet, .6f); w.Cue("cloth", Feet, 1); } break; }
         }
@@ -90,15 +100,17 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     }
 
     /// <summary>Ticks until the blow is there.</summary>
-    public override int Soon => Mood == Bears_.Strikes && Armed && !_hit && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : -1;
+    public override int Soon => Mood == Bears_.Strikes && !Feints && Armed && !_hit && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : -1;
+    public override int Seems => Feints && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : Soon;
     public override void Touch()
     {
-        var h = w.Hunter; if (Mood != Bears_.Strikes || _hit || !Armed || h.Act is Act.Down or Act.Held) return; int t = Ticks - Now.Winds; if (t < 1 || t > Now.Falls) return;
+        var h = w.Hunter; if (Mood != Bears_.Strikes || Feints || _hit || !Armed || h.Act is Act.Down or Act.Held) return; int t = Ticks - Now.Winds; if (t < 1 || t > Now.Falls) return;
         var (_, _, d) = Closest(Body[Steel].A, Body[Steel].B, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, h.Crouched ? .95f : 1.45f, 0)); var (_, _, before) = Closest(Before[Steel].A, Before[Steel].B, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, h.Crouched ? .95f : 1.45f, 0)); if (MathF.Min(d, before) > .30f) return;
-        _hit = true; var answer = h.Struck(Now.Hurts, Feet, true, role == 0 ? "sword" : "short"); var on = h.Eyes + Scale(Ahead, -.7f); if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); if (answer != Answer.Parried) return;
+        _hit = true; var answer = h.Struck(_quick ? 6 : Now.Hurts, Feet, true, role == 0 ? "sword" : "short"); var on = h.Eyes + Scale(Ahead, -.7f); if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); if (answer == Answer.Miss && h.Dodging && !_quick) Sly = role == 0; if (answer != Answer.Parried) return;
         // Beaten aside, his arm goes with the blade. The second time it does not come back.
-        Parried++; w.Cue("clash", on, 1); _way = Scale(Unit(Flat(Feet - h.Feet)), 1); if (Parried >= 2) Loses(); else Go(Bears_.Reels);
+        w.Cue("clash", on, 1); if (_quick) { Go(Bears_.Guards); return; } Parried++; Sly = role == 0; _way = Scale(Unit(Flat(Feet - h.Feet)), 1); if (Parried >= 2) Loses(); else Go(Bears_.Reels);
     }
+    private void Quick() { Which = 1; Ticks = Hews[1].Winds - 16; _hit = false; _quick = true; w.Cue("cloth", Feet + new Vector3(0, 1.1f, 0), .9f); }
     /// <summary>His blade flies out of his hand and lies on the road.</summary>
     private void Loses() { Go(Bears_.Reels); Armed = false; all.Flung(this, Pose.World(_steel.Hilt)); w.Cue("clash", Pose.World(_steel.Hilt), .8f); }
 
@@ -106,9 +118,11 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Here) return 0; Struck_ = (Age, at); if (role == 1 && part == Lamp && all.Lit) { all.Darkens(Paper); w.Cue("paper", at, 1); all.Struck(this); return 0; }
-        if (part == Steel && Armed) { w.Cue("clash", at, .9f); all.Struck(this); if (Mood == Bears_.Reels) Loses(); return 0; }
+        if (part == Steel && Armed) { w.Cue("clash", at, .9f); all.Struck(this); if (Mood == Bears_.Reels && (Parried > 0 || role != 0)) Loses(); return 0; }
+        // A quick cut at somebody who stands with his blade before him only meets the blade. He has seen how you do it, and shows you something.
+        if (role == 0 && Armed && force <= 9 && (Mood == Bears_.Guards || Feints) && all.Mood == Asks.Fights && Dot(Unit(Flat(w.Hunter.Feet - Feet)), Ahead) > .5f) { w.Cue("clash", at, .9f); all.Struck(this); Sly = true; if (Feints) Quick(); return 0; }
         float cost = force * (part == Skull ? 1.5f : part == Legs ? .7f : 1) * (Open ? 1.3f : 1); Wounds += cost; Hurt[part] += cost; Health -= cost; w.Cue("flesh", at, .7f); all.Struck(this); if (Health <= 0) { Health = 0; Go(role == 0 ? Bears_.Falls : Bears_.Kneels); all.Fell(this); return cost; }
-        if (Mood != Bears_.Strikes || Ticks < Now.Winds - 10 || force > 9) { _way = Unit(Flat(Feet - w.Hunter.Feet)); Go(Bears_.Reels); } return cost;
+        if (role == 0 && Mood == Bears_.Reels) { if (force <= 9) Ticks = Math.Max(Ticks, 42); return cost; } if (Mood != Bears_.Strikes || Ticks < Now.Winds - 10 || force > 9) { _way = Unit(Flat(Feet - w.Hunter.Feet)); Go(Bears_.Reels); if (role == 0 && force <= 9) Ticks = 34; } return cost;
     }
 }
 
@@ -213,7 +227,7 @@ internal sealed class Askers
         if (_wait == 0 && striking == 0 && Hyogo.Mood == Bears_.Guards && h.Act is not (Act.Down or Act.Thrown))
         {
             // The first stroke is never his. When they come by themselves it is the lantern that comes first.
-            bool denji = !alone && Denji.Mood == Bears_.Guards && Far(Denji.Feet, Known) < 4.2f && (_first || _turn % 3 == 2); if (_first && !denji && !alone && Ticks < 360) { } else if (denji) { Denji.Strike(2, Known); _first = false; _turn++; _wait = Lit ? 60 : 110; } else if (gap < 3.4f) { Hyogo.Strike(_turn % 2 == 0 ? 0 : 1, Known); _first = false; _turn++; _wait = Lit ? 34 : 80; }
+            bool denji = !alone && Denji.Mood == Bears_.Guards && Far(Denji.Feet, Known) < 4.2f && (_first || _turn % 3 == 2); if (_first && !denji && !alone && Ticks < 360) { } else if (denji) { Denji.Strike(2, Known); _first = false; _turn++; _wait = Lit ? 60 : 110; } else if (gap < 3.4f) { Hyogo.Strike(Hyogo.Sly ? Asker.Shown : _turn % 2 == 0 ? 0 : 1, Known); _first = false; _turn++; _wait = Lit ? 34 : 80; }
         }
         // In the dark one can also simply not be there.
         if (_lost > 420 && !Lit || h.Act == Act.Down && Ticks > 200 || far > 34) { _w.Facts["road.three"] = h.Act == Act.Down || far > 34 ? "passed" : "dark"; foreach (var m in Men) m.Lowers(); if (Denji.Out) Denji.Go(Bears_.Stands); Go(Asks.Leaves); _w.Hush(); }

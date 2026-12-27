@@ -18,7 +18,9 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
 {
     private const int Chest = Soldier.Chest, Shaft = Soldier.Shaft, Skull = Soldier.Skull, Arrives = 7, Rests = 30, Pause = 74;
     /// <summary>How long each of the three strokes is drawn back. The middle one comes sooner, and the last one makes one wait.</summary>
-    private static readonly int[] Winds = [40, 31, 52];
+    private static readonly int[] Winds = [40, 31, 52, Drawn]; private const int Long = 3, Drawn = 62;
+    /// <summary>His thrust was turned away. Then he remembers the fourth stroke, that nobody teaches: the whole length of the spear, from as far as it reaches. If the blade meets it, the other end comes round low. Inside its point it is only a stick.</summary>
+    private bool _long, _low;
     public const float Meets = 4.6f;
 
     public Alone Mood { get; private set; } = Alone.Away; public int Ticks { get; private set; } public int Age { get; private set; }
@@ -30,6 +32,8 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
     public Vector3 Post { get; private set; } private Vector3 _front = new(0, 0, 1), _aim = new(0, 0, 1), _way; private bool _hit, _meant; private int _guard, _turned, _rest, _far; private Foe? _at; private float _shaft;
     /// <summary>How long this stroke is drawn back.</summary>
     public int Winds_ => Winds[Stroke];
+    /// <summary>He draws the long one back.</summary>
+    public bool Longs => Mood == Alone.Fights && Stroke == Long && Ticks is >= 0 and < Drawn + 8;
     /// <summary>The last knock of the spear on the ground.</summary>
     public int Knocked { get; private set; } = -999;
 
@@ -41,7 +45,7 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
     public override string ToString() => $"{Mood} {Ticks} stroke {Stroke} answered {Answered} rounds {Rounds} health {Health:F0} at {Feet:F1}";
 
     public void Go(Alone mood) { (Mood, Ticks, _hit, _guard, _turned) = (mood, 0, false, 0, 0); if (mood == Alone.Falls) FellAt = Age; }
-    public void Place(Vector3 at, Vector3 ahead, Alone mood) { Feet = Post = Ground.On(at); Ahead = _front = _aim = Unit(Flat(ahead)); Health = 24; Short = false; (_shaft, _rest, _far, Stroke, Answered) = (0, 0, 0, 0, 0); Go(mood); Pose = Was = new(Feet, Ahead, 1, 0, 0, 0, 0, 0, Ahead); Soldier.Bones(Pose, false, Short, Body); Array.Copy(Body, Before, Body.Length); if (!w.Foes.Contains(this)) w.Foes.Add(this); }
+    public void Place(Vector3 at, Vector3 ahead, Alone mood) { Feet = Post = Ground.On(at); Ahead = _front = _aim = Unit(Flat(ahead)); Health = 24; Short = false; (_shaft, _rest, _far, Stroke, Answered) = (0, 0, 0, 0, 0); _long = _low = false; Go(mood); Pose = Was = new(Feet, Ahead, 1, 0, 0, 0, 0, 0, Ahead); Soldier.Bones(Pose, false, Short, Body); Array.Copy(Body, Before, Body.Length); if (!w.Foes.Contains(this)) w.Foes.Add(this); }
     public void Leave() { Go(Alone.Away); w.Foes.Remove(this); }
 
     private void Knock(float loud) { Knocked = Age; w.Cue("spear-foot", Feet + Scale(Right(Ahead), .28f), loud); }
@@ -57,7 +61,7 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
                 // Until somebody stands before the point he fights the dark in front of him. He turns to whoever comes, but he does not leave his place.
                 if (Ticks <= 1 && Stroke == 0) _meant = far < Meets && h.Act != Act.Down; look = _meant && far < 7 ? toward : _front; if (_meant && far > 7.5f) _meant = false; goal = Post; speed = 1.2f; Strikes(h, look, far, ref level, ref reach, ref lean, ref goal, ref speed); if (Ticks > Winds[Stroke] + Arrives + Rests) { if (Stroke == 2 && _meant && Answered == 3) { Go(Alone.Listens); Knock(1); w.Hush(); } else Next(); } break;
             case Alone.Fights:
-                look = toward; goal = far > 3.1f ? h.Feet - Scale(toward, 2.9f) : far < 2.0f && Ticks < 0 ? Feet - Scale(toward, .6f) : Feet; speed = 1.9f; if (Ticks < -30) Ticks = -30; if (far > 5 && Ticks <= 1) Ticks = 0; else Strikes(h, look, far, ref level, ref reach, ref lean, ref goal, ref speed); if (Ticks > Winds[Stroke] + Arrives + Rests) { Stroke = (Stroke + (int)(Age % 2) + 1) % 3; Ticks = -8; _hit = false; }
+                look = toward; if (Stroke == Long && Ticks is > 34 and < Drawn + 3 && far < 1.6f) { _way = Scale(toward, -1); w.Cue("wood", Heart, .8f); Go(Alone.Reels); _rest = 88; break; } goal = Stroke == Long && Ticks is >= 0 and < 34 ? h.Feet - Scale(toward, 3.45f) : Stroke == Long && Ticks >= 34 ? Feet : far > 3.1f ? h.Feet - Scale(toward, 2.9f) : far < 2.0f && Ticks < 0 ? Feet - Scale(toward, .6f) : Feet; speed = Stroke == Long ? 3.4f : 1.9f; if (Ticks < -30) Ticks = -30; if (far > 5 && Ticks <= 1) Ticks = 0; else Strikes(h, look, far, ref level, ref reach, ref lean, ref goal, ref speed); if (Ticks > Winds[Stroke] + Arrives + Rests) { bool missed = !_hit && Stroke != Long && !_low; Stroke = missed || _long ? Long : (Stroke + (int)(Age % 2) + 1) % 3; _long = false; Ticks = -8; _hit = _low = false; }
                 _far = far > 22 || h.Act == Act.Down ? _far + 1 : 0; if (_far > 200) { Place(Post, _front, Alone.Drills); Stroke = 0; } break;
             case Alone.Listens:
                 level = Mix(level, 0, .12f); look = toward; if (Orders(h, far, faces)) break; if (far > 4.4f && !faces || far > 7) { Go(Alone.Follows); Knock(.7f); } else if (Ticks > 1500) { Go(Alone.Drills); Stroke = 0; Ticks = -Pause; Post = Feet; } break;
@@ -69,7 +73,7 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
                 if (_at is not { Here: true } them || them.Body.Length == 0) { Go(Alone.Follows); break; } look = Unit(Flat(them.Feet - Feet)); if (Ticks < 26) _aim = Unit(them.Heart - Feet - new Vector3(0, .9f, 0)); level = Mix(level, 1, .2f); reach = Thrust(Ticks, 32); lean = .22f * MathF.Max(0, reach); if (Ticks == 32) w.Cue("whoosh", Feet, .6f);
                 if (Ticks == 32 + Arrives) { var (hand, tip) = Soldier.Spear(Pose with { Reach = .78f, Aim = _aim }, false, Short); if (them.Cut(hand, tip, hand, tip) is var (part, at) || Far(them.Feet, Feet) < 3.4f && (part = Math.Min(1, them.Body.Length - 1)) >= 0 && (at = them.Heart) != default) { them.Wound(part, 11, at, "stab"); w.Cue("cut", at, .9f); Helped++; } } if (Ticks > 32 + Arrives + Rests) { _far = Age + 170; Go(Alone.Follows); } break;
             case Alone.Posted: level = Mix(level, 0, .12f); look = Air.Dark(w) && far < 5 ? toward : _front; if (Air.Dark(w)) { Orders(h, far, faces); if (far < 5 && _turned == 0) { _turned = 1; Knock(.6f); } else if (far > 12) _turned = 0; } break;
-            case Alone.Reels: level = Mix(level, .3f, .14f); sway = .30f * SinCos(Ticks * .20).Sin * MathF.Max(0, 1 - Ticks / 50f); lean = -.18f * MathF.Max(0, 1 - Ticks / 44f); if (Ticks < 12) Feet = Ground.Walk(Feet, Scale(_way, .022f), .24f); if (Ticks > _rest) { _rest = 0; Go(Alone.Fights); Ticks = -12; } break;
+            case Alone.Reels: level = Mix(level, .3f, .14f); sway = .30f * SinCos(Ticks * .20).Sin * MathF.Max(0, 1 - Ticks / 50f); lean = -.18f * MathF.Max(0, 1 - Ticks / 44f); if (Ticks < 12) Feet = Ground.Walk(Feet, Scale(_way, .022f), .24f); if (Ticks > _rest) { _rest = 0; Go(Alone.Fights); Ticks = -12; if (_long) (Stroke, _long) = (Long, false); } break;
             case Alone.Home:
                 // The drum of his side answers, he goes in, and the marsh takes him back. His fireflies go to the others.
                 look = Unit(Flat(Marsh.Middle - Feet)); level = Mix(level, 0, .12f); if (Ticks == 46) Knock(1); if (Ticks == 104) w.Cue("marsh-drum", Feet + Scale(look, 26), .8f); if (Ticks is > 150 and < 420) { goal = Feet + Scale(look, 2); speed = 1.3f; } if (Ticks > 560) { Leave(); return; } break;
@@ -88,6 +92,11 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
     private void Strikes(Hunter h, Vector3 look, float far, ref float level, ref float reach, ref float lean, ref Vector3 goal, ref float speed)
     {
         int winds = Winds[Stroke], t = Ticks; if (t < 0) { level = Mix(level, 0, .10f); return; } if (t == 1) Knock(Stroke == 0 ? 1 : .8f);
+        if (Stroke == Long)
+        {
+            // Both hands go to the end of the shaft, and he leans back until it is all behind him.
+            if (t == 16) Knock(.9f); level = Mix(level, 1, .10f); reach = t < winds ? -.55f * Easing.Smooth(t / 36f) : t < winds + Arrives ? Mix(-.55f, 1.05f, Easing.OutQuad((t - winds) / (float)Arrives)) : 1.05f * (1 - Easing.Smooth(Math.Clamp((t - winds - Arrives - 9) / 19f, 0, 1))); if (t < winds - 11) _aim = Unit(h.Feet + new Vector3(0, 1.2f, 0) - Feet - new Vector3(0, .9f, 0)); lean = t < winds ? -.20f * Easing.Smooth(t / 36f) : .30f * MathF.Max(0, reach); if (t == winds) w.Cue("whoosh", Feet + Scale(look, 1.2f), .8f); if (t == winds + Arrives + 4 && !_hit) (Stroke, Ticks, _low) = (2, Winds[2] - 26, true); return;
+        }
         if (Stroke < 2)
         {
             level = Mix(level, 1, .16f); reach = Thrust(t, winds); if (t < winds - 9) { var hand = Feet + new Vector3(0, .9f, 0); float up = Stroke == 0 ? 1.42f : .62f; _aim = _meant || Mood == Alone.Fights ? Unit(h.Feet + new Vector3(0, up, 0) - hand) : Unit(Scale(look, 3) + new Vector3(0, up - .9f, 0)); }
@@ -111,10 +120,11 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
     public override void Touch()
     {
         var h = w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || Mood is not (Alone.Drills or Alone.Fights)) return; int t = Ticks - Winds[Stroke]; if (t is < 1 or > Arrives + 2) return;
-        if (Stroke < 2) { var (hand, tip) = Soldier.Spear(Pose, false, Short); var (_, _, d) = Closest(Mix(hand, tip, .5f), tip, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, h.Crouched ? .95f : 1.45f, 0)); if (d > .30f || Far(h.Feet, Feet) < 1.0f) return; }
+        if (Stroke is < 2 or Long) { var (hand, tip) = Soldier.Spear(Pose, false, Short); var (_, _, d) = Closest(Mix(hand, tip, .5f), tip, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, h.Crouched ? .95f : 1.45f, 0)); if (d > .30f || Far(h.Feet, Feet) < (Stroke == Long ? 1.6f : 1.0f)) return; }
         else { var to = Flat(h.Feet - Feet); if (t < Arrives - 2 || Length(to) > 1.75f || Dot(Unit(to), Ahead) < .35f) return; }
-        _hit = true; var answer = h.Struck(Mood == Alone.Fights ? 13 : 9, Feet, true, Mood == Alone.Drills ? "drill" : Stroke < 2 ? "spear" : "butt"); var on = h.Eyes + Scale(Ahead, -.8f);
-        if (answer == Answer.Parried) { Answered++; w.Cue("wood", on, 1); if (Mood == Alone.Fights) { _way = Scale(Right(Ahead), Age % 2 * 2 - 1); _rest = 66; var rest = _rest; Go(Alone.Reels); _rest = rest; } } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); else if (answer == Answer.Blocked) w.Cue("wood", on, .8f);
+        _hit = true; var answer = h.Struck(_low ? 8 : Mood == Alone.Fights ? 13 : 9, Feet, !_low, Mood == Alone.Drills ? "drill" : Stroke != 2 ? "spear" : "butt"); var on = h.Eyes + Scale(Ahead, -.8f);
+        if (answer == Answer.Miss && h.Dodging && Mood == Alone.Fights && Stroke != 2) { if (Stroke == Long) (Stroke, Ticks, _hit, _low) = (2, Winds[2] - 30, false, true); else _long = true; return; }
+        if (answer == Answer.Parried) { Answered++; w.Cue("wood", on, 1); if (Stroke == Long) { (Stroke, Ticks, _hit, _low) = (2, Winds[2] - 24, false, true); return; } if (Mood == Alone.Fights) { _long = true; _way = Scale(Right(Ahead), Age % 2 * 2 - 1); _rest = 66; var rest = _rest; Go(Alone.Reels); _rest = rest; } } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); else if (answer == Answer.Blocked) w.Cue("wood", on, .8f);
     }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
