@@ -113,7 +113,7 @@ internal static class Goals
     /// <summary>The steps of everything that has a beginning and an end, from whoever has made it: a contract or a story by its name, and what it asks now. Null when it asks for nothing at the moment.</summary>
     private static readonly Func<ProjectGame, string, Goal?>[] Asked =
     [
-        (w, id) => Put(id, Pass.Steps.Next(w, id)), (w, id) => Put(id, Yokai.Steps.Next(w, id)),
+        (w, id) => Put(id, Pass.Steps.Next(w, id)), (w, id) => Put(id, Yokai.Steps.Next(w, id)), (w, id) => Put(id, Island.Steps.Next(w, id)),
         Steps.Next,
     ];
     /// <summary>The usual shape of an answer.</summary>
@@ -155,6 +155,10 @@ internal static class Goals
     {
         if (Picked(w) is { } picked) return picked; if (First(w) is { } first) return first;
         if (w.Fact("parade.end") == "" && (Eve.Cut(w) || Eve.Called(w))) return Hut(w);
+        // A story of the land that one has begun and still stands beside.
+        // One where nothing has gone on for three minutes is left alone until another one stands still.
+        bool looks = w.Fact("goal.open").StartsWith("place."); var by = Island.Steps.Beside(w, looks, w.Fact("goal.aside")); if (by is { } old && Stands(w) > 60 * 180 && Of(w).Goal?.Id.StartsWith(old.Id + ".") == true) { w.Facts["goal.aside"] = old.Id; by = Island.Steps.Beside(w, looks, old.Id); }
+        if (by is { } here) return Put(here.Id, (here.Do, here.At))! with { Near = true };
         // The nearest one stays the goal until it is done, or until it can only be done at another time of the day and something else can be done now.
         var all = Tales.Where(t => t.May(w) && !t.Over(w)).ToArray(); if (all.Length == 0) return Eve.Called(w) ? Hut(w) : Unseen(w) ?? Nothing(w); string now = w.Fact("goal.open");
         // Where nothing has gone on for five minutes although one stands there, something else is asked for half a day.

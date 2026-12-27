@@ -127,12 +127,12 @@ internal static class TwoRoofs
     public static Vector3? Mouth(ProjectGame w, string text) { if (w.Chapter != Chapter.Free) return null; foreach (int s in (int[])[-1, 1]) if (By(w, Sits(w, s), End(w) == "one" ? 1.9f : 5)) return Sits(w, s) + new Vector3(0, .9f, 0); return null; }
     public static string? Thought(ProjectGame w) => End(w) switch { "one" or "told" => "One smoke. She cut the line herself.", "two" or "kept" => "Two smokes, and one bowl too many.", _ => w.Fact("ropeway.notch") != "" ? "Somebody cut the line over the middle. Neither house can reach that far." : w.Fact("ropeway.talk.west") != "" || w.Fact("ropeway.talk.east") != "" ? "Each house says that the other one took the bride." : null };
 
-    /// <summary>From the road below the point is the next bend of the way up to that house, not the roof behind the slope.</summary>
+    /// <summary>Whoever has left the way finds the piece of it that lies as high as the feet. From the road below the point is the next bend of the way up to that house, not the roof behind the slope.</summary>
     private static (string, Vector3) Up(ProjectGame w, int side, string line, Vector3 goal)
     {
         var feet = w.Hunter.Feet; if (feet.Y > Level(side) - 1.2f || !Around(feet.X, feet.Z)) return (line, goal); var way = Ways[side < 0 ? 0 : 1]; int next = 0; float best = 1e6f;
-        for (int i = 0; i + 1 < way.Length; i++) if (Ground.SegmentFar(feet, way[i], way[i + 1]) is var far && far < best) (best, next) = (far, Far(feet, way[i + 1]) < 2.5f ? i + 2 : i + 1);
-        if (best > 6 && next == 1) next = 0; return next < way.Length ? ("Go up the path to the house over the gorge", way[next] + new Vector3(0, 1.2f, 0)) : (line, goal);
+        for (int i = 0; i + 1 < way.Length; i++) if (Ground.SegmentFar(feet, way[i], way[i + 1]) + 2 * MathF.Abs(feet.Y - Mix(way[i].Y, way[i + 1].Y, .5f)) is var far && far < best) (best, next) = (far, Far(feet, way[i + 1]) < 2.5f ? i + 2 : i + 1);
+        if (best > 9 && next == 1) next = 0; return next < way.Length ? ("Go up the path to the house over the gorge", way[next] + new Vector3(0, 1.2f, 0)) : (line, goal);
     }
     /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
     internal static (string Do, Vector3 At)? Next(ProjectGame w)

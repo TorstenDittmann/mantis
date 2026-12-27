@@ -85,7 +85,7 @@ internal static class Wayside
     internal static (string Do, Vector3 At)? Next(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) return null; var up = new Vector3(0, .75f, 0); if (Kasa(w) is not { } kasa) return w.Fact("kasa") == "home" && w.Fact("kasa.thanks") == "" ? ("[look] Pick up the red paper under the maple with the sandals", Under.Value + new Vector3(0, .1f, 0)) : null;
-        return (w.Fact("kasa"), w.Fact("kasa.sandal")) switch { ("", _) => ("[look] Look under the umbrella that stands on the road", kasa + up), ("found", _) or (_, "down") => ("Turn your back to the umbrella for a moment", kasa + up), (_, "") => ("[look] Take the sandal without a partner from the golden maple", Single), _ => ("[look] Put the wooden sandal down before the umbrella", kasa + up) };
+        return (w.Fact("kasa"), w.Fact("kasa.sandal")) switch { ("", _) => ("[look] Look under the umbrella that stands on the road", kasa + up), ("found", _) or (_, "down") => ("Walk a few steps away from the umbrella and do not look back", Ground.On(w.Hunter.Feet + Scale(Unit(Flat(w.Hunter.Feet - kasa) + new Vector3(.001f, 0, 0)), 9), .9f)), (_, "") => ("[look] Take the sandal without a partner from the golden maple", Single), _ => ("[look] Put the wooden sandal down before the umbrella", kasa + up) };
     }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
