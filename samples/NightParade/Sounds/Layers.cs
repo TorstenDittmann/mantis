@@ -272,6 +272,8 @@ internal static class Layers
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
         // She moves only while nobody sees her. The beat stops, that is her turn, and from there on one has only these steps.
         On("roots-step", new Layer("roots_step", 1, 3.2f, 40) { Vary = .05f, Priority = 5, Clear = true }); On("roots-tear", new Layer("roots_tear", 1, 6, 90) { Priority = 5, Clear = true, Hush = .5f }, new Layer("sub", .7f, 6, 40) { After = 1.5f, Dry = true, Priority = 4 }); On("dig", new Layer("spade", 1, 2.5f, 50) { Vary = .05f, Priority = 4 }); On("paws", new Layer("paws_dig", 1, 4, 40) { Vary = .06f });
+        // She hums while she brings something to eat. One has to listen how near it is.
+        On("nurse-hums", new Layer("coast_hum3", 1, 3.4f, 40) { Pitch = 1.62f, Vary = 0, Dull = 2600, Priority = 5, Clear = true, Hush = .3f });
         On("sap-stops", new Layer("sap_stops", 1) { Close = true, Priority = 5, Hush = .8f }); On("sap-beats", new Layer("sap_beats", 1) { Close = true, Priority = 5 });
         // A tree full of bees. Nothing of it goes into the echo of the wood, because the moment in which it stops is the one that counts.
         On("bees", new Layer("bees", 1, 2.2f, 34) { Dry = true, Vary = .01f, Dull = 2600, Priority = 4 }); On("bees-angry", new Layer("bees_angry", 1, 1.6f, 26) { Dry = true, Vary = .03f, Priority = 5 }); On("sting", new Layer("sting", .9f) { Close = true, Dry = true, Vary = .08f, Priority = 5 }); On("strike", new Layer("strike", .9f, 1.6f, 34) { Vary = .05f });

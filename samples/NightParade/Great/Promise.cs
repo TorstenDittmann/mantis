@@ -24,7 +24,7 @@ internal sealed class Promise : Hunt
     public override Step[] Steps { get; } = [new("wakes", Wakes), new("fight", Fight)];
     public override bool Ready(ProjectGame w) => w.Fact("roots.called") != "" && w.Fact("roots.grave") == "" && Far(w.Hunter.Feet, Roots.Middle) < (w.Fact("rest.roots") == "fight" ? 9 : 12) && w.Hunter.Feet.Y < Roots.Middle.Y + 3;
 
-    internal sealed class Now { public Nurse? It; public int Age, Wait, Strokes, Laid = -1, Pit; public Care Last; public int Cuts, Plan, Dodge; public readonly int[] Aware = new int[6]; public Verdict Wish, Close; public float Earth, EarthBefore; }
+    internal sealed class Now { public Nurse? It; public int Age, Wait, Strokes, Laid = -1, Pit; public Care Last; public int Cuts, Plan, Dodge; /* what this one player is like today, so that a hundred tested fights are not the same four */ public float Quirk = 9, Off; public readonly int[] Aware = new int[6]; public Verdict Wish, Close; public float Earth, EarthBefore; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>Her, from the end of the first step to the beginning of the second.</summary>
@@ -91,7 +91,7 @@ internal sealed class Promise : Hunt
     /// <summary>Where her voice comes from.</summary>
     /// <summary>The names are read by the hunter, and not by anybody in front of him.</summary>
     internal static bool Reads(string text) => text.StartsWith("“Sen,” you read") || Names.Contains(text);
-    public static Vector3? Voice(ProjectGame w, string text) => w.Running is Promise && (text.StartsWith("“Have you") || text.StartsWith("“It is late") || text.StartsWith("“That is not")) && Of(w).It is { Here: true } it ? it.Head : null;
+    public static Vector3? Voice(ProjectGame w, string text) => w.Running is Promise && (text.StartsWith("“Have you") || text.StartsWith("“It is late") || text.StartsWith("“That is not") || text.StartsWith("“Do not look") || text.StartsWith("“I said, do") || text.StartsWith("“Then not")) && Of(w).It is { Here: true } it ? it.Head : null;
 
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill) => PromisePilot.Guide(w, Of(w), random, skill);
 }

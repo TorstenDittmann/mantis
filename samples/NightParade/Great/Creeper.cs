@@ -25,6 +25,8 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
     public bool Calm;
     /// <summary>In the second half it does not wait so long once it has reared up.</summary>
     public bool Keen;
+    /// <summary>While she asks the hunter not to look, it is the other way round: it grows where it is seen.</summary>
+    public bool Turned;
     /// <summary>Whoever cannot hear it creak sees a little earth fall on that side: where, and in which tick of the world.</summary>
     public readonly List<(Vector3 At, long Tick)> Earth = [];
     private Vector3 _way, _holds; private float _bend; private int _creak, _unseen;
@@ -47,13 +49,13 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
             case Creeps.Waits:
                 if (!active || --Wait > 0) return; var foot = Roots.Foot(gap, dice.Range(.25f, .75f)); if (Sees(w, foot, dark, .5f)) return; Line.Clear(); Line.Add(foot); Severed = -1; Next = NextBefore = 0; _way = Unit(Flat(Roots.Middle - foot)); _bend = dice.Range(0, 6); Go(Creeps.Grows); w.Cue("roots-grow", foot, .8f); return;
             case Creeps.Grows:
-                Watched = Sees(w, Tip, dark); if (Watched) { _unseen = 0; if (Ticks % 3 == 0) Ticks--; return; } _unseen++; // The longer nobody looks, the faster it comes.
+                Watched = Sees(w, Tip, dark) != Turned; if (Watched) { _unseen = 0; if (Ticks % 3 == 0) Ticks--; return; } _unseen++; // The longer nobody looks, the faster it comes.
                
                 Next += Speed * pace * (Repairs.Smokes(w) ? .8f : 1) * (Calm ? 1 : MathF.Min(gentle ? 1.7f : 2.5f, 1 + _unseen / 100f) * (dark ? 1.25f : 1)) / 60 / Each; if (--_creak <= 0) { float near = Far(Tip, h.Feet); _creak = near < 3 ? 34 : 80; w.Cue("roots-grow", Tip, near < 3 ? 1.1f : .6f); if (!dark && near < 9) Crumbs(); }
                 if (Calm && Far(Tip, h.Feet) < 1.5f) { Next = MathF.Min(Next, .9f); return; } if (Next >= 1) { Next -= 1; NextBefore = 0; Line.Add(Grown(h.Feet)); } if (Long > Most) { Dies(false); return; } if (Far(Tip, h.Feet) < (Keen ? 1.10f : .85f) && h.Act is not (Act.Down or Act.Thrown)) { Go(Creeps.Rises); w.Cue("twig", Tip, 1); } return;
             // It rears up like something that wants to see over the edge of a table.
             case Creeps.Rises:
-                Watched = Sees(w, Tip + new Vector3(0, .5f, 0), dark); if (Watched) { Ticks--; return; } if (Far(Tip, h.Feet) > (Keen ? 2.1f : 1.7f)) { Go(Creeps.Grows); return; }
+                Watched = Sees(w, Tip + new Vector3(0, .5f, 0), dark) != Turned; if (Watched) { Ticks--; return; } if (Far(Tip, h.Feet) > (Keen ? 2.1f : 1.7f)) { Go(Creeps.Grows); return; }
                 if (Ticks < (Keen ? 20 : Rears) + (gentle ? 14 : 0)) return; var answer = h.Struck(13, Tip, false, "root"); if (answer == Answer.Miss) { Ticks = 8; return; } _holds = h.Feet; Go(Creeps.Holds); w.Cue("bound", Tip, .8f); w.Once("It has your leg. Cut it.", 160); return;
             case Creeps.Holds:
                 var off = Flat(h.Feet - _holds); if (Length(off) > .35f) h.Shove(Scale(Unit(off), .35f - Length(off))); if (Ticks % 50 == 0) h.Bitten(gentle ? 3 : 5, Tip, "root"); if (Ticks > 150 || h.Act is Act.Down) Dies(false); return;

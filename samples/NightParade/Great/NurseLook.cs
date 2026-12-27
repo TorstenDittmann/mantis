@@ -50,12 +50,13 @@ internal static class NurseLook
     }
 
     /// <summary>Put her into the picture, between her last two ticks. <paramref name="sap"/> is how bright it runs in her, and <paramref name="dry"/> how far she has dried out.</summary>
-    public static void Draw(Canvas canvas, NurseMotion motion, Vector3 at, Quaternion turn, float sap = 0, float dry = 0, int? detail = null, float wall = 0)
+    public static void Draw(Canvas canvas, NurseMotion motion, Vector3 at, Quaternion turn, float sap = 0, float dry = 0, int? detail = null, float wall = 0, bool gives = false)
     {
         const float Size = NurseBones.Size; var place = Matrix4x4.CreateScale(Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at); var middle = Vector3.Transform(motion.Now[S.Chest].Translation, place); if (!canvas.Sees(middle, 3, 200)) return;
         float far = Vector3.Distance(middle, canvas.Eye); int level = detail ?? (far < 5 ? 0 : far < 14 ? 1 : 2); var pose = motion.Bodies[level] ??= Body(level).CreatePose(SkinningMode.Gpu);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
         pose.SetLocal(bones, []); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(sap, dry, wall, 0)); int last = canvas.Scene.Batches.Count - 1; for (int i = first; i <= last; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = i == last ? RenderPass.Shadow : RenderPass.Color };
+        if (gives) { var palm = NurseBones.Body.OnHand(new Vector3(0, .085f, .042f)); var rest = NurseBones.Body.Rest; Matrix4x4.Invert(Matrix4x4.CreateFromQuaternion(rest[S.Hand + 1].Rotation) * Matrix4x4.CreateTranslation(rest[S.Hand + 1].Translation), out var back); var hand = Matrix4x4.CreateFromQuaternion(bones[S.Hand + 1].Rotation) * Matrix4x4.CreateTranslation(bones[S.Hand + 1].Translation); NurseGift.Draw(canvas, Matrix4x4.CreateTranslation(palm) * back * hand * place, true); }
         if (!Folk.Likeness.Here("nurse")) return;
         // Her head: a face as the people have, on the bone of her skull.
         var she = motion.Face_ ??= new("nurse"); float shut = motion.Shut, smile = motion.Smile; she["eyeBlinkLeft"] = she["eyeBlinkRight"] = shut; she["mouthSmileLeft"] = she["mouthSmileRight"] = .75f * smile; she["cheekSquintLeft"] = she["cheekSquintRight"] = .5f * smile; she["browInnerUp"] = .45f; she["jawOpen"] = motion.Says; she["eyeLookDownLeft"] = she["eyeLookDownRight"] = MathF.Max(0, -motion.Looks.Y); she.Gaze = motion.Looks;
