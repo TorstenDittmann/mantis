@@ -17,7 +17,7 @@ public sealed class SkinningTests
         Assert.InRange(Vector3.Distance(expected, actual), 0, 1e-5f);
 
     private static SkinnedModel Rig(params MotionClip[] clips) =>
-        new(new Mesh([Point(Vector3.UnitX, Vector3.One)], []),
+        new(new Mesh([Point(Vector3.UnitX, Vector3.One)], [0, 0, 0]),
             [Root, new("tip", 0, Vector3.UnitX, Quaternion.Identity, Vector3.One)],
             [0], [Identity], [Single], clips);
 
@@ -29,6 +29,80 @@ public sealed class SkinningTests
         new(bone, TrackPath.Rotation, Interpolation.Linear, [0, 1],
             [Vector4.UnitW, -Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 2 * MathF.PI / 3).AsVector4()])
     ]);
+
+    [Fact]
+    public void DroppingARigInvalidatesTheCachedCpuDeformation()
+    {
+        var model = Rig();
+        var pose = model.CreatePose(SkinningMode.Gpu);
+        var skin = pose.Mesh.Skin!;
+        Assert.Single(skin.Deformed());
+        model.DropCpuCopy();
+        Assert.Contains("DropCpuCopy", Assert.Throws<InvalidOperationException>(() => skin.Deformed()).Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUnavailableCpuModeLeavesTheGpuPoseUsable(bool reuse)
+    {
+        var model = Rig(Move());
+        var pose = model.CreatePose(reuse ? SkinningMode.Cpu : SkinningMode.Gpu);
+        pose.Mode = SkinningMode.Gpu;
+        var mesh = pose.Mesh;
+        model.DropCpuCopy();
+        Assert.Throws<InvalidOperationException>(() => pose.Mode = SkinningMode.Cpu);
+        Assert.Equal(SkinningMode.Gpu, pose.Mode);
+        Assert.Same(mesh, pose.Mesh);
+        pose.Sample("move", .5f);
+        Near(Vector3.UnitX, pose.BoneWorld(0).Translation);
+        Assert.Equal(2UL, pose.Mesh.Skin!.Revision);
+    }
+
+    [Fact]
+    public void ASharedMeshDropAlsoBlocksPickingFromTheCache()
+    {
+        var model = Rig();
+        var skin = model.CreatePose(SkinningMode.Gpu).Mesh.Skin!;
+        Assert.Single(skin.Deformed());
+        model.Parts[0].Mesh.DropCpuCopy();
+        Assert.Throws<InvalidOperationException>(() => skin.Deformed());
+    }
+
+    [Fact]
+    public void InvalidModesAndForeignParentsAreRejectedBeforeChangingThePose()
+    {
+        var model = Rig(Move());
+        Assert.Throws<ArgumentOutOfRangeException>(() => model.CreatePose((SkinningMode)42));
+        var pose = model.CreatePose();
+        pose.Sample("move", .5f);
+        var valid = model.Bones.ToArray();
+        var invalid = model.Bones.ToArray();
+        invalid[1] = invalid[1] with { Parent = -1 };
+        Assert.Equal("from", Assert.Throws<ArgumentException>(() => pose.Blend(invalid, valid, 0)).ParamName);
+        Assert.Equal("to", Assert.Throws<ArgumentException>(() => pose.Blend(valid, invalid, 1)).ParamName);
+        pose.SetMorphs([]);
+        Near(Vector3.UnitX, pose.BoneWorld(0).Translation);
+        pose.SetLocal(valid);
+        Near(Vector3.UnitX, pose.BoneWorld(1).Translation);
+    }
+
+    [Fact]
+    public void SingleInfluencesCanAlternateIncludingUnlitAndCollapsedVertices()
+    {
+        var vertices = Enumerable.Range(0, 17).Select(i => Point(new(i, 1, 3), i % 3 == 0 ? Vector3.Zero : Vector3.One)).ToArray();
+        var weights = vertices.Select((_, i) => Single with { A = i % 2, Weights = .999f * Vector4.UnitX }).ToArray();
+        var model = new SkinnedModel(new Mesh(vertices, []),
+            [Root, Root with { Name = "second" }], [0, 1], [Identity, Identity], weights, []);
+        var pose = model.CreatePose();
+        pose.SetLocal([Root with { Scale = new(-1, 2, 3) }, Root with { Scale = Vector3.Zero }]);
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Near(i % 2 == 0 ? new(-i, 2, 9) : Vector3.Zero, pose.Mesh.Vertices[i].Position);
+            Near(i % 3 == 0 ? Vector3.Zero : Vector3.Normalize(i % 2 == 0 ? new(-1, .5f, 1f / 3) : Vector3.One),
+                pose.Mesh.Vertices[i].Normal);
+        }
+    }
 
     [Fact]
     public void AGameCanLayClipsAndPoseTheRigItself()
