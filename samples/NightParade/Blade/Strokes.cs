@@ -31,7 +31,7 @@ internal static class Strokes
 
     private static Carry Pose(float hx, float hy, float hz, float px, float py, float pz, float ex, float ey, float ez) => Carry.Upright(new(new(hx, hy, hz), new(px, py, pz), new(ex, ey, ez)));
     public static readonly Carry
-        Ready = Pose(.17f, -.19f, .47f, -.20f, .76f, .62f, -.62f, -.45f, .55f),
+        Ready = Pose(.19f, -.19f, .47f, .05f, .78f, .62f, -.62f, -.45f, .55f),
         Low = Pose(.30f, -.62f, .30f, .1f, -.45f, .88f, 0, -.9f, -.45f),
         Guard = Pose(.24f, -.10f, .42f, -.93f, .36f, .10f, .1f, .35f, .93f),
         Reel = Pose(.34f, -.40f, .30f, .55f, -.15f, .80f, 0, -1, 0),
