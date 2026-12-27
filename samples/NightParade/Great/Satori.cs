@@ -47,6 +47,19 @@ internal sealed class Satori : Foe
     public override bool Hostile => Mood is not (Hears.Gone or Hears.Kneels);
     public override bool Open => Mood is Hears.Startled or Hears.Struck or Hears.Bitten or Hears.Turned;
     public override bool Reachable => Hostile; public override bool Bitten => Mood == Hears.Bitten;
+    /// <summary>It hears every cut. What it does not hear is what lies in the fire, and what lies on the boughs.</summary>
+    public override (string Do, Vector3 At)? Helps
+    {
+        get
+        {
+            var h = _w.Hunter; if (Open) return ("[fire] Cut now, it does not hear you", Heart); if (Repairs.Loud(_w)) return ("[fire] Cut it while the kiln is loud. It does not hear you", Heart);
+            if (Bamboo is { } laid) return laid.Known ? ("It knows about the fire. Wait until the bamboo has burst", Heart) : ("Stay at the fire and look only at it, until the bamboo bursts", Heart);
+            if (!Dark && Stock > 0) return ("[look] It hears every cut. Lay bamboo into the fire", Charcoal.Fire + new Vector3(0, .15f, 0));
+            return Boughs.Where(b => b.Fell < 0 && !b.Known).OrderBy(b => Far(b.At, h.Feet)).FirstOrDefault() is { } tree ? ("[fire] Stand at this tree and cut past it into the trunk. Do not look up", tree.At + new Vector3(0, 1.3f, 0)) : null;
+        }
+    }
+    /// <summary>One sees the lifted hand. After that a guard helps as against anybody.</summary>
+    public override int Soon => Mood == Hears.Strikes && Ticks < 41 ? 41 - Ticks : -1; public override string NowComes => Mood == Hears.Strikes ? "nails" : "";
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} accidents {Accidents} evades {Evades} known {Known}{(Dark ? " dark" : "")} at {Feet:0.0} wait {_wait} open {Open}";
     public void Go(Hears mood) { (Mood, Ticks, _hit) = (mood, 0, false); }
@@ -201,7 +214,7 @@ internal sealed class Satori : Foe
     public override void Touch()
     {
         var h = _w.Hunter; if (Mood != Hears.Strikes || _hit || Ticks is < 41 or > 49 || h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); if (Length(to) > 1.75f || Dot(Unit(to), Ahead) < .5f) return;
-        var answer = h.Struck(Dark ? 23 : 19, Feet, true, "nails"); if (answer == Answer.Miss) return; _hit = true;
+        var answer = h.Struck(Dark ? 31 : 26, Feet, true, "nails"); if (answer == Answer.Miss) return; _hit = true;
         // The last tenth of a second is no thought.
         if (answer == Answer.Parried) { _bled = Most - 3; Go(Hears.Startled); Noise = (h.Eyes, Age); } else if (answer == Answer.Hit) _w.Cue("flesh", h.Feet, .7f);
     }

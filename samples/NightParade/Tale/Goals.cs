@@ -156,6 +156,8 @@ internal static class Goals
         // In the storm and in the ice the next step is the only one that counts, whatever else one is on the way to.
         if ((Hounds.Tarn.Of(w).In >= 0 || Hounds.Whiteout.Of(w) is { Now: not (Hounds.Whiteout.Does.Away or Hounds.Whiteout.Does.Gone or Hounds.Whiteout.Does.Rises) }) && Ask(w, "fox") is { } led) return led with { Near = true };
         if (w.Fresh != "" && w.FreshTicks < Pages.Stamps + 150) return null;
+        // A foe that is not beaten with steel alone says what helps now.
+        if (w.Rival is { Hostile: true, Helps: { } helps }) return new((w.Running is { } in_ ? in_.Id : "road") + ".fight", Front(helps.Do), helps.At) { Near = true };
         if (w.Running is { } hunt && !Beside(hunt)) return Ask(w, hunt.Id) ?? Any(w, hunt);
         if (w.Rival != null && Hounds.Steps.Here(w) == "nozuchi" && Ask(w, "nozuchi") is { } blind) return blind with { Near = true }; // Against the blind snake no guard helps.
         if (w.Rival is { Hostile: true } foe) return new("fight", "Fight it, or run away from it", foe.Heart) { Near = true, Plain = foe.Soon >= 0 && !foe.CanTurn ? Aside : "[guard] Turn its blow away, then [fire] cut. [run] You can also run" };
