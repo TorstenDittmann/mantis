@@ -32,7 +32,7 @@ internal static class ApeBody
         for (int s = 0; s < 2; s++)
         {
             int side = s; var hand = ApeClay.HandClay(s); var foot = ApeClay.FootClay(s);
-            limbs.Add(hand.Skin(.0085f * fine), p => hand.At(p, .012f).Hold, (p, n) => { var q = Side(p, side) - Wrist; float y = Vector3.Dot(q, Along); return new(0, Light(hand, p, n, .016f), ApeFace.Skin, Smooth(-.02f, -.10f, y)); }, (p, n) => { var q = Side(p, side) - Wrist; return new(Vector3.Dot(q, Across) + Vector3.Dot(q, Palm) * .6f, Vector3.Dot(q, Along)); });
+            limbs.Add(hand.Skin(.0085f * fine), p => hand.At(p, .012f).Hold, (p, n) => { var q = Side(p, side) - Wrist; float y = Vector3.Dot(q, Along); return new(-Smooth(.15f, .65f, Vector3.Dot(Side(n, side), Palm)) * Smooth(-.06f, .0f, y), Light(hand, p, n, .016f), ApeFace.Skin, Smooth(-.02f, -.10f, y)); }, (p, n) => { var q = Side(p, side) - Wrist; return new(Vector3.Dot(q, Across) + Vector3.Dot(q, Palm) * .6f, Vector3.Dot(q, Along)); });
             limbs.Add(foot.Skin(.0110f * fine), p => foot.At(p, .016f).Hold, (p, n) => new(0, Light(foot, p, n, .018f), ApeFace.Skin, Smooth(.10f, .16f, p.Y)), (p, n) => new(p.X, p.Z + p.Y));
             Claws(limbs, side);
         }
