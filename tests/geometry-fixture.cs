@@ -198,7 +198,12 @@ internal static partial class Program
         scene.ViewProjection = Matrix4x4.CreateScale(-1, -1, 1);
         Cached(3, 0, 0, 0, blue, green);
         for (int i = 1; i < 600; i++) Mark(i, 12, Vector4.One);
-        Cached(3, 0, 0, 800_000, blue, green);
+        Cached(3, 0, 0, 640 * 80, blue, green); // Ten blocks after the exact history wraps.
+        for (int i = 1; i <= 129; i++) Mark(i * 70, 13, Vector4.One);
+        Cached(3, 0, 0, (129 + 69) * 80, blue, green);
+        if (device.InstanceUploadCopies != 128) throw new Exception("Expected one bridged gap.");
+        for (int i = 1; i < 6000; i++) Mark(i, 14, Vector4.One);
+        Cached(3, 0, 0, 800_000, blue, green); // Dense changes still take one full copy.
 
         // A quarter-detail particle pool, with two live slots on either side of a wrap.
         scene.ViewProjection = Matrix4x4.Identity;
@@ -258,9 +263,10 @@ internal static partial class Program
         Mark(9900, .3f, Vector4.One);
         Temporal(80);
         for (int i = 1; i < 600; i++) Mark(i, 13, Vector4.One);
-        Temporal(800_000);
+        Temporal((640 + 64) * 80); // The destination also missed slot 9900.
+        Temporal(0);
         Mark(0, -.3f, Vector4.One);
-        Temporal(800_000); // The other buffer has missed those edits too.
+        Temporal(640 * 80); // The other buffer has missed the first ten blocks too.
         Mark(9900, .2f, Vector4.One);
         Temporal(160);
         scene.Temporal = null;

@@ -68,6 +68,9 @@ public sealed class InstanceBlocks
     /// <summary>Number of blocks, the instance count divided by Size and rounded up.</summary>
     public int Count { get; private set; }
 
+    /// <summary>Number of blocks measured in the most recent bounds refresh.</summary>
+    public int MeasuredBlocks { get; private set; }
+
     /// <summary>Lower corner of one block's world bounds.</summary>
     public Vector3 Min(int block) => _blocks[block].Min;
     /// <summary>Upper corner of one block's world bounds.</summary>
@@ -159,6 +162,7 @@ public sealed class InstanceBlocks
         bool same = SameGeometry(mesh, instances);
         if (same && _instanceRevision == revision) return;
         Volatile.Write(ref _valid, false);
+        MeasuredBlocks = 0;
         Mean = null;
         _vertexRevision = mesh.VertexRevision;
         _skin = mesh.Skin;
@@ -170,14 +174,27 @@ public sealed class InstanceBlocks
         var bounds = Bounds(mesh);
         if (same && _mirroredByBlock != null && DynamicInstances.Owner(instances) is { } owner)
         {
-            // ChangesSince gives sorted runs, or one run over the whole array if its history ran out.
+            // A short edit list avoids scanning a large array of block revisions.
+            // For longer gaps, walk the dirty blocks without a limit on their number.
             Span<InstanceRange> ranges = stackalloc InstanceRange[128];
-            int runs = owner.ChangesSince(_instanceRevision, ranges), next = 0;
-            foreach (var (start, length) in ranges[..runs])
+            int next = 0;
+            if (revision - _instanceRevision <= (ulong)ranges.Length)
             {
-                // Several runs can touch the same block. Measure it once with all the edits in place.
-                int first = Math.Max(next, start / Size), end = (start + length + Size - 1) / Size;
-                if (first >= end) continue;
+                int runs = owner.ChangesSince(_instanceRevision, ranges);
+                foreach (var (start, length) in ranges[..runs])
+                {
+                    int first = Math.Max(next, start / Size), end = (start + length + Size - 1) / Size;
+                    if (first < end) Update(first, end);
+                }
+            }
+            else
+            {
+                while (owner.NextChangedBlocks(_instanceRevision, next, out int first, out int end))
+                    Update(first, end);
+            }
+
+            void Update(int first, int end)
+            {
                 MeasureBlocks(instances, bounds, first, end);
                 if (_groups != null) BoundsGroup.Refit(CollectionsMarshal.AsSpan(_groups), _blocks, first, end);
                 next = end;
@@ -199,6 +216,7 @@ public sealed class InstanceBlocks
 
     private void MeasureBlocks(Instance[] instances, (Vector3 Center, Vector3 Radius, bool Empty) bounds, int first, int end)
     {
+        MeasuredBlocks += end - first;
         var pad = _sway ? FoliageSway : Vector3.Zero;
         var (c, r, empty) = bounds;
         // Read the matrices in place, testing winding and transforming bounds in the same pass.

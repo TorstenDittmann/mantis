@@ -15,7 +15,7 @@ namespace Mantis.Probe;
 // One frame of the study. A null feedback draws without temporal anti-aliasing. A yaw draws the tower instead, and with
 // a sky, that stands in a box of sky with a crowd behind the camera.
 internal sealed record Shot(string Name, float? Feedback, float CameraX, float CameraY, float BoxX, float LeafX,
-    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw, bool Sky);
+    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw, bool Sky, int Edits);
 internal sealed record Study(Shot[] Shots);
 internal sealed record Probe(string Kind, int X, int Y, float[] Expected);
 internal sealed record Report(string Name, int Frame, int Resets, string? Reason, string Status, Probe[] Probes,
@@ -44,7 +44,7 @@ internal static partial class Program
     // Keep the visible box in a buffer large enough for sparse edits. The motion probes
     // then check that the renderer preserved its previous pose through buffer swaps.
     private static readonly DynamicInstances Box = new(Enumerable.Repeat(
-        new Instance(Matrix4x4.CreateTranslation(0, 0, 10), Vector4.One), 256).ToArray());
+        new Instance(Matrix4x4.CreateTranslation(0, 0, 10), Vector4.One), 8192).ToArray());
     private static Mesh _wavy = null!;
     private static Vertex[] _wavyRest = null!;
     private static int _leafBatch, _coarseBatch;
@@ -153,6 +153,11 @@ internal static partial class Program
         World.ViewProjection = Camera(s);
         World.Lighting = World.Lighting!.Value with { EyeTime = new(Eye(s), 0) };
         Box[0] = new(BoxModel(s), Vector4.One);
+        // Move the other slots behind the camera. The same visible box must have the
+        // same motion whether the destination needs 129 runs, 513 edits or a full copy.
+        int stride = s.Edits == 129 ? 61 : 1;
+        for (int i = 1; i < s.Edits; i++)
+            Box[i * stride] = new(Matrix4x4.CreateTranslation(s.BoxX, 0, 10), Vector4.One);
         // Replace the leaves' instance arrays, as a game that rebuilds its scene each frame would.
         var leaf = World.Batches[_leafBatch];
         World.Batches[_leafBatch] = leaf with { Instances = [new(LeafModel(s, 0), Vector4.One)] };
