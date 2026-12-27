@@ -72,6 +72,7 @@ public sealed partial class ProjectGame
         ("ladle:rain@20", true, [120]),
         ("row:goes@13", true, [60, 200]),
         ("place:yunomori@17.4", false, [20]),
+        ("hares:snow:door@10", false, [20]),
         ("hunt:lord:wakes@21", true, [300]),
         ("hunt:lord:fight@21", true, [230, 760]),
         ("roots:mouth@12", false, [20]),

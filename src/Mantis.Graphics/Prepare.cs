@@ -98,6 +98,9 @@ public partial class GpuHost
     /// <summary>Pipelines that <see cref="Prepare"/> found and that are not built yet.</summary>
     public int PendingPipelines => GetGPUPlannedPipelines(_device);
 
+    /// <summary>Those of <see cref="PendingPipelines"/> that no earlier run recorded. The rest comes with a deferred warm-up.</summary>
+    public int UnknownPipelines => GetGPUUnknownPipelines(_device);
+
     /// <summary>
     /// Every pipeline built since the host opened, by name, oldest first. Compare the count before and after a change to
     /// the scene to see which pipelines it needed. A name lists the surface shader, the program, its state and the

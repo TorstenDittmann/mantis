@@ -197,6 +197,8 @@ internal sealed class Heaven
         // On the summit the day is thin and a little colder.
         if (Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above is > 0 and var cold && scene.Grading is { } grade) scene.Grading = grade with { Temperature = grade.Temperature - .05f * cold, Saturation = grade.Saturation * (1 - .10f * cold) };
         scene.Temporal = new TemporalAntialiasing { ShareDepth = true, Upscale = true, Detail = Detail };
+        // Walls, hills and the ground are drawn first, and what they hide of the wood is left out on the graphics card.
+        scene.HierarchicalDepth = true;
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         if (sky.Moonlit) sky.Stars *= 1 + .9f * (1 - Easing.Smooth((air.Clouds - .06f) / .3f));
@@ -302,6 +304,7 @@ internal sealed class Heaven
         {
             if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s40" => air with { Steps = 40 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "strokes" => air with { Clouds = air.Clouds is { } drawn ? drawn with { Strokes = 0 } : null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
             if (t == "upscale") scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
+            if (t == "hidden") scene.HierarchicalDepth = false;
             if (t == "temporal") scene.Temporal = null;
             if (t == "blur") scene.MotionBlur = null; if (t == "bloom") scene.Bloom = null; if (t == "mirror") scene.Reflections = null; if (t == "corners") scene.AmbientOcclusion = null;
         }
