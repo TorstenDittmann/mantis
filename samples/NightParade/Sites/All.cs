@@ -13,6 +13,7 @@ internal static partial class All
         Bell,
         Child,
         Castle,
+        Charcoal,
         Dolls,
         Faces,
         Fan,
