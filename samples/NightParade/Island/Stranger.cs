@@ -58,7 +58,7 @@ internal static class Stranger
     private static (float From, float To)? Hole(float y, int k) { float h = (y - 1.05f) / 1.72f; if (MathF.Abs(h) >= 1) return null; float w = 2.05f * MathF.Sqrt(1 - h * h); return (4.6f - w - .7f * Dice(k, 1) * Dice(k, 2), 4.6f + w + .8f * Dice(k, 3) * Dice(k, 4)); }
     private static readonly float[] Ports = [-8.6f, -5.0f, -1.4f, 6.4f, 9.2f];
     /// <summary>Openings between the decks, as X and Z: the stair out of the hold, the stair to the deck, and the hatch that lets light down.</summary>
-    private static readonly (float X0, float X1, float Z0, float Z1) First = (-3.89f, -1.5f, .55f, 1.65f), Second = (-8.49f, -6.1f, -1.75f, -.65f), Hatch = (3.4f, 5.6f, -1.0f, 1.0f);
+    private static readonly (float X0, float X1, float Z0, float Z1) First = (-3.89f, -.9f, -.15f, 1.85f), Second = (-8.49f, -5.55f, -1.95f, -.45f), Hatch = (3.4f, 5.6f, -1.0f, 1.0f);
     private static bool At((float X0, float X1, float Z0, float Z1) o, float x, float z) => x > o.X0 && x < o.X1 && z > o.Z0 && z < o.Z1;
     private const int Rises = 6; private const float Run = .36f;
 
@@ -100,6 +100,58 @@ internal static class Stranger
         return (at, Math.Atan2(at.X - to.X, at.Z - to.Z));
     }
 
+    private const string Enter = "Go into the ship through the hole in its side", Climbs_ = "Climb the stairs in the ship", Down_ = "Go down the stairs in the ship", Out = "Go out on the deck", Aft = "Go into the cabin at the stern", Fore = "Go past the hatch to the bow", Back = "Go back past the hatch to the stairs", Leave = "Go down through the ship and out by the hole";
+    /// <summary>
+    /// The way through the ship: in by the hole, up the stairs, round the hatch. The point runs two metres ahead of whoever follows it, so nobody comes to stand on it, and before a stair it already lies on the stair.
+    /// </summary>
+    private static (string, Vector3) Aboard(ProjectGame w, string line, Vector3 goal, bool deck)
+    {
+        var p = w.Hunter.Feet - In(0, 0, 0); goal -= In(0, 0, 0); bool inside = p.X is > Stern and < Bow && MathF.Abs(p.Z) < 3.75f, second = p.X is > -8.8f and < -5.8f && MathF.Abs(p.Z + 1.2f) < .65f && p.Y > Tween + .25f, up = inside && (p.Y > Deck - .35f || second), tween = inside && !up && p.Y > Tween - .1f; bool cabin = goal.X < -7;
+        List<(Vector3 At, string Do)> way = []; void To(float x, float y, float z, string says) => way.Add((new(x, y, z), says));
+        // Whoever has missed the foot of a stair in the dark goes round it.
+        if (deck && inside && !up && !tween && p.Y < Hold + .25f && p.X < -1.3f && !(MathF.Abs(p.Z - 1.1f) < .85f && p.X > -2.2f)) return (Climbs_, In(-.5f, Hold + .6f, -.3f)); if (deck && tween && p.X < -5.7f && (p.X < -6.9f || MathF.Abs(p.Z + 1.2f) > 1.1f)) return (Climbs_, In(-3.9f, Tween + .6f, -.4f));
+        if (deck && second && p.X < -8.45f && p.Y > Deck - .1f) second = false; if (deck && up && !second && p.X < -7 && !cabin && p.Z < -.4f) return (Out, In(-9.3f, Deck + .6f, .9f));
+        if (deck && second) return (Climbs_, In(p.X > -7.4f ? p.X - 2.4f : -10.0f, Deck + .6f, -1.2f));
+        // One stands on the right deck already.
+        if (up && deck && !second) { bool here = p.X < -7; if (here != cabin) { To(here ? -9.1f : -5.0f, Deck, .1f, ""); To(here ? -5.0f : -9.1f, Deck, .1f, here ? Out : Aft); } }
+        else if (up && !deck && !second) return Descends(p, Down_);
+        else if (up && !deck) { To(-5.0f, Deck, .1f, ""); To(-9.1f, Deck, .1f, Aft); To(-9.1f, Deck, -1.2f, Down_); To(-4.3f, Tween, -1.2f, Down_); To(1.0f, Tween, -1.9f, Fore); To(6.6f, Tween, -1.9f, Fore); }
+        else
+        {
+            if (tween && p.X > -3.4f) { if (!deck && p.X > 5.8f) return (line, goal + In(0, 0, 0)); if (deck) { To(6.6f, Tween, -1.9f, Back); To(1.0f, Tween, -1.9f, Back); } }
+            else { if (!inside) To(4.6f, Hold, -9, Enter); To(4.6f, Hold, -1.7f, Enter); To(-.8f, Hold, 1.1f, Climbs_); To(-4.9f, Tween, 1.1f, Climbs_); }
+            To(-4.3f, Tween, -1.2f, deck ? Climbs_ : Fore); if (!deck) { To(1.0f, Tween, -1.9f, Fore); To(6.6f, Tween, -1.9f, Fore); } else { To(-9.1f, Deck, -1.2f, Climbs_); if (!cabin) { To(-9.1f, Deck, .1f, Out); To(-5.0f, Deck, .1f, Out); } }
+        }
+        way.Add((goal, line)); if (way.Count == 1) return (line, goal + In(0, 0, 0));
+        // Whoever is still far from the beginning goes there first.
+        if (!inside && Far(p, way[0].At) > 4 && p.Z < -9 || !inside && p.Z > -3) return (Enter, way[0].At + In(0, .8f, 0)); var (to, at) = Along_(p, [.. way.Select(x => x.At)]); return (way[to].Do, to == way.Count - 1 ? goal + In(0, 0, 0) : at);
+    }
+    /// <summary>From the deck to the head of the stair in the cabin, round its opening.</summary>
+    private static (string, Vector3) Descends(Vector3 p, string says) => p.X > -6.4f && MathF.Abs(p.Z - .1f) > .5f ? (says, In(-5.2f, Deck + 1, p.Z > 0 ? -.7f : .8f)) : p.X > -8.45f && p.Z > -.45f ? (says, In(-10.0f, Deck + .8f, .1f)) : p.Z > -.75f ? (says, In(-9.2f, Deck + .6f, -2.2f)) : (says, In(-6.6f, Tween + 1, -1.2f));
+    /// <summary>There is nothing more to do in the ship, and one still stands in it.</summary>
+    private static (string, Vector3)? Ashore(ProjectGame w)
+    {
+        var p = w.Hunter.Feet - In(0, 0, 0); if (p.X is < Stern or > Bow || MathF.Abs(p.Z) > 3.75f || p.Y < Hold - .3f) return null; bool second = p.X is > -8.8f and < -5.8f && MathF.Abs(p.Z + 1.2f) < .65f && p.Y > Tween + .25f, first = p.X is > -4.3f and < -1.0f && MathF.Abs(p.Z - 1.1f) < .65f && p.Y > Hold + .25f, up = p.Y > Deck - .35f || second;
+        if (!up && !first && p.Y < Tween - .1f && MathF.Abs(p.X - 4.6f) < 1.3f) return (Leave, In(4.6f, Hold + .6f, p.Z - 2.5f));
+        if (up && !second) return Descends(p, Leave);
+        List<Vector3> way = []; if (up) { if (p.X > -7) way.Add(new(-5.0f, Deck, .1f)); way.Add(new(-9.1f, Deck, .1f)); way.Add(new(-9.1f, Deck, -1.2f)); way.Add(new(-4.3f, Tween, -1.2f)); } else if (p.Y > Tween - .1f && p.X > -3.4f) { way.Add(new(6.6f, Tween, -1.9f)); way.Add(new(1.0f, Tween, -1.9f)); way.Add(new(-4.3f, Tween, -1.2f)); } else if (p.Y > Tween - .1f) way.Add(new(-4.3f, Tween, -1.2f));
+        if (up || p.Y > Tween - .1f || first) { way.Add(new(-5.0f, Tween, 1.1f)); way.Add(new(-.6f, Hold, 1.1f)); } else way.Add(new(p.X, Hold, p.Z)); way.Add(new(4.6f, Hold, -.8f)); way.Add(new(4.6f, Hold, -9)); return Along_(p, way) is var (_, at) ? (Leave, at) : null;
+    }
+    /// <summary>The nearest point of the way and the one that lies two metres further on.</summary>
+    private static (int To, Vector3 At) Along_(Vector3 p, List<Vector3> way)
+    {
+        int on = 0; float best = 1e6f, along = 0; for (int i = 0; i + 1 < way.Count; i++) { Vector3 a = way[i], d = way[i + 1] - a; float t = Math.Clamp(Vector3.Dot(p - a, d) / MathF.Max(.01f, d.LengthSquared()), 0, 1), far = Vector3.Distance(default, (p - a - d * t) with { Y = 2 * (p - a - d * t).Y }); if (far < best - .01f) (best, on, along) = (far, i, t); }
+        // Two metres of the way, and never so near that one already stands there.
+        var at = Mix(way[on], way[on + 1], along); for (float gone = 0; gone < 2.2f || Far(at, p) < 1.5f; gone += .1f) { while (Vector3.Distance(at, way[on + 1]) < .1f) { if (on + 2 == way.Count) return (on + 1, way[^1] + In(0, .6f, 0)); on++; at = way[on]; } var d = way[on + 1] - at; at += d * (.1f / d.Length()); }
+        return (on + 1, at + In(0, .6f, 0));
+    }
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; string end = End(w); if (end is "home" or "shop") return w.Fact("wreck.thanks") != "" ? Ashore(w) : Aboard(w, end == "home" ? "[look] Look at the last drawing in the cabin" : "[look] Look at what the stranger sells", In(-11.1f, Deck + .84f, 0), true); if (end != "" || Feet(w) is not { } him) return Ashore(w); him += new Vector3(0, .82f, 0);
+        if (w.Fact("wreck.talk") == "") return Aboard(w, "[look] Talk to the stranger on the ship", him, true); if (w.Fact("wreck.turned") == "") return Aboard(w, "[look] Turn round the drawing that hangs the wrong way, in the bow between the decks", In(Wrong.X, Wrong.Y, Wrong.Z), false);
+        return Aboard(w, "[look] Show the stranger who drew the ship ashore, or let him believe in the village", him, true);
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) yield break; string end = End(w); var basket = Ground.On(Fire, 1.25f); if (Far(w.Hunter.Feet, Fire) < 4)

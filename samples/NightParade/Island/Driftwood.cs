@@ -46,9 +46,17 @@ internal static class Driftwood
     /// <summary>What she decided is seen only by whoever comes back.</summary>
     public static void Tick(ProjectGame w) { if (w.Tick % 60 == 0 && End(w) is "fire" or "door" && !By(w, Middle.Value, 95)) w.Facts["shore.end"] = End(w) == "fire" ? "burnt" : "hung"; }
 
+    private static Vector3 Rest => W(8.55f, 3.35f, .4f);
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; string end = End(w); if (end is "burnt" or "hung") return w.Fact("shore.thanks") == "" ? ("[look] Look into the bowl under the board of the Chidori", Sign(2) - new Vector3(0, .75f, 0)) : null; if (end != "") return null;
+        if (Asleep(w)) return ("[look] Sit down on the log and wait for the morning. The woman sleeps", Rest); var face = Feet(w) + new Vector3(0, Day(w) ? 1.4f : .80f, 0); if (w.Fact("shore.talk") == "") return ("[look] Talk to the woman on the shore", face);
+        return w.Fact("shore.board") == "" ? ("[look] Look under the bed in her house", In(-.80f, .30f, -.70f)) : ("[look] Tell the woman what you found, or that her house has no door", face);
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!By(w, Middle.Value, 40)) yield break; string end = End(w), talk = w.Fact("shore.talk");
+        if (!By(w, Middle.Value, 40)) yield break; string end = End(w), talk = w.Fact("shore.talk"); if (end == "" && Asleep(w) && By(w, Rest, 3.5f)) yield return Steps.Morning("shore.morning", Rest, "The wood knocks together all night. In the grey light she comes out and counts what has come in.");
         for (int i = 0; i < Racks.Length; i++)
         {
             var (x, z, turn, _, _) = Racks[i]; var sign = Sign(i); if (!By(w, sign, 4) || w.Fact("shore.read." + i) != "" || i == 2 && end is "burnt" or "hung") continue; int k = i;
