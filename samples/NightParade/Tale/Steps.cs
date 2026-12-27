@@ -86,7 +86,7 @@ internal static class Steps
         }
         bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room above the teahouse in Momiji and sleep until the evening" : "Go up to your room above the teahouse in Momiji and sleep";
         if (up) return new("night.sleep", day ? "[look] Sleep until the evening" : "Lie down and sleep", loft) { Near = true };
-        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
+        return stair ? new("night.up", say, Homes.Loft.Landing) { Near = true, Place = "momiji" } : new("night.go", say, Far(h.Feet, Homes.Loft.Foot) < 1.3f || Far(h.Feet, Homes.Loft.Foot) < 3 && Far(h.Feet, Homes.Loft.Landing) < Far(Homes.Loft.Foot, Homes.Loft.Landing) ? Homes.Loft.Landing : Homes.Loft.Foot) { Place = "momiji", Near = Far(h.Feet, Homes.Loft.Foot) < 45, Plain = "The stair is outside, beside the teahouse with the maple" };
     }
 
     // ---------------------------------------------------------------- two old men, and where they lead
