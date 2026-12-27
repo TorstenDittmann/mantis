@@ -1,6 +1,5 @@
-name: Beta bug report
+name: Bug report
 description: Report an install, simulation, MCP, rendering or export failure.
-title: "[Beta] "
 body:
   - type: markdown
     attributes:

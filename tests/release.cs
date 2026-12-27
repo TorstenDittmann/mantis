@@ -101,14 +101,17 @@ void RejectsRebuildFromAnotherVersionOrCommit()
     using var scratch = new Fixture();
     scratch.Feed("0.4.0-beta.1", commit);
     foreach (var (tag, revision) in new[] { ("v0.4.0", commit), ("v0.4.0-beta.1", new string('b', 40)) })
-        Throws<ReleaseError>(() => Release.BetaKit(scratch.Root, scratch.Root, tag, revision), tag);
+        Throws<ReleaseError>(() => Release.Kit(scratch.Root, scratch.Root, tag, revision), tag);
+    // A release without a note of its own.
+    var old = Encoding.UTF8.GetBytes("# Changes\n\n## 0.4.0-beta.0\n\n## 0.4.0-beta.1\n");
+    Throws<ReleaseError>(() => Release.Kit(scratch.Root, scratch.Root, "v0.4.0-beta.1", commit, (_, _) => old), "changes.md");
 }
 
 string Kit(Fixture scratch, string version)
 {
     var archive = scratch.Feed(version, commit);
-    var guide = Encoding.UTF8.GetBytes($"{archive}.sha256\ninstall --version {version}\nupdate --version {version} --allow-downgrade");
-    Release.BetaKit(scratch.Root, scratch.Root, "v" + version, commit, (_, _) => guide);
+    var guide = Encoding.UTF8.GetBytes($"# Changes\n\n## {version}\n\n## 0.0.1\n");
+    Release.Kit(scratch.Root, scratch.Root, "v" + version, commit, (_, _) => guide);
     var build = JsonNode.Parse(Zip.Open(Path.Combine(scratch.Root, archive)).Read($"Mantis-{version}/build.json"))!;
     Check.Equal(commit, (string?)build["commit"]);
     // mise finds the command in bin and keeps the modes of the archive.

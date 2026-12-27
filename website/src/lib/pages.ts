@@ -40,7 +40,7 @@ export const pages = {
     title: "Get started · Mantis",
     headline: "Get started",
     description:
-      "Install the free Mantis beta with the .NET 11 SDK, create a small playable C# game from the terminal and connect your coding agent to it.",
+      "Install Mantis for free with the .NET 11 SDK, create a small playable C# game from the terminal and connect your coding agent to it.",
   },
   open: {
     title: "Open source · Mantis",

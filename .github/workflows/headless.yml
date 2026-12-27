@@ -199,10 +199,10 @@ jobs:
           RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
           tag="${RELEASE_TAG:-$(dotnet run tools/release_tag.cs)}"
-          dotnet run tools/beta_kit.cs -- artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
+          dotnet run tools/kit.cs -- artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
           (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
           (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/session
           echo "sha256=$(sha256sum artifacts/kits/*.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Keep the tested ZIP for the release workflow
         if: inputs.release-tag != ''
@@ -223,8 +223,8 @@ jobs:
           path: |
             artifacts/rebuild/report.json
             artifacts/rebuild/SHA256SUMS
-            artifacts/beta-session/session.json
-            artifacts/beta-session/tick-15.png
+            artifacts/session/session.json
+            artifacts/session/tick-15.png
             artifacts/kits/*.sha256
           if-no-files-found: warn
 

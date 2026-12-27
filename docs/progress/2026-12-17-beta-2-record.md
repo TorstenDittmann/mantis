@@ -1,8 +1,8 @@
 # Mantis 0.4.0-beta.2 release record
 
-[GitHub prerelease](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.2) · [Tagged workflow](https://github.com/TorstenDittmann/mantis/actions/runs/50167718063) · [Installation](beta-start.md) · [Upgrade and rollback](beta-compatibility.md) · [Release checklist](releases.md#release-criteria)
+[GitHub prerelease](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.2) · [Tagged workflow](https://github.com/TorstenDittmann/mantis/actions/runs/50167718063) · [Installation](../install.md) · [Upgrade and rollback](../upgrades.md) · [Release checklist](../releases.md#release-criteria)
 
-The annotated tag `v0.4.0-beta.2` resolves to [9754819f90648acb2615de0fc0de20ffe123b12a](https://github.com/TorstenDittmann/mantis/commit/9754819f90648acb2615de0fc0de20ffe123b12a). This unsigned developer beta is the first published kit from the release workflow. The beta.1 tag remains unchanged. Its [onboarding trial](beta-record.md) is a separate record.
+The annotated tag `v0.4.0-beta.2` resolves to [9754819f90648acb2615de0fc0de20ffe123b12a](https://github.com/TorstenDittmann/mantis/commit/9754819f90648acb2615de0fc0de20ffe123b12a). This unsigned developer beta is the first published kit from the release workflow. The beta.1 tag remains unchanged. Its [onboarding trial](2026-12-17-beta-1-record.md) is a separate record.
 
 ## Distribution
 
@@ -27,9 +27,9 @@ python3 tools/beta_kit.py artifacts/rebuild artifacts/kit --tag "$tag" --commit 
 cmp artifacts/kit/Mantis-0.4.0-beta.2.zip downloads/Mantis-0.4.0-beta.2.zip
 ```
 
-The two raw packages differed only in ZIP timestamps. The [rebuild tool](reproducibility.md) found no changed members, ordering or comments. After timestamp normalization, the two packages matched byte for byte. The locally assembled kit also matched the entire ZIP extracted from the tagged workflow artifact.
+The two raw packages differed only in ZIP timestamps. The [rebuild tool](../reproducibility.md) found no changed members, ordering or comments. After timestamp normalization, the two packages matched byte for byte. The locally assembled kit also matched the entire ZIP extracted from the tagged workflow artifact.
 
-Follow the [clean installation commands](beta-start.md#install-from-the-zip) and the [dev.20 transition](beta-compatibility.md) for the pinned tool. Keep the previous feed when upgrading. Run `python3 -B tests/sdk-upgrade.py artifacts/rebuild/release --previous 0.4.0-dev.20` for the automated recovery exercise.
+Follow the [clean installation commands](../install.md#install-from-the-zip) and the [dev.20 transition](../upgrades.md) for the pinned tool. Keep the previous feed when upgrading. Run `python3 -B tests/sdk-upgrade.py artifacts/rebuild/release --previous 0.4.0-dev.20` for the automated recovery exercise.
 
 ## Open qualification
 

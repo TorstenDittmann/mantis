@@ -113,7 +113,7 @@ static partial class Roadmap
         IEnumerable<string> guides =
         [
             Path.Combine(root, "AGENTS.md"), Path.Combine(docs, "progress.md"),
-            .. Directory.GetFiles(docs, "beta*.md").Order(StringComparer.Ordinal), .. plans,
+            .. new[] { "install.md", "changes.md", "upgrades.md", "feedback.md" }.Select(name => Path.Combine(docs, name)).Where(Path.Exists), .. plans,
         ];
         foreach (var path in guides)
             ValidateLinks(root, path, Read(path));

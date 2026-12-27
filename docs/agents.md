@@ -2,13 +2,13 @@
 
 Use a trusted checkout. The development client can build and run the desktop and browser projects. The game executables and exported site do not start the server.
 
-## First session with the beta
+## First session
 
-Start with the [installed tool](beta-start.md). New games contain a project-specific AGENTS.md. The MCP handshake returns the same exact package version as `mantis --version`, including prerelease labels. This version is independent of the negotiated protocol date.
+Start with the [installed tool](install.md). New games contain a project-specific AGENTS.md. The MCP handshake returns the same exact package version as `mantis --version`, including prerelease labels. This version is independent of the negotiated protocol date.
 
 On a project server call `doctor` with `{}` before building. Read `ready`, `engine`, `project`, `targets` and `issues` in the `mantis.doctor/1` report. A setup failure returns `isError: true` and the JSON report in text content. `targets` says what this computer can build, and `missing` what a phone build still needs. Follow the issue actions, then retry. Restart the server after changing its environment. No paths or environment values are returned. This preflight never builds the project. For a missing Game.csproj use `mantis doctor --project DIR --json` before server launch.
 
-Allow time for the first `check`, `run` or `export_web` when setting your MCP client's tool timeout. With the `wasm-tools` workload installed, `export_web` compiles ahead of time, which adds a minute or two to the first export of a project. The server can stay silent while .NET restores dependencies and compiles. The [independent trial](beta-record.md#independent-first-session) needed just over two minutes for its first check on a busy CPU. If a client times out, cancel the outstanding request before retrying.
+Allow time for the first `check`, `run` or `export_web` when setting your MCP client's tool timeout. With the `wasm-tools` workload installed, `export_web` compiles ahead of time, which adds a minute or two to the first export of a project. The server can stay silent while .NET restores dependencies and compiles. The [independent trial](progress/2026-12-17-beta-1-record.md#independent-first-session) needed just over two minutes for its first check on a busy CPU. If a client times out, cancel the outstanding request before retrying.
 
 For agent-authored models you can export GLB from Sculta directly and put that file in Art. Use a GLB recipe for independent builds. Use the external Sculta adapter below only for automatic rebuilds from text.
 
@@ -22,7 +22,7 @@ The commands `mantis docs`, `mantis docs search climb a ledge` and `mantis docs 
 
 ## Start the server
 
-A game made with `mantis new` of 0.4.0-beta.15 or later is connected already. It has a `.mcp.json` for Claude Code and a `.codex/config.toml` for Codex, which start `mantis mcp --project .`. Open the agent in the game's folder and allow the server when it asks. Codex reads the file only in a project that you trust. `mantis` has to be on the `PATH` of the agent. For another client, or a game made earlier, use the same command.
+A game made with `mantis new` is connected already. It has a `.mcp.json` for Claude Code and a `.codex/config.toml` for Codex, which start `mantis mcp --project .`. Open the agent in the game's folder and allow the server when it asks. Codex reads the file only in a project that you trust. `mantis` has to be on the `PATH` of the agent. For another client, or a game without these files, use the same command.
 
 The rest of this part is for work on the engine itself.
 

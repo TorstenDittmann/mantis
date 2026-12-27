@@ -1,6 +1,6 @@
-# Mantis 0.4.0-beta.14
+# Install Mantis
 
-Build a C# game with a coding agent on a CPU. The game you create can run a verified, deterministic replay, switch between 2D and 3D and export to a browser with WebGPU. The [compatibility notes](beta-compatibility.md) cover upgrade, rollback and known issues.
+Build a C# game with a coding agent on a CPU. The game you create can run a verified, deterministic replay, switch between 2D and 3D and export to a browser with WebGPU. See [what changed](changes.md) in each release and [how to upgrade](upgrades.md) a game.
 
 ## Install
 
@@ -20,10 +20,10 @@ The script downloads the newest release from GitHub, compares it with its SHA-25
 
 | Set this before the command | Effect |
 | --- | --- |
-| `MANTIS_VERSION` | Installs that version, such as `0.4.0-beta.14`. An older one works too. |
+| `MANTIS_VERSION` | Installs that version instead of the newest one. |
 | `MANTIS_NO_PATH` | Any value leaves your PATH and shell profile alone. |
 
-For example, `curl -fsSL .../install.sh | MANTIS_VERSION=0.4.0-beta.14 sh`, or `$env:MANTIS_VERSION = '0.4.0-beta.14'` on a line of its own in PowerShell.
+For example, `curl -fsSL .../install.sh | MANTIS_VERSION=X.Y.Z sh`, or `$env:MANTIS_VERSION = 'X.Y.Z'` on a line of its own in PowerShell.
 
 Check the installation and make a first game.
 
@@ -40,31 +40,13 @@ To remove Mantis, run `dotnet tool uninstall --global Mantis.Cli.Local`.
 
 ### Install with mise
 
-[mise](https://mise.jdx.dev) can install Mantis and .NET together, for one game or for your account. From 0.4.0-beta.15 on, run this in the game's folder. Add `-g` after `use` to get `mantis` in every folder.
+[mise](https://mise.jdx.dev) can install Mantis and .NET together, for one game or for your account. Run this in the game's folder. Add `-g` after `use` to get `mantis` in every folder.
 
 ```sh
-mise use dotnet@11 'github:TorstenDittmann/mantis[prerelease=true]'
+mise use dotnet@11 github:TorstenDittmann/mantis
 ```
 
-Name a version, as in `'github:TorstenDittmann/mantis[prerelease=true]@0.4.0-beta.15'`, to keep a game on the Mantis that it was made with. mise also holds a new release back for a day by default when you ask for the latest, and a named version skips that wait.
-
-### Install an older version with mise
-
-The ZIP of 0.4.0-beta.14 and older has no ready command in it. Put this in `mise.toml` instead and run `mise install`.
-
-```toml
-[tools]
-dotnet = "11"
-
-[tools."github:TorstenDittmann/mantis"]
-version = "0.4.0-beta.14"
-prerelease = true
-version_order = "semver"
-strip_components = 1
-bin_path = "bin"
-depends = ["dotnet"]
-postinstall = '''{% if os() == "windows" %}{% set kit = "%MISE_TOOL_INSTALL_PATH%" %}{% else %}{% set kit = "$MISE_TOOL_INSTALL_PATH" %}{% endif %}dotnet tool install Mantis.Cli.Local --prerelease --source "{{ kit }}/packages" --tool-path "{{ kit }}/bin"'''
-```
+Name a [version](https://github.com/TorstenDittmann/mantis/releases), as in `github:TorstenDittmann/mantis@X.Y.Z`, to keep a game on the Mantis that it was made with. On the first day of a release, mise takes the one before it or says that it found no version. A named version skips that wait.
 
 ### Let an agent set it up
 
@@ -84,21 +66,21 @@ Set up Mantis, a C# game engine, on this computer and make a first game with it.
 
 ### Install from the ZIP
 
-Use the ZIP for a computer without a network, or to keep two versions side by side. Download it from the [release page](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.14) and check it against the supplied SHA-256 before extracting it. On Linux, keep the ZIP and checksum together and run `sha256sum -c Mantis-0.4.0-beta.14.zip.sha256`. On macOS use `shasum -a 256 -c Mantis-0.4.0-beta.14.zip.sha256`. On Windows compare `(Get-FileHash .\Mantis-0.4.0-beta.14.zip).Hash` with the checksum.
+Use the ZIP for a computer without a network, or to keep two versions side by side. Download it from the [release page](https://github.com/TorstenDittmann/mantis/releases/latest) and check it against the supplied SHA-256 before extracting it. On Linux, keep the ZIP and checksum together and run `sha256sum -c Mantis-*.zip.sha256`. On macOS use `shasum -a 256 -c Mantis-*.zip.sha256`. On Windows compare `(Get-FileHash .\Mantis-*.zip).Hash` with the checksum.
 
 The archive includes the Mantis package, the same tool unpacked with a command in `bin` for mise, SDK selection file and license. Keep the package for rollbacks. Run this in the extracted folder, because `./packages` is a folder in it.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.14
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages
 ```
 
 The command is then `./tools/mantis`, or `./tools/mantis.exe` on Windows.
 
 ## Connect an agent
 
-From 0.4.0-beta.15 on `mantis new` writes the settings that connect an agent. Open Claude Code or Codex in the `Tidepool` folder and allow the `mantis` server when it asks. Claude Code reads `.mcp.json` and Codex reads `.codex/config.toml`, once you trust the project. Both start the `mantis` command, so it has to be on your `PATH`.
+`mantis new` writes the settings that connect an agent. Open Claude Code or Codex in the `Tidepool` folder and allow the `mantis` server when it asks. Claude Code reads `.mcp.json` and Codex reads `.codex/config.toml`, once you trust the project. Both start the `mantis` command, so it has to be on your `PATH`.
 
-For another agent, add a local stdio server with the command `mantis` and the arguments `mcp --project .`, started in the folder of the game. A game from an earlier version has no such files. Copy them from a new one, or add the server by hand:
+For another agent, add a local stdio server with the command `mantis` and the arguments `mcp --project .`, started in the folder of the game. A game made with a beta may not have these files. Copy them from a new one, or add the server by hand:
 
 ```json
 {
@@ -140,4 +122,4 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 
 ## If something goes wrong
 
-Run `mantis doctor --project Tidepool --json` and follow the issue actions. Share a minimal example using the [feedback guide](beta-feedback.md). Include the CLI version, seed and first failing tick. Inspect recordings before sharing. The generated project includes everything needed to keep developing independently of the engine checkout.
+Run `mantis doctor --project Tidepool --json` and follow the issue actions. Share a minimal example using the [feedback guide](feedback.md). Include the CLI version, seed and first failing tick. Inspect recordings before sharing. The generated project includes everything needed to keep developing independently of the engine checkout.

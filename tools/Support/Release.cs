@@ -98,7 +98,7 @@ public static partial class Release
     /// Package a verified, unsigned Mantis SDK with instructions from its source revision. Returns the checksum line.
     /// source reads a file at the rebuilt revision; it defaults to git show.
     /// </summary>
-    public static string BetaKit(string rebuild, string destination, string? tag = null, string? commit = null,
+    public static string Kit(string rebuild, string destination, string? tag = null, string? commit = null,
         Func<string, string, byte[]>? source = null)
     {
         source ??= GitShow;
@@ -128,8 +128,8 @@ public static partial class Release
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
         {
             ["packages/" + package] = data, ["LICENSE"] = Source("LICENSE"), ["global.json"] = Source("global.json"),
-            ["README.md"] = Source("docs/beta-start.md"), ["beta-compatibility.md"] = Source("docs/beta-compatibility.md"),
-            ["beta-feedback.md"] = Source("docs/beta-feedback.md"),
+            ["README.md"] = Source("docs/install.md"), ["changes.md"] = Source("docs/changes.md"),
+            ["upgrades.md"] = Source("docs/upgrades.md"), ["feedback.md"] = Source("docs/feedback.md"),
             ["build.json"] = Encoding.UTF8.GetBytes(build.ToJsonString(Indented) + "\n"),
         };
         foreach (var (file, bytes) in Unpacked(data))
@@ -138,10 +138,9 @@ public static partial class Release
             files[file] = Encoding.UTF8.GetBytes(text);
         if (!files.ContainsKey("lib/mantis.dll"))
             throw new ReleaseError("The distribution package holds no mantis.dll for the kit's bin folder.");
-        var pin = new Regex(@"--version " + Regex.Escape(version) + @"(?=\s|$)", RegexOptions.Multiline);
-        string readme = Encoding.UTF8.GetString(files["README.md"]), compatibility = Encoding.UTF8.GetString(files["beta-compatibility.md"]);
-        if (!pin.IsMatch(readme) || !pin.IsMatch(compatibility) || !readme.Contains($"Mantis-{version}.zip.sha256"))
-            throw new ReleaseError("The install instructions do not reference this package version.");
+        // The website names the version of the first entry, so it has to be this one.
+        if (Regex.Match(Encoding.UTF8.GetString(files["changes.md"]), @"^## (\S+)", RegexOptions.Multiline).Groups[1].Value != version)
+            throw new ReleaseError($"The first entry of docs/changes.md is not {version}.");
         files["SHA256SUMS"] = Encoding.UTF8.GetBytes(string.Concat(files.Select(f => $"{Sha(f.Value)}  {f.Key}\n")));
         Directory.CreateDirectory(destination);
         var name = "Mantis-" + version;
