@@ -32,7 +32,7 @@ internal sealed class Air
     /// <summary>The id of a mesh that nobody sees and that casts no shadow, but under which no snow lies: ground that is warm. Hang it low over it, because the wind carries the flakes sideways.</summary>
     public const string WarmGround = "warm-ground";
     // What somebody carries keeps nothing dry: it would drag a hole through the snow behind them.
-    private static bool Keeps(Batch b) => b.Id == WarmGround || !(b.Id is { } id && id.StartsWith("home-") && !b.StaticTransforms) && (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
+    private static bool Keeps(Batch b) => b.Id == WarmGround || !b.FirstPerson && (b.StaticTransforms || b.Id != null) && !(b.Id is { } id && id.StartsWith("home-") && !b.StaticTransforms) && (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
     private Spell _spell = Spell.Clear; private bool _fresh = true;
 
     /// <summary>From 0 by day to 1 once it is dark.</summary>
@@ -133,5 +133,5 @@ internal sealed class Air
     }
 
     /// <summary>Called last: roofs keep rain and snow off, drops burst on what lies under the open sky, and eaves drip.</summary>
-    public void Cover(Canvas canvas, ProjectGame game) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; else if (Pass.Castle.Roof(canvas) is { } hall) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hall] }; else if (Pass.Roots.Roof(canvas) is { } hill) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hill] }; _shelter.Update(canvas.Scene, wait: game.Whole); if (canvas.Scene.Weather is { Shelters.Length: 0 }) _splashes.Draw(canvas.Scene); } }
+    public void Cover(Canvas canvas, ProjectGame game) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; else if (Pass.Castle.Roof(canvas) is { } hall) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hall] }; else if (Pass.Roots.Roof(canvas) is { } hill) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hill] }; if (Tale.Stones.Roof(canvas, game) is { } parasol) canvas.Scene.Weather = canvas.Scene.Weather! with { Shelters = [.. canvas.Scene.Weather!.Shelters, parasol] }; _shelter.Update(canvas.Scene, wait: game.Whole); if (canvas.Scene.Weather is { Shelters.Length: 0 }) _splashes.Draw(canvas.Scene); } }
 }

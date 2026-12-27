@@ -35,6 +35,13 @@ public sealed class ScreenShaderTests
         Assert.Throws<ArgumentException>(() => new ScreenShader("x", ["a"], [Vector4.Zero], "fn other() {}", "g"));
     }
 
+    [Theory]
+    [InlineData("void screen(inout vec3 color, ScreenInput i) { color = screenColor(i.uv); }", true)]
+    [InlineData("void screen(inout vec3 color, ScreenInput i) { color *= .5; }", false)]
+    [InlineData("void screen(inout vec3 color, ScreenInput i) { color = screenColor(i.uv) + mantisGrade(vec3(1.), i.uv); }", false)]
+    public void OnlyFunctionsThatReadFinishedNeighborsGetThePictureGradedOnce(string glsl, bool reads) =>
+        Assert.Equal(reads, new ScreenShader("x", [], [], Wgsl, glsl).ReadsPicture);
+
     [Fact]
     public void EffectsCarryTexturesThatSurviveThePreparedFile()
     {

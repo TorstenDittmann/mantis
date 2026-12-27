@@ -39,6 +39,8 @@ internal sealed class Wilds
 
     /// <summary>How much of the sea is still, from 0 to 1.</summary>
     public float Quiet;
+    /// <summary>The nearest water of the sea, or nothing when it is far.</summary>
+    public Vector3 Sea => _coast > 0 ? _sea : default;
 
     public void Tick(ProjectGame w, float calm)
     {

@@ -20,7 +20,7 @@ internal sealed class Dwelling
     public Dwelling(Townhouse house, Homestead lot, float deep, int side, Action<Dwelling, Maker, Maker> things)
     {
         House = house; Lot = lot; Number = house.Seed; Side = side; _things = things; Door = Array.IndexOf(house.Front, Opening.Door); X = house.X - .08f; Z = deep / 2; float left = -house.X + Door * Ken; Edge = side > 0 ? left + Ken + .02f : left - .02f;
-        Home = new() { House = new($"dwelling-{Number}", Build, house.X + 1.4f) { Plain = 6 }, At = lot.On(0, 0, house.Z - .08f - Z), Turn = lot.Turn, Aloft = true, Near = house.X + 2.4f, Room = new(X, 0, Z), Daylit = .55f, Moonlit = .32f, Rise = Raised * .3f, Walls = Boxes, Step = 1.2f };
+        Home = new() { House = new($"dwelling-{Number}", Build, house.X + 1.4f) { Plain = 6 }, At = lot.On(0, 0, house.Z - .08f - Z), Turn = lot.Turn, Aloft = true, Near = house.X + 2.4f, Room = new(X, 0, Z), Daylit = .55f, Moonlit = .16f, Window = new(side * X * .30f, 1.78f, Z - .42f), Rise = Raised * .3f, Walls = Boxes, Step = 1.2f };
         _shut = new($"dwelling-shade-{Number}", (m, _, _) => m.Flat(Looks.Dark, new(left, -.1f, Z), new(Ken, 0, 0), new(0, Lintel + .4f, 0), Vector3.UnitZ), 2);
     }
     public Vector3 On(Vector3 p) => Home.On(p.X, p.Y, p.Z);
