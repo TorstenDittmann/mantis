@@ -21,7 +21,7 @@ internal static class Graves
         var all = new List<Pit>(); foreach (int x in (int[])[-1539, -1544, -1549, -1523, -1518, -1513]) for (int z = 405; z <= 433; z += 3) { var p = new Pit(x + (x > -1531 && z > 424 ? 1 : 0), z + (x is -1544 or -1518 ? 1 : 0)); if (Far(p.Mid, Middle) > 19.5f) continue; if (Isle.RoadOff(p.X, p.Z) < 3.6f || Isle.RoadOff(p.X + 2, p.Z + 1) < 3.6f || Isle.RoadOff(p.X, p.Z + 1) < 3.6f || Isle.RoadOff(p.X + 2, p.Z) < 3.6f) continue; all.Add(p); } return [.. all];
     });
     private static Pit Next(Vector3 to, params Pit[] not) => Pits.Value.Where(p => !not.Contains(p)).MinBy(p => Far(p.Mid, to));
-    private static readonly Lazy<Pit> Bed = new(() => Next(new(-1538, 0, 421))), Child = new(() => Next(new(-1543, 0, 411), Bed.Value)), Digs = new(() => Next(new(-1522, 0, 415), Bed.Value, Child.Value)), Yours = new(() => Next(new(-1522, 0, 427), Bed.Value, Child.Value, Digs.Value));
+    private static readonly Lazy<Pit> Bed = new(() => Next(new Vector3(-1538, 0, 421))), Child = new(() => Next(new(-1543, 0, 411), Bed.Value)), Digs = new(() => Next(new(-1522, 0, 415), Bed.Value, Child.Value)), Yours = new(() => Next(new(-1522, 0, 427), Bed.Value, Child.Value, Digs.Value));
     private static readonly Lazy<HashSet<(int, int)>> Low = new(() => [.. Pits.Value.SelectMany(p => Enumerable.Range(0, 6).Select(i => (p.X + i % 3, p.Z + i / 3)))]);
 
     /// <summary>The land with the pits in it. It asks the roads where they lie, and they ask the land before there were any.</summary>
@@ -49,9 +49,18 @@ internal static class Graves
 
     /// <summary>Where his words come from, for the ears.</summary>
     internal static Vector3? Voice(ProjectGame w, string text) => By(w, Middle, 30) && !Asleep(w) && (text.Contains("says the gravedigger") || text.Contains("“It takes me a day") || text.Contains("When a child is born") || text.Contains("not had work")) ? Feet(w) + new Vector3(0, Day(w) ? 1.45f : .85f, 0) : null;
+    private static Vector3 Rest => In(Digs.Value, 0, Deep + .3f, 1.6f);
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; string end = End(w); if (end is "yours" or "trees") return w.Fact("graves.thanks") != "" ? null : end == "yours" ? ("[look] Look what lies in the grave that is as long as you", In(Yours.Value, .3f, Deep + .06f)) : ("[look] Look at what hangs in the smallest cherry", In(Child.Value, -1.45f, Deep + .55f)); if (end != "") return null;
+        bool talked = w.Fact("graves.talk") != ""; if (talked && w.Fact("graves.long") == "") return ("[look] Look at the edge of the grave that was made longer", In(Child.Value, 0, Deep + .1f, .62f)); if (Asleep(w)) return ("[look] Sit down and wait for the morning. The gravedigger sleeps", Rest);
+        return (talked ? "[look] Tell the gravedigger what to do with the graves" : "[look] Talk to the gravedigger", Feet(w) + new Vector3(0, Day(w) ? 1.45f : .85f, 0));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!By(w, Middle, 30)) yield break; string end = End(w); bool saw = w.Fact("graves.long") != "";
+        if (end == "" && Asleep(w) && By(w, Rest, 3.5f)) yield return Steps.Morning("graves.morning", Rest, "Somebody snores under the ground. When it gets light he climbs out, one hand on the board, and takes the hoe.");
         var mark = In(Child.Value, 0, Deep + .1f, .62f); if (!saw && By(w, mark, 3.2f)) yield return new("graves.long", mark, "Look at the edge", g => { g.Facts["graves.long"] = "1"; g.Cue("rub", mark, .3f); g.Tell("It was dug for a child. Then it was made longer, and later once more.", 400); }) { Reach = 2.7f };
         var bed = In(Bed.Value, -.35f, Deep + .06f); if (w.Fact("graves.bed") == "" && !Asleep(w) && By(w, bed, 3.2f)) yield return new("graves.bed", bed, "Look into the grave with the lamp", g => { g.Facts["graves.bed"] = "1"; g.Cue("cloth", bed, .4f); g.Tell("A mat, a blanket, a bowl. The straw is worn where a man lies. The edge of the board is worn dark where a hand holds on, getting up.", 440); }) { Reach = 3.0f };
         if (end == "yours" && w.Fact("graves.thanks") == "" && In(Yours.Value, .3f, Deep + .06f) is var gift && By(w, gift, 3.4f)) yield return new("graves.thanks", gift, "Look what lies in it", g => { g.Facts["graves.thanks"] = "1"; g.Charms++; g.Cue("paper", gift, .8f); g.Tell("It is exactly as long as you are. At the bottom lies a charm, and a finger has written in the earth: “Not yet.”", 420); }) { Reach = 3.2f };

@@ -5,7 +5,7 @@ namespace MantisProject.Folk;
 
 /// <summary>
 /// Somebody in the street of Momiji, sixty centimetres before the eye of the picture, in the light that the island has at that hour. Everybody's eyes are at the same height, so that ten faces can lie beside each other.
-/// NIGHT_STAGE=faces:NAME@HOUR, or faces:NAME+NAME+NAME@HOUR for one after the other, twelve ticks each from the sixtieth on. After the name follow "lamp" for a paper lantern on the right, "rain" for rain, "walks" for going across the picture, "begins" for rain that begins at the ninetieth tick and stops again, "sign" for the sign over whom one has to talk to, "open" for the end of the street, where nothing is stretched over it, "talk" for a line that is being said, "says" for one of their own, "lies" for one that is not true, and "sits" for sitting down after a while and getting up again, "habit" for what the hands do by themselves, and in a "group" "stands" for sticks, bundles and sitting on the heels, and "asked" for a line that all of them say from the hundred and twentieth tick on.
+/// NIGHT_STAGE=faces:NAME@HOUR, or faces:NAME+NAME+NAME@HOUR for one after the other, twelve ticks each from the sixtieth on. After the name follow "lamp" for a paper lantern on the right, "rain" for rain, "walks" for going across the picture, "begins" for rain that begins at the ninetieth tick and stops again, "fact=hunt.mill=settled" for something that has happened, "sign" for the sign over whom one has to talk to, "open" for the end of the street, where nothing is stretched over it, "talk" for a line that is being said, "says" for one of their own, "lies" for one that is not true, and "sits" for sitting down after a while and getting up again, "habit" for what the hands do by themselves, and in a "group" "stands" for sticks, bundles and sitting on the heels, and "asked" for a line that all of them say from the hundred and twentieth tick on.
 /// </summary>
 internal static class Portrait
 {
@@ -16,7 +16,7 @@ internal static class Portrait
 
     public static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
-        _words = words; if (words.Contains("rain")) Blade.Drill.Rains = true; if (words.Contains("sign")) Needed.Forced = words[1].Split('+')[0]; var from = At + Ahead * 3.4f; return (from, Math.Atan2(Ahead.X, Ahead.Z));
+        _words = words; if (words.Contains("rain")) Blade.Drill.Rains = true; if (words.Contains("sign")) Needed.Forced = words[1].Split('+')[0]; foreach (string fact in words) if (fact.StartsWith("fact=", StringComparison.Ordinal) && fact.Split('@')[0].Split('=') is [_, var name, var value]) w.Facts[name] = value; var from = At + Ahead * 3.4f; return (from, Math.Atan2(Ahead.X, Ahead.Z));
     }
 
     public static void Draw(Canvas canvas, ProjectGame w)
