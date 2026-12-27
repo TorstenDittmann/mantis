@@ -102,11 +102,12 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => Mood == Bears_.Strikes && !Feints && Armed && !_hit && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : -1;
     public override int Seems => Feints && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : Soon;
+    public override string NowComes => Feints ? "" : role == 0 ? "sword" : "short";
     public override void Touch()
     {
         var h = w.Hunter; if (Mood != Bears_.Strikes || Feints || _hit || !Armed || h.Act is Act.Down or Act.Held) return; int t = Ticks - Now.Winds; if (t < 1 || t > Now.Falls) return;
         var (_, _, d) = Closest(Body[Steel].A, Body[Steel].B, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, h.Crouched ? .95f : 1.45f, 0)); var (_, _, before) = Closest(Before[Steel].A, Before[Steel].B, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, h.Crouched ? .95f : 1.45f, 0)); if (MathF.Min(d, before) > .30f) return;
-        _hit = true; var answer = h.Struck(_quick ? 6 : Now.Hurts, Feet, true, role == 0 ? "sword" : "short"); var on = h.Eyes + Scale(Ahead, -.7f); if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); if (answer == Answer.Miss && h.Dodging && !_quick) Sly = role == 0; if (answer != Answer.Parried) return;
+        _hit = true; var answer = h.Struck(_quick ? 6 : Now.Hurts, Feet, true, _quick ? "sword-quick" : role == 0 ? "sword" : "short"); var on = h.Eyes + Scale(Ahead, -.7f); if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); if (answer == Answer.Miss && h.Dodging && !_quick) Sly = role == 0; if (answer != Answer.Parried) return;
         // Beaten aside, his arm goes with the blade. The second time it does not come back.
         w.Cue("clash", on, 1); if (_quick) { Go(Bears_.Guards); return; } Parried++; Sly = role == 0; _way = Scale(Unit(Flat(Feet - h.Feet)), 1); if (Parried >= 2) Loses(); else Go(Bears_.Reels);
     }
@@ -120,7 +121,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
         if (!Here) return 0; Struck_ = (Age, at); if (role == 1 && part == Lamp && all.Lit) { all.Darkens(Paper); w.Cue("paper", at, 1); all.Struck(this); return 0; }
         if (part == Steel && Armed) { w.Cue("clash", at, .9f); all.Struck(this); if (Mood == Bears_.Reels && (Parried > 0 || role != 0)) Loses(); return 0; }
         // A quick cut at somebody who stands with his blade before him only meets the blade. He has seen how you do it, and shows you something.
-        if (role == 0 && Armed && force <= 9 && (Mood == Bears_.Guards || Feints) && all.Mood == Asks.Fights && Dot(Unit(Flat(w.Hunter.Feet - Feet)), Ahead) > .5f) { w.Cue("clash", at, .9f); all.Struck(this); Sly = true; if (Feints) Quick(); return 0; }
+        if (role == 0 && Armed && force <= 9 && (Mood == Bears_.Guards || Feints) && all.Mood == Asks.Fights && Dot(Unit(Flat(w.Hunter.Feet - Feet)), Ahead) > .5f) { w.Cue("clash", at, .9f); Lessons.Of(w).Slid(w, "guard", 3); all.Struck(this); Sly = true; if (Feints) Quick(); return 0; }
         float cost = force * (part == Skull ? 1.5f : part == Legs ? .7f : 1) * (Open ? 1.3f : 1); Wounds += cost; Hurt[part] += cost; Health -= cost; w.Cue("flesh", at, .7f); all.Struck(this); if (Health <= 0) { Health = 0; Go(role == 0 ? Bears_.Falls : Bears_.Kneels); all.Fell(this); return cost; }
         if (role == 0 && Mood == Bears_.Reels) { if (force <= 9) Ticks = Math.Max(Ticks, 42); return cost; } if (Mood != Bears_.Strikes || Ticks < Now.Winds - 10 || force > 9) { _way = Unit(Flat(Feet - w.Hunter.Feet)); Go(Bears_.Reels); if (role == 0 && force <= 9) Ticks = 34; } return cost;
     }

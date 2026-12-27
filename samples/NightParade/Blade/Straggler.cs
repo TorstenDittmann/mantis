@@ -117,12 +117,13 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
 
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => Mood is Alone.Drills or Alone.Fights && !_hit && Ticks >= 0 && Ticks <= Winds[Stroke] + 4 ? Winds[Stroke] + 4 - Ticks : -1;
+    public override string NowComes => Mood != Alone.Fights || _low ? "" : Stroke != 2 ? "spear" : "butt";
     public override void Touch()
     {
         var h = w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || Mood is not (Alone.Drills or Alone.Fights)) return; int t = Ticks - Winds[Stroke]; if (t is < 1 or > Arrives + 2) return;
         if (Stroke is < 2 or Long) { var (hand, tip) = Soldier.Spear(Pose, false, Short); var (_, _, d) = Closest(Mix(hand, tip, .5f), tip, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, h.Crouched ? .95f : 1.45f, 0)); if (d > .30f || Far(h.Feet, Feet) < (Stroke == Long ? 1.6f : 1.0f)) return; }
         else { var to = Flat(h.Feet - Feet); if (t < Arrives - 2 || Length(to) > 1.75f || Dot(Unit(to), Ahead) < .35f) return; }
-        _hit = true; var answer = h.Struck(_low ? 8 : Mood == Alone.Fights ? 13 : 9, Feet, !_low, Mood == Alone.Drills ? "drill" : Stroke != 2 ? "spear" : "butt"); var on = h.Eyes + Scale(Ahead, -.8f);
+        _hit = true; var answer = h.Struck(_low ? 8 : Mood == Alone.Fights ? 13 : 9, Feet, !_low, Mood == Alone.Drills ? "drill" : _low ? "butt-low" : Stroke != 2 ? "spear" : "butt"); var on = h.Eyes + Scale(Ahead, -.8f);
         if (answer == Answer.Miss && h.Dodging && Mood == Alone.Fights && Stroke != 2) { if (Stroke == Long) (Stroke, Ticks, _hit, _low) = (2, Winds[2] - 30, false, true); else _long = true; return; }
         if (answer == Answer.Parried) { Answered++; w.Cue("wood", on, 1); if (Stroke == Long) { (Stroke, Ticks, _hit, _low) = (2, Winds[2] - 24, false, true); return; } if (Mood == Alone.Fights) { _long = true; _way = Scale(Right(Ahead), Age % 2 * 2 - 1); _rest = 66; var rest = _rest; Go(Alone.Reels); _rest = rest; } } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); else if (answer == Answer.Blocked) w.Cue("wood", on, .8f);
     }

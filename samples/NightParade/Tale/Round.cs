@@ -106,7 +106,7 @@ internal static partial class Round
         {
             if (!Up) return 0; var a = Who;
             // An umbrella whose blow was turned away opens itself wide. A quick cut slides off the oiled paper. A heavy one goes through paper and ribs.
-            if (a.Act == "wide" && !ring.Quiet) { if (force <= 9) { w.Cue("paper", at, .7f); w.Cue("bar-knock", at, .4f); return 0; } if (Lives > 1) Lives = 1; w.Cue("paper", at, 1.4f); w.Cue("wood", at, .8f); }
+            if (a.Act == "wide" && !ring.Quiet) { if (force <= 9) { w.Cue("paper", at, .7f); w.Cue("bar-knock", at, .4f); Blade.Lessons.Of(w).Slid(w, "wide", 1); return 0; } if (Lives > 1) Lives = 1; w.Cue("paper", at, 1.4f); w.Cue("wood", at, .8f); }
             ring.Cuts.Add((w.Tick, at)); if (Still) { if (!ring.Quiet) { Go(Moods.Back); return 0; } Health = 0; } else Health -= force * (Open ? 1.45f : 1) * (part == 2 ? 1.2f : 1);
             w.Cue(a.Kind is Kind.Kasa or Kind.Lamp ? "paper" : a.Kind == Kind.Armour ? "bar-knock" : a.Kind == Kind.Wet ? "wade" : "cloth", at, .9f); w.Cue("cut", at, .5f); if (Health <= 0 && !Still && Breaks(at)) return force; if (Health <= 0) { Health = 0; w.Facts["round.fell"] = w.Fact("round.fell") + "," + a.Seed; Go(Moods.Falls); w.Cue("sigh", at, ring.Quiet ? .4f : .8f); if (a.Kind == Kind.Lamp) a.Act = "hurt"; return force; }
             Go(Moods.Open); if (a.Kind is Kind.Lamp or Kind.Kappa) a.Act = "hurt"; return force;

@@ -182,6 +182,7 @@ internal sealed class Spirit : Foe
         if (!Lodged && Health <= 50) { Health = 50; Go(SpiritMood.Out); _w.Stop(6); } else if (Health <= 0) Fall(true); return cost;
     }
     /// <summary>Its own name lets it forget for a moment what it wanted. A strange one makes it blaze.</summary>
+    public override bool HeedsPaper => _w.Fact("lantern.name") != "" && Mood == SpiritMood.Stalk;
     public override void Named(bool right) { if (right) { Glow = .1f; Go(SpiritMood.Gutter); } else { Glow = 1; Fury += .3f; Anger(); } }
     public override bool Bite() => false;
 

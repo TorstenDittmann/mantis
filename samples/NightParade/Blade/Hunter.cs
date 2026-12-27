@@ -163,7 +163,7 @@ internal sealed partial class Hunter(ProjectGame game)
     public string LastBlow { get; private set; } = "";
     public void Learn(string blow)
     {
-        if (game.Tick - _learned < 40 || Knows(blow) || blow is "stone") return; _learned = game.Tick;
+        Lessons.Of(game).Answered(blow); if (game.Tick - _learned < 40 || Knows(blow) || blow is "stone") return; _learned = game.Tick;
         game.Facts["knows." + blow] = game.Fact("knows." + blow) == "" ? "1" : "2"; if (Knows(blow) && !game.Ape.Calmed) game.Once("You have seen this one before.", 110);
     }
 
@@ -471,7 +471,7 @@ internal sealed partial class Hunter(ProjectGame game)
     {
         if (Act is Act.Down or Act.Held || Flying || Round is > 0 and < Rounds - 6) return Answer.Miss;
         if (Dodging) { Learn(how); return Answer.Miss; }
-        LastBlow = how; var to = Unit(Flat(from - Feet));
+        LastBlow = how; var to = Unit(Flat(from - Feet)); bool turns = parry;
         bool facing = Dot(to, Ahead) > .35f;
         if (Guarding && facing)
         {
@@ -480,7 +480,7 @@ internal sealed partial class Hunter(ProjectGame game)
                 Learn(how); SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20; _ripe = how is not ("stone" or "drill");
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);
                 game.Stop(6); Shake = .5f;
-                if (how is "drill" or "dark-hop") { /* an umbrella wants something else now */ } else if (how != "stone" && Learnt && game.Rival != game.Ape) game.Once("[fire] At once, and the blade goes round", 110); else if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
+                if (how is "drill" or "dark-hop") { /* an umbrella wants something else now */ } else if (how != "stone" && Learnt && game.Rival != game.Ape) game.Once("[fire] At once, and the blade goes round", 110); else if (how != "stone") { if (game.Fact("key.cut") == "") game.Tell("[fire] Turned away. Now cut", 110); else game.Once("Turned away. Now.", 70); } else game.Facts["knows.stone"] = "1";
                 return Answer.Parried;
             }
             if (!parry && Braces(to, how) is { } stood) return stood;
@@ -493,7 +493,7 @@ internal sealed partial class Hunter(ProjectGame game)
         }
         // Both arms from above, or a body out of the air, sweep you off your feet. So does any blow when you have no breath left.
         if (Act == Act.Thrown) damage *= 1.25f; else if (how is "slam" or "leap" or "sumo" || _broken == 80) { Throw(Scale(to, how == "leap" ? -4 : -3), how == "leap" ? .5f : .3f, damage); game.Stop(6); return Answer.Hit; }
-        Wound(damage, to); if (Act == Act.Thrown) { game.Stop(5); return Answer.Hit; }
+        Lessons.Of(game).Hit(game, how, turns); Wound(damage, to); if (Act == Act.Thrown) { game.Stop(5); return Answer.Hit; }
         _push = Scale(to, how is "slam" or "leap" ? -.2f : -.12f);
         if (Health > 0) Go(Act.Reel);
         // The arm goes first. From the front it is thrown out and back, from the side across the body.
