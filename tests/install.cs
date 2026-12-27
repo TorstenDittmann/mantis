@@ -59,6 +59,12 @@ return await Check.Run(() =>
 
     // Windows still ships 5.1, and PowerShell 7 comes from the store. iex is what the documented command uses.
     var script = Path.Combine(Repo.Root, windows ? "install.ps1" : "install.sh");
+    // The PATH of the account as the registry holds it, with variables such as %USERPROFILE% unexpanded.
+    string AccountPath() => Run(home, "powershell", ["-NoProfile", "-Command", "(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')"]);
+    if (windows)
+        // GitHub's machines have %USERPROFILE%\.dotnet\tools on the PATH already, which must not stand for the folder of this test.
+        environment["USERPROFILE"] = Directory.CreateDirectory(Path.Combine(home, "profile")).FullName;
+    var before = windows ? AccountPath() : "";
     foreach (var shell in windows ? new[] { "powershell", "pwsh" } : ["sh"])
     {
         string Install(string directory, params (string, string)[] changes) => windows
@@ -78,8 +84,9 @@ return await Check.Run(() =>
         // Installing twice must not add the folder twice.
         if (windows)
         {
-            var path = Run(home, shell, ["-NoProfile", "-Command", "(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')"]);
-            Check.Equal(1, path.Split(';').Count(entry => entry.TrimEnd('\\') == tools));
+            var path = AccountPath();
+            Check.That(path.Split(';').Count(entry => entry.TrimEnd('\\') == tools) == 1, $"{tools} should be there once: {path}");
+            Check.That(path.StartsWith(before.TrimEnd(';')), $"The PATH was {before} and is {path}");
         }
         else
         {
