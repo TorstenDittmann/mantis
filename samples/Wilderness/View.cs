@@ -21,7 +21,6 @@ internal sealed class View : IDisposable
     private readonly MaterialGlobals _globals;
     private readonly Scene _scene = new();
     private readonly DetailStream _details = new() { Ahead = Valley.Ahead };
-    private readonly HashSet<TerrainTile> _ready = [];
     private bool _started;
 
     public View(ProjectGame game)
@@ -79,7 +78,7 @@ internal sealed class View : IDisposable
         var around = new Scene { ViewProjection = new CameraPose(eye, eye - Vector3.UnitZ, 1).ViewProjection(16f / 9, .1f, 3200), LodPixelError = shown._scene.LodPixelError };
         around.Lighting = new(Identity, new(eye, 0), default, default, default);
         var projection = LodProjection.Create(around.ViewProjection, 1920, 1080, around.LodPixelError);
-        var tiles = game.Terrain.Tiles.Where(shown._ready.Add).ToArray();
+        var tiles = game.Terrain.Tiles.ToArray();
         for (int i = 0; i < tiles.Length; i++)
         {
             shown._ground.Get(tiles[i], projection);
@@ -121,24 +120,10 @@ internal sealed class View : IDisposable
         // The eye opens below the trees.
         sky.Apply(_scene, .9f * Valley.Shade(camera.Eye.X, camera.Eye.Z));
         _ground.AppendVisible(_scene, (int)(1080 * aspect), 1080);
-        Prepare(game.Terrain, LodProjection.Create(_scene.ViewProjection, (int)(1080 * aspect), 1080, _scene.LodPixelError));
         _plants.Append(_scene);
         _scene.Batches.Add(_land);
         _scene.Batches.AddRange(_cairn);
         return _scene;
-    }
-
-    // The ground mixes its materials for each tile once, when it first comes into view. Do that for one more tile in every
-    // frame, or a cut to another camera does it for the whole picture at once.
-    private void Prepare(Terrain terrain, in LodProjection projection)
-    {
-        _ready.RemoveWhere(tile => !terrain.Contains(tile));
-        foreach (var tile in terrain.Tiles)
-        {
-            if (!_ready.Add(tile)) continue;
-            _ground.Get(tile, projection);
-            return;
-        }
     }
 
     // Everything beyond the resident ground as one mesh: fine cells near the trail and wide ones towards the horizon.

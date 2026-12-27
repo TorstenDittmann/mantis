@@ -748,4 +748,65 @@ public class TerrainFoliageTests
         foliage.Append(View(.5f), 1);
         Assert.Equal(0, reads);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void IncrementalPlacementResumesInOrderAndRetainsTheLastCompletePatch(bool placed)
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        terrain.Load(default);
+        int calls = 0;
+        var owner = Thread.CurrentThread;
+        ScatterSource source = placed ? new PlacedPlants([.. Enumerable.Range(0, 400).Select(i => new PlacedPlant(i % 20 + .5f, i / 20 + .5f))])
+            : new TerrainScatter(3, 1, (_, _) => { calls++; return 1; });
+        var layer = new FoliageLayer(source, new FoliageLevel(0, Fine))
+        {
+            Shadow = Coarse, ShadowReach = 100,
+            Tint = p => { calls++; Assert.Same(owner, Thread.CurrentThread); return p.Tint; }
+        };
+        using var live = new TerrainFoliage(terrain, layer) { Background = true, Incremental = true };
+        var stream = new DetailStream { TerrainSamples = 61, TerrainUploadBytes = 1 };
+        Scene Draw()
+        {
+            calls = 0;
+            var scene = View(0, stream);
+            live.Append(scene);
+            if (!stream.Wait) Assert.InRange(calls, 0, stream.TerrainSamples);
+            return scene;
+        }
+
+        Assert.Empty(Draw().Batches);
+        Assert.True(live.Waiting > 0);
+        terrain.Set(4, 4, 3);
+        Draw();
+        terrain.Unload(default);
+        Assert.Empty(Draw().Batches);
+        Assert.Equal(0, live.Waiting);
+        terrain.Load(default);
+        var scene = Draw();
+        bool split = false;
+        for (int n = 0; live.Waiting > 0; n++)
+        {
+            Assert.True(n < 100);
+            scene = Draw();
+            if (scene.Batches.Count == 1) split = true;
+        }
+        Assert.True(split);
+        using var direct = new TerrainFoliage(terrain, layer);
+        var expected = View(0);
+        direct.Append(expected);
+        Assert.Equal(direct.Plants, live.Plants);
+        Assert.Equal(expected.Batches.SelectMany(b => b.Instances), scene.Batches.SelectMany(b => b.Instances));
+        terrain.Deform(new(8, 8), 6, -4);
+        Assert.Equal(scene.Batches.Select(b => b.Instances), Draw().Batches.Select(b => b.Instances));
+        stream.Wait = true;
+        var complete = Draw();
+        Assert.Equal(0, live.Waiting);
+        Assert.Equal(Places(complete, RenderPass.Color), Places(complete, RenderPass.Shadow));
+        Assert.All(Places(complete, RenderPass.Color), p => Assert.Equal(terrain.Height(p.X, p.Z), p.Y));
+        live.MaxInstanceBytes = 0;
+        Assert.Empty(Draw().Batches);
+        Assert.Equal(0, live.InstanceBytes);
+    }
 }
