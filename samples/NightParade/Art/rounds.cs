@@ -936,24 +936,29 @@ if (args is ["next", ..])
 }
 if (args is ["keys", ..])
 {
-    // rounds.cs -- keys: who has never fought before is told the keys at the moment they are needed. One stands still, one only cuts, one does what the words say. Prints what each of them reads, and when.
+    // rounds.cs -- keys: who has never fought before is told the keys at the moment they are needed. One stands still, one only cuts, one does what the words say, and one also leaves the strokes on the ground before the blow is there (Blade/Lands.cs). Prints what each of them reads, and when.
     // Whoever takes three blows of the same kind has to have been told what answers it.
     int wrong = 0; (string Name, string Stage)[] meets = [("first hunt", "litter"), ("soldiers", "marsh:fight:south@22"), ("armour", "longroads:fight@22"), ("askers", "longroads:ask@21"), ("woman", "wetwoman:road@15"), ("lantern", "hunt:lantern:fight@21"), ("boars", "wary:boars:runs@10"), ("abbot", "hunt:tengu:fight@20"), ("guest", "hunt:water:fight@22"), ("lord", "hunt:lord:fight@21")];
-    foreach (var (name, stage) in meets) foreach (string does in new[] { "nothing", "cuts", "reads" })
+    foreach (var (name, stage) in meets) foreach (string does in new[] { "nothing", "cuts", "reads", "signs" })
     {
         if (args.Length > 1 && !args[1..].Contains(name)) continue;
         var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var hits = new Dictionary<string, int>(); var said = new List<string>(); string was = "", now = ""; bool fire = false; int holds = 0; float taken = 0; int began = -1, until = 0; long lastLine = 0; var marsh = new MarshGuide("south", .8f, 1); var asks = new MantisProject.Blade.AskGuide("kill", .8f, 1); var wet = new MantisProject.Yokai.WetWomanGuide("beside"); var pilot = new Pilot(g, 5, .8f);
         for (int t = 0; t < 60 * 150 && g.Falls == 0; t++)
         {
-            var h = g.Hunter; var foe = g.Foes.Where(f => f.Hostile).MinBy(f => Exact.Far(f.Feet, h.Feet)); PlayerCommand c = default;
+            var h = g.Hunter; var foe = g.Foes.Where(f => f.Hostile).MinBy(f => Exact.Far(f.Feet, h.Feet)); PlayerCommand c = default; bool signs = does == "signs", reads = does == "reads" || signs;
             if (foe == null && began < 0) c = stage.StartsWith("marsh") ? marsh.Press(g) : stage.StartsWith("longroads:ask") ? asks.Press(g) : stage.StartsWith("wetwoman") ? wet.Press(g) : pilot.Think();
             else if (foe != null)
             {
                 if (began < 0) began = t; if (t - began > 60 * 60) break; var d = foe.Heart - h.Eyes; double yaw = Math.IEEERemainder(Math.Atan2(-d.X, -d.Z) - h.Yaw, Math.Tau); c = new(LookX: -Math.Clamp(yaw * .2, -.13, .13)); int soon = foe.Soon; if (soon is >= 0 and < 7) holds = t + 14; if (h.SinceParry < 3) holds = 0; bool cut = does == "cuts" || fire && soon < 0 && (foe.Open || h.SinceParry < 50 || t % 150 < 25);
-                if (does == "reads" && now.Contains("[guard]") && t < holds) c = c with { Held = PlayerButtons.Aim }; else if (does == "reads" && now.Contains("[step]") && soon == 6) c = c with { MoveX = 1, Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }; else if (does == "reads" && t == until - 200) c = c with { Held = HandLamp.Key };
+                if (reads && now.Contains("[guard]") && t < holds) c = c with { Held = PlayerButtons.Aim }; else if (reads && now.Contains("[step]") && soon == 6) c = c with { MoveX = 1, Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }; else if (reads && t == until - 200) c = c with { Held = HandLamp.Key };
+                if (signs && foe.Marks is { } lands && lands.In > -lands.Stays && !(foe.CanTurn && now.Contains("[guard]") && t < holds) && lands.Leave(h.Feet) is { Out: < .35f } leave)
+                {
+                    // Whoever sees the strokes needs a third of a second to understand them.
+                    if (lands.Of - lands.In > 20) { var to = leave.Way; double fx = -Math.Sin(h.Yaw), fz = -Math.Cos(h.Yaw); c = new(LookX: c.LookX, MoveY: Math.Clamp(to.X * fx + to.Z * fz, -1, 1), MoveX: Math.Clamp(to.X * -fz + to.Z * fx, -1, 1)); if (lands.In is < 9 and > 3 && leave.Out < 0) c = c with { Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }; }
+                }
                 else if (cut) c = c with { MoveY = Exact.Far(foe.Feet, h.Feet) > 1.5f ? 1 : 0, Held = t % 30 == 0 ? PlayerButtons.Fire : 0, Pressed = t % 30 == 0 ? PlayerButtons.Fire : 0 };
             }
-            if (args.Contains("tell") && foe != null && does == "reads") Console.WriteLine($"{t} soon {foe.Soon} act {h.Act} {h.Ticks} guards {h.Guarding} far {Exact.Far(foe.Feet, h.Feet):0.0} held {c.Held} parry {h.SinceParry} hurt {h.SinceHurt} {foe}");
+            if (args.Contains("tell") && foe != null && does == (args.Contains("signs") ? "signs" : "reads")) Console.WriteLine($"{(foe.Marks is { } mk ? $"{mk.In} out {mk.Leave(h.Feet).Out:0.0} feet {h.Feet:0.0}" : "")} {t} soon {foe.Soon} act {h.Act} {h.Ticks} guards {h.Guarding} far {Exact.Far(foe.Feet, h.Feet):0.0} held {c.Held} parry {h.SinceParry} hurt {h.SinceHurt} {foe}");
             g.StepCommand(c); if (g.LineTicks > 0 && (g.Line != was || g.LineTicks > lastLine)) { was = g.Line; if (began >= 0) { said.Add($"{(t - began) / 60f:0.0} s {g.Line}"); fire |= g.Line.Contains("[fire]"); if (g.Line.Contains("[guard]") || g.Line.Contains("[step]")) now = g.Line; if (g.Line.Contains("[dog]")) until = t + 240; } } lastLine = g.LineTicks;
             if (g.Taken > taken) { taken = g.Taken; string how = g.Hunter.LastBlow; hits[how] = hits.GetValueOrDefault(how) + 1; } 
         }
