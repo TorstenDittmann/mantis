@@ -7,6 +7,6 @@ void surface(inout Surface s, SurfaceInput i) {
     // The weather comes from the west and bleaches that side.
     float worn = smoothstep(.45, .75, .5 - .5 * n.x + .6 * (wide - .5)); color = mix(color, vec3(dot(color, vec3(.4, .5, .3))) * vec3(1.16, 1.10, 1.04), .55 * worn);
     color = mix(color, vec3(dot(color, vec3(.35, .5, .3))), wood.w) * wood.rgb;
-    float wet = i.color.g * (.75 + .55 * dot(n, normalize(vec3(.35, .5, -.8)))) + .5 * (cloud(p.xz * 1.6 + p.y * 1.1) - .5), grown = smoothstep(.50, .57, wet); color = mix(color, mix(vec3(.040, .070, .026), vec3(.100, .138, .040), smoothstep(.40, .60, cloud(p.xz * 2.3 + p.y))), grown);
+    float wet = i.color.g * (.75 + .55 * dot(n, normalize(vec3(.35, .5, -.8)))) + .5 * (cloud(p.xz * 1.6 + p.y * 1.1) - .5), grown = smoothstep(.50, .57, wet); color = mix(color, mix(vec3(.036, .058, .030), vec3(.082, .112, .046), smoothstep(.40, .60, cloud(p.xz * 2.3 + p.y))), grown);
     s.baseColor = color * mix(vec3(.62, .60, .74), vec3(1.), i.color.r); s.roughness = .9; s.metallic = 0.; s.occlusion *= i.color.r; s.specular = .3; s.alpha = 1.;
 }

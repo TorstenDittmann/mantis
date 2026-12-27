@@ -118,7 +118,7 @@ internal sealed class Offering : Hunt
 
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {
-        var n = Of(w); if (n.It is { Hostile: true } it) { for (int i = 0; i < it.Gifts.Count; i++) { var g = it.Gifts[i]; if (g.Fell < 0) yield return new("sarugami.gift" + i, g.At + new Vector3(0, .4f, 0), "Kick it over", _ => it.Kick(g)) { Reach = 1.9f, Fights = true }; } yield break; }
+        var n = Of(w); if (n.It is { Hostile: true } it) { for (int i = 0; i < it.Gifts.Count; i++) { var g = it.Gifts[i]; if (g.Fell < 0) yield return new("sarugami.gift" + i, g.At + new Vector3(0, .4f, 0), "Kick it over", _ => it.Kick(g)) { Reach = 2.3f, Fights = true }; } yield break; }
         if (n.T < 0) yield return new("sarugami.lid", Shrine.Chest + new Vector3(0, .55f, .1f), "Close the lid", g => Of(g).T = 0) { Reach = 2.6f };
     }
 

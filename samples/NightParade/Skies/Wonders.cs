@@ -17,7 +17,7 @@ internal sealed class Wonders
     private const int Slot = 420;
     private static readonly ConditionalWeakTable<ProjectGame, Wonders> Games = [];
     /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
-    internal static void Forget(ProjectGame w) => Games.Remove(w);
+    internal static void Forget(ProjectGame w) { Games.Remove(w); Wedding.Forget(w); }
     internal static Wonders Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     // The fireball: its first tick, where from and where to, seen from the one who looks.
@@ -30,7 +30,7 @@ internal sealed class Wonders
 
     internal static void Tick(ProjectGame w)
     {
-        var n = Of(w); float was = n._hour; n._hour = w.Hour; bool now(float hour) => was < hour && w.Hour >= hour && w.Hour - was < .01f;
+        Wedding.Tick(w); var n = Of(w); float was = n._hour; n._hour = w.Hour; bool now(float hour) => was < hour && w.Hour >= hour && w.Hour - was < .01f;
         if (Of15(w) == 4 && now(22.4f) || Of15(w) == 11 && now(3.2f)) if (Open(w)) n.Dog(w);
         if (n._dog >= 0) { long t = w.Tick - n._dog; if (t == Burns + 330) w.Cue("sky-dog", w.Hunter.Eyes + Vector3.Normalize(n._to) * 30, 1); if (t > Burns + 400) n._dog = -1; }
     }
@@ -65,7 +65,7 @@ internal sealed class Wonders
 
     public void Draw(Canvas canvas, ProjectGame w, in Spell air)
     {
-        float night = Air.Night(w); if (night < .5f || w.Hour is > 4.6f and < 12) return; double now = w.Tick - 1 + canvas.Blend; var eye = canvas.Eye; _used = 0;
+        Wedding.Draw(canvas, w); float night = Air.Night(w); if (night < .5f || w.Hour is > 4.6f and < 12) return; double now = w.Tick - 1 + canvas.Blend; var eye = canvas.Eye; _used = 0;
         if (air is { Clouds: < .34f, Rain: < .05f, Snow: < .05f, Row: 0 })
         {
             // One in a minute or so, and in the night of the falling stars several at once from one point of the sky.

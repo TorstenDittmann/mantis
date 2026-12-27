@@ -47,7 +47,7 @@ internal static class Chores
     private static Vector3 Mix(Vector3 a, Vector3 b, float t) => Vector3.Lerp(a, b, t);
 
     /// <summary>The weight on one leg: the hip goes out over it, the shoulders tilt the other way, and the free foot stands a little ahead and to the side.</summary>
-    private static Stance Leans(this Stance s, bool left, float bow, float turn = 0)
+    internal static Stance Leans(this Stance s, bool left, float bow, float turn = 0)
     {
         Vector3 l = s.At("foot.L"), r = s.At("foot.R"); float m = left ? 1 : -1; s.Hips(new(.050f * m, -.016f, 0), .10f * m, 0, .085f * m).Bend("spine", turn * .4f, bow * .5f, -.075f * m).Bend("chest", turn * .6f, bow * .5f, -.045f * m);
         return s.Leg(true, l + (left ? default : V(.045f, 0, .070f)), new(.12f, 0, 1), new(left ? .12f : .40f, 0, 1)).Leg(false, r + (left ? V(-.045f, 0, .070f) : default), new(-.12f, 0, 1), new(left ? -.40f : -.12f, 0, 1));

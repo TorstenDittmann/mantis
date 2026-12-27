@@ -12,15 +12,16 @@ namespace MantisProject.Hounds;
 internal static class Crane
 {
     public const float High = .80f; private const float Upper = .34f, Lower = .37f; private const int Links = 15;
-    private const int Rests = 0, Flies = 1, Skull = 2, White = 3, Dark = 4, Thigh = 5, Shin = 6, Foot = 7, Arm = 8, Hand = 10, Calls = 12, Kinds = 13; private const float Close = 9;
-    private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[Kinds * 2];
+    private const int Rests = 0, Flies = 1, Skull = 2, White = 3, Dark = 4, Thigh = 5, Shin = 6, Foot = 7, Arm = 8, Hand = 10, Calls = 12, Kinds = 13; private const float Close = 9, Speck = 32;
+    private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[Kinds * 3];
     /// <summary>They are made beside the game, while one is still far away.</summary>
     public static void Ahead() { for (int i = 0; i < Shapes.Length; i++) Of(i); }
     private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i), later: true); }
-    private static Mesh? Shape(int i, bool light) { var made = Of(i + (light ? Kinds : 0)); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); return made.IsCompleted ? made.Result : null; }
+    private static Mesh? Shape(int i, int step) { var made = Of(i + step * Kinds); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); return made.IsCompleted ? made.Result : null; }
     private static Mesh Make(int i)
     {
-        var c = i >= Kinds ? new Craft { Detail = .2f, Least = .06f } : new Craft { Detail = .45f }; switch (i % Kinds)
+        // From afar only what is as long as a hand remains. A link of the neck is made one thick, so it has a measure of its own.
+        var c = i >= Kinds * 2 ? new Craft { Detail = .1f, Broad = 1.6f, Least = (i % Kinds) switch { White or Dark => 1.9f, Arm or Arm + 1 => .215f, Hand or Hand + 1 => .24f, Rests or Flies => .24f, Thigh => .12f, _ => .03f } } : i >= Kinds ? new Craft { Detail = .2f, Least = .06f } : new Craft { Detail = .45f }; switch (i % Kinds)
         {
             case Rests: Body(c, false); break; case Flies: Body(c, true); break; case Skull: Head(c, 0); break; case Calls: Head(c, 1); break; case White: Link(c, Stuff.Down); break; case Dark: Link(c, Stuff.Feather); break;
             case Thigh: Leg(c); break; case Shin: c.Stalk(Stuff.Black, [new(0, 0, 0), new(0, 0, -Lower * .5f), new(0, 0, -Lower)], .0105f, .0085f, 8, 1, 2); c.Carve(new Clay().Egg(0, default, new(.0135f, .0135f, .019f), .004f), .005f, (_, _) => (Stuff.Black, 1, 1)); break;
@@ -117,8 +118,8 @@ internal static class Crane
     /// <summary>All cranes of one picture. Those that share a shape are drawn together.</summary>
     internal sealed class Many
     {
-        private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, Kinds * 2).Select(_ => new List<Instance>())]; public Vector3 Eye; private bool _light;
-        private void Put(int i, Matrix4x4 at) => _lists[_light ? i + Kinds : i].Add(new(at, Vector4.One));
+        private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, Kinds * 3).Select(_ => new List<Instance>())]; public Vector3 Eye; private int _step; private int Step(Vector3 at) => Vector3.Distance(Eye, at) switch { > Speck => 2, > Close => 1, _ => 0 };
+        private void Put(int i, Matrix4x4 at) => _lists[i + _step * Kinds].Add(new(at, Vector4.One));
         /// <summary>A matrix that lays -Z along a way, with some up, at a place, and as thick and long as said.</summary>
         private static Matrix4x4 Along(Vector3 at, Vector3 way, Vector3 up, float thick = 1, float far = 1) { var z = -Vector3.Normalize(way); var x = Vector3.Normalize(Vector3.Cross(up, z)); var y = Vector3.Cross(z, x); x *= thick; y *= thick; z *= far; return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1); }
 
@@ -134,7 +135,7 @@ internal static class Crane
 
         public void Stand(Pose p, float ground)
         {
-            _light = Vector3.Distance(Eye, p.At) > Close; float bow = Smooth(0, 1, p.Bow), lean = -.10f + .50f * bow - .16f * p.Sky * p.Open, bob = p.Goes * .012f * Sin(p.Went / .56f * Tau * 2); var turn = Matrix4x4.CreateRotationY(-p.Turn); var heart = p.At + V(0, High - .030f * bow + bob + p.Leap, 0);
+            _step = Step(p.At); float bow = Smooth(0, 1, p.Bow), lean = -.10f + .50f * bow - .16f * p.Sky * p.Open, bob = p.Goes * .012f * Sin(p.Went / .56f * Tau * 2); var turn = Matrix4x4.CreateRotationY(-p.Turn); var heart = p.At + V(0, High - .030f * bow + bob + p.Leap, 0);
             var body = Matrix4x4.CreateRotationX(-lean) * turn * Matrix4x4.CreateTranslation(heart); Put(p.Open > .06f ? Flies : Rests, body);
             // Up: the bow of an S. Down: over the breast to the ground. To the sky: straight.
             float back = p.Goes * .030f * Sin(p.Went / .56f * Tau * 2 + .8f), tall = p.Tall; Vector3 up1 = V(0, .115f + .05f * tall, -.440f + .10f * tall), up2 = V(0, .280f + .06f * tall, -.210f - .07f * tall), up3 = V(0, .490f + .10f * tall, -.300f + back - .04f * tall);
@@ -162,7 +163,7 @@ internal static class Crane
         /// <param name="legs">0 while the legs still hang, 1 when they are stretched behind it.</param>
         public void Fly(Vector3 at, Vector3 way, float bank, float beat, float force, float legs, bool calls)
         {
-            _light = Vector3.Distance(Eye, at) > Close; way = Vector3.Normalize(way); float turn = Atan2(way.X, -way.Z), up = Asin(Math.Clamp(way.Y, -1, 1)), stroke = Sin(beat * Tau), late = Sin(beat * Tau - .9f);
+            _step = Step(at); way = Vector3.Normalize(way); float turn = Atan2(way.X, -way.Z), up = Asin(Math.Clamp(way.Y, -1, 1)), stroke = Sin(beat * Tau), late = Sin(beat * Tau - .9f);
             var body = Matrix4x4.CreateRotationZ(-bank) * Matrix4x4.CreateRotationX(up * .6f + (1 - legs) * .35f) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(at - V(0, .055f * force * stroke, 0)); Put(Flies, body);
             Neck(body, V(0, .055f, -.42f), V(0, .030f, -.60f), V(0, .050f + .10f * (1 - legs), -.80f), V(0, -.03f, -1), calls, 0);
             for (int s = 0; s < 2; s++)
@@ -176,9 +177,9 @@ internal static class Crane
         {
             for (int i = 0; i < Kinds; i++)
             {
-                var (close, far) = (_lists[i], _lists[i + Kinds]); if (far.Count > 0 && Shape(i, true) is { } one) scene.Batches.Add(new(one, [.. far]) { Id = "crane" + i, ShadowCascades = 2 });
-                if (close.Count > 0 && Shape(i, false) is { } fine && Shape(i, true) is { } plain) { scene.Batches.Add(new(fine, [.. close]) { Id = "crane-close" + i, Passes = RenderPass.Color }); scene.Batches.Add(new(plain, [.. close]) { Id = "crane-shade" + i, Passes = RenderPass.Shadow, ShadowCascades = 2 }); }
-                close.Clear(); far.Clear();
+                var (close, far, speck) = (_lists[i], _lists[i + Kinds], _lists[i + 2 * Kinds]); if (speck.Count > 0 && Shape(i, 2) is { } dot) scene.Batches.Add(new(dot, [.. speck]) { Id = "crane-speck" + i, ShadowCascades = 2 }); if (far.Count > 0 && Shape(i, 1) is { } one) scene.Batches.Add(new(one, [.. far]) { Id = "crane" + i, ShadowCascades = 2 });
+                if (close.Count > 0 && Shape(i, 0) is { } fine && Shape(i, 1) is { } plain) { scene.Batches.Add(new(fine, [.. close]) { Id = "crane-close" + i, Passes = RenderPass.Color }); scene.Batches.Add(new(plain, [.. close]) { Id = "crane-shade" + i, Passes = RenderPass.Shadow, ShadowCascades = 2 }); }
+                close.Clear(); far.Clear(); speck.Clear();
             }
         }
     }
