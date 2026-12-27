@@ -147,10 +147,25 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
     /// <summary>
     /// What the sun and the moon see: a thin trunk and two wedges for each branch, with gaps between them, so that light falls through the crown. Few triangles, because every tree in the light is drawn into several maps.
     /// </summary>
-    public Mesh Shade()
+    /// <param name="close">Near the eye a wedge has too straight an edge. There each branch throws a row of twigs to both sides, longest in the middle.</param>
+    public Mesh Shade(bool close = false)
     {
         var shape = new Shape(); shape.Grid(3, 1, true, (i, j) => { float a = i % 3 * Tau / 3, y = j == 0 ? -.3f : Height * .97f * Broken; return (Core(Max(y, 0)) with { Y = y } + new Vector3(Cos(a), 0, Sin(a)) * Radius * (j == 0 ? 1.15f : .08f), Vector4.One, default); });
-        int k = 0; foreach (var b in Limbs()) { float wide = Bones ? .10f : b.Length * .46f + .20f; Wedge(shape, b.At(.14f), b.At(1.03f), new Vector3(-b.Way.Z, 0, b.Way.X) * (k++ % 2 == 0 ? wide : -wide)); }
+        int k = 0; foreach (var b in Limbs())
+        {
+            float wide = Bones ? .10f : b.Length * .46f + .20f;
+            if (close && !Bones)
+            {
+                var dice = new Dice(b.Seed); var side = new Vector3(-b.Way.Z, 0, b.Way.X); const int Twigs = 7;
+                for (int n = 0; n < Twigs; n++)
+                {
+                    float t = .16f + .78f * n / Twigs, reach = wide * (.45f + .75f * Sin((.15f + .75f * n / Twigs) * PI)) * dice.Between(.65f, 1.1f); Vector3 from = b.At(t), to = b.At(Min(t + dice.Between(.13f, .22f), 1.03f)), tip = b.At(Min(t + .24f, 1.06f)) + side * (n % 2 == 0 ? reach : -reach) - new Vector3(0, reach * dice.Between(.05f, .35f), 0);
+                    uint P(Vector3 p) => shape.Point(p, Vector3.UnitY, Vector4.One, default); uint a = P(from), c = P(tip), d = P(to); if (n % 2 == 0) shape.Face(a, d, c); else shape.Face(a, c, d);
+                }
+                continue;
+            }
+            Wedge(shape, b.At(.14f), b.At(1.03f), new Vector3(-b.Way.Z, 0, b.Way.X) * (k++ % 2 == 0 ? wide : -wide));
+        }
         return shape.Plain();
     }
 

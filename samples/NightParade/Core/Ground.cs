@@ -46,8 +46,8 @@ internal static class Ground
     private static float[] Learn((int X, int Z) key)
     {
         var tile = new float[Tile * Tile];
-        for (int k = 0; k < Tile; k++)
-            for (int i = 0; i < Tile; i++) tile[k * Tile + i] = Isle.Shape(key.X * Tile + i, key.Z * Tile + k);
+        // Who asks for it here waits for it.
+        Backstage.For(0, Tile, k => { for (int i = 0; i < Tile; i++) tile[k * Tile + i] = Isle.Shape(key.X * Tile + i, key.Z * Tile + k); });
         return Heights[key] = tile;
     }
 

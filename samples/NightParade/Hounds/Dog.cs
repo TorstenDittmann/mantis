@@ -93,6 +93,8 @@ internal sealed class Dog(ProjectGame game)
         if (Lent != null) { if (Mood != Dogs.Away && Far(Feet, game.Hunter.Feet) < 45) { Lent = null; game.Facts.Remove("dog.with"); Go(Dogs.Heel); game.Cue("bark", Feet, .8f); } return; }
         // Behind the valley there is no scent. It runs ahead to where people are.
         if (_onward.Begin()) return;
+        // Outside the valley there is no trail that it could take up. It only says that it is here.
+        if (game.Chapter == Chapter.Free) { if (Mood is Dogs.Point or Dogs.Sit) Go(Dogs.Heel); if (Mood == Dogs.Heel) game.Cue("bark", Feet, .6f); return; }
         if (Mood is Dogs.Heel or Dogs.Point or Dogs.Sit) Go(Dogs.Lead);
         else if (Mood == Dogs.Lost) game.Cue("whine", Feet);
     }

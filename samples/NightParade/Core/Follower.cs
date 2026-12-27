@@ -27,7 +27,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         // Round and round is also a fault.
         if (goal != null && goal.Id != _last) { _last = goal.Id; if (goal.At != null && game.Rival == null && !Coast.Skiff.Of(game).Aboard && (_often[_last] = _often.GetValueOrDefault(_last) + 1) == 14 && !goal.Do.StartsWith("[guard]") && !_last.StartsWith("stones")) Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: asked for the 14th time {_last}: {goal.Do}"); }
         Now = goal == null ? "-" : $"{goal.Id}: {goal.Do}{(goal.At == null ? " (no mark)" : "")}";
-        if (game.Tick - _still > 60 * 120) { Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: two minutes without a step at {game.Hunter.Feet:0} [{game.Running?.Id} {(game.Running is { } x ? game.Fact("hunt." + x.Id) : "")}] {Now}, {Tale.Goals.Left(game):0} m, offered: {game.Offer?.Id}, foe {game.Foes.FirstOrDefault()}"); _still = game.Tick; _helped = game.Tick + 60 * 150; }
+        if (game.Tick - _still > 60 * 120) { Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: two minutes without a step at {game.Hunter.Feet:0} [{game.Running?.Id} {(game.Running is { } x ? game.Fact("hunt." + x.Id) : "")}] {Now}, {Tale.Goals.Left(game):0} m, offered: {game.Offer?.Id}, foe {game.Foes.FirstOrDefault()}"); _still = game.Tick; _helped = game.Tick + 60 * 100; }
         if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();

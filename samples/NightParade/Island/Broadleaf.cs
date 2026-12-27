@@ -114,15 +114,26 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
         return shape.Done(bark);
     }
 
-    /// <summary>What the sun and the moon see: the trunk, and wedges with gaps between them for the leaves.</summary>
-    public Mesh Shade()
+    /// <summary>What the sun and the moon see: the trunk, and wedges with gaps between them for the leaves. A shadow <paramref name="close"/> by shows the edge of a wedge as a straight line, so there each twig throws a handful of dabs instead, and the light breaks between them.</summary>
+    public Mesh Shade(bool close = false)
     {
         var shape = new Shape(); int k = 0;
         foreach (var limb in Limbs())
         {
             if (limb.Depth < 0) continue; Vector3 a = limb.Line[0], b = limb.Line[^1];
             if (limb.Depth < 2) { var up = Vector3.Normalize(b - a); var side = Vector3.Normalize(Vector3.Cross(up, Abs(up.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var other = Vector3.Cross(side, up); shape.Grid(3, 1, true, (i, j) => { float t = i % 3 * Tau / 3; return ((j == 0 ? a : b) + (side * Cos(t) + other * Sin(t)) * (j == 0 ? limb.Wide : limb.Thin), Vector4.One, default); }); continue; }
-            var flat = (b - a) with { Y = 0 }; if (flat.LengthSquared() < 1e-4f) continue; flat = Vector3.Normalize(flat); var right = new Vector3(-flat.Z, 0, flat.X) * Size; var end = b + flat * .45f * Size; Cedar.Wedge(shape, a, end, right * (k++ % 2 == 0 ? .85f : -.85f));
+            var flat = (b - a) with { Y = 0 }; if (flat.LengthSquared() < 1e-4f) continue; flat = Vector3.Normalize(flat); var right = new Vector3(-flat.Z, 0, flat.X) * Size; var end = b + flat * .45f * Size;
+            if (close)
+            {
+                var dice = new Dice(limb.Seed);
+                for (int n = 0; n < 5; n++)
+                {
+                    var at = Vector3.Lerp(a, end, .30f + .17f * n) + right * (dice.Around() * .62f) + new Vector3(0, .22f * Size * dice.Around(), 0); float turn = dice.Next() * Tau, l = Size * dice.Between(.30f, .56f), w = l * dice.Between(.42f, .70f); var along = new Vector3(Cos(turn), .5f * dice.Around(), Sin(turn)) * l; var across = new Vector3(-Sin(turn), .5f * dice.Around(), Cos(turn)) * w;
+                    uint P(Vector3 p) => shape.Point(p, Vector3.UnitY, Vector4.One, default); uint p0 = P(at - along), p1 = P(at + across - along * (.3f * dice.Next())), p2 = P(at + along), p3 = P(at - across * dice.Between(.6f, 1) + along * (.4f * dice.Next())); shape.Face(p0, p2, p1); shape.Face(p0, p3, p2);
+                }
+                continue;
+            }
+            Cedar.Wedge(shape, a, end, right * (k++ % 2 == 0 ? .85f : -.85f));
         }
         return shape.Plain();
     }

@@ -8,7 +8,7 @@ using System.Diagnostics;
 using MantisProject;
 
 int from = args.Length > 0 ? int.Parse(args[0]) : 0, to = args.Length > 1 ? int.Parse(args[1]) : 7200, every = args.Length > 3 ? int.Parse(args[3]) : 3; double least = args.Length > 2 ? double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 25;
-var clock = Stopwatch.StartNew(); if (Environment.GetEnvironmentVariable("COLD") == null) { var first = new ProjectGame(); first.Reset(); double longest = 0, was = 0; int steps = 0; foreach (float _ in first.Loading()) { double now = clock.Elapsed.TotalSeconds; longest = Math.Max(longest, now - was); was = now; steps++; } Console.WriteLine($"loaded in {clock.Elapsed.TotalSeconds:F1} s, {steps} steps, the longest {longest:F1} s, {GC.GetTotalMemory(true) >> 20} MB"); }
+var clock = Stopwatch.StartNew(); if (Environment.GetEnvironmentVariable("COLD") == null) { var first = new ProjectGame(); first.Reset(); double longest = 0, was = 0; int steps = 0; void Step() { double now = clock.Elapsed.TotalSeconds; longest = Math.Max(longest, now - was); was = now; steps++; } foreach (float _ in first.Loading()) Step(); foreach (var _ in first.Looks(true, 16 / 9f)) { Step(); if (first.LooksEnough) break; } Console.WriteLine($"loaded in {clock.Elapsed.TotalSeconds:F1} s, {steps} steps, the longest {longest:F1} s, {GC.GetTotalMemory(true) >> 20} MB"); }
 Weight.Took = []; var all = new List<double>(); var pieces = new Dictionary<string, double>(); double lost = 0; int stops = 0;
 // With a stage it plays from there, and the loading bar has still been there first.
 void Play(Action<ProjectGame, Mantis.Game.PlayerCommand> watch)

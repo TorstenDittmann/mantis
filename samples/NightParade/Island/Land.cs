@@ -115,7 +115,7 @@ internal sealed class Land
         scene.Wind ??= WindField.Steady(new(4.2f, 2.1f), .9f, canvas.Time, gustSize: 30);
         scene.Details ??= _details; scene.LodPixelError = 1.5f;
         _details.Wait = whole;
-        _woods.Append(scene, 1280, 720, jump && !whole);
+        _woods.Append(scene, 1280, 720, jump && !whole && !w.Hasty);
         if (Far(eye, Valley.Camp) < 420) scene.Batches.AddRange(_grey);
         // In the hall of roots there is no land above one.
         if (Pass.Roots.Under(eye)) { scene.Batches.RemoveRange(first, scene.Batches.Count - first); return; }

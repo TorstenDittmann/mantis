@@ -101,6 +101,8 @@ public static unsafe partial class Api
         public readonly Queue<string> Pending = [];
         public readonly HashSet<string> Served = [];
         public bool Deferred, Dirty;
+        // The build of the game whose looks were all prepared with what this cache holds.
+        public string? Looks;
         public string Shaders => Path.Combine(Directory, "shaders");
         public string Index => Path.Combine(Directory, "index.json");
     }
@@ -140,6 +142,8 @@ public static unsafe partial class Api
         {
             if (++entry.Idle <= keepSessions && File.Exists(ShaderPath(cache, entry.VertexShader))
                 && File.Exists(ShaderPath(cache, entry.FragmentShader))) continue;
+            // Without its text it would be missing, so all looks have to be prepared again.
+            if (entry.Idle <= keepSessions) cache.Looks = null;
             cache.Entries.Remove(key);
             counters.Pruned++;
         }
@@ -204,6 +208,13 @@ public static unsafe partial class Api
         return left;
     }
 
+    /// <summary>Recorded pipelines that <see cref="WarmGPUPipelines"/> has yet to finish.</summary>
+    public static int GetGPUPendingWarmup(nint device)
+    {
+        var owner = Get<Device>(device);
+        return (owner.Cache?.Pending.Count ?? 0) + owner.Builder.Warming.Count;
+    }
+
     private static void FinishWarm(Device device, PipelineCache cache, PipelineJob job)
     {
         device.Builder.Warming.Remove(job.Key!);
@@ -216,6 +227,7 @@ public static unsafe partial class Api
     private static void Prune(Device device, PipelineCache cache, string key)
     {
         cache.Entries.Remove(key);
+        cache.Looks = null;
         device.Pipelines.Pruned++;
         cache.Dirty = true;
     }
@@ -236,6 +248,29 @@ public static unsafe partial class Api
         FinishWarm(device, cache, job);
     }
 
+    /// <summary>
+    /// Whether an earlier session prepared every look of this <paramref name="build"/> of a game and the cache still has
+    /// all of their pipelines. They then keep for another session, although nobody may ask for them in this one.
+    /// </summary>
+    public static bool KnowsGPULooks(nint device, string build)
+    {
+        if (Get<Device>(device).Cache is not { } cache || cache.Looks != build) return false;
+        // Opening the cache made everything a session older. What the last session used, or kept like this, has an age of one.
+        foreach (var entry in cache.Entries.Values)
+            if (entry.Idle == 1) entry.Idle = 0;
+        cache.Dirty = true;
+        return true;
+    }
+
+    /// <summary>Remember that every look of this <paramref name="build"/> has been prepared and built.</summary>
+    public static void RememberGPULooks(nint device, string build)
+    {
+        if (Get<Device>(device).Cache is not { } cache) return;
+        cache.Looks = build;
+        cache.Dirty = true;
+        FlushGPUPipelineCache(device);
+    }
+
     /// <summary>Write the cache index if pipelines were recorded or used since the last write. Cheap otherwise.</summary>
     public static void FlushGPUPipelineCache(nint device)
     {
@@ -249,6 +284,7 @@ public static unsafe partial class Api
                 json.WriteStartObject();
                 json.WriteNumber("format", RecipeFormat);
                 json.WriteString("driver", cache.Driver);
+                if (cache.Looks != null) json.WriteString("looks", cache.Looks);
                 json.WriteStartArray("entries");
                 foreach (var (key, entry) in cache.Entries)
                 {
@@ -372,6 +408,7 @@ public static unsafe partial class Api
                 counters.Invalidated = "driver";
                 return;
             }
+            if (root.TryGetProperty("looks", out var looks)) cache.Looks = looks.GetString();
             foreach (var item in root.GetProperty("entries").EnumerateArray())
             {
                 cache.Entries[item.GetProperty("key").GetString()!] = new CacheEntry
@@ -389,6 +426,7 @@ public static unsafe partial class Api
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             cache.Entries.Clear();
+            cache.Looks = null;
             counters.Invalidated = "unreadable";
         }
     }
