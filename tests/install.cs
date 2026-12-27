@@ -5,9 +5,11 @@
 // On Windows this changes the PATH of the current account, so it only runs there in CI.
 // CI headless -- --mise: Install the newest release with install.sh and with mise
 #:project Support/Mantis.TestSupport.csproj
+#:project ../tools/Support/Mantis.Tools.csproj
 #:property PublishAot=false
 using System.Text.RegularExpressions;
 using Mantis.TestSupport;
+using Mantis.Tools;
 
 // Two published betas. The newer one has two digits, so sorting versions as text would put beta.9 above it.
 const string Old = "0.4.0-beta.12", Pinned = "0.4.0-beta.13";
@@ -88,12 +90,31 @@ return await Check.Run(() =>
     }
     Plays(home, mantis);
 
+    // The commands in the bin folder of a kit, which mise puts on the PATH, with the tool that was just installed.
+    var kit = Path.Combine(home, "kit");
+    var package = Directory.GetFiles(Path.Combine(tools, ".store"), "*.nupkg", SearchOption.AllDirectories)[0];
+    foreach (var (name, data) in Release.Unpacked(File.ReadAllBytes(package))
+        .Concat(Release.Launchers.Select(file => (file.Key, System.Text.Encoding.UTF8.GetBytes(file.Value)))))
+    {
+        var path = Path.Combine(kit, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, data);
+    }
+    var command = Path.Combine(kit, "bin", windows ? "mantis.cmd" : "mantis");
+    if (!windows)
+    {
+        File.SetUnixFileMode(command, (UnixFileMode)0b111_101_101);
+        // Also through a link in another folder.
+        command = File.CreateSymbolicLink(Path.Combine(home, "linked"), Path.Combine("kit", "bin", "mantis")).FullName;
+    }
+    Plays(Directory.CreateDirectory(Path.Combine(home, "from kit")).FullName, command);
+
     if (args.Contains("--mise"))
     {
         var game = Directory.CreateDirectory(Path.Combine(home, "mise game")).FullName;
-        var config = Block("Install with mise", "toml");
-        Check.That(config.Contains("version = \"latest\""), config);
-        File.WriteAllText(Path.Combine(game, "mise.toml"), config.Replace("version = \"latest\"", $"version = \"{Pinned}\""));
+        // The configuration for releases before the kit had a bin folder.
+        var config = Block("Install an older version with mise", "toml");
+        File.WriteAllText(Path.Combine(game, "mise.toml"), Regex.Replace(config, "(?m)^version = \".*\"$", $"version = \"{Pinned}\""));
         // mise keeps its downloads of .NET, so the folders of the account stay in use, but not its settings.
         environment["MISE_GLOBAL_CONFIG_FILE"] = Path.Combine(home, "none.toml");
         environment["MISE_TRUSTED_CONFIG_PATHS"] = game;

@@ -49,10 +49,16 @@ function Install-Mantis {
             catch { throw "Could not download $file. See https://github.com/$repo/releases. $_" }
         }
         $expected = (Get-Content (Join-Path $work "$zip.sha256") -Raw).Split(' ')[0]
-        if ((Get-FileHash (Join-Path $work $zip) -Algorithm SHA256).Hash -ne $expected) {
+        # Get-FileHash and Expand-Archive are missing when someone starts 5.1 from PowerShell 7, so use .NET itself.
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $stream = [IO.File]::OpenRead((Join-Path $work $zip))
+        try { $actual = [BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '' }
+        finally { $stream.Dispose(); $sha.Dispose() }
+        if ($actual -ne $expected) {
             throw 'The download does not match its checksum. Nothing was installed.'
         }
-        Expand-Archive (Join-Path $work $zip) $work
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $work $zip), $work)
         $kit = Join-Path $work "Mantis-$version"
 
         $major = ((Get-Content (Join-Path $kit 'global.json') -Raw | ConvertFrom-Json).sdk.version).Split('.')[0]

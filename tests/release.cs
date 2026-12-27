@@ -111,6 +111,11 @@ string Kit(Fixture scratch, string version)
     Release.BetaKit(scratch.Root, scratch.Root, "v" + version, commit, (_, _) => guide);
     var build = JsonNode.Parse(Zip.Open(Path.Combine(scratch.Root, archive)).Read($"Mantis-{version}/build.json"))!;
     Check.Equal(commit, (string?)build["commit"]);
+    // mise finds the command in bin and keeps the modes of the archive.
+    var kit = Zip.Open(Path.Combine(scratch.Root, archive));
+    Check.Equal("fixture", Encoding.UTF8.GetString(kit.Read($"Mantis-{version}/lib/mantis.dll")));
+    foreach (var (file, mode) in new[] { ("bin/mantis", 0x81EDu), ("bin/mantis.cmd", 0x81A4u), ("lib/sdk/VERSION", 0x81A4u) })
+        Check.Equal(mode, kit.Get($"Mantis-{version}/{file}").ExternalAttributes >> 16);
     return archive;
 }
 
@@ -189,7 +194,7 @@ sealed class Fixture : IDisposable
         var feed = Path.Combine(Root, "release");
         Directory.CreateDirectory(feed);
         var package = $"Mantis.Cli.Local.{version}.nupkg";
-        var payload = Encoding.UTF8.GetBytes("fixture");
+        var payload = Zip.Write([("tools/net11.0/any/mantis.dll", Encoding.UTF8.GetBytes("fixture")), ("tools/net11.0/any/sdk/VERSION", [])]);
         var digest = Release.Sha(payload);
         File.WriteAllBytes(Path.Combine(feed, package), payload);
         File.WriteAllText(Path.Combine(feed, "SHA256SUMS"), $"{digest}  {package}\n");

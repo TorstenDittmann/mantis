@@ -40,14 +40,24 @@ To remove Mantis, run `dotnet tool uninstall --global Mantis.Cli.Local`.
 
 ### Install with mise
 
-[mise](https://mise.jdx.dev) can install Mantis and .NET together, for one game or for your account. Put this in the game's `mise.toml`, or in `~/.config/mise/config.toml` for every folder, and run `mise install`.
+[mise](https://mise.jdx.dev) can install Mantis and .NET together, for one game or for your account. From 0.4.0-beta.15 on, run this in the game's folder. Add `-g` after `use` to get `mantis` in every folder.
+
+```sh
+mise use dotnet@11 'github:TorstenDittmann/mantis[prerelease=true]'
+```
+
+Name a version, as in `'github:TorstenDittmann/mantis[prerelease=true]@0.4.0-beta.15'`, to keep a game on the Mantis that it was made with. mise also holds a new release back for a day by default when you ask for the latest, and a named version skips that wait.
+
+### Install an older version with mise
+
+The ZIP of 0.4.0-beta.14 and older has no ready command in it. Put this in `mise.toml` instead and run `mise install`.
 
 ```toml
 [tools]
 dotnet = "11"
 
 [tools."github:TorstenDittmann/mantis"]
-version = "latest"
+version = "0.4.0-beta.14"
 prerelease = true
 version_order = "semver"
 strip_components = 1
@@ -55,8 +65,6 @@ bin_path = "bin"
 depends = ["dotnet"]
 postinstall = '''{% if os() == "windows" %}{% set kit = "%MISE_TOOL_INSTALL_PATH%" %}{% else %}{% set kit = "$MISE_TOOL_INSTALL_PATH" %}{% endif %}dotnet tool install Mantis.Cli.Local --prerelease --source "{{ kit }}/packages" --tool-path "{{ kit }}/bin"'''
 ```
-
-Write a version such as `"0.4.0-beta.14"` in place of `"latest"` to keep a game on the Mantis that it was made with. mise also holds a new release back for a day by default when you ask for the latest, and a named version skips that wait.
 
 ### Let an agent set it up
 
@@ -78,7 +86,7 @@ Set up Mantis, a C# game engine, on this computer and make a first game with it.
 
 Use the ZIP for a computer without a network, or to keep two versions side by side. Download it from the [release page](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.14) and check it against the supplied SHA-256 before extracting it. On Linux, keep the ZIP and checksum together and run `sha256sum -c Mantis-0.4.0-beta.14.zip.sha256`. On macOS use `shasum -a 256 -c Mantis-0.4.0-beta.14.zip.sha256`. On Windows compare `(Get-FileHash .\Mantis-0.4.0-beta.14.zip).Hash` with the checksum.
 
-The archive includes the Mantis package, SDK selection file and license. Keep the package for rollbacks. Run this in the extracted folder, because `./packages` is a folder in it.
+The archive includes the Mantis package, the same tool unpacked with a command in `bin` for mise, SDK selection file and license. Keep the package for rollbacks. Run this in the extracted folder, because `./packages` is a folder in it.
 
 ```sh
 dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.14
