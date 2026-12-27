@@ -280,6 +280,66 @@ public class LooseGroundTests
     }
 
     [Fact]
+    public void AddedDoesNotRecreatePackedGroundAndSurvivesAFailedRead()
+    {
+        bool fail = false;
+        int calls = 0;
+        var loose = new LooseGround(new Terrain((_, _) => 2), Sand, (_, _) =>
+        {
+            calls++;
+            if (fail) throw new InvalidOperationException();
+            return 1;
+        });
+        // Two single samples in different blocks, both below the slope at which sand slides.
+        double poured = loose.Pour(new(1, 1), .04f, 1f / 1024);
+        double taken = loose.Dig(new(-1, -1), .04f, 1f / 32);
+        Settle(loose);
+        loose.Stream(new(500, 500), 8);
+        Assert.Equal(2, loose.PackedBlocks);
+        var save = loose.Capture();
+        loose.Restore(save);
+        Assert.Equal(2, loose.PackedBlocks);
+        int before = calls;
+        Assert.Equal(poured - taken, loose.Added);
+        Assert.Equal(before, calls);
+        Assert.Equal(0, loose.LiveBlocks);
+
+        fail = true;
+        Assert.Throws<InvalidOperationException>(() => loose.At(1, 1));
+        Assert.Equal(poured - taken, loose.Added);
+        fail = false;
+        Assert.Equal(save, loose.Capture());
+        Assert.Equal(1f / 16, loose.At(1, 1).Rise);
+        Assert.Equal(poured - taken, loose.Added);
+    }
+
+    [Fact]
+    public void AddedChangesBeforeNotificationsAndOnlyAfterACompleteRestore()
+    {
+        var loose = Flat(Sand);
+        var empty = loose.Capture();
+        double seen = double.NaN;
+        loose.Changed += _ => seen = loose.Added;
+        double poured = loose.Pour(default, 1, 1);
+        Assert.Equal(poured, seen);
+        var pile = loose.Capture();
+        double taken = loose.Dig(new(10, 10), .5f, .5f);
+        Assert.Equal(poured - taken, seen);
+        Assert.Throws<InvalidDataException>(() => loose.Restore(pile.AsSpan(0, pile.Length - 1)));
+        Assert.Equal(poured - taken, loose.Added);
+
+        loose.Restore(pile);
+        Assert.Equal(poured, seen);
+        Assert.Equal(pile, loose.Capture());
+        loose.Ground.Deform(default, 1, -.5f);
+        loose.Step();
+        Assert.Equal(poured, loose.Added);
+        loose.Restore(empty);
+        Assert.Equal(0d, seen);
+        Assert.Equal(0d, loose.Added);
+    }
+
+    [Fact]
     public void ASaveContinuesInTheMiddleOfASlideAndADrive()
     {
         var (world, loose, truck) = Drive(Sand, height: Dunes.Height);
