@@ -85,12 +85,42 @@ internal static class RootsPicture
         Clod.Many(canvas, [.. all], "all", RenderPass.Color);
     }
     private static readonly House[] Holds = [Hold_(0), Hold_(1), Hold_(2)];
-    public static IEnumerable<Action> Parts() { foreach (var one in (House[])[Crept, Clings, Tips, Floor, Clod, NurseGift.Piece, .. Holds]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
+    public static IEnumerable<Action> Parts() { foreach (var one in (House[])[Crept, Clings, Tips, Floor, Clod, NurseGift.Piece, Bloom, .. Holds]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } foreach (var one in Spade.Parts()) yield return one; }
     /// <summary>The roots that hold her. One of her arms may be free. When she has torn herself loose they hang dry at the wall.</summary>
     public static void Held(Canvas canvas, Vector3 feet, float sap, bool free, float torn)
     {
         for (int i = 0; i < 3; i++) { float off = i == 1 && free ? .55f : torn; var m = Matrix4x4.CreateScale(1 + .16f * off, 1 - .10f * off, 1 - .25f * off) * Matrix4x4.CreateTranslation(feet + new Vector3(i < 2 ? (i == 0 ? .30f : -.30f) * off : 0, -.04f * off, -.42f * off)); Holds[i].Many(canvas, [new(m, new Vector4(sap * (1 - torn), torn, i * 3.3f, 0))], "all", RenderPass.Color); }
     }
+    /// <summary>What the spade has thrown: from the blade in a bow into the grave, and there it falls apart.</summary>
+    public static void Thrown(Canvas canvas, Vector3 from, float t, int stroke, float level)
+    {
+        if (t is < 0 or > 1.6f) return; List<Instance> all = []; for (int i = 0; i < 46; i++)
+        {
+            float D(int k) => Exact.SinCos((stroke * 57 + i) * 12.9898f + k * 78.233f).Sin * 437.58f is var x ? x - MathF.Floor(x) : 0; float flies = .42f + .20f * D(1), s = t - .06f * D(2); if (s < 0) continue; var to = Roots.Middle + new Vector3(1.3f * (D(3) - .5f), level + .04f, 2.4f * (D(4) - .5f)); var at = from + new Vector3(D(5) - .5f, .3f * D(6), D(7) - .5f) * .16f; float u = MathF.Min(1, s / flies);
+            var p = Vector3.Lerp(at, to, u) + new Vector3(0, 4 * u * (1 - u) * (.24f + .2f * D(8)), 0); float after = MathF.Max(0, s - flies), size = (.35f + 1.15f * D(9) * D(9)) * Math.Clamp((1.6f - t) * 3, 0, 1); p += new Vector3(D(10) - .5f, 0, D(11) - .5f) * MathF.Min(.18f, after * .8f); all.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromYawPitchRoll(D(12) * 6 + 7 * MathF.Min(s, flies), D(13) * 6, 0) * Matrix4x4.CreateTranslation(p), Vector4.One));
+        }
+        Clod.Many(canvas, [.. all], "thrown", RenderPass.Color);
+    }
+    private static readonly Look White = new("washi", new Wear(.04f, 0) { Uneven = .2f, Both = true, Tint = new(.97f, .94f, .86f, .5f), Thin = new(.42f, .36f, .26f) }), Green = new("washi", new Wear(.04f, 0) { Uneven = .3f, Both = true, Tint = new(.30f, .38f, .20f, .9f) });
+    /// <summary>A white flower of the dark woods on a thin stem. One stands at the edge of the grave for each of the nineteen.</summary>
+    private static readonly House Bloom = new("great-roots-bloom", (m, _, _) =>
+    {
+        Vector3 Stem(float t) => new(.035f * t * t, .21f * t, .012f * Sin(t * 4)); m.Tube(Green, [.. Enumerable.Range(0, 7).Select(i => Stem(i / 6f))], t => .0034f - .0014f * t, null, 5);
+        for (int i = 0; i < 4; i++) { var (s, c) = SinCos(i * 1.7f + .4f); Vector3 way = new(s, .55f, c), side = new Vector3(c, 0, -s) * .013f, foot = Stem(.05f + .05f * i); m.Quad(Green, foot, foot + way * .055f + side, foot + way * .11f - new Vector3(0, .02f, 0), foot + way * .055f - side, Vector3.UnitY, new(1), default, new(.01f, 0), new(.01f, .01f), new(0, .01f)); }
+        var top = Stem(1); for (int ring = 0; ring < 2; ring++) for (int i = 0; i < 6; i++) { var (s, c) = SinCos((i + .5f * ring) * Tau / 6); float open = ring == 0 ? .45f : 1.1f, l = ring == 0 ? .062f : .046f; var way = Vector3.Normalize(new Vector3(s, open, c)); var side = new Vector3(c, 0, -s) * l * .36f; m.Quad(White, top, top + way * l * .6f + side, top + way * l, top + way * l * .6f - side, Vector3.UnitY, new(1), default, new(.01f, 0), new(.01f, .01f), new(0, .01f)); }
+        m.Stone(White, top + new Vector3(0, .010f, 0), new(.008f, .007f, .008f), 0, .2f, new(1.1f, .85f, .35f), 4);
+    }, .4f);
+    /// <summary>They open one after the other with their names, and stay open for good. They give a little light, as the roots did.</summary>
+    public static void Blooms(Canvas canvas, int many, float since, int before, float glow)
+    {
+        if (many == 0) return; List<Instance> all = []; float bright = 0; for (int i = 0; i < many; i++)
+        {
+            float t = i < before ? 1 : Math.Clamp((since - 16 - 9 * (i - before)) / 46, 0, 1); if (t <= 0) continue; t = 1 - (1 - t) * (1 - t) * (1 - t); bright += t; var at = Place(i); float wide = (.35f + .65f * t) * (1.5f + .5f * (i * 7 % 5) / 4); all.Add(new(Matrix4x4.CreateScale(wide, t * (1.25f + .7f * (i * 3 % 7) / 6), wide) * Matrix4x4.CreateRotationZ(.05f * MathF.Sin(canvas.Time * .8f + i)) * Matrix4x4.CreateRotationY(i * 2.4f) * Matrix4x4.CreateTranslation(at), Vector4.One));
+        }
+        Bloom.Many(canvas, [.. all], "all"); foreach (int s in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Roots.Middle + new Vector3(.2f * s, .75f, 1.5f * s), new Vector3(1, .86f, .62f) * (.26f * bright * glow), 6.5f, false) with { Scatter = .15f });
+    }
+    /// <summary>In a ring round the grave, as people stand round it. The place at the heap is left free for whoever has the spade.</summary>
+    private static Vector3 Place(int i) { var (s, c) = SinCos((i * 8 % 19 + .5f) / 19f * Tau * .80f - Tau * .15f); float r = 1 + .10f * MathF.Sin(i * 5.1f); return Roots.Bed(1.62f * c * r, 2.40f * s * r); }
     private static House Earth => Roots.Fills;
     /// <summary>The earth in the grave: how high it stands, from 0 to 1.</summary>
     public static void Fill(Canvas canvas, float much) { if (much > .01f) Earth.Draw(canvas, Matrix4x4.CreateTranslation(Roots.Middle + new Vector3(0, float.Lerp(-1.42f, .02f, much), 0))); }
