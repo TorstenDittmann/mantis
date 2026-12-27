@@ -47,7 +47,8 @@ internal sealed class Creature(Kin kin, int seed = 0)
     /// <summary>What a hind or a serow does: it grazes, listens, or runs with its tail up.</summary>
     public float Graze, Alert, Flight;
     /// <summary>How much she stems herself against the ground that does not hold her.</summary>
-    public float Skid;
+    public float Skid; /// <summary>How wet its coat is.</summary>
+    public float Wet;
     /// <summary>How far it has fallen on its side, from 0 to 1.</summary>
     public float Fallen; private float _fallen;
     private readonly DogMotion? _dog = kin == Kin.Wolf ? new(seed + 7) : null; private readonly HindMotion? _hind = kin == Kin.Wolf ? null : new(); private readonly float _size = Pelts.Size(kin) * (1 + .05f * ((seed * 7 % 5) - 2)); private float _went; private int _steps; private bool _swerves;
@@ -99,7 +100,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
         void Add(int model, bool shadow)
         {
             if (!Pelts.Ready(Is)) return; var pose = _poses[model]; pose.Blend(before, bones, blend); var scene = canvas.Scene; int first = scene.Batches.Count;
-            pose.AddTo(scene, stand, new(Is switch { Kin.Wolf => 6, Kin.Serow => 7, Kin.Boar => 8, Kin.Shoat => 9, _ => 1 }, 0, 0, _dog?.Bristle ?? 0)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? id + "-shade" : id, Layers = shadow ? scene.Batches[i].Layers : scene.Batches[i].Layers | DogSight.Own, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
+            pose.AddTo(scene, stand, new(Is switch { Kin.Wolf => 6, Kin.Serow => 7, Kin.Boar => 8, Kin.Shoat => 9, _ => 1 }, Wet, 0, _dog?.Bristle ?? 0)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? id + "-shade" : id, Layers = shadow ? scene.Batches[i].Layers : scene.Batches[i].Layers | DogSight.Own, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }
 
