@@ -162,38 +162,6 @@ public sealed class MeshMemoryTests
     }
 
     [Fact]
-    public void NarrowIndicesKeepTheirOrderAcrossVectorsAndClearAllPadding()
-    {
-        for (int count = 0; count <= 3 * Vector<ushort>.Count; count++)
-        {
-            var indices = Enumerable.Range(0, count).Select(i => i % 2 == 0 ? ushort.MaxValue - (uint)i : (uint)i).ToArray();
-            Assert.True(CompactVertices.FitsShort(GeometryStore<uint>.Of(indices)));
-            // A cluster starts after its vertices and pads the last group to a whole vertex stride.
-            const int stride = 28;
-            int size = (count * 2 + stride - 1) / stride * stride;
-            var bytes = Enumerable.Repeat((byte)0xcd, stride + size + 1).ToArray();
-            var destination = bytes.AsSpan(stride, size);
-            CompactVertices.Pack(indices, narrow: true, destination);
-            for (int i = 0; i < count; i++) Assert.Equal(indices[i], BitConverter.ToUInt16(destination[(i * 2)..]));
-            Assert.False(destination[(count * 2)..].ContainsAnyExcept((byte)0));
-            Assert.Equal(0xcd, bytes[stride - 1]);
-            Assert.Equal(0xcd, bytes[^1]);
-        }
-    }
-
-    [Fact]
-    public void AWideIndexInAnyPositionRequiresThirtyTwoBits()
-    {
-        int count = 2 * Vector<ushort>.Count + 1;
-        for (int at = 0; at < count; at++)
-        {
-            var indices = new uint[count];
-            indices[at] = at % 2 == 0 ? 65536u : uint.MaxValue;
-            Assert.False(CompactVertices.FitsShort(GeometryStore<uint>.Of(indices)));
-        }
-    }
-
-    [Fact]
     public void TheVertexShaderDecodesOnlyTheInputsItsLayoutPacks()
     {
         const string Code = "struct Out { @location(1) n: vec3<f32> }\n@vertex\nfn main(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>, "

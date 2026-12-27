@@ -1,7 +1,5 @@
 using System.Buffers;
 using System.Numerics;
-using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
 using Mantis.Core;
 
 namespace Mantis.Rendering;
@@ -505,22 +503,12 @@ public sealed class TerrainGeometry : IDisposable
         if (size != side)
             for (int z = 0; z < side; z++)
                 for (int x = 0; x < size; x++) rows[z * size + x] = Average(shares, z * side, 1, x);
-        var rgba = MemoryMarshal.Cast<byte, uint>(pixels);
         int at = 0;
         for (int z = 0; z < size; z++)
             for (int x = 0; x < size; x++)
             {
                 var weights = (size == side ? shares[z * size + x] : Average(rows, x, size, z)) * 255 + new Vector4(.5f);
-                if (Vector128.IsHardwareAccelerated)
-                {
-                    // Normalized shares fit in a byte after truncation. The first four bytes hold one RGBA texel.
-                    var channels = Vector128.ConvertToInt32Native(weights.AsVector128());
-                    var words = Vector128.Narrow(channels, channels).AsUInt16();
-                    rgba[at] = Vector128.Narrow(words, words).AsUInt32()[0];
-                }
-                else
-                    for (int k = 0; k < 4; k++) pixels[at * 4 + k] = (byte)weights[k];
-                at++;
+                for (int k = 0; k < 4; k++) pixels[at++] = (byte)weights[k];
             }
 
         Vector4 Average(ReadOnlySpan<Vector4> from, int start, int stride, int texel)

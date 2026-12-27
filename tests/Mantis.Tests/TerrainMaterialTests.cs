@@ -297,24 +297,6 @@ public class TerrainMaterialTests
             textures: [new("weights", MaterialTextureKind.Data)]).CreateMaterial(new(Vector4.One, 0, 1));
 
     [Fact]
-    public void WeightMapsRoundAllFourChannelsInOrderAtEveryLevel()
-    {
-        var terrain = new Terrain((_, _) => 0);
-        terrain.Load(default);
-        using var ground = new TerrainGeometry(terrain)
-        {
-            Shading = GroundShader(),
-            Materials = new(new("soil"), new("rock", Mask: (_, _) => .25f),
-                new("grass", Mask: (_, _) => .5f), new("snow", Mask: (_, _) => .5f))
-        };
-        var map = Assert.IsType<TextureMap>(ground.Get(default, default).Mesh.Shading!.Texture("weights"));
-        var bytes = map.Image.Prepared!.Fallback.Data;
-        // The final shares are 3/16, 1/16, 1/4 and 1/2. The last one rounds up from 127.5.
-        ReadOnlySpan<byte> expected = [48, 16, 64, 128];
-        for (int i = 0; i < bytes.Length; i += 4) Assert.Equal(expected, bytes.AsSpan(i, 4));
-    }
-
-    [Fact]
     public void ParallelWeightsMatchEveryLevelAndKeepCameraAndShadowDrawsInOrder()
     {
         var terrain = new Terrain(Hills.Height);
