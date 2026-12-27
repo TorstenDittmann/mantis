@@ -31,7 +31,7 @@ internal static class RootsPicture
         Crept.Many(canvas, [.. all], "all"); Clings.Many(canvas, [.. some], "all"); Tips.Many(canvas, [.. tips], "all");
     }
     private static ShaderMaterial? _young; private static ShaderMaterial Young() => _young ??= Assets.Load(typeof(ProjectGame).Assembly).Surface("great_creeper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { ScatterDepth = .004f });
-    private static readonly Look Bark = new("cedarbark", default) { Own = Young };
+    internal static readonly Look Bark = new("cedarbark", default) { Own = Young };
     /// <summary>A piece of a root on the floor, along +Z, with two thin ones at its sides that hold on to the earth.</summary>
     private static House Crept_(bool thin) => new("great-roots-crept" + thin, (m, _, _) => { const float l = .27f; m.Tube(Bark, [.. Enumerable.Range(0, 7).Select(i => { float t = i / 6f; return new Vector3(.006f * Sin(t * PI) * Sin(t * 9), .005f * Sin(t * PI), l * (t - .5f)); })], t => .040f * (1 + .10f * Sin(t * PI)), new(1, 0, 0), m.Coarse ? 5 : 8, (t, a) => 1 + .09f * Sin(a * 3 + 1) + .05f * Sin(a * 7), 0, false); if (thin) foreach (int s in (int[])[-1, 1]) m.Tube(Bark, [new(s * .028f, -.006f, s * .03f), new(s * .062f, -.010f, .05f + s * .04f), new(s * .088f, -.022f, .11f + s * .06f), new(s * .098f, -.042f, .19f + s * .08f)], t => .0085f * (1.1f - .9f * t), new(.8f, .5f, 0), 5); }, .3f);
     private static readonly House Crept = Crept_(false), Clings = Crept_(true);
@@ -85,7 +85,7 @@ internal static class RootsPicture
         Clod.Many(canvas, [.. all], "all", RenderPass.Color);
     }
     private static readonly House[] Holds = [Hold_(0), Hold_(1), Hold_(2)];
-    public static IEnumerable<Action> Parts() { foreach (var one in (House[])[Crept, Clings, Tips, Floor, Clod, .. Holds]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
+    public static IEnumerable<Action> Parts() { foreach (var one in (House[])[Crept, Clings, Tips, Floor, Clod, NurseGift.Piece, .. Holds]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
     /// <summary>The roots that hold her. One of her arms may be free. When she has torn herself loose they hang dry at the wall.</summary>
     public static void Held(Canvas canvas, Vector3 feet, float sap, bool free, float torn)
     {
