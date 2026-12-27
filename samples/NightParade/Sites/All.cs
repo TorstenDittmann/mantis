@@ -34,6 +34,7 @@ internal static partial class All
         Own,
         Paper,
         PaperHouse,
+        Stones,
         Count,
         UnderDam,
         Parade,

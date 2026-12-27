@@ -24,7 +24,7 @@ internal static class Omens
     {
         if (w.Running != null) return null;
         foreach (var s in All) if (s.Who == who && Open(w, s) && (w.Fact("said." + (who == "ine" ? "quiet" : who)) != "" || w.Fact("news." + who) != "") && w.Facts.TryAdd("sign." + s.Hunt, "1")) return s.Says;
-        return w.Fact("said." + (who == "ine" ? "quiet" : who)) != "" || w.Fact("news." + who) != "" ? Eve.Rumour(w, who) : null;
+        return w.Fact("said." + (who == "ine" ? "quiet" : who)) != "" || w.Fact("news." + who) != "" ? Eve.Rumour(w, who) ?? Stones.Says(w, who) : null;
     }
     /// <summary>What one has noted beside a place where one has been, as long as somebody still waits there and nobody has put it right.</summary>
     internal static string Note(ProjectGame w, string place) { foreach (var s in All) if (s.Place == place && Open(w, s)) return s.Note; return ""; }
