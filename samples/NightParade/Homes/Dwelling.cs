@@ -57,8 +57,10 @@ internal sealed class Dwelling
     // ---------------------------------------------------------------- the picture
 
     /// <summary>Behind shut paper nobody sees the room.</summary>
-    public bool Shows(Canvas canvas, ProjectGame w) { float far = Vector3.Distance(canvas.Eye, Home.On(0, 1, 0)); return far < 40 && (Inside(canvas.Eye - new Vector3(0, 1.5f, 0)) || Inside(w.Hunter.Feet) || w.Fact(Fact) == "open"); }
-    public void Shade(Canvas canvas, ProjectGame w) { if (!Open(w) && Vector3.Distance(canvas.Eye, Home.At) < 30) _shut.Draw(canvas, Home.Place, RenderPass.Shadow); }
+    public bool Shows(Canvas canvas, ProjectGame w) { float far = Vector3.Distance(canvas.Eye, Home.On(0, 1, 0)); return far < 40 && (Inside(canvas.Eye - new Vector3(0, 1.5f, 0)) || Inside(w.Hunter.Feet) || w.Fact(Fact) == "open" || Slit(canvas, w)); }
+    /// <summary>Through a door that stands ajar one sees the room from a few steps away. From farther off the gap is dark.</summary>
+    private bool Slit(Canvas canvas, ProjectGame w) => Three.Ajar(w, Number) > 0 && Local(canvas.Eye) is var p && p.Z > Z && Vector3.Distance(canvas.Eye, On(new(Left + .5f, 1.2f, Z))) < 6;
+    public void Shade(Canvas canvas, ProjectGame w) { if (!Open(w) && Vector3.Distance(canvas.Eye, Home.At) < 30) _shut.Draw(canvas, Home.Place, Three.Ajar(w, Number) > 0 && !Shows(canvas, w) ? RenderPass.Both : RenderPass.Shadow); }
 
     private Vector4 Smoke(Vector3 p) { float w = .5f + .5f * Maker.Wave(p.X * 1.3f + p.Z * 1.7f, p.Y * 1.4f, 2401), high = Math.Clamp((p.Y - 1.9f + .4f * w) / 1.6f, 0, 1), foot = Math.Clamp((p.Y - .3f) / .35f, 0, 1); return new(new Vector3(1.28f, 1.19f, 1.05f) * (.84f + .22f * w) * (1 - (House.Tall ? .35f : .66f) * high) * (.72f + .28f * foot), 1); }
 
