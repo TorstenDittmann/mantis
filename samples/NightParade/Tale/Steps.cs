@@ -101,12 +101,12 @@ internal static class Steps
 
     private static Goal? Bath(ProjectGame w)
     {
-        if (w.Running is not Evening) return Evening.Next(w) is { } to ? At("bath.go", "Go into the bath with him", to) : null; var all = w.Running.Handles(w).ToArray();
+        if (w.Running is not Evening) return Evening.Next(w) is { } to ? At("bath.go", "Go into the bath with him", to) : null; Handle[] all = [.. w.Running.Handles(w), .. Evening.Left(w)]; // The cup of ice stays for whoever comes back, and so it is offered there.
         return w.Fact("hunt.bath") switch
         {
             "yard" => Hand(w, all, "bath.in", "Lay down the blade and get into the water"), "pool" => At("bath.hear", "Stay in the water and listen", null),
             "knock" => Hand(w, all, "water.give") ?? Hand(w, all, "bath.out") ?? At("bath.gate", "Listen to who stands at the gate", null),
-            "fire" => Hand(w, all, "bath.bed", "Lie down and sleep") ?? null, _ => Hand(w, all, "ice.cup") ?? Hand(w, all, "ice.door")
+            "fire" => Hand(w, all, "bath.bed", "Lie down and sleep") ?? null, _ => Hand(w, all, "ice.cup", "Look at the cup of ice at the gate") ?? Hand(w, all, "ice.door", "Look at the door of ice")
         };
     }
     private static Goal? Seats(ProjectGame w)
