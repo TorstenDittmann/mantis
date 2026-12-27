@@ -49,6 +49,14 @@ public static unsafe partial class Api
             + (W.IsBrowser ? N.Browser.CompilingPipelines() : 0);
     }
 
+    /// <summary>Planned pipelines that the cache does not hold either, so that no warm-up brings them.</summary>
+    public static int GetGPUUnknownPipelines(nint device)
+    {
+        var owner = Get<Device>(device);
+        bool Unknown((Pipeline, ulong, ulong) planned) => KeyOf(planned) is not { } key || owner.Cache!.Entries.ContainsKey(key) == false;
+        return owner.Plan.Queue.Count(p => Wanted(p) && Unknown(p)) + owner.Builder.Planned.Keys.Count(Unknown);
+    }
+
     /// <summary>
     /// Plan one pipeline for all that another one was planned for, and release the other one. The caller must know that
     /// both draw the same. Returns false and changes nothing when the other one is compiled or about to be.
