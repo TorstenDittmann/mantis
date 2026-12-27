@@ -210,7 +210,7 @@ internal sealed class PaidInLeaves : Hunt
     private static string Says(ProjectGame w) => w.Fact("hunt.leaves") switch { "killed" => Dead, "bound" => Bound_, "settled" => Left_, _ => w.Fact("leaves.told") == "" ? Wants_ : Dusks };
     private static void Talk(ProjectGame w)
     {
-        string says = Says(w); w.Speak(says, 150 + says.Length * 3); if (w.Running is PaidInLeaves) { if (w.Fact("leaves.told") == "") w.Facts["leaves.told"] = "1"; } if (w.Fact("hunt.leaves") is "killed" or "bound" && w.Fact("leaves.paid") == "") { w.Facts["leaves.paid"] = "fresh"; Of(w).Slept = Late(w); Town.Pay(w, 30); }
+        string says = Says(w); w.Speak(says, 150 + says.Length * 3); if (w.Running is PaidInLeaves) { if (w.Fact("leaves.told") == "") w.Facts["leaves.told"] = "1"; } if (w.Fact("hunt.leaves") == "settled") w.Facts["leaves.paid"] = "said"; if (w.Fact("hunt.leaves") is "killed" or "bound" && w.Fact("leaves.paid") == "") { w.Facts["leaves.paid"] = "fresh"; Of(w).Slept = Late(w); Town.Pay(w, 30); }
     }
     public static IEnumerable<Handle> Handles_(ProjectGame w)
     {
