@@ -77,7 +77,7 @@ internal static class Marsh
     private static readonly WaterLook Dark = WaterLook.River with { Absorption = new(1.5f, 1.0f, 1.5f), Scatter = new(.010f, .012f, .006f), Turbidity = 2.4f, Foam = 0, Painted = true };
     private static readonly Lazy<Water> Still = new(() => new(Level, new WaterWaves(new(.6f, .4f), 2.5f, .004f), new WaterBed(new(Middle.X - 50, Middle.Z - 50), 100, static (x, z) => Edge(x, z) > 1.5f ? Level + 3 : Woods.Heights.At(x, z), 201)) { Ripples = new(256, .2f) });
     private static WaterGeometry? _drawn; private static long _tick = -1;
-    private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(Middle with { Y = Level }, new(Long + 8, .30f, Wide + 8), 6, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; return one; })();
+    private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(Middle with { Y = Level }, new(Long + 8, .30f, Wide + 8), 6, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; (one.Smallest, one.Every) = (8, 2); return one; })();
     public static void Pour(Canvas canvas, long tick)
     {
         var eye = canvas.Eye; float off = Edge(eye.X, eye.Z); if (off > 40 && !canvas.Sees(Middle with { Y = Level }, 50, 300)) return;

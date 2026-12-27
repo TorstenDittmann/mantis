@@ -94,6 +94,31 @@ public sealed class LiveReflection
             : throw new ArgumentOutOfRangeException(nameof(value), "Expected a finite multiplier from 1 to 64.");
     } = 1;
 
+    /// <summary>
+    /// The reflection leaves out what is smaller than this many of its pixels: the longest side of the box around all
+    /// instances of a <see cref="Batch"/>. Zero shows everything. A village far behind a lake has hundreds of small things.
+    /// </summary>
+    public float Smallest
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Expected a nonnegative number of pixels.");
+    }
+
+    /// <summary>
+    /// A floor is drawn in one of this many frames, 1 to 4. In between, its last picture shows things where they were, at
+    /// the right place for the camera of now. All floors in view keep to the smallest number among them.
+    /// </summary>
+    public int Every
+    {
+        get;
+        set => field = value is >= 1 and <= 4 ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Expected one of 1 to 4 frames.");
+    } = 1;
+
+    // A picture that lasts shows this much more than the camera sees, for when the camera turns.
+    internal const float Margin = 1.06f;
+
     /// <summary>Clip distances of the six cameras.</summary>
     internal const float Near = .05f, Far = 2000;
 
@@ -177,6 +202,17 @@ public sealed class LiveReflection
     // The uniform block: the number of probes, then for each its center and blend, its extents and intensity, and its
     // place in the atlas, size and 1 for a floor. At the end, what turns a point into its place in the camera's picture.
     internal const int Floats = 4 * (1 + 3 * Limit + 3);
+
+    // The camera of an earlier picture with the jitter of this frame, so that each pixel still finds the same place.
+    internal static Matrix4x4 Jittered(in Matrix4x4 earlier, in Matrix4x4 camera, in Matrix4x4 jittered)
+    {
+        Vector4 w = new(camera.M14, camera.M24, camera.M34, camera.M44);
+        float square = w.LengthSquared();
+        if (square == 0) return earlier;
+        float x = Vector4.Dot(new Vector4(jittered.M11 - camera.M11, jittered.M21 - camera.M21, jittered.M31 - camera.M31, jittered.M41 - camera.M41), w) / square;
+        float y = Vector4.Dot(new Vector4(jittered.M12 - camera.M12, jittered.M22 - camera.M22, jittered.M32 - camera.M32, jittered.M42 - camera.M42), w) / square;
+        return earlier * new Matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x / Margin, y / Margin, 0, 1);
+    }
 
     // Only the main camera sees floors.
     internal static void Write(Span<float> data, IReadOnlyList<LiveReflection> probes, EnvironmentAtlas atlas, in Matrix4x4 camera, bool main = true)

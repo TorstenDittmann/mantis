@@ -24,7 +24,7 @@ internal static class Amagaura
     // One mirror for each hand's width that the sea falls.
     private static readonly LiveReflection?[] Mirrors = new LiveReflection?[14];
     private static LiveReflection Mirror(float hour) { int k = (int)MathF.Round(Tides.Ebb(hour) * (Mirrors.Length - 1)); return Mirrors[k] ??= Still(LiveReflection.Floor(new(-190, Isle.Sea - Tides.Most * k / (Mirrors.Length - 1), 720), new(160, .30f, 165), 12, 1024)); }
-    private static LiveReflection Still(LiveReflection one) { one.Layers = Shades.Mirrored & ~Shades.Around; one.LodError = 7; return one; }
+    private static LiveReflection Still(LiveReflection one) { one.Layers = Shades.Mirrored & ~Shades.Around; one.LodError = 7; (one.Smallest, one.Every) = (8, 2); return one; }
 
     public static void Solids(Plan plan)
     {

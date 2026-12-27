@@ -19,7 +19,7 @@ internal sealed class Bees
     private static readonly ConditionalWeakTable<ProjectGame, Bees> Games = []; public static Bees Of(ProjectGame w) => Games.GetValue(w, _ => new()); internal static void Forget(ProjectGame w) => Games.Remove(w);
 
     public const float Level = 8.55f; private static Vector3? _front; private static Vector3 Front => _front ??= Unit(Flat(Astray.Point(Astray.Bees, Astray.Bees.Length - 6) - Astray.Bees.To)); public static Vector3 Middle => Astray.Bees.To with { Y = Level };
-    public static Vector3 World(float x, float y, float z) { var f = Front; return Middle + new Vector3(f.Z * x + f.X * z, y, -f.X * x + f.Z * z); }
+    internal static Vector3 Beside => World(Heap.X + .2f, 0, Heap.Z + .75f); public static Vector3 World(float x, float y, float z) { var f = Front; return Middle + new Vector3(f.Z * x + f.X * z, y, -f.X * x + f.Z * z); }
     public static float Dig(float x, float z, float land) { float dx = x - Astray.Bees.To.X, dz = z - Astray.Bees.To.Z, d = dx * dx + dz * dz; if (d > 49) return land; float t = Math.Clamp((7 - MathF.Sqrt(d)) / 4, 0, 1); return Mix(land, Level, t * t * (3 - 2 * t)); }
     public static bool Bare(Vector3 p) => Far(p, Astray.Bees.To) < 1.8f || Far(p, World(Heap.X, 0, Heap.Z)) < .7f;
     public static IEnumerable<Pillar> Solids() { yield return new(Middle, 1.12f, 5, Pillar.Post); }
@@ -41,7 +41,7 @@ internal sealed class Bees
     internal enum Does { Hums, Holds, Angry, Over }
     public Does Now { get; private set; } private int _since, _lit = -1, _combs; private Vector3 _stood; private float _look;
     /// <summary>From 0, when all of them are about, to 1, when they sleep on the combs.</summary>
-    public float Calm { get; private set; } public Vector3 Swarm { get; private set; } public Vector3 SwarmBefore { get; private set; } private bool Smokes => _lit is >= 0 and < Burns; private const int Burns = 60 * 58;
+    public float Calm { get; private set; } public Vector3 Swarm { get; private set; } public Vector3 SwarmBefore { get; private set; } internal bool Smokes => _lit is >= 0 and < Burns; private const int Burns = 60 * 58;
     private void Do(Does does) { (Now, _since) = (does, 0); }
 
     public static void Tick(ProjectGame w) { if (w.Chapter != Chapter.Free) return; float far = Far(w.Hunter.Feet, Middle); if (far > 95) { if (Games.TryGetValue(w, out _)) Games.Remove(w); return; } Of(w).Lives(w, w.Hunter, far); }

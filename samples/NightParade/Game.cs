@@ -122,6 +122,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
+        Tale.Goals.Begins(this, saved != null);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
     }
 
@@ -257,6 +258,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Free) Wander(); else Story();
         Grips(); Blade.Lessons.Of(this).Tick(this);
         if (Rival == null && Hunter.Act != Act.Down) Hunter.Health = MathF.Min(100, Hunter.Health + .12f);
+        Tale.Goals.Tick(this);
         Listen();
     }
 
@@ -271,7 +273,8 @@ public sealed partial class ProjectGame : MenuGame
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
             "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands",
             "kappa-swipe" => "[guard] Turn it away, and its water spills", "kappa-reach" => "[guard] One arm grows while the other shrinks", "kappa-push" => "[step] After the stamp it comes, and no guard holds it",
-            "boar" => "[step] Aside, and late: she cannot turn any more", "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
+            "boar" => "[step] Aside, and late: she cannot turn any more", "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under",
+            "guest-hands" => "[low] Hold your breath: she reaches for what is warm", "guest-ring" => "[step] Away from her, when ice grows round her feet", "guest-breath" => "[step] Aside, out of her breath", _ => ""
         };
     /// <summary>
     /// When a blow comes, a line says what answers it. In the middle of a fight nobody reads everything, so it comes back, up to four times, until that blow has been answered once.
@@ -405,7 +408,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             if (Near is { } sign) Read(sign);
             else if (Hunter.Lamp.Near) Hunter.Lamp.Take();
-            else if (Offer is { } handle) handle.Use(this);
+            else if (Offer is { } handle) { handle.Use(this); Tale.Goals.Did(this, handle); }
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
         if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
@@ -491,6 +494,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         _leaf = go;
         if ((input.Pressed & (Reload | Inventory | Aim | Crouch)) != 0) { Reading = false; Cue("paper", Hunter.Eyes, .5f); return; }
+        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump)) != 0 && Leafed == Leaves.Map && Chapter == Chapter.Free && Leaves.Known(this) is { Length: > 0 } known) Tale.Goals.Picks(this, known[Math.Clamp(Spotted, 0, known.Length - 1)].Id);
         if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) != 0 && Leafed == Leaves.Names && riddle is { Bar: "" }) riddle.Write(Focus);
     }
     internal void Write(int name)

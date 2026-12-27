@@ -74,7 +74,7 @@ internal sealed class Nozuchi : Foe
 
     public override Vector3? Lurks => Mood is Blind.Lies or Blind.Listens or Blind.Feels or Blind.Near ? Spine[0] : null;
     public override bool Here => Mood != Blind.Dead; public override bool Hostile => Mood is Blind.Snaps or Blind.Curls or Blind.Rolls or Blind.Uncurls or Blind.Stunned && Far(Spine[0], _w.Hunter.Feet) < 26; public override bool Open => Mood == Blind.Stunned; public override bool Reachable => false; public override Vector3 Head => Spine[0]; public override Vector3 Heart => Spine[5];
-    public static bool Done(ProjectGame w) => w.Fact("nozuchi") != "";
+    public bool Sure => _sure > .3f; public static bool Done(ProjectGame w) => w.Fact("nozuchi") != "";
     private void Go(Blind mood) { (Mood, Ticks, _hit) = (mood, 0, false); if (mood != Blind.Feels) _side = null; }
     private void Lay(Vector3 head, Vector3 way) { _trail.Clear(); Ahead = Unit(Flat(way)); for (int i = 70; i >= 0; i--) _trail.Add(Ground.On(head - Scale(Ahead, i * .08f))); Feet = _trail[^1]; _look = Ahead; Shape(); Array.Copy(Spine, SpineBefore, Joints); Side = SideBefore = Right(Ahead); }
     private void Reset()
