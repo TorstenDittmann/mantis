@@ -202,6 +202,9 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     /// keeping its lowest light indices, so nonzero values mean some pixels miss light.
     /// </summary>
     public int Overflow { get; private set; }
+    // lampGlow visits individual clusters (0), all lights (1), or per-tile masks at this texel (>1).
+    internal int FogSelection { get; private set; }
+    internal int FogCandidates { get; private set; }
     /// <summary>CPU milliseconds spent in the last <see cref="Update(Scene, Matrix4x4, Vector3)"/>.</summary>
     public double BuildMs { get; private set; }
 
@@ -277,6 +280,7 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         }
         else Data[1] = -1;
         VisibleLights = Assignments = TextureRows = PeakClusterLights = Overflow = 0;
+        FogSelection = FogCandidates = 0;
         if (lights.Length == 0) return;
 
         int matrixTexels = ShadowFaces == 0 ? 0 : 4 * Columns * ShadowRows;
@@ -404,6 +408,58 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
                     indices[_counts[c]++] = i;
             }
         }
+
+        // A truncated grid must keep testing the cluster where the ray enters the sphere.
+        // Sparse grids also keep their early exit at the surface's distance.
+        const int tiles = TilesX * TilesY;
+        if (Overflow != 0 || Lights > 64 && Assignments <= tiles * Lights) return;
+        FogSelection = 1;
+        if (Lights > 64 && cones && _places && scene.Atmosphere is { LocalLights: > 0 } fog)
+            BuildFogMasks(lights, eye, fog.Distance, indexStart + (Assignments + 3) / 4);
+    }
+
+    // Each RGBA32F channel represents 24 bits exactly, so 96 lamps fit in one texel per tile.
+    // Keep the indices in scene order, including gaps for lamps that don't scatter.
+    private void BuildFogMasks(ReadOnlySpan<LocalLight> lights, Vector3 eye, float limit, int start)
+    {
+        const int tiles = TilesX * TilesY;
+        int end = start + tiles * ((Lights + 95) / 96);
+        if (end > MaxTextureRows * TextureWidth) return;
+        int rows = TextureRows;
+        Reserve(end);
+        var masks = Texels.AsSpan(4 * start, 4 * (end - start));
+        masks.Clear();
+        int count = 0;
+        for (int i = 0; i < lights.Length; i++)
+        {
+            ref readonly var light = ref lights[i];
+            if (light.Intensity == Vector3.Zero || light.Scatter == 0 || (light.Layers & 1) == 0) continue;
+            var delta = light.Position - eye;
+            float distance = delta.Length();
+            if (distance - light.Range > limit * 1.001f) continue;
+            // The whole ray starts at the eye, even before the near plane. Bound the sphere by its tangent
+            // cone with the same angular margin as the clusters. A sphere around the eye reaches all tiles.
+            bool all = distance <= light.Range;
+            var direction = all ? Vector3.Zero : delta / distance;
+            var (sin, cos) = MathF.SinCos(all ? 0 : MathF.Asin(light.Range / distance) + .002f);
+            int first = i / 96 * tiles * 4 + i / 24 % 4;
+            int bit = 1 << (i % 24);
+            for (int tile = 0; tile < tiles; tile++)
+            {
+                var cone = _cones[tile];
+                if (!all && Vector3.Dot(direction, cone.Axis) < cone.Cos * cos - cone.Sin * sin) continue;
+                masks[first + 4 * tile] += bit;
+                count++;
+            }
+        }
+        // With little to cull the extra fetch and bit scans would only slow the direct loop.
+        if (count * 4 > 3 * tiles * Lights)
+        {
+            TextureRows = rows;
+            return;
+        }
+        FogSelection = start;
+        FogCandidates = count;
     }
 
     // The longest list every cluster may keep so that all of them fit MaxTextureRows.

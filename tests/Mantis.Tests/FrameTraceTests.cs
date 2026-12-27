@@ -93,6 +93,24 @@ public sealed class FrameTraceTests
     }
 
     [Fact]
+    public void FogDetailKeepsOtherAtmospherePassesAndCountsEachPassOnce()
+    {
+        var run = new Run();
+        run.Typical(2);
+        var ticks = new ulong[Mantis.Gpu.Api.GPUTimingSlotCount];
+        Assert.DoesNotContain((Mantis.Rendering.FrameStage)FrameTrace.FogResolve, Enum.GetValues<Mantis.Rendering.FrameStage>());
+        ticks[(int)Mantis.Rendering.FrameStage.Atmosphere] = 1000;
+        ticks[FrameTrace.FogMarch] = 5000;
+        ticks[FrameTrace.FogResolve] = 2000;
+        run.Trace.Gpu(1, ticks, 1000);
+        var frame = run.Json()["recentFrames"]![1]!;
+        Assert.Equal(8, (double)frame["gpuMs"]!);
+        Assert.Equal(8, (double)frame["gpuStageMs"]!["atmosphere"]!);
+        Assert.Equal(5, (double)frame["fogGpuMs"]!["march"]!);
+        Assert.Equal(2, (double)frame["fogGpuMs"]!["resolve"]!);
+    }
+
+    [Fact]
     public void AWaitBehindABusyGpuIsTheGpusAndTimesReachTheirOwnFrame()
     {
         var run = new Run();

@@ -53,6 +53,8 @@ public sealed class FrameTrace
     public const int Moments = 8, Around = 8;
     // GPU results trail their frame by at most this many frames, so a slow moment is copied out this much later.
     private const int GpuDelay = 12;
+    // FrameStage occupies slots 1 through 14. Only detailed half-resolution traces split the two passes.
+    internal const int FogMarch = 0, FogResolve = 15;
 
     internal enum Result : byte { Presented, Offscreen, Missed, Skipped, Held }
 
@@ -492,9 +494,21 @@ public sealed class FrameTrace
         {
             Number(json, "gpuMs", GpuMs(frame));
             json.WriteStartObject("gpuStageMs");
-            for (int i = 0; i < GPUTimingSlotCount; i++)
-                if (frame.Gpu[i] > 0) Number(json, Name((FrameStage)i), frame.Gpu[i] * _gpuTickNs / 1e6);
+            ulong march = frame.Gpu[FogMarch], resolve = frame.Gpu[FogResolve];
+            for (int i = 1; i < FogResolve; i++)
+            {
+                ulong ticks = frame.Gpu[i];
+                if (i == (int)FrameStage.Atmosphere) ticks += march + resolve;
+                if (ticks > 0) Number(json, Name((FrameStage)i), ticks * _gpuTickNs / 1e6);
+            }
             json.WriteEndObject();
+            if (march + resolve > 0)
+            {
+                json.WriteStartObject("fogGpuMs");
+                Number(json, "march", march * _gpuTickNs / 1e6);
+                Number(json, "resolve", resolve * _gpuTickNs / 1e6);
+                json.WriteEndObject();
+            }
         }
         else json.WriteNull("gpuMs");
         json.WriteEndObject();
@@ -673,6 +687,7 @@ public partial class GpuHost
             WritePipelines(json);
             WriteStartup(json);
             _trace.WriteSlowest(json, frames: true);
+            _trace.WriteRecent(json, FrameTrace.Recent);
             json.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);

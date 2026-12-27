@@ -13,6 +13,7 @@ const int Width = 240, Height = 160;
 const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
 const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
 const int SpotFog = 11, SpotClear = 12, LampClear = 13, SteppedLamp = 14, FaintVolume = 15, DenseLamps = 16;
+const int DirectRow = 17, MaskedRow = 18;
 // variant, steps (zero for the host tier), cascades, clouds, ticks, HDR, half resolution, temporal frames
 int[][] frames =
 [
@@ -27,6 +28,8 @@ int[][] frames =
     [SunlessLamp, 12, 0, 0, 0, 0], [LampClear, 0, 0, 0, 0, 0], [SpotFog, 12, 0, 0, 0, 0], [SpotClear, 0, 0, 0, 0, 0],
     [SunlessLamp, 12, 0, 0, 0, 0, 1], [SpotFog, 12, 0, 0, 0, 0, 1], [FaintVolume, 12, 0, 0, 0, 0],
     [DenseLamps, 48, 0, 0, 0, 0],
+    [DirectRow, 24, 0, 0, 0, 0, 1], [MaskedRow, 24, 0, 0, 0, 0, 1],
+    [MaskedRow, 24, 0, 0, 1, 0, 1], [DirectRow, 24, 0, 0, 1, 0, 1],
 ];
 (int Steps, int Index)[] tiers = [(12, 3), (24, 2), (48, 1)];
 // Reference blocks may differ from the GPU by this much per channel, in 8-bit steps, by step count.
@@ -390,6 +393,11 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     // Splitting one lamp across many overlapping lights must count each contribution once.
     var dense = images[39].MaxChannelDifference(images[18]);
     Check.That(dense <= 1, (name, "dense overlapping lamps", dense));
+    foreach (var (direct, masked) in new[] { (40, 41), (43, 42) })
+    {
+        int difference = images[direct].MaxChannelDifference(images[masked]);
+        Check.That(difference <= 1, (name, "tiled lamps across camera cut", masked, difference));
+    }
 
     // Inside a volume the lamps are stepped. Twelve steps show as a grid in the lamp's core. Temporal anti-aliasing moves them and averages it away.
     double Grid(double[] image) => Enumerable.Range(light.Y - 4, 9).SelectMany(y => Enumerable.Range(light.X - 4, 9).Select(x =>

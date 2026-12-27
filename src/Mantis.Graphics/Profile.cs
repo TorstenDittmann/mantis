@@ -187,6 +187,11 @@ public partial class GpuHost
             json.WriteNumber("assignments", LocalLightAssignments);
             json.WriteNumber("peakPerCluster", PeakClusterLights);
             json.WriteNumber("overflow", LocalLightOverflow);
+            if (_atmosphere.Active && LocalLightCount > 0)
+            {
+                json.WriteString("fogSelection", _localLights.FogSelection switch { 0 => "clustered", 1 => "direct", _ => "tiled" });
+                if (_localLights.FogSelection > 1) json.WriteNumber("fogCandidates", _localLights.FogCandidates);
+            }
             json.WriteNumber("bytes", LocalLightBytes);
             json.WriteNumber("buildMs", LocalLightBuildMs);
             json.WriteEndObject();
