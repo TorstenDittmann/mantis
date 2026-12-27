@@ -107,7 +107,7 @@ internal sealed partial class Abbot : Foe
                 if (Ticks == 30) { _w.Cue("whoosh-big", Heart, 1); _w.Cue("abbot-beat", Heart, 1); } if (Ticks > 28) face = null; if (Ticks is > 31 and < 50 && far < 5 && Dot(toward, Ahead) > .1f) h.Shove(Scale(toward, .07f * (1 - far / 6))); if (Ticks > 82) Go(Sermon.Walks); break;
             case Sermon.Gales: turn = .02f; Gales(h); break;
             // ---- In the air. He never stays up there long, he cannot bear to be alone.
-            case Sermon.Crouches: _pecks = 0; if (Ticks == 16) { _w.Cue("abbot-beat", Heart, 1.2f); _w.Cue("whoosh", Heart, .7f); } if (Ticks > 20) { if (Repairs.Rings(_w)) _w.Cue("bell", Repairs.Bell, .7f); _go = Scale(Ahead, -1.2f) + new Vector3(0, 6.2f, 0); Go(Sermon.Rises); } break;
+            case Sermon.Crouches: _pecks = 0; if (Ticks == 16) { _w.Cue("abbot-beat", Heart, 1.2f); _w.Cue("whoosh", Heart, .7f); } if (Ticks > 20) { if (Repairs.Rings(_w)) _w.Cue("eaves-bell", Repairs.Bell, .7f); _go = Scale(Ahead, -1.2f) + new Vector3(0, 6.2f, 0); Go(Sermon.Rises); } break;
             case Sermon.Rises:
                 // He goes back from you as he goes up, and beats three times.
                 if (Ticks % 24 == 8) _w.Cue("abbot-beat", Heart, 1); var up = Unit(Scale(toward, -1)); Steer(new Vector3(up.X * 2.6f, Feet.Y - floor < 5 ? 5.6f : 1, up.Z * 2.6f), .05f); if (Ticks > (_twice ? 34 : 58)) Chooses(h); break;
@@ -138,7 +138,7 @@ internal sealed partial class Abbot : Foe
             // ---- And down.
             case Sermon.Crashes:
                 // The bell rings into his words, and he forgets where the ground is.
-                face = null; if (Ticks == 1) { _bled = 0; if (_rung = !Top && Repairs.Rings(_w)) { _most *= 1.28f; _w.Cue("bell", Repairs.Bell, 1); _w.Once("The bell rings, and he does not hear where the ground is.", 200); } _w.Cue("abbot-falls", Feet, 1); _w.Quake(Feet, .45f); } if (!Top && Slides()) { Ticks = Math.Min(Ticks, 20); break; } if (_long > 0) Feet = Ground.Walk(Feet, Scale(_dir, .16f * MathF.Max(0, 1 - Ticks / 34f)), .5f); if (Ticks > 34) Go(Sermon.Sprawls); break;
+                face = null; if (Ticks == 1) { _bled = 0; if (_rung = !Top && Repairs.Rings(_w)) { _most *= 1.28f; _w.Cue("eaves-bell", Repairs.Bell, 1); _w.Once("The bell rings, and he does not hear where the ground is.", 200); } _w.Cue("abbot-falls", Feet, 1); _w.Quake(Feet, .45f); } if (!Top && Slides()) { Ticks = Math.Min(Ticks, 20); break; } if (_long > 0) Feet = Ground.Walk(Feet, Scale(_dir, .16f * MathF.Max(0, 1 - Ticks / 34f)), .5f); if (Ticks > 34) Go(Sermon.Sprawls); break;
             case Sermon.Sprawls: face = null; if (Ticks == 70) _w.Cue("breath", Head, .8f); if (Ticks > (_long == 0 ? 236 : Glad ? 160 : 196) + (_rung ? 40 : 0) + (Patient ? 80 : 0)) { if (!Glad && Health <= 52) { Glad = true; Go(Sermon.GetsUp); } else Go(Sermon.GetsUp); } break;
             case Sermon.GetsUp: turn = .03f; if (Ticks == 20) _w.Cue("cloth", Heart, .8f); if (Ticks > 58) { if (Glad && !_stormed) { _stormed = true; _wants = true; Pride = 3; Says("“Nobody has contradicted me like this for three hundred years!”", 260); Go(Sermon.Storm); } else Go(Pride > 1 && !(Top && _flown) ? Sermon.Crouches : Sermon.Walks); _flown = !_flown; } break;
             // He is so glad that all the fans turn at once.
