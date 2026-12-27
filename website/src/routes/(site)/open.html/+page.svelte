@@ -6,6 +6,7 @@
 
   // One picture for each release, of something it added.
   const pictures: Record<string, [string, string]> = {
+    "0.4.0-beta.14": ["night-parade", "Night Parade"],
     "0.4.0-beta.13": ["madness", "At the Mountains of Madness"],
     "0.4.0-beta.12": ["radu", "Oathbreaker"],
     "0.4.0-beta.11": ["spanbreaker", "Spanbreaker"],

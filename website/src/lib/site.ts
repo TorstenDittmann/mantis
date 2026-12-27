@@ -1,6 +1,6 @@
 // Everything the site says about the engine: features, samples, releases and plans.
 export const REPO = "https://github.com/TorstenDittmann/mantis";
-export const VERSION = "0.4.0-beta.13";
+export const VERSION = "0.4.0-beta.14";
 export const RELEASE = `${REPO}/releases/tag/v${VERSION}`;
 export const ROADMAP = "https://github.com/users/TorstenDittmann/projects/2";
 
@@ -992,6 +992,17 @@ export const agentPrompt =
 
 export const releases = (
   [
+    [
+      "0.4.0-beta.14",
+      "27 December 2026",
+      [
+        "Night Parade, a yokai hunter on a painted island, still in progress",
+        "Terrain and plants that prepare in small steps during play",
+        "Fewer shader builds in the middle of play",
+        "Clouds, rain, snow and smoke in brush strokes, and a Milky Way",
+        "Far trees that keep the color of near ones",
+      ],
+    ],
     [
       "0.4.0-beta.13",
       "27 December 2026",
