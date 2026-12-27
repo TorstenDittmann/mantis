@@ -106,7 +106,7 @@ internal static class Tokowa
     private const float Dusk = 18.2f, Dawn = 5.4f, Pace = .52f;
     internal readonly record struct Stand(Vector3 Feet, Vector3 Ahead, bool Sits, Work Does, float Speed, float Shuts = -1);
     /// <summary>How far the door of Kume stands open: from when she is back in the morning until she shuts it.</summary>
-    internal static float Opened(ProjectGame w) { if (Killed(w)) return 0; var s = Where(w, "kume"); if (s.Shuts >= 0) return EarlyDoor.Open(w.Hour < 12 ? EarlyDoor.Stays - s.Shuts : s.Shuts); return s.Does == Work.Sweeps || !s.Sits && Exact.Far(s.Feet, Posts["kume"].Place) < Exact.Far(EarlyDoor.Before, Posts["kume"].Place) && s.Feet.Z > EarlyDoor.Before.Z && Vector3.Dot(s.Ahead, EarlyDoor.Before - s.Feet) * (w.Hour < 12 ? -1 : 1) > 0 ? 1 : 0; }
+    internal static float Opened(ProjectGame w) { if (Killed(w)) return 0; var s = Where(w, "kume"); if (s.Shuts >= 0) return EarlyDoor.Open(s.Shuts); return s.Does == Work.Sweeps || !s.Sits && Exact.Far(s.Feet, Posts["kume"].Place) < Exact.Far(EarlyDoor.Before, Posts["kume"].Place) && s.Feet.Z > EarlyDoor.Before.Z && Vector3.Dot(s.Ahead, EarlyDoor.Before - s.Feet) * (w.Hour < 12 ? -1 : 1) > 0 ? 1 : 0; }
     private static Vector3 Off(int house, float x, float z) { var h = Village[house]; return h.At.On(-h.House.X + x, 0, h.House.Z + z); }
     private static readonly Dictionary<string, (Vector3 Place, Vector3 Ahead, Work Does, Vector3[] Way, int Seat, float After)> Posts = new()
     {
@@ -151,8 +151,7 @@ internal static class Tokowa
         var bells = Startled(w); foreach (string id in Here(w))
         {
             if (id == "sen") continue; var s = Where(w, id); var (says, since) = Neighbours.Says(w, id); float near = Vector3.Distance(canvas.Eye, s.Feet); Vector3? look = says != null ? canvas.Eye : bells ?? (s.Does is Work.None or Work.Leans ? s.Speed > 0 ? null : near < 5 ? canvas.Eye : s.Feet + s.Ahead * 9 + new Vector3(1.6f * Sin(canvas.Time * .21f + id.Length), 1.0f, 0) : null);
-            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: id == "denzo" && says == null && Answers.Digs(w) ? Answers.Swings(Answers.Turn(w, canvas.Blend)) : s.Shuts >= 0 ? EarlyDoor.Pushes(hourly(s.Shuts)) : null, Idles: s.Shuts < 0 && !(id == "denzo" && Answers.Digs(w))));
-            float hourly(float since) => w.Hour < 12 ? EarlyDoor.Stays - since : since;
+            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: id == "denzo" && says == null && Answers.Digs(w) ? Answers.Swings(Answers.Turn(w, canvas.Blend)) : s.Shuts >= 0 ? EarlyDoor.Pushes(s.Shuts) : null, Idles: s.Shuts < 0 && !(id == "denzo" && Answers.Digs(w))));
         }
     }
 
