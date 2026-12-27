@@ -40,15 +40,22 @@ internal static class Ground
     private static float Corner(int x, int z)
     {
         var key = (x >> 5, z >> 5);
-        if (!Heights.TryGetValue(key, out var tile))
-        {
-            tile = new float[Tile * Tile];
-            for (int k = 0; k < Tile; k++)
-                for (int i = 0; i < Tile; i++) tile[k * Tile + i] = Isle.Shape(key.Item1 * Tile + i, key.Item2 * Tile + k);
-            Heights[key] = tile;
-        }
-        return tile[(z & 31) * Tile + (x & 31)];
+        return (Heights.TryGetValue(key, out var tile) ? tile : Learn(key))[(z & 31) * Tile + (x & 31)];
     }
+
+    private static float[] Learn((int X, int Z) key)
+    {
+        var tile = new float[Tile * Tile];
+        // Who asks for it here waits for it.
+        Backstage.For(0, Tile, k => { for (int i = 0; i < Tile; i++) tile[k * Tile + i] = Isle.Shape(key.X * Tile + i, key.Z * Tile + k); });
+        return Heights[key] = tile;
+    }
+
+    /// <summary>Whether the heights of a square of 32 metres and of those around it are known, so that a picture can take them without waiting.</summary>
+    public static bool Known(int x, int z) { for (int k = -1; k <= 1; k++) for (int i = -1; i <= 1; i++) if (!Heights.ContainsKey((x + i, z + k))) return false; return true; }
+
+    /// <summary>Find them out, on any thread.</summary>
+    public static void Learn(int x, int z) { for (int k = -1; k <= 1; k++) for (int i = -1; i <= 1; i++) if (!Heights.ContainsKey((x + i, z + k))) Learn((x + i, z + k)); }
 
     /// <summary>How high the land is, without anything that stands on it.</summary>
     public static float Height(float x, float z)
@@ -93,7 +100,7 @@ internal static class Ground
     {
         if (Chunks.TryGetValue((x, z), out var made)) return made;
         var blocks = Sorted.Value.TryGetValue((x, z), out var list) ? list.ToArray() : [];
-        return Chunks[(x, z)] = (Forest.Plant(x * Chunk, z * Chunk, Chunk), blocks);
+        return Chunks[(x, z)] = (Forest.Plant(x * Chunk, z * Chunk, Chunk), [.. blocks, .. Forest.Logs(x * Chunk, z * Chunk, Chunk)]);
     }
     private static (Pillar[] Pillars, Block[] Blocks) Near(Vector3 p) => In(Down(p.X / Chunk), Down(p.Z / Chunk));
 
@@ -109,6 +116,12 @@ internal static class Ground
                     { if (!all.TryGetValue((x, z), out var list)) all[(x, z)] = list = []; list.Add(b); }
             }
         return all;
+    }
+
+    /// <summary>Whether somebody at this place stands in the sea or in the lagoon, too deep to walk.</summary>
+    public static bool Deep(Vector3 p)
+    {
+        float land = Height(p.X, p.Z); return Lagoon.Edge(p.X, p.Z) < 0 && land < Lagoon.Level - .9f && Floor(p) < Lagoon.Level - .9f || land < Isle.Sea - 1.1f && Floor(p) < Isle.Sea - 1.1f;
     }
 
     /// <summary>Walk: slide along what stands in the way, climb steps, and stop at cliffs and deep water.</summary>
@@ -143,8 +156,16 @@ internal static class Ground
                 p += outX < outZ ? Scale(right, x < 0 ? -outX : outX) : Scale(b.Front, z < 0 ? -outZ : outZ);
             }
         }
-        if (Height(p.X, p.Z) < Isle.Sea - 1.1f && Floor(p with { Y = from.Y }) < Isle.Sea - 1.1f) p = from;
+        if (Deep(p with { Y = from.Y })) p = from;
         return p with { Y = Floor(p with { Y = from.Y }) };
+    }
+
+    /// <summary>Whether somebody this wide can stand here without touching anything. Between two walls that are too close <see cref="Walk"/> is pushed to and fro and may end where it began.</summary>
+    public static bool Free(Vector3 p, float radius)
+    {
+        foreach (var pillar in Around(p)) if (p.Y <= pillar.Foot.Y + pillar.Height && Far(p, pillar.Foot) < pillar.Radius + radius) return false;
+        foreach (var b in Near(p).Blocks) { if (b.Top <= p.Y + Step || b.Bottom >= p.Y + 1.7f) continue; var (x, z) = b.Inside(p); if (b.Half.X + radius > MathF.Abs(x) && b.Half.Z + radius > MathF.Abs(z)) return false; }
+        return true;
     }
 
     /// <summary>Whether a trunk, a stone or a wall hides one point from another.</summary>

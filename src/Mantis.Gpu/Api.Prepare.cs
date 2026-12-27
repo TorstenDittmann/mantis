@@ -56,6 +56,14 @@ public static unsafe partial class Api
             + (W.IsBrowser ? N.Browser.CompilingPipelines() : 0);
     }
 
+    /// <summary>Planned pipelines that the cache does not hold either, so that no warm-up brings them.</summary>
+    public static int GetGPUUnknownPipelines(nint device)
+    {
+        var owner = Get<Device>(device);
+        bool Unknown((Pipeline, ulong, ulong) planned) => KeyOf(planned) is not { } key || !owner.Cache!.Entries.ContainsKey(key);
+        return owner.Plan.Queue.Count(p => Wanted(p) && Unknown(p)) + owner.Builder.Planned.Keys.Count(Unknown);
+    }
+
     // A pass may bind a program without ever drawing with it. Only queued draws should influence specialization.
     internal static bool IsGPUPlannedPipeline(nint device, nint pipeline)
     {
@@ -110,7 +118,11 @@ public static unsafe partial class Api
             {
                 if (owner.Cache!.Warm.ContainsKey(key) || builder.Warming.ContainsKey(key))
                 {
-                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait) builder.Delayed.Add(next);
+                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait)
+                    {
+                        builder.Hurry(warming);
+                        builder.Delayed.Add(next);
+                    }
                     else Build(next.Pipeline, next.Fragment, next.Vertex);
                     continue;
                 }
@@ -119,7 +131,7 @@ public static unsafe partial class Api
             }
             var planned = new PipelineJob(next.Pipeline, next.Fragment, next.Vertex, Layouts(next.Pipeline, next.Fragment, next.Vertex));
             builder.Planned.Add(next, planned);
-            builder.Start(planned);
+            builder.Start(planned, first: true);
         }
         foreach (var later in builder.Delayed)
             if (plan.Queued.Add(later)) plan.Queue.Enqueue(later);

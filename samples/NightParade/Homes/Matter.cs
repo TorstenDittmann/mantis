@@ -35,13 +35,15 @@ internal static class Matter
     private static readonly Dictionary<string, (float Wide, float High, float Metal, bool Shift)> All = new()
     {
         ["cedar"] = (1.8f, .45f, 0, false), ["hinoki"] = (1.8f, .45f, 0, false), ["smoked"] = (1.8f, .45f, 0, false), ["floor"] = (1.8f, .45f, 0, false), ["bamboo"] = (.5f, .125f, 0, false),
-        ["clay"] = (1.6f, 1.6f, 0, true), ["lime"] = (2, 2, 0, true), ["loam"] = (2, 2, 0, true), ["granite"] = (1.2f, 1.2f, 0, true), ["fieldstone"] = (1.4f, 1.4f, 0, true), ["ash"] = (.6f, .6f, 0, true),
+        ["clay"] = (1.6f, 1.6f, 0, true), ["lime"] = (2, 2, 0, true), ["loam"] = (2, 2, 0, true), ["drywall"] = (2.6f, 1.3f, 0, false), ["granite"] = (1.2f, 1.2f, 0, true), ["fieldstone"] = (1.4f, 1.4f, 0, true), ["ash"] = (.6f, .6f, 0, true),
         ["thatch"] = (1.2f, 1.2f, 0, true), ["reedends"] = (.5f, .5f, 0, true), ["tatami"] = (.30f, .30f, 0, false), ["mat"] = (.40f, .40f, 0, false), ["washi"] = (.60f, .60f, 0, false), ["straw"] = (.24f, .12f, 0, false),
         ["tile"] = (.60f, .60f, 0, true), ["lacquer"] = (.50f, .50f, 0, true), ["castiron"] = (.30f, .30f, .7f, true), ["glaze"] = (.24f, .24f, 0, true), ["stoneware"] = (.30f, .30f, 0, true),
         ["canvas"] = (.16f, .16f, 0, false), ["gabardine"] = (.07f, .07f, 0, false), ["blanket"] = (.22f, .22f, 0, false), ["knit"] = (.20f, .20f, 0, false), ["rope"] = (.12f, .06f, 0, false),
         ["steel"] = (.20f, .20f, 1, true), ["brass"] = (.16f, .16f, 1, true), ["rust"] = (.80f, .80f, 0, true), ["paint"] = (.90f, .90f, 0, true),
         ["leather"] = (.18f, .18f, 0, true), ["skin"] = (.06f, .06f, 0, true), ["fur"] = (.10f, .10f, 0, false), ["paper"] = (.21f, .21f, 0, false),
     };
+    /// <summary>Metres of one tile, how much of it is metal, and whether shifted copies hide that it repeats.</summary>
+    public static (Vector2 Wide, float Metal, bool Shift) Tile(string name) { var of = All[name]; return (new(of.Wide, of.High), of.Metal, of.Shift); }
     private static readonly ConcurrentDictionary<string, (TextureMap, TextureMap)> Loaded = [];
 
     /// <summary>
@@ -73,7 +75,7 @@ internal static class Matter
         var (color, facts, tile) = Pictures(name); var of = All[name];
         var own = factors ?? new PbrMaterial(Vector4.One, 0, 1) { Translucency = wear.Thin, TranslucencyDepth = wear.Thin == default ? 0 : .05f };
         return Files.Surface(surface).CreateMaterial(own, new MaterialState { Blend = MaterialBlend.Opaque, Cull = wear.Both ? MaterialCull.None : MaterialCull.Back }).With("picture", color).With("facts", facts)
-            .With("weave", new Vector4(tile * scale, wear.Relief, of.Shift ? 1 : 0)).With("state", new Vector4(wear.Dirt, wear.Edges, wear.Moss, wear.Wet)).With("upon", new Vector4(wear.Thin == default ? 0 : 1, wear.Glow, of.Metal, wear.Uneven)).With("hue", wear.Tint);
+            .With("weave", new Vector4(tile * scale, wear.Relief, of.Shift ? 1 : 0)).With("state", new Vector4(wear.Dirt, wear.Edges, wear.Moss, wear.Wet)).With("upon", new Vector4(name == "washi" ? 2 : name == "lime" ? -1 : wear.Thin == default ? 0 : 1, wear.Glow, of.Metal, wear.Uneven)).With("hue", wear.Tint);
     }
 
     /// <summary>Linear light of a color as one picks it, 0xrrggbb.</summary>
@@ -108,7 +110,7 @@ internal static class Matter
     internal static void Shown()
     {
         var farm = Farmhouse.Made; Show.Add("farmhouse", c => farm.Draw(c, Matrix4x4.Identity));
-        Litter.Show();
+        Litter.Show(); Hounds.Sling.Show();
         foreach (string name in All.Keys)
         {
             List<(Mesh Ball, Mesh Block)>? made = null;

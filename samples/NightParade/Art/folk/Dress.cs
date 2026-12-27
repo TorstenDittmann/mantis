@@ -35,6 +35,8 @@ static class Dress
             Matrix4x4.Invert(place, out var home); bool folded = !her && wear.Kneel > 0; var elbow = Vector3.Transform(pose["elbow" + side], home); var palm = new Palm(bend, elbow, folded ? new(14, 4) : default, folded ? .3f : 1); var clay = palm.Clay(); var d = Oven.Quick(clay, .012f); var h = Mesher.Cast(clay, .0008f, 16000); var part = new Part(name, h); h.Uv = [.. h.At.Select(p => new Vector2(p.X + .3f * p.Y, p.Z))];
             // Whoever kneels at a table takes a cup now and then, and the fingers close round it.
             if (!her && wear.Kneel > 0) { var round = new Palm([V(14, 22, 18), V(34, 40, 26), V(38, 44, 28), V(42, 46, 30), V(46, 48, 30)], elbow, new(16, -34)); part.Shapes.Add(("hold", [.. h.At.Select(p => Vector3.TransformNormal(palm.Carry(p, round) - p, place))])); }
+            // Round the handle of a tool, a drumstick or a needle for nets: a stick a finger thick that lies across the palm at (0, -.026, -.090) of the hand.
+            if (!her) { var fist = new Palm([V(26, 42, 40), V(54, 82, 48), V(58, 84, 50), V(62, 86, 50), V(66, 88, 52)], elbow, new(30, -40), .2f); part.Shapes.Add(("fist" + side, [.. h.At.Select(p => Vector3.TransformNormal(palm.Carry(p, fist) - p, place))])); }
             if (!her) { var fresh = Oven.Quick(new Palm(bend, elbow, folded ? new(14, 4) : default, folded ? .3f : 1).Clay(true), .012f); part.Shapes.Add(("young", [.. h.At.Select(p => { var q = p; for (int k = 0; k < 5; k++) { const float E = .0006f; float e = fresh(q); var g = new Vector3(fresh(q + V(E, 0, 0)), fresh(q + V(0, E, 0)), fresh(q + V(0, 0, E))) - new Vector3(e); if (g.LengthSquared() < 1e-14f) break; q -= Vector3.Normalize(g) * Math.Clamp(e, -.002f, .002f); } return Vector3.TransformNormal(q - p, place); })])); }
             for (int i = 0; i < h.At.Length; i++) { float open = 0; for (int k = 1; k <= 4; k++) { float e = .0015f * k * k; open += Clamp01(d(h.At[i] + h.Normal[i] * e) / e) / 4; } part.Paint[i] = new(open, palm.Paint(h.At[i], h.Normal[i]), 0, 1); h.At[i] = Vector3.Transform(h.At[i], place); h.Normal[i] = Vector3.Normalize(Vector3.TransformNormal(h.Normal[i], place)); }
             if (Matrix4x4.CreateScale(1) is var _ && place.GetDeterminant() < 0) for (int t = 0; t < h.Index.Length; t += 3) (h.Index[t + 1], h.Index[t + 2]) = (h.Index[t + 2], h.Index[t + 1]);
@@ -60,11 +62,22 @@ static class Dress
     }
 
     /// <summary>The clothes with hands and feet, as they are in a talk, and light ones for people at a table or in a street.</summary>
+    /// <summary>Cloth that hangs with weight: the small wrinkles go, and the large folds stand out further than they did.</summary>
+    static void Heavy(Hide h)
+    {
+        var one = new Dictionary<Vector3, int>(); int[] of = [.. h.At.Select(p => one.TryGetValue(p, out int k) ? k : one[p] = one.Count)]; int n = one.Count; var near = new HashSet<int>[n]; for (int i = 0; i < n; i++) near[i] = []; var count = new Dictionary<(int, int), int>();
+        for (int t = 0; t < h.Index.Length; t += 3) for (int k = 0; k < 3; k++) { int a = of[h.Index[t + k]], b = of[h.Index[t + (k + 1) % 3]]; if (a == b) continue; near[a].Add(b); near[b].Add(a); var e = (Math.Min(a, b), Math.Max(a, b)); count[e] = count.GetValueOrDefault(e) + 1; }
+        var hem = new HashSet<int>[n]; foreach (var (e, c) in count) if (c == 1) { (hem[e.Item1] ??= []).Add(e.Item2); (hem[e.Item2] ??= []).Add(e.Item1); } int[][] by = [.. Enumerable.Range(0, n).Select(i => (hem[i] ?? near[i]).ToArray())]; var at = new Vector3[n]; foreach (var (p, i) in one) at[i] = p;
+        Vector3[] Soft(Vector3[] from, int rounds) { var now = from; for (int r = 0; r < rounds; r++) { var to = new Vector3[n]; Parallel.For(0, n, i => { if (by[i].Length == 0) { to[i] = now[i]; return; } var sum = Vector3.Zero; foreach (int j in by[i]) sum += now[j]; to[i] = Vector3.Lerp(now[i], sum / by[i].Length, .6f); }); now = to; } return now; }
+        // The mean of all neighbours pulls everything together a little. The second of the three is what a fold stands out from.
+        var calm = Soft(at, 7); var flat = Soft(calm, 60); for (int i = 0; i < h.At.Length; i++) { int k = of[i]; var fold = calm[k] - flat[k]; float l = fold.Length(); h.At[i] = calm[k] + fold * (.85f * Min(1, .016f / Max(l, 1e-6f))); } h.Normal = Smoothed(h); if (h.At.Length != n) { var sum = new Vector3[n]; for (int i = 0; i < of.Length; i++) sum[of[i]] += h.Normal[i]; for (int i = 0; i < of.Length; i++) h.Normal[i] = Vector3.Normalize(sum[of[i]] + new Vector3(0, 1e-9f, 0)); }
+    }
     public static void Write(string path, (string, int, Vector3)[] joints, List<Part> parts)
     {
-        Glb.Write(path + ".glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 22000, "left" or "right" => 7500, "sock" or "tabi" => 1400, "belt" => 8000, "knot" => 4000, "cord" => 3000, _ => 100_000 }))); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 5000, "left" or "right" => 900, "sock" or "tabi" => 250, "belt" => 800, "knot" => 400, "cord" => 400, "comb" => 400, _ => 100_000 })));
+        foreach (var p in parts.Where(p => p.Name == "silk")) Heavy(p.Hide);
+        Glb.Write(path + ".glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 3000, "left" or "right" => 640, "sock" or "tabi" => 110, "belt" => 280, "knot" => 200, "cord" => 180, "comb" => 400, "shirt" => 140, _ => 100_000 }))); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 2900, "left" or "right" => 460, "sock" or "tabi" => 110, "belt" => 260, "knot" => 160, "cord" => 140, "comb" => 200, "shirt" => 140, _ => 100_000 })));
         // From ten metres on a person is cloth, belt and two hands, and the shadow of whoever is nearer comes from this one too.
-        Glb.Write(path + "_far.glb", joints, parts.Where(p => p.Name is "silk" or "left" or "right" or "belt" or "knot").Select(p => Reducer.Thin(p, p.Name switch { "silk" => 1000, "belt" => 160, "knot" => 70, _ => 140 })));
+        Glb.Write(path + "_far.glb", joints, parts.Where(p => p.Name is "silk" or "left" or "right" or "belt" or "knot").Select(p => Reducer.Thin(p, p.Name switch { "silk" => 900, "belt" => 110, "knot" => 50, _ => 120 })));
     }
 
     /// <summary>Her hair behind the tie: it hangs over the collar and down her back, thin at the end. Rows of points, as in Mane.</summary>
@@ -87,11 +100,11 @@ static class Dress
         var part = new Part("tail", new() { At = [.. at], Normal = [.. out_], Uv = [.. uv], Index = [.. ix] }); for (int i = 0; i < at.Count; i++) { float w = Smooth(tie.Y - .10f, tie.Y - .01f, at[i].Y); part.Joint[i] = (bone, chest, 0, 0); part.Weight[i] = new(w, 1 - w, 0, 0); } return part;
     }
 
-    /// <summary>Which bones carry a piece of cloth.</summary>
+    /// <summary>Which bones carry a piece of cloth. Between the legs it hangs on both of them, or a step would tear it apart like trousers.</summary>
     static ((int, int, int, int), Vector4) Hang(Vector3 p, Pose pose, bool sleeve)
     {
         var joints = pose.Joints; int B(string n) => Array.FindIndex(joints, j => j.Name == n); string s = p.X > 0 ? ".L" : ".R"; (string A, string B)[] bones = [("hips", "spine"), ("spine", "chest"), ("chest", "neck"), ("arm" + s, "elbow" + s), ("elbow" + s, "hand" + s), ("thigh" + s, "knee" + s)];
-        var near = bones.Select((b, i) => { Vector3 a = pose[b.A], c = pose[b.B]; var ab = c - a; float t = Clamp01(Vector3.Dot(p - a, ab) / ab.LengthSquared()); float d = Vector3.Distance(p, a + ab * t) - (i < 3 ? .09f : i == 5 ? .06f : .03f); if (sleeve && i is < 3 or 5) d += .08f; if (!sleeve && i is 3 or 4) d += .06f; return (Bone: B(b.A), W: Exp(-Max(0, d) / .022f)); }).OrderByDescending(q => q.W).Take(4).ToArray();
+        var near = bones.Select((b, i) => { Vector3 a = pose[b.A], c = pose[b.B]; var ab = c - a; float t = Clamp01(Vector3.Dot(p - a, ab) / ab.LengthSquared()); float d = Vector3.Distance(p, a + ab * t) - (i < 3 ? .09f : i == 5 ? .06f : .03f); if (sleeve && i is < 3 or 5) d += .08f; if (!sleeve && i is 3 or 4) d += .06f; return (Bone: B(b.A), W: Exp(-Max(0, d) / .022f)); }).SelectMany(q => q.Bone == B("thigh" + s) ? [(q.Bone, W: q.W * Smooth(-.10f, .10f, Abs(p.X))), (Bone: B(p.X > 0 ? "thigh.R" : "thigh.L"), W: q.W * (1 - Smooth(-.10f, .10f, Abs(p.X))))] : new[] { q }).OrderByDescending(q => q.W).Take(4).ToArray();
         float sum = near.Sum(q => q.W) + 1e-9f; return ((near[0].Bone, near[1].Bone, near[2].Bone, near[3].Bone), new Vector4(near[0].W, near[1].W, near[2].W, near[3].W) / sum);
     }
 

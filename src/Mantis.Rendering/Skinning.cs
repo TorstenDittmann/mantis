@@ -43,10 +43,11 @@ public sealed class SkinPart
     internal readonly GeometryStore<SkinWeights> WeightStore;
     internal SkinWeights[] Weights => WeightStore.Dropped is { } gone ? gone.ReadWeights() : WeightStore.Load();
     // Bind-space bounds of the vertices each palette entry influences. Empty entries have Min > Max.
-    internal readonly Vector3[] JointMin, JointMax;
+    internal Vector3[] JointMin { get; private init; }
+    internal Vector3[] JointMax { get; private init; }
     internal readonly MorphSet? Shapes;
 
-    public string Name { get; }
+    public string Name { get; private init; }
     /// <summary>Shared bind geometry. Keep it immutable.</summary>
     public Mesh Mesh { get; }
     /// <summary>Bone index of each palette entry.</summary>
@@ -94,10 +95,6 @@ public sealed class SkinPart
         }
         Joints = joints.ToArray();
         Palette = Array.AsReadOnly(Joints);
-        JointMin = new Vector3[joints.Length];
-        JointMax = new Vector3[joints.Length];
-        Array.Fill(JointMin, new Vector3(float.PositiveInfinity));
-        Array.Fill(JointMax, new Vector3(float.NegativeInfinity));
         var normalized = new SkinWeights[weights.Length];
         for (int i = 0; i < weights.Length; i++)
         {
@@ -112,19 +109,9 @@ public sealed class SkinPart
             float sum = Vector4.Sum(w.Weights);
             if (!float.IsFinite(sum) || Vector4.LessThanAny(w.Weights, Vector4.Zero) || MathF.Abs(sum - 1) > .01f)
                 throw new ArgumentException("Expected nonnegative weights summing to one.", nameof(weights));
-            var share = w.Weights / sum;
-            normalized[i] = w with { Weights = share };
-            // Deform always reads the first influence, even at zero weight.
-            Include(w.A, v.Position);
-            if (share.Y != 0) Include(w.B, v.Position);
-            if (share.Z != 0) Include(w.C, v.Position);
-            if (share.W != 0) Include(w.D, v.Position);
+            normalized[i] = w with { Weights = w.Weights / sum };
         }
-        void Include(int joint, Vector3 position)
-        {
-            JointMin[joint] = Vector3.Min(JointMin[joint], position);
-            JointMax[joint] = Vector3.Max(JointMax[joint], position);
-        }
+        (JointMin, JointMax) = Boxes(mesh.Vertices, normalized, joints.Length);
         WeightStore = GeometryStore<SkinWeights>.Of(normalized);
         Shapes = morphs.Length == 0 ? null : new MorphSet(mesh, normalized, morphs);
         Morphs = Array.AsReadOnly(Shapes?.Names ?? []);
@@ -147,6 +134,52 @@ public sealed class SkinPart
         {
             Surface = Mesh.Surface, Material = Mesh.Material, Shading = shading, Maps = Mesh.Maps, Uv1 = Mesh.Uv1
         });
+    }
+
+    /// <summary>
+    /// The same part with another mesh, which has one vertex for each of this part's. Joints, weights and shapes stay
+    /// shared in memory and on the GPU, so many characters can wear one robe in their own materials. Wrap this part's
+    /// vertices and indices in the new mesh to share those as well.
+    /// </summary>
+    public SkinPart With(Mesh mesh, string? name = null)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        if (mesh.VertexCount != Mesh.VertexCount)
+            throw new ArgumentException($"Expected {Mesh.VertexCount} vertices, as in '{Name}'.", nameof(mesh));
+        if (!ReferenceEquals(mesh.IndexStore, Mesh.IndexStore) && mesh.Indices.Any(i => i >= mesh.VertexCount))
+            throw new ArgumentException("Expected valid indices.", nameof(mesh));
+        if (ReferenceEquals(mesh.VertexStore, Mesh.VertexStore)) return new(this, mesh) { Name = name ?? Name };
+        foreach (ref readonly var v in mesh.Vertices.AsSpan())
+            if (!SkinnedModel.Finite(v.Position) || !SkinnedModel.Finite(v.Normal) || !Finite(v.Color) || !float.IsFinite(v.UV.X) || !float.IsFinite(v.UV.Y))
+                throw new ArgumentException("Expected finite vertex data.", nameof(mesh));
+        mesh.VertexStore.Computed = true;
+        var (min, max) = Boxes(mesh.Vertices, Weights, Joints.Length);
+        return new(this, mesh) { Name = name ?? Name, JointMin = min, JointMax = max };
+    }
+
+    // The box in bind space of the vertices that each joint influences.
+    private static (Vector3[] Min, Vector3[] Max) Boxes(Vertex[] vertices, SkinWeights[] weights, int joints)
+    {
+        var (min, max) = (new Vector3[joints], new Vector3[joints]);
+        Array.Fill(min, new Vector3(float.PositiveInfinity));
+        Array.Fill(max, new Vector3(float.NegativeInfinity));
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var p = vertices[i].Position;
+            ref readonly var w = ref weights[i];
+            // Deform always reads the first influence, even at zero weight.
+            Include(w.A, 1);
+            Include(w.B, w.Weights.Y);
+            Include(w.C, w.Weights.Z);
+            Include(w.D, w.Weights.W);
+            void Include(int joint, float weight)
+            {
+                if (weight == 0) return;
+                min[joint] = Vector3.Min(min[joint], p);
+                max[joint] = Vector3.Max(max[joint], p);
+            }
+        }
+        return (min, max);
     }
 
     internal void DropCpuCopy()

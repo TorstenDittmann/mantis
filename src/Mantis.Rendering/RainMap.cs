@@ -90,7 +90,8 @@ public sealed class RainMap
 
     internal readonly Layer[] Layers = [new(), new()];
     // The heights of the version before, which the next redraw brings up to date and fills.
-    private readonly float[]?[] _spare = new float[]?[2];
+    // A redraw that found nothing to change gives its heights back, whatever they hold.
+    private readonly (float[]? Heights, bool Previous)[] _spare = new (float[]?, bool)[2];
     private readonly List<BatchBounds> _invalid = [];
     private Page[] _pages = [];
     // What a redraw works with, kept for the next one. Only one job is under way at a time.
@@ -150,8 +151,9 @@ public sealed class RainMap
             {
                 wanted[i] = Aim(weather, (Precipitation)i, center);
                 var layer = Layers[i];
-                // Nothing near this place is drawn yet. Old heights would answer wrongly for a whole room.
-                if (used[i]) jump |= !layer.Valid || Math.Abs(layer.X - wanted[i].X) >= Texels / 2 ||
+                // Nothing near this place is drawn yet. Old heights would answer wrongly for a whole room. Nobody sees
+                // that where rain or snow only begins, so the picture does not wait for the first heights there.
+                if ((i == 0 ? weather.RainShown : weather.SnowShown) > Begins) jump |= !layer.Valid || Math.Abs(layer.X - wanted[i].X) >= Texels / 2 ||
                     Math.Abs(layer.Z - wanted[i].Z) >= Texels / 2;
             }
             bool now = wait || jump || Lookup != null;
@@ -179,6 +181,8 @@ public sealed class RainMap
         finally { UpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds; }
     }
 
+    // Weaker rain or snow than this shows no missing shelter.
+    private const float Begins = .03f;
     // Browser builds have one thread. A redraw then takes a share of each frame.
     private static bool Threads => !OperatingSystem.IsBrowser();
     private static long Slice => Stopwatch.Frequency / 500;
@@ -207,11 +211,11 @@ public sealed class RainMap
             layer.Valid = true;
             if (work.Tiles == 0)
             {
-                _spare[work.Index] = work.Previous ? work.Heights : null;
+                _spare[work.Index] = (work.Heights, work.Previous);
                 continue;
             }
             DrawnTiles += work.Tiles;
-            _spare[work.Index] = layer.Heights.Length == 0 ? null : layer.Heights;
+            _spare[work.Index] = layer.Heights.Length == 0 ? default : (layer.Heights, true);
             layer.Heights = work.Heights;
             layer.Changed = work.Dirty;
             layer.Version++;
@@ -414,10 +418,10 @@ public sealed class RainMap
         public void Add(int index, Target target, Page[] pages, List<BatchBounds> invalid)
         {
             int size = _texels * _texels;
-            var spare = map._spare[index];
-            map._spare[index] = null;
+            var (spare, previous) = map._spare[index];
+            map._spare[index] = default;
             Works.Add(new(index, target, pages, spare ?? new float[size], new bool[_side * _side], map._blocks[index])
-                { Old = map.Layers[index], Invalid = [.. invalid], Previous = spare != null });
+                { Old = map.Layers[index], Invalid = [.. invalid], Previous = previous });
         }
 
         /// <summary>Draw until done or for a number of stopwatch ticks. True when done.</summary>

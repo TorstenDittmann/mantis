@@ -83,11 +83,11 @@ internal sealed class Kawauso
 
     private static readonly House Stick = new("kawauso-stick", (m, _, _) => { m.Tube(Looks.Bamboo, [new(0, -.10f, -.06f), new(0, .03f, .03f), new(0, .15f, .17f), new(0, .17f, .24f)], t => .0055f - .002f * t, null, 8, null, 0, true); m.Cord(Looks.Hemp, .0016f, new Vector3(0, .17f, .235f), new Vector3(0, .12f, .236f)); }, 1), Small = new("kawauso-lamp", (m, _, _) => Dress.Lantern(m, default, .060f, Looks.Lit, .05f), 1), Rush = new("kawauso-hat", (m, _, _) => Things.Hat(m), 1);
     /// <summary>Its small light, hanging or put down.</summary>
-    public static void Lamp(Canvas canvas, Vector3 at, bool lit = true)
+    public static void Lamp(Canvas canvas, Vector3 at, bool lit = true, float burns = 1)
     {
-        if (!canvas.Sees(at, 1, 110)) return; float glow = Homestead.Glow(canvas), t = canvas.Time + at.Y; Small.Draw(canvas, Matrix4x4.CreateRotationY(t * .3f) * Matrix4x4.CreateTranslation(at), RenderPass.Color, true, 3, lit ? glow * 1.3f : 0); if (!lit) return;
+        if (!canvas.Sees(at, 1, 110)) return; float glow = Homestead.Glow(canvas), t = canvas.Time + at.Y; Small.Draw(canvas, Matrix4x4.CreateRotationY(t * .3f) * Matrix4x4.CreateTranslation(at), RenderPass.Color, true, 3, lit ? glow * 1.3f * burns : 0); if (!lit) return;
         // The light hangs a finger below it, or its own paper would keep the light in.
-        canvas.Lights.Add(LocalLight.Point(at - new Vector3(0, .095f, 0), new Vector3(1, .54f, .22f) * .52f * (1 + .06f * MathF.Sin(t * 9) + .04f * MathF.Sin(t * 21)), 13, true) with { Scatter = .22f, Falloff = 1.3f }); canvas.Scene.LocalLights = [.. canvas.Lights]; // The town is drawn after the lights have been handed over.
+        canvas.Lights.Add(LocalLight.Point(at - new Vector3(0, .095f, 0), new Vector3(1, .54f, .22f) * .52f * burns * (1 + .06f * MathF.Sin(t * 9) + .04f * MathF.Sin(t * 21)), 13, true) with { Scatter = .22f, Falloff = 1.3f }); canvas.Scene.LocalLights = [.. canvas.Lights]; // The town is drawn after the lights have been handed over.
     }
 
     public void Draw(Canvas canvas)

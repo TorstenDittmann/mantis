@@ -125,6 +125,30 @@ public class DaySkyTests
     }
 
     [Fact]
+    public void TheMoonCanRunAheadWithoutTheSeason()
+    {
+        var sky = new DaySky(new() { DayOfYear = 80, MoonAge = 14.27f });
+        var now = sky.At(12);
+        var later = sky.At(12, default, 14.765);
+        Assert.Equal(now.SunDirection, later.SunDirection);
+        Assert.InRange(later.MoonPhase, 0, .001f);
+        Assert.Equal(later.MoonDirection, sky.At(12, default, 14.765 + 29.530588 * 3).MoonDirection, (a, b) => Vector3.Distance(a, b) < 1e-3f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.At(12, default, double.NaN));
+    }
+
+    [Fact]
+    public void TheDomeCarriesTheMilkyWayAndTheHalo()
+    {
+        var plain = new DaySky().At(0);
+        Assert.Equal(0, plain.Dome().Data![0].W);
+        Assert.Equal(0, plain.Dome().Mesh.Shading!.Factors.BaseColor.W);
+        var frame = new DaySky(new() { MilkyWay = 2 }).At(0);
+        frame.Halo = 1;
+        Assert.Equal(2, frame.Dome().Data![0].W);
+        Assert.True(frame.Dome().Mesh.Shading!.Factors.BaseColor.W > 0);
+    }
+
+    [Fact]
     public void AFrameCanShowFewerStars()
     {
         Vector4[] Values(float stars) { var frame = new DaySky().At(0); frame.Stars = stars; return frame.Dome().Mesh.Shading!.Values.ToArray(); }
@@ -254,6 +278,35 @@ public class DaySkyTests
         Assert.Equal(frame.ClearLight, scene.SunLight);
         Assert.Equal(.5f, scene.Atmosphere.Clouds!.Coverage);
         Assert.Throws<ArgumentException>(() => frame.Apply(new Scene()));
+    }
+
+    [Fact]
+    public void StarTurnPlacesStarsOfOnesOwn()
+    {
+        var sky = new DaySky(new DaySkySettings { Latitude = 36 });
+        Vector3 Seen(double hour, Vector3 star) => Vector3.Transform(star, Quaternion.Conjugate(sky.At(hour, default).StarTurn));
+        // The pole stands still, as high as the latitude. Half a day later a star of the equator is as far below the horizon as it was above.
+        Assert.Equal(MathF.Sin(36 * MathF.PI / 180), Seen(3, Vector3.UnitZ).Y, 4);
+        Assert.True(Vector3.Distance(Seen(3, Vector3.UnitZ), Seen(15, Vector3.UnitZ)) < 1e-4f);
+        Assert.Equal(-Seen(3, Vector3.UnitX).Y, Seen(15, Vector3.UnitX).Y, 1);
+    }
+
+    [Fact]
+    public void GainMovesLightFromTheExposureToTheSky()
+    {
+        var frame = new DaySky().At(19);
+        Scene plain = Lit(), strong = Lit();
+        plain.Atmosphere = strong.Atmosphere = new Atmosphere { Density = .01f };
+        frame.Apply(plain, 1);
+        frame.Gain = 8;
+        frame.Apply(strong, 1);
+        // The sky lights the land by 8 times as much, and the picture is exposed for three stops less.
+        Assert.Equal(plain.HdrExposure!.Value - 3, strong.HdrExposure!.Value, 4);
+        Assert.Equal(plain.SunLight * 8, strong.SunLight);
+        Assert.Equal(plain.Environment!.Value.Intensity * 8, strong.Environment!.Value.Intensity, 4);
+        Assert.Equal(plain.Atmosphere!.Ambient * 8, strong.Atmosphere!.Ambient);
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.Gain = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.Gain = float.NaN);
     }
 
     [Fact]

@@ -289,6 +289,8 @@ public partial class GpuHost
         byte[] code = new byte[stream.Length];
         stream.ReadExactly(code);
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
+        // Cards of whole models keep their level, which their depth reads as well.
+        if (variant.Sharp && stage == GPUShaderStage.Fragment && name != "impostor.frag") code = SharpenTextures(code);
         if (variant.Dissolve) code = DissolveShader(code, stage);
         if (name is "impostor.frag" or "impostordepth.frag" or "impostormotion.frag" && GPUEarlyDepth(_device)) code = EarlyDepth(code);
         uint uniforms = name switch
@@ -327,6 +329,7 @@ public partial class GpuHost
     {
         byte[] code = (mapped ? surface.MappedProgram! : surface.Program).Utf8();
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
+        if (variant.Sharp) code = SharpenTextures(code);
         if (variant.Dissolve) code = DissolveShader(code, GPUShaderStage.Fragment);
         if (variant.Cut != CutDraw.None) code = CutShader(code);
         // A function's 3D textures fill some of slots 10 to 13.

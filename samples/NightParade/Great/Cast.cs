@@ -13,10 +13,11 @@ namespace MantisProject.Great;
 internal sealed record Cast(string Name, Vertex[] Vertices, uint[] Indices, SkinWeights[] Weights, int[] Joints, MorphTarget[] Shapes)
 {
     /// <param name="bind">Where each bone is in the bind pose.</param>
-    public SkinPart Part(Func<int, Matrix4x4> bind, ShaderMaterial? look, SurfaceMaps? maps)
+    /// <param name="map">Where a vertex lies on the maps, when that is not where it lies on the surface.</param>
+    public SkinPart Part(Func<int, Matrix4x4> bind, ShaderMaterial? look, SurfaceMaps? maps, Func<Vertex, Vector2>? map = null)
     {
         var back = Joints.Select(j => { Matrix4x4.Invert(bind(j), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; }).ToArray(); Vector2[]? uv = null;
-        if (maps != null) { uv = new Vector2[Vertices.Length]; for (int i = 0; i < uv.Length; i++) uv[i] = Vertices[i].UV; }
+        if (maps != null) { uv = new Vector2[Vertices.Length]; for (int i = 0; i < uv.Length; i++) uv[i] = map == null ? Vertices[i].UV : map(Vertices[i]); }
         return new(Name, new Mesh(Vertices, Indices) { Shading = look, Maps = maps, Uv1 = uv }, Joints, back, Weights, Shapes);
     }
 

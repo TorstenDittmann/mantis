@@ -11,7 +11,7 @@ using Bone = Mantis.Rendering.Bone;
 /// </summary>
 internal static class Grasp
 {
-    private static readonly float[] Thick = [.0104f, .0090f, .0092f, .0087f, .0077f];
+    private static readonly float[] Thick = [.0126f, .0106f, .0109f, .0103f, .0092f];
 
     /// <summary>The curl of a hand, see <see cref="Curls"/>.</summary>
     /// <param name="at">A point on the axis of the grip, in the space of the hand bone: the wrist is the origin, -Z the fingers, +Y the back, -X the thumb.</param>

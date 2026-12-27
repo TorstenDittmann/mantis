@@ -188,9 +188,14 @@ try
         CommandGame project => new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses),
         _ => null
     };
+    // MANTIS_GPU_TIMES=1 writes into the receipt of a windowed run what each stage cost the graphics card on average.
+    bool measured = windowed && Environment.GetEnvironmentVariable("MANTIS_GPU_TIMES") == "1";
+    var stageTimes = new Dictionary<FrameStage, (double Sum, int Frames)>();
+    // The loading bar is up while the shaders of the last start compile, and the game loads beside them.
+    GpuHost.DeferredPipelineWarmup = mode == "play" || windowed;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
-        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0,
+        ProfileFrames = mode == "benchmark" && !windowed || measured, Debug = debug, KeepPixels = pixelX >= 0,
         EveryPad = game is PartyGame
     };
     crashes?.Attach(host);
@@ -327,6 +332,9 @@ try
         host.Trace.Enter(FramePhase.Scene);
         var scene = game.DrawFrame(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
+        if (measured)
+            foreach (var stage in Enum.GetValues<FrameStage>())
+                if (host.GpuStageMs(stage) is { } ms) { var (sum, frames) = stageTimes.GetValueOrDefault(stage); stageTimes[stage] = (sum + ms, frames + 1); }
         if (keepOpening) host.UploadCacheLimit = 0;
         keepOpening = false;
     }
@@ -360,23 +368,40 @@ try
             return true;
         }
         game.Output = new(host.Width, host.Height);
+        // Nobody plays yet, so leave the bar one thread and build with the rest.
+        host.PipelineThreads = Math.Max(host.PipelineThreads, Environment.ProcessorCount - 1);
+        // The game's own steps, its looks and the shaders each have a part of the bar, which never goes back.
+        const float Stepped = .15f, Looked = .8f;
         foreach (float done in game.Loading())
-            if (!Bar(Math.Clamp(done, 0, 1))) return false;
+            if (!Bar(Stepped * Math.Clamp(done, 0, 1))) return false;
         int looks = 0;
+        // Each build of the game and of the renderer has shaders of its own.
+        string build = $"{game.GetType().Module.ModuleVersionId:N} {typeof(GpuHost).Module.ModuleVersionId:N} {typeof(Scene).Module.ModuleVersionId:N}";
+        bool began = host.KnowsLooks(build), known = began, all = true;
         foreach (var look in session.Opening(is3D, (float)host.Width / host.Height))
         {
             // Keep what the looks upload until play shows it, and between two visits to the same place.
             host.UploadCacheLimit = game.KeptUploads;
-            host.Prepare(look);
+            host.Prepare(look, known);
+            known &= host.UnknownPipelines == 0;
+            // Nothing of a known look is replaced later, so its shaders are built while the next look is made.
+            if (known) host.BuildPrepared();
             looks++;
-            if (!Bar(0)) return false;
+            if (!Bar(Stepped + (Looked - Stepped) * Math.Clamp(game.LooksDone, 0, 1))) return false;
+            if (!known || !game.LooksEnough) continue;
+            all = false;
+            break;
         }
-        int total = host.PendingPipelines;
-        // Only the bar moves meanwhile, so leave it one thread and build with the rest.
-        host.PipelineThreads = Math.Max(host.PipelineThreads, Environment.ProcessorCount - 1);
-        for (int left = total; left > 0; left = host.BuildPrepared())
-            if (!Bar(1 - (float)left / total)) return false;
-        host.PipelineThreads = 0;
+        // Looks can wait for pipelines that the warm-up has not finished, so a pipeline may count twice here.
+        // After a known start the warm-up may still have the shaders of later places to do. They come while one plays.
+        int Left() => host.PendingPipelines + (all ? host.PendingWarmup : 0);
+        int total = Left();
+        for (int left = total; left > 0; host.BuildPrepared(), left = Left())
+            if (!Bar(1 - (1 - Looked) * left / total)) return false;
+        // What the warm-up has left should be there before the player is, but not at the cost of the picture.
+        host.PipelineThreads = host.PendingWarmup > 0 ? Math.Max(Environment.ProcessorCount / 2, 1) : 0;
+        // If a setting has changed, some looks were only half prepared. The next start does all of them.
+        if (all) host.RememberLooks(began == known ? build : "");
         // A game without looks keeps its opening only until the next frame shows it.
         keepOpening = looks == 1;
         return true;
@@ -483,6 +508,7 @@ try
         ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
         ["pacing"] = host.Windowed || tracePath != null ? Section(host.WritePacing) : null, ["trace"] = tracePath,
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
+        ["gpuStages"] = measured ? new JsonObject(stageTimes.Select(t => KeyValuePair.Create(t.Key.ToString(), (JsonNode?)Math.Round(t.Value.Sum / t.Value.Frames, 3)))) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
         ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
         ["underruns"] = audio.Underruns, ["faults"] = audio.Faults }

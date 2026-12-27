@@ -31,7 +31,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float mirror = .02 + .98 * pow(1. - clamp(dot(n, i.view), 0., 1.), 5.);
     // Water that speeds up over the lip draws out fine bright lines before it tears.
     float line = smoothstep(.56, .8, .6 * mid.b + .4 * fine.b) * smoothstep(.0, .5, fallen) * .3;
-    white = clamp(max(white, line) * finish.y, 0., 1.);
+    white = clamp(max(white, line) * (finish.y > 1.5 ? finish.y - 2. : finish.y), 0., 1.);
     float clear = clamp(.16 + mirror + (1. - left.g), 0., .9);
     // Strands shade each other, which keeps the white from looking flat.
     float shade = .62 + .5 * smoothstep(.2, .85, pattern);

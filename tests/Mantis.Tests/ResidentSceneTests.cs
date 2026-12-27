@@ -37,6 +37,42 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void LevelsOfTheSameObjectsShareTheirInstances()
+    {
+        var world = new ResidentScene();
+        Mesh fine = new(Geometry.Cube.Vertices.ToArray(), Geometry.Cube.Indices), coarse = new(Geometry.Cube.Vertices.ToArray(), Geometry.Cube.Indices);
+        int[] Put(float x)
+        {
+            var cell = Cell(x, 3);
+            return [world.Add(cell with { Mesh = fine }), world.Add(cell with { Mesh = coarse })];
+        }
+        Batch[] Draw()
+        {
+            var scene = new Scene();
+            world.AppendTo(scene);
+            Assert.Equal([fine, coarse], scene.Batches.Select(static b => b.Mesh));
+            return [.. scene.Batches];
+        }
+        static float[] X(Batch batch) => [.. batch.Instances.Select(static i => i.Model.M41)];
+        Put(1);
+        var second = Put(2);
+        var drawn = Draw();
+        Assert.Same(drawn[0].Instances, drawn[1].Instances);
+        Assert.Equal([1, 1, 1, 2, 2, 2], X(drawn[0]));
+        Put(3);
+        Assert.True(world.Remove(second[0]) && world.Remove(second[1]));
+        drawn = Draw();
+        Assert.Same(drawn[0].Instances, drawn[1].Instances);
+        Assert.Equal([1, 1, 1, 3, 3, 3], X(drawn[0]));
+        // As many objects as the other level, but not the same.
+        var apart = Put(4);
+        world.Replace(apart[1], Cell(5, 3) with { Mesh = coarse });
+        drawn = Draw();
+        Assert.Equal([1, 1, 1, 3, 3, 3, 4, 4, 4], X(drawn[0]));
+        Assert.Equal([1, 1, 1, 3, 3, 3, 5, 5, 5], X(drawn[1]));
+    }
+
+    [Fact]
     public void EditsKeepUnaffectedPageBuffersAndInvalidEditsAreAtomic()
     {
         var world = new ResidentScene();
@@ -199,16 +235,19 @@ public sealed class ResidentSceneTests
     [Fact]
     public void AVisibleBlockLeavesOutInstancesOutsideTheVolume()
     {
+        // One stands inside, then many outside, two inside with one outside between them, and one that stands just outside.
+        float[] places = [0, .. Enumerable.Repeat(9f, 70), .2f, -9, .4f, .. Enumerable.Repeat(-9f, 70), 1.6f];
         var world = new ResidentScene();
-        world.Add(new(Geometry.Cube, [.. new[] { 0, 9, .2f, .4f, -9, 1.6f }.Select(x => new Instance(Matrix4x4.CreateTranslation(x, 0, .5f), Vector4.One))]));
+        world.Add(new(Geometry.Cube, [.. places.Select(x => new Instance(Matrix4x4.CreateTranslation(x, 0, .5f), Vector4.One))]));
         var scene = new Scene();
         world.AppendTo(scene);
         var page = scene.Batches[0].Resident!;
         var runs = new (int First, int Count)[page.MaxRuns];
-        Assert.Equal(2, page.Visible(Matrix4x4.Identity, default, true, runs));
-        Assert.Equal([(0, 1), (2, 2)], runs[..2]);
+        // One draw goes over the short gap, but not over the long ones.
+        int n = page.Visible(Matrix4x4.Identity, default, true, runs);
+        Assert.Equal([(0, 1), (71, 3)], runs[..n]);
         Assert.Equal(1, page.Visible(Matrix4x4.Identity, default, false, runs));
-        Assert.Equal((0, 6), runs[0]);
+        Assert.Equal((0, places.Length), runs[0]);
 
         // Wind moves the last one into view.
         world = new ResidentScene { Slack = .7f };
@@ -216,7 +255,7 @@ public sealed class ResidentSceneTests
         scene.Batches.Clear();
         world.AppendTo(scene);
         Assert.Equal(3, scene.Batches[0].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
-        Assert.Equal((5, 1), runs[2]);
+        Assert.Equal((144, 1), runs[2]);
     }
 
     [Fact]

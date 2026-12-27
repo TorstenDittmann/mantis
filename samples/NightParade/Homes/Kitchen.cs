@@ -25,7 +25,7 @@ internal static class Kitchen
     {
         var (_, at) = Momiji.Tea; return new()
         {
-            House = Made, At = at.On(0, 0, -Set), Turn = at.Turn, Aloft = true, Near = 8, Room = new(X, 0, Z), Walls = Boxes, Hearth = Fire + new Vector3(0, -.10f, 0),
+            House = Made, At = at.On(0, 0, -Set), Turn = at.Turn, Aloft = true, Near = 8, Room = new(X, 0, Z), Daylit = .35f, Walls = Boxes, Hearth = Fire + new Vector3(0, -.10f, 0),
             Lamps = [(Fire + new Vector3(.02f, .16f, 0), new Vector3(1, .48f, .18f) * .46f, 8, true)]
         };
     }
@@ -68,6 +68,8 @@ internal static class Kitchen
         Offer("kitchen.cloth", Cloth_ + new Vector3(0, .06f, 0), "Dry your legs", g => g.Fact("kitchen.cloth") == "", g => { g.Facts["kitchen.cloth"] = "1"; g.Cue("cloth", g.Hunter.Feet, .9f); });
         Offer("kitchen.soup", Bowl_ + new Vector3(0, .16f, 0), "Eat the soup", g => g.Fact("kitchen.soup") == "", g => { g.Facts["kitchen.soup"] = "1"; g.Hunter.Health = 100; g.Cue("cup", g.Hunter.Eyes, .5f); g.Cue("chew", g.Hunter.Eyes, .7f); });
         Offer("kitchen.pay", Bowl_ + new Vector3(0, .10f, 0), "Two mon for the soup", g => g.Fact("kitchen.soup") == "1", g => { g.Facts["kitchen.soup"] = "paid"; Town.Pay(g, -2); });
+        // His debts stand there too, and nobody has asked him for them.
+        Offer("kitchen.spoon", Slab(2, .31f, 1.12f, .03f), "Put the spoon back", g => g.Fact("loot.spoon") == "has", g => { g.Facts["loot.spoon"] = "back"; g.Cue("wood", g.Hunter.Eyes, .6f); g.Tell("Under the table, in chalk that is quite fresh: “Dog, one spoon.”", 300); });
         Offer("kitchen.debts", Slab(2, .31f, 1.12f, .03f), "Read the chalk under the table", g => g.Fact("kitchen.debts") == "", g => { g.Facts["kitchen.debts"] = "read"; g.Tell("“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away.", 300); });
         Offer("kitchen.other", Slab(2, .31f, 1.12f, .03f), "Two mon for the other hunter", g => g.Fact("kitchen.debts") == "read", g => { g.Facts["kitchen.debts"] = "paid"; Town.Pay(g, -2); g.Cue("rub", Slab(g, 2), .8f); });
     }
@@ -89,7 +91,7 @@ internal static class Kitchen
 
     // ---------------------------------------------------------------- the room
 
-    public static readonly House Made = new("kitchen", (shell, fine, inside) => { Room(shell); Hearth(inside); Round(inside); Stove(inside); Tables(fine); Goods(fine); }, 3.4f) { Plain = 15 };
+    public static readonly House Made = new("kitchen", (shell, fine, inside) => { Hounds.Few.Steps(shell, fine, inside); Room(shell); Hearth(inside); Round(inside); Stove(inside); Tables(fine); Goods(fine); }, 3.4f) { Plain = 15 };
     private static readonly House Pot = new("kitchen-pot", (m, _, _) => Over(m), 1.5f), Lamp_ = new("kitchen-lamp", (m, _, _) => { Dress.Lantern(m, default, .15f, Looks.Lit, .30f); }, 1);
     private static readonly Vector3 Hung = new(-1.42f, 2.02f, -.35f);
     private static readonly House Leaf = new("kitchen-door", (m, _, _) => Door(m), 1.2f), Folded = Small("kitchen-cloth", m => Cloth(m, false)), Used = Small("kitchen-cloth-used", m => Cloth(m, true)), Full = Small("kitchen-soup", m => Soup(m, true)), Empty = Small("kitchen-soup-eaten", m => Soup(m, false)), Paid = Small("kitchen-coins", Coins), Yours = Small("kitchen-chalk", m => Line(m, 1)), Struck = Small("kitchen-struck", m => Strike(m));
@@ -145,7 +147,7 @@ internal static class Kitchen
     private static void Stove(Maker m)
     {
         const float z0 = -1.10f, z1 = .86f, xf = -1.98f, top = .70f; float[] mouths = [-.62f, .38f]; float Mouth(float z, float y) { float d = 9; foreach (float q in mouths) d = Min(d, Sqrt(Pow((z - q) / .17f, 2) + Pow(Max(0, y - .19f) / .20f, 2))); return y < .06f ? 9 : d; }
-        m.Sheet(Looks.Stove, (u, v) => { float z = float.Lerp(z0, z1, u), end = Pow(Abs(u * 2 - 1), 10), x, y; if (v < .45f) { float t = v / .45f; y = .04f + t * (top - .14f); x = xf - .05f * t; } else if (v < .55f) { float a = (v - .45f) / .10f * PI / 2; y = top - .10f + .10f * Sin(a); x = xf - .05f - .10f * (1 - Cos(a)); } else { y = top; x = float.Lerp(xf - .15f, -X, (v - .55f) / .45f); } y -= end * .12f * (y / top); x -= end * .08f; if (v < .47f && Mouth(z, y) < 1) x -= .26f; return new(x + .014f * Maker.Wave(z * 3, y * 4, 615), y + .012f * Maker.Wave(x * 4, z * 4, 616), z); }, 100, 40, new(1, .5f, 0), (u, v) => new(u * 2, v * 1.5f), (u, v) => { float z = float.Lerp(z0, z1, u), y = v < .45f ? .04f + v / .45f * .56f : .70f, soot = v < .47f ? Math.Clamp(1.7f - Mouth(z, y), 0, 1) * .9f : 0; return new(Vector3.Lerp(new(1, .95f, .88f), new(.05f, .04f, .035f), soot), 1); });
+        m.Sheet(Looks.Stove, (u, v) => { float z = float.Lerp(z0, z1, u), end = Pow(Abs(u * 2 - 1), 10), x, y; if (v < .45f) { float t = v / .45f; y = .04f + t * (top - .14f); x = xf - .05f * t; } else if (v < .55f) { float a = (v - .45f) / .10f * PI / 2; y = top - .10f + .10f * Sin(a); x = xf - .05f - .10f * (1 - Cos(a)); } else { y = top; x = float.Lerp(xf - .15f, -X, (v - .55f) / .45f); } y -= end * .12f * (y / top); x -= end * .08f; if (v < .47f && Mouth(z, y) < 1) x -= .26f; return new(x + .014f * Maker.Wave(z * 3, y * 4, 615), y + .012f * Maker.Wave(x * 4, z * 4, 616), z); }, 56, 22, new(1, .5f, 0), (u, v) => new(u * 2, v * 1.5f), (u, v) => { float z = float.Lerp(z0, z1, u), y = v < .45f ? .04f + v / .45f * .56f : .70f, soot = v < .47f ? Math.Clamp(1.7f - Mouth(z, y), 0, 1) * .9f : 0; return new(Vector3.Lerp(new(1, .95f, .88f), new(.05f, .04f, .035f), soot), 1); });
         foreach (int s in (int[])[-1, 1]) m.Flat(Looks.Stove, new(-X, .02f, s < 0 ? z0 : z1), new(X + xf - .1f, 0, 0), new(0, .57f, 0), new(0, 0, s), null, 5, 5, .012f);
         // A lip of clay round each mouth, smoothed by hand and black on the inside.
         foreach (float z in mouths) { var lip = new Vector3[25]; for (int i = 0; i < lip.Length; i++) { float f = i / 24f, a = (f - .2f) / .6f * PI; float y = f < .2f ? float.Lerp(.03f, .19f, f / .2f) : f > .8f ? float.Lerp(.19f, .03f, (f - .8f) / .2f) : .19f + .205f * Sin(a), w = f < .2f ? 1 : f > .8f ? -1 : Cos(a); lip[i] = new(xf + .004f - .05f * y / .60f, y, z + .178f * w); } m.Tube(Looks.Stove, lip, f => .034f + .005f * Maker.Wave(f * 9, z, 618), new Vector3(.42f, .37f, .32f), 10); }

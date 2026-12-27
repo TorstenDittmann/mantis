@@ -31,7 +31,7 @@ internal static class Strokes
 
     private static Carry Pose(float hx, float hy, float hz, float px, float py, float pz, float ex, float ey, float ez) => Carry.Upright(new(new(hx, hy, hz), new(px, py, pz), new(ex, ey, ez)));
     public static readonly Carry
-        Ready = Pose(.17f, -.19f, .47f, -.20f, .76f, .62f, -.62f, -.45f, .55f),
+        Ready = Pose(.19f, -.19f, .47f, .05f, .78f, .62f, -.62f, -.45f, .55f),
         Low = Pose(.30f, -.62f, .30f, .1f, -.45f, .88f, 0, -.9f, -.45f),
         Guard = Pose(.24f, -.10f, .42f, -.93f, .36f, .10f, .1f, .35f, .93f),
         Reel = Pose(.34f, -.40f, .30f, .55f, -.15f, .80f, 0, -1, 0),
@@ -104,6 +104,16 @@ internal static class Strokes
         return c with { Hilt = c.Hilt + new Vector3(0, .05f * t * (1 - t) * 4, 0) + Scale(way == Way.Thrust ? new(.02f, 0, -.05f) : new(way == Way.Left ? -.03f : .03f, .03f, -.04f), heavy) };
     }
 
+    /// <summary>The blade that turned a blow away goes on: up, back over the head, and round to where the cut begins. See Round.cs.</summary>
+    public static Carry Over(Way way, in Carry from, float t)
+    {
+        t = MathF.Min(1, t); var top = way == Way.Left ? HighLeft : HighRight; var back = Of(way)[0];
+        // It is quick from the start, because the blow that it met pushes it.
+        t = 1 - (1 - t) * (1 - t) * .8f - .2f * (1 - t); float u = 1 - t;
+        return Carry.Upright(new(Scale(from.Hilt, u * u) + Scale(top.Hilt, 2 * u * t) + Scale(back.Hilt, t * t), Scale(from.Point, u * u) + Scale(top.Point, 2 * u * t) + Scale(back.Point, t * t), Scale(from.Edge, u * u) + Scale(top.Edge, 2 * u * t) + Scale(back.Edge, t * t)));
+    }
+    private static readonly Carry HighRight = Pose(.06f, .22f, .34f, -.45f, .75f, -.55f, 0, .6f, .8f), HighLeft = Pose(.02f, .20f, .36f, .10f, .95f, -.20f, 0, .3f, .95f);
+
     /// <summary>A cut from 0 to 1, and to 1.5 while its weight runs out.</summary>
     public static Carry Cut(Way way, float t)
     {
@@ -126,6 +136,31 @@ internal static class Strokes
         Vector3 Go(Vector3 v, Vector3 a, Vector3 b) => Scale(v, keep) + Scale(b - a, pull);
         var v = new Carry(Go(speed.Hilt, at.Hilt, to.Hilt), Go(speed.Point, at.Point, to.Point), Go(speed.Edge, at.Edge, to.Edge));
         return (Carry.Upright(new(at.Hilt + v.Hilt, at.Point + v.Point, at.Edge + v.Edge)), v);
+    }
+}
+
+/// <summary>
+/// What only the picture adds to the sword and the hands. A movement that begins must not take it away from one tick to the next, or arms and steel jump, so each of these goes there in a few ticks.
+/// </summary>
+/// <param name="Free">How much of breath, steps and turns is seen in the sword: nothing while it cuts.</param>
+/// <param name="Falls">The hands come down from above the head.</param>
+/// <param name="Wring">How hard the fingers hold.</param>
+/// <param name="Flesh">How much the sword lies where the skin of a face really is.</param>
+/// <param name="Roll">How far the head goes with a blow, positive to the right.</param>
+internal readonly record struct Poise(float Free, float Falls, float Wring, float Flesh, float Roll)
+{
+    public static readonly Poise Rests = new(1, 0, .25f, 0, 0);
+    public static Poise Between(in Poise a, in Poise b, float t) => new(Mix(a.Free, b.Free, t), Mix(a.Falls, b.Falls, t), Mix(a.Wring, b.Wring, t), Mix(a.Flesh, b.Flesh, t), Mix(a.Roll, b.Roll, t));
+    private static float To(float at, float to, float step) => at < to ? MathF.Min(to, at + step) : MathF.Max(to, at - step);
+
+    /// <summary>One tick later.</summary>
+    public Poise After(Hunter h)
+    {
+        bool still = h.Act is Act.Draw or Act.Cut or Act.Down or Act.Stuck, falls = h.Way == Way.Down && (h.Act == Act.Cut || h.Act == Act.Draw && h.Ticks > 5 && !h.Heavy);
+        float side = h.Way switch { Way.Right => 1, Way.Left => -1, _ => 0 } * (h.Heavy ? 1.6f : 1);
+        return new(To(Free, still ? 0 : 1, still ? 1 / 6f : 1 / 16f), To(Falls, falls ? 1 : 0, falls ? .40f : .12f),
+            To(Wring, h.Act is Act.Cut or Act.Stuck || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f, .20f), h.Inside ? 1 : MathF.Max(0, Flesh - .25f),
+            h.Act switch { Act.Draw => Mix(Roll, -.35f * side, .28f), Act.Cut => To(Roll, side, .20f * (h.Heavy ? 1.6f : 1)), _ => Roll * .82f });
     }
 }
 

@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     private const float Far = 5000;
-    private const int Temporal = 1, NoShadow = 2, NoClouds = 4, Flash = 8;
+    private const int Temporal = 1, NoShadow = 2, NoClouds = 4, Flash = 8, Strokes = 16;
     private static readonly DaySky Sky = new();
     private static readonly Mesh Ground = Hills();
 
@@ -62,7 +62,7 @@ internal static partial class Program
             Atmosphere = new Atmosphere
             {
                 Density = f[0] >= 4 ? 0 : .00002f, Falloff = .002f, Distance = 16000,
-                Clouds = new CloudLayer { Towers = f[4] / 100f, Shadow = (f[9] & NoShadow) != 0 ? 0 : 1 }
+                Clouds = new CloudLayer { Towers = f[4] / 100f, Shadow = (f[9] & NoShadow) != 0 ? 0 : 1, Strokes = (f[9] & Strokes) != 0 ? .02f : 0 }
             }
         };
         if ((f[9] & Flash) != 0) scene.Weather = new Weather { Lightning = 1 };

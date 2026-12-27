@@ -13,7 +13,7 @@ internal enum Opening { Wall, Bars, Shop, Door }
 /// A house in a town: narrow bays toward the street, bars before paper, a low roof of split shingles that stones hold down. All are cut from one plan,
 /// as carpenters do, and none is like its neighbour. X runs along its front, Z out to the street, and Y up from the street.
 /// </summary>
-internal sealed class Townhouse(int seed, Opening[] front)
+internal sealed partial class Townhouse(int seed, Opening[] front)
 {
     public const float Ken = Farmhouse.Ken, Raised = .45f, First = 2.72f;
     /// <summary>What they live from. It lies in the open bays and hangs beside the door.</summary>
@@ -25,6 +25,8 @@ internal sealed class Townhouse(int seed, Opening[] front)
     public Look Wall = Looks.Clay, Boards = Looks.Damp; public Look? Curtain; public Vector3 CurtainTint = Vector3.One; public int Mark;
     public float X => front.Length * Ken / 2; public float Z => Deep * Ken / 2;
     public float Plate => First + (Tall ? 1.95f : .35f) + .22f * Dice(1);
+    /// <summary>An open bay whose back wall and what is behind it somebody else builds.</summary>
+    public int Through = -1;
     private const float Over = 1.02f, Side = .62f, Pitch = .40f;
     public float Ridge => Plate + (Z + Over) * Pitch;
     /// <summary>From far off: broad shingles, every second bar.</summary>
@@ -38,7 +40,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
     /// <summary>What light does with it: day paper is only paper, by night a lamp is behind it.</summary>
     public void Build(Maker shell, Maker fine, Maker day, Maker night)
     {
-        foreach (var m in (Maker[])[shell, day, night]) m.Coarse = Coarse;
+        foreach (var m in (Maker[])[shell, day, night]) m.Coarse = Coarse; if (Outline != Outline.None || Sturdy) { Strong(shell, fine, day, night); return; }
         float x = X, z = Z, plate = Plate; int n = front.Length;
         // Stones under a sill, posts, plates.
         for (int i = 0; i <= n; i++) foreach (int s in (int[])[-1, 1]) { float px = -x + i * Ken; shell.Stone(Looks.Field, new(px, .04f, s * z), new(.42f, .34f, .38f), px + s, .7f, null, 12); shell.Timber(Looks.Cedar, new(px, .16f, s * z), new(px, plate, s * z), .135f, .135f, Vector3.UnitX, new(.62f, .56f, .50f), .004f, default, .010f); }
@@ -58,7 +60,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
         Top(shell);
     }
 
-    private float Under(float z) => Plate + .06f + (Z - Abs(z)) * Pitch;
+    private float Under(float z) => Plate + .06f + Rise(z);
 
     // ---------------------------------------------------------------- the front
 
@@ -85,7 +87,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
                 break;
             case Opening.Shop:
                 // Boards at sitting height, wares on them, and the room behind.
-                Farmhouse.Boarding(m, b, .40f, Boards); m.Flat(Looks.Dark, b.On(.05f, Raised + .02f, -1.74f), b.Along * (Ken - .1f), new(0, First - Raised - .1f, 0), b.Out); Glow(day, night, b, .07f, Raised + .06f, Ken - .14f, 1.68f, -1.72f, 1); foreach (float q in (float[])[.09f, .9f, 1.71f]) m.Timber(Looks.Smoked, b.On(q, Raised, -1.70f), b.On(q, First - .1f, -1.70f), .05f, .04f, b.Along, null, .001f); for (int r = 0; r < 6; r++) m.Timber(Looks.Smoked, b.On(.05f, Raised + .08f + r * .29f, -1.70f), b.On(Ken - .05f, Raised + .08f + r * .29f, -1.70f), .018f, .018f, Vector3.UnitY, null, .0005f);
+                Farmhouse.Boarding(m, b, .40f, Boards); if (i != Through) { m.Flat(Looks.Dark, b.On(.05f, Raised + .02f, -1.74f), b.Along * (Ken - .1f), new(0, First - Raised - .1f, 0), b.Out); Glow(day, night, b, .07f, Raised + .06f, Ken - .14f, 1.68f, -1.72f, 1); foreach (float q in (float[])[.09f, .9f, 1.71f]) m.Timber(Looks.Smoked, b.On(q, Raised, -1.70f), b.On(q, First - .1f, -1.70f), .05f, .04f, b.Along, null, .001f); for (int r = 0; r < 6; r++) m.Timber(Looks.Smoked, b.On(.05f, Raised + .08f + r * .29f, -1.70f), b.On(Ken - .05f, Raised + .08f + r * .29f, -1.70f), .018f, .018f, Vector3.UnitY, null, .0005f); }
                 for (int r = 0; r < 9; r++) m.Timber(Looks.Cedar, b.On(0, Raised - .02f, .10f - r * .205f), b.On(Ken, Raised - .02f, .10f - r * .205f), .202f, .035f, b.Out, new Vector3(.92f, .78f, .66f) * (.8f + .3f * Maker.Dice(own + r, 403)), .0015f); m.Flat(Looks.Dark, b.On(0, First - .05f, -1.75f), b.Along * Ken, b.Out * 1.75f, -Vector3.UnitY);
                 foreach (int s in (int[])[0, 1]) { bool wall = s == 0 ? i == 0 || front[i - 1] != Opening.Shop : i == front.Length - 1 || front[i + 1] != Opening.Shop; if (wall) m.Flat(Looks.Sooty, b.On(s == 0 ? .07f : Ken - .07f, Raised, -1.74f), b.Out * 1.72f, new(0, First - Raised - .08f, 0), s == 0 ? b.Along : -b.Along, new(.9f, .85f, .8f), 6, 6, .008f); }
                 m.Timber(Looks.Smoked, b.On(0, Raised + .015f, .20f), b.On(Ken, Raised + .015f, .20f), .10f, .07f, b.Out, null, .003f); break;
@@ -95,6 +97,8 @@ internal sealed class Townhouse(int seed, Opening[] front)
 
     /// <summary>Its left leaf slides, and is drawn by itself.</summary>
     public bool Opens;
+    /// <summary>One can go in: <see cref="Dwelling"/> has what is behind the door.</summary>
+    public bool Room;
     /// <summary>The channel runs along its front.</summary>
     public bool Channel;
     private const float Lintel = 2.18f;
@@ -125,6 +129,8 @@ internal sealed class Townhouse(int seed, Opening[] front)
     public int Awake = -1;
     /// <summary>In a third of the rooms nobody sits. Lamp oil is dear.</summary>
     private bool Dark(Farmhouse.Bay b) { var at = b.On(0, 0, 0); if (Awake >= 0 && Abs(at.X + X - Awake * Ken) < .3f) return false; return Dice((int)Round(at.X * 10) + 57) < .36f; }
+    /// <summary>Whether bay <paramref name="i"/> is a window with bars and a lamp behind it.</summary>
+    public bool Shines(int i) => Front[i] == Opening.Bars && !Dark(Farmhouse.Front(-X + i * Ken, Z));
     /// <summary>Paper that has a lamp behind it at night.</summary>
     private void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
     {
@@ -179,7 +185,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
         foreach (int s in (int[])[-1, 1])
         {
             // Rafters, then boards, then four layers of split cedar.
-            for (float q = -X - Side + .1f; q <= X + Side; q += .60f) m.Timber(Looks.Cedar, new(q, y - .10f, s * .05f), new(q, y - .10f - (run - .06f) * Pitch, s * (run - .06f)), .055f, .075f, Vector3.UnitX, new(.58f, .52f, .46f), .0009f);
+            for (float q = -X - Side + .1f; q <= X + Side; q += .60f) m.Timber(Looks.Cedar, new(q, y - .10f, s * .05f), new(q, y - .10f - (run - .06f) * Pitch, s * (run - .06f)), Room ? .075f : .055f, .075f, Vector3.UnitX, Room ? new(.24f, .20f, .17f) : new(.58f, .52f, .46f), .0009f);
             m.Flat(Looks.Reed, new(-X - Side, y - .055f, 0), Vector3.UnitX * wide, new(0, -fall, s * run), new(0, -1, 0), new(2.2f, 2.0f, 1.8f), 6, 4);
             // Nobody walks behind the houses for long: the back of the roof is always laid in broad pieces.
             bool all = Coarse; Coarse |= s < 0; Shingles(m, new(-X - Side, y, 0), Vector3.UnitX * wide, new(0, -fall, s * run), 2); Coarse = all;
@@ -213,19 +219,19 @@ internal sealed class Townhouse(int seed, Opening[] front)
     {
         float x = X, z = Z, low = -.1f, y = Plate + .16f + Z * Pitch, run = Z + Over, fall = run * Pitch, open = front.Contains(Opening.Shop) ? z - 1.72f : z - .09f; var up = new Vector3(0, Plate + .1f - low, 0); var all = Looks.Dark;
         if (!Loft) m.Flat(all, new(-x, low, -z), new(x * 2, 0, 0), up, -Vector3.UnitZ); else { m.Flat(all, new(-x, low, -z), new(x + Kitchen.DoorFrom, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(Kitchen.DoorTo, low, -z), new(x - Kitchen.DoorTo, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(Kitchen.DoorFrom, Kitchen.Lintel, -z), new(Kitchen.DoorTo - Kitchen.DoorFrom, 0, 0), up - new Vector3(0, Kitchen.Lintel - low, 0), -Vector3.UnitZ); }
-        m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) {
+        if (!Room) m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); else m.Flat(all, new(-x, Lintel + .06f, z - .09f), new(x * 2, 0, 0), up - new Vector3(0, Lintel + .06f - low, 0), Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) {
             // Through the window of the room the evening sun comes in.
             if (Loft && s < 0) { float sill = Dress.Rise + Homes.Loft.Sill - low, top = Dress.Rise + Homes.Loft.Head; m.Flat(all, new(-x, low, -z), new(0, 0, z * 2), new(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, -z), new(0, 0, z + Homes.Loft.WindowFrom), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, Homes.Loft.WindowTo), new(0, 0, z - Homes.Loft.WindowTo), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, top, Homes.Loft.WindowFrom), new(0, 0, Homes.Loft.WindowTo - Homes.Loft.WindowFrom), new(0, low + up.Y - top, 0), -Vector3.UnitX); }
-            else m.Flat(all, new(s * x, low, -z), new(0, 0, z * 2), up, new(s, 0, 0)); m.Flat(all, new(-x - Side, y, 0), new(x * 2 + Side * 2, 0, 0), new(0, -fall, s * run), Vector3.UnitY); }
-        for (int i = 0; i < front.Length; i++) if (front[i] != Opening.Shop) m.Flat(all, new(-x + i * Ken, low, z - .09f), new(Ken, 0, 0), up, Vector3.UnitZ); else { m.Flat(all, new(-x + i * Ken, First - .1f, z), new(Ken, 0, 0), new(0, Plate - First, 0), Vector3.UnitZ); m.Flat(all, new(-x + i * Ken, Raised, z), new(Ken, 0, 0), new(0, 0, -1.7f), Vector3.UnitY); }
-        for (int i = 0; i <= front.Length; i++) m.Timber(all, new(-x + i * Ken, 0, z), new(-x + i * Ken, First, z), .135f, .135f, null, null, 0); m.Flat(all, new(-x - .34f, First + .30f, z), new(x * 2 + .68f, 0, 0), new(0, -.25f, 1.10f), Vector3.UnitY);
+            else m.Flat(all, new(s * x, low, -z), new(0, 0, z * 2), up, new(s, 0, 0)); if (Outline == Outline.None && Steep == Pitch) m.Flat(all, new(-x - Side, y, 0), new(x * 2 + Side * 2, 0, 0), new(0, -fall, s * run), Vector3.UnitY); else if (Outline == Outline.None) m.Sheet(all, (u, v) => new((u * 2 - 1) * (x + Side), Plate + .16f + Rise(run * v), s * run * v), 1, 5, Vector3.UnitY, (_, _) => default); }
+        for (int i = 0; i < front.Length; i++) if (Room && front[i] == Opening.Door) continue; else if (front[i] != Opening.Shop) m.Flat(all, new(-x + i * Ken, low, z - .09f), new(Ken, 0, 0), up, Vector3.UnitZ); else { m.Flat(all, new(-x + i * Ken, First - .1f, z), new(Ken, 0, 0), new(0, Plate - First, 0), Vector3.UnitZ); m.Flat(all, new(-x + i * Ken, Raised, z), new(Ken, 0, 0), new(0, 0, -1.7f), Vector3.UnitY); }
+        for (int i = 0; i <= front.Length; i++) m.Timber(all, new(-x + i * Ken, 0, z), new(-x + i * Ken, First, z), .135f, .135f, null, null, 0); if (Outline == Outline.None || Tall) m.Flat(all, new(-x - .34f, First + .30f, z), new(x * 2 + .68f, 0, 0), new(0, -.25f, 1.10f), Vector3.UnitY); if (Outline != Outline.None) Covers(m); if (Old && Sturdy) m.Bend(Leans);
     }
 
     // ---------------------------------------------------------------- what one bumps into
 
     public void Solids(Homestead at, Plan plan)
     {
-        void Box(float x0, float x1, float z0, float z1, float low, float high) => at.Solid(plan, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, high); float back = front.Contains(Opening.Shop) ? Z - 1.75f : Z; if (Loft) Kitchen.Solids(this, plan); else Box(-X - .05f, X + .05f, -Z - .05f, back, -.3f, Loft ? Dress.Rise : Plate);
-        if (back == Z) return; for (int i = 0; i < front.Length; i++) { float a = -X + i * Ken; if (front[i] == Opening.Shop) Box(a, a + Ken, back, Z + .2f, -.3f, Raised); else Box(a, a + Ken, back, Z + .1f, -.3f, Loft && i < 2 ? Dress.Rise : Plate); }
+        void Box(float x0, float x1, float z0, float z1, float low, float high) => at.Solid(plan, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, high); float back = front.Contains(Opening.Shop) ? Z - 1.75f : Z; if (Loft) Kitchen.Solids(this, plan); else Box(-X - .05f, X + .05f, -Z - .05f, back, -.3f, Loft ? Dress.Rise : Plate); if (Rear && Behind is var (_, from, to) && to - from > .5f) Box(from, to, -Z - Reach + .05f, -Z, -.3f, 2.5f);
+        if (back == Z) return; for (int i = 0; i < front.Length; i++) { float a = -X + i * Ken; if (front[i] == Opening.Shop) Box(a, a + Ken, back, Z + .2f, -.3f, Raised); else Box(a, a + Ken, back, Z + (Trade == Trade.Tea && i == 0 ? .42f : .1f), -.3f, Loft && i < 2 ? Dress.Rise : Plate); }
     }
 }

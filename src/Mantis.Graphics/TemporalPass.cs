@@ -22,11 +22,15 @@ public partial class GpuHost
     private nint _motionTiles;
     private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
     /// <summary>Resolve jittered samples into output-resolution history when the world is scaled.
-    /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.</summary>
+    /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.
+    /// A scene asks for the same with <see cref="TemporalAntialiasing.Upscale"/>.</summary>
     public bool TemporalUpscaling { get; set; }
     /// <summary>Whether the last frame reconstructed directly at output resolution.</summary>
     public bool TemporalUpscalingActive { get; private set; }
     private bool _reconstruct;
+    private bool Upscales(Scene scene) => Scaled && Reconstructs(scene);
+    private bool Reconstructs(Scene scene) => scene.Lighting.HasValue && scene.Temporal is { } temporal && (TemporalUpscaling || temporal.Upscale) &&
+        scene.AutoExposure == null && scene.DepthOfField == null;
     // Last frame's motion and history at the old render size, until StretchTemporal copies them to the new one.
     private nint _oldMotion, _oldHistory;
     private int _historyIndex;
@@ -132,8 +136,7 @@ public partial class GpuHost
         _motionActive = plan.Has(FrameStage.Motion);
         _temporalActive = _motionActive && scene.Temporal.HasValue;
         TemporalUpscalingActive = false;
-        _reconstruct = TemporalUpscaling && _temporalActive && Scaled &&
-            scene.AutoExposure == null && scene.DepthOfField == null && scene.MotionBlur == null;
+        _reconstruct = _temporalActive && Upscales(scene);
         if (!_motionActive)
         {
             _temporal.Stop();
@@ -525,7 +528,8 @@ public partial class GpuHost
                 nint general = wanted;
                 bool cuts = Cuts(batch, scene.Lighting.HasValue);
                 var cut = cuts ? CutDraw.Motion : CutDraw.None;
-                if (cuts) wanted = Specialized(general, depth: true, cut: cut);
+                bool sharp = _sharp && maps != null;
+                if (cuts || sharp) wanted = Specialized(general, depth: true, sharp: sharp, cut: cut);
                 if (wanted != bound)
                 {
                     BindGPUGraphicsPipeline(pass, wanted);
@@ -572,7 +576,7 @@ public partial class GpuHost
                     DrawResident(pass, indirect, stage);
                     if (indirect.Blends)
                     {
-                        BindGPUGraphicsPipeline(pass, bound = Specialized(general, dissolve: true, depth: true, cut: cut));
+                        BindGPUGraphicsPipeline(pass, bound = Specialized(general, dissolve: true, depth: true, sharp: sharp, cut: cut));
                         bindings[3].Offset = bindings[1].Offset += indirect.FadeOffset * 80;
                         BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
                         DrawResident(pass, indirect, stage, dissolving: true);

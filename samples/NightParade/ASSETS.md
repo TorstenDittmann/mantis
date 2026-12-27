@@ -58,3 +58,4 @@ Both under the SIL Open Font License 1.1, cut down with `pyftsubset` to Latin le
 
 - `mincho`: [Shippori Mincho](https://github.com/fontdasu/ShipporiMincho) SemiBold, for all words. [License](Art/tale/mincho-OFL.txt)
 - `brush`: [Yuji Syuku](https://github.com/Kinutafontfactory/Yuji), for names written with the brush. [License](Art/tale/brush-OFL.txt)
+- `board`: [Yuji Boku](https://github.com/Kinutafontfactory/Yuji), for the board at a grave, with only the signs that stand on it. [License](Art/tale/brush-OFL.txt)

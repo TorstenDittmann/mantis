@@ -16,13 +16,17 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private static readonly Lazy<Replay<PlayerCommand>> Run = new(() =>
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
-        // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs) and take another number.
-        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "11 .8").Split(' ');
+        // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs -- players) and take another number.
+        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "2 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
-        return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
+        // "follow 1" is somebody who knows only the mark and the line on top.
+        if (player[0] == "follow") { var g = new ProjectGame(); g.Reset(); var who = new Follower(g, player.Length > 1 ? int.Parse(player[1]) : 1); var pressed = new List<ScheduledInput<PlayerCommand>>(); while (g.Tick < 35900) { var c = who.Think(); pressed.Add(new(g.Tick + 1, c)); g.StepCommand(c); } return new([.. pressed]); }
+        // Ten minutes are the longest that one recording of the tools may be. It ends in the wake.
+        return Record(35900, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
     public static Replay<PlayerCommand> Recorded => Run.Value;
 
+    private static readonly bool NoRound = Environment.GetEnvironmentVariable("NOROUND") == "1", Learnt = Environment.GetEnvironmentVariable("LEARNT") == "1";
     private readonly SeededRandom _random = new(seed, 5);
     private double _yaw, _pitch;
     private int _answer, _wait, _stuck, _aside, _asked;
@@ -31,18 +35,23 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private Vector3 _was;
     private bool _held, _stoneSeen;
 
+    /// <summary>Whoever has fallen looks more closely the next time.</summary>
+    internal void Learns(float to) => skill = to;
+
     /// <summary>Play one whole hunt, from the title to the page behind it, and keep what was pressed.</summary>
     public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null, bool further = false, string? contract = null)
     {
-        var game = new ProjectGame { Staged = contract == null ? null : "hunt:" + contract + (seed % 3 == 0 || contract == "night" ? "@20.6" : "@16.5") };
+        var game = new ProjectGame { Staged = contract == null ? further ? null : "litter" : "hunt:" + contract + (Environment.GetEnvironmentVariable("HOUR") is { } hour ? "@" + hour : seed % 3 == 0 || contract == "night" ? "@20.6" : "@16.5") };
         game.Reset();
         var pilot = new Pilot(game, seed, skill, wish, wise) { Further = further };
         var inputs = new List<ScheduledInput<PlayerCommand>>();
         int over = 0;
-        // In the studio a minute is enough for a picture.
-        if (Show.Stage != null) most = 60 * 90;
+        // In the studio a minute is enough for a picture, except for the way to the lake.
+        if (Show.Stage is not (null or "litter")) most = 60 * (Show.Stage.StartsWith("vixen:") ? 150 : Show.Stage.StartsWith("hunt:sarugami") || Show.Stage.StartsWith("hunt:parade") || Show.Stage.StartsWith("hunt:tengu") || Show.Stage.StartsWith("hunt:lord") ? 240 : 90);
         while (game.Tick < most && over < 240)
         {
+            // For tests: LEARNT=1 gives the hands the round cut from the beginning.
+            if (game.Tick == 60 && Learnt) game.Facts["art.turn"] = "1";
             var command = pilot.Think();
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
@@ -66,27 +75,55 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     public PlayerCommand Think()
     {
         (_yaw, _pitch) = (0, 0);
-        var c = Choose();
+        var c = Choose(); if (Rounds()) c = c with { Pressed = c.Pressed | Fire, Held = c.Held | Fire };
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _monk != null || _beans != null || _silk != null || _snow != null || _cold != null || _white != null || _marsh != null || _lost != null || _wheel != null || _leaps != null || _swims != null || _dam != null || _saddles != null || _sister != null || _still != null || _ropes != null || _ask != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
-    private Yokai.WalkerGuide? _road;
+    private Blade.SaddleGuide? _saddles; private Blade.SisterGuide? _sister; private Blade.StillGuide? _still;
+    private Blade.AskGuide? _ask; private Yokai.WalkerGuide? _road; private Yokai.MikoshiGuide? _monk; private Yokai.BeansGuide? _beans; private Yokai.SilkGuide? _silk; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white; private Blade.MarshGuide? _marsh; private Blade.RoadGuide? _lost; private Blade.WheelGuide? _wheel; private Blade.LeapGuide? _leaps; private Blade.SwimGuide? _swims; private Yokai.UnderDamGuide? _dam; private Blade.RopeGuide? _ropes;
+    // Whoever has learnt the round cut uses it now and then, when it occurs to them in time.
+    private int _since; private bool _goesRound;
+    private bool Rounds()
+    {
+        var h = game.Hunter; if (NoRound && !game.Ape.Ends || !h.MayRound) { _since = 0; return false; }
+        if (_since++ == 0) _goesRound = _random.Value() < (game.Ape.Ends ? .35f + .6f * skill : skill * .75f); return _goesRound && _since == 4 + (int)(8 * (1 - skill));
+    }
+
     private PlayerCommand Choose()
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
+        if (Show.Stage?.StartsWith("ape:rope") == true) { _pitch = Clamp((-.62 - game.Hunter.Pitch) * .2, -.05, .05); return game.Tick == 60 ? Press(Prone) : game.Tick is >= 100 and < 170 ? new(Held: Crouch, Pressed: game.Tick == 120 ? Fire : None, MoveY: 0) : default; }
+        if (Show.Stage?.StartsWith("stems") == true) return game.Tick % 50 == 40 ? Press(Fire, game.Tick % 100 == 40 ? 1 : -1) : default;
+        if (Show.Stage?.StartsWith("windstones:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_leaps ??= new()).Press(game);
+        if (Show.Stage?.StartsWith("still:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_still ??= new()).Press(game);
+        if (Show.Stage?.StartsWith("sister:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_sister ??= new()).Press(game);
+        if (Show.Stage?.StartsWith("saddle:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_saddles ??= new(Show.Stage.Contains(":careless"))).Press(game);
+        if (Show.Stage?.StartsWith("behind:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_ropes ??= new(Show.Stage.Contains(":climbs"))).Press(game);
+        if ((Show.Stage ?? game.Staged)?.StartsWith("underdam:goes") == true) return game.Tick < 20 ? default : (_dam ??= new()).Press(game);
+        if (Show.Stage?.StartsWith("under:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_swims ??= new(Show.Stage.Contains(":stays"))).Press(game);
         if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
+        if (Show.Stage?.StartsWith("whiteout:") == true) return (_white ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("longroads:ask") == true) return (_ask ??= new(Environment.GetEnvironmentVariable("NIGHT_ASK") ?? "win")).Press(game);
+        if (Show.Stage?.StartsWith("longroads:wheel") == true) return (_wheel ??= new(Show.Stage.Split('@')[0].EndsWith("wheel-out") ? "out" : "up")).Press(game);
+        if (Show.Stage?.StartsWith("longroads:") == true) return (_lost ??= new(Show.Stage[10..].Split('@')[0] switch { "drill" or "follow" => "teach", "post" => "walk", var other => other })).Press(game);
+        if (Show.Stage?.StartsWith("marsh:fight") == true || Show.Stage?.StartsWith("marsh:walk") == true || Show.Stage?.StartsWith("marsh:seek") == true) return (_marsh ??= new(Show.Stage.Split('@')[0].Split(':') is [_, "fight", var side] ? side : Show.Stage.StartsWith("marsh:walk") ? "walk" : "gong")).Press(game);
+        if (Show.Stage?.StartsWith("coldfire:") == true) return (_cold ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("vixen:") == true) return (_snow ??= new(Show.Stage[6..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("walker:") == true) return (_road ??= new(Show.Stage[7..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("mikoshi:") == true) return (_monk ??= new(Show.Stage[8..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("beans:") == true) return (_beans ??= new(Show.Stage[6..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("silk:guide:") == true) return (_silk ??= new(Show.Stage[11..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
         if (game.Chapter == Chapter.Page) { game.Again = !Further; return Press(game.Since >= 260 && game.Since % 40 == 20 && game.Hunt < 99 ? Further ? Interact : Reload : None); }
-        if (game.Reading) return Show.Stage?.StartsWith("read:") == true ? default : Leaf();
+        if (game.Reading) return Show.Stage?.StartsWith("read:") == true || Show.Stage?.StartsWith("guidepost:map") == true ? default : Leaf();
         if (game.Hunter.Act == Act.Down) return default;
         return game.Chapter switch
         {
             Chapter.Litter => Sit(),
             Chapter.Judge => Decide(),
-            Chapter.Free => game.Running?.Guide(game, _random, skill) ?? (Further && Show.Stage == null ? Stroll() : default),
+            Chapter.Free => game.Running?.Guide(game, _random, skill) ?? (Further && Show.Stage is null or "litter" ? Stroll() : default),
             _ when game.Ape.Here && game.Ape.Mood is not (Mood.Flee or Mood.Rest) => Fight(),
             Chapter.Den when game.Ape.Mood == Mood.Rest => Creep(),
             _ => Follow()
@@ -176,6 +213,11 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private PlayerCommand Stroll()
     {
         var h = game.Hunter;
+        if (Tale.Bride.Next(game) is { } next)
+        {
+            if (Far(h.Feet, next.At) > (next.Id == "" ? 0 : 1.7f)) return Walk(next.At, true);
+            Aim(next.At); return Press(game.Offer?.Id == next.Id && game.Tick % 30 == 0 ? Interact : None);
+        }
         var bride = game.Souls.First(s => s.Id == "oyuki");
         if (bride.Here && Far(h.Feet, bride.Feet) < 30)
         {
@@ -202,7 +244,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private PlayerCommand Fight()
     {
         _held = false;
-        var h = game.Hunter; var ape = game.Ape;
+        var h = game.Hunter; var ape = game.Ape; if (ape.Finished) return default;
         float far = Far(h.Feet, ape.Feet);
         if (h.Act == Act.Held) return Press(game.Tick % 14 == 0 ? Fire : None);
         if (h.Act == Act.Thrown) return Press(h.Lying && _random.Chance(.06f * skill) ? Jump : None, 1);
@@ -223,7 +265,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         {
             int at = ape.Wind(blow) - ape.Ticks;
             if (_seen != blow || at > _seenAt) { _seen = blow; _answer = _random.Value() < skill ? 1 : _random.Value() < .5f ? 2 : 0; }
-            _seenAt = at;
+            _seenAt = at; if (_answer == 1 && at > 24) _whistles = blow.Parry ? _random.Value() < .25f * skill : _random.Value() < skill && blow != Blow.Grab; if (_whistles && at is < 24 and > 12 && game.Dog.Poised) { _whistles = false; return Press(Vault); }
             int hits = blow.Name switch { "leap" => blow.Strike, "backhand" => 3, _ => 5 };
             if (at > -blow.Strike - 1)
             {
@@ -239,7 +281,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (ape.Mood is Mood.Perch or Mood.Climb) return Wait();
         if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper is null or { Gone: true } && _wait == 0) { _wait = 420; return Press(Use); }
         if (game.Pictures > 0 && game.Called == 0 && far < 6 && game.Chapter == Chapter.Den) return Press(Reload);
-        if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380) return Press(Vault);
+        // Who is good keeps it back for a blow as often as he sends it for the leg.
+        if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380 && (game.Dog.Turned + game.Dog.Bites) % 2 < 2 - skill * 1.6f) return Press(Vault);
         if (ape.Open) return Swing(far);
         // Between the blows a little pressure, but not against one that hears it.
         if (ape.Mood is Mood.Stalk && !game.Nature.Hears && _random.Chance(.03f * skill) && far < 4) return Swing(far);
@@ -261,7 +304,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (game.Dog.Mood == Hounds.Dogs.Taken && game.Ape.Prey is { } dog) return Far(h.Feet, dog) > 4 ? Walk(dog, true) : Press(game.Tick % 40 == 0 ? Vault : None);
         return Walk(Valley.Den + new Vector3((float)(4 * Sin(game.Tick / 90.0)), 0, (float)(4 * Cos(game.Tick / 90.0))), false);
     }
-    private float _wits = -1;
+    private bool _whistles; private float _wits = -1;
 
     /// <summary>It is above. Nobody sees through leaves: this player turns to what it has heard, true or not, and to where the dog looks if it is clever enough to look at the dog.</summary>
     private PlayerCommand Stalked()

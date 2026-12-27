@@ -42,6 +42,7 @@ Three functions are available in every [vertex function](surface-shaders.md#move
 | Function | Result |
 | --- | --- |
 | `vec3 windAt(vec3 position, float time)` | The wind velocity at a world position, equal to `WindField.At` |
+| `float windGust(vec3 position, float time)` | The gust there from 0 in a lull to 1 at its peak, and .5 in calm air. Leaves that turn their pale side up can lighten with it, as `ImpostorOptions.Gleam` does with far trees |
 | `void windBend(inout Vertex v, VertexInput i, vec4 amount, float rate)` | Bends a plant whose root is the instance's origin |
 | `void windBend(inout Vertex v, vec3 root, vec4 amount, float rate, float time)` | The same for a root you name, for example in a mesh that holds a whole hedge |
 | `void windFlag(inout Vertex v, VertexInput i, float rate)` | Streams a [flag that is too far away for cloth](cloth.md#far-away) |

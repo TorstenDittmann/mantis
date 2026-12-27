@@ -245,7 +245,7 @@ public partial class GpuHost : IDisposable
     private void DrawWorld(Scene scene, string? pngPath)
     {
         ApplySampleCap();
-        ApplyRenderScale();
+        ApplyRenderScale(scene);
         RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
         try
         {
@@ -283,7 +283,10 @@ public partial class GpuHost : IDisposable
         // Every pass of a temporal frame, the light clusters included, sees the jittered camera. The cascades
         // are fitted to the unjittered camera the game culled with, so their maps can stay cached.
         var fitCamera = scene.ViewProjection;
-        _lod = LodProjection.Create(fitCamera, RenderWidth, RenderHeight, scene.LodPixelError);
+        // A picture that several frames build at the output's size shows the detail of that size.
+        bool larger = Upscales(scene);
+        _sharp = scene.Lighting.HasValue && scene.Temporal is { Upscale: true };
+        _lod = LodProjection.Create(fitCamera, larger ? Width : RenderWidth, larger ? Height : RenderHeight, scene.LodPixelError);
         var unjittered = BeginTemporal(plan, scene);
         bool submittedFrame = false;
         try
@@ -462,7 +465,7 @@ public partial class GpuHost : IDisposable
                         if (graded) _activeEffects.Add("grading");
                         Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
                         PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
-                        DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, new(
+                        var uniforms = new PostUniforms(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
                             new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, _headroom, 0))
                             {
@@ -470,7 +473,15 @@ public partial class GpuHost : IDisposable
                                 Lift = new(grade[4], grade[5], grade[6], grade[7]),
                                 Gamma = new(grade[8], grade[9], grade[10], grade[11]),
                                 Gain = new(grade[12], grade[13], grade[14], grade[15])
-                            }, glow, scene.Lens, exposure: ExposureMap);
+                            };
+                        if (_gradedColor != 0 && upscaled == _reconstruct)
+                        {
+                            // Grade every pixel once. The screen function then reads finished colors, however many neighbors it wants.
+                            DrawPost(commands, world, _gradedColor, _gradePipeline, uniforms with { Lens = new Lens().Uniforms }, glow, exposure: ExposureMap);
+                            uniforms = new(new(1, 1, 1, 0), uniforms.Lens, new(0, 0, _headroom, 0));
+                            (world, glow) = (_gradedColor, 0);
+                        }
+                        DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, uniforms, glow, scene.Lens, exposure: ExposureMap);
                         if (!upscaled) SmoothPicture(commands);
                         SwapReflectionColor();
                         post = Elapsed(begin);
@@ -717,7 +728,7 @@ public partial class GpuHost : IDisposable
             var shared = _liveBit != 0 ? MainUnused(required) : ~UnusedFeatures.None;
             var uniforms = lit && !shadow ? FragmentUniforms(view, required) : default;
             var unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) & shared : default;
-            _variant = lit && !shadow ? new(unused, MovingSunDepth) : default;
+            _variant = lit && !shadow ? new(unused, MovingSunDepth, Sharp: _sharp) : default;
             var pipeline = Specialized(required switch
             {
                 RenderPass.Shadow => _shadowPipeline,
@@ -917,8 +928,10 @@ public partial class GpuHost : IDisposable
             // The caller's program for plain meshes is already a copy made for this frame.
             nint general = (lightmapped || ownLight != 0) && wanted == pipeline
                 ? required == RenderPass.Transparent ? _litAlphaPipeline : _litPipeline : wanted;
+            // Cutouts have the same holes in every pass of the camera.
+            bool sharp = _sharp && (camera || cut != CutDraw.None) && maps != null;
             bool known = continues && InCameraDepth(batch, state, coversWorld);
-            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight, drawn: known, cut: cut);
+            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight, sharp: sharp, drawn: known, cut: cut);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -1025,7 +1038,7 @@ public partial class GpuHost : IDisposable
                 {
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
-                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, drawn: known, cut: cut));
+                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp, drawn: known, cut: cut));
                     bindings[1].Offset += indirect.FadeOffset * 80;
                     // The compacted attribute is always in the last buffer.
                     if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;
@@ -1055,6 +1068,7 @@ public partial class GpuHost : IDisposable
     {
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
+        if (_liveBit != 0 && view != null && LiveTooSmall(batch)) return 0;
         if (batch.Resident is { } page)
         {
             if (!ProfileFrames || view == null || _liveBit != 0) return ResidentRuns(page, volume, scene, view, residentView);

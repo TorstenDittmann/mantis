@@ -22,9 +22,11 @@ internal static class Campfire
     /// The burnt end is at the origin, and it goes along X.
     /// </summary>
     private static Mesh Log(int i) => Billet(i, false);
-    private static Mesh Billet(int i, bool heart)
+    /// <summary>What throws the shadow of a log.</summary>
+    private static readonly Mesh[] LogShades = [.. Enumerable.Range(0, 5).Select(i => Billet(i, false, true))];
+    private static Mesh Billet(int i, bool heart, bool shade = false)
     {
-        const int columns = 56; int rows = heart ? 24 : 96; var points = new List<Vertex>(); var corners = new List<uint>(); float D(int n) => SeededNoise.At(i, 40 + n) - .5f; float thick = .062f + .03f * D(1), l = .78f + .3f * D(2), end = heart ? .52f : 1;
+        int columns = shade ? 7 : 22, rows = shade ? 6 : heart ? 14 : 44; var points = new List<Vertex>(); var corners = new List<uint>(); float D(int n) => SeededNoise.At(i, 40 + n) - .5f; float thick = .062f + .03f * D(1), l = .78f + .3f * D(2), end = heart ? .52f : 1;
         Vector3 Line(float s) => new(l * s, .07f * Sin(s * 2.6f + D(3) * 6) * s, .08f * Sin(s * 2.1f + D(4) * 6) * s);
         float Burnt(float s, float turn) => 1 - Grain.Smooth(.44f, .72f, s + .16f * (SeededNoise.Value(new Vector2(turn * 1.3f + i * 7, s * 6), 71) - .5f));
         Vector3 Skin(float s, float turn)
@@ -44,7 +46,7 @@ internal static class Campfire
             // Between bark and coal it is brown and scorched.
             tone *= 1 - .45f * Grain.Smooth(.02f, .4f, burnt) * Grain.Smooth(1, .6f, burnt); points.Add(new(p, n, new(tone, 1), new(turn / Tau * Max(1, Round(thick * 7)), -s * l / 1.1f)));
         }
-        for (uint k = 0; k < rows; k++) for (uint c = 0; c < columns; c++) { uint p = k * (columns + 1) + c, q = p + columns + 1; corners.AddRange([p, p + 1, q, p + 1, q + 1, q]); }
+        for (uint k = 0; k < rows; k++) for (uint c = 0; c < columns; c++) { uint p = k * (uint)(columns + 1) + c, q = p + (uint)columns + 1; corners.AddRange([p, p + 1, q, p + 1, q + 1, q]); }
         // Both ends are closed: the one that burnt is eaten round, the other was broken off by hand.
         for (int e = 0; e < (heart ? 1 : 2); e++)
         {
@@ -58,7 +60,7 @@ internal static class Campfire
 
     private static Mesh Ashes()
     {
-        const int rings = 26, columns = 72; var points = new List<Vertex>(); var corners = new List<uint>(); Vector3 On(float r, float a) { float wide = 1 + .55f * r / .72f * (SeededNoise.Value(new Vector2(Cos(a) * 2.4f + 5, Sin(a) * 2.4f), 78) - .42f) + .25f * r / .72f * (SeededNoise.Value(new Vector2(Cos(a) * 7 + 5, Sin(a) * 7), 79) - .5f); float x = r * wide * Cos(a), z = r * wide * Sin(a), high = .055f * (1 - Grain.Smooth(.15f, .62f, r)) + .05f * (Grain.Cloud(new Vector3(x * 7, 3, z * 7)) - .5f) * (1 - Grain.Smooth(.45f, .7f, r)) - .10f * Grain.Smooth(.42f, .72f, r); return new(x, high, z); }
+        const int rings = 14, columns = 36; var points = new List<Vertex>(); var corners = new List<uint>(); Vector3 On(float r, float a) { float wide = 1 + .55f * r / .72f * (SeededNoise.Value(new Vector2(Cos(a) * 2.4f + 5, Sin(a) * 2.4f), 78) - .42f) + .25f * r / .72f * (SeededNoise.Value(new Vector2(Cos(a) * 7 + 5, Sin(a) * 7), 79) - .5f); float x = r * wide * Cos(a), z = r * wide * Sin(a), high = .055f * (1 - Grain.Smooth(.15f, .62f, r)) + .05f * (Grain.Cloud(new Vector3(x * 7, 3, z * 7)) - .5f) * (1 - Grain.Smooth(.45f, .7f, r)) - .10f * Grain.Smooth(.42f, .72f, r); return new(x, high, z); }
         for (int k = 0; k <= rings; k++) for (int i = 0; i <= columns; i++)
         {
             float r = .72f * k / rings, a = i % columns * Tau / columns; var p = On(r, a); var n = Vector3.Normalize(Vector3.Cross(On(r + .01f, a + .02f) - On(r + .01f, a - .02f), On(r + .02f, a) - On(Max(0, r), a))); if (n.Y < 0) n = -n; float coal = Grain.Smooth(.46f, .60f, Grain.Cloud(p * 11 + new Vector3(2))), pale = float.Lerp(.20f * (.6f + .8f * Grain.Cloud(p * 23)), .022f, Max(coal, Grain.Smooth(.26f, .50f, r + .30f * (Grain.Cloud(p * 5 + new Vector3(7)) - .5f)))); points.Add(new(p, n, new(pale, pale, pale, 1), new(p.X, p.Z)));
@@ -70,11 +72,11 @@ internal static class Campfire
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var hole = Ground.On(Valley.Cave); if (Vector3.Distance(canvas.Eye, hole) < 160) for (int i = 0; i < Roof.Length; i++) { var r = Roof[i]; Instance[] lies = [new(Matrix4x4.CreateRotationZ(r.Lean) * Matrix4x4.CreateRotationY(r.Turn) * Matrix4x4.CreateTranslation(hole + r.At), Vector4.One)]; canvas.Scene.Batches.Add(new(r.Shape, lies) { Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(Shades[i], lies) { Passes = RenderPass.Shadow }); }
-        Litter.Older(canvas);
+        Litter.Older(canvas); Hounds.Sling.Draw(canvas);
         var at = Ground.On(ProjectGame.Embers, .02f); if (Vector3.Distance(canvas.Eye, at) > 90) return; bool kicked = game.Ape.Dark || game.Ape.Turned;
         // Struck apart, the logs fly for half a second. While you blow on the embers they come together again.
-        float since = game.Ape.Doused is { } hit ? (game.Tick - hit.Tick + canvas.Blend) / 60 : 9, apart = !kicked || game.Fire ? 0 : 1 - Grain.Smooth(.1f, .9f, game.Kindled / (float)ProjectGame.Kindles);
-        canvas.Scene.Batches.Add(new(Bed, [new(Matrix4x4.CreateTranslation(at), Vector4.One)]));
+        float since = game.Ape.Doused is { } hit ? (game.Tick - hit.Tick + canvas.Turns) / 60 : 9, apart = !kicked || game.Fire ? 0 : 1 - Grain.Smooth(.1f, .9f, float.Lerp(game.KindledBefore, game.Kindled, canvas.Blend) / ProjectGame.Kindles);
+        canvas.Scene.Batches.Add(new(Bed, [new(Matrix4x4.CreateTranslation(at), Vector4.One)]) { Passes = RenderPass.Color });
         for (int i = 0; i < 9; i++)
         {
             float D(int n) => SeededNoise.At(i, 60 + n) - .5f; float a = i * Tau / 9 + .25f * D(1), r = .64f + .08f * D(2), size = .125f + .06f * D(3); if (kicked && i is 2 or 3) r += .35f + .3f * D(4);
@@ -90,9 +92,9 @@ internal static class Campfire
                 float far = .5f + 1.1f * (D(4) + .5f), t = Min(1, since / (.42f + .22f * far)) * apart, turn = i * 2 + (1 - t) * (4 + 5 * D(6)); var lies = Ground.On(at + new Vector3(far * Cos(a), 0, far * Sin(a)), .07f);
                 place = Matrix4x4.CreateRotationX(turn) * Matrix4x4.CreateRotationZ(-.42f * (1 - t) + 1.3f * D(7) * 4 * t * (1 - t)) * Matrix4x4.CreateRotationY(-a + 1.4f * D(5) * t) * Matrix4x4.CreateTranslation(Vector3.Lerp(stands, lies, t) + new Vector3(0, (.35f + .5f * far) * 4 * t * (1 - t) * (since < 2 ? 1 : .12f), 0));
             }
-            canvas.Scene.Batches.Add(new(Logs[i], [new(place, Vector4.One)])); float cools = game.Fire ? 0 : Min(4, since / 14 + .8f + .5f * Sin(canvas.Time * 1.3f + i * 2)); canvas.Scene.Batches.Add(new(Hearts[i][Math.Clamp((int)Round(cools), 0, 4)], [new(place, Vector4.One)]) { Passes = RenderPass.Color });
+            canvas.Scene.Batches.Add(new(Logs[i], [new(place, Vector4.One)]) { Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(LogShades[i], [new(place, Vector4.One)]) { Passes = RenderPass.Shadow }); float cools = game.Fire ? 0 : Min(4, since / 14 + .8f + .5f * Sin(canvas.Time * 1.3f + i * 2)); canvas.Scene.Batches.Add(new(Hearts[i][Math.Clamp((int)Round(cools), 0, 4)], [new(place, Vector4.One)]) { Passes = RenderPass.Color });
         }
-        if (!game.Fire) { if (game.Ape.Doused is { } blow) Bursts(canvas, at, blow.Way, (game.Tick - blow.Tick + canvas.Blend) / 60); return; }
+        if (!game.Fire) { if (game.Ape.Doused is { } blow) Bursts(canvas, at, blow.Way, (game.Tick - blow.Tick + canvas.Turns) / 60); return; }
         foreach (var burns in _fire ??= [new(EffectLibrary.Flames(.52f), 13, at + new Vector3(0, .10f, 0), 0), new(EffectLibrary.Embers(.34f), 7, at + new Vector3(0, .16f, 0), 0)]) { burns.Advance(canvas.Time); burns.Draw(canvas.Scene); }
     }
 

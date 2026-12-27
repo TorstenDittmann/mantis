@@ -19,13 +19,13 @@ internal static class Dress
             switch (h.Front[i])
             {
                 case Opening.Shop: Wares(h.Trade, fine, a, z, k); break;
-                case Opening.Bars: Before(shell, fine, a, z, k, h.Channel); break;
+                case Opening.Bars when h.Outline == Outline.Headman && i < 2 || h.Outline == Outline.Washing && i == 2: break; case Opening.Bars: Before(shell, fine, a, z, k, h.Channel); break;
                 case Opening.Wall: if (Dice(k) > .4f) Put(shell, new(a + .2f, 0, z + .26f), 0, m => Firewood(m, 1.4f, .92f, .36f)); else { Ladder(shell, new(a + .5f, 0, z + .55f), new(a + .56f, 2.62f, z + .10f)); Put(shell, new(a + 1.25f, 0, z + .27f), .4f, m => Tub(m, .19f, .30f)); } break;
                 case Opening.Door: Put(fine, new(a + .60f, .225f, z + .60f), 1.45f + .3f * Dice(k), m => Sandal(m, .25f)); Put(fine, new(a + .74f, .225f, z + .62f), 1.62f, m => Sandal(m, .25f)); if (Dice(k + 1) > .5f) Put(shell, new(a + Ken - .12f, 0, z + .34f), .2f, Broom, -.10f); break;
             }
         }
         // Persimmons under the roof, on every third house in a long row.
-        if (seed % 3 == 0) for (int i = 0; i < h.Front.Length * 6; i++) if (Dice(seed + i) > .12f) Put(fine, new(-x + .2f + i * .3f, Townhouse.First - .10f, z + .84f), i, m => Persimmons(m, .74f + .18f * Dice(seed * 3 + i), i + seed));
+        if (seed % 3 == 0) for (int i = 0; i < h.Front.Length * 6; i++) if (Dice(seed + i) > .12f && !(h.Trade == Trade.Tea && i < 6)) Put(fine, new(-x + .2f + i * .3f, Townhouse.First - .10f, z + .84f), i, m => Persimmons(m, .74f + .18f * Dice(seed * 3 + i), i + seed));
         // What stands along the side that one sees from the street.
         foreach (int s in (int[])[-1, 1])
         {
@@ -113,8 +113,8 @@ internal static class Dress
     /// <summary>A round lantern of paper on a cord.</summary>
     public static void Lantern(Maker m, Vector3 at, float r, Look paper, float cord = .24f)
     {
-        float h = r * 1.25f; Vector3 At(float u, float v) { float a = u * Tau, y = (v * 2 - 1) * h, w = r * Sqrt(Max(.12f, 1 - .84f * Pow(y / h, 2))) + .004f * Abs(Sin(v * 11 * PI)); return at + new Vector3(w * Cos(a), y, w * Sin(a)); }
-        m.Sheet(paper, At, 22, 33, Vector3.UnitY, (u, v) => new(u * r * 6.3f, v * h * 2), (_, v) => new(Vector3.One * (.5f + .7f * Exp(-Pow((v - .38f) * 3.2f, 2))), 1), (u, v, n) => { var o = (At(u, v) - at) with { Y = 0 }; return Vector3.Dot(n, o) < 0 ? -n : n; }); foreach (int s in (int[])[-1, 1]) m.Turned(Looks.Black, at + new Vector3(0, s * h - .010f, 0), [new(r * .36f, 0), new(r * .44f, .002f), new(r * .44f, .020f), new(r * .36f, .022f)], null, 16); m.Cord(Looks.Rope, .004f, at + new Vector3(0, h, 0), at + new Vector3(0, h + cord, 0));
+        float h = r * 1.25f; Vector3 At(float u, float v) { float a = u * Tau, y = (v * 2 - 1) * h, w = r * Sqrt(Max(.12f, 1 - .84f * Pow(y / h, 2))) + .075f * r * Abs(Sin(v * 5 * PI)); return at + new Vector3(w * Cos(a), y, w * Sin(a)); }
+        m.Sheet(paper, At, m.Coarse ? 7 : 14, m.Coarse ? 5 : 15, Vector3.UnitY, (u, v) => new(u * r * 6.3f, v * h * 2), (_, v) => new(Vector3.One * (.5f + .7f * Exp(-Pow((v - .38f) * 3.2f, 2))), 1), (u, v, n) => { var o = (At(u, v) - at) with { Y = 0 }; return Vector3.Dot(n, o) < 0 ? -n : n; }); foreach (int s in (int[])[-1, 1]) m.Turned(Looks.Black, at + new Vector3(0, s * h - .010f, 0), [new(r * .36f, 0), new(r * .44f, .002f), new(r * .44f, .020f), new(r * .36f, .022f)], null, 9); m.Cord(Looks.Rope, .004f, at + new Vector3(0, h, 0), at + new Vector3(0, h + cord, 0));
     }
 
     // ---------------------------------------------------------------- the teahouse
@@ -122,12 +122,13 @@ internal static class Dress
     /// <summary>The board with contracts: strips of paper, one nail each, the oldest rained white. One of them asks if anybody is left.</summary>
     private static void Contracts(Maker m, float a, float z)
     {
-        float low = .95f, high = 2.05f, o = z + .17f; m.Box(Looks.Grime, new(1.60f, high - low, .035f), new Vector3(a + .9f, (low + high) / 2, o), new(1.5f, 1.4f, 1.3f)); m.Timber(Looks.Smoked, new(a + .04f, high + .04f, o + .05f), new(a + 1.76f, high + .04f, o + .05f), .05f, .20f, Vector3.UnitY, null, .003f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Smoked, new(a + .9f + s * .81f, low - .08f, o), new(a + .9f + s * .81f, high + .02f, o), .06f, .06f);
+        // It hangs on the bars, in front of them.
+        float low = .95f, high = 2.05f, o = z + .39f; m.Box(Looks.Grime, new(1.60f, high - low, .035f), new Vector3(a + .9f, (low + high) / 2, o), new(1.5f, 1.4f, 1.3f)); m.Timber(Looks.Smoked, new(a + .04f, high + .04f, o + .05f), new(a + 1.76f, high + .04f, o + .05f), .05f, .20f, Vector3.UnitY, null, .003f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Smoked, new(a + .9f + s * .81f, low - .08f, o), new(a + .9f + s * .81f, high + .02f, o), .06f, .06f);
         // In the middle there is room for the one that is still wanted.
         for (int i = 0; i < 15; i++)
         {
-            if (i is 11 or 12) continue; float w = .105f + .05f * Dice(i + 500), h = .30f + .20f * Dice(i + 510), x = a + .24f + (i % 8) * .175f + .03f * Dice(i + 520), y = (i < 8 ? high - .07f : high - .60f) - .05f * Dice(i + 530), old = i == 13 ? 1 : Dice(i + 540), lean = .10f * (Dice(i + 550) - .5f), curl = .05f * Dice(i + 560); int k = i;
-            var tint = Vector3.Lerp(new(.98f, .88f, .68f), new(.62f, .60f, .55f), old); m.Sheet(Looks.Sheet, (u, v) => new(x + (u - .5f) * w + lean * v * h, y - v * h, o + .021f + .002f * (k % 3) + curl * v * v * (u > .5f ? 1 : .4f)), 4, 8, Vector3.UnitZ, (u, v) => new(u * w + k, v * h), (_, v) => new(tint * (1 - .2f * v), 1)); m.Turned(Looks.Iron, new(x, y - .022f, o + .024f), [new(0, .004f), new(.005f, .003f), new(.006f, 0)], null, 8, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
+            if (i is 11 or 12) continue; float w = .105f + .05f * Dice(i + 500), h = .30f + .20f * Dice(i + 510), x = a + .24f + (i % 8) * .175f + .03f * Dice(i + 520), y = (i < 8 ? high - .07f : high - .60f) - .05f * Dice(i + 530), old = i == 13 ? 1 : Dice(i + 540), lean = .10f * (Dice(i + 550) - .5f), curl = i == 3 ? 0 : .05f * Dice(i + 560); int k = i;
+            var tint = Vector3.Lerp(new(.98f, .88f, .68f), new(.62f, .60f, .55f), old); m.Sheet(Looks.Sheet, (u, v) => new(x + (u - .5f) * w + lean * v * h, y - v * h, o + .021f + .002f * (k % 3) + curl * v * v * (.4f + .6f * u)), 4, 8, Vector3.UnitZ, (u, v) => new(u * w + k, v * h), (_, v) => new(tint * (1 - .2f * v), 1)); m.Turned(Looks.Iron, new(x, y - .022f, o + .024f), [new(0, .004f), new(.005f, .003f), new(.006f, 0)], null, 8, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
             if (i == 3) Brushed.Write(m, "頼人", new(x - .042f, y - .05f, o + .030f), new(.084f, 0, 0), new(0, -.10f, 0), .13f); else if (old < .86f) for (int c = 0; c < 2; c++) Brushed.Scrawl(m, new(x + .012f - c * .048f, y - .055f, o + .028f), new(.030f, 0, 0), new(0, -.030f, 0), i * 5 + c, 4 + (int)(3 * Dice(i + c)));
         }
     }

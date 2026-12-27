@@ -21,6 +21,11 @@ public sealed record ImpostorOptions
     /// </summary>
     public Vector3 Sway { get; init; }
     /// <summary>
+    /// How much lighter the strongest gust of <see cref="Scene.Wind"/> makes the card, and a lull darker, from 0 to 1. A wave
+    /// then crosses a far wood where leaves turn their pale side. A vertex function does the same up close with windGust.
+    /// </summary>
+    public float Gleam { get; init; }
+    /// <summary>
     /// Lets the card follow <see cref="Scene.Season"/> like seasonLeaf does with the mesh. Null keeps the summer. See
     /// docs/seasons.md.
     /// </summary>
@@ -98,6 +103,11 @@ public sealed partial class Impostor
     public ImpostorOptions Options { get; }
     /// <summary>The card. Draw it with <see cref="RenderPass.Color"/> and use <see cref="Shadow"/> as its caster.</summary>
     public Mesh Mesh { get; private set; } = null!;
+    /// <summary>
+    /// The same card with four triangles in place of twelve. Use it in place of <see cref="Mesh"/>, or as one more detail level
+    /// behind it, for woods where thousands of cards are only a few pixels high. It covers a little more empty space.
+    /// </summary>
+    public Mesh Distant => field ??= Coarse();
     /// <summary>A closed hull with the average outline of the views, as a cheap caster for far shadows.</summary>
     public Mesh Shadow { get; private set; } = null!;
     /// <summary>
@@ -127,7 +137,10 @@ public sealed partial class Impostor
     // Coarser levels would mix neighboring views.
     internal int Levels => BitOperations.Log2((uint)Math.Min(TileWidth, TileHeight)) - 2;
     internal ImpostorUniforms Uniforms => new(new(Center, Radius), new(Half, Options.Columns, Options.Rows, Options.Elevation),
-        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, (Material.Height == Color.Height ? 2 : 0) + 1 - Options.Specular),
+        // The last number holds the highlight that the card lacks, two where the materials bring a share of the snow, and four
+        // for each of 255 steps of the gleam. It lacks a little less than all, because a whole one would be read as the next part.
+        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway,
+            4 * MathF.Round(255 * Options.Gleam) + (Material.Height == Color.Height ? 2 : 0) + MathF.Min(1 - Options.Specular, .999f)),
         Options.Season is { } season ? new(season.Autumn, Layers) : default);
 
     /// <summary>
@@ -146,6 +159,7 @@ public sealed partial class Impostor
         var sway = options.Sway;
         if (!float.IsFinite(sway.X + sway.Y + sway.Z) || sway.X != 0 && !(sway.Y > 0 && sway.Z >= 0))
             throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite sway with a positive height.");
+        if (!(options.Gleam is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(options), "Expected a gleam from 0 to 1.");
         if (!(options.Specular is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(options), "Expected a share of the highlight from 0 to 1.");
         if (options.Season is { Autumn: var autumn } && !(float.IsFinite(autumn.X + autumn.Y + autumn.Z) && autumn.X >= 0 && autumn.Y >= 0 && autumn.Z >= 0))
             throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite autumn color without negative parts.");
@@ -472,6 +486,33 @@ public sealed partial class Impostor
         for (uint i = 0; i < Bands; i++)
             new uint[] { 2 * i, 2 * i + 3, 2 * i + 1, 2 * i, 2 * i + 2, 2 * i + 3 }.CopyTo(indices, 6 * i);
         return new(vertices, indices) { Material = material, Impostor = this };
+    }
+
+    // Two strips that cover all that the strips of the full card cover.
+    private Mesh Coarse()
+    {
+        const int Middle = Bands / 2;
+        var fine = Mesh.Vertices;
+        float Half(int row) => fine[2 * row + 1].UV.X - .5f;
+        float top = Half(0), middle = Half(Middle), bottom = Half(Bands);
+        for (int k = 1; k < Middle; k++)
+        {
+            float part = (float)k / Middle;
+            middle = MathF.Max(middle, MathF.Max(top + (Half(k) - top) / part, bottom + (Half(Bands - k) - bottom) / part));
+        }
+        // Wider than the view the card would show the next one, so the ends take what is missing.
+        middle = MathF.Min(middle, .5f);
+        for (int k = 1; k < Middle; k++)
+        {
+            float part = (float)k / Middle;
+            top = MathF.Max(top, (Half(k) - middle * part) / (1 - part));
+            bottom = MathF.Max(bottom, (Half(Bands - k) - middle * part) / (1 - part));
+        }
+        ReadOnlySpan<float> halves = [top, middle, bottom];
+        var vertices = new Vertex[6];
+        for (int i = 0; i < vertices.Length; i++)
+            vertices[i] = fine[i] with { UV = new(.5f + ((i & 1) == 0 ? -.5f : .5f) * 2 * MathF.Min(halves[i / 2], .5f), i / 2 * .5f) };
+        return new(vertices, [0, 3, 1, 0, 2, 3, 2, 5, 3, 2, 4, 5]) { Material = Mesh.Material, Impostor = this };
     }
 
     // Rings as wide as the lowest row of views shows the mesh on average. A little narrower than the leaves, so that

@@ -21,10 +21,12 @@ internal sealed class Canvas(Scene scene)
     /// <summary>How far the picture is between two ticks, and seconds for things that only sway.</summary>
     public float Blend { get; private set; }
     public float Time { get; private set; }
+    /// <summary>The same for whatever counts from <c>Tick</c>. It goes on while a hit holds the world, and Blend then stays at 1.</summary>
+    public float Turns { get; private set; }
 
-    public void Begin(Vector3 eye, Vector3 front, float blend, float time)
+    public void Begin(Vector3 eye, Vector3 front, float blend, float time, float turns)
     {
-        (Eye, Front, Blend, Time) = (eye, front, blend, time);
+        (Eye, Front, Blend, Time, Turns) = (eye, front, blend, time, turns);
         foreach (var list in new[] { _poles, _balls, _boxes, _glows, _lits }) list.Clear();
         Lights.Clear();
     }

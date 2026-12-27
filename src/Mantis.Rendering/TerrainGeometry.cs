@@ -29,7 +29,7 @@ public sealed class TerrainGeometry : IDisposable
         public readonly float[] Errors = new float[Levels], Seen = new float[Levels];
         public Vector3 Min, Max;
         public readonly Drawn Color = new(), Shadow = new();
-        public Instance[]? Instances;
+        public Instance[]? Instances, Sunk;
         public ShaderMaterial? Shading, Preview;
         public TextureMap? Prefetched;
         public bool Pinned, Visible, Casting;
@@ -110,6 +110,12 @@ public sealed class TerrainGeometry : IDisposable
     }
 
     /// <summary>
+    /// Make new tiles on all processors. For a loading screen or a cut, which shows many of them at once. The color and the
+    /// masks of <see cref="Materials"/> have to allow calls from several threads.
+    /// </summary>
+    public bool Together { get; set; }
+
+    /// <summary>
     /// Weights per terrain quad along one axis, from 1 to 4. More follow narrow paths better.
     /// <see cref="SetWeightDetail"/> changes it for single tiles.
     /// </summary>
@@ -148,7 +154,7 @@ public sealed class TerrainGeometry : IDisposable
             {
                 entry.Color.Key = entry.Shadow.Key = -1;
                 entry.Shading = entry.Preview = null;
-                entry.Instances = null;
+                entry.Instances = entry.Sunk = null;
                 entry.Prefetched = null;
             }
         }
@@ -158,12 +164,19 @@ public sealed class TerrainGeometry : IDisposable
 
     /// <summary>
     /// Largest height error in world units of the grids that cast shadows. They are the same wherever the camera is, so
-    /// shadows hold still and the sun's maps can be reused.
+    /// shadows hold still and the sun's maps can be reused. They lie lower by this much, so that a coarse one never darkens
+    /// the ground it stands for.
     /// </summary>
     public float ShadowError
     {
         get;
-        set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+        set
+        {
+            if (!(value >= 0 && float.IsFinite(value))) throw new ArgumentOutOfRangeException(nameof(value));
+            if (field == value) return;
+            field = value;
+            foreach (var entry in _tiles.Values) (entry.Shadow.Key, entry.Sunk) = (-1, null);
+        }
     } = .02f;
 
     /// <summary>
@@ -265,6 +278,7 @@ public sealed class TerrainGeometry : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var projection = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
         Waiting = 0;
+        if (Together) MakeTogether(scene);
         bool live = scene.Details is { Wait: false } && Materials != null && Shading != null;
         if (live) StreamWeights(scene, without, scene.Details!, width, height);
         else CancelWeights();
@@ -390,7 +404,9 @@ public sealed class TerrainGeometry : IDisposable
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
         entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin, DetailOf(tile)))];
-        drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true, HeightError = entry.Errors[level] + above };
+        // A grid that stands above the ground in places would throw shadows on it there. Lower by its error, it never does.
+        var instances = projection != null ? entry.Instances : entry.Sunk ??= [new Instance(Matrix4x4.CreateTranslation(origin - Vector3.UnitY * ShadowError), entry.Instances[0].Color)];
+        drawn.Batch = new Batch(mesh, instances) { StaticTransforms = true, HeightError = projection != null ? entry.Errors[level] + above : 0 };
         drawn.Built = _selection;
         drawn.Key = key;
         drawn.Picture = InstanceBlocks.Pictures;
@@ -443,9 +459,9 @@ public sealed class TerrainGeometry : IDisposable
         }
     }
 
-    // Not normalized, because this is what a triangle has between its corners.
-    private static Vertex Mix(in Vertex a, in Vertex b, float t) => new(Vector3.Lerp(a.Position, b.Position, t),
-        Vector3.Lerp(a.Normal, b.Normal, t), Vector4.Lerp(a.Color, b.Color, t), Vector2.Lerp(a.UV, b.UV, t));
+    // The normal has the direction that a triangle has between its corners. A vertex that has not moved yet stays the same to the last bit, because its neighbor may read it from the grid.
+    private static Vertex Mix(in Vertex a, in Vertex b, float t) => t == 0 ? a : new(Vector3.Lerp(a.Position, b.Position, t),
+        Vector3.Normalize(Vector3.Lerp(a.Normal, b.Normal, t)), Vector4.Lerp(a.Color, b.Color, t), Vector2.Lerp(a.UV, b.UV, t));
 
     // Weights lie on the tile's edges too, at the centers of the outer texels. Neighbors compute the same values there,
     // so filtering needs no border and leaves no seam.
@@ -820,13 +836,36 @@ public sealed class TerrainGeometry : IDisposable
     private Entry Get(TerrainTile tile)
     {
         if (_tiles.TryGetValue(tile, out var entry)) return entry;
+        return Add(tile, Make(tile));
+    }
+
+    private Entry Add(TerrainTile tile, Entry entry)
+    {
+        if (_previous.Remove(tile, out var previous)) entry.Preview = previous;
+        _tiles.Add(tile, entry);
+        return entry;
+    }
+
+    // First what every tile needs, because a tile also asks its neighbors, then the weights of those in view.
+    private void MakeTogether(Scene scene)
+    {
+        CancelWeights();
+        var missing = _terrain.Tiles.Where(t => !_tiles.ContainsKey(t)).ToArray();
+        var made = new Entry[missing.Length];
+        Parallel.For(0, missing.Length, i => made[i] = Make(missing[i]));
+        for (int i = 0; i < missing.Length; i++) Add(missing[i], made[i]);
+        var bare = _terrain.Tiles.Where(t => _tiles[t] is { Shading: null } e
+            && (Geometry.Visible(e.Min, e.Max, scene.ViewProjection) || scene.Reflects(e.Min, e.Max) || scene.VisibleToLight(e.Min, e.Max))).ToArray();
+        if (Materials != null && Shading != null) Parallel.ForEach(bare, t => Shade(t, _tiles[t]));
+    }
+
+    private Entry Make(TerrainTile tile)
+    {
         var (min, max) = Bounds(tile);
-        entry = new() { Pinned = _pinned.Contains(tile), Min = min, Max = max };
+        var entry = new Entry { Pinned = _pinned.Contains(tile), Min = min, Max = max };
         Measure(_terrain.Samples(tile), entry.Errors);
         entry.Errors.CopyTo(entry.Seen, 0);
         if (ColorDetail > 0) MeasureColors(Vertices(tile, 1), entry.Seen);
-        if (_previous.Remove(tile, out var previous)) entry.Preview = previous;
-        _tiles.Add(tile, entry);
         return entry;
     }
 

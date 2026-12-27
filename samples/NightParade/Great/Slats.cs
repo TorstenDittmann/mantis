@@ -93,7 +93,7 @@ public sealed partial class ProjectGame
         }
         if (Smell != Nose.Leaves) far = far > 2.8f ? far - (Since > 90 ? .058f : 0) : Mix(far, want, .06f);
         Ape.Feet = Ground.On(Scale(way, far)); Ape.Tick(); Ape.Ahead = Smell == Nose.Leaves && SmellTicks > 40 ? way : Scale(way, -1);
-        if (Smell != Nose.Leaves && Far(old, Ape.Feet) > .012f && Since % 24 == 0) Cue("tread", Ape.Feet, .8f);
+        if (Smell != Nose.Leaves && Far(old, Ape.Feet) > .012f && Since % 24 == 0 && Since > 100) Cue("tread", Ape.Feet, .8f);
         if (BreathsFrom >= 0 && SinceBreath == 0) Cue("breath", Ape.Head, Smell >= Nose.Breaks ? 1.4f : 1);
         // A blade through the slats that finds nothing tells it enough.
         if (Hunter.Act == Act.Recover && Hunter.Ticks == 2 && !Stabbed) { Cue("roar", Ape.Head); Tear(false); }

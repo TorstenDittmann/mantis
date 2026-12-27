@@ -104,7 +104,7 @@ internal sealed class Upstairs : Hunt
         else
         {
             girl.Look = w.Hunter.Feet; t = 0; yield return () => ++t > 90;
-            w.Speak(end switch { "killed" => "“It does not knock any more,” she says. “I can not sleep when it does not knock.”", "bound" => "“Is it awake?” she asks.", _ => "“I am not to spill it,” she says." }, 100000); n.Asked = true;
+            w.Speak(end switch { "killed" => "“It does not knock any more,” she says. “I cannot sleep when it does not knock.”", "bound" => "“Is it awake?” she asks.", _ => "“I am not to spill it,” she says." }, 100000); n.Asked = true;
             yield return () => { girl.Look = w.Hunter.Feet; return n.Answer != ""; }; n.Asked = false; w.Speak("", 0); w.Facts["night"] = n.Answer;
             if (n.Answer == "home")
             {

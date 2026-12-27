@@ -364,9 +364,10 @@ public sealed class ResidentScene
         {
             var pages = Ordered();
             drawn = new(pages.Count);
-            // Foliage registers the same plants for several detail levels. Share their two large uploads
-            // when rebuilding those pages together. Each level still has its own bounds and visibility tests.
-            Dictionary<(Instance[], float[]), Page>? levels = null;
+            // Detail levels and parts of the same objects change together, and their pages hold the same instances.
+            // One copy of them and their reaches serves all, in memory and on the GPU. Each level still has its own
+            // bounds and visibility tests.
+            Dictionary<(Instance[], float[]?), Page>? levels = null;
             foreach (var page in pages)
             {
                 if (page.Packed == null)
@@ -382,10 +383,11 @@ public sealed class ResidentScene
                     }
                     ResidentPage? shared = null;
                     bool sameBoxes = false;
-                    if (_pages.Count > 1 && page.Key.Passes == RenderPass.Color && page.Cells.Values.First() is { Reaches: { } reaches } first)
+                    if (_pages.Count > 1)
                     {
                         levels ??= [];
-                        var key = (first.Batch.Instances, reaches);
+                        var first = page.Cells.Values.First();
+                        var key = (first.Batch.Instances, first.Reaches);
                         if (levels.TryGetValue(key, out var other) && SamePlants(page, other, out sameBoxes))
                             shared = other.Packed!.Value.Resident;
                         else levels[key] = page;
@@ -486,7 +488,7 @@ public sealed class ResidentScene
         {
             Resident = new ResidentPage(this, packed, records, page.Blocks, new(low, high), Occluder,
                 (!key.Bounded || Slack > 0) && key.Mesh.Surface != Surface.Foliage
-                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), Slack, reaches, sameBoxes ? shared?.Spans : null)
+                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), Slack, reaches, sameBoxes && reaches != null ? shared?.Spans : null)
         };
     }
 }
@@ -685,6 +687,9 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         return true;
     }
 
+    // The longest gap between two runs that one draw covers, in instances and in triangles.
+    private const int MostBeside = 64, TrianglesBeside = 1500;
+
     // Direct reference path, also used for secondary cameras and shadow maps. A hidden caster can
     // still reach the camera. Always test the pass's own projection.
     internal int Visible(in Matrix4x4 volume, Vector3 eye, bool cull, Span<(int First, int Count)> runs,
@@ -694,17 +699,33 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         // A block of plants can be far larger than the volume, so a block that reaches into it tests each instance.
         bool refine = cull && Refine;
         var (center, radius) = refine ? InstanceBlocks.LocalBounds(packed.Mesh) : default;
+        // One more draw costs far more than some instances beside the volume, which clipping drops. So a run goes on
+        // over a short gap, but never over instances of another level: those would be drawn twice.
+        int gap = Math.Min(MostBeside, 3 * TrianglesBeside / Math.Max(1, packed.Mesh.IndexCount)), beside = 0;
         foreach (ref readonly var block in Blocks.AsSpan(0, BlockCount))
         {
-            if (cull && !Geometry.Visible(block.Min, block.Max, volume)) continue;
+            if (cull && !Geometry.Visible(block.Min, block.Max, volume))
+            {
+                beside = Ranged ? gap + 1 : beside + block.Count;
+                continue;
+            }
             int step = PerInstance || refine ? 1 : block.Count;
             for (int first = block.First; first < block.First + block.Count; first += step)
             {
-                if (Ranged && !InRange(block, eye, lod, first)) continue;
-                if (refine && !InVolume(volume, packed.Instances[first].Model, center, radius)) continue;
-                if (n != 0 && runs[n - 1].First + runs[n - 1].Count == first)
-                    runs[n - 1].Count += step;
+                if (Ranged && !InRange(block, eye, lod, first))
+                {
+                    beside = gap + 1;
+                    continue;
+                }
+                if (refine && !InVolume(volume, packed.Instances[first].Model, center, radius))
+                {
+                    beside += step;
+                    continue;
+                }
+                if (n != 0 && beside <= gap && runs[n - 1].First + runs[n - 1].Count + beside == first)
+                    runs[n - 1].Count += beside + step;
                 else runs[n++] = (first, step);
+                beside = 0;
             }
         }
         return n;

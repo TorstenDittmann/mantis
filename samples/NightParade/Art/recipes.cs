@@ -38,8 +38,42 @@ foreach (string name in shared.Except(wanted)) whole["scenes"]!.AsObject().Remov
 // Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
 whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models and surface functions by the Mantis authors, MIT. Recordings are CC0 and fonts are OFL, see ASSETS.md";
+Calm(whole["surfaces"]!.AsObject());
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
+
+// The look of the game: every surface is told in large calm shapes. Art/look/calm.glsl stands before each of them, and Art/look/after.glsl has the last word.
+// How the brush goes over a surface: on the metres of the thing itself where it moves, else on the world.
+// The arms and the sword keep two of the three axes they were sculpted in as the UV and the third as the alpha of their colour. Strokes run along the limb and along the blade.
+static string Along(string source) => System.Text.RegularExpressions.Regex.IsMatch(source, "blade/(arm|katana)|yokai/(drowned|silkhand)") ? "#define STROKE_ON(uv, a) vec2(uv.y + a, uv.x + .7 * a)\n" : "";
+static string Brush(string source, string text)
+{
+    bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
+    // People: strokes on the cloth stay on it and are broad, those of a face are fine, and an eye is painted already. A stroke grows with the distance and a fold does not, so from afar cloth carries its colour less far.
+    if (System.Text.RegularExpressions.Regex.Match(source, "^folk/(face|cloth|eyes|helm)") is { Success: true } person) return "#define STROKE_FLAT " + (person.Groups[1].Value switch { "face" => "vec2(.320, .367).yx\n#define HAND vec4(1., 3., .40, .10)\n#define HOLD .02", "cloth" => "vec2(1.)\n#define HAND vec4(1.25, 4., .75, .17)\n#define HOLD (.18 / max(1., .8 * distance(i.position, cameraPosition())))", "eyes" => "vec2(1.)\n#define HAND vec4(.5, 4., .25, .05)\n#define HOLD 0.", _ => "vec2(1.)\n#define HAND vec4(1., 4., .7, .18)\n#define HOLD .35" }) + "\n";
+    string flat = Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/(dye|passer))") ? "vec2(1.)" : "";
+    string hand = Is("hounds/macaque") ? "vec4(.40, 3., .34, .08)" : Is("hounds/skin") ? "vec4(1.5, 2.6, .55, .13)" : Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.15, 4.5, .62, .18)";
+    // A surface may say it itself, so that not everybody has to change these two lines: "//= HAND vec4(.8, 5., .7, .12) HOLD .35", and behind it one more word for look/after.glsl, such as STROKE_REST.
+    var own = System.Text.RegularExpressions.Regex.Match(text, "^//= HAND (vec4\\([^)]*\\)) HOLD (\\S+)(?: (\\w+)(?: (\\S+))?)?", System.Text.RegularExpressions.RegexOptions.Multiline); if (own.Success) return (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + own.Groups[1].Value + "\n#define HOLD " + own.Groups[2].Value + "\n" + (own.Groups[3].Success ? "#define " + own.Groups[3].Value + " " + (own.Groups[4].Success ? own.Groups[4].Value : "1") + "\n" : "");
+    return (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9") + "\n";
+}
+// Paper is what one reads and what shadows fall on, see PAPER in look/after.glsl. One look of the foundry in many says itself whether it is paper.
+static string Paper(string source) => source.Contains("blade/paper") ? "#define PAPER 1.\n" : source.Contains("foundry/matter") ? "#ifdef MATERIAL_TABLE\n#ifdef MATERIAL_SHEET\n#define ROOM 512.\n#else\n#define ROOM 64.\n#endif\nfloat paperAt(vec2 uv) { vec2 id = floor(uv / ROOM + .5); return step(.8, texelFetch(looks, ivec2(int(id.x + 16. + (id.y + 16.) * 32. + .5), 1), 0).x); }\n#define PAPER paperAt(i.uv)\n// How many metres a tile has if the look is wood, the cells 16 to 20 of Homes/Sheet.cs, else 0.\nvec2 woodAt(vec2 uv) { vec2 id = floor(uv / ROOM + .5); int look = int(id.x + 16. + (id.y + 16.) * 32. + .5); float cell = texelFetch(looks, ivec2(look, 3), 0).x * 255.; return cell > 15.5 && cell < 20.5 ? texelFetch(looks, ivec2(look, 4), 0).xy * 4. : vec2(0.); }\n#define STROKE_WOOD woodAt\n#elif !defined(MATERIAL_ROUND)\n#define PAPER step(1.5, upon.x)\n#endif\n" : "";
+void Calm(JsonObject surfaces)
+{
+    string before = Path.Combine(here, "look", "calm.glsl"), after = Path.Combine(here, "look", "after.glsl"); if (!File.Exists(before)) return; string first = File.ReadAllText(before), last = File.ReadAllText(after);
+    foreach (var (name, entry) in surfaces.ToArray())
+    {
+        var one = entry as JsonObject; string source = one != null ? (string)one["source"]! : (string)entry!; if (one?["lighting"] != null) continue;
+        string to = Path.Combine("look", "made", source.Replace('/', '_').Replace(".generated", "")), text = File.ReadAllText(Path.Combine(here, source));
+        if (!System.Text.RegularExpressions.Regex.IsMatch(text, "void surface\\(inout Surface s, SurfaceInput i\\)")) continue;
+        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Along(source) + Paper(source) + Brush(source, text) + last;
+        // Pictures of ground, bark, stone and snow are read from far away, so that only their broad colours stay.
+        if (System.Text.RegularExpressions.Regex.IsMatch(source, "ground|bark|stone|root|snow")) text = System.Text.RegularExpressions.Regex.Replace(text, @"\btexture\((\w+), ", "softly($1, ");
+        Directory.CreateDirectory(Path.Combine(here, "look", "made")); string file = Path.Combine(here, to); if (!File.Exists(file) || File.ReadAllText(file) != text) File.WriteAllText(file, text);
+        if (one != null) one["source"] = to.Replace('\\', '/'); else surfaces[name] = to.Replace('\\', '/');
+    }
+}
 
 void Make(string made, string tool)
 {
@@ -67,8 +101,8 @@ void Make(string made, string tool)
     if (!File.Exists(file)) throw new InvalidDataException($"{tool} did not make {made}."); File.WriteAllText(stamp, now);
 }
 
-// A tool and the files that it includes.
-static IEnumerable<string> Sources(string tool) => File.ReadLines(tool).Where(l => l.StartsWith("#:include ", StringComparison.Ordinal)).Select(l => Path.Combine(Path.GetDirectoryName(tool)!, l[10..].Trim())).Prepend(tool);
+// A tool and the files that it includes. One that works on what another has made says so with "// After: other.cs", and is run again when that one changes.
+static IEnumerable<string> Sources(string tool) => File.ReadLines(tool).Where(l => l.StartsWith("#:include ", StringComparison.Ordinal)).Select(l => Path.Combine(Path.GetDirectoryName(tool)!, l[10..].Trim())).Prepend(tool).Concat(File.ReadLines(tool).Where(l => l.StartsWith("// After: ", StringComparison.Ordinal)).SelectMany(l => Sources(Path.Combine(Path.GetDirectoryName(tool)!, l[10..].Trim()))));
 
 // Write Assets/packs.json from the manifest. A file that two groups share stays with what is always there.
 void Sort()
@@ -82,6 +116,8 @@ void Sort()
             string? group = section == "materials" ? null : begins.Where(b => name.StartsWith(b.Begin, StringComparison.Ordinal)).OrderByDescending(b => b.Begin.Length).Select(b => b.Group).FirstOrDefault();
             foreach (string path in Texts(entry).SelectMany(path => Pictures(assets, path).Prepend(path))) if (File.Exists(Path.Combine(assets, path))) of[path] = !of.TryGetValue(path, out var other) || other == group ? group : null;
         }
+    // The faces lie beside the manifest, see Art/folk/pack.cs.
+    if (Directory.Exists(Path.Combine(assets, "Folk"))) foreach (string file in Directory.GetFiles(Path.Combine(assets, "Folk")).Select(f => Path.GetFileName(f)!).Where(f => !f.EndsWith(".stamp", StringComparison.Ordinal))) { string asset = $"folk_{Path.GetFileNameWithoutExtension(file)}_{(file.EndsWith(".hair", StringComparison.Ordinal) ? "hair" : "head")}"; if (begins.Any(b => b.Group == asset)) of["Folk/" + file] = asset; }
     var groups = new JsonObject(of.Where(p => p.Value != null).GroupBy(p => p.Value!, p => p.Key).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => KeyValuePair.Create(g.Key, (JsonNode?)new JsonArray([.. g.Order(StringComparer.Ordinal).Select(p => JsonValue.Create(p))]))));
     string to = Path.Combine(assets, "packs.json"); if (groups.Count > 0) File.WriteAllText(to, new JsonObject { ["groups"] = groups }.ToJsonString()); else File.Delete(to);
 }

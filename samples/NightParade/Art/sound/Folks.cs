@@ -36,7 +36,9 @@ static class Folks
         // A town by day. All of it is heard over roofs, so the walls of the street are in the sound.
         var street = new Hall(1.1, 1.1, 3000, 1.05, .015); double[] Out(double[] x, double wet, double dry = 1) { var y = street.Around(new(x, (double[])x.Clone()), wet, 1.2, dry); var m = new double[y.L.Length]; for (int i = 0; i < m.Length; i++) m[i] = .5 * (y.L[i] + y.R[i]); return m; }
         var iron = Hits(609757, 12, 5, 18, .5, .56); book.Takes("anvil", 6, (k, d) => Out(iron[k * 2 % iron.Length].High(500).Low(7000).Speed(d.Between(.8, .84)).Shape(t => Exp(-3 * t)).Even(), .5), -20);
-        book.Takes("broom", 6, (k, d) => T(490877, new[] { 6.0, 7.1, 8.3, 9.4, 13.5, 14.7 }[k], .95).High(500).Low(9000).Fade(.12, .25), -26);
+        // One drop out of wet straw, into a small bowl that is full to the edge. No splash: the skin of the water gives, and closes.
+        (int Tape, double At)[] drops = [(391113, .92), (496303, 69.38), (391113, 7.12), (496303, 30.67), (496303, 57.98), (391113, 21.74)]; book.Takes("drip", 6, (k, d) => Dsp.New(.8).Mix(T(drops[k].Tape, drops[k].At - .012, .30).Speed(d.Between(.80, .92)).High(420).Low(6500).Fade(.002, .16).Even(), 0, 1).Walls(d, .10, .006, .03, 6, 2600), -22);
+        book.Takes("broom", 6, (k, d) => T(490877, new[] { 6.0, 7.1, 8.3, 9.4, 13.5, 14.7 }[k], .95).High(500).Low(9000).Fade(.12, .25), -20);
         book.Takes("chop", 5, (k, d) => Out((k % 2 == 0 ? T(593860) : T(593858)).High(120).Speed(d.Between(.86, 1.02)).Even(), .3), -20);
         book.Takes("hen", 5, (k, d) => { var (from, length) = new[] { (0.0, .8), (1.1, 1.4), (9.0, .7), (10.8, .7), (13.3, 1.0) }[k]; return Out(T(609832, from, length).High(250).Fade(.02, .08), .3); }, -24);
         book.Takes("cock", 2, (k, d) => Out(T(21711).Speed(k == 0 ? .97 : .9).High(300).Low(3800), .9, .5), -24);
@@ -48,6 +50,12 @@ static class Folks
         book.Takes("ring_laugh", 3, (k, d) => { double beat = 7.5; return Stack((T(508674, new[] { 7.2, 9.2, 11.2 }[k], 1.9).Speed(.86).High(130).Shape(t => (.35 + .65 * Pow(Abs(Sin(PI * beat * t * (1 - .12 * t))), 3)) * (1 - Dsp.Ease((t - 1.5) / .7))).Even(), 1, 0), (T(344369, 19.4, 1.2).Speed(.55).Low(2600).Even(), .5, .05)); }, -18);
         book.Takes("ring_snap", 4, (k, d) => Stack((T(13843, 5.3, .5).Speed(d.Between(.62, .75)).Even(), 1, .04), (T(508674, 4.4 + .3 * k, .4).Speed(.6).Fade(.02, .1).Even(), .8, 0)), -15);
         book.Takes("ring_fall", 2, (k, d) => Stack((T(13852, k == 0 ? 3.4 : 1.8, 2).Speed(.7).Fade(.02, .6).Even(), 1, 0), (T(13843, 5.3, .5).Speed(.5).Low(1800).Even(), .7, .05)), -18);
+        // A fire as high as a man, on an open hill: the air that it draws, and big wood that bursts in it.
+        book.Bed("bed_bonfire", 1, d =>
+        {
+            Stereo Turn(int id, double from, double low, double high) { var x = T(id, from, 17).High(high).Low(low); return new Stereo(x, (double[])x.Clone()).Loop(15); }
+            var y = Dsp.New(15).Mix(Turn(186316, 26, 6500, 55).L.Even(0, .3).Drive(1.2), 0, .8).Mix(Turn(513280, 58, 9000, 220).L.Even().Drive(1.8), 0, .55); var roar = Dsp.New(20); for (int i = 0; i < 2; i++) roar.Mix(T(234548, 1.4, 11).Speed(.95 + .04 * i).High(45).Low(1500).Fade(1.6, 1.6).Even(0, .3), i * 8.6); return y.Mix(new Stereo(roar, (double[])roar.Clone()).Loop(15).L, 0, .5);
+        }, -18, 2);
         book.Bed("bed_flame", 1, d => { var x = Dsp.New(17).Mix(T(185418, 14.3, 5.4).High(70).Low(3200).Fade(1, 1.2)).Mix(T(185418, 24.4, 5.6).High(70).Low(3200).Fade(1, 1.2), 4.6).Mix(T(185418, 5, 5).High(70).Low(3200).Fade(1, 1.2), 9.4); return new Stereo(x, (double[])x.Clone()).Loop(13.4).L; }, -24, 2);
     }
 

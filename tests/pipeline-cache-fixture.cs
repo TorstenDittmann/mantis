@@ -201,8 +201,19 @@ internal static partial class Program
         host.CompactGeometry = args.Contains("compact");
         if (args.Contains("prepare"))
         {
-            for (int step = 0; step < _fixture.Effects.Length; step++) host.Prepare(Build(step, 0));
+            // Only the same build of a game may leave out looks, and only after a run that prepared all of them.
+            bool known = host.KnowsLooks("fixture");
+            if (known != p.Warmed > 0) throw new InvalidOperationException($"The looks are {(known ? "" : "not ")}known with {p.Warmed} pipelines from the cache.");
+            for (int step = 0; step < _fixture.Effects.Length; step++)
+            {
+                host.Prepare(Build(step, 0));
+                // A plain look must take the richer programs of a later one, because the cache never got its own.
+                if (known && host.UnknownPipelines > 0) throw new InvalidOperationException($"Known look {step} has {host.UnknownPipelines} new pipelines.");
+            }
+            if (known && host.PendingPipelines > 0) throw new InvalidOperationException("Known looks need pipelines.");
             if (host.BuildPrepared(wait: true) != 0) throw new InvalidOperationException("Pipelines are left to build.");
+            host.RememberLooks("fixture");
+            if (host.KnowsLooks("another build")) throw new InvalidOperationException("The looks of another build are known.");
         }
         for (int step = 0; step < _fixture.Effects.Length; step++)
         {

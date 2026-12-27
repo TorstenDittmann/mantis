@@ -17,8 +17,10 @@ public sealed partial class ProjectGame
     private readonly Takes _takes = new();
     private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
     /// <summary>People who talk at a table, until they do not.</summary>
-    internal readonly Crowd Table = new(); private readonly Score _score = new();
-    private int _ear, _breath, _voiced; private float _parted, _still; private int _hold; private Chapter _heardChapter; private readonly AudioBus _throat, _tune;
+    internal readonly Crowd Table = new();
+    /// <summary>The two who talk in the hot pool of Yunomori.</summary>
+    internal readonly Pool Pool = new(); private readonly Score _score = new(); private readonly Asked _asked = new();
+    private int _ear, _breath, _voiced; private float _parted, _still; private int _hold, _calm; private Chapter _heardChapter; private readonly AudioBus _throat, _tune; private readonly Dictionary<string, (int At, int Count)> _row = [];
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
     /// <summary>How much of the bed is held back, because something stands alone for a moment. From 0 to 1.</summary>
@@ -37,37 +39,49 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _row.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); _asked.Reset(); Table.Reset(); Pool.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, _calm, Hushed) = (0, 0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
     {
+        Hounds.Nozuchi.Hear(this, name, at, strength);
+        // Whoever stands at the oar goes along with the boat, but does not walk.
+        if (name == "foot" && Coast.Mine.Of(this).Aboard) return;
         var layers = Layers.For(name == "foot" ? _rooms.Sole(this) : name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
         // Your own body sounds in your ears, not in front of you.
-        float far = Length(at - Hunter.Eyes), wall = -1;
+        float far = Length(at - Hunter.Eyes), wall = -1; 
+        // The first fight leaves room above it. The last ones are to be the loudest thing in the game.
+        float first = Chapter != Chapter.Free && Rival != null ? .75f : 1; bool hill = Coast.Cave.Within(Hunter.Eyes) && !Coast.Cave.Within(at);
+        // Ten feet that come down in the same moment are one loud foot. The first of a row lands on time, the others a little after it, each in its own way, and more than six nobody can tell apart.
+        int row = _row.TryGetValue(name, out var last_) && last_.At == _ear ? last_.Count + 1 : 0; _row[name] = (_ear, row);
+        int told = Told.Count - 1; bool rests = true;
         foreach (var layer in layers)
         {
-            if (strength < layer.Least || strength > layer.Most || far < layer.From || far > layer.Until || far > layer.Far && !layer.Close) continue;
+            bool own = far < .5f || layer.Close && !(layer.Others && far > 3.2f);
+            if (strength < layer.Least || strength > layer.Most || far < layer.From || far > layer.Until || far > layer.Far && !own || row > 5 && layer.Priority < 4) continue;
             if (layer.Rest > 0) { if (_rested.TryGetValue(layer.Family, out int last) && _ear - last < layer.Rest * 60) continue; _rested[layer.Family] = _ear; }
             if (layer.Throat && _ear < _breath && layer.Priority < _voiced) continue;
-            if (_takes.Next(layer.Family) is not { } take) { Told.Add($"   {layer.Family} has no recording"); continue; }
-            bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
-            float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
+            rests = false; if (_takes.Next(layer.Family) is not { } take) { Told.Add($"   {layer.Family} has no recording"); continue; }
+            if (!own && wall < 0) wall = _rooms.Between(this, at);
+            // What is behind one's back reaches the ears without its edge. Left and right the mixer does, front and back it does not.
+            float back = own ? 0 : MathF.Max(0, -Vector3.Dot(at - Hunter.Eyes, Hunter.Ahead) / MathF.Max(.01f, far));
+            float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1) * (hill ? .4f : 1) * first;
             var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, layer.Tune ? AudioGroup.Music : AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
-                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own || layer.Clear ? 0 : wall };
+                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? name == "breath" && Ape.Calmed ? null : _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, LowPass = back > .05f ? 20000 * MathF.Pow(.2f, back) : 0, Occlusion = own ? 0 : hill ? .9f : layer.Clear ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
             if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
             if (layer.Wakes) (_hold, _still) = (0, 0); else _hold = Math.Max(_hold, (int)(layer.Alone * 60));
             _parted = MathF.Max(_parted, layer.Parts * MathF.Min(1, strength));
             // Something loud and far away is seen before it is heard.
-            int late = (int)(layer.After * 60 + (far > 25 ? far / 343 * 60 : 0)); if (late > 0) _later.Add((_ear + late, sound)); else _heard.Add(sound);
+            int late = (int)(layer.After * 60 + (far > 25 ? far / 343 * 60 : 0)) + (own || layer.Priority > 3 ? 0 : row switch { 1 => 5, 2 => 2, 3 => 8, 4 => 4, 5 => 11, _ => 0 }); if (late > 0) _later.Add((_ear + late, sound)); else _heard.Add(sound);
         }
+        if (rests && layers.Length > 0) Told[told] += "   (not heard)";
     }
 
     /// <summary>A line that somebody says is heard from where that person stands, and what is around it steps back. One must understand it, so walls take only half of it.</summary>
     private void Say(string text)
     {
-        Waits = 0; if (text.Length == 0 || Takes.Get(Voices.Family(text)) is not { } clip) return; var mouth = Voices.Mouth(this, text); if (mouth is { } from && text.StartsWith("“That is not what I saw") && Length(from - Hunter.Eyes) > 1.1f) mouth = Hunter.Eyes + Vector3.Normalize(from - Hunter.Eyes) * 1.1f;
+        Waits = 0; if (text.Length == 0 || Takes.Get(Voices.Family(Voices.Worn(this, text))) is not { } clip) return; var mouth = Voices.Mouth(this, text); if (mouth is { } from && text.StartsWith("“That is not what I saw") && Length(from - Hunter.Eyes) > 1.1f) mouth = Hunter.Eyes + Vector3.Normalize(from - Hunter.Eyes) * 1.1f;
         float wall = mouth is { } at ? Running is Tale.Homecoming && Tale.Homecoming.Behind(this, text) != null ? .55f : _rooms.Between(this, at) : 0; var sound = new SpatialSound(clip, mouth, mouth == null ? .7f : 1, 5, 60, AudioGroup.Dialogue, 1) { Priority = 6, Occlusion = .5f * wall, DistanceLowPass = 5000 };
         // Nobody begins while the last sentence is still in the air, unless it lasts too long.
         int wait = Math.Clamp(_spoken - _ear + 12, 0, 150);
@@ -94,13 +108,15 @@ public sealed partial class ProjectGame
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _ear) { _heard.Add(_later[i].Sound); _later.RemoveAt(i); }
         // A cry that a blow has cut off comes back within half a second, from below.
         // Whoever plays stops when something comes, and does not go on where it left off.
-        _tune.Volume = Math.Clamp(_tune.Volume + (Rival != null || Walker.Here ? -.016f : .003f), 0, 1);
+        float plays = Rival != null || Walker.Here ? 0 : _spoken > _ear ? .4f : 1; _tune.Volume += Math.Clamp(plays - _tune.Volume, -.016f, .003f); if (_spoken > _ear) _score.Spoken();
         _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
         // It holds its breath before it strikes, and so does the valley. Whoever has learned to hear that can turn the blow with closed eyes.
-        float still = _hold > 0 ? 1 : Rival is Ape foe && (foe.Threat is > .76f and < 1 || foe.Dark && !Fire && foe.Wakes) || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
+        _calm = Ape.Calmed ? _calm + 1 : 0;
+        // When the ape becomes calm, and again before each of its questions, its breath is all there is.
+        float still = _hold > 0 ? 1 : Ape.Calmed && !Ape.Finished && (_calm < 150 || Tick - Ape.Breathed < 42) ? .85f : Rival is Ape foe && (foe.Threat is > .76f and < 1 || foe.Dark && !Fire && foe.Wakes) || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
         if (_ear >= _from && _ear < _until) { still = MathF.Max(still, .42f); Hushed = MathF.Max(Hushed, .7f); } _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
-        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes);
+        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); Pool.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes); _asked.Tick(this); if (_asked.Now is { } asked) Cue(asked, Hunter.Eyes);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));
     }
 
@@ -117,6 +133,14 @@ public sealed partial class ProjectGame
     {
         if (Stage == Stage.Pause) return;
         if (Stage == Stage.Title) { if (Takes.Get("tune_title") is { } title) loops.Add("title", new(title, null, .7f, Group: AudioGroup.Music)); return; }
-        _night.Loops(this, loops, _rooms); _drums.Loops(this, loops); Table.Loops(this, loops, _rooms);
+        _night.Loops(this, loops, _rooms); _drums.Loops(this, loops); Table.Loops(this, loops, _rooms); Street(loops);
+    }
+
+    /// <summary>People who talk to each other in the street and never to you. It is a loop, so that a sentence can break off in the middle of a word when they see who comes.</summary>
+    private void Street(AudioLoops loops)
+    {
+        foreach (var says in new[] { Folk.Lane.Says(this), Folk.Beach.Says(this) })
+            if (says is { } s && loops.Count < AudioLoops.Limit && Voices.Family(s.Text) is var family && Takes.Get(family) is { } clip)
+                loops.Add(family, new(clip, s.Mouth, VoiceTicks > 0 ? .4f : .8f, 6, 46, AudioGroup.Dialogue) { DistanceLowPass = 2200, Occlusion = .5f * _rooms.Shelter });
     }
 }

@@ -16,6 +16,8 @@ var foliage = new TerrainFoliage(terrain,
         { Reach = 260, Shadow = far.Shadow, ShadowReach = 110, Sway = 1.2f });
 ```
 
+In a wood where thousands of cards are only a few pixels high, use `far.Distant` in place of `far.Mesh`, or as one more level behind it. It shows the same views with four triangles in place of twelve, and covers a little more empty space.
+
 Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs.
 
 ## Bake ahead of time
@@ -46,7 +48,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
 - wetness, snow, lightning and haze from the [weather](weather.md), but no puddles. Snow lies where the averaged normals face up. Leaves often have normals that lean up for softer light, and a hedge then turns white all over. Lower `ImpostorSample.Snow` for such samples in `Shade`, as a surface function does with `Surface.snow`.
-- `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root.
+- `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root. With `Gleam` a gust also lightens the card and a lull darkens it, so that a wave crosses a far wood.
 - `Scene.Season`, when `ImpostorOptions.Season` is set. [Leaves turn, fall and sprout](seasons.md#distant-trees) on the card as on the mesh.
 - the instance color, and motion vectors for temporal anti-aliasing
 

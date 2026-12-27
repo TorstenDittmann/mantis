@@ -10,7 +10,7 @@ SAMPLER(2) uniform sampler2D localLightData;
 // Scattered light and transmittance of one ray for each 2x2 pixels, for the blend pass.
 SAMPLER(3) uniform sampler2D marched;
 SAMPLER(4) uniform sampler2D localShadowMap;
-// The clouds at half resolution and the noise that shapes them, for the pixels which that picture leaves out.
+// The clouds at a lower resolution and the noise that shapes them, for the pixels which that picture leaves out.
 SAMPLER(5) uniform sampler2D cloudImage;
 SAMPLER(6) uniform sampler3D cloudNoise;
 // What a resolve function drew, premultiplied, and the accumulation layer that says how far away it is. See SMOKE_LAYER.
@@ -70,7 +70,7 @@ layout(location=0) out vec4 pixel;
 // How clouds grow, how far they traveled and how far they reach, then where they stand, and lightning.
 #define CLOUD_SHAPE fogData[49]
 #define CLOUD_FIELD fogData[50]
-#define DIRECT_LIGHTS fogData[50].z
+#define DIRECT_LIGHTS fogData[50].w
 #define CLOUD_FLASH fogData[52]
 // Mist on the ground: the corner of its map, points per unit and first column, then rise, softness, density and billows,
 // then travel, billows per unit and churn. Each wake has two vectors, see AtmosphereBuffer.MistOffset.
@@ -449,18 +449,10 @@ float volumeDensity(int v, vec3 p, float time) {
     return density;
 }
 
-float hash31(vec3 p) {
-    p = fract(p * vec3(.1031, .1030, .0973));
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-}
+// Even noise from the blue of the cloud noise, which holds a random number for each cell. It repeats after 64 of them.
 float noise3(vec3 p) {
-    vec3 q = floor(p), f = fract(p);
-    f = f*f*(3.-2.*f);
-    vec4 low = vec4(hash31(q), hash31(q + vec3(1,0,0)), hash31(q + vec3(0,1,0)), hash31(q + vec3(1,1,0)));
-    vec4 high = vec4(hash31(q + vec3(0,0,1)), hash31(q + vec3(1,0,1)), hash31(q + vec3(0,1,1)), hash31(q + vec3(1,1,1)));
-    vec4 c = mix(low, high, f.z);
-    return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
+    vec3 q = floor(p), f = p - q;
+    return textureLod(cloudNoise, (q + f * f * (3. - 2. * f) + .5) / 64., 0.).b;
 }
 
 // Height of the mist's surface and its amount. Two neighbors along x share a texel. GroundMist.At must agree.
@@ -543,11 +535,13 @@ vec3 dropLight(vec3 p, float t, vec3 ray, vec3 l, float time, ivec2 tile, bool c
 // wind, so turning the camera does not move them. A layer stops at the camera depth and under
 // shelters. Clearing is the fog's transmittance over limit units and pixelAngle the width of a pixel
 // at one unit. Water lets the picture through, so streaks only add light, while flakes cover it.
+// Deep rain has few short clear streaks before the eye and many faint ones behind them, in curtains that the wind drives by.
+// Painted weather has a few long strokes and flakes in three sizes, and leaves out the farthest cylinder.
 // Returns the light of the flakes and their coverage. Glow gets the light of the streaks.
 vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 tile, bool clouds,
                    float clearing, float limit, float pixelAngle, out vec3 glow) {
     glow = vec3(0.);
-    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y, heavy = WEATHER_DRAWN.z, varied = WEATHER_DRAWN.w;
+    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y, heavy = min(fract(WEATHER_DRAWN.z) * 1.001, 1.), deep = floor(WEATHER_DRAWN.z) / 16., varied = mod(WEATHER_DRAWN.w, 2.), painted = floor(WEATHER_DRAWN.w / 2.) / 16.;
     float flat2 = dot(ray.xz, ray.xz);
     if (rain + snow <= 0. || flat2 < 1e-4) return vec4(0.);
     float flatLength = sqrt(flat2);
@@ -555,7 +549,8 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
     vec2 tangent = vec2(-ray.z, ray.x) / flatLength;
     vec3 sum = vec3(0.);
     float covered = 0.;
-    for (int layer = 0; layer < 6; layer++) {
+    int layers = painted > 0. ? 5 : 6;
+    for (int layer = 0; layer < layers; layer++) {
         float radius = 1.5 * exp2(float(layer));
         float t = radius / flatLength;
         if (t >= dist) break;
@@ -570,23 +565,29 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
         // Rain: one thin streak per cell. Cells widen with distance, and a whole number of them goes
         // around the cylinder so that the sheet has no seam.
         if (rain > 0.) {
-            const float fall = 9., height = 1.2;
-            float streak = .5 + .55 * heavy;
-            float around = floor(2. * pi * radius / ((.09 + .02 * radius) / (1. + .8 * heavy)));
+            const float fall = 9.;
+            float height = mix(1.2, 3.4, painted);
+            float off = float(layer) / 5.;
+            float streak = mix(mix(.5 + .55 * heavy, mix(.24, .85, off), deep), 2.1, painted);
+            float around = floor(2. * pi * radius / ((.09 + mix(.02, .014, deep) * radius) * (1. + 2.4 * painted) / (1. + .8 * heavy)));
             float width = 2. * pi * radius / around;
             float x = (u + lean / fall) / width;
             float column = mod(floor(x), around);
             float y = (p.y + fall * time) / height + hash21(vec2(column, seed + 5.3));
             vec2 cell = vec2(column, floor(y)) + seed;
-            if (hash21(cell) < rain) {
+            float curtain = .5 + .28 * sin(2. * angle + .5 * time + seed) + .22 * sin(5. * angle - .8 * time + 2. * seed);
+            // Painted rain is a few long strokes, in groups with open air between them.
+            float group = mix(1., 2.4 * smoothstep(.38, .72, noise2(2.6 * ray.xz / flatLength + vec2(.35 * time + 3. * seed, .22 * p.y + 1.1 * time + seed))), painted);
+            if (hash21(cell) < rain * group * mix(1., mix(.55, .5 + .8 * curtain, smoothstep(0., .6, off)), deep)) {
                 // A streak never gets narrower than the pixels can show. It fades by as much instead.
-                float real = (.0015 + .0005 * radius) * (1. + .5 * heavy);
+                float real = mix((.0015 + .0005 * radius) * (1. + .5 * heavy), .0017 + .0006 * radius, deep) * (1. + painted * (1.6 + 3.4 * hash21(cell + 17.3)));
                 float drawn = min(max(real, pixelAngle * t), .2 * width);
                 float across = abs(fract(x) - .2 - .6 * hash21(cell + 3.1)) * width / drawn;
-                float along = (fract(y) - hash21(cell + 7.7) * (1. - streak / height)) * height / streak;
+                float long_ = streak * mix(1., .6 + .8 * hash21(cell + 5.9), deep);
+                float along = (fract(y) - hash21(cell + 7.7) * (1. - long_ / height)) * height / long_;
                 float a = max(1. - across, 0.) * clamp(5. * along * (1. - along), 0., 1.) * min(real / drawn, 1.);
                 // Sheets fade out before a surface behind them, so they leave no line on the ground.
-                a *= STREAK * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t)
+                a *= STREAK * mix(1., mix(2.4, .85, sqrt(off)), deep) * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t)
                     * smoothstep(.1, .4, abs(1. - turn / fall));
                 if (a > 0. && airCover(p, 0) <= .5)
                     glow += a * seen * dropLight(p, t, ray, l, time, tile, clouds, .6);
@@ -599,15 +600,22 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
             float y = p.y + fall * time;
             // Eddies carry whole swarms aside.
             x += varied * (.32 * sin(.9 * y - .5 * time + seed) + .18 * sin(1.7 * u + .8 * time + 2. * seed));
-            vec2 cell = floor(vec2(x, y) / .35) + seed + 41.;
-            if (hash21(cell) < snow) {
-                vec2 center = (floor(vec2(x, y) / .35) + .2 + .6 * vec2(hash21(cell + 1.3), hash21(cell + 9.1))) * .35;
+            // Painted flakes stand further apart with distance, so that the far ones are dabs too and not dust.
+            float grid = .35 * (1. + .055 * painted * radius), near = layer < 2 ? 1. : 0.;
+            vec2 cell = floor(vec2(x, y) / grid) + seed + 41.;
+            if (hash21(cell) < snow * mix(1., near > 0. ? .3 : 2.6 * smoothstep(.34, .66, noise2(vec2(x, y) / (.7 + .28 * radius) + seed)), painted)) {
+                vec2 center = (floor(vec2(x, y) / grid) + .2 + .6 * vec2(hash21(cell + 1.3), hash21(cell + 9.1))) * grid;
                 center.x += .06 * sin(time * 1.7 + 6.28 * hash21(cell + 4.4));
                 // Most are small and a few large. Those before the eyes are out of focus.
-                float other = hash21(cell + 6.2), near = layer < 2 ? 1. : 0.;
+                float other = hash21(cell + 6.2);
                 float size = max((.012 + .004 * radius) * mix(1., .3 + 1.1 * other * other + .35 * near, varied), .7 * varied * pixelAngle * t);
-                float r = length(vec2(x, y) - center) / size;
-                float a = (1. - smoothstep(mix(.5, .35 - .35 * near, varied), 1., r)) * mix(.85, .8 - .4 * near, varied) * smoothstep(.1, .4, abs(1. - turn / fall));
+                // A painted flake is a short dab of the brush, turned as it falls, in one of three sizes.
+                size = mix(size, max(grid * (near > 0. ? .085 : other < .5 ? .05 : other < .86 ? .09 : .15), pixelAngle * t), painted);
+                vec2 aside = vec2(x, y) - center;
+                float turned = 6.28 * hash21(cell + 3.7) + time * (hash21(cell + 8.8) - .5);
+                vec2 dab = vec2(cos(turned) * aside.x + sin(turned) * aside.y, cos(turned) * aside.y - sin(turned) * aside.x) * vec2(.72, 1.35);
+                float r = length(mix(aside, dab, painted)) / size;
+                float a = (1. - smoothstep(mix(mix(.5, .35 - .35 * near, varied), .8, painted), 1., r)) * mix(mix(.85, .8 - .4 * near, varied), .9, painted) * smoothstep(.1, .4, abs(1. - turn / fall));
                 if (a > 0. && airCover(p, 1) <= .5) {
                     sum += a * (1. - covered) * .9 * dropLight(p, t, ray, l, time, tile, clouds, 1.);
                     covered += a * (1. - covered);
@@ -734,7 +742,9 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 nearest = asinh((span.x - middle) / h);
                 reaches = asinh((span.y - middle) / h) - nearest;
             }
-            int last = settings.y > .5 ? smoothTaps + taps : smoothTaps;
+            // Those are enough to find the edges of shadows too.
+            bool shadowed = settings.y > .5, both = shadowed && smoothTaps > 5;
+            int last = shadowed && !both ? smoothTaps + taps : smoothTaps;
             for (int n = 0; n < last; n++) {
                 float place = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
                 if (n >= smoothTaps) place = tan((b - a) * ((float(n - smoothTaps) + offset) / float(taps) - .5));
@@ -753,6 +763,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                     float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
                     light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
                 }
+                if (light <= 0.) continue;
                 float high = p.y - FOG_SHAPE.x, thin = exp(-k * max(high, 0.)), fog = FOG_COLOR.w * thin;
                 float depth = abs(high - low) * k < .01 ? fogDepth(eye, ray, t)
                     : FOG_COLOR.w * ((high > 0. ? (1. - thin) / k : high) - below) / ray.y;
@@ -766,11 +777,13 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
                 light *= fog * exp(-depth - thicker) * (area ? areaPhase(g, ray, glow.xyz) : phase(g, cosine));
-                // The five quadrature weights are symmetric about the middle sample.
-                float weight = n == 2 ? .5688889 : n == 1 || n == 3 ? .4786287 : .2369269;
-                if (n < smoothTaps) total += smoothTaps > 5
-                    ? 2. * light * h * inversesqrt(h * h + x * x) * reaches / (float(smoothTaps) * (b - a)) : weight * light;
-                else if (light > 0.) {
+                if (smoothTaps > 5) {
+                    if (both && light > 0.) light *= lampVisibility(i, settings.y, intensity.w, source.xyz, p);
+                    total += 2. * light * h * inversesqrt(h * h + x * x) * reaches / (float(smoothTaps) * (b - a));
+                } else if (n < smoothTaps) {
+                    // The five quadrature weights are symmetric about the middle sample.
+                    total += (n == 2 ? .5688889 : n == 1 || n == 3 ? .4786287 : .2369269) * light;
+                } else {
                     whole += light;
                     lit += light * lampVisibility(i, settings.y, intensity.w, source.xyz, p);
                 }
@@ -1010,6 +1023,59 @@ vec4 cloudPicture(vec2 uv) {
         + high.y * (low.x * textureLod(cloudImage, vec2(first.x, second.y), 0.) + high.x * textureLod(cloudImage, second, 0.));
 }
 
+// Clouds as brush strokes, CLOUD_FIELD.z radians wide. A stroke lies on the sky and takes the cloud at its middle, so
+// its edge is the edge of the brush. Rows of strokes go round the sky, each with a whole number of them.
+vec4 cloudStrokes(vec2 uv, vec3 ray, vec3 right, vec3 down) {
+    float up = asin(clamp(ray.y, -1., 1.)), round = atan(ray.z, ray.x), best = -1.;
+    vec2 middle = uv;
+    vec4 tone = vec4(0.);
+    // A narrow brush lies over a wide one and leaves some of it open, so most points need only the first of the two.
+    for (int pass = 1; pass >= 0 && best < 0.; pass--) {
+        float high = CLOUD_FIELD.z * (pass == 0 ? 1.7 : 1.), row = floor(up / high);
+        for (int y = -1; y <= 1; y++) {
+            float line = row + float(y), level = (line + .5) * high;
+            float count = max(floor(6.2831853 * max(cos(level), .02) / (1.9 * high)), 3.), step_ = 6.2831853 / count;
+            float column = floor((round + 3.14159265) / step_);
+            for (int x = -1; x <= 1; x++) {
+                float which = mod(column + float(x), count);
+                vec2 cell = vec2(which, line + 173. * float(pass));
+                float a = hash21(cell + 3.7), b = hash21(cell * 1.7 + 91.3), order = hash21(cell + 517.1);
+                if (order <= best || pass == 1 && a > .62) continue;
+                float az = (which + .5 + .5 * (a - .5)) * step_ - 3.14159265, el = level + .6 * (b - .5) * high;
+                vec3 to = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az)) - ray;
+                vec3 side = normalize(vec3(-ray.z, 0., ray.x) + vec3(1e-5, 0., 0.));
+                vec2 d = -vec2(dot(to, side), dot(to, cross(side, ray)));
+                float turn = 2.2 * (hash21(cell + 41.) - .5), cs = cos(turn), sn = sin(turn);
+                d = vec2(cs * d.x + sn * d.y, cs * d.y - sn * d.x) / (high * vec2(1.75, .8));
+                // Both ends run out in single bristles, and the sides are a little bent.
+                d.y += .22 * (a - .5) * d.x * d.x * 4.;
+                float end = 1. - .32 * noise2(vec2(d.y * 6. + a * 40., b * 20.));
+                if (abs(d.y) > 1. - .35 * d.x * d.x || abs(d.x) > end) continue;
+                best = order;
+                middle = uv + vec2(dot(to, right) / dot(right, right), dot(to, down) / dot(down, down));
+                tone = vec4(a, b, d);
+            }
+        }
+    }
+    vec4 cloud = cloudPicture(clamp(middle, vec2(0.), vec2(1.)));
+    if (cloud.a < 0.) return cloudPicture(uv);
+    if (best < 0.) return cloud;
+    // The colour differs from stroke to stroke, and single hairs of the brush show in it.
+    float hair = noise2(vec2(tone.w * 7. + tone.x * 50., tone.z * 1.4 + tone.y * 9.)) - .5;
+    float cover = 1. - cloud.a;
+    if (cover < 1e-3) return vec4(0., 0., 0., 1.);
+    // Paint covers what lies behind it or it does not, so the soft rim of a cloud becomes single strokes.
+    float covers = smoothstep(.22, .72, cover);
+    cloud = vec4(cloud.rgb * covers / cover, 1. - covers);
+    // Shade turns blue, light keeps the color of the sun. Between them lies the light of a cloud in full sun.
+    vec3 weigh = vec3(.2126, .7152, .0722);
+    float full = dot(.55 * FOG_LIGHT.x * SUN_LIGHT + 1.2 * AMBIENT.rgb, weigh);
+    float shade = 1. - smoothstep(.25, .85, dot(cloud.rgb, weigh) / max(covers * full, 1e-6));
+    cloud.rgb *= mix(vec3(1.04, 1.01, .97), vec3(.62, .73, 1.0), shade);
+    cloud.rgb *= (1. + .16 * (tone.x - .5) + .12 * hair) * mix(vec3(1.05, 1., .94), vec3(.95, 1., 1.06), tone.y);
+    return cloud;
+}
+
 void main() {
     ivec2 size = textureSize(sceneDepth, 0);
     // A pixel of the smaller image covers four. Its ray passes between them and ends at the depth of the first.
@@ -1077,7 +1143,15 @@ void main() {
         if (span.y > span.x) {
             vec4 cloud = vec4(0., 0., 0., -1.);
             // A pixel that sees through the whole layer can share the smaller picture. Mountains inside a cloud cannot.
-            if (CLOUD_SHAPE.w > .5 && (sky || dist > span.y)) cloud = cloudPicture(gl_FragCoord.xy / vec2(size));
+            if (CLOUD_SHAPE.w > .5 && (sky || dist > span.y)) {
+                vec2 uv = gl_FragCoord.xy / vec2(size);
+                if (CLOUD_FIELD.z > 0.) {
+                    vec4 right = fogMatrices[0] * vec4(ndcAt(gl_FragCoord.xy + vec2(1., 0.), size), d, 1.);
+                    vec4 down = fogMatrices[0] * vec4(ndcAt(gl_FragCoord.xy + vec2(0., 1.), size), d, 1.);
+                    cloud = cloudStrokes(uv, ray, (normalize(right.xyz / right.w - eye) - ray) * float(size.x),
+                        (normalize(down.xyz / down.w - eye) - ray) * float(size.y));
+                } else cloud = cloudPicture(uv);
+            }
             if (cloud.a < 0.) cloud = marchClouds(eye, ray, span, offset);
             scattered += transmittance * cloud.rgb;
             transmittance *= cloud.a;

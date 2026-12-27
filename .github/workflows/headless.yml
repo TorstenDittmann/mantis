@@ -108,8 +108,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
-    # Every sample adds to the 25 minutes this takes, and a slow runner needs ten more.
-    timeout-minutes: 45
+    # Every sample adds to the 25 minutes this takes, and a slow runner needs ten more. Without the cache below, the faces
+    # of Night Parade take another 25.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -130,9 +131,24 @@ jobs:
       # Two samples have pictures that the CLI can only convert with it.
       - name: Install Pillow for the CLI's PNG and JPEG conversion
         run: python3 -m pip install Pillow
+      # Night Parade grows its surfaces and faces from numbers. Each tool keeps what it made under a hash of its own source,
+      # so an older cache is safe to use, and only what has changed is made again.
+      - name: Restore what the tools of Night Parade have made
+        id: made
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/parade-foundry
+          key: parade-foundry-${{ hashFiles('samples/NightParade/Art/**/*.cs', 'samples/NightParade/Art/**/*.glsl', 'samples/NightParade/Art/recipes/**') }}
+          restore-keys: parade-foundry-
       # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
-        run: dotnet run tests/ci.cs -- headless
+        run: MANTIS_FOUNDRY_CACHE=$HOME/.cache/parade-foundry dotnet run tests/ci.cs -- headless
+      - name: Keep what they made, also when a check has failed
+        if: always() && steps.made.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/parade-foundry
+          key: ${{ steps.made.outputs.cache-primary-key }}
 
   sdk-rebuild:
     needs: plan

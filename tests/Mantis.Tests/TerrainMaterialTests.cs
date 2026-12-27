@@ -406,6 +406,41 @@ public class TerrainMaterialTests
     }
 
     [Fact]
+    public void TilesMadeTogetherAreTheSame()
+    {
+        var shader = new SurfaceShader("ground", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}",
+            textures: [new("weights", MaterialTextureKind.Data)]);
+        List<(Vertex[] Vertices, uint[] Indices, byte[]? Weights)> Draw(bool together)
+        {
+            var terrain = new Terrain(Hills.Height);
+            terrain.Stream(default, 90);
+            using var geometry = new TerrainGeometry(terrain, (p, n) => new(p.X / 100, n.Y, p.Z / 100, 1))
+            {
+                Together = together, ColorDetail = 1, Shading = shader.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
+                Materials = new(new("grass"), new("rock", Slope: TerrainBand.Above(.3f, .2f))),
+            };
+            geometry.SetWeightDetail(default, 4);
+            var scene = new Scene
+            {
+                LodPixelError = 2,
+                ViewProjection = Matrix4x4.CreateLookAt(new(0, 60, 0), new(20, 0, 20), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1.2f, 1, .1f, 500)
+            };
+            geometry.AppendVisible(scene, 800, 800);
+            return [.. scene.Batches.Select(b => (b.Mesh.Vertices.ToArray(), b.Mesh.Indices.ToArray(),
+                (b.Mesh.Shading?.TextureAt(0) as TextureMap)?.Image.Prepared?.Chains[0].Data))];
+        }
+        var (one, all) = (Draw(false), Draw(true));
+        Assert.True(one.Count > 4 && one.Any(b => b.Weights != null));
+        Assert.Equal(one.Count, all.Count);
+        for (int i = 0; i < one.Count; i++)
+        {
+            Assert.Equal(one[i].Vertices, all[i].Vertices);
+            Assert.Equal(one[i].Indices, all[i].Indices);
+            Assert.Equal(one[i].Weights, all[i].Weights);
+        }
+    }
+
+    [Fact]
     public void TilesKeepTheirWeightsUntilTheGroundOrTheMaterialsChange()
     {
         var terrain = new Terrain(Hills.Height);

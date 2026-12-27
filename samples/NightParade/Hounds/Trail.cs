@@ -16,7 +16,7 @@ internal sealed class Trail
     public readonly Lies Lies;
     /// <summary>The farthest point of the way that the hunter has seen.</summary>
     public float Reached;
-    private bool _parted; private Sign? _sought;
+    private bool _parted, _carried; private readonly ProjectGame _game; private Sign? _sought;
     /// <summary>Where the beast left the way and what it left there. Its name is in these four, and only they have to be searched for.</summary>
     public static readonly (Vector3 From, Vector3 At)[] Strays = [(new(-5.3f, 0, -38.5f), new(-22, 0, -40)), (new(29, 0, -82.5f), new(37, 0, -97)), (new(16, 0, -126), new(31, 0, -118)), (new(20.4f, 0, -165), new(3, 0, -163))];
     /// <summary>How far a point is from where the beast went aside. Nothing high grows there.</summary>
@@ -26,7 +26,7 @@ internal sealed class Trail
 
     public Trail(ProjectGame game, Nature nature)
     {
-        (Hind, Lies) = (new(game), new(game, this));
+        _game = game; (Hind, Lies) = (new(game), new(game, this));
         Sign Add(float x, float z, string look, string text, bool telling = false, bool scent = true)
         {
             var sign = new Sign(Ground.On(new(x, 0, z)), look, text, telling) { Scent = scent };
@@ -69,9 +69,12 @@ internal sealed class Trail
     public (Vector3? Next, bool Lost) Scent(Vector3 dog, Vector3 hunter)
     {
         // Who searches beside the way has not gone on.
-        var (off, along) = Valley.Near(hunter); if (off < 6) Reached = MathF.Max(Reached, along); _sought = null;
+        var (off, along) = Valley.Near(hunter); _sought = null;
+        // A fight carries one far through the wood. What lies on the piece that nobody has walked is not passed: the camp with the name was left out by whoever ended up beyond it.
+        if (_game.Since < 20 && Reached > 60 && along > Reached + 8) _carried = true; else if (along < Reached + 8) _carried = false; if (off < 6 && !_carried) Reached = MathF.Max(Reached, along);
+        // What says nothing is worth a look, but the dog does not stay behind with it when you have gone past. The mark does not either (Tale/Steps.cs).
         foreach (var s in Signs)
-            if (!s.Read && Valley.Near(s.From ?? s.At).Along > Reached - (s == Trick ? 6 : 9))
+            if (!s.Read && Valley.Near(s.From ?? s.At).Along > Reached - (s == Trick ? 6 : s.Spoken ? 9 : -1))
             {
                 if (s.From is { } aside) { if (!s.Met && Far(dog, aside) > 2) return (aside, false); s.Met = true; _sought = s; return (null, true); }
                 // Two trails smell the same. It leads you to where they part, and there it only looks at you.
@@ -88,7 +91,7 @@ internal sealed class Trail
     public Vector3 Step(Vector3 from, Sign to)
     {
         if (to.From is not { } aside) return Far(from, to.At) < 7 ? to.At : Toward(from, to.At);
-        var (off, along) = Valley.Near(from); return off < 4 && MathF.Abs(along - Valley.Near(aside).Along) > 3 ? Toward(from, aside) : to.At;
+        var (off, along) = Valley.Near(from); return MathF.Abs(along - Valley.Near(aside).Along) > 3 && Far(from, to.At) > MathF.Max(7, Far(aside, to.At) - off) ? Toward(from, aside) : to.At;
     }
 
     /// <summary>The next step along the way to a sign.</summary>

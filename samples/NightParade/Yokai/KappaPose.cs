@@ -48,6 +48,8 @@ internal struct KappaPose
         {
             // It keeps low, the hands hang ready, and the weight goes from one foot to the other.
             case "stalk": p.Sink = .055f; p.Lean = .30f; p.Fore = .03f; p.Hands(.25f, .40f, .30f, .35f); p.RightUp += .03f * S(t * 2.1); p.LeftUp += .03f * S(t * 2.1 + 2); p.Sway = .025f * S(t * 1.6); p.Spread = .5f; p.Curl = .22f; p.Apart = .03f; p.Elbows = 1; break;
+            // It sits on its heels with something small in its lap. One hand holds, the other pulls a straw through, and it looks closely.
+            case "sews": { float pull = Hill(.2f, 1.0f, 1.15f, 1.6f, t % 2.4f); p.Sink = .245f; p.Lean = .48f; p.Bend = .12f; p.Nod = .42f; p.Fore = .03f; p.LeftOut = .10f; p.LeftUp = .27f; p.LeftAhead = .27f; p.LeftHand = .5f; p.RightOut = .10f + .13f * pull; p.RightUp = .28f + .12f * pull; p.RightAhead = .28f + .03f * pull; p.RightHand = .4f; p.Curl = .55f; p.Elbows = .9f; p.Apart = .07f; p.Breath = .6f; p.Shut = .12f; break; }
             // Only the eyes and the dish show above the water.
             case "lurk": p.Sink = .30f; p.Lean = .35f; p.Hands(.30f, .22f, .16f, .2f); p.Apart = .06f; p.Up = -.02f; p.Shut = .15f; p.Breath = .4f; break;
             // Sideways a child of a wrestler: one leg up, stamp, hands on the knees.

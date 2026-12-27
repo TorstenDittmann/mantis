@@ -12,7 +12,7 @@ internal sealed class PondPicture
     private static readonly ConditionalWeakTable<ProjectGame, PondPicture> All = [];
     public static PondPicture Of(ProjectGame w) => All.GetValue(w, _ => new());
 
-    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.6f, 1.05f, 1.9f), Scatter = new(.008f, .014f, .005f), Turbidity = 7, Foam = 0 }, Stirred = Brown with { Foam = .15f };
+    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.6f, 1.05f, 1.9f), Scatter = new(.008f, .014f, .005f), Turbidity = 7, Foam = 0, Painted = true }, Stirred = Brown with { Foam = .15f };
     private readonly Water _water; private readonly WaterGeometry _drawn; private long _tick = -1; private Vector3 _hunter, _kappa; private float _strode; private int _foot; private readonly PondDrift _drift = new();
     private readonly (Vector2 At, float Turn, float Size, float Tint)[] _leaves;
 
@@ -32,10 +32,13 @@ internal sealed class PondPicture
             float up = k?.Risen ?? 0; _water.Level = MillPond.Level + up; var h = w.Hunter;
             // The rings lie on a square around the pond. In the flood it goes with the hunter, since the yard is wider than the square.
             _water.Ripples!.Focus = up > .1f ? new(h.Feet.X, h.Feet.Z) : new(MillPond.Middle.X, MillPond.Middle.Z);
-            Legs(h); if (n == 1) Steel(h);
+            // Whoever swims has no feet on the ground, and the arms draw their rings at the top.
+            if (!h.Swims) Legs(h); else { _hunter = h.Feet; if (!h.Under && h.Stroke > .3f && h.StrokeBefore <= .3f) { Splash(h.Eyes + h.Ahead * .5f, .45f, .10f); _drift.Throw((h.Eyes + h.Ahead * .7f) with { Y = _water.Level }, h.Ahead * .5f, 5, .3f, .7f); } } if (n == 1) Steel(h);
             if (k is { Here: true }) { Fall(k); if (k.Calls is { } calls && k.Age % 14 == 0) { Splash(calls + new Vector3(.3f * Sin(k.Age), 0, .3f * Cos(k.Age)), .40f, .20f); _drift.Throw(calls with { Y = _water.Level }, default, 9, .25f, 1.6f); } Wade(k.Feet, ref _kappa, .22f, .12f); if (k.Mood == KappaMood.Under && k.Age % 5 == 0) Splash(k.Feet + k.Ahead * .35f, .34f, .13f); if (k.Mood == KappaMood.Dip && k.Ticks == 34 || k.Mood == KappaMood.Flood && k.Ticks % 48 == 0) Splash(k.Motion.Now.Skull, .45f, .22f); if (k.Motion.Now.Spill > .004f) Splash(k.Motion.Now.Lip, .12f, .05f); if (k.Age % 70 == 0) Splash(k.Motion.Now.Skull, .17f, .032f); if (k.Motion.Trod >= 0) Splash((k.Motion.Trod == 0 ? k.Motion.Now.LeftLeg : k.Motion.Now.RightLeg).C, .13f, .07f); }
             // Water that runs in is never still, and only moving water carries the moon to the eye.
             if (up > .05f && up < MillPond.Flood + .1f) { long t = w.Tick - n; if (t % (k is { Stopped: true } ? 26 : 9) == 0) { float a = Noise.Dice((int)t, 1, 71) * Tau, r = 1.5f + 9 * Noise.Dice((int)t, 2, 71); Splash(h.Feet + new Vector3(Sin(a) * r, 0, Cos(a) * r), .30f + .3f * Noise.Dice((int)t, 3, 71), .035f); } }
+            // When it is left alone something rises in it now and then, takes a fly, and leaves its rings. In the evening more often.
+            else { long t = w.Tick - n, every = w.Hour is > 17 or < 7 ? 46 : 95, one = t / every, late = t % every; if (late is 0 or 9) { float a = Noise.Dice((int)one, 3, 73) * Tau, r = 1.2f + 5.8f * Sqrt(Noise.Dice((int)one, 4, 73)); Splash(MillPond.Middle + new Vector3(Sin(a) * r, 0, Cos(a) * r), late == 0 ? .16f : .24f, late == 0 ? .075f : -.04f); } }
             _drift.Step(_water.Level, at => Splash(at, .15f, .03f));
             _water.Step();
         }
@@ -47,14 +50,16 @@ internal sealed class PondPicture
             float share = Math.Min(1, k.Risen / .3f); var pale = new Vector3(.62f, .78f, 1) * share; var shell = k.Feet with { Y = _water.Level }; var toward = canvas.Eye - shell; toward.Y = 0; if (toward.LengthSquared() > .01f) toward = Vector3.Normalize(toward);
             canvas.Lights.Add(LocalLight.Point(shell - toward * .9f + new Vector3(0, 1.5f, 0), pale * .55f, 3.8f, false) with { Falloff = 1.3f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(Ground.On(MillPond.Knoll) + new Vector3(-.7f, 2.4f, -.8f), pale * .26f, 5, false) with { Falloff = 1.3f, Scatter = 0 });
         }
-        var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); float risen = _water.Level - MillPond.Level; if (risen < .02f && _tick < 1) _soaked = false; if (risen > MillPond.Flood - .06f) _soaked = true; canvas.Scene.Batches.Add(new(_soaked ? WetHigh : Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
-        _drift.Things(canvas, _water, risen); _drift.Draw(canvas);
+        var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); float risen = _water.Level - MillPond.Level; if (risen < .02f && _tick < 1) _soaked = false; if (risen > MillPond.Flood - .06f) _soaked = true; if (canvas.Eye.Y > _water.Level + .02f) canvas.Scene.Batches.Add(new(_soaked ? WetHigh : Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
+        _drift.Things(canvas, _water, risen, w.Tick); _drift.Draw(canvas);
         // Only the flood churns. By day the pond is still, and foam on it would look like spilt milk.
-        var look = risen > .05f ? Stirred : Brown; if (_drawn.Sea != look) _drawn.Sea = _drawn.Rivers = look;
+        var look = risen > .05f ? Stirred : Brown; // The valley lies lower than the pond, so the height alone does not say who is in it.
+        bool below = canvas.Eye.Y < _water.Level + .02f && Vector2.Distance(new(canvas.Eye.X, canvas.Eye.Z), new(MillPond.Middle.X, MillPond.Middle.Z)) < MillPond.Wide + 3; if (below) { look = Blade.SwimShape.Below(w, look); Blade.PondBed.Draw(canvas, w); } if (_drawn.Sea != look) _drawn.Sea = _drawn.Rivers = look;
         _tick = w.Tick; _drawn.Append(canvas.Scene, canvas.Blend); var list = new Instance[_leaves.Length];
         for (int i = 0; i < list.Length; i++) { var (at, turn, size, tint) = _leaves[i]; float drift = canvas.Time * .02f + i; float x = at.X + .10f * Sin(drift), z = at.Y + .10f * Cos(drift * 1.3f); var up = _water.Sample(x, z, out var s) ? s.Normal : Vector3.UnitY; float y = (s.Depth > 0 ? s.Height : Math.Max(MillPond.Level, Ground.Height(x, z) + .02f)) - (i % 3 == 2 ? .10f * size : 0); var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(turn), 0, Cos(turn)))); var front = Vector3.Cross(side, up); list[i] = new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X * size, front.Y * size, front.Z * size, 0, x, y + .004f, z, 1), Vector4.Lerp(new(.34f, .045f, .012f, 1), new(.52f, .20f, .03f, 1), tint * tint)); }
         // The ground under the water and the leaves on it throw no shadow that one sees, and the mirror does not see them either.
-        canvas.Scene.Batches.Add((risen > MillPond.Flood - .01f ? new Batch(Drowned, [new(here, Vector4.One)]) : new Batch(Murk, [new(Matrix4x4.CreateTranslation(MillPond.Middle.X, _water.Level - .13f, MillPond.Middle.Z), Vector4.One)])) with { Passes = RenderPass.Color, Layers = Shades.Fine }); for (int kind = 0; kind < 3; kind++) { int of = kind; canvas.Scene.Batches.Add(new(Leaves[kind], [.. list.Where((_, i) => i % 3 == of)]) { Passes = RenderPass.Color, Layers = Shades.Fine }); } canvas.Scene.SortTransparent(canvas.Eye);
+        // Whoever is under the water sees the real ground.
+        if (!below) canvas.Scene.Batches.Add((risen > MillPond.Flood - .01f ? new Batch(Drowned, [new(here, Vector4.One)]) : new Batch(Murk, [new(Matrix4x4.CreateTranslation(MillPond.Middle.X, _water.Level - .13f, MillPond.Middle.Z), Vector4.One)])) with { Passes = RenderPass.Color, Layers = Shades.Fine }); for (int kind = 0; kind < 3; kind++) { int of = kind; canvas.Scene.Batches.Add(new(Leaves[kind], [.. list.Where((_, i) => i % 3 == of)]) { Passes = RenderPass.Color, Layers = Shades.Fine }); } canvas.Scene.SortTransparent(canvas.Eye);
     }
     private void Wade(Vector3 at, ref Vector3 was, float radius, float depth) { float went = Exact.Far(at, was); was = at; if (went is > .008f and < .5f && MillPond.Depth(at, _water.Level - MillPond.Level) > .05f) Splash(at, radius, depth * Math.Min(1, went * 18)); }
     private void Splash(Vector3 at, float radius, float depth) => _water.Ripples!.Splash(new(at.X, at.Z), radius, depth);
@@ -118,7 +123,7 @@ internal sealed class PondPicture
     // A mirror stands at one height. While the water climbs, the nearer one of two serves: it is a hand too high or too low, and waves hide that.
     private static LiveReflection High => field ??= Mirrors(LiveReflection.Floor(MillPond.Middle + new Vector3(0, MillPond.Flood, 0), new(18, .28f, 18), 1, 512));
     // Waves hide which trees behind the house are simple ones.
-    private static LiveReflection Mirrors(LiveReflection one) { one.Layers = Shades.Mirrored; one.LodError = 4; return one; }
+    private static LiveReflection Mirrors(LiveReflection one) { one.Layers = Shades.Mirrored; one.LodError = 4; (one.Smallest, one.Every) = (8, 2); return one; }
     /// <summary>Where the water has been the mud is dark and shines, and it dries over the width of two hands.</summary>
     private static Mesh Wet => field ??= Soaked(0);
     private static Mesh WetHigh => field ??= Soaked(MillPond.Flood);
@@ -141,13 +146,13 @@ internal sealed class PondPicture
         for (int i = 0; i < 120; i++)
         {
             float a = i * Tau / 120 + .04f * D(i, 0); if (MathF.Abs(MathF.IEEERemainder(a - 1.22f, Tau)) < .42f || D(i / 7, 9) < .30f) continue; float size = .10f + .34f * D(i, 1) * D(i, 2); var at = Edge(a, -.07f + .12f * D(i, 3));
-            shell.Stone(Homes.Looks.Field, at + new Vector3(0, size * .10f, 0), new Vector3(size * 1.5f, size * .8f, size * 1.15f), a + D(i, 4) * 3, .55f, new Vector3(.40f, .39f, .35f) * (.7f + .6f * D(i, 5)), 14);
+            shell.Stone(Homes.Looks.Field, at + new Vector3(0, size * .10f, 0), new Vector3(size * 1.5f, size * .8f, size * 1.15f), a + D(i, 4) * 3, .55f, new Vector3(.40f, .39f, .35f) * (.7f + .6f * D(i, 5)), 10);
         }
         for (int i = 0; i < 26; i++)
         {
             float a = 2.5f + 3.6f * D(i, 11); var at = Edge(a, -.16f + .14f * D(i, 12)); for (int k = 0; k < 12; k++) { int q = i * 31 + k; float turn = D(q, 13) * Tau, l = .55f + .75f * D(q, 14); var o = new Vector3(Sin(turn), 0, Cos(turn)); var foot = at + o * (.16f * D(q, 15)); fine.Timber(D(q, 16) > .5f ? Homes.Looks.Straw : Homes.Looks.Green, foot - new Vector3(0, .05f, 0), foot + o * l * .22f + new Vector3(0, l, 0), .007f, .003f, null, null, 0, o * l * -.05f); }
         }
-    }, 13);
+    }, 13) { Plain = 24, Casts = 0b0011 };
 
     /// <summary>A leaf of a red maple: seven fingers, a little curled at the tips.</summary>
     private static Mesh[] Leaves => field ??= [Maple([.50f, .85f, 1.05f, 1.15f, 1.05f, .85f, .50f], .72f, 0, .42f), Maple([.62f, .98f, 1.2f, 1.02f, .70f], .80f, .22f, .30f), Maple([.42f, .92f, .88f, 1.05f, 1.12f, .60f, .30f], .66f, -.17f, .12f)];

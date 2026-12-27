@@ -21,7 +21,12 @@ public partial class GpuHost
     /// them, and restarts temporal histories. The counters of the last draw describe the prepared scene until then.
     /// The count can fall, because a program that tests for reflections, lamps or rain also draws an earlier scene without.
     /// </summary>
-    public int Prepare(Scene scene)
+    /// <param name="scene">The look.</param>
+    /// <param name="known">
+    /// The pipelines of this look exist already, see <see cref="KnowsLooks"/>, so only its meshes and images matter. That
+    /// takes a quarter of the time. Pipelines of its first frame that are missing all the same still count.
+    /// </param>
+    public int Prepare(Scene scene, bool known = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(scene);
@@ -34,7 +39,7 @@ public partial class GpuHost
         {
             BeginClusters(scene);
             BeginDetails(scene);
-            for (int frame = 0; frame < PlannedFrames; frame++)
+            for (int frame = 0; frame < (known ? 1 : PlannedFrames); frame++)
             {
                 _planMovers = frame >= 2;
                 if (frame == 3) ResetHistory();
@@ -75,6 +80,21 @@ public partial class GpuHost
     }
 
     /// <summary>
+    /// Whether an earlier start of this <paramref name="build"/> of a game prepared all its looks on this device, so that
+    /// the pipeline cache has their pipelines. A loading screen then only needs the looks whose meshes and images come
+    /// first. If one of those still queues a pipeline, a setting has changed, and the rest is worth preparing again.
+    /// </summary>
+    public bool KnowsLooks(string build)
+    {
+        if (!KnowsGPULooks(_device, build)) return false;
+        _remembered = GetGPULookNotes(_device);
+        return true;
+    }
+
+    /// <summary>Remember for the next start that all looks of this <paramref name="build"/> are prepared and built.</summary>
+    public void RememberLooks(string build) => RememberGPULooks(_device, build, Copies());
+
+    /// <summary>
     /// How many threads <see cref="BuildPrepared"/> uses at once: by default half of the processor's threads and at most
     /// four, which leaves room for a game that plays on. Raise it behind a loading screen and set it back to 0, the
     /// default, before play. Calls that wait use all threads. A browser page decides for itself and ignores it.
@@ -87,6 +107,9 @@ public partial class GpuHost
 
     /// <summary>Pipelines that <see cref="Prepare"/> found and that are not built yet.</summary>
     public int PendingPipelines => GetGPUPlannedPipelines(_device);
+
+    /// <summary>Those of <see cref="PendingPipelines"/> that no earlier run recorded. The rest comes with a deferred warm-up.</summary>
+    public int UnknownPipelines => GetGPUUnknownPipelines(_device);
 
     /// <summary>
     /// Every pipeline built since the host opened, by name, oldest first. Compare the count before and after a change to

@@ -18,8 +18,8 @@ internal struct DogPose
     public float Neck, Nose, Look, Tilt, Jaw;
     /// <summary>Ears laid back from 0 to 1 and pricked below 0. Lids shut from 0 to 1. Tail: 1 curled over the back, 0 hanging, -1 between the legs.</summary>
     public float Ears, Shut, Tail, Wag;
-    /// <summary>Where the paws rest against standing: ahead, lying flat, and apart. Lift holds up the right forepaw, Rake scratches with both, Grip lays them against a trunk that stands <see cref="Trunk"/> ahead.</summary>
-    public float Fore, ForeFlat, Hind, HindFlat, Apart, Lift, Grip, Rake, Hang;
+    /// <summary>Where the paws rest against standing: ahead, lying flat, and apart. Lift holds up the right forepaw, Rake scratches with both, Digs throws earth back with one after the other, Grip lays them against a trunk that stands <see cref="Trunk"/> ahead.</summary>
+    public float Fore, ForeFlat, Hind, HindFlat, Apart, Lift, Grip, Rake, Hang, Digs;
     /// <summary>How far a trunk is from the middle of a dog that stands up against it.</summary>
     public const float Trunk = .40f;
     /// <summary>Curled up to the right, rolled to its side, panting, trembling, bristling, shaking water off, and bent to the right.</summary>
@@ -44,6 +44,16 @@ internal struct DogPose
         switch (act)
         {
             case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .32f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
+            // It has run all night to somebody. It stands on shaking legs for a breath, sits down, looks up and pants with the tongue out; now and then it shuts its mouth and swallows, as if it had something to say.
+            case "arrives":
+            {
+                float down = Smooth(.35f, 1.0f, t), late = Max(0, t - 3.2f) % 5.2f, shut = Smooth(0, .18f, late) * (1 - Smooth(.75f, 1.0f, late)) * Smooth(3.2f, 3.3f, t), tired = 1 - .45f * Smooth(2, 14, t); p = Follow(p, Of("sit", t, own), down);
+                p.Pant = (1 - shut) * (.75f + .25f * tired); p.Heart -= .020f * (1 - down); p.Neck -= .12f * (1 - Smooth(.2f, 1.4f, t)); p.Nose += .10f * down + .05f * shut; p.Rise += .012f * tired * Sin(t * 15 + .6f) * (1 - shut); p.Tilt = .07f * Sin(t * .8f + own * 5); p.Ears = .28f * (1 - shut) - .25f * shut; p.Shut = .22f * (1 - shut); p.Wag = .20f + .35f * Smooth(1.2f, 2.2f, t); p.Shake = .30f * (1 - down); break;
+            }
+            // Somebody reaches for its neck. The mouth shuts, the ears come up, and the head goes over to one side and after a while to the other.
+            case "tilts": { float over = Smooth(.10f, .42f, t) - 1.75f * Smooth(2.6f, 2.95f, t) + 1.75f * Smooth(5.4f, 5.8f, t); p = Of("sit", t, own); p.Tilt = .40f * over; p.Look = -.05f * over; p.Nose += .09f; p.Neck += .04f; p.Ears = -.38f; p.Wag = .10f; break; }
+            // Fingers are at its collar. It holds its chin up and out of the way, its ears go back a little, and it does not move at all.
+            case "holds": p = Of("sit", t, own); p.Nose += .30f * Smooth(0, .4f, t); p.Neck += .05f; p.Tilt = .05f; p.Ears = .32f; p.Shut = .10f + .12f * Smooth(.2f, .8f, t); p.Wag = 0; break;
             case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
             // It lies in the fork of a tree: the forelegs and the head hang down, the ears are flat, the tail is under the belly, and it trembles. When it whines, the nose comes up.
             case "taken": { float cry = Smooth(.9f, 1.15f, t) * (1 - Smooth(1.7f, 2.2f, t)); p.Heart = -.295f; p.Loin = .02f; p.Rump = .10f; p.Hang = 1; p.Fore = .05f; p.Hind = .05f; p.Apart = .02f; p.Neck = -.62f + .75f * cry; p.Nose = -.95f + 1.0f * cry; p.Tilt = .16f * (1 - cry); p.Look = .30f * Sin(own * 9) * (1 - cry); p.Jaw = .10f * cry; p.Ears = 1.1f; p.Tail = -.6f; p.Wag = 0; p.Shake = .7f; break; }
@@ -66,7 +76,8 @@ internal struct DogPose
                 p.Look = .42f * Sin(beat * 2.6f) + .12f * Sin(beat * 6.1f); p.Tail = .88f; p.Wag = .22f; p.Ears = .10f; p.Bend = .16f * Sin(beat * 2.6f - .8f); break;
             // It has a find: everything stops, one paw stays in the air, and only the nose works.
             case "point":
-                p.Heart = -.030f; p.Lean = .022f; p.Rise = -.05f; p.Neck = .30f; p.Nose = -.16f + .012f * Sin(beat * 15); p.Lift = Smooth(.08f, .35f, t); p.Tail = .72f; p.Wag = 0; p.Ears = -.35f; p.Hind = -.045f; break;
+                // From far off it is one straight line from the nose to the end of the tail.
+                p.Heart = -.040f; p.Lean = .035f; p.Rise = -.10f; p.Neck = .04f; p.Nose = -.02f + .012f * Sin(beat * 15); p.Lift = Smooth(.08f, .35f, t); p.Tail = .33f; p.Wag = 0; p.Ears = -.45f; p.Hind = -.085f; break;
             // The scent is gone: nose up into the wind, then a look around.
             case "lost":
             {
@@ -85,16 +96,38 @@ internal struct DogPose
             case "lean": p.Heart = -.012f; p.Roll = .075f + .008f * Sin(beat * 1.1f); p.Bend = -.12f; p.Neck = 1.05f; p.Nose = .26f; p.Look = -.30f; p.Tilt = -.16f; p.Shut = .45f + .25f * Sin(beat * .6f); p.Ears = .55f; p.Wag = .3f; p.Pant = .2f; break;
             case "bark": { float b = t * 2.4f % 1, on = Sin(PI * Min(1, b * 3.2f)); p.Neck = .66f + .10f * on; p.Nose = .02f + .22f * on; p.Jaw = .06f + .48f * on; p.Heart = -.020f + .024f * on; p.Rise = .02f + .06f * on; p.Lean = .03f * on; p.Tail = .95f; p.Bristle = .6f; p.Ears = -.1f + .5f * on; break; }
             case "growl": p.Heart = -.055f; p.Rise = -.10f; p.Loin = .03f; p.Neck = .16f; p.Nose = -.08f; p.Jaw = .12f + .015f * Sin(t * 47); p.Ears = .75f; p.Tail = .70f; p.Wag = 0; p.Apart = .016f; p.Shake = .2f; p.Bristle = 1; break;
+            // Danger is near: stiff on high legs, the back a hump with all its hair up, the head under it and the tail like a stick.
+            case "danger": p.Heart = .012f; p.Lean = -.03f; p.Rise = -.42f; p.Loin = -.24f; p.Rump = .34f; p.Fore = -.01f; p.Hind = .09f; p.Neck = -.24f; p.Nose = .02f; p.Jaw = .13f + .015f * Sin(t * 47); p.Ears = .85f; p.Tail = .60f; p.Wag = 0; p.Apart = .03f; p.Shake = .2f; p.Bristle = 1; break;
+            // A blow is on its way that it could spoil: down in front, loaded behind, and only waiting to be let go.
+            case "poised": p.Heart = -.095f; p.Lean = -.055f; p.Rise = -.20f; p.Loin = -.10f; p.Fore = .09f; p.Hind = .05f; p.Neck = .30f; p.Nose = .02f; p.Ears = -.45f; p.Tail = .62f; p.Wag = .06f; p.Bristle = .8f; p.Bend = .03f * Sin(t * 13); p.Shake = .35f; break;
+            // At its flank, not to hold it but to be seen: down on its elbows, up, a snap at the air, and back.
+            case "snaps": { float b = t * 3.4f % 1, on = Sin(PI * Min(1, b * 1.7f)); p.Heart = -.11f + .10f * on; p.Rise = -.28f + .36f * on; p.Loin = -.12f; p.Fore = .10f; p.Neck = .45f + .25f * on; p.Nose = .10f + .2f * on; p.Jaw = .08f + .55f * on; p.Ears = .2f + .6f * on; p.Tail = .95f; p.Wag = 0; p.Bristle = 1; break; }
+            // The head goes up in small jerks and comes down with everything, twice.
+            case "sneeze": { float u = t < .95f ? t : t - .95f, up = Smooth(0, .5f, u), go = Smooth(.52f, .58f, u) * (1 - Smooth(.66f, .92f, u)); up *= 1 - Smooth(.50f, .56f, u); p.Neck = .90f + .22f * up - .95f * go; p.Nose = .02f + .42f * up - .62f * go; p.Jaw = .10f * up + .20f * go; p.Shut = Max(up, go); p.Ears = .35f * up + .9f * go; p.Heart = -.03f * go; p.Rise = -.12f * go; p.Tail = .85f; break; }
+            // On its back in the snow with all four in the air: it goes over, wriggles, and comes up as if nothing had been.
+            case "rolls": { float over = Smooth(.25f, .75f, t) * (1 - Smooth(3.6f, 4.2f, t)), down = Smooth(0, .35f, t) * (1 - Smooth(4.1f, 4.6f, t)), wild = over * Sin(t * 8.5f); p.Heart = -.29f * down; p.Hang = .62f * over; p.Fore = .12f * down; p.Hind = .12f * down; p.Roll = 2.05f * over + .16f * wild; p.Bend = .50f * wild; p.Neck = float.Lerp(p.Neck, .10f, down); p.Nose = .35f * over; p.Look = .5f * Sin(t * 8.5f + 1) * over; p.Jaw = .30f * over; p.Pant = over; p.Ears = .8f * over; p.Tail = .35f + .4f * (1 - over); p.Wag = .8f; break; }
+            // By a fire: long on the ground, the chin on its paws. The eyes stay open for a while, one ear is always up.
+            case "hearth": p = Of("lie", t, own); p.Fore = .20f; p.Neck = -.66f; p.Nose = -.02f; p.Look = .05f; p.Tail = .30f; p.Wag = .10f * Smooth(.92f, 1, Sin(beat * .5f)); p.Ears = .25f; p.Shut = Smooth(6, 14, t) * (.80f + .2f * Sin(beat * .4f)); break;
             case "leap": p.Heart = .02f; p.Rise = .16f; p.Neck = .30f; p.Nose = .10f; p.Jaw = .62f; p.Ears = 1; p.Tail = .45f; p.Bristle = 1; p.Wag = 0; break;
             // Teeth in a leg: it hangs back with all its weight and jerks.
             case "hang": { float jerk = Sin(t * 11) * Smooth(-.2f, .6f, Sin(t * 2.4f)); p.Heart = -.10f - .015f * jerk; p.Lean = -.07f + .025f * jerk; p.Rise = .10f; p.Loin = .16f; p.Fore = .12f; p.Hind = .09f; p.Neck = .52f; p.Nose = .20f; p.Look = .28f * jerk; p.Tilt = .3f * jerk; p.Jaw = .20f; p.Ears = 1; p.Tail = .55f; p.Bristle = 1; p.Apart = .03f; p.Wag = 0; break; }
+            // Thrown off: nothing under the feet, and half on its side. Then it lies there for a breath and gathers its legs.
+            case "thrown": { float over = Smooth(0, .22f, t); p.Hang = .85f * over; p.Roll = .40f * over; p.Bend = -.35f * over; p.Loin = .22f; p.Neck = .35f; p.Nose = .30f; p.Jaw = .34f; p.Ears = 1; p.Tail = .25f; p.Wag = 0; p.Bristle = 1; break; }
+            case "drops": { float over = Smooth(0, .3f, t); p.Hang = .45f * over; p.Fore = .10f; p.Rise = .10f - .22f * over; p.Loin = .16f; p.Neck = .45f; p.Nose = -.30f; p.Ears = .8f; p.Tail = .9f; p.Wag = 0; break; }
+            case "lands": { float up = Smooth(.02f, .30f, t); float low = 1 - up; p.Heart = -.25f * low; p.Fore = .14f * low; p.ForeFlat = low; p.Hind = .17f * low; p.HindFlat = low; p.Rise = -.06f; p.Neck = .30f; p.Nose = -.05f; p.Apart = .05f; p.Jaw = .12f; p.Ears = .9f; p.Tail = .3f; p.Wag = 0; p.Bristle = 1; break; }
             case "hurt": p.Heart = -.035f; p.Rise = -.05f; p.Loin = .08f; p.Rump = .18f; p.Neck = .42f; p.Nose = -.12f; p.Lift = .85f; p.Ears = .7f; p.Tail = .12f; p.Wag = 0; p.Pant = .5f; break;
             case "lick": p.Heart = -.03f; p.Rise = -.12f; p.Neck = -.30f; p.Nose = -1.15f + .10f * Sin(beat * 9); p.Look = .20f; p.Lift = 1; p.Jaw = .10f + .08f * Sin(beat * 9); p.Ears = .5f; p.Tail = .5f; p.Wag = 0; break;
             case "shake": { float on = Smooth(0, .25f, t) * (1 - Smooth(1.1f, 1.5f, t)); p.Spin = on; p.Heart = -.03f * on; p.Neck = .55f; p.Shut = on; p.Ears = .4f; p.Apart = .03f * on; p.Tail = .8f; p.Bristle = .5f * on; break; }
-            case "dig": p.Heart = -.075f; p.Rise = -.34f; p.Neck = -.62f; p.Nose = -.90f; p.Tail = .9f; p.Wag = .5f; break;
+            case "dig": { float look = Smooth(.86f, .96f, Sin(beat * 1.5f)); p.Digs = 1 - look; p.Heart = -.075f + .012f * Sin(t * 20) * p.Digs; p.Rise = -.34f; p.Hind = -.03f; p.Apart = .025f; p.Neck = float.Lerp(-.62f, .30f, look); p.Nose = float.Lerp(-.90f, .05f, look); p.Look = .5f * look; p.Tail = .9f; p.Wag = .5f; break; }
             case "drink": p.Heart = -.09f; p.Rise = -.42f; p.Neck = -.88f; p.Nose = -.75f; p.Jaw = .10f + .08f * Sin(beat * 19); p.Tail = .7f; p.Apart = .02f; break;
+            // Something sad lies there. It goes on, but it does not want to be the first: head and tail low, and now and then a look up from below.
+            case "glum": { float glance = Smooth(.45f, .85f, Sin(beat * .7f)); p.Heart = -.035f; p.Rise = -.08f; p.Neck = .22f + .28f * glance; p.Nose = -.34f + .30f * glance; p.Tilt = .10f * Sin(beat * .5f); p.Ears = .75f; p.Tail = .04f; p.Wag = 0; break; }
+            case "grieves": p = Of("lie", t, own); p.Neck = .05f + .22f * Smooth(.8f, 1, Sin(beat * .45f)); p.Nose = -.16f; p.Ears = .7f; p.Tail = .10f; p.Wag = 0; break;
             case "listen": p.Neck = 1.12f; p.Nose = .04f; p.Tilt = .40f * Smooth(.25f, .55f, Sin(t * 1.1f + own) * .5f + .5f); p.Ears = -.4f; p.Wag = 0; break;
-            case "fear": p.Heart = -.085f; p.Loin = .20f; p.Rump = .55f; p.Hind = .05f; p.Neck = .15f; p.Nose = -.05f; p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = 1; p.Fore = .03f; break;
+            case "fear": p.Heart = -.080f; p.Loin = .16f; p.Rump = .42f; p.Hind = .05f; p.Neck = .15f; p.Nose = -.05f; p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = 1; p.Fore = .03f; break;
+            // A wolf carries its head no higher than its back, and its tail hangs. Nothing in it asks to be liked.
+            case "wolf": p.Shut = .16f; p.Neck = .50f; p.Nose = -.04f; p.Tail = .10f; p.Wag = 0; p.Ears = -.25f; p.Heart = -.01f; break;
+            case "wolf-sits": p = Of("sit", t, own); p.Shut = .16f; p.Neck = .98f; p.Tail = .12f; p.Wag = 0; p.Ears = -.3f; break;
             case "howl": { float up = Smooth(0, 1.4f, t % 6) * (1 - Smooth(4.6f, 5.8f, t % 6)); p = Of("sit", t, own); p.Neck = 1.12f + .2f * up; p.Nose = -.05f + 1.12f * up; p.Jaw = .04f + .26f * up; p.Ears = .75f * up; p.Shut = .75f * up; p.Wag = 0; break; }
         }
         return p;
@@ -126,6 +159,7 @@ internal sealed class DogMotion(int seed = 0)
 
     private struct Paw { public Vector3 Down, From, At; public float Step, Rate; public bool Air; }
     private readonly Paw[] _paws = new Paw[4];
+    private readonly bool[] _long = new bool[4];
     private readonly float _own = seed * .618034f % 1;
     private readonly float[] _tail = new float[TailCount], _tailSpeed = new float[TailCount], _ears = new float[2], _earSpeed = new float[2];
     private bool _started; private int _tick = seed * 531; private DogPose _now = DogPose.Stand, _rate;
@@ -146,7 +180,7 @@ internal sealed class DogMotion(int seed = 0)
         _speed += (pace - _speed) * (jumped ? 1 : .18f); _pull += (Math.Clamp((_speed - was) * 60, -14, 14) - _pull) * .15f; if (jumped) _pull = 0;
         _turn += (Math.Clamp(turned * 60, -5, 5) - _turn) * .15f; _go += ((pace > .08f ? 1 : 0) - _go) * .16f;
 
-        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
+        bool rests = it.Act is "sit" or "lie" or "hearth" or "rolls" or "grieves" or "sleep" or "howl" or "wolf-sits"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
         var want = DogPose.Of(act, it.Since / 60f, _own);
         if (act is null or "sit" or "lie" or "listen")
         {
@@ -157,7 +191,7 @@ internal sealed class DogMotion(int seed = 0)
         }
 
         // ---- What it watches: the eyes go first, the head follows, and the body only if it has to
-        float peer = 0, up = 0; bool nose = act is "track" or "lost" or "dig" or "drink" or "lick" or "sleep" or "howl" or "petted";
+        float peer = 0, up = 0; bool nose = act is "track" or "lost" or "dig" or "sneeze" or "rolls" or "hearth" or "drink" or "lick" or "sleep" or "howl" or "petted";
         if (it.Watch is { } what && !nose)
         {
             var way = what - it.Feet - new Vector3(0, .64f + want.Heart, 0); float side = Turned(Atan2(way.X, -way.Z) - it.Yaw);
@@ -171,12 +205,12 @@ internal sealed class DogMotion(int seed = 0)
         duty = Min(duty, .44f / stride); float beat = pace / 60 / stride; _phase = (_phase + beat) % 1;
         // In a gallop the body rocks around its middle: up in front while the hind legs push, and the back folds in the air.
         float one = Sin(Tau * _phase), two = Sin(Tau * 2 * _phase), rock = Cos(Tau * (_phase - .10f));
-        want.Heart += _go * (trot * (.014f * two - .012f) + walk * .005f * two + run * (.030f * one - .030f)); want.Rise += _go * (run * .15f * rock + trot * .02f * two); want.Loin += _go * run * -.27f * Cos(Tau * (_phase - .02f)); want.Rump += _go * run * -.30f * Cos(Tau * (_phase + .06f));
-        want.Neck -= _go * (nose ? 0 : .20f * trot + .55f * run) + run * _go * .10f * rock; want.Nose += _go * (nose ? 0 : .04f * two * walk + .02f * two * trot); want.Ears += _go * run * .65f; want.Tail -= run * _go * .30f + trot * _go * .06f; want.Pant += _go * (nose ? 0 : trot * .35f + run * .8f);
+        want.Heart += _go * (trot * (.014f * two - .012f) + walk * .008f * two + run * (.030f * one - .030f)); want.Rise += _go * (run * .15f * rock + trot * .02f * two); want.Loin += _go * run * -.27f * Cos(Tau * (_phase - .02f)); want.Rump += _go * run * -.30f * Cos(Tau * (_phase + .06f));
+        want.Neck += _go * walk * (nose ? .015f : .045f) * Sin(Tau * 2 * _phase + .9f); want.Rise += _go * walk * .022f * Sin(Tau * 2 * _phase + 1.7f); want.Neck -= _go * (nose ? 0 : .20f * trot + .55f * run) + run * _go * .10f * rock; want.Nose += _go * (nose ? 0 : .04f * two * walk + .02f * two * trot); want.Ears += _go * run * .65f; want.Tail -= run * _go * .30f + trot * _go * .06f; want.Pant += _go * (nose ? 0 : trot * .35f + run * .8f);
         // Weight: it leans into a start, sits back into a stop and lies into a turn.
         want.Lean += _pull * .0035f; want.Heart -= Abs(_pull) * .0022f; want.Rise -= _pull * .008f;
 
-        float stiff = act is "bark" or "leap" or "hang" or "point" ? 22 : act is "track" or "growl" or "lost" ? 13 : rests ? 7 : act == "sleep" ? 4 : 11; if (_go > .4f && run > .3f) stiff = Max(stiff, 24);
+        float stiff = act is "bark" or "snaps" or "poised" or "sneeze" or "leap" or "hang" or "thrown" or "drops" or "lands" or "point" ? 22 : act is "track" or "growl" or "lost" ? 13 : rests ? 7 : act == "sleep" ? 4 : 11; if (_go > .4f && run > .3f) stiff = Max(stiff, 24);
         if (jumped) { _now = want; _rate = default; _look = peer; _started = true; } else DogPose.Follow(ref _now, ref _rate, want, stiff);
 
         // ---- Paws
@@ -187,12 +221,14 @@ internal sealed class DogMotion(int seed = 0)
             Vector3 Home(Vector3 feet, float yaw) { var f = new Vector3(Sin(yaw), 0, -Cos(yaw)); var r = new Vector3(-f.Z, 0, f.X); var j = Joints[l / 2][3]; return feet + r * (side * (j.X * narrow + _now.Apart)) + f * (-j.Z + (fore ? _now.Fore : _now.Hind)); }
             var home = floor(Home(it.Feet, it.Yaw)); if (Abs(home.Y - it.Feet.Y) > .45f) home.Y = it.Feet.Y;
             if (jumped) { paw = new() { Down = home, At = home }; continue; }
+            // In the air the paws go where the body goes. On the ground they stay where they stepped.
+            if (act is "thrown" or "drops" or "taken") { paw.Down += moved; paw.From += moved; paw.At += moved; }
             float when = (_phase + walk * Walks[l] + trot * Trots[l] + run * Leaps[l]) % 1, off = new Vector2(paw.Down.X - home.X, paw.Down.Z - home.Z).Length();
             bool gait = pace > .25f && _go > .12f;
             if (!paw.Air)
             {
                 bool mate = _paws[3 - l].Air, other = _paws[l ^ 1].Air || _paws[(l + 2) % 4].Air;
-                bool due = gait ? when >= duty && when < duty + (1 - duty) * .5f || off > .30f : off > (restful > .3f ? .035f : .055f) && !other && (!mate || off > .12f);
+                bool due = _long[l] || (gait ? when >= duty && when < duty + (1 - duty) * .5f || off > .30f : off > (restful > .3f ? .035f : .055f) && !other && (!mate || off > .12f) || off > .20f);
                 if (due) { paw.Air = true; paw.From = paw.Down; paw.Step = 0; }
             }
             paw.Rate = gait ? Max(beat / (1 - duty), .02f) : 1 / 15f;
@@ -237,7 +273,7 @@ internal sealed class DogMotion(int seed = 0)
         Vector3 Across(float yaw, float lean) => Right(yaw) * Cos(lean) + Vector3.UnitY * Sin(lean);
         float slope = Atan2(_fore - _hind, .44f) * (1 - Math.Clamp(p.Grip, 0, 1)), sway = go * walk * .5f * Sin(Tau * _phase), bend = Math.Clamp(_turn * .10f, -.38f, .38f) + p.Bend, curl = p.Curl, bank = Math.Clamp(_turn * _speed * .022f, -.30f, .30f), wring = time * 34;
         float spin = p.Spin * .42f;
-        var heart = new Vector3(sway * .012f + curl * -.08f - bank * .10f, Heart.Y + p.Heart + _fore * .6f + _hind * .4f, Heart.Z - p.Lean);
+        var heart = new Vector3(sway * .012f + curl * -.08f - bank * .10f, Heart.Y + p.Heart + _fore * .95f + _hind * .05f, Heart.Z - p.Lean);
         float chest = ChestUp + p.Rise + slope, chestYaw = bend * .8f + curl * .55f, back = p.Loin + slope, backYaw = -bend * .5f + curl * -.75f, rump = RumpUp * -1 + p.Rump + slope, rumpYaw = backYaw - bend * .8f + curl * -.75f;
         var withers = heart + Way(chestYaw, chest) * ChestLong; var middle = heart - Way(backYaw, back + (Heart.Y - Middle.Y) / BackLong * -1) * BackLong; var root = middle - Way(rumpYaw, rump) * RumpLong;
         float full = 1 + (p.Pant > .3f ? .012f : .018f) * breath;
@@ -252,10 +288,10 @@ internal sealed class DogMotion(int seed = 0)
         var nose = Way(headYaw, p.Nose + SnoutUp); if (p.Neck < .1f) { var tip = nape + nose * Vector3.Distance(Nape, Snout) * HeadSize; float least = Local(floor(World(tip))).Y + .028f; if (tip.Y < least) { float lift = least - tip.Y; nape.Y += lift * .5f; nose = Vector3.Normalize(nose + new Vector3(0, lift * 2.4f, 0)); Set(Neck, Frame(withers, nape, Right(neckYaw)), 1, Vector3.Distance(withers, nape) / NeckLong); } }
         var face = Quaternion.CreateFromAxisAngle(nose, p.Tilt + p.Spin * .75f * Sin(wring + .9f)); var skull = Frame(nape, nape + nose, Vector3.Transform(Right(headYaw), face)); Put(Skull, skull.At, skull.Turn, new(HeadSize));
         var bind = Bind[Skull]; var turn = Quaternion.Normalize(skull.Turn * Quaternion.Conjugate(bind.Turn)); Vector3 On(Vector3 at) => nape + Vector3.Transform(at - bind.At, turn) * HeadSize; var big = new Vector3(HeadSize);
-        var side = Vector3.Transform(Vector3.UnitX, turn); var open = Quaternion.CreateFromAxisAngle(side, -p.Jaw); var jaw = Quaternion.Normalize(open * turn); var hinge = On(Hinge);
+        var side = Vector3.Transform(Vector3.UnitX, turn); var open = Quaternion.CreateFromAxisAngle(side, .060f * (1 - Smooth(0, .12f, p.Jaw)) - p.Jaw); var jaw = Quaternion.Normalize(open * turn); var hinge = On(Hinge);
         Put(Jaw, hinge, Quaternion.Normalize(jaw * Bind[Jaw].Turn), big);
         // The tongue hangs out over the teeth when it pants.
-        float lolls = Smooth(.12f, .30f, p.Jaw) * Smooth(.25f, .7f, p.Pant); Put(Tongue, hinge + Vector3.Transform(Bind[Tongue].At - Hinge + new Vector3(.003f * lolls, .003f * lolls, -.004f * lolls), jaw) * HeadSize, Quaternion.Normalize(jaw * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -lolls * (.75f + .08f * breath))), new Vector3(1, 1, 1 + .22f * lolls) * HeadSize);
+        float lolls = Smooth(.12f, .30f, p.Jaw) * Smooth(.25f, .7f, p.Pant); Put(Tongue, hinge + Vector3.Transform(Bind[Tongue].At - Hinge + new Vector3(.003f * lolls, .003f * lolls, -.019f * lolls), jaw) * HeadSize, Quaternion.Normalize(jaw * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -lolls * (.75f + .08f * breath))), new Vector3(1, 1, 1 + .75f * lolls) * HeadSize);
 
         // ---- Ears lag behind the head, and the eyes run ahead of it
         float headTurn = _started ? Turned(headYaw - _headYaw) * 60 : 0, headLift = (p.Nose - _headUp) * 60; _headYaw = headYaw; _headUp = p.Nose;
@@ -272,7 +308,7 @@ internal sealed class DogMotion(int seed = 0)
         }
 
         // ---- The tail: a curl over the back whose pieces follow each other
-        float tailUp = p.Tail < 0 ? float.Lerp(-1.05f, -1.75f, -p.Tail) : float.Lerp(-1.05f, .95f, Smooth(0, .9f, p.Tail)), curlUp = p.Tail < 0 ? p.Tail * -.30f : .60f * p.Tail * p.Tail + .06f, tailYaw = rumpYaw + curl * -.35f, at_ = 0; var at = root;
+        float tailUp = p.Tail < 0 ? float.Lerp(-1.05f, -1.75f, -p.Tail) : float.Lerp(-1.05f, .95f, Smooth(0, .9f, p.Tail)), curlUp = p.Tail < 0 ? p.Tail * .30f : .74f * p.Tail * p.Tail + .06f, tailYaw = rumpYaw + curl * -.35f, at_ = 0; var at = root;
         for (int k = 0; k < TailCount; k++)
         {
             float goal = p.Wag * .34f * Sin(_wag - k * .40f) + curl * -.30f - _turn * .035f + p.Tail * .10f; _tailSpeed[k] += ((goal - _tail[k]) * (380 - k * 28) - _tailSpeed[k] * 17) / 60; _tail[k] += _tailSpeed[k] / 60; at_ += _tail[k] * (k == 0 ? 1.6f : .55f);
@@ -292,8 +328,9 @@ internal sealed class DogMotion(int seed = 0)
             var from = hub.At + Vector3.Transform(Vector3.Transform(Side(j[0], s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn); var paw = Local(_paws[l].At); float step = _paws[l].Step, air = _paws[l].Air ? Sin(PI * step) : 0, flat = fore ? p.ForeFlat : p.HindFlat, ground = paw.Y; paw.Y += j[3].Y;
             // A shoulder blade slides with the reach of its leg.
             float reach = Math.Clamp(-(paw.Z - j[3].Z), -.3f, .3f); if (fore) from += new Vector3(0, .02f * Abs(reach), -reach * .23f); else from.Z -= reach * .08f;
-            if (fore) { var top = hub.At + Vector3.Transform(Vector3.Transform(Side(BladeAt, s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn) + new Vector3(0, .010f * Abs(reach) * 3, reach * .10f); Set(Scapula + s, Frame(top, from, Right(yaw)), 1, Vector3.Distance(top, from) / Vector3.Distance(BladeAt, j[0])); }
+            var top = hub.At + Vector3.Transform(Vector3.Transform(Side(BladeAt, s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn) + new Vector3(0, .010f * Abs(reach) * 3, reach * .10f);
             float held = fore && s == 1 ? p.Lift : 0; if (held > 0) { paw = Vector3.Lerp(paw, from + Way(yaw, 0) * .075f + new Vector3(0, -.175f, 0), held); air = Max(air, held * .9f); }
+            if (fore && p.Digs > .02f) { float round = (time * 3.4f + s * .5f) % 1, throws = Smooth(0, .55f, round) * (1 - Smooth(.62f, 1, round)), lift = Sin(PI * Smooth(.55f, 1, round)); paw = Vector3.Lerp(paw, paw + new Vector3(0, .01f + .075f * lift, -.10f + .24f * throws), Min(1, p.Digs)); air = Max(air, .8f * lift * p.Digs); }
             float grip = fore ? Math.Clamp(p.Grip, 0, 1) : 0; if (grip > 0) { paw = Vector3.Lerp(paw, new(paw.X * .85f, .56f + p.Heart * 1.33f + (s == 0 ? .05f : 0), -DogPose.Trunk + .02f), grip); air = 0; float rake = time * 3.1f + s * .5f; rake -= Floor(rake); paw.Y += p.Rake * grip * (.05f - .13f * Smooth(.15f, .55f, rake) + .13f * Smooth(.6f, 1, rake)); paw.Z += p.Rake * grip * .05f * Sin(PI * Smooth(.6f, 1, rake)); }
             // Over a branch all four hang down on both sides of it, and swing a little, each by itself.
             float over_ = p.Hang; if (over_ > 0) { float swing = .035f * Sin(time * 1.3f + l * 1.7f), down = Vector3.Distance(j[0], j[1]) + Vector3.Distance(j[1], j[2]) + Vector3.Distance(j[2], j[3]); paw = Vector3.Lerp(paw, from + Way(yaw, 0) * ((fore ? .07f : -.05f) + swing) + Right(yaw) * outward * .045f + new Vector3(0, -down * .90f, 0), over_); air = .35f * over_; reach = 0; }
@@ -301,16 +338,32 @@ internal sealed class DogMotion(int seed = 0)
             var bone = Side(j[2] - j[3], s); float push = Max(0, -reach) * (1 - air), fold = fore ? air * (step < .55f || held > 0 ? 1.15f : .5f) - reach * .55f * (1 - air) + flat * 1.50f : -air * .30f + reach * 1.5f * (1 - air) + flat * 1.25f; fold = fore ? -fold : fold; if (fore) fold = held > 0 || air > 0 || flat > 0 ? fold : reach * .5f;
             var x = Right(yaw); var tip = Quaternion.CreateFromAxisAngle(x, fore ? Math.Clamp(fold, -1.7f, .5f) * -1 * (flat > .3f ? 1 : -1) : fold); var wrist = paw + Vector3.Transform(Vector3.Transform(bone, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)), tip);
             if (grip > 0) wrist = paw + Vector3.Transform(bone, Quaternion.CreateFromAxisAngle(x, grip * 1.35f)); else if (flat < .5f && over_ < .5f) wrist.Y = Max(wrist.Y, ground + .05f);
+            // No leg grows. What is too far first straightens the wrist, then the shoulder gives, and then a paw in the air comes nearer and one on the ground lets go.
+            _long[l] = false;
+            if (flat < .3f && over_ < .5f && grip <= 0)
+            {
+                float whole = (Vector3.Distance(j[0], j[1]) + Vector3.Distance(j[1], j[2])) * 1.02f;
+                if (Vector3.Distance(from, wrist) > whole)
+                {
+                    float shin = Vector3.Distance(wrist, paw); var bent = wrist; var straight = paw + Vector3.Normalize(from - paw) * shin; float low = 0, high = 1;
+                    for (int k = 0; k < 7; k++) { float t = (low + high) * .5f; wrist = paw + Vector3.Normalize(Vector3.Lerp(bent, straight, t) - paw) * shin; if (Vector3.Distance(from, wrist) > whole) low = t; else high = t; }
+                    var way = Vector3.Normalize(wrist - from); float over = Max(0, Vector3.Distance(from, wrist) - whole), gives = Min(over, fore ? .035f : .015f); from += way * gives; over -= gives;
+                    if (over > 0) { _long[l] = !_paws[l].Air && over > .004f; if (!_paws[l].Air) over = Max(0, over - .02f); paw -= way * over; wrist -= way * over; }
+                }
+            }
+            if (fore) Set(Scapula + s, Frame(top, from, Right(yaw)), 1, Vector3.Distance(top, from) / Vector3.Distance(BladeAt, j[0]));
             var pole = fore ? -Way(yaw, 0) + new Vector3(outward * .20f, -.15f, 0) : Way(yaw, .15f + .55f * flat) + Right(yaw) * outward * (.15f + .30f * flat); float upper = Vector3.Distance(j[0], j[1]), lower = Vector3.Distance(j[1], j[2]); var knee = Knee(from, wrist, upper, lower, pole);
             // A knee never rises to the hip of a dog that stands on it. The shin gives a little instead.
-            if (!fore && flat < .3f && over_ < .5f) { var d = knee - from; float low = -.075f, y = d.Y; float over = y - low; if (over > -.03f) { y = low - .03f + .03f * (1 - Exp(-(over + .03f) / .03f)); var level = new Vector2(d.X, d.Z); level *= Sqrt(Max(0, upper * upper - y * y)) / Max(.001f, level.Length()); knee = Vector3.Lerp(knee, from + new Vector3(level.X, y, level.Y), 1 - flat / .3f); } }
+            if (!fore && flat < .3f && over_ < .5f) { var d = knee - from; float low = -.075f, y = d.Y; float over = y - low; if (over > -.03f) { y = low - .03f + .03f * (1 - Exp(-(over + .03f) / .03f)); var level = new Vector2(d.X, d.Z); level *= Sqrt(Max(0, upper * upper - y * y)) / Max(.001f, level.Length()); var under = Vector3.Lerp(knee, from + new Vector3(level.X, y, level.Y), 1 - flat / .3f); float gave = Vector3.Distance(under, wrist) / lower - 1.08f; if (gave > 0) { float whole = Vector3.Distance(knee, wrist) / lower - 1.08f; under = Vector3.Lerp(under, knee, Math.Clamp(gave / Max(.001f, gave - whole), 0, 1)); } knee = under; } }
             if (flat > .3f) knee.Y = Max(knee.Y, ground + .035f);
             // Lying, the thigh spreads on the ground beside the belly, with the knee outside.
             float lies = fore ? 0 : flat * Smooth(-.18f, -.29f, p.Heart); if (lies > 0) knee = Vector3.Lerp(knee, new(knee.X + outward * .035f, Min(knee.Y, ground + .115f), knee.Z), lies);
             int b = Leg + l * 4; Set(b, Frame(from, knee, x), 1 + .25f * lies, Vector3.Distance(from, knee) / upper); Set(b + 1, Frame(knee, wrist, x), 1, Vector3.Distance(knee, wrist) / lower); Set(b + 2, Frame(wrist, paw, x), 1, Vector3.Distance(wrist, paw) / Vector3.Distance(j[2], j[3]));
             var toes = Vector3.Transform(j[4] - j[3], Quaternion.CreateFromAxisAngle(Vector3.UnitX, grip > 0 ? grip * 1.35f : -air * (fore ? 1.0f : .8f) - push * .5f)); toes = Vector3.Transform(toes, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)); Set(b + 3, Frame(paw, paw + toes, x));
         }
-        if (p.Roll > .01f) for (int i = 0; i < DogBody.Bones; i++) Put(i, Vector3.Transform(Bones[i].Translation, roll), roll * Bones[i].Rotation, Bones[i].Scale);
+        // Right over, it lies on its back and not under the ground.
+        float rests = .172f * (1 - Cos(Min(PI, p.Roll * 1.45f))) * Smooth(.6f, 1.6f, p.Roll);
+        if (p.Roll > .01f) for (int i = 0; i < DogBody.Bones; i++) Put(i, Vector3.Transform(Bones[i].Translation, roll) + new Vector3(0, rests, 0), roll * Bones[i].Rotation, Bones[i].Scale);
     }
 
     private static Quaternion Between(Vector3 a, Vector3 b) { float d = Vector3.Dot(a, b); if (d < -.9999f) return Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI); var c = Vector3.Cross(a, b); return Quaternion.Normalize(new(c, 1 + d)); }
@@ -319,4 +372,8 @@ internal sealed class DogMotion(int seed = 0)
     private Vector3 World(Vector3 at) => Vector3.Transform(at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Place.Turn)) + Place.At;
     /// <summary>A bone of the body in the world, as it is drawn.</summary>
     public Vector3 Point(int bone) => World(Bones[bone].Translation);
+    /// <summary>The same, somewhere between the last tick and this one.</summary>
+    public Vector3 Point(int bone, float blend) => Vector3.Lerp(Vector3.Transform(Before[bone].Translation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -PlaceBefore.Turn)) + PlaceBefore.At, Point(bone), blend);
+    /// <summary>Whether a paw stands on the ground, and where it is drawn. Left fore, right fore, left hind, right hind. For tests.</summary>
+    internal (bool Stands, Vector3 At, Vector3 Meant) Foot(int l) => (!_paws[l].Air, Point(DogBody.Leg + l * 4 + 3), _paws[l].Down);
 }

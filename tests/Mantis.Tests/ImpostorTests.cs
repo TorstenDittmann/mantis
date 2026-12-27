@@ -16,6 +16,11 @@ public sealed class ImpostorTests
         new([.. Geometry.Cube.Vertices.Select(v => v with { Position = new(v.Position.X * 2, v.Position.Y * 4 + 2, v.Position.Z), Color = Vector4.One })],
             Geometry.Cube.Indices) { Material = material };
 
+    // A flat crown on top of the box, twice as wide as it.
+    private static Mesh Wide(PbrMaterial material) =>
+        new([.. Geometry.Cube.Vertices.Select(v => v with { Position = new(v.Position.X * 4, v.Position.Y * .8f + 3.4f, v.Position.Z * 3), Color = Vector4.One })],
+            Geometry.Cube.Indices) { Material = material };
+
     private static (byte R, byte G, byte B, byte A) Texel(Atlas atlas, int x, int y)
     {
         int at = 4 * (y * atlas.Width + x);
@@ -156,11 +161,31 @@ public sealed class ImpostorTests
     }
 
     [Fact]
+    public void TheDistantCardCoversTheFullOneWithAThirdOfTheTriangles()
+    {
+        // A stem under a wide crown, so that the strips differ much.
+        foreach (var impostor in new[] { Impostor.Bake([Box(Red)], Small), Impostor.Bake([Box(Red), Wide(Red)], Small) })
+        {
+            Mesh full = impostor.Mesh, coarse = impostor.Distant;
+            Assert.Same(coarse, impostor.Distant);
+            Assert.Same(impostor, coarse.Impostor);
+            Assert.Equal(4, coarse.Indices.Length / 3);
+            Assert.Equal((full.Vertices.Min(v => v.Position.Y), full.Vertices.Max(v => v.Position.Y)), (coarse.Vertices.Min(v => v.Position.Y), coarse.Vertices.Max(v => v.Position.Y)));
+            for (int row = 0; row <= 6; row++)
+            {
+                int k = Math.Min(row / 3, 1);
+                float half = float.Lerp(coarse.Vertices[2 * k + 1].UV.X, coarse.Vertices[2 * k + 3].UV.X, row / 3f - k);
+                Assert.InRange(half, full.Vertices[2 * row + 1].UV.X - .0001f, 1.0001f);
+            }
+        }
+    }
+
+    [Fact]
     public void InvalidBakesAndPassesFail()
     {
         Assert.Throws<ArgumentException>(() => Impostor.Bake([]));
         Assert.Throws<ArgumentException>(() => Impostor.Bake([new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)]));
-        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) }, Small with { Specular = 1.1f }, Small with { Specular = float.NaN } })
+        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) }, Small with { Gleam = -.1f }, Small with { Gleam = float.NaN }, Small with { Specular = 1.1f }, Small with { Specular = float.NaN } })
             Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([Box(Red)], bad));
         var impostor = Impostor.Bake([Box(Red)], Small);
         var scene = new Scene { Lighting = new Lighting() };
@@ -236,6 +261,7 @@ public sealed class ImpostorTests
         Assert.NotNull(Load(bake));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Rows = 1 })));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Sway = new(.5f, 4, 1) })));
+        Assert.Null(Load(new("box", bake.Meshes, Small with { Gleam = .3f })));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Season = new(Vector3.One) })));
         Assert.Null(Load(new("box", [.. bake.Meshes, Box(Red)], Small)));
         // Another machine can round differently, but a taller box is another box.

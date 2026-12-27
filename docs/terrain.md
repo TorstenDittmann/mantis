@@ -215,6 +215,8 @@ With `Background`, worker threads place new tiles for scenes that have a [`Detai
 
 Each live `Append` has its own `TerrainUploadBytes` allowance. Repacking charges the full changed page, including existing plants, reach data and culling blocks. Each level counts even if another level shares its arrays. One oversized page can proceed alone. The last valid page can still draw while additions wait. An eviction invalidates pages containing removed plants. New placements pause while outstanding pages drain.
 
+After a cut the picture needs its surroundings at once. Leave `Scene.Details` empty for that one frame: with `Background`, the call then places the nearest `maxTiles` tiles on all processors before it returns, and does not wait for what the workers had begun elsewhere. Set `TerrainGeometry.Together` for it too, which makes all new tiles of the ground at the same time. The colors and masks then have to allow calls from several threads. In Night Parade a jump of 300 metres takes a third of the time.
+
 - **Densities and tints run on several threads at once.** They may read noise, paths and other data that never changes, but no game state. An exception in one comes out of a later `Append`.
 - **Replays and captures.** A frame with `DetailStream.Wait` places everything in reach before it draws, whatever `maxTiles` says.
 - **Loading screens.** `Waiting` counts outstanding placements and pages still awaiting publication. Gameplay must not read it. Collect the places it needs from the `TerrainScatter`.
@@ -282,7 +284,7 @@ ground.Pin(tile);   // Pin(tile, false) lets it coarsen again.
 
 An edge still follows a coarser neighbor, so pin both tiles where something crosses it.
 
-Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. [Rain maps](weather.md#shelter-from-the-scene) draw the same grids and allow for their error. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
+Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They lie lower by that much, so a coarse one never darkens the ground it stands for. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. [Rain maps](weather.md#shelter-from-the-scene) draw the same grids. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
 
 ## Cost
 

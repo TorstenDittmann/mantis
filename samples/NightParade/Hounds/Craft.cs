@@ -7,7 +7,7 @@ using static MantisProject.Hounds.Grain;
 namespace MantisProject.Hounds;
 
 /// <summary>What a found thing is made of. The numbers are those of the surface.</summary>
-internal enum Stuff { Bark, Straw, Clay, Lacquer, Paper, Rope, Stone, Wood, Ink, Leaf, Cone, Mask, Black, Rice, Bronze, Hair, Feather }
+internal enum Stuff { Bark, Straw, Clay, Lacquer, Paper, Rope, Stone, Wood, Ink, Leaf, Cone, Mask, Black, Rice, Bronze, Hair, Feather, Down, Comb, Fluff, Frog, Brown }
 
 /// <summary>Hands that make small things: they turn on a wheel, twist, bind, carve and strew. Everything ends in one mesh.</summary>
 internal sealed class Craft
@@ -18,7 +18,7 @@ internal sealed class Craft
     /// <summary>Moves whatever is made from now on.</summary>
     public Matrix4x4 Place = Matrix4x4.Identity;
     /// <summary>How finely everything is made, and how many metres a thing must have to be made at all.</summary>
-    public float Detail = 1, Least;
+    public float Detail = 1, Least, Broad = 1; // Broad: where few leaves stand for many, each is wider.
 
     private static Vector3 Round(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float t) => .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
     public float Dice(int salt = 0) => Roll(_count, salt);
@@ -105,7 +105,7 @@ internal sealed class Craft
     /// <summary>A leaf or a strip of paper that curls. It is seen from both sides.</summary>
     public Craft Leaf(Stuff what, Vector3 at, Vector3 ahead, Vector3 up, float wide, float tall, float curl, float age, bool pointed = true)
     {
-        float own = Dice(4); ahead = Vector3.Normalize(ahead); var side = Vector3.Normalize(Vector3.Cross(ahead, up)); up = Vector3.Cross(side, ahead);
+        wide *= Broad; float own = Dice(4); ahead = Vector3.Normalize(ahead); var side = Vector3.Normalize(Vector3.Cross(ahead, up)); up = Vector3.Cross(side, ahead);
         return Net(4, 5, false, (u, v) => { float x = u * 2 - 1, w = pointed ? wide * Pow(Sin(PI * Pow(v, .75f) * .98f + .02f), .8f) : wide; return at + side * x * w + ahead * (v * tall) + up * (curl * (x * x * w + (v - .5f) * (v - .5f) * tall)); }, (_, _) => Dye(what, age, own), (u, v) => new((u * 2 - 1) * wide, v * tall), both: true);
     }
 

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Mantis.Core;
 
 namespace Mantis.Rendering;
@@ -141,6 +142,10 @@ public sealed class TerrainFoliage : IDisposable
     {
         public int CompareTo(Want other) =>
             (Later, Distance, Kind, Tile.Z, Tile.X).CompareTo((other.Later, other.Distance, other.Kind, other.Tile.Z, other.Tile.X));
+
+        /// <summary>The same order as one number, which sorts thousands of tiles in a fraction of the time. Distances are never negative.</summary>
+        public ulong Key => (Later ? 1ul << 63 : 0) | (ulong)BitConverter.SingleToUInt32Bits(Distance) << 32
+            | (uint)Kind << 24 | (uint)(Tile.Z & 0xfff ^ 0x800) << 12 | (uint)(Tile.X & 0xfff ^ 0x800);
     }
 
     private readonly Terrain _terrain;
@@ -148,7 +153,12 @@ public sealed class TerrainFoliage : IDisposable
     private readonly List<Want> _missing = [], _order = [];
     private readonly List<TerrainTile> _remove = [];
     private bool _disposed;
-    private readonly List<Task> _retiring = [];
+    // The last job of each worker. The others of its row came before it. A cancelled callback may not have returned yet,
+    // and its row keeps the worker busy until it has.
+    private readonly List<Task> _rows = [];
+    private readonly List<ulong> _keys = [];
+    // Finished tiles of a layer that a call takes over at once.
+    private const int Together = 8;
     private Placement? _partial;
     private bool _packing;
     private (Vector3 Eye, float Ahead, Vector3? Next)? _queueFor;
@@ -256,12 +266,9 @@ public sealed class TerrainFoliage : IDisposable
     /// </summary>
     public int Waiting { get; private set; }
 
-    // A cancelled callback may not have returned yet. Keep charging its worker slot until it has.
-    private void Cancel(Kind kind, TerrainTile tile)
+    private static void Cancel(Kind kind, TerrainTile tile)
     {
-        if (!kind.Jobs.Remove(tile, out var job)) return;
-        job.Stop.Cancel();
-        _retiring.Add(job.Plan);
+        if (kind.Jobs.Remove(tile, out var job)) job.Stop.Cancel();
     }
 
     /// <summary>Place everything again, for example after changing what a density returns.</summary>
@@ -341,7 +348,8 @@ public sealed class TerrainFoliage : IDisposable
     /// <summary>
     /// Append the plants around the eye of <see cref="Scene.Lighting"/>, including those outside the view, because the
     /// GPU selects them. Places new tiles, nearest first, up to a number per call that spreads the cost over frames.
-    /// With <see cref="Background"/> the number limits the finished tiles that a live call takes over.
+    /// With <see cref="Background"/> the number limits how often a live call takes over finished tiles, each time up to eight
+    /// of one layer, because these cost one copy together.
     /// Edited patches keep their last placement until the replacement is complete.
     /// </summary>
     public void Append(Scene scene, int maxTiles = int.MaxValue)
@@ -364,7 +372,9 @@ public sealed class TerrainFoliage : IDisposable
         // A stationary camera can consume the sorted queue in place. Any terrain change,
         // failed call or memory arbitration requires a fresh distance order.
         Vector3? next = workers ? details!.TerrainPrefetch?.Lighting?.EyeTime.AsVector3() : null;
-        bool reuse = workers && MaxInstanceBytes == long.MaxValue && _queueFor == (eye, ahead, next);
+        // Nothing comes or goes within half a unit, and thousands of tiles take a while to look through.
+        var queued = _queueFor;
+        bool reuse = workers && MaxInstanceBytes == long.MaxValue && queued is { } last && last.Ahead == ahead && last.Next == next && Vector3.Distance(last.Eye, eye) <= .5f;
         _queueFor = null;
         if (!reuse) Refresh();
         // Count each placed tile and reserve what a previously refused tile would cost. A new tile
@@ -378,35 +388,61 @@ public sealed class TerrainFoliage : IDisposable
             foreach (var want in _missing) left -= _kinds[want.Kind].Refused.GetValueOrDefault(want.Tile);
             if (left < 0) Fit();
         }
-        // On a seek all missing tiles have to be ready together. Place independent tiles
-        // concurrently, but always commit in distance order. A byte budget can reject a tile
-        // after the previous one joins, so leave those decisions in the serial loop.
-        var ready = details is { Wait: true, Loads: > 1 } && !limited && _missing.Count > 1 &&
-            !OperatingSystem.IsBrowser() && _kinds.All(static k => k.Jobs.Count == 0)
-            ? PlaceTogether(details.Loads) : null;
+        // Who waits for tiles gets the first of them from every processor, but they always join in distance order.
+        var ready = Background && !workers && details is not { Loads: 1 } && !OperatingSystem.IsBrowser() && Math.Min(maxTiles, _missing.Count) is > 1 and var many
+            ? PlaceTogether(many) : null;
         for (int i = 0; i < _missing.Count;)
         {
-            var (_, _, k, tile) = _missing[i];
+            var (later, _, k, tile) = _missing[i];
             var kind = _kinds[k];
-            kind.Jobs.TryGetValue(tile, out var job);
-            if (workers && !Incremental && job is not { Plan.IsCompleted: true })
+            Job? job = null;
+            if (kind.Jobs.Count > 0) kind.Jobs.TryGetValue(tile, out job);
+            if (workers && !Incremental)
             {
-                i++;
+                // Tiles that nobody sees yet wait for each other.
+                if (job is not { Plan.IsCompleted: true } || later && kind.Jobs.Count < Together && kind.Jobs.Values.Any(static j => !j.Plan.IsCompleted))
+                {
+                    i++;
+                    continue;
+                }
+                if (maxTiles-- <= 0) break;
+                int plants = Take(i);
+                // A tile without plants copies nothing.
+                if (plants == 0)
+                {
+                    maxTiles++;
+                    continue;
+                }
+                for (int j = i, others = Together - 1; j < _missing.Count && others > 0;)
+                {
+                    if (_missing[j].Kind != k || !kind.Jobs.TryGetValue(_missing[j].Tile, out var other) || !other.Plan.IsCompleted) { j++; continue; }
+                    others--;
+                    Take(j);
+                }
+                if (left < 0) Fit();
                 continue;
             }
             if (maxTiles-- <= 0) break;
-            kind.Jobs.Remove(tile);
-            if (ready?[i].Error is { } error) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
             Plan? plan;
-            if (workers && Incremental)
+            if (workers)
             {
                 plan = Advance(kind, tile);
                 if (plan == null) break;
             }
-            else plan = ready?[i].Plan ?? job?.Plan.GetAwaiter().GetResult() ?? Now(kind, tile);
-            // Consume a run in one go. Only a worker finishing ahead of another leaves a gap.
-            if (i == first) { first++; i++; }
-            else _missing.RemoveAt(i);
+            else
+            {
+                // A worker may have a hundred other tiles to do before this one.
+                if (job is { Plan.IsCompleted: true }) kind.Jobs.Remove(tile);
+                else
+                {
+                    Cancel(kind, tile);
+                    job = null;
+                }
+                if (ready?[i].Error is { } error) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
+                plan = job?.Plan.GetAwaiter().GetResult() ?? ready?[i].Plan ?? Now(kind, tile);
+            }
+            // They leave the list together, after the last of them.
+            first = ++i;
             if (limited) left += kind.Refused.GetValueOrDefault(tile) - plan.Bytes;
             Join(kind, tile, plan);
             // This can take tiles after this one off the list.
@@ -430,7 +466,19 @@ public sealed class TerrainFoliage : IDisposable
         }
         _packing = uploads.Pending > 0;
         Waiting += uploads.Pending;
-        if (workers && !limited && !stale) _queueFor = (eye, ahead, next);
+        if (workers && !limited && !stale) _queueFor = reuse ? queued : (eye, ahead, next);
+
+        // Take over what a worker has finished.
+        int Take(int i)
+        {
+            var (_, _, k, tile) = _missing[i];
+            _missing.RemoveAt(i);
+            _kinds[k].Jobs.Remove(tile, out var job);
+            var plan = job!.Plan.GetAwaiter().GetResult();
+            if (limited) left += _kinds[k].Refused.GetValueOrDefault(tile) - plan.Bytes;
+            Join(_kinds[k], tile, plan);
+            return plan.Plants;
+        }
 
         void Refresh()
         {
@@ -441,8 +489,13 @@ public sealed class TerrainFoliage : IDisposable
                 // Keep a tile a little longer than needed, so that small movements do not place it over and over.
                 float reach = kind.Layer.Reach, keep = reach + ahead + size / 2;
                 _remove.Clear();
+                // Each tile that leaves makes its pages new, so let a row of them leave together.
+                bool leave = false;
                 foreach (var (tile, patch) in kind.Patches)
-                    if (patch.Stale || Distance(tile) > keep) _remove.Add(tile);
+                    if (leave = patch.Stale || Distance(tile) > keep + size / 2) break;
+                if (leave)
+                    foreach (var (tile, patch) in kind.Patches)
+                        if (patch.Stale || Distance(tile) > keep) _remove.Add(tile);
                 foreach (var tile in _remove)
                 {
                     if (Distance(tile) > keep) Remove(kind, tile);
@@ -480,12 +533,12 @@ public sealed class TerrainFoliage : IDisposable
                     {
                         bool partial = _partial?.Tile == tile && _partial.Kind == kind;
                         resume |= partial;
-                        float order = partial && MaxInstanceBytes == long.MaxValue ? -1 : distance;
+                        float order = partial && MaxInstanceBytes == long.MaxValue ? 0 : distance;
                         _missing.Add(new(distance >= reach, order, k, tile));
                     }
                 }
             }
-            _missing.Sort();
+            Sort(_missing);
             if (!resume && _partial is { } p && !p.Kind.Patches.ContainsKey(p.Tile)) CancelPartial();
         }
 
@@ -532,7 +585,7 @@ public sealed class TerrainFoliage : IDisposable
                     float distance = Distance(tile);
                     _order.Add(new(distance >= _kinds[k].Layer.Reach, wait ? distance : distance * .8f, k, tile));
                 }
-            _order.Sort();
+            Sort(_order);
             left = MaxInstanceBytes;
             int kept = 0;
             for (; kept < _order.Count; kept++)
@@ -559,6 +612,13 @@ public sealed class TerrainFoliage : IDisposable
             _missing.RemoveRange(_missing.Count - dropped, dropped);
         }
 
+        void Sort(List<Want> wants)
+        {
+            _keys.Clear();
+            foreach (var want in wants) _keys.Add(want.Key);
+            CollectionsMarshal.AsSpan(_keys).Sort(CollectionsMarshal.AsSpan(wants));
+        }
+
         float Distance(TerrainTile tile) => From(eye, tile);
 
         float From(Vector3 camera, TerrainTile tile)
@@ -569,22 +629,23 @@ public sealed class TerrainFoliage : IDisposable
         }
     }
 
-    private (Plan? Plan, Exception? Error)[] PlaceTogether(int loads)
+    private (Plan? Plan, Exception? Error)[] PlaceTogether(int count)
     {
         // Terrain is only queried on the simulation thread. Unlike Start, the workers
         // finish inside Append and can borrow the original heights without a copy.
         float cell = _terrain.CellSize;
-        var samples = new ReadOnlyMemory<float>[_missing.Count];
+        var samples = new ReadOnlyMemory<float>[count];
         for (int i = 0; i < samples.Length; i++) samples[i] = _terrain.BorrowSamples(_missing[i].Tile);
         var plans = new (Plan? Plan, Exception? Error)[samples.Length];
-        var options = new ParallelOptions { MaxDegreeOfParallelism = loads };
         // Neighbors in distance order can all be dense grass. Hand out one tile at a time
         // so an idle worker can take the next one even in the middle of that layer.
         var tiles = Partitioner.Create(Enumerable.Range(0, plans.Length), EnumerablePartitionerOptions.NoBuffering);
-        Parallel.ForEach(tiles, options, (i, loop) =>
+        Parallel.ForEach(tiles, (i, loop) =>
         {
             var want = _missing[i];
             var kind = _kinds[want.Kind];
+            // A worker finished this one before the wait began.
+            if (kind.Jobs.TryGetValue(want.Tile, out var job) && job.Plan.IsCompleted) return;
             try
             {
                 plans[i].Plan = Place(kind.Layer, kind.Box, kind.Fades, want.Tile, samples[i].Span, cell, default);
@@ -601,27 +662,38 @@ public sealed class TerrainFoliage : IDisposable
 
     private void Start(int loads)
     {
-        // Finished tiles that a call did not take over yet count too, so that they do not pile up.
-        _retiring.RemoveAll(static task => task.IsCompleted);
-        loads -= _retiring.Count + _kinds.Sum(static k => k.Jobs.Count);
+        // A few finished tiles may wait for others of their layer, but they must not pile up. Most tiles have few plants of a
+        // layer or none, so each worker gets a row of them, or it would wait for the next frame after every one.
+        _rows.RemoveAll(static row => row.IsCompleted);
+        int all = _kinds.Sum(static k => k.Jobs.Count), rows = loads - _rows.Count, at = 0;
+        loads = Math.Min(rows * Together, 2 * Together * loads - all);
+        if (loads <= 0) return;
+        // The nearest tiles begin side by side, one for each worker.
+        var last = new Task?[rows];
         foreach (var want in _missing)
         {
-            if (loads <= 0) return;
+            if (loads <= 0) break;
             var kind = _kinds[want.Kind];
             if (kind.Jobs.ContainsKey(want.Tile)) continue;
             loads--;
             var (layer, box, fades, tile, cell) = (kind.Layer, kind.Box, kind.Fades, want.Tile, _terrain.CellSize);
             var stop = new CancellationTokenSource();
             var heights = _terrain.Samples(tile).ToArray();
-            kind.Jobs.Add(tile, new() { Stop = stop, Plan = Task.Run(() =>
+            Plan Make()
             {
                 var plan = Place(layer, box, fades, tile, heights, cell, stop.Token);
                 // The scene needs these bounds. It finds them ready then.
                 foreach (var (batch, _, _) in plan.Color) InstanceBlocks.Measure(batch);
                 foreach (var batch in plan.Casters) InstanceBlocks.Measure(batch);
                 return plan;
-            }, stop.Token) });
+            }
+            ref var row = ref last[at++ % rows];
+            var made = row == null ? Task.Run(Make, stop.Token) : row.ContinueWith(_ => Make(), stop.Token, TaskContinuationOptions.LazyCancellation, TaskScheduler.Default);
+            kind.Jobs.Add(tile, new() { Stop = stop, Plan = made });
+            row = made;
         }
+        foreach (var row in last)
+            if (row != null) _rows.Add(row);
     }
 
     // The CPU selects casting tiles, because a distance test on the GPU would redraw the sun's maps every frame.

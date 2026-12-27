@@ -295,7 +295,7 @@ sealed class Book(string folder, string[] only)
     /// <summary>One stereo sound, such as a bed or a stem. Level is the gain, or null to bring it to the loudness.</summary>
     public void Wide(string name, Func<Dice, Stereo> make, double? loudness = -20, double quality = 4, int rate = 48000)
     {
-        if (Wants(name)) _work.Add((name, () => { var s = make(new(Dice.Seed(name))); Save(name, [s.L, s.R], loudness, 3, quality, rate); }));
+        if (Wants(name)) _work.Add((name, () => { var s = make(new(Dice.Seed(name))); Save(name, ReferenceEquals(s.L, s.R) ? [s.L] : [s.L, s.R], loudness, 3, quality, rate); }));
     }
     /// <summary>A mono sound that loops, such as a fire. It is saved from end to end, without fades.</summary>
     public void Bed(string name, int count, Func<Dice, double[]> make, double loudness = -20, double quality = 2)

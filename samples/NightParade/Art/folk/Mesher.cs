@@ -141,13 +141,14 @@ static class Reducer
     /// <summary>The same part with fewer triangles, for people across a room. Every corner that stays keeps all that it knew, and open edges stay where they are.</summary>
     public static Part Thin(Part p, int budget)
     {
-        if (p.Hide.Triangles <= budget) return p; var h = Reduce(p.Hide, budget, null, true); int[] of = Kept;
+        if (p.Hide.Triangles <= budget) return p; bool[]? seam = p.Name == "silk" ? [.. p.Hide.Uv.Select(u => Abs(Abs(u.X) - Kimono.Half) < 1e-4f)] : null; // where the front meets the back the pattern turns round, so a corner of that seam goes only into another one
+        var h = Reduce(p.Hide, budget, null, true, seam); int[] of = Kept;
         return new Part(p.Name, new() { At = h.At, Normal = [.. of.Select(i => p.Hide.Normal[i])], Uv = p.Hide.Uv.Length == p.Hide.At.Length ? [.. of.Select(i => p.Hide.Uv[i])] : [], Index = h.Index }) { Paint = [.. of.Select(i => p.Paint[i])], Joint = [.. of.Select(i => p.Joint[i])], Weight = [.. of.Select(i => p.Weight[i])], Shapes = [.. p.Shapes.Select(s => (s.Name, of.Select(i => s.By[i]).ToArray()))] };
     }
     /// <summary>Which corners the last thinning kept.</summary>
     static int[] Kept = [];
 
-    public static Hide Reduce(Hide hide, int budget, Func<Vector3, float>? care = null, bool still = false)
+    public static Hide Reduce(Hide hide, int budget, Func<Vector3, float>? care = null, bool still = false, bool[]? seam = null)
     {
         int n = hide.At.Length, live = hide.Triangles; if (live <= budget) return hide;
         var at = (Vector3[])hide.At.Clone(); var tri = (int[])hide.Index.Clone(); var q = new Q[n]; var fan = new List<int>[n]; var age = new int[n]; var gone = new bool[tri.Length / 3];
@@ -167,7 +168,7 @@ static class Reducer
         void Offer(int a, int b)
         {
             var sum = q[a] + q[b]; var middle = (at[a] + at[b]) / 2; float length = Vector3.Distance(at[a], at[b]);
-            if (still) { bool first = sum.Cost(at[a]) <= sum.Cost(at[b]); heap.Enqueue((first ? a : b, first ? b : a, age[first ? a : b], age[first ? b : a], first ? at[a] : at[b]), Math.Max(0, first ? sum.Cost(at[a]) : sum.Cost(at[b])) + 1e-9 * length * length); return; }
+            if (still) { bool first = seam != null && seam[a] != seam[b] ? seam[a] : sum.Cost(at[a]) <= sum.Cost(at[b]); heap.Enqueue((first ? a : b, first ? b : a, age[first ? a : b], age[first ? b : a], first ? at[a] : at[b]), Math.Max(0, first ? sum.Cost(at[a]) : sum.Cost(at[b])) + 1e-9 * length * length); return; }
             if (!sum.Best(out var to) || Vector3.Distance(to, middle) > length) { double x = sum.Cost(at[a]), y = sum.Cost(at[b]), z = sum.Cost(middle); to = z <= x && z <= y ? middle : x < y ? at[a] : at[b]; }
             double cost = Math.Max(0, sum.Cost(to)); if (!double.IsFinite(cost)) (to, cost) = (middle, 0); // one that is not a number would spoil the order of all
             heap.Enqueue((a, b, age[a], age[b], to), cost + 1e-9 * length * length);
