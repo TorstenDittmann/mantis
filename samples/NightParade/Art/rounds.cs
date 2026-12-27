@@ -1816,7 +1816,7 @@ if (args is ["whole", ..])
     var words = Environment.GetEnvironmentVariable("WORDS") == null ? null : new HashSet<string>(); var shelf = new MantisProject.Tale.Shelf(); IEnumerable<string> Follow(ProjectGame g) { shelf.Follow(g); return shelf.Rows.Select(r => r.Text); }
     var g = new ProjectGame { Staged = Environment.GetEnvironmentVariable("FROM"), Leans = fool ? Verdict.None : Wanderer.Mild(kind) }; g.Reset(); if (g.Staged != null) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var player = new Wanderer(g, who, kind, fool); var dice = new Mantis.Core.SeededRandom(who, 4711); long opens = 60 * 60 * 4; int opened = 0; var facts = new Dictionary<string, string>(); string wish = "?", contract = "", place = ""; var worst = new Dictionary<string, int>(); var begun = new HashSet<string>(); int troubles = 0, falls = 0, empty = 0, longest = 0, none = 0; long freeAt = 0; var clock_ = Stopwatch.StartNew(); var visited = new List<string>(); var again = new ProjectGame(); again.Reset(); string At(long t) => $"{t / 216000}:{t / 3600 % 60:00}:{t / 60 % 60:00}"; void Say(string what) => Console.WriteLine($"{At(g.Tick)} {g.Hour,4:F1}h {what}");
     // AFTER=30 goes on for half an hour behind the last night.
-    int over = 0, beyond = 3600 * int.Parse(Environment.GetEnvironmentVariable("AFTER") ?? "0");
+    int shut = 0, over = 0, beyond = 3600 * int.Parse(Environment.GetEnvironmentVariable("AFTER") ?? "0");
     while (g.Tick < most)
     {
         g.StepCommand(player.Think());
@@ -1826,6 +1826,8 @@ if (args is ["whole", ..])
             void Word(string sort, string? text) { if (text is { Length: > 0 } && words.Add(sort + text)) Say($"{sort} [{g.Hour:0.0}h {g.Here?.Id ?? "road"}{(g.Running == null ? "" : ", " + g.Running.Id + " " + g.Fact("hunt." + g.Running.Id))}] {text.Replace("\n", " / ")}"); }
             if (g.VoiceTicks > 0) Word("V", g.Voice); Word("T", g.Line); foreach (var row in Follow(g)) if (row != g.Line && row != g.Voice) Word("T", row); Word("H", g.Offer?.Text); if (g.Tick % 10 == 0 && g.Choosing) foreach (var c in MantisProject.Sites.All.Choices(g) ?? []) Word("?", c.Do); foreach (var (k, v) in g.Tick % 30 == 0 ? g.Facts.Where(f => f.Key.StartsWith("told.") && f.Value.Contains(' ')).ToArray() : []) Word("M", v);
         }
+        // Eyes that stay closed are a black picture for the rest of the game.
+        if (MantisProject.Tale.Words.Closed(g) < .5f) shut = 0; else if (++shut == 900) Say($"TROUBLE eyes closed for 15 s, {contract}");
         if (g.Stage != Stage.Play || g.Chapter != Chapter.Free) continue; if (player.Free && freeAt == 0) { freeAt = g.Tick; Say($"THE FIRST HOUR IS OVER. Knows: {string.Join(", ", player.Knows.Keys)}. Wants: {string.Join(", ", player.Wants)}"); }
         string run = g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id); if (run != contract) { if (contract != "" && (run == "" || run.Split(' ')[0] != contract.Split(' ')[0])) Say($"  contract {contract.Split(' ')[0]} ends: {g.Fact("hunt." + contract.Split(' ')[0])}"); if (run != "") { Say("  contract " + run); begun.Add(run.Split(' ')[0]); } contract = run; }
         if (g.Here?.Id is { } here && here != place) { place = here; if (!visited.Contains(here)) { visited.Add(here); Say("  comes to " + here); } }
