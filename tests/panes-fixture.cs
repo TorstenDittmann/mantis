@@ -29,12 +29,14 @@ internal partial class ProbeJson : JsonSerializerContext { }
 internal sealed class World
 {
     private readonly Batch[] _batches;
-    private readonly DynamicInstances _box = new(1);
+    // One moving box in a shared buffer large enough for sparse temporal uploads.
+    private readonly DynamicInstances _box = new(Enumerable.Repeat(At(0, -100, 0, 1, 1, 1), 256).ToArray());
     private readonly Mesh _flag;
     private readonly Vertex[] _rest;
     private readonly EnvironmentLighting _sky;
     private readonly (Scene Scene, Hud Hud, Canvas2D Canvas)[] _players;
-    private readonly Scene _frame = new() { ClearColor = new(.9f, .1f, .8f, 1) };
+    // Use exact byte levels for the uncovered quarter. Halfway values can round either way.
+    private readonly Scene _frame = new() { ClearColor = new(230 / 255f, 26 / 255f, 204 / 255f, 1) };
     private readonly Hud _border = new(320, 180);
 
     private static Mesh Box(PbrMaterial material, SurfaceMaps? maps = null) => new([.. Geometry.Cube.Vertices], [.. Geometry.Cube.Indices])

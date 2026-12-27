@@ -319,22 +319,22 @@ public partial class GpuHost
                 bool reuse = existing.Handle != 0 && existing.Bytes == bytes && Overwritable(source, existing, form)
                     && !(source is GeometryStore { Computed: true } && IsGPUBufferShared(existing.Handle));
                 // The previous pose must have the layout that this frame's draws use.
-                var handle = !reuse ? TakeBuffer(source, bytes, revision, form)
-                    : existing.Form == form ? KeepPrevious(source, existing.Handle, bytes) : existing.Handle;
+                var (handle, baseline) = !reuse ? (TakeBuffer(source, bytes, revision, form), 0UL)
+                    : existing.Form == form ? KeepPrevious(source, existing) : (existing.Handle, 0UL);
                 _buffers[source] = new(handle, revision, bytes, form) { Used = _uploads };
                 if (reuse) Relabel(source, handle, revision);
                 if (existing.Handle != 0 && !reuse)
                 {
                     ReleaseGPUBuffer(_device, existing.Handle);
                     // An earlier pose of another size has no place to go back to.
-                    if (_previousBuffers.Remove(source, out var earlier)) ReleaseGPUBuffer(_device, earlier);
+                    if (_previousBuffers.Remove(source, out var earlier)) ReleaseGPUBuffer(_device, earlier.Handle);
                 }
-                // Temporal swaps, recycled buffers and derived instance arrays need a full replacement.
+                // Only an owner's array with known contents can replay edits into this buffer.
                 if (source is Instance[] instances)
                 {
-                    if (reuse && handle == existing.Handle && instances.Length >= DynamicInstances.MinTrackedCount &&
+                    if (baseline != 0 && instances.Length >= DynamicInstances.MinTrackedCount &&
                         DynamicInstances.Owner(instances) is { } owner && owner.Revision == revision &&
-                        PatchInstances(pass, handle, instances, owner, existing.Revision)) continue;
+                        PatchInstances(pass, handle, instances, owner, baseline)) continue;
                     InstanceUploadBytes += bytes;
                 }
                 var target = StageGPUBuffer(pass, new GPUBufferRegion { Buffer = handle, Size = (uint)bytes });

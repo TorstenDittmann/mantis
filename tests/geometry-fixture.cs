@@ -241,6 +241,43 @@ internal static partial class Program
         }
         Cached(6, 0, 0, 0, name: "ordered");
 
+        // Motion vectors keep two physical buffers. Alternating edits must arrive in both,
+        // even when unchanged frames separate the swaps. A new buffer has no history.
+        scene.Batches.Clear();
+        crowd = new DynamicInstances(Enumerable.Repeat(hidden, 10_000).ToArray());
+        Mark(0, -.5f, Vector4.One);
+        Mark(9900, .5f, Vector4.One);
+        scene.Batches.Add(crowd.Bind(marker, RenderPass.Color));
+        scene.Temporal = new TemporalAntialiasing();
+        Temporal(800_000);
+        Mark(0, -.4f, Vector4.One);
+        Temporal(800_000);
+        Temporal(0);
+        Mark(9900, .4f, Vector4.One);
+        Temporal(160);
+        Mark(9900, .3f, Vector4.One);
+        Temporal(80);
+        for (int i = 1; i < 600; i++) Mark(i, 13, Vector4.One);
+        Temporal(800_000);
+        Mark(0, -.3f, Vector4.One);
+        Temporal(800_000); // The other buffer has missed those edits too.
+        Mark(9900, .2f, Vector4.One);
+        Temporal(160);
+        scene.Temporal = null;
+        Mark(0, -.2f, Vector4.One);
+        Temporal(80);
+
+        void Temporal(int expected)
+        {
+#if WEB
+            renderer.Render(scene);
+#else
+            host.Draw(scene);
+#endif
+            if (device.InstanceUploadBytes != expected)
+                throw new Exception($"Expected {expected} instance bytes, uploaded {device.InstanceUploadBytes}.");
+        }
+
         // The browser runtime collects only while no managed code is on the stack, so let the page have a turn.
         static async Task Collect()
         {

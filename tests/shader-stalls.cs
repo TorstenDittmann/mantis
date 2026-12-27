@@ -92,6 +92,10 @@ using (var host = Open())
     long start = Stopwatch.GetTimestamp();
     host.Draw(Street("clear"));
     cold = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    // Both occlusion passes read the same depth format. An eager all-filterable layout
+    // would compile a second pipeline that neither draw can use.
+    int occlusion = host.BuiltPipelines.Count(b => b.Name.StartsWith("ssao (", StringComparison.Ordinal));
+    Expect(occlusion == 1, $"Expected one occlusion pipeline, built {occlusion}.");
     host.Draw(Street("clear", .1f));
     Expect(host.LitSamples == 1, $"A scene with temporal antialiasing got {host.LitSamples} samples.");
     host.Draw(menu);
