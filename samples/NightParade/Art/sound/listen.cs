@@ -117,6 +117,16 @@ else if (what.StartsWith("whole:") || what.StartsWith("rest:"))
     }
     seconds = game.Tick / 60; power = 0;
 }
+else if (what.StartsWith("near:"))
+{
+    // near:isa:amagaura:hunt.ladle=killed@11 stands two metres in front of somebody in a place, with facts, and hears what that person says of oneself.
+    var ask = what[5..].Split('@'); var parts = ask[0].Split(':'); string facts = string.Concat(parts.Skip(2).Select(f => ":" + f));
+    ProjectGame There(string staged) { var g = new ProjectGame { Staged = staged + facts + "@" + ask[1] }; g.Reset(); g.StepCommand(begin); return g; }
+    var spot = Isle.Of(parts[1]).At; var game = There(FormattableString.Invariant($"at:{spot.X + 3:F1},{spot.Z + 3:F1},0")); for (int i = 0; i < 30; i++) game.StepCommand(default); var soul = game.Souls.FirstOrDefault(o => o.Id == parts[0]); var shore = MantisProject.Coast.Neighbours.Of(game).All.FirstOrDefault(o => o.Id == parts[0]);
+    var feet = soul?.Feet ?? shore?.Feet ?? throw new ArgumentException("nobody knows where " + parts[0] + " is"); var ahead = soul?.Ahead ?? shore?.Ahead ?? new(0, 0, 1);
+    var stand = feet + System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(ahead.X, 0, ahead.Z)) * 2; Console.WriteLine($"{parts[0]} at {feet:F1}"); game = There(FormattableString.Invariant($"at:{stand.X:F2},{stand.Z:F2},0"));
+    while (game.Tick < last) { game.StepCommand(default); Hear(game); }
+}
 else if (what == "armour")
 {
     // The armour on the road after the last cut, three seconds after the beginning. Nobody has to win for it.
