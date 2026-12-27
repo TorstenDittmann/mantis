@@ -86,7 +86,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
     // ---- For the eye alone
 
     private readonly Stock.Poses _poses = Pelts.Own(kin); private Bone[]? _short, _shortBefore;
-    public void Draw(Canvas canvas, float reach = 120, bool eyes = false)
+    public void Draw(Canvas canvas, float reach = 120, bool eyes = false, float shades = 32)
     {
         if (!canvas.Sees(Feet + new Vector3(0, .6f, 0), 1.3f, reach)) return; float blend = canvas.Blend, k = _size;
         var (from, to) = _dog != null ? (_dog.PlaceBefore, _dog.Place) : (_hind!.PlaceBefore, _hind.Place); var (before, bones) = _dog != null ? (_dog.Before, _dog.Bones) : (_hind!.Before, _hind.Bones);
@@ -94,7 +94,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
         if (Is is Kin.Boar or Kin.Shoat) { BoarBody.Take(before, _shortBefore ??= new Bone[before.Length]); BoarBody.Take(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
         var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 5 ? 0 : far < 12 ? 1 : far < 26 ? 2 : shade : far < 6 ? 0 : far < 12 ? 1 : far < 26 ? 2 : shade;
         float side = float.Lerp(_fallen, Fallen, blend); var stand = (side > 0 ? Matrix4x4.CreateRotationZ(1.48f * side) * Matrix4x4.CreateTranslation(0, .17f * side, 0) : Matrix4x4.Identity) * Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * (Is == Kin.Serow ? Matrix4x4.CreateScale(k * 1.02f, k * .87f, k) : Matrix4x4.CreateScale(k)) * Matrix4x4.CreateTranslation(at); string id = Is switch { Kin.Wolf => "wolf", Kin.Serow => "serow", Kin.Boar => "boar", Kin.Shoat => "shoat", _ => "deer" };
-        Add(level, false); if (far < (Is == Kin.Shoat ? 18 : 32)) Add(shade, true); if (!eyes || _dog == null || far < 5) return;
+        Add(level, false); if (far < (Is == Kin.Shoat ? 18 : shades)) Add(shade, true); if (!eyes || _dog == null || far < 5) return;
         // Two eyes give back whatever light there is. They shut now and then.
         float t = canvas.Time + seed * 1.7f; if (t % 5.3f < .13f) return; for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(Vector3.Lerp(before[DogBody.Eye + s].Translation, bones[DogBody.Eye + s].Translation, blend), stand); var look = Vector3.Normalize(canvas.Eye - eye); eye += look * .035f; if (Vector3.Dot(look, Vector3.Normalize(Head - Feet with { Y = Head.Y })) > .1f) canvas.Glow(eye, .0095f + .00026f * far); }
         void Add(int model, bool shadow)
