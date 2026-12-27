@@ -916,6 +916,34 @@ if (args is ["wheel", ..])
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The wheel is as it should be." : $"{wrong} WRONG"); return wrong;
 }
+if (args is ["keys", ..])
+{
+    // rounds.cs -- keys: who has never fought before is told the keys at the moment they are needed. One stands still, one only cuts, one does what the words say. Prints what each of them reads, and when.
+    // Whoever takes three blows of the same kind has to have been told what answers it.
+    int wrong = 0; (string Name, string Stage)[] meets = [("first hunt", "litter"), ("soldiers", "marsh:fight:south@22"), ("armour", "longroads:fight@22"), ("askers", "longroads:ask@21"), ("woman", "wetwoman:road@15"), ("lantern", "hunt:lantern:fight@21"), ("boars", "wary:boars:runs@10"), ("abbot", "hunt:tengu:fight@20"), ("guest", "hunt:water:fight@22"), ("lord", "hunt:lord:fight@21")];
+    foreach (var (name, stage) in meets) foreach (string does in new[] { "nothing", "cuts", "reads" })
+    {
+        if (args.Length > 1 && !args[1..].Contains(name)) continue;
+        var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var hits = new Dictionary<string, int>(); var said = new List<string>(); string was = "", now = ""; bool fire = false; int holds = 0; float taken = 0; int began = -1, until = 0; long lastLine = 0; var marsh = new MarshGuide("south", .8f, 1); var asks = new MantisProject.Blade.AskGuide("kill", .8f, 1); var wet = new MantisProject.Yokai.WetWomanGuide("beside"); var pilot = new Pilot(g, 5, .8f);
+        for (int t = 0; t < 60 * 150 && g.Falls == 0; t++)
+        {
+            var h = g.Hunter; var foe = g.Foes.Where(f => f.Hostile).MinBy(f => Exact.Far(f.Feet, h.Feet)); PlayerCommand c = default;
+            if (foe == null && began < 0) c = stage.StartsWith("marsh") ? marsh.Press(g) : stage.StartsWith("longroads:ask") ? asks.Press(g) : stage.StartsWith("wetwoman") ? wet.Press(g) : pilot.Think();
+            else if (foe != null)
+            {
+                if (began < 0) began = t; if (t - began > 60 * 60) break; var d = foe.Heart - h.Eyes; double yaw = Math.IEEERemainder(Math.Atan2(-d.X, -d.Z) - h.Yaw, Math.Tau); c = new(LookX: -Math.Clamp(yaw * .2, -.13, .13)); int soon = foe.Soon; if (soon is >= 0 and < 7) holds = t + 14; if (h.SinceParry < 3) holds = 0; bool cut = does == "cuts" || fire && soon < 0 && (foe.Open || h.SinceParry < 50 || t % 150 < 25);
+                if (does == "reads" && now.Contains("[guard]") && t < holds) c = c with { Held = PlayerButtons.Aim }; else if (does == "reads" && now.Contains("[step]") && soon == 6) c = c with { MoveX = 1, Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }; else if (does == "reads" && t == until - 200) c = c with { Held = HandLamp.Key };
+                else if (cut) c = c with { MoveY = Exact.Far(foe.Feet, h.Feet) > 1.5f ? 1 : 0, Held = t % 30 == 0 ? PlayerButtons.Fire : 0, Pressed = t % 30 == 0 ? PlayerButtons.Fire : 0 };
+            }
+            if (args.Contains("tell") && foe != null && does == "reads") Console.WriteLine($"{t} soon {foe.Soon} act {h.Act} {h.Ticks} guards {h.Guarding} far {Exact.Far(foe.Feet, h.Feet):0.0} held {c.Held} parry {h.SinceParry} hurt {h.SinceHurt} {foe}");
+            g.StepCommand(c); if (g.LineTicks > 0 && (g.Line != was || g.LineTicks > lastLine)) { was = g.Line; if (began >= 0) { said.Add($"{(t - began) / 60f:0.0} s {g.Line}"); fire |= g.Line.Contains("[fire]"); if (g.Line.Contains("[guard]") || g.Line.Contains("[step]")) now = g.Line; if (g.Line.Contains("[dog]")) until = t + 240; } } lastLine = g.LineTicks;
+            if (g.Taken > taken) { taken = g.Taken; string how = g.Hunter.LastBlow; hits[how] = hits.GetValueOrDefault(how) + 1; } 
+        }
+        int most = hits.Count == 0 ? 0 : hits.Values.Max(); bool told = most < 3 || said.Any(x => x.Contains('[') || x.Contains("run in") || x.Contains("Keep still")); if (!told) wrong++;
+        Console.WriteLine($"{(told ? "ok   " : "WRONG")} {name,-11} {does,-8} hurt {g.Taken,4:0} by {string.Join(" ", hits.Select(x => $"{x.Key} {x.Value}"))}"); foreach (string x in said) Console.WriteLine("        " + x);
+    }
+    Console.WriteLine($"{wrong} wrong"); return wrong == 0 ? 0 : 1;
+}
 if (args is ["ask", ..])
 {
     // rounds.cs -- ask [runs]: the three on the long road who ask for the sword.
@@ -928,7 +956,7 @@ if (args is ["ask", ..])
             w.StepCommand(guide.Press(w)); var t = MantisProject.Blade.Nights.Of(w).Three; if (t.Mood != was) { was = t.Mood; if (from < 0) from = w.Tick; moods += " " + t.Mood; } if (w.Voice != voice && w.VoiceTicks > 0) { voice = w.Voice; said += voice.Contains("sword") ? "1" : voice.Contains("root") ? "2" : voice.Contains("Excuse") ? "3" : voice.Contains("Oh,") ? "4" : voice.Contains("Hyogo?") ? "5" : voice.Contains("Thank") ? "6" : voice.Contains("only asked") ? "7" : voice.Contains("three of us") ? "8" : ""; }
             if (t.Mood is MantisProject.Blade.Asks.Asks or MantisProject.Blade.Asks.Ready) early = w.Taken; if (t.Men[0].Strikes && !first && moods.Contains("Ready") == false && how == "turn") { first = true; if (t.Men[1].Age < 1) early = 99; } if (from >= 0 && t.Mood == MantisProject.Blade.Asks.Away || w.Falls > 2) over++;
         }
-        string end = w.Fact("road.three"); bool fine = early == 0 && said.StartsWith('1') && how switch { "past" => end == "passed" && w.Taken == 0 && said == "12", "rice" => end == "rice" && said == "18", "dark" => end is "dark" or "beaten" or "passed" && said.Contains('5'), "kill" => end == "dead" && said.Contains('7'), "draw" => end is "dead" or "beaten" && said.Contains('4'), _ => end is "beaten" or "passed" }; if (!fine) Interlocked.Increment(ref wrong); lines[k] = $"{(fine ? "" : "WRONG ")}{k,3} {how,-5} skill {skill:F2} {(w.Tick - from) / 60,4}s falls {w.Falls} damage {w.Taken:F0} cuts {w.Hits} said {said} end '{end}' |{moods} {(fine ? "" : string.Join(", ", (object[])MantisProject.Blade.Nights.Of(w).Three.Men) + $" you {w.Hunter.Feet:F1}")}";
+        string end = w.Fact("road.three"); bool fine = early == 0 && said.StartsWith('1') && how switch { "past" => end == "passed" && w.Taken == 0 && said == "12", "rice" => end == "rice" && said == "18", "dark" => end is "dark" or "beaten" or "passed" && said.Contains('5'), "kill" => end == "dead" && said.Contains('7') || end == "beaten" && said.Contains('4'), "draw" => end is "dead" or "beaten" && said.Contains('4'), _ => end is "beaten" or "passed" }; if (!fine) Interlocked.Increment(ref wrong); lines[k] = $"{(fine ? "" : "WRONG ")}{k,3} {how,-5} skill {skill:F2} {(w.Tick - from) / 60,4}s falls {w.Falls} damage {w.Taken:F0} cuts {w.Hits} said {said} end '{end}' |{moods} {(fine ? "" : string.Join(", ", (object[])MantisProject.Blade.Nights.Of(w).Three.Men) + $" you {w.Hunter.Feet:F1}")}";
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The three are as they should be." : $"{wrong} WRONG"); return wrong;
 }
@@ -2060,6 +2088,40 @@ if (args is ["saved", ..])
         foreach (string line in lines) Console.WriteLine(line);
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["steps", var whose, ..])
+{
+    // rounds.cs -- steps ID [runs] [run]: somebody plays a contract who knows nothing but the line and the marker of Yokai/Steps.cs. They walk to the point and press the key that stands in the line. Only in a fight they have the hands of the pilot.
+    int runs = args.Length > 2 ? int.Parse(args[2]) : 8, only = args.Length > 3 ? int.Parse(args[3]) : -1, bad = 0; var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        if (only >= 0 && k != only) return; var dice = new Mantis.Core.SeededRandom(k, 77); var g = new ProjectGame { Staged = $"hunt:{whose}@{(k % 4 == 3 ? "20.6" : "11")}" }; g.Reset(); var log = new System.Text.StringBuilder(); string said = "", wrong = ""; int since = 0, wait = 0, aside = 0, none = 0, stands = 0, most = 60 * 60 * 25; var was = g.Hunter.Feet; var hurt = 0;
+        bool Over() => g.Fact("hunt." + whose) is "killed" or "bound" or "settled" or "none"; int after = 0;
+        for (int t = 0; t < most && wrong == "" && after < 60 * 60; t++)
+        {
+            var h = g.Hunter; if (wait > 0) wait--; since++; if (Over()) after++; if (g.Stage == Stage.Title) { g.StepCommand(t % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); continue; }
+            PlayerCommand Press(PlayerButtons b, double side = 0) { if (wait > 0) return default; wait = 26; return new(MoveX: side, Held: b, Pressed: b); }
+            PlayerCommand Aim(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .16, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * .16, -.12, .12) }; }
+            var next = MantisProject.Yokai.Steps.Next(g, whose); if ((next?.Do ?? "") != said) { said = next?.Do ?? ""; log.AppendLine($"    {g.Clock / 60,5} s {g.Hour,5:F1} h {g.Fact("hunt." + whose),-8} {said}{(next is { } p ? $" | {Exact.Far(p.At, h.Feet):F0} m" : "nothing")}"); since = 0; }
+            if (next == null && Over() && after > 300) break; if (next == null && g.Running?.Id == whose && !Over()) { if (++none > 600) wrong = "no line for ten seconds"; } else none = 0; if (since > 60 * 150) wrong = "stands still for two and a half minutes";
+            PlayerCommand c = default; bool fight = g.Rival is { Hostile: true } || h.Act == Act.Held;
+            if (g.Reading) { if (wait == 0) { wait = 26; c = MantisProject.Tale.Leaves.Riddle(g) is not { Bar: "" } r ? new(Pressed: PlayerButtons.Reload) : g.Leafed != MantisProject.Tale.Leaves.Names ? new(MoveX: 1) : r.Written >= 0 && r.Written == g.Focus ? new(Pressed: PlayerButtons.Reload) : g.Focus != (k % 5 == 4 ? 1 : 0) ? new(MoveX: 1) : new(Pressed: PlayerButtons.Interact); } }
+            else if (fight && g.Running is { } hunt) c = hunt.Guide(g, dice, .35f + .15f * (k % 4));
+            else if (next is { } n && h.Act != Act.Down)
+            {
+                var keys = System.Text.RegularExpressions.Regex.Matches(n.Do, @"\[(\w+)\]").Select(m => m.Groups[1].Value).ToArray(); string key = keys.Length == 0 ? "" : keys[k % keys.Length]; float far = Exact.Far(n.At, h.Feet), near = key switch { "low" => 4, "fire" => 1.3f, "charm" => 6, "scroll" => 99, _ => 1.6f };
+                if (Exact.Far(was, h.Feet) < .012f) stands++; else stands = 0; was = h.Feet;
+                bool there = g.Offer is { } o && key == "look" && Exact.Length(o.At - n.At) < 1.2f;
+                if (key == "" && (h.Seated || far < 4)) c = Aim(n.At, default);
+                else if (there) c = Aim(n.At, Press(PlayerButtons.Interact));
+                else if (far > near) { if (stands > 25) { stands = 0; aside = (dice.Chance(.5f) ? 1 : -1) * (40 + (int)(90 * dice.Value())); } double side = Math.Sign(aside); aside -= Math.Sign(aside); c = Math.Abs(aside) > 60 ? new(MoveX: side, MoveY: -.4) : Aim(n.At with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Exact.Dot(Exact.Unit(Exact.Flat(n.At - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: far > 6 ? PlayerButtons.Sprint : PlayerButtons.None)); }
+                else c = key switch { "low" => Aim(h.Eyes + h.Ahead - new Vector3(0, 1.2f, 0), new(Held: PlayerButtons.Crouch)), "scroll" => n.Do.Contains("old to bind") ? Aim(n.At, new(Held: PlayerButtons.Reload)) : Press(PlayerButtons.Reload), "fire" => Aim(n.At, Press(PlayerButtons.Fire)), "charm" => Aim(n.At, Press(PlayerButtons.Use)), "lamp" => Press(MantisProject.HandLamp.Key), _ => Aim(n.At, Press(PlayerButtons.Interact)) };
+            }
+            if (g.Falls > hurt) { hurt = g.Falls; log.AppendLine($"    {g.Clock / 60,5} s falls"); } g.StepCommand(c);
+        }
+        if (wrong == "" && !Over()) wrong = "does not end"; if (wrong != "") Interlocked.Increment(ref bad); lines[k] = $"{(wrong == "" ? "yes" : "NO ")} {k,2} {g.Fact("hunt." + whose),-8} {g.Clock / 3600,3} min, falls {g.Falls} {(wrong == "" ? "" : $"{wrong}: “{said}” at {g.Hunter.Feet:F1}, sees {g.Offer?.Id}, {string.Join(", ", g.Foes)}")}{(only >= 0 || wrong != "" ? "\n" + log : "")}";
+    });
+    foreach (string line in lines) if (line != null) Console.WriteLine(line); Console.WriteLine($"{bad} of {runs} get lost"); return bad > 0 ? 1 : 0;
 }
 if (args is ["contract", var id, ..])
 {

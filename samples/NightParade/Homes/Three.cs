@@ -246,7 +246,7 @@ internal static class Three
 
     private static string Jacketed(ProjectGame w) => w.Fact("washing.jacket");
     /// <summary>At night they are in bed, and the bolt is before the door. Nobody bolts 25.</summary>
-    private static string? Bolted(ProjectGame w) => w.Hour is > 20.5f or < 5.8f ? "There is a bolt before it." : null;
+    private static string? Bolted(ProjectGame w) => w.Hour is > 20.5f or < 5.8f ? "There is a bolt before it. They open again when it gets light." : null;
     public static void Solids(Plan plan)
     {
         const float F = Dwelling.Raised, E = Dwelling.Earth; foreach (var d in All) d.Solids(plan, d.Number == Nobody ? null : Bolted); Dwelling a = Of(Lamps), b = Of(Washing), c = Of(Nobody);

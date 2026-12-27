@@ -129,6 +129,8 @@ internal sealed partial class Townhouse(int seed, Opening[] front)
     public int Awake = -1;
     /// <summary>In a third of the rooms nobody sits. Lamp oil is dear.</summary>
     private bool Dark(Farmhouse.Bay b) { var at = b.On(0, 0, 0); if (Awake >= 0 && Abs(at.X + X - Awake * Ken) < .3f) return false; return Dice((int)Round(at.X * 10) + 57) < .36f; }
+    /// <summary>Whether bay <paramref name="i"/> is a window with bars and a lamp behind it.</summary>
+    public bool Shines(int i) => Front[i] == Opening.Bars && !Dark(Farmhouse.Front(-X + i * Ken, Z));
     /// <summary>Paper that has a lamp behind it at night.</summary>
     private void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
     {
