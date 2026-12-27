@@ -111,6 +111,8 @@ public partial class GpuHost
         ReuseDepthVertices = parent.ReuseDepthVertices;
         CullInstances = parent.CullInstances;
         GpuDriven = parent.GpuDriven;
+        GpuDrivenViews = parent.GpuDrivenViews;
+        ViewScratchLimit = parent.ViewScratchLimit;
         GpuDrivenShadows = parent.GpuDrivenShadows;
         ShadowScratchLimit = parent.ShadowScratchLimit;
         CaptureResidentCounts = parent.CaptureResidentCounts;
@@ -217,10 +219,10 @@ public partial class GpuHost
                 HoldGPUBuffer(lent.Handle);
                 if (existing.Handle != 0)
                 {
-                    if (_previousBuffers.Remove(source, out nint older)) ReleaseGPUBuffer(_device, older);
+                    if (_previousBuffers.Remove(source, out var older)) ReleaseGPUBuffer(_device, older.Handle);
                     if (KeepsPose(source) && existing.Bytes == bytes && existing.Form == form)
                     {
-                        _previousBuffers.Add(source, existing.Handle);
+                        _previousBuffers.Add(source, (existing.Handle, existing.Revision));
                         _changedThisFrame.Add(source);
                     }
                     else ReleaseGPUBuffer(_device, existing.Handle);
@@ -286,7 +288,12 @@ public partial class GpuHost
     private void Relabel(object source, nint handle, ulong revision)
     {
         foreach (var other in _family)
-            if (other != this && other._buffers.TryGetValue(source, out var held) && held.Handle == handle)
+        {
+            if (other == this) continue;
+            if (other._buffers.TryGetValue(source, out var held) && held.Handle == handle)
                 other._buffers[source] = held with { Revision = revision };
+            if (other._previousBuffers.TryGetValue(source, out var pose) && pose.Handle == handle)
+                other._previousBuffers[source] = (handle, revision);
+        }
     }
 }

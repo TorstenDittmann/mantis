@@ -14,7 +14,11 @@ public static class Browser
         : ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader"];
 
     /// <summary>Start Chromium with WebGPU, or the browser in CHROMIUM_PATH. Without it, Playwright's own Chromium is installed on first use.</summary>
-    public static async Task<(IPlaywright Playwright, IBrowser Browser)> Launch(params string[] extraArgs)
+    public static Task<(IPlaywright Playwright, IBrowser Browser)> Launch(params string[] extraArgs) =>
+        LaunchWithArgs([.. WebGpuArgs, .. extraArgs]);
+
+    /// <summary>Use exactly these switches, e.g. to benchmark without forcing a software adapter.</summary>
+    public static async Task<(IPlaywright Playwright, IBrowser Browser)> LaunchWithArgs(string[] args)
     {
         var path = Environment.GetEnvironmentVariable("CHROMIUM_PATH");
         if (string.IsNullOrEmpty(path) && Microsoft.Playwright.Program.Main(["install", "chromium"]) != 0)
@@ -23,7 +27,7 @@ public static class Browser
         var browser = await playwright.Chromium.LaunchAsync(new()
         {
             ExecutablePath = string.IsNullOrEmpty(path) ? null : path,
-            Args = [.. WebGpuArgs, .. extraArgs],
+            Args = args,
         });
         return (playwright, browser);
     }

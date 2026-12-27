@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "147547965d3d202e39fbf49431d85686925c264841a7b78a6ab6f60a27ea9ef6",
+  "fingerprint": "8905f14ca7d0ed1f54ff0ce230607e3102d3a8004759d4e1035ade9c8e000b80",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions for Kerbside and The Metropolis, MIT",
@@ -68,6 +68,6 @@
     "Prepared/ff275147a0d772b84f2f31ab02810ff1cc5cab1329bf5e5597b668738dcc4226.surface": "73816ec4693ca296de314b33dd628418d01bd9ad0524b29bfcc0744701157562",
     "manifest.json": "1bc6dce6e492c5a04b7be6c1e15dc372ea9e3f008a4be34a4bb5030032b783d4"
   },
-  "toolVersion": "0.4.0-beta.12",
+  "toolVersion": "0.4.0-beta.13",
   "target": "universal"
 }

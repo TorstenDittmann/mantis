@@ -104,7 +104,10 @@ fn hidden(c: vec3f, r: vec3f) -> bool {
 fn intersects(center: vec3f, radius: vec3f) -> bool {
     for (var i = 0u; i < 6u; i++) {
         let p = camera(i);
-        if (dot(p.xyz, center) + p.w + dot(abs(p.xyz), radius) < -0.0001) { return false; }
+        // Match Geometry.ClipBox. A fixed epsilon keeps extra instances at a
+        // perspective far plane, where the coefficients can be very small.
+        let reach = dot(p.xyz, center) + p.w + dot(abs(p.xyz), radius);
+        if (reach < 0.0 && reach < -1e-6 * dot(vec4f(abs(center) + radius, 1.0), abs(p))) { return false; }
     }
     return camera(9u).x == 0.0 || !hidden(center, radius);
 }

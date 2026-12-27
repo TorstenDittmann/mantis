@@ -205,9 +205,6 @@ public partial class GpuHost
     private static bool LiveCanStand(in Batch batch) =>
         batch.InstanceRevision == 0 && batch.Mesh.VertexRevision == 0 && batch.Mesh.Skin == null;
 
-    private static BatchBounds LiveBox(in Batch batch) =>
-        batch.Resident?.Bounds ?? batch.Bounds ?? InstanceBlocks.Of(batch).Box;
-
     // Find what stands still: the same mesh at the same places as in the frame before.
     private void ScanLiveBatches(Scene scene)
     {
@@ -226,7 +223,7 @@ public partial class GpuHost
                 if (!known)
                 {
                     place = _spareLiveBatches.TryPop(out var spare) ? spare : new();
-                    (place.Scan, place.Kept, place.Box) = (0, 0, LiveBox(batch));
+                    (place.Scan, place.Kept, place.Box) = (0, 0, BatchBox(batch));
                 }
                 record = place!;
                 still = known || batch.StaticTransforms;
@@ -323,7 +320,7 @@ public partial class GpuHost
             ref readonly var batch = ref batches[i];
             if (!LiveDraws(batch) || (batch.Layers & faces.Probe.Layers) == 0 || batch.Mesh.Surface == Surface.Sky) continue;
             if (_liveBatchOf[i] is { } record && ((record.Kept & bit) != 0 || _liveStill[i] && (batch.Passes & RenderPass.Color) == 0)) continue;
-            var box = LiveBox(batch);
+            var box = BatchBox(batch);
             if (Geometry.Visible(box.Min, box.Max, camera)) return true;
         }
         return false;
@@ -342,7 +339,7 @@ public partial class GpuHost
     private bool LiveTooSmall(in Batch batch)
     {
         if (_liveSmallest.ErrorPerW == 0 || batch.Mesh.Surface == Surface.Sky) return false;
-        var box = LiveBox(batch);
+        var box = BatchBox(batch);
         var size = box.Max - box.Min;
         return MathF.Max(size.X, MathF.Max(size.Y, size.Z)) < _liveSmallest.AllowedError(box);
     }
@@ -473,7 +470,7 @@ public partial class GpuHost
             if (blends ? transparent : color || _liveBatchOf[i] is { } record && (record.Kept & _liveBit) != 0) continue;
             if (!_preparing && batch.Mesh.Surface != Surface.Sky)
             {
-                var box = LiveBox(batch);
+                var box = BatchBox(batch);
                 if (!Geometry.Visible(box.Min, box.Max, camera)) continue;
             }
             if (blends) transparent = true;

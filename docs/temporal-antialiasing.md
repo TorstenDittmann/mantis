@@ -21,7 +21,7 @@ For a tightly tracked object with tiny luminous details, `new TemporalAntialiasi
 Draw the scene as usual. These sources of motion get correct motion vectors without extra code:
 
 - The camera, from `Scene.ViewProjection` of this frame and the previous one.
-- Rigid bodies whose instance array changes in place, such as `DynamicInstances` or a game that writes new transforms into the same array. The host keeps the previous upload for one frame.
+- Rigid bodies whose instance array changes in place. When a `DynamicInstances` draw changes, the host keeps the previous pose and updates the other buffer from its own saved revision. The first use of either buffer needs a full upload. Later frames can [replay sparse edits](engine-systems.md) and catch up by block when a large buffer has more than 512 missed edits.
 - Rigid bodies whose instance array is replaced by a new array of the same length for the same mesh at the same batch position. The replaced array becomes the previous transforms.
 - For fixed placements whose draw positions change as the camera moves, set `Batch.StaticTransforms = true`. This skips slot matching in both directions so another group's transforms cannot create spurious motion. Camera, wind and vertex motion still apply. `LodGroup` carries the flag to each detail level. [Resident pages](visibility.md#resident-scenes) set it automatically.
 - Animated meshes that rewrite their vertices and call `Mesh.MarkVerticesChanged()`, including [skinned meshes](animation.md).

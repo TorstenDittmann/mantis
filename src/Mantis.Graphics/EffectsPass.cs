@@ -14,6 +14,9 @@ public partial class GpuHost
     private nint _effectsPipeline, _meterBlocks, _focusColor, _blurRows, _blurTiles, _blurColor;
     // The graded picture for a screen function that reads its neighbors. See ScreenShader.ReadsPicture.
     private nint _gradedColor, _gradePipeline;
+    // One RGBA32F row, aligned for a buffer-to-texture copy. Each workgroup writes one weighted mean.
+    private const int MeterGroups = 16, MeterBytes = MeterGroups * 16;
+    private nint _meterKernel, _meterBuffer, _meterMeans;
     // Two 1 x 1 exposure targets swap each frame: the previous exposure and this frame's.
     private readonly nint[] _exposure = new nint[2];
     private int _exposureIndex;
@@ -38,6 +41,7 @@ public partial class GpuHost
 
     private long EffectBytes =>
         (_meterBlocks != 0 ? 8L * Blocks(RenderWidth, AutoExposure.Block) * Blocks(RenderHeight, AutoExposure.Block) + 16 : 0)
+        + (_meterMeans != 0 ? 2 * MeterBytes : 0)
         + (_focusColor != 0 ? 8L * RenderWidth * RenderHeight : 0)
         + (_gradedColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height : 0)
         + (_blurColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * (RenderHeight + Blocks(RenderHeight, MotionBlur.MaxPixels)) : 0);
@@ -57,10 +61,10 @@ public partial class GpuHost
         _effectsSize = (w, h);
         if (!auto && _exposure[0] != 0)
         {
-            ReleaseTarget(_meterBlocks);
+            ReleaseMeter();
             ReleaseTarget(_exposure[0]);
             ReleaseTarget(_exposure[1]);
-            _meterBlocks = _exposure[0] = _exposure[1] = 0;
+            _exposure[0] = _exposure[1] = 0;
         }
         if (!auto) _exposureHistory.Stop();
         if (!focus && _focusColor != 0)
@@ -92,7 +96,10 @@ public partial class GpuHost
                 : CreatePipeline("effects", 3, post: true, format: FloatColor);
             if (auto && _meterBlocks == 0)
             {
-                _meterBlocks = Target(Blocks(RenderWidth, AutoExposure.Block), Blocks(RenderHeight, AutoExposure.Block), FloatColor, SampledColor);
+                int width = Blocks(RenderWidth, AutoExposure.Block), height = Blocks(RenderHeight, AutoExposure.Block);
+                _meterBlocks = Target(width, height, FloatColor, SampledColor);
+                // For small pictures the adaptation pass can read the blocks directly.
+                if (width * height > 256) PrepareMeterReduction();
             }
             if (auto && _exposure[0] == 0)
             {
@@ -117,12 +124,37 @@ public partial class GpuHost
         }
     }
 
+    private void PrepareMeterReduction()
+    {
+        try
+        {
+            if (_meterKernel == 0) _meterKernel = Kernel(ShaderText("meter.comp"), "reduce", 0, 1, false);
+            _meterBuffer = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = MeterBytes, Usage = GPUBufferUsageFlags.Storage }));
+            _meterMeans = Target(MeterGroups, 1, GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
+        }
+        catch (InvalidOperationException)
+        {
+            // If the device cannot reduce in parallel, adapt from the original blocks.
+            ReleaseGPUBuffer(_device, _meterBuffer);
+            _meterBuffer = 0;
+        }
+    }
+
+    private void ReleaseMeter()
+    {
+        ReleaseTarget(_meterBlocks);
+        ReleaseTarget(_meterMeans);
+        ReleaseGPUBuffer(_device, _meterBuffer);
+        _meterBlocks = _meterMeans = _meterBuffer = 0;
+    }
+
     // The adapted exposure is one pixel at any render size, so a new size can keep it.
     private void ReleaseEffects(bool pipeline = false, bool keepExposure = false)
     {
-        foreach (var target in new[] { _meterBlocks, _focusColor, _blurRows, _blurTiles, _blurColor, _gradedColor })
+        ReleaseMeter();
+        foreach (var target in new[] { _focusColor, _blurRows, _blurTiles, _blurColor, _gradedColor })
             ReleaseTarget(target);
-        _meterBlocks = _focusColor = _blurRows = _blurTiles = _blurColor = _gradedColor = 0;
+        _focusColor = _blurRows = _blurTiles = _blurColor = _gradedColor = 0;
         _autoActive = false;
         if (!keepExposure)
         {
@@ -132,9 +164,10 @@ public partial class GpuHost
             _exposureHistory.Stop();
         }
         if (!pipeline) return;
+        ReleaseGPUComputePipeline(_device, _meterKernel);
         if (_effectsPipeline != 0) ReleasePipeline(_effectsPipeline);
         if (_gradePipeline != 0) ReleasePipeline(_gradePipeline);
-        _effectsPipeline = _gradePipeline = 0;
+        _meterKernel = _effectsPipeline = _gradePipeline = 0;
     }
 
     // Depth of field, then motion blur, then metering. Returns the image that bloom and the
@@ -175,6 +208,7 @@ public partial class GpuHost
             int blocksHigh = Blocks(RenderHeight, AutoExposure.Block);
             EffectStep(commands, _meterBlocks, new EffectUniforms { Mode = new(MeterStep, blocksHigh, 0, 0) },
                 world, world, world);
+            if (_meterMeans != 0) ReduceMeter(commands);
             nint previous = _exposure[_exposureIndex];
             _exposureIndex ^= 1;
             EffectStep(commands, _exposure[_exposureIndex], new EffectUniforms
@@ -182,7 +216,7 @@ public partial class GpuHost
                 Mode = new(AdaptStep, 0, 0, 0),
                 Data0 = new(auto.MinStops, auto.MaxStops, auto.LightAdaptation, auto.DarkAdaptation),
                 Data1 = new(_exposureHistory.Step, _exposureHistory.Reset ? 1 : 0, 0, 0)
-            }, world, _meterBlocks, previous);
+            }, world, _meterMeans != 0 ? _meterMeans : _meterBlocks, previous);
             _autoActive = true;
             _activeEffects.Add("autoExposure");
         }
@@ -190,6 +224,21 @@ public partial class GpuHost
     }
 
     private nint ExposureMap => _autoActive ? _exposure[_exposureIndex] : 0;
+
+    private void ReduceMeter(nint commands)
+    {
+        var pass = Require(BeginGPUComputePass(commands, _gpuTiming && !_preparing ? (int)FrameStage.PostProcess : -1));
+        try
+        {
+            BindGPUComputePipeline(pass, _meterKernel);
+            BindDepthReduction(pass, _meterBuffer, _meterBlocks);
+            DispatchGPUCompute(pass, MeterGroups, 1, 1);
+        }
+        finally { EndGPUComputePass(pass); }
+        var copy = Require(BeginGPUCopyPass(commands));
+        try { CopyGPUBufferToTexture(copy, _meterBuffer, new GPUTextureRegion { Texture = _meterMeans, W = MeterGroups, H = 1, D = 1 }); }
+        finally { EndGPUCopyPass(copy); }
+    }
 
     private void EffectStep(nint commands, nint destination, in EffectUniforms uniforms, nint source, nint aux, nint extra)
     {

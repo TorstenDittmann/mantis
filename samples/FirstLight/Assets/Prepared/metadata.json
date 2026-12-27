@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "c44673bc9c67ed27d7fd5993838d23a9f0c754d6faef1be79730cd613086ba8a",
+  "fingerprint": "e04a437675bbc76f9373186488936db494fc3881d593dfd10748504fee830377",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original First Light models and surface functions by the Mantis authors, MIT",
@@ -761,6 +761,6 @@
       ]
     }
   },
-  "toolVersion": "0.4.0-beta.12",
+  "toolVersion": "0.4.0-beta.13",
   "target": "universal"
 }

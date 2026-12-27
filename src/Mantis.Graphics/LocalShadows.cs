@@ -150,7 +150,7 @@ public partial class GpuHost
             var mesh = batch.Mesh;
             if ((batch.Passes & RenderPass.Shadow) == 0 || batch.Instances.Length == 0 || mesh.IndexCount == 0 ||
                 mesh.Ui != null || mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky) continue;
-            var bounds = CasterBounds(batch);
+            var bounds = BatchBox(batch);
             foreach (ref readonly var source in lights)
                 if (Reaches(source.Position, source.Range, bounds))
                 {

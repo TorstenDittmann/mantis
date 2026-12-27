@@ -13,7 +13,7 @@
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Width = 384, Height = 256, Frames = 4;
+const int Width = 384, Height = 256, Frames = 6;
 // Pixels whose channels may differ by more than Threshold between the GPU and CPU deformations, out of every
 // pixel. Float rounding in the two deformations moves a few edge pixels.
 const int Threshold = 8;

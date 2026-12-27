@@ -148,6 +148,8 @@ public partial class GpuHost : IDisposable
 
     /// <summary>Measure command recording and submission on the CPU, separate from the idle wait.</summary>
     public bool ProfileFrames { get; init; }
+    /// <summary>CPU time selecting resident pages and runs for secondary cameras when profiling, in milliseconds.</summary>
+    public double ViewCullingMs { get; private set; }
     public FrameTimings LastTimings { get; private set; }
     public readonly record struct FrameTimings(double SubmissionMs, double WaitMs, double UploadMs,
         double? ShadowMs, double ColorMs, double? OverlayMs)
@@ -227,6 +229,7 @@ public partial class GpuHost : IDisposable
 
     private void ClearCounts()
     {
+        ViewCullingMs = 0;
         UploadedBytes = DrawCalls = 0;
         Triangles = CulledInstances = 0;
         Array.Clear(_stats);
@@ -451,7 +454,6 @@ public partial class GpuHost : IDisposable
                     case FrameStage.PostProcess:
                     {
                         float exposure = Exposure(scene);
-                        KeepReflectionHistory(commands);
                         nint world = _motionActive ? ResolveTemporal(commands, scene, exposure) : _postColor;
                         if (world != _postColor) _activeEffects.Add("temporal");
                         upscaled = TemporalUpscalingActive = _reconstruct && world != _postColor;
@@ -481,6 +483,7 @@ public partial class GpuHost : IDisposable
                         }
                         DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, uniforms, glow, scene.Lens, exposure: ExposureMap);
                         if (!upscaled) SmoothPicture(commands);
+                        SwapReflectionColor();
                         post = Elapsed(begin);
                         break;
                     }
@@ -886,7 +889,8 @@ public partial class GpuHost : IDisposable
             var state = shading?.State ?? default;
             // A material that writes no depth stays out of the camera depth, as a transparent draw does.
             if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
-            var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
+            var indirect = active == null ? ResidentTargetFor(batch, residentView)
+                : GpuDrivenViews && _liveBit == 0 ? ResidentTargetFor(batch, _activeResidentView) : null;
             var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters,
                 active != null || residentView >= SunShadows.MaxCascades || shadow && !camera && cascade < 0 ? ElsewhereView : residentView);
             int runs = batch.Clusters != null ? clusters is { Indices: > 0 } ? 1 : 0
@@ -915,7 +919,7 @@ public partial class GpuHost : IDisposable
                 ? SurfacePipeline(shading!.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
                     state, faces)
-                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps))
+                : maps != null ? MappedProgram(required, camera, batch, out maps)
                 : mesh.Impostor != null ? camera ? _prepassImpostorPipeline : _impostorPipeline : pipeline;
             if (mesh.Ui != null) wanted = UiPipeline;
             // A lightmap belongs to one bake. Its batch reads the probes of any other.
@@ -1025,7 +1029,10 @@ public partial class GpuHost : IDisposable
             if (indirect != null)
             {
                 indirect.StaticDraw = casters == Casters.Static;
-                var stage = camera || cut != CutDraw.None ? cut == CutDraw.BesideMotion && !MotionInDepthPass ? FrameStage.Motion : FrameStage.Depth : shadow ? FrameStage.Shadow : FrameStage.Opaque;
+                var stage = active != null ? FrameStage.Views
+                    : cut == CutDraw.BesideMotion && !MotionInDepthPass ? FrameStage.Motion
+                    : camera || cut != CutDraw.None ? FrameStage.Depth
+                    : shadow ? FrameStage.Shadow : FrameStage.Opaque;
                 DrawResident(pass, indirect, stage);
                 if (indirect.Blends)
                 {
@@ -1062,7 +1069,14 @@ public partial class GpuHost : IDisposable
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
         if (_liveBit != 0 && view != null && LiveTooSmall(batch)) return 0;
-        if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
+        if (batch.Resident is { } page)
+        {
+            if (!ProfileFrames || view == null || _liveBit != 0) return ResidentRuns(page, volume, scene, view, residentView);
+            long start = Stopwatch.GetTimestamp();
+            int runs = ResidentRuns(page, volume, scene, view, residentView);
+            ViewCullingMs += Elapsed(start);
+            return runs;
+        }
         if (batch.Shown is { } shown)
         {
             var (eye, lod) = Detail(volume, scene, view, residentView);
@@ -1084,6 +1098,11 @@ public partial class GpuHost : IDisposable
         var (eye, lod) = Detail(volume, scene, view, residentView);
         return page.Visible(volume, eye, CullInstances, _runs, lod);
     }
+
+    // Shadows and reflection probes use the same world bounds. InstanceBlocks maintains
+    // their union when transforms change, even when only a few blocks need updating.
+    private static BatchBounds BatchBox(in Batch batch) =>
+        batch.Resident?.Bounds ?? batch.Bounds ?? InstanceBlocks.Of(batch).Box;
 
     // The eye and error budget that select resident detail for one view.
     private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)

@@ -1,6 +1,6 @@
 // Everything the site says about the engine: features, samples, releases and plans.
 export const REPO = "https://github.com/TorstenDittmann/mantis";
-export const VERSION = "0.4.0-beta.12";
+export const VERSION = "0.4.0-beta.13";
 export const RELEASE = `${REPO}/releases/tag/v${VERSION}`;
 export const ROADMAP = "https://github.com/users/TorstenDittmann/projects/2";
 
@@ -685,6 +685,17 @@ export const agentPrompt =
 
 export const releases = (
   [
+    [
+      "0.4.0-beta.13",
+      "27 December 2026",
+      [
+        "Cars that follow traffic lights and stop for pedestrians in Crosstown",
+        "Split-screen play for up to four people and online rooms for desktop and browser players",
+        "Rewind, instant replays and photo mode",
+        "Soft bodies that spring back and solids that break into pieces",
+        "Guides and playable examples in the installed tool",
+      ],
+    ],
     [
       "0.4.0-beta.12",
       "23 December 2026",

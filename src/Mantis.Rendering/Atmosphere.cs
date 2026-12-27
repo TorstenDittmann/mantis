@@ -225,6 +225,8 @@ public sealed class AtmosphereBuffer
     public const int SunOffset = 64 + VolumeFloats * Atmosphere.MaxVolumes;
     /// <summary>Offset of the growth, travel and reach of the clouds and whether the half-size picture of them exists.</summary>
     public const int CloudShapeOffset = SunOffset + 4;
+    // The last component beside the cloud density curve and the brush is free in both fog programs.
+    internal const int DirectLightsOffset = CloudShapeOffset + 7;
     private const int CloudMapOffset = CloudShapeOffset + 8, FlashOffset = CloudMapOffset + 4;
     /// <summary>Texels per side of the map of cloud shadows, and how many of them the largest clouds span.</summary>
     public const int CloudMapSide = 256;

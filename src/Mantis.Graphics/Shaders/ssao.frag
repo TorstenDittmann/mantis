@@ -84,6 +84,22 @@ float unpackDepth(vec3 v) {
 
 int stride() { return max(int(occlusionData[1].w), 1); }
 
+// Independent depth lookups. Keep the sample order so the sum rounds as in the scalar loop.
+float occlusionAt(vec3 s, vec3 center, vec3 eye, float radius) {
+    vec4 clip = occlusionMatrices[0] * vec4(s, 1.);
+    if (clip.w <= 0.) return 0.;
+    vec3 ndc = clip.xyz / clip.w;
+    if (any(greaterThan(abs(ndc.xy), vec2(1.)))) return 0.;
+    ivec2 q = ivec2(floor(toUV(ndc.xy) * vec2(size())));
+    float d = depthAt(q);
+    if (d <= SKY_DEPTH) return 0.;
+    vec3 surface = positionAt(q, d);
+    float hidden = distance(eye, s) - distance(eye, surface);
+    if (hidden <= .02 * radius) return 0.;
+    float range = distance(surface, center);
+    return range <= radius ? 1. : clamp(2. - range / radius, 0., 1.);
+}
+
 vec4 trace(ivec2 traced) {
     ivec2 p = min(traced * stride(), size() - 1);
     float depth = depthAt(p);
@@ -103,26 +119,17 @@ vec4 trace(ivec2 traced) {
     float occluded = 0.;
     // Start just off the surface, so a flat floor never occludes itself.
     vec3 origin = center + n * (.02 * radius);
-    float centerDistance = distance(eye, origin);
-    for (int i = 0; i < 16; i++) {
-        if (i >= samples) break;
-        vec3 k = kernel[i];
-        vec3 s = origin + (t * k.x + b * k.y + n * k.z) * radius;
-        vec4 clip = occlusionMatrices[0] * vec4(s, 1.);
-        if (clip.w <= 0.) continue;
-        vec3 ndc = clip.xyz / clip.w;
-        if (any(greaterThan(abs(ndc.xy), vec2(1.)))) continue;
-        ivec2 q = ivec2(floor(toUV(ndc.xy) * vec2(size())));
-        float d = depthAt(q);
-        if (d <= SKY_DEPTH) continue;
-        vec3 surface = positionAt(q, d);
-        // The stored surface hides the sample from the eye. Distant occluders fade out.
-        float hidden = distance(eye, s) - distance(eye, surface);
-        if (hidden > .02 * radius) {
-            float range = distance(surface, center);
-            occluded += range <= radius ? 1. : clamp(2. - range / radius, 0., 1.);
-        }
+    // Constant indices keep the kernel out of per-pixel, dynamically indexed private storage.
+#define TAP(I) if (samples > I) { \
+        vec3 k = kernel[I]; \
+        vec3 s = origin + (t * k.x + b * k.y + n * k.z) * radius; \
+        occluded += occlusionAt(s, center, eye, radius); \
     }
+    TAP(0)  TAP(1)  TAP(2)  TAP(3)
+    TAP(4)  TAP(5)  TAP(6)  TAP(7)
+    TAP(8)  TAP(9)  TAP(10) TAP(11)
+    TAP(12) TAP(13) TAP(14) TAP(15)
+#undef TAP
     float ao = 1. - occluded / float(max(samples, 1));
     return vec4(clamp(1. - occlusionData[0].y * (1. - ao), 0., 1.), packDepth(depth));
 }
@@ -141,17 +148,19 @@ float blur(ivec2 p) {
     float sum = 0., weight = 0.;
     // The traced pixel nearest to this one, and its block of sixteen rotations around this one.
     ivec2 middle = (p + stride() / 2) / stride(), last = textureSize(rawOcclusion, 0) - 1;
-    for (int y = -2; y < 2; y++)
-        for (int x = -2; x < 2; x++) {
-            ivec2 traced = clamp(middle + ivec2(x, y), ivec2(0), last);
-            vec4 raw = texelFetch(rawOcclusion, traced, 0);
-            float d = unpackDepth(raw.gba);
-            if (d <= SKY_DEPTH) continue;
-            along = start + slope * d;
-            if (abs(along.x / along.y - reference) > tolerance) continue;
-            sum += raw.r;
-            weight += 1.;
-        }
+#define NEIGHBOR(X,Y) { \
+        ivec2 traced = clamp(middle + ivec2(X, Y), ivec2(0), last); \
+        vec4 raw = texelFetch(rawOcclusion, traced, 0); \
+        float d = unpackDepth(raw.gba); \
+        vec2 at = start + slope * d; \
+        bool keep = d > SKY_DEPTH && abs(at.x / at.y - reference) <= tolerance; \
+        sum += keep ? raw.r : 0.; \
+        weight += keep ? 1. : 0.; \
+    }
+#define ROW(Y) NEIGHBOR(-2,Y) NEIGHBOR(-1,Y) NEIGHBOR(0,Y) NEIGHBOR(1,Y)
+    ROW(-2) ROW(-1) ROW(0) ROW(1)
+#undef ROW
+#undef NEIGHBOR
     return weight > 0. ? sum / weight : texelFetch(rawOcclusion, min(p / stride(), last), 0).r;
 }
 

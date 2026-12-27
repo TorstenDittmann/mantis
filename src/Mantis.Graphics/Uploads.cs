@@ -39,6 +39,8 @@ public partial class GpuHost
     public int GeometryBuffers => _buffers.Count;
     /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
     public long GeometryBytes { get; private set; }
+    /// <summary>Number of instance buffer regions staged in this upload.</summary>
+    public int InstanceUploadCopies { get; private set; }
     /// <summary>Bytes copied to instance buffers in this upload, including full replacements.</summary>
     public long InstanceUploadBytes { get; private set; }
     /// <summary>
@@ -86,6 +88,7 @@ public partial class GpuHost
         size = checked(size + mapBytes);
         _direct = 0;
         InstanceUploadBytes = 0;
+        InstanceUploadCopies = 0;
         ContinueOrdering();
 
         UploadCacheHits = 0;
@@ -187,7 +190,8 @@ public partial class GpuHost
                 ResidentScratchBytes += target.Bytes;
                 continue;
             }
-            if (target.View != MainView && _shadowPages.Contains(key.Page) &&
+            // Return unused secondary ranges immediately, even when the texture is still sampled.
+            if (target.View >= 0 && _shadowPages.Contains(key.Page) &&
                 ShadowScratchBytes + target.Bytes <= ShadowScratchLimit)
             {
                 Queue(key.Page.Blocks);
@@ -319,22 +323,23 @@ public partial class GpuHost
                 bool reuse = existing.Handle != 0 && existing.Bytes == bytes && Overwritable(source, existing, form)
                     && !(source is GeometryStore { Computed: true } && IsGPUBufferShared(existing.Handle));
                 // The previous pose must have the layout that this frame's draws use.
-                var handle = !reuse ? TakeBuffer(source, bytes, revision, form)
-                    : existing.Form == form ? KeepPrevious(source, existing.Handle, bytes) : existing.Handle;
+                var (handle, baseline) = !reuse ? (TakeBuffer(source, bytes, revision, form), 0UL)
+                    : existing.Form == form ? KeepPrevious(source, existing) : (existing.Handle, 0UL);
                 _buffers[source] = new(handle, revision, bytes, form) { Used = _uploads };
                 if (reuse) Relabel(source, handle, revision);
                 if (existing.Handle != 0 && !reuse)
                 {
                     ReleaseGPUBuffer(_device, existing.Handle);
                     // An earlier pose of another size has no place to go back to.
-                    if (_previousBuffers.Remove(source, out var earlier)) ReleaseGPUBuffer(_device, earlier);
+                    if (_previousBuffers.Remove(source, out var earlier)) ReleaseGPUBuffer(_device, earlier.Handle);
                 }
-                // Temporal swaps, recycled buffers and derived instance arrays need a full replacement.
+                // Only an owner's array with known contents can replay edits into this buffer.
                 if (source is Instance[] instances)
                 {
-                    if (reuse && handle == existing.Handle && instances.Length >= DynamicInstances.MinTrackedCount &&
+                    if (baseline != 0 && instances.Length >= DynamicInstances.MinTrackedCount &&
                         DynamicInstances.Owner(instances) is { } owner && owner.Revision == revision &&
-                        PatchInstances(pass, handle, instances, owner, existing.Revision)) continue;
+                        PatchInstances(pass, handle, instances, owner, baseline)) continue;
+                    InstanceUploadCopies++;
                     InstanceUploadBytes += bytes;
                 }
                 var target = StageGPUBuffer(pass, new GPUBufferRegion { Buffer = handle, Size = (uint)bytes });
@@ -492,7 +497,7 @@ public partial class GpuHost
 
     private bool PatchInstances(nint pass, nint handle, Instance[] values, DynamicInstances owner, ulong baseline)
     {
-        // Limit copy commands on a small buffer. ChangesSince falls back to the whole buffer on overflow.
+        // Limit copy commands and include any gaps bridged by ChangesSince in the density check.
         Span<InstanceRange> ranges = stackalloc InstanceRange[values.Length < DynamicInstances.LargeCount ? 4 : 128];
         int count = owner.ChangesSince(baseline, ranges);
         int changed = 0;
@@ -506,6 +511,7 @@ public partial class GpuHost
             data.CopyTo(StageGPUBuffer(pass, region));
         }
         _direct -= (values.Length - changed) * stride;
+        InstanceUploadCopies += count;
         InstanceUploadBytes += changed * stride;
         return true;
     }

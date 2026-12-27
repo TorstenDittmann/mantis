@@ -56,6 +56,9 @@ public sealed class InstanceBlocks
     private bool _sway, _valid;
     private BatchBounds[] _blocks = [];
     private List<BoundsGroup>? _groups;
+    // A sparse edit can change the winding of one block without changing its box.
+    private byte[]? _mirroredByBlock;
+    private int _mirrored;
 
     /// <summary>The middle of all instances, once <see cref="TransparentOrder"/> has asked for it.</summary>
     internal Vector3? Mean;
@@ -64,6 +67,9 @@ public sealed class InstanceBlocks
 
     /// <summary>Number of blocks, the instance count divided by Size and rounded up.</summary>
     public int Count { get; private set; }
+
+    /// <summary>Number of blocks measured in the most recent bounds refresh.</summary>
+    public int MeasuredBlocks { get; private set; }
 
     /// <summary>Lower corner of one block's world bounds.</summary>
     public Vector3 Min(int block) => _blocks[block].Min;
@@ -144,40 +150,84 @@ public sealed class InstanceBlocks
     }
 
     private bool Current(Mesh mesh, Instance[] instances, ulong revision) =>
+        SameGeometry(mesh, instances) && _instanceRevision == revision;
+
+    private bool SameGeometry(Mesh mesh, Instance[] instances) =>
         Volatile.Read(ref _valid) && ReferenceEquals(_vertices, mesh.VertexStore) && _vertexRevision == mesh.VertexRevision &&
         ReferenceEquals(_skin, mesh.Skin) && _skinRevision == (mesh.Skin?.Revision ?? 0) &&
-        _instanceRevision == revision && _sway == (mesh.Surface == Surface.Foliage) && Count == (instances.Length + Size - 1) / Size;
+        _sway == (mesh.Surface == Surface.Foliage) && Count == (instances.Length + Size - 1) / Size;
 
     private void Refresh(Mesh mesh, Instance[] instances, ulong revision)
     {
-        bool sway = mesh.Surface == Surface.Foliage;
-        var skin = mesh.Skin;
-        ulong skinRevision = skin?.Revision ?? 0;
-        if (Current(mesh, instances, revision)) return;
+        bool same = SameGeometry(mesh, instances);
+        if (same && _instanceRevision == revision) return;
+        Volatile.Write(ref _valid, false);
+        MeasuredBlocks = 0;
         Mean = null;
         _vertexRevision = mesh.VertexRevision;
-        _skin = skin;
-        _skinRevision = skinRevision;
-        _instanceRevision = revision;
-        _sway = sway;
+        _skin = mesh.Skin;
+        _skinRevision = _skin?.Revision ?? 0;
+        _sway = mesh.Surface == Surface.Foliage;
         Count = (instances.Length + Size - 1) / Size;
         if (_blocks.Length < Count) _blocks = new BatchBounds[Count];
 
         var bounds = Bounds(mesh);
-        var pad = sway ? FoliageSway : Vector3.Zero;
+        if (same && _mirroredByBlock != null && DynamicInstances.Owner(instances) is { } owner)
+        {
+            // A short edit list avoids scanning a large array of block revisions.
+            // For longer gaps, walk the dirty blocks without a limit on their number.
+            Span<InstanceRange> ranges = stackalloc InstanceRange[128];
+            int next = 0;
+            if (revision - _instanceRevision <= (ulong)ranges.Length)
+            {
+                int runs = owner.ChangesSince(_instanceRevision, ranges);
+                foreach (var (start, length) in ranges[..runs])
+                {
+                    int first = Math.Max(next, start / Size), end = (start + length + Size - 1) / Size;
+                    if (first < end) Update(first, end);
+                }
+            }
+            else
+            {
+                while (owner.NextChangedBlocks(_instanceRevision, next, out int first, out int end))
+                    Update(first, end);
+            }
+
+            void Update(int first, int end)
+            {
+                MeasureBlocks(instances, bounds, first, end);
+                if (_groups != null) BoundsGroup.Refit(CollectionsMarshal.AsSpan(_groups), _blocks, first, end);
+                next = end;
+            }
+        }
+        else
+        {
+            // Small pools track uploads too, but have at most four blocks to measure.
+            if (revision != 0 && instances.Length >= DynamicInstances.LargeCount) _mirroredByBlock ??= new byte[Count];
+            if (_mirroredByBlock == null) _mirrored = 0;
+            MeasureBlocks(instances, bounds, 0, Count);
+            _groups = bounds.Empty ? null : BoundsGroup.Build(_blocks.AsSpan(0, Count), _groups);
+        }
+        Box = _groups == null ? BoundsGroup.Union(_blocks.AsSpan(0, Count)) : _groups[0].Bounds;
+        Orientation = _mirrored == 0 ? 1 : _mirrored == instances.Length ? -1 : 0;
+        _instanceRevision = revision;
+        Volatile.Write(ref _valid, true);
+    }
+
+    private void MeasureBlocks(Instance[] instances, (Vector3 Center, Vector3 Radius, bool Empty) bounds, int first, int end)
+    {
+        MeasuredBlocks += end - first;
+        var pad = _sway ? FoliageSway : Vector3.Zero;
         var (c, r, empty) = bounds;
-        // Read the matrices in place. Dynamic arrays refresh every frame they change.
+        // Read the matrices in place, testing winding and transforming bounds in the same pass.
         var models = MemoryMarshal.Cast<Instance, float>(instances.AsSpan());
         const int Stride = 20;
-        int mirrored = 0;
-        var low = new Vector3(float.PositiveInfinity);
-        var high = new Vector3(float.NegativeInfinity);
-        for (int block = 0; block < Count; block++)
+        for (int block = first; block < end; block++)
         {
             var min = new Vector3(float.PositiveInfinity);
             var max = new Vector3(float.NegativeInfinity);
-            int end = Math.Min(instances.Length, (block + 1) * Size);
-            for (int i = block * Size; i < end; i++)
+            int mirrored = 0, limit = Math.Min(instances.Length, (block + 1) * Size);
+            for (int i = block * Size; i < limit; i++)
             {
                 var m = models.Slice(i * Stride, 16);
                 var x = new Vector3(m[0], m[1], m[2]);
@@ -197,13 +247,13 @@ public sealed class InstanceBlocks
                 max = new Vector3(float.PositiveInfinity);
             }
             _blocks[block] = new(min, max);
-            low = Vector3.Min(low, min);
-            high = Vector3.Max(high, max);
+            if (_mirroredByBlock != null)
+            {
+                _mirrored -= _mirroredByBlock[block];
+                _mirroredByBlock[block] = (byte)mirrored;
+            }
+            _mirrored += mirrored;
         }
-        Orientation = mirrored == 0 ? 1 : mirrored == instances.Length ? -1 : 0;
-        Box = new(low, high);
-        _groups = empty ? null : BoundsGroup.Build(_blocks.AsSpan(0, Count), _groups);
-        Volatile.Write(ref _valid, true);
     }
 
     internal static (Vector3 Center, Vector3 Radius) LocalBounds(Mesh mesh)

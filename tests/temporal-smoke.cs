@@ -92,6 +92,11 @@ static Shot[] Study()
     // Walk sideways under a sky. It is as far away as the empty background, however close its box is.
     shots.AddRange(Enumerable.Range(0, 5).Select(i => new Shot($"walk-{i}", Camera: (.3 * i, 0), Cut: 4, Yaw: .02 * i, Sky: true, Motion: i > 0)));
     shots.Add(new("walk-reference", null, (1.2, 0), Cut: 4, Yaw: .08, Sky: true));
+    // Each physical buffer misses two updates. Compare both after the swaps with a
+    // sequence forcing full refreshes, including the history that feeds the final pixels.
+    foreach (int edits in new[] { 8192, 129, 513 })
+        for (int i = 0; i < 5; i++)
+            shots.Add(new($"edits-{edits}-{i}", Box: -1 + .1 * i, Reset: i == 0, Motion: i >= 2, Edits: edits));
     return [.. shots];
 }
 
@@ -111,6 +116,15 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
     }
     JsonNode Frame(string name) => frames[index[name]];
     Picture Image(string name) => images[index[name]];
+
+    foreach (int edits in new[] { 129, 513 })
+        for (int i = 2; i < 5; i++)
+        {
+            string name = $"edits-{edits}-{i}", full = $"edits-8192-{i}";
+            Check.That(Image(name).SameAs(Image(full)), (label, name, "pixels"));
+            Check.That(Frame(full)["Measured"] is JsonArray { Count: > 0 } motion &&
+                JsonNode.DeepEquals(Frame(name)["Measured"], motion), (label, name, "motion"));
+        }
 
     // Motion vectors match the CPU projection for the camera, a dynamic instance, a replaced instance
     // array, the wall seen through a cutout and vertices updated in place.
@@ -230,13 +244,13 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
 }
 
 record Shot(string Name, double? Feedback = .9, (double X, double Y) Camera = default, double Box = -2, double Leaf = 0,
-    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false, double? Yaw = null, bool Sky = false)
+    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false, double? Yaw = null, bool Sky = false, int Edits = 0)
 {
     public JsonObject Json() => new()
     {
         ["Name"] = Name, ["Feedback"] = Feedback, ["CameraX"] = Camera.X, ["CameraY"] = Camera.Y, ["BoxX"] = Box,
         ["LeafX"] = Leaf, ["Wave"] = Wave, ["CameraShot"] = Cut, ["Reset"] = Reset,
-        ["Width"] = (Size ?? (256, 160)).W, ["Height"] = (Size ?? (256, 160)).H, ["Motion"] = Motion, ["Yaw"] = Yaw, ["Sky"] = Sky,
+        ["Width"] = (Size ?? (256, 160)).W, ["Height"] = (Size ?? (256, 160)).H, ["Motion"] = Motion, ["Yaw"] = Yaw, ["Sky"] = Sky, ["Edits"] = Edits,
     };
 }
 

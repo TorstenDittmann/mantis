@@ -76,7 +76,7 @@ internal static class Peak
         new TerrainMaterial("scree"),
         new TerrainMaterial("stones", Mask: (x, z) => Math.Clamp(-.15f + Drifts.Height(x + 60, z) * 1.1f, 0, .55f) * Smooth(.3f, 1.5f, Aside(x, z))),
         new TerrainMaterial("bedrock", Slope: TerrainBand.Above(1.0f, .5f)),
-        new TerrainMaterial("snow", Slope: TerrainBand.Below(1.0f, .4f), Mask: Snow));
+        new TerrainMaterial("snow", Slope: TerrainBand.Below(1.0f, .4f), Mask: Snow)) { ParallelMasks = true };
 
     /// <summary>Drifts below the wall, closed snow on top.</summary>
     public static float Snow(float x, float z) => z < Edge(x) + .3f

@@ -119,6 +119,10 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 | `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks, draw arguments and hierarchical depth, plus the copies of instances and block records that all pages of a list share. The shared buffers keep room for as many pages as were ever loaded together, which is not included. Source buffers, block records, ancestor ranges and camera data are in `geometryBytes`. |
 | `hierarchicalDepthBytes` | Portion of resident scratch used for the [depth pyramid](visibility.md#hierarchical-depth). Zero when inactive. Eight rounded-up levels plus a 72-byte header use 1,921,100 bytes at 1600 × 900. |
 | `residentVisible` | Number of surviving main-camera instances, or null without readback. |
+| `viewScratchBytes` | Live compact outputs for [secondary cameras](visibility.md#secondary-cameras), included in `residentScratchBytes`. |
+| `viewIndirectDrawCalls` | Indirect commands in the views pass, including empty commands. |
+| `viewVisible` | Instances in secondary indirect draws, counted separately for each camera. Null without native count capture. |
+| `viewCullingMs` | With frame profiling, CPU time selecting secondary resident pages for compaction and finding direct runs. Included in submission time. Shared compute recording is part of upload time. |
 | `shadowScratchBytes` | Portion of resident scratch used for [light lists](visibility.md#resident-shadow-casters). Lists can stay allocated on a cache hit. |
 | `shadowIndirectDrawCalls` | Subset of indirect commands issued to sun and local maps. |
 | `shadowCandidates`, `shadowVisible` | Source and surviving instances for issued indirect shadow draws, counted per light view. The survivor count requires native readback. |
@@ -137,7 +141,7 @@ await page.waitForFunction(() => window.mantisProfile?.tick === 69);
 const report = await page.evaluate(() => window.mantisProfile);
 ```
 
-Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. Browser clocks can round short durations to zero.
+Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. `recordAllocatedBytes` counts allocations on the managed thread during `GpuHost.Draw`, excluding the game’s scene construction, profile serialization and JavaScript heap. Browser clocks can round short durations to zero.
 
 The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. The browser host does not request timestamp queries yet: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
 

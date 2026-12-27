@@ -39,7 +39,7 @@ internal static class Valley
         new TerrainMaterial("needles"),
         new TerrainMaterial("moss", Mask: (x, z) => Math.Clamp(1.15f - Shade(x, z) * 1.3f + Groves.Height(x * 2.3f, z * 2.3f) * .35f, 0, 1)),
         new TerrainMaterial("rock", Slope: TerrainBand.Above(1.05f, .35f)),
-        new TerrainMaterial("trail", Mask: (x, z) => Trail.Coverage(x, z) * .95f));
+        new TerrainMaterial("trail", Mask: (x, z) => Trail.Coverage(x, z) * .95f)) { ParallelMasks = true };
 
     public static float Height(float x, float z) => Trail.Shape(x, z, Wild(x, z));
 

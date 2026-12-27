@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "8eda44b76ba747ff48c01528f8d8d9d3f775a8153ee92cf1da9374ce59c992ed",
+  "fingerprint": "44dd4bf4107e850eaf33783c63812645eedfcbdb86f3b9cb643c45e4d19e095b",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "CC0-1.0, see ASSETS.md",
@@ -1201,6 +1201,6 @@
       ]
     }
   },
-  "toolVersion": "0.4.0-beta.12",
+  "toolVersion": "0.4.0-beta.13",
   "target": "universal"
 }

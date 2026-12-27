@@ -65,6 +65,11 @@ public partial class GpuHost
                 json.WriteNumber("residentCandidates", ResidentCandidates);
                 json.WriteNumber("residentScratchBytes", ResidentScratchBytes);
                 json.WriteNumber("hierarchicalDepthBytes", HierarchicalDepthBytes);
+                json.WriteNumber("viewScratchBytes", ViewScratchBytes);
+                json.WriteNumber("viewIndirectDrawCalls", ViewIndirectDrawCalls);
+                if (ViewVisible is long views) json.WriteNumber("viewVisible", views);
+                else json.WriteNull("viewVisible");
+                if (ProfileFrames) json.WriteNumber("viewCullingMs", ViewCullingMs);
                 json.WriteNumber("shadowScratchBytes", ShadowScratchBytes);
                 json.WriteNumber("shadowIndirectDrawCalls", ShadowIndirectDrawCalls);
                 json.WriteNumber("shadowCandidates", ShadowCandidates);

@@ -61,10 +61,10 @@ public partial class GpuHost
         }
         else ReleaseOcclusionTargets();
 
-        // The post stage copies the world into the history. The depth prepass alternates two images.
+        // Color and depth each alternate between two images.
         bool keep = _reflections.Requested && _postColor != 0 && _sceneDepth != 0;
         var shape = (RenderWidth, RenderHeight, _worldFormat);
-        // After a scale change this frame still reads the world at the old size. KeepReflectionHistory replaces it.
+        // After a scale change this frame still reads the world at the old size. SwapReflectionColor replaces it.
         bool stretch = _keepHistory && _reflections.Tracing && _reflectionShape.Format == _worldFormat;
         if (!keep || _reflectionShape != shape && !stretch) ReleaseReflectionTargets();
         if (keep && _previousSceneDepth != 0 && _previousDepthShape != (RenderWidth, RenderHeight))
@@ -105,20 +105,19 @@ public partial class GpuHost
         ((_sceneWidth, _sceneHeight), _previousDepthShape) = (_previousDepthShape, (_sceneWidth, _sceneHeight));
     }
 
-    // The world of this frame, before grading and anti-aliasing, for the next frame's reflections.
-    private void KeepReflectionHistory(nint commands)
+    // Once post-processing has read the world, keep that ungraded image for the next frame's
+    // reflections. The previous history is free to become the next frame's world target.
+    private void SwapReflectionColor()
     {
         if (_reflectionHistory == 0 || _postColor == 0) return;
         if (_reflectionShape != (RenderWidth, RenderHeight, _worldFormat))
         {
+            var replacement = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
             ReleaseTarget(_reflectionHistory);
-            _reflectionHistory = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
+            _reflectionHistory = replacement;
             _reflectionShape = (RenderWidth, RenderHeight, _worldFormat);
         }
-        var copier = Require(BeginGPUCopyPass(commands));
-        CopyGPUTextureToTexture(copier, new GPUTextureLocation { Texture = _postColor },
-            new GPUTextureLocation { Texture = _reflectionHistory }, (uint)RenderWidth, (uint)RenderHeight, 1, false);
-        EndGPUCopyPass(copier);
+        (_reflectionHistory, _postColor) = (_postColor, _reflectionHistory);
     }
 
     // Lit samplers after the camera depth: occlusion, reflection history and previous depth.

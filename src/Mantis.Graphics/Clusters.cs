@@ -298,8 +298,7 @@ public partial class GpuHost
         var (vertices, indices) = geometry.Load(group, default);
         var bytes = new byte[size];
         CompactVertices.Pack(vertices, ClusterLayout, bytes);
-        var narrow = MemoryMarshal.Cast<byte, ushort>(bytes.AsSpan(vertices.Length * ClusterStride));
-        for (int i = 0; i < indices.Length; i++) narrow[i] = (ushort)indices[i];
+        CompactVertices.Pack(indices, narrow: true, bytes.AsSpan(vertices.Length * ClusterStride));
         return bytes;
     }
 

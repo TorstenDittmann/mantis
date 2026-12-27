@@ -56,7 +56,15 @@ With `GpuHost.GpuDriven` enabled (the default), the main camera tests block boun
 
 wgpu can check the arguments of every indirect draw on the graphics card first, with a compute pass and a second copy before each render pass. Mantis writes those arguments in its own compute shaders, so the desktop hosts leave the check out. Set `MANTIS_CHECK_INDIRECT=1` to bring it back when you suspect a broken argument buffer. Browsers always check.
 
-Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance and projected detail selection. Secondary cameras always test their own volumes on the CPU. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance and projected detail selection. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+
+### Secondary cameras
+
+[Camera views](camera-views.md) use direct CPU selection by default. Set `GpuHost.GpuDrivenViews = true` with `GpuDriven` and `CullInstances` to try GPU selection. The CPU rejects whole pages outside each view. The remaining pages share the early resident dispatches. Each view uses its own projection, eye and render texture dimensions for frustum tests and detail selection. It switches levels immediately and never consults the main camera's depth pyramid. Live reflection faces still draw directly.
+
+`ViewScratchLimit` defaults to 64 MiB across all secondary cameras on the host. Each camera and page needs 80 bytes per instance, another 16 for custom data or lightmap charts, 24 per block and 80 for indirect arguments. Pages with both attributes or without room draw directly. Removing a camera returns its ranges to the shared buffers on the next draw, even if a monitor still samples its last image. The buffers retain spare capacity for reuse until their last page leaves.
+
+Compare `dotnet run -c Release benchmarks/resident-views.cs -- direct` and `-- gpu` on the target hardware before enabling this option. Small scenes with contiguous runs can already submit very few draws. See the [district measurements](progress/2026-12-27-gfx-10-resident-views.md).
 
 ## Breakable parts
 

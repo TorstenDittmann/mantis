@@ -83,6 +83,62 @@ public class LooseGeometryTests
         Assert.Equal(loose.At(8, 8.1f).Pressed, deepest, .02f);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(8)]
+    [InlineData(16)]
+    [InlineData(32)]
+    public void AveragesAcrossBlockEdgesMatchIndividualSamples(int detail)
+    {
+        var terrain = new Terrain(static (x, z) => (x + z) / 1024);
+        var loose = new LooseGround(terrain, new LooseMaterial("mud") { Cohesion = 1, Packing = .5f }, (_, _) => 1, detail);
+        float cell = loose.CellSize;
+        // A print, a hole and a heap around the corner of four blocks, with untouched ground beyond.
+        loose.Press(new(-34 * cell, 0, 0), new(-31 * cell, 0, 0), 2 * cell, 80_000 * cell * cell);
+        float taken = loose.Dig(new(-32 * cell, -2 * cell), 2 * cell, .04f);
+        loose.Pour(new(-31 * cell, 2 * cell), 2 * cell, taken);
+        Check(detail);
+        while (loose.Settling) loose.Step();
+        loose.Stream(new(200, 200), 0, maxLoads: 0);
+        Assert.True(loose.PackedBlocks > 0);
+        for (int step = detail; step > 0; step >>= 1) Check(step);
+
+        void Check(int step)
+        {
+            const int wide = 6, deep = 5;
+            int x0 = -32 - 2 * step, z0 = -2 * step;
+            var heights = new float[wide * deep];
+            var rises = new float[wide * deep];
+            var spots = new LooseSpot[wide * deep];
+            loose.Gather(x0, z0, step, wide, deep, heights, rises, spots);
+            for (int i = 0; i < spots.Length; i++)
+            {
+                int x = x0 + i % wide * step, z = z0 + i / wide * step;
+                var center = loose.At(x * cell, z * cell);
+                Assert.Equal(terrain.Height(x * cell, z * cell) + center.Rise, heights[i]);
+                Assert.Equal(center.Rise, rises[i]);
+                long rise = 0, pressed = 0, loosened = 0;
+                for (int v = z - step / 2; v < z - step / 2 + step; v++)
+                    for (int u = x - step / 2; u < x - step / 2 + step; u++)
+                    {
+                        var sample = loose.At(u * cell, v * cell);
+                        rise += (int)(sample.Rise * LooseGround.Units);
+                        pressed += (int)(sample.Pressed * LooseGround.Units);
+                        loosened += (int)MathF.Round(sample.Loosened * 255);
+                    }
+                float area = step * step;
+                Assert.Equal(center with
+                {
+                    Rise = rise / (area * LooseGround.Units),
+                    Pressed = pressed / (area * LooseGround.Units),
+                    Loosened = loosened / (area * 255)
+                }, spots[i]);
+            }
+        }
+    }
+
     [Fact]
     public void RenewingPartOfASquareGivesWhatReadingAllOfItGives()
     {

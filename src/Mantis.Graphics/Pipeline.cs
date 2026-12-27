@@ -160,9 +160,10 @@ public partial class GpuHost
             {
                 Name = ProgramName(program, surface?.Name ?? screen?.Name, samples, depthOnly ? null : format,
                     transparent, cull, FeatureNames(variant)),
-                // The general program already proved the state, and lit programs bind depth and data textures that the
-                // validated variant would not fit. Fog draws a copy without clouds in most scenes, and never needs both.
-                AtFirstDraw = variant != default || program is "fog" or "clouds",
+                // The default sampler layout cannot serve a draw that binds depth or light data.
+                // Build with the actual bindings. Keep the eager MSAA probe in TryMultisample.
+                AtFirstDraw = variant != default || program is "fog" or "clouds" or "ssao"
+                    || samples == GPUSampleCount.SampleCount1 && program is "lit" or "mapped" or "custom" or "impostor",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -307,8 +308,10 @@ public partial class GpuHost
         };
         // The noise of the clouds.
         uint volumes = name switch { "clouds.frag" => 1u << 1, "fog.frag" => 1u << 6, _ => 0 };
-        // Most scenes draw a copy of the fog program and never this one.
-        return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots, atFirstUse: name == "fog.frag");
+        // A scene that draws only specialized variants has no cache entry for the general
+        // fragment program. Defer its module too, so a warm cache needs no compilation.
+        bool defer = name == "fog.frag" || variant == default && name is "lit.frag" or "mapped.frag" or "impostor.frag";
+        return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots, atFirstUse: defer);
     }
 
     // The program never writes a depth nearer than its triangle has, and nearer depths are larger. With this promise the
@@ -333,7 +336,11 @@ public partial class GpuHost
         uint volumes = 0;
         for (int i = 0; i < surface.Textures.Count; i++)
             if (surface.Textures[i].Kind == MaterialTextureKind.Volume) volumes |= 1u << (10 + i);
-        try { return Shader(code, GPUShaderStage.Fragment, samplers, 2, volumes: volumes, depthArrays: variant.DepthArraySlots); }
+        try
+        {
+            return Shader(code, GPUShaderStage.Fragment, samplers, 2, volumes: volumes,
+                depthArrays: variant.DepthArraySlots, atFirstUse: variant == default);
+        }
         catch (InvalidOperationException e)
         {
             throw new InvalidOperationException($"Surface shader '{surface.Name}' failed to load. {e.Message}", e);

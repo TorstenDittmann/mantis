@@ -355,7 +355,7 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
                     ["on"] = under.Material?.Name ?? "rock", ["sunk"] = Q(Sunk), ["slip"] = Q(slip), ["bogged"] = _bogged, ["pressure"] = Pressure.Name,
                 },
                 ["way"] = new JsonObject { ["along"] = Q(_along), ["poles"] = _pole, ["shovels"] = _shovels, ["arrived"] = _arrived },
-                // What covers every grain that has moved unpacks every rut, so once a second is enough.
+                // The digest covers every rut. Report it and the net volume once a second.
                 ["ground"] = new JsonObject
                 {
                     ["touched"] = _loose.LiveBlocks + _loose.PackedBlocks, ["sliding"] = _loose.Sliding,
@@ -416,6 +416,11 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
     public override AudioListener Listener => Sounds.Listener(this);
     public override SpatialSound? SpatialSoundFor(GameEvent item) => Sounds.For(this, item);
     public override void Loops(AudioLoops loops) => Sounds.Loops(this, loops);
+
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        yield return (_view ??= new(this)).WithTirePrints(this, aspect, TickAt(1));
+    }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect, TickAt(blend), wait: blend == 1);
 }

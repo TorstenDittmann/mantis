@@ -162,7 +162,7 @@ public partial class GpuHost
         const int view = cascades + 16 * SunShadows.MaxCascades + 32 + 12, settings = view + 4;
         var unused = UnusedFeatures.Scatter | UnusedFeatures.Fiber;
         if (data[0] <= .5f) unused |= UnusedFeatures.LocalLights;
-        if (data[11] <= .5f) unused |= UnusedFeatures.Transmission;
+        if (data[LocalLightBuffer.RefractionFlag] <= .5f) unused |= UnusedFeatures.Transmission;
         if (data[view + 3] < .5f) unused |= UnusedFeatures.Cascades | UnusedFeatures.ContactShadows;
         if (data[settings + 2] <= 0) unused |= UnusedFeatures.ContactShadows;
         if (data[clouds + 1] <= 0 || data[clouds + 7] <= 0) unused |= UnusedFeatures.CloudShadows;

@@ -198,7 +198,12 @@ internal static partial class Program
         scene.ViewProjection = Matrix4x4.CreateScale(-1, -1, 1);
         Cached(3, 0, 0, 0, blue, green);
         for (int i = 1; i < 600; i++) Mark(i, 12, Vector4.One);
-        Cached(3, 0, 0, 800_000, blue, green);
+        Cached(3, 0, 0, 640 * 80, blue, green); // Ten blocks after the exact history wraps.
+        for (int i = 1; i <= 129; i++) Mark(i * 70, 13, Vector4.One);
+        Cached(3, 0, 0, (129 + 69) * 80, blue, green);
+        if (device.InstanceUploadCopies != 128) throw new Exception("Expected one bridged gap.");
+        for (int i = 1; i < 6000; i++) Mark(i, 14, Vector4.One);
+        Cached(3, 0, 0, 800_000, blue, green); // Dense changes still take one full copy.
 
         // A quarter-detail particle pool, with two live slots on either side of a wrap.
         scene.ViewProjection = Matrix4x4.Identity;
@@ -240,6 +245,44 @@ internal static partial class Program
             frame++;
         }
         Cached(6, 0, 0, 0, name: "ordered");
+
+        // Motion vectors keep two physical buffers. Alternating edits must arrive in both,
+        // even when unchanged frames separate the swaps. A new buffer has no history.
+        scene.Batches.Clear();
+        crowd = new DynamicInstances(Enumerable.Repeat(hidden, 10_000).ToArray());
+        Mark(0, -.5f, Vector4.One);
+        Mark(9900, .5f, Vector4.One);
+        scene.Batches.Add(crowd.Bind(marker, RenderPass.Color));
+        scene.Temporal = new TemporalAntialiasing();
+        Temporal(800_000);
+        Mark(0, -.4f, Vector4.One);
+        Temporal(800_000);
+        Temporal(0);
+        Mark(9900, .4f, Vector4.One);
+        Temporal(160);
+        Mark(9900, .3f, Vector4.One);
+        Temporal(80);
+        for (int i = 1; i < 600; i++) Mark(i, 13, Vector4.One);
+        Temporal((640 + 64) * 80); // The destination also missed slot 9900.
+        Temporal(0);
+        Mark(0, -.3f, Vector4.One);
+        Temporal(640 * 80); // The other buffer has missed the first ten blocks too.
+        Mark(9900, .2f, Vector4.One);
+        Temporal(160);
+        scene.Temporal = null;
+        Mark(0, -.2f, Vector4.One);
+        Temporal(80);
+
+        void Temporal(int expected)
+        {
+#if WEB
+            renderer.Render(scene);
+#else
+            host.Draw(scene);
+#endif
+            if (device.InstanceUploadBytes != expected)
+                throw new Exception($"Expected {expected} instance bytes, uploaded {device.InstanceUploadBytes}.");
+        }
 
         // The browser runtime collects only while no managed code is on the stack, so let the page have a turn.
         static async Task Collect()
