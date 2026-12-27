@@ -14,18 +14,18 @@ using Mantis.Tools;
 // Two published betas. The newer one has two digits, so sorting versions as text would put beta.9 above it.
 const string Old = "0.4.0-beta.12", Pinned = "0.4.0-beta.13";
 // These kits have no bin folder, so mise needs more than the line in the guide.
-const string MiseConfig = $$"""
+const string MiseConfig = $$$"""
     [tools]
     dotnet = "11"
 
     [tools."github:TorstenDittmann/mantis"]
-    version = "{{Pinned}}"
+    version = "{{{Pinned}}}"
     prerelease = true
     version_order = "semver"
     strip_components = 1
     bin_path = "bin"
     depends = ["dotnet"]
-    postinstall = '''{% if os() == "windows" %}{% set kit = "%MISE_TOOL_INSTALL_PATH%" %}{% else %}{% set kit = "$MISE_TOOL_INSTALL_PATH" %}{% endif %}dotnet tool install Mantis.Cli.Local --prerelease --source "{{{{ kit }}}}/packages" --tool-path "{{{{ kit }}}}/bin"'''
+    postinstall = '''{% if os() == "windows" %}{% set kit = "%MISE_TOOL_INSTALL_PATH%" %}{% else %}{% set kit = "$MISE_TOOL_INSTALL_PATH" %}{% endif %}dotnet tool install Mantis.Cli.Local --prerelease --source "{{ kit }}/packages" --tool-path "{{ kit }}/bin"'''
     """;
 
 return await Check.Run(() =>
