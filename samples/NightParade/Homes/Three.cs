@@ -246,6 +246,8 @@ internal static class Three
 
     private static string Jacketed(ProjectGame w) => w.Fact("washing.jacket");
     /// <summary>At night they are in bed, and the bolt is before the door. Nobody bolts 25.</summary>
+    /// <summary>In the street many doors look alike. One that a hunter may push open stands ajar, wide enough for a look inside, as long as it is not bolted, and all others are shut.</summary>
+    internal static float Ajar(ProjectGame w, int house) => house is Lamps or Washing or Nobody && w.Running is not Tale.Parade && (house == Nobody || Bolted(w) == null) ? .40f : 0;
     private static string? Bolted(ProjectGame w) => w.Hour is > 20.5f or < 5.8f ? "There is a bolt before it. They open again when it gets light." : null;
     public static void Solids(Plan plan)
     {
