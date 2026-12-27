@@ -127,6 +127,26 @@ internal static class TwoRoofs
     public static Vector3? Mouth(ProjectGame w, string text) { if (w.Chapter != Chapter.Free) return null; foreach (int s in (int[])[-1, 1]) if (By(w, Sits(w, s), End(w) == "one" ? 1.9f : 5)) return Sits(w, s) + new Vector3(0, .9f, 0); return null; }
     public static string? Thought(ProjectGame w) => End(w) switch { "one" or "told" => "One smoke. She cut the line herself.", "two" or "kept" => "Two smokes, and one bowl too many.", _ => w.Fact("ropeway.notch") != "" ? "Somebody cut the line over the middle. Neither house can reach that far." : w.Fact("ropeway.talk.west") != "" || w.Fact("ropeway.talk.east") != "" ? "Each house says that the other one took the bride." : null };
 
+    /// <summary>Whoever has left the way finds the piece of it that lies as high as the feet. From the road below the point is the next bend of the way up to that house, not the roof behind the slope.</summary>
+    private static (string, Vector3) Up(ProjectGame w, int side, string line, Vector3 goal)
+    {
+        var feet = w.Hunter.Feet; if (feet.Y > Level(side) - 1.2f || !Around(feet.X, feet.Z)) return (line, goal); var way = Ways[side < 0 ? 0 : 1]; int next = 0; float best = 1e6f;
+        for (int i = 0; i + 1 < way.Length; i++) if (Ground.SegmentFar(feet, way[i], way[i + 1]) + 2 * MathF.Abs(feet.Y - Mix(way[i].Y, way[i + 1].Y, .5f)) is var far && far < best) (best, next) = (far, Far(feet, way[i + 1]) < 2.5f ? i + 2 : i + 1);
+        if (best > 9 && next == 1) next = 0; return next < way.Length ? ("Go up the path to the house over the gorge", way[next] + new Vector3(0, 1.2f, 0)) : (line, goal);
+    }
+    /// <summary>What to do here now, in one plain line, and where. See Steps.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return null; string end = End(w); var r = Of(w); int side = w.Hunter.Feet.X < Mid.X ? -1 : 1; bool saw = w.Fact("ropeway.notch") != "";
+        if (r.In)
+        {
+            if (end == "" && !saw) return r.T is > .36f and < .64f ? ("[look] Look at the cut in the rim of the basket", Hangs(r.T) + Notch) : ("Walk forward to pull the basket to the middle", Hangs(.5f));
+            int to = r.T < .5f ? -1 : 1; return (to < 0 ? r.T < .035f : r.T > .965f) ? ("[look] Climb out", In(to, 0, 1.0f, House_ - Post)) : ("Walk on to pull the basket to the house", In(to, 0, 1.0f, House_ - Post));
+        }
+        if (end is "one" or "two" && w.Fact("ropeway.thanks") == "") return end == "one" ? Up(w, 1, "[look] Look at the third bowl in her house", In(1, 1.12f, F + .12f, Z + .72f)) : Up(w, r.T < .5f ? -1 : 1, "[look] Lift the lid of the bowl in the basket", Hangs(r.T) + new Vector3(0, .30f, 0)); if (end != "") return null;
+        if (saw || w.Fact("ropeway.talk.west") == "" && w.Fact("ropeway.talk.east") == "") return Up(w, side, (saw, side) switch { (true, < 0) => "[look] Tell the old man who cut the rope, or sit down with him", (true, _) => "[look] Tell the old woman who cut the rope, or sit down with her", (_, < 0) => "[look] Talk to the old man", _ => "[look] Talk to the old woman" }, Sits(w, side) + new Vector3(0, .85f, 0));
+        if (side < 0 ? r.T < .02f : r.T > .98f) return ("[look] Climb into the basket over the gorge", Hangs(r.T) + new Vector3(0, .75f, 0)); return r.Calls == 0 ? ("[look] Pull the basket over", In(side, 0, 1.55f, House_ - Post + .2f)) : ("Wait until the basket is here", In(side, 0, 1.55f, House_ - Post + .2f));
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free || !By(w, Mid with { Y = 14 }, 60)) yield break; var r = Of(w); string end = End(w); var basket = Hangs(r.T) + new Vector3(0, .75f, 0);

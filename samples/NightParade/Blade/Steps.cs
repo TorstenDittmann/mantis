@@ -45,7 +45,7 @@ internal static class Steps
     {
         var n = Nights.Of(w);
         if (n.Three.Mood is Asks.Asks or Asks.Waits) return ("They want your sword. [look] Share your rice, [guard] refuse, or walk past them", n.Three.Men[0].Heart); if (n.Three.Mood is Asks.Ready or Asks.Fights) return ("[guard] Beat his blade aside twice, and it is over", n.Three.Men[0].Heart);
-        if (n.Three.Mood == Asks.Shares) return ("[look] Take the fourth part", n.Three.Cloth);
+        if (n.Three.Mood == Asks.Shares && w.Fact("road.fourth") == "") return ("[look] Take the fourth part", n.Three.Cloth);
         return n.Lost.Mood switch
         {
             Alone.Drills => ("[guard] Turn away all three strokes, and do not strike back", n.Lost.Heart), Alone.Listens => ("It waits for an order. Walk away, and it follows. [guard] Hold the blade up before it, and it stays", n.Lost.Heart), Alone.Fights or Alone.Reels => ("[guard] Turn its spear away, then cut", n.Lost.Heart), _ => OnWheel(n.Wheel)

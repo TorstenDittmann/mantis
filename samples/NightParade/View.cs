@@ -69,7 +69,7 @@ public sealed partial class ProjectGame
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();
             var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
-            _canvas.Begin(pose.Eye, front, blend, time, turns); Folk.Needed.Begin(game);
+            _canvas.Begin(pose.Eye, front, blend, time, turns); Folk.Needed.Begin(game); Folk.Tempers.World = game;
             Later.Come(game); _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)
             {
@@ -151,7 +151,7 @@ public sealed partial class ProjectGame
             int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);
             var ape = game.Ape;
             if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(_canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart) + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
-            if (ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; ape.Draw(_canvas); Blade.Paint.Outline(_canvas, game, ape, from); } game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
+            if (ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; ape.Draw(_canvas); Blade.Paint.Outline(_canvas, game, ape, from); ape.Marks?.Draw(_canvas); } game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             Thrown.Draw(_canvas, game);
             BellRope.Draw(_canvas, game);
