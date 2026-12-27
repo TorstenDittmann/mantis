@@ -21,6 +21,7 @@ internal static partial class Castle
     /// <summary>The middle of the board that he sits on, and the small door in the east wall, in the middle of its sill.</summary>
     public static readonly Vector3 Seat = new(0, 1.16f, -13.1f), Small = new(HalfX, 0, -HalfZ + 6);
     private static readonly Vector3 Letter = new(1.72f, .62f, -11.9f);
+    internal static Vector3 LetterAt => Hall + Letter + new Vector3(-.1f, .03f, 0);
     private static readonly Look Bear = new("canvas", new Wear(.1f, 0) { Both = true, Uneven = .9f, Tint = new(.075f, .055f, .045f, .4f) });
     private static bool Burns(ProjectGame w, int basin) => w.Fact("castle.fires").Contains((char)('a' + basin));
     /// <summary>Whether the eye is in the hall, and whether it can see into it.</summary>

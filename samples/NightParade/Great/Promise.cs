@@ -85,7 +85,7 @@ internal sealed class Promise : Hunt
         if (it.Hostile && o.Y < -.55f && MathF.Abs(o.X) < 1 && MathF.Abs(o.Z) < 1.8f) { if (++n.Pit % 70 == 60) { h.Bitten(5, h.Feet - h.Ahead, "root"); w.Cue("roots-grow", h.Feet, 1.2f); w.Once("“That is not your bed.”", 220); } } else n.Pit = 0;
         if (it.Mood == Care.Lies)
         {
-            n.Laid++; r.Snap = true; r.Light = n.Laid < 90 ? 0 : .42f; r.Rate = .10f; if (n.Laid == 50) { it.Down = true; it.Place(Roots.Grave + new Vector3(0, -1.16f, 1.12f), new(0, 0, -1), Care.Lies); w.Cue("cloth", Roots.Grave, 1); } n.Earth += (n.Strokes / 8f - n.Earth) * .06f; if (n.Strokes == 3 && n.Wait == 20) w.Tell("Her hand has come out once more, and has pulled the earth a little closer.", 300);
+            n.Laid++; r.Snap = true; r.Light = n.Laid < 90 ? 0 : .42f; r.Rate = .10f; if (n.Laid == 50) { if (Roots.Pit(w) is { } rim) h.Feet = rim; it.Down = true; it.Place(Roots.Grave + new Vector3(0, -1.16f, 1.12f), new(0, 0, -1), Care.Lies); w.Cue("cloth", Roots.Grave, 1); } n.Earth += (n.Strokes / 8f - n.Earth) * .06f; if (n.Strokes == 3 && n.Wait == 20) w.Tell("Her hand has come out once more, and has pulled the earth a little closer.", 300);
             if (n.Strokes >= 8 && n.Wait <= 0) End(w, Verdict.Settled);
         }
         if (it.Mood == Care.Falls) { r.Snap = true; r.Light = it.Ticks < 260 ? 0 : .10f; if (it.Ticks is 40 or 90 or 150 or 210) w.Cue("roots-tear", h.Feet + new Vector3(SinCos(it.Ticks).Sin * 9, 2, SinCos(it.Ticks).Cos * 9), 1.1f - it.Ticks / 300f); if (it.Ticks > 520) { it.Go(Care.Gone); w.Finish(n.Close); } }

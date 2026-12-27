@@ -32,6 +32,7 @@ internal static class Neighbours
     private static string Next(ProjectGame w, string id, params string[] lines) { int i = int.TryParse(w.Fact("said." + id), out int n) ? n : 0; w.Facts["said." + id] = $"{i + 1}"; return lines[Math.Min(i, lines.Length - 1)]; }
     private static string Line(ProjectGame w, string id)
     {
+        if (Tale.Givers.First(w, id) is { } first) return first;
         bool night = Tokowa.Where(w, id == "sen" ? "denzo" : id) is { Sits: true, Does: Folk.Work.None }, over = w.Fact("hunt.roots") is not ("" or null);
         if (over) return id == "sen" ? "“I look at her every morning now,” says Sen. “We get on.”" : "“Kume went first,” says Denzo. “We had forgotten how one digs.”";
         if (night) return id switch { "umeno" => "“It stands there and does not cry,” says Umeno. “I would like it better if it cried.”", "kyubei" => "“Somebody has to look,” says Kyubei. He looks at the road, and not at you.", _ => "“Last night it came as far as the cord,” says Kume." };
