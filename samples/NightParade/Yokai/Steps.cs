@@ -11,7 +11,14 @@ namespace MantisProject.Yokai;
 /// </summary>
 internal static class Steps
 {
-    public static (string Do, Vector3 At)? Next(ProjectGame w, string id) => w.Chapter != Chapter.Free ? null : id switch
+    public static (string Do, Vector3 At)? Next(ProjectGame w, string id)
+    {
+        // Whoever has slept above the teahouse first has to come down again: the door, the head of the stair, its foot.
+        if (Now(w, id) is not { } step) return null; var p = w.Hunter.Feet; var up = Homes.Loft.Middle; if (p.Y < Homes.Loft.Foot.Y + .5f || p.Y > up.Y + 2 || Far(p, up) > 6 || Far(step.At, up) < 6) return step;
+        return Homes.Loft.Way(p, false) is { } down ? step with { At = down + new Vector3(0, 1, 0) } : step;
+    }
+
+    private static (string Do, Vector3 At)? Now(ProjectGame w, string id) => w.Chapter != Chapter.Free ? null : id switch
     {
         "mill" => Mill(w), "otama" => Otama_(w), "lantern" => Lantern(w), "let" => Let(w), "leaves" => Leaves(w), "count" => Count(w), "silk" => Silk_(w), "wet" => Wet(w), _ => null
     };
@@ -55,7 +62,7 @@ internal static class Steps
 
     private static bool Night(ProjectGame w) => w.Hour is > 18.3f or < 5;
     /// <summary>By day, for what begins only in the evening. In the night nobody has to wait for the next one: then there is nothing to do here.</summary>
-    private static (string, Vector3)? Evening(ProjectGame w) => w.Hour is > 5.5f and < 18 ? ("Sleep above the teahouse in Momiji until the evening [look]", Homes.Loft.Pillow) : ("Wait in Momiji until it is dark", Ground.On(Tale.Town.Tea));
+    private static (string, Vector3)? Evening(ProjectGame w) => w.Hour is > 5.5f and < 18 && Tale.Steps.Bed(w) is { At: { } bed } sleep ? (sleep.Do, bed) : ("Wait in Momiji until it is dark", Ground.On(Tale.Town.Tea));
     private static (string, Vector3) Paper(string which, float along, float up) => ($"Take the paper {which} from the board [look]", Tale.Town.Board(along, up));
 
     // ---------------------------------------------------------------- a face at the windows
@@ -85,12 +92,12 @@ internal static class Steps
         if (now == "")
         {
             bool dark = Air.Dark(w); (string, Vector3)? Asks(string says, params string[] who) => w.Souls.Where(s => s.Here && who.Contains(s.Id)).OrderBy(s => Far(s.Feet, h.Feet)).FirstOrDefault() is { } soul ? (says, soul.Feet + new Vector3(0, 1.45f, 0)) : null;
-            if (w.Fact("lantern.word") == "") return dark || w.Fact("mill.night") == "" ? null : Asks("Walk past the people in Momiji and listen to what they say about a light", "shichi", "otama", "jinbei");
+            if (w.Fact("lantern.word") == "") return dark || w.Fact("mill.night") == "" ? null : Asks("Walk past the people in Momiji and listen to what they say about a light", "shichi", "otama", "jinbei") ?? ("Go to Momiji and listen to what people say about a light", Ground.On(Tale.Town.Tea));
             if (h.Lamp.Where == LampAt.Lost) return Soul(w, "shichi", "Ask the tea seller for a lantern [look]"); if (!dark) return w.Fact("lantern.led") != "" && w.Fact("lantern.home") == "" && Asks("Ask in Momiji where the light goes home to. Walk up to them and listen", "otama", "jinbei", "kichi") is { } asks ? asks : Evening(w);
             if (w.Fact("lantern.tonight") is "2" || w.Fact("lantern.tonight") == "1" && w.Fact("lantern.led") == "") return null;
             float s0 = Walker.On(h.Feet).S;
             if (w.Walker is { Here: true, Mood: WalkerMood.Behind } behind) return behind.Room ? ("Say “After you” and let it pass [look]", h.Eyes + h.Sight) : ("Somebody walks behind you. Step off the road and stand still", Walker.At(s0) + Scale(Right(Unit(Flat(Walker.At(s0 + 1) - Walker.At(s0 - 1)))), 4));
-            float mill = Walker.On(Isle.Of("mill").At).S, door = Walker.On(Teahouse.Door).S; var (s, off) = Walker.On(h.Feet); if (off > 25 || s < 60) s = 60; return ("Walk along the mill road in the dark until you see a light", Walker.At(Math.Clamp(s + 9 * (door > s ? 1 : -1), 64, mill - 22)));
+            float mill = Walker.On(Isle.Of("mill").At).S, door = Walker.On(Teahouse.Door).S; var (s, off) = Walker.On(h.Feet); if (off > 25) s = 0; return ("Walk along the mill road in the dark until you see a light", Walker.At(Math.Clamp(s + 9 * (door > s ? 1 : -1), 9, mill - 22)));
         }
         if (Teahouse.Now_(w) is not { } light) return ("Look for the light on the road", Teahouse.Door); var heart = light.Heart;
         if (light.Mood == SpiritMood.Plead) return (light.Ticks < LastFlame.Over ? "It is out. Wait what becomes of the flame" : Teahouse.Right_(w) ? "Decide: end it [fire], hold to bind it [scroll], or tell it that the last guest is home [look]" : "End it [fire]", heart);
@@ -214,7 +221,9 @@ internal static class Steps
         if (n.Carried)
         {
             // She goes exactly where one has gone. In a ring she crosses herself.
-            var middle = new Vector3(-1261.2f, 0, 596.5f); var from = Flat(h.Feet - middle); if (Length(from) > 2.6f) return ("She will follow your footprints. Carry the child to this open ground", Ground.On(middle, 1));
+            var middle = new Vector3(-1261.2f, 0, 596.5f); var from = Flat(h.Feet - middle); int trodden = Prints.Of(w).All.Where(q => ReferenceEquals(q.Who, h) && Far(q.At, middle) is > .6f and < 2.4f).Sum(q => 1 + q.Again);
+            // Whoever stays in the ring stands in her way. Two rounds are enough.
+            if (trodden >= 24) return ("The circle lies there. Walk on along the road now, and do not stop", Ground.On(new(MathF.Min(h.Feet.X, -1261) - 8, 0, 599.5f), 1)); if (Length(from) > 2.6f) return ("She will follow your footprints. Carry the child to this open ground", Ground.On(middle, 1));
             var (s, c) = SinCos(Math.Atan2(from.Z, from.X) + .75); return ("Walk round and round in a small circle, until she ties herself into a knot", Ground.On(middle + new Vector3(1.5f * c, 0, 1.5f * s), 1));
         }
         if (n.Mood is Wets.Reads or Wets.Seeks or Wets.Under && n.Lies_ != null) { var slab = WetWoman.Slabs.MinBy(q => Far(h.Feet, new(q.X, 0, q.Z))); return ("She reads your footprints. Stand still on a flat stone, it takes none", Ground.On(new(slab.X, 0, slab.Z), slab.High)); }
