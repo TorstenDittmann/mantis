@@ -95,7 +95,10 @@ internal sealed class Spirit : Foe
                 if (Ticks > 170) { Husk = (Joints, true); Lodged = true; Yours.Taken = true; Yours.Lit = true; Glow = .5f; Go(SpiritMood.Lodge); _w.Cue("breath", Yours.At, 1); }
                 break;
             case SpiritMood.Lodge: Lodging(h); break;
-            case SpiritMood.Plead: up = .44f; Glow += (.16f - Glow) * .05f; break;
+            case SpiritMood.Plead:
+                // The light is gone. When all is dark again there is still an ember, and it opens its eyes once more.
+                up = .44f; Glow = Ticks < LastFlame.Over - 30 ? 0 : Glow + (.45f - Glow) * .05f; if (Ticks == LastFlame.Leaps) _w.Cue("burn", Head, 1); if (Ticks == 20) _w.Cue("paper", Heart, 1.2f); if (Ticks == LastFlame.Lands && Husk.Lies) _w.Cue("burn", Husk.Joints.Fire, 1.4f); if (Ticks == LastFlame.Over - 26) _w.Cue("breath", Head, .9f);
+                break;
         }
         if (Mood == SpiritMood.Lodge) { Stand(); return; }
         if (face && far > .2f) Ahead = Turn(Ahead, toward, .08f); if (speed > 0) { var old = Feet; Feet = Ground.Walk(Feet, Scale(way, speed / 60), .22f); if (Far(old, Feet) < .002f && Ticks % 40 == 39) _side = -_side; }
@@ -121,7 +124,7 @@ internal sealed class Spirit : Foe
 
     private void Rest(int ticks) { Go(SpiritMood.Stalk); _wait = (int)(ticks * (Lodged ? .7f : 1)); }
     private void After() { if (Health <= 0) Fall(); else Rest(12); }
-    private void Fall() { Health = 0; Go(SpiritMood.Plead); _w.Cue("ring-fall", Head, 1); }
+    private void Fall(bool cut = false) { Health = 0; LastFlame.Begin(_w, this, cut); Go(SpiritMood.Plead); _w.Cue("ring-fall", Head, 1); }
     public void Anger() { _w.Cue("burn", Head, .8f); Go(SpiritMood.Laugh); }
 
     private void Choose(float far)
@@ -133,7 +136,7 @@ internal sealed class Spirit : Foe
     private (string Act, int Since) Pose() => Mood switch
     {
         SpiritMood.Lead => ("carried", Ticks), SpiritMood.Wait or SpiritMood.Stalk => ("still", 200), SpiritMood.Snap => ("spring", Ticks), SpiritMood.Spit => ("spit", Ticks), SpiritMood.Laugh => ("laugh", Ticks), SpiritMood.Hurt => ("hurt", Ticks),
-        SpiritMood.Out => ("dark", Ticks), SpiritMood.Lodge => Ticks > 60 ? ("gape", Ticks - 60) : ("still", Ticks), _ => ("gutter", Ticks)
+        SpiritMood.Out => ("dark", Ticks), SpiritMood.Plead => (Ticks < LastFlame.Over - 30 ? "spent" : "ember", Ticks), SpiritMood.Lodge => Ticks > 60 ? ("gape", Ticks - 60) : ("still", Ticks), _ => ("gutter", Ticks)
     };
 
     private void Stand()
@@ -163,7 +166,7 @@ internal sealed class Spirit : Foe
         if (how == "fire") { if (!Lodged) { Glow = Math.Min(1, Glow + .5f); _w.Teach("lantern-fire"); } return 0; }
         bool open = Open; var push = Unit(Flat(Feet - _w.Hunter.Feet)); float cost = force * (open ? .95f : .42f) * (part == Lid ? .5f : part == Mouth ? 1.15f : 1); Health -= cost; Hurt[part] += cost; _motion.Push(Scale(push, .8f + .06f * force)); Glow = Math.Max(.02f, Glow - (open ? .04f : .025f)); _w.Cue("paper", at, 1.2f); _w.Cue("cut", at, .6f); if (part == Lid) _w.Cue("wood", at, .8f);
         if (!open && Mood == SpiritMood.Stalk && cost > 2.4f) Go(SpiritMood.Hurt);
-        if (!Lodged && Health <= 50) { Health = 50; Go(SpiritMood.Out); _w.Stop(6); } else if (Health <= 0) Fall(); return cost;
+        if (!Lodged && Health <= 50) { Health = 50; Go(SpiritMood.Out); _w.Stop(6); } else if (Health <= 0) Fall(true); return cost;
     }
     /// <summary>Its own name lets it forget for a moment what it wanted. A strange one makes it blaze.</summary>
     public override void Named(bool right) { if (right) { Glow = .1f; Go(SpiritMood.Gutter); } else { Glow = 1; Fury += .3f; Anger(); } }
@@ -173,15 +176,15 @@ internal sealed class Spirit : Foe
     {
         "lantern-snap" => "[guard] Turn it away, when it has folded flat", "lantern-spit" => "[step] Out of its breath", "lantern-gutter" => "It is nearly out. It looks for a light.", "lantern-fire" => "It drinks the fire.", _ => ""
     };
-    public override void Draw(Canvas canvas) { if (canvas.Sees(Feet, 2, 160)) SpiritPicture.Of(this).Draw(canvas, this); Scraps.Draw(canvas, _w); }
+    public override void Draw(Canvas canvas) { if (canvas.Sees(Feet, 2, 160)) SpiritPicture.Of(this).Draw(canvas, this, _w); Scraps.Draw(canvas, _w); }
 }
 
 /// <summary>The picture of one of them, and of the empty paper that it leaves.</summary>
 internal sealed class SpiritPicture
 {
     private static readonly ConditionalWeakTable<Spirit, SpiritPicture> All = []; public static SpiritPicture Of(Spirit s) => All.GetValue(s, _ => new());
-    private readonly LanternShape _shape = new(), _husk = new();
-    public void Draw(Canvas canvas, Spirit s) { _shape.Draw(canvas, s.Earlier, s.Joints, s.Lodged ? .37f : .3f, false, s.Size); if (s.Husk.Lies) { var j = s.Husk.Joints; j.Flame = 0; _husk.Draw(canvas, j, j, .3f); } }
+    private readonly LanternShape _shape = new(), _husk = new(); private readonly Mesh _face = LastFlame.Sheet;
+    public void Draw(Canvas canvas, Spirit s, ProjectGame w) { _shape.Draw(canvas, s.Earlier, s.Joints, s.Lodged ? .37f : .3f, false, s.Size); if (s.Husk.Lies) { var j = s.Husk.Joints; float back = LastFlame.Back(canvas, w); j.Flame = 2.6f * back; j.Awake = j.Shade = back; j.Reach = back; _husk.Draw(canvas, j, j, .3f); } }
 }
 
 /// <summary>What flies from paper when it is cut: scraps that sail down and stay, and sparks that go up and are gone.</summary>
