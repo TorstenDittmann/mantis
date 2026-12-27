@@ -46,7 +46,7 @@ internal static class Lagoon
     private static readonly WaterLook Dark = WaterLook.River with { Absorption = new(1.1f, .62f, .95f), Scatter = new(.010f, .017f, .008f), Turbidity = 1.6f, Foam = 0, Painted = true };
     private static readonly Lazy<Water> Still = new(() => new(Level, new WaterWaves(new(.6f, .4f), 4, .008f), new WaterBed(new(-200, 280), 156, Woods.Heights.At, 313).Basin(new(-128, 349), Level)) { Ripples = new(160, .25f) });
     private static WaterGeometry? _drawn; private static long _tick = -1;
-    private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(new(-120, Level, 356), new(52, .30f, 40), 6, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; return one; })();
+    private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(new(-120, Level, 356), new(52, .30f, 40), 6, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; (one.Smallest, one.Every) = (8, 2); return one; })();
 
     /// <summary>Draws the water. The ferry lies in it.</summary>
     public static bool Pour(Canvas canvas, long tick, Coast.Ferry? ferry = null, Func<WaterLook, WaterLook>? under = null)

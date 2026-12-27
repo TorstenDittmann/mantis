@@ -123,7 +123,7 @@ internal sealed class PondPicture
     // A mirror stands at one height. While the water climbs, the nearer one of two serves: it is a hand too high or too low, and waves hide that.
     private static LiveReflection High => field ??= Mirrors(LiveReflection.Floor(MillPond.Middle + new Vector3(0, MillPond.Flood, 0), new(18, .28f, 18), 1, 512));
     // Waves hide which trees behind the house are simple ones.
-    private static LiveReflection Mirrors(LiveReflection one) { one.Layers = Shades.Mirrored; one.LodError = 4; return one; }
+    private static LiveReflection Mirrors(LiveReflection one) { one.Layers = Shades.Mirrored; one.LodError = 4; (one.Smallest, one.Every) = (8, 2); return one; }
     /// <summary>Where the water has been the mud is dark and shines, and it dries over the width of two hands.</summary>
     private static Mesh Wet => field ??= Soaked(0);
     private static Mesh WetHigh => field ??= Soaked(MillPond.Flood);

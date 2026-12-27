@@ -13,7 +13,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 internal sealed record Shot(string Name, float[] Eye, float[] Target, float Tick, bool Live, int Budget, bool Truth,
-    bool Car, bool Walker, bool Post, bool Hdr, bool Seek, bool Screen, bool Temporal, bool Mirror);
+    bool Car, bool Walker, bool Post, bool Hdr, bool Seek, bool Screen, bool Temporal, bool Mirror, int Every);
 internal sealed record Study(int Width, int Height, Shot[] Shots);
 
 [JsonSerializable(typeof(Study))]
@@ -94,6 +94,7 @@ internal static partial class Program
         scene.Reflections = shot.Screen ? new ScreenReflections() : null;
         scene.Temporal = shot.Temporal ? new TemporalAntialiasing() : null;
         scene.LiveReflectionBudget = shot.Budget;
+        foreach (var mirror in _mirrors) mirror.Every = shot.Every;
         if (shot.Live) scene.LiveReflections.AddRange(shot.Mirror ? _mirrors : [_probe]);
         foreach (var mirror in shot.Truth ? [Matrix4x4.Identity, Matrix4x4.CreateScale(1, -1, 1)] : new[] { Matrix4x4.Identity })
         {
