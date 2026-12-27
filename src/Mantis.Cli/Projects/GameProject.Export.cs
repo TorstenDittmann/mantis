@@ -102,6 +102,9 @@ internal sealed partial class GameProject
                     if (files) ReadAssets(assets => Link(Path.Combine(directory, "index.html"),
                         AssetFiles.Write(assets, Path.Combine(directory, AssetPacks.Folder))), token);
                     // `mantis live` moves the runtime to another folder and serves it from this computer.
+                    // The browser keeps compiled shaders for each game.
+                    if (options.Platform == "web")
+                        Mark(Path.Combine(directory, "index.html"), "mantis-game", System.Net.WebUtility.HtmlEncode(Path.GetFileName(Path.TrimEndingDirectorySeparator(_path))));
                     if (options.Platform == "web" && !properties.Contains("-p:MantisLive=true")) Preload(directory);
                 },
                 kind, Executable);

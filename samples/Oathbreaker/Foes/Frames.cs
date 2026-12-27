@@ -14,7 +14,7 @@ internal sealed class Frame
     public float UpperArm { get; private init; }
     public float Forearm { get; private init; }
 
-    public const int Jaw = Rig.Count, FingersL = Jaw + 1, TipsL = Jaw + 2, ThumbL = Jaw + 3, FingersR = Jaw + 4, TipsR = Jaw + 5, ThumbR = Jaw + 6, Extra = Jaw + 7;
+    public const int Jaw = Rig.Count, FingersL = Jaw + 1, TipsL = Jaw + 2, ThumbL = Jaw + 3, FingersR = Jaw + 4, TipsR = Jaw + 5, ThumbR = Jaw + 6, Extra = Jaw + 7, TailL = Extra, TailR = Extra + 1;
 
     /// <summary>Starved and stretched: arms a quarter longer than a man's, hands that end in claws.</summary>
     public static readonly Frame Strigoi = Of(joints =>
@@ -26,6 +26,9 @@ internal sealed class Frame
             Move(joints, l ? Rig.Shield : Rig.Sword, wrist - new Vector3(0, .1f, 0));
         }
         joints.Add(("jaw", Rig.Head, new(0, 1.690f, .012f))); Hands(joints, .785f, .100f, .056f, .172f);
+        // Ends of the wrappings hanging from the outside of each wrist.
+        joints.Add(("tail.L", Rig.ForeL, joints[Rig.HandL].At + new Vector3(.030f, .010f, -.012f)));
+        joints.Add(("tail.R", Rig.ForeR, joints[Rig.HandR].At + new Vector3(-.030f, .010f, -.012f)));
     });
     /// <summary>Everyone who can wear the knight's armour, with a jaw and fingers for those who show them.</summary>
     public static readonly Frame Man = Of(joints => { joints.Add(("jaw", Rig.Head, new(0, 1.690f, .012f))); Hands(joints, .923f, .085f, .040f, .195f); });

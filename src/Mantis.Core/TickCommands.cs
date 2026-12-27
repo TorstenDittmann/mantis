@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Mantis.Core;
 
 /// <summary>An operation on a particular lifetime of a game object. Lower phases run first.</summary>
@@ -10,45 +12,61 @@ public readonly record struct TickCommand<T>(int Phase, int Entity, long Generat
 /// </summary>
 public sealed class TickCommands<T>
 {
-    private readonly List<(TickCommand<T> Command, int Order)> _waiting = [];
-    private TickCommand<T>[] _batch = [];
-    private int _previous;
+    private List<TickCommand<T>> _waiting = [], _batch = [];
+    private int[] _order = [];
+    private Comparison<int>? _compareIndices;
     private bool _ordered = true;
     public int Count => _waiting.Count;
 
-    private static int Compare(TickCommand<T> a, TickCommand<T> b) =>
-        (a.Phase, a.Entity, a.Generation, a.Issuer).CompareTo((b.Phase, b.Entity, b.Generation, b.Issuer));
+    private static int Compare(in TickCommand<T> a, in TickCommand<T> b)
+    {
+        if (a.Phase != b.Phase) return a.Phase.CompareTo(b.Phase);
+        if (a.Entity != b.Entity) return a.Entity.CompareTo(b.Entity);
+        if (a.Generation != b.Generation) return a.Generation.CompareTo(b.Generation);
+        return a.Issuer.CompareTo(b.Issuer);
+    }
+
+    private int CompareIndices(int left, int right)
+    {
+        var items = CollectionsMarshal.AsSpan(_waiting);
+        int order = Compare(items[left], items[right]);
+        return order == 0 ? left.CompareTo(right) : order;
+    }
 
     public void Enqueue(TickCommand<T> command)
     {
-        if (_ordered && Count > 0 && Compare(_waiting[^1].Command, command) > 0) _ordered = false;
-        _waiting.Add((command, Count));
+        if (_ordered && Count > 0 && Compare(CollectionsMarshal.AsSpan(_waiting)[^1], command) > 0) _ordered = false;
+        _waiting.Add(command);
     }
 
     /// <summary>The returned span lasts until the next drain or reset.</summary>
     public ReadOnlySpan<TickCommand<T>> Drain()
     {
-        if (!_ordered)
-            _waiting.Sort(static (a, b) =>
-            {
-                int order = Compare(a.Command, b.Command);
-                return order == 0 ? a.Order.CompareTo(b.Order) : order;
-            });
-        _ordered = true;
-        if (_batch.Length < Count) _batch = new TickCommand<T>[_waiting.Capacity];
-        else if (Count < _previous) _batch.AsSpan(Count, _previous - Count).Clear();
-        _previous = Count;
-        var span = _batch.AsSpan(0, Count);
-        for (int i = 0; i < span.Length; i++) span[i] = _waiting[i].Command;
+        _batch.Clear();
+        if (_ordered)
+        {
+            // Keep the returned storage separate from writes during consumption.
+            (_batch, _waiting) = (_waiting, _batch);
+            return CollectionsMarshal.AsSpan(_batch);
+        }
+
+        // Sort small indices and move each payload once. The original index breaks ties.
+        if (_order.Length < Count) _order = new int[_waiting.Capacity];
+        var order = _order.AsSpan(0, Count);
+        for (int i = 0; i < order.Length; i++) order[i] = i;
+        order.Sort(_compareIndices ??= CompareIndices);
+        _batch.EnsureCapacity(Count);
+        var waiting = CollectionsMarshal.AsSpan(_waiting);
+        foreach (int i in order) _batch.Add(waiting[i]);
         _waiting.Clear();
-        return span;
+        _ordered = true;
+        return CollectionsMarshal.AsSpan(_batch);
     }
 
     public void Reset()
     {
         _waiting.Clear();
         _ordered = true;
-        _batch.AsSpan(0, _previous).Clear();
-        _previous = 0;
+        _batch.Clear();
     }
 }
