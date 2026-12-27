@@ -36,10 +36,10 @@ internal static class Steps
 
     private static (string, Vector3)? OnStones(ProjectGame w)
     {
-        if (!Hands.Has(w, "leap") || w.Fact("windstones.all") != "") return null; var next = WindStones.Handles(w).FirstOrDefault(x => w.Fact(x.Id) == ""); return next != null ? ("[look] " + next.Text, next.At) : ("[step] Leap from the tongue of rock to the furthest stone", WindStones.Middle);
+        if (!Hands.Has(w, "leap") || w.Fact("windstones.all") != "") return null; var next = WindStones.Handles(w).FirstOrDefault(x => w.Fact(x.Id) == ""); return next != null ? ("[look] " + next.Text, next.At) : WindStones.Onward(w.Hunter.Feet);
     }
 
-    private static (string, Vector3)? InSaddle(ProjectGame w) => !Hands.Has(w, "guard") ? null : !Saddle.Held(w) ? ("[guard] Stand before his shield and hold three gusts of the wind", Saddle.Front) : w.Fact("saddle.hat") == "" ? ("[look] Look at what he has left", Saddle.Front) : null;
+    private static (string, Vector3)? InSaddle(ProjectGame w) => !Hands.Has(w, "guard") ? null : !Saddle.Held(w) ? ("[guard] Go past the man with the shield, stand close in front of him with your face to the wind, and hold three gusts", Saddle.Front) : w.Fact("saddle.hat") == "" && Saddle.Handles(w).FirstOrDefault(x => x.Id == "saddle.hat") is { } hat ? ("[look] Look at the hat he has left", hat.At) : null;
 
     private static (string, Vector3)? OnRoad(ProjectGame w)
     {

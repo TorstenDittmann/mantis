@@ -29,7 +29,7 @@ internal sealed class Angler
     private Vector3 Goes => new(Side * 2.45f, .12f, Stands + .75f);
     private float Dice(int k) => SeededNoise.At((int)_dice, k, 0, 4730);
 
-    private void Drops(ProjectGame w, Mine boat, int side) { Side = side; Held = true; _on = false; (_in, _inWas, _tug, _ran, _bite, _shown, _still) = (0, 0, 0, 0, 0, 0, 0); _dice = (uint)(w.Tick % 1000003); _wait = 420 + (int)(700 * Dice(1)); w.Cue("wade", boat.To(Goes), .12f); w.Once("[use] Pull when it knocks", 300); }
+    private void Drops(ProjectGame w, Mine boat, int side) { Side = side; Held = true; _on = false; (_in, _inWas, _tug, _ran, _bite, _shown, _still) = (0, 0, 0, 0, 0, 0, 0); _dice = (uint)(w.Tick % 1000003); _wait = 420 + (int)(700 * Dice(1)); w.Cue("wade", boat.To(Goes), .12f); w.Once("[look] Pull when it knocks", 300); }
     private void Ends() { Held = _on = false; _shown = _bite = 0; }
 
     /// <summary>One step of the boat with the line in the hands. It takes the hands away from the oar.</summary>

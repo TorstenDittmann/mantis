@@ -86,7 +86,7 @@ internal static class Saddle
             bool narrow = s > Stands && s < Before_; if (n.Ticks <= 0) n.Ticks = narrow && n.Since < 900 ? Narrow : Every; n.Ticks--; wants = n.Ticks < Gathers ? .30f + .55f * (1 - n.Ticks / (float)Gathers) : .30f; var from = Ahead(s);
             // It stands against whoever walks, all the time, and then it takes a breath.
             if (!h.Guarding && h.Act is not (Act.Thrown or Act.Down)) h.Feet = Ground.Walk(h.Feet, Scale(from, -.0125f), .34f);
-            if (n.Ticks == Gathers) w.Cue("saddle-gathers", h.Eyes + Scale(from, 9), 1); if (n.Ticks == Gathers && Hands.Has(w, "guard")) w.Once("[aim] Stand against it", 150);
+            if (n.Ticks == Gathers) w.Cue("saddle-gathers", h.Eyes + Scale(from, 9), 1); if (n.Ticks == Gathers && Hands.Has(w, "guard")) w.Once("[guard] Stand against it", 150);
             if (n.Ticks == 0)
             {
                 wants = 1; n.Blows = 1; w.Facts["saddle"] = "met"; w.Cue("saddle-gust", h.Eyes + Scale(from, 2), 1); bool stands = h.Gust(from, s > Stands ? 7.5f : 4.6f);
