@@ -20,6 +20,9 @@ public sealed class DynamicInstances
     internal const int MinTrackedCount = 64;
     internal const int LargeCount = 256;
     private int[]? _changes;
+    // One stamp per visibility block survives ring wrap, independent of how many
+    // meshes, views and physical buffers still need an older revision.
+    private ulong[]? _blockRevisions;
 
     /// <summary>Create storage for a fixed number of entries. Initialize them before drawing.</summary>
     public DynamicInstances(int count)
@@ -52,19 +55,33 @@ public sealed class DynamicInstances
                 // Both log sizes are powers of two so wrapping takes one mask per edit.
                 var edits = _changes ??= new int[_values.Length < LargeCount ? 64 : 512];
                 edits[(int)(Revision & (ulong)(edits.Length - 1))] = index;
+                if (Count >= LargeCount)
+                {
+                    var blocks = _blockRevisions ??= new ulong[(Count + InstanceBlocks.Size - 1) / InstanceBlocks.Size];
+                    blocks[index / InstanceBlocks.Size] = Revision;
+                }
             }
         }
     }
 
     /// <summary>
-    /// Collect sorted runs since a consumer's own revision. Pass zero for a new buffer. When history
-    /// or output space is insufficient, return one run covering everything. Reading does not clear history.
+    /// Collect sorted runs covering changes since a consumer's own revision. Pass zero for a new buffer.
+    /// Large buffers can include unchanged neighbors to fit the supplied space, or whole blocks after
+    /// the exact history wraps. Small buffers fall back to a full run. Reading never clears history.
     /// </summary>
     public int ChangesSince(ulong revision, Span<InstanceRange> ranges)
     {
         if (revision == Revision) return 0;
         if (ranges.IsEmpty) throw new ArgumentException("Leave space for at least one range.", nameof(ranges));
-        if (revision != 0 && revision < Revision && _changes != null && Revision - revision <= (ulong)_changes.Length)
+        if (revision == 0 || revision > Revision || _changes == null ||
+            (Revision - revision > (ulong)_changes.Length && _blockRevisions == null))
+        {
+            ranges[0] = new(0, Count);
+            return 1;
+        }
+
+        int runs = 0;
+        if (Revision - revision <= (ulong)_changes.Length)
         {
             int count = (int)(Revision - revision);
             Span<int> indices = stackalloc int[count];
@@ -79,22 +96,64 @@ public sealed class DynamicInstances
                 if (i > 0 && indices[i] < indices[i - 1]) ordered = false;
             }
             if (!ordered) indices.Sort();
-            int runs = 0;
             for (int i = 0; i < count;)
             {
-                if (runs == ranges.Length)
+                if (runs == ranges.Length && _blockRevisions == null)
                 {
                     ranges[0] = new(0, Count);
                     return 1;
                 }
                 int start = indices[i++], end = start;
                 while (i < count && indices[i] <= end + 1) end = indices[i++];
-                ranges[runs++] = new(start, end - start + 1);
+                Append(ranges, ref runs, start, end + 1);
             }
-            return runs;
         }
-        ranges[0] = new(0, Count);
-        return 1;
+        else
+        {
+            int next = 0;
+            while (NextChangedBlocks(revision, next, out int first, out int end))
+            {
+                Append(ranges, ref runs, first * InstanceBlocks.Size, Math.Min(end * InstanceBlocks.Size, Count));
+                next = end;
+            }
+        }
+        return runs;
+    }
+
+    // Bounds can consume every dirty block directly, without bridging gaps to fit a copy budget.
+    internal bool NextChangedBlocks(ulong revision, int next, out int first, out int end)
+    {
+        var blocks = _blockRevisions!;
+        first = next;
+        while (first < blocks.Length && blocks[first] <= revision) first++;
+        end = first;
+        while (end < blocks.Length && blocks[end] > revision) end++;
+        return first < end;
+    }
+
+    private static void Append(Span<InstanceRange> ranges, ref int runs, int start, int end)
+    {
+        if (runs == ranges.Length)
+        {
+            // Keep the largest gaps open. The new run may be cheaper to join to
+            // its neighbor than any earlier pair. Only overflow pays for this scan.
+            int join = runs, gap = start - (ranges[^1].Start + ranges[^1].Count);
+            for (int i = 1; i < runs; i++)
+            {
+                int distance = ranges[i].Start - (ranges[i - 1].Start + ranges[i - 1].Count);
+                if (distance < gap) (join, gap) = (i, distance);
+            }
+            int left = ranges[join - 1].Start;
+            if (join == runs)
+            {
+                ranges[^1] = new(left, end - left);
+                return;
+            }
+            ranges[join - 1] = new(left, ranges[join].Start + ranges[join].Count - left);
+            ranges[(join + 1)..].CopyTo(ranges[join..]);
+            runs--;
+        }
+        ranges[runs++] = new(start, end - start);
     }
 
     internal static DynamicInstances? Owner(Instance[] values) =>

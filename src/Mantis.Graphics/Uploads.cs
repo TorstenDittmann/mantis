@@ -39,6 +39,8 @@ public partial class GpuHost
     public int GeometryBuffers => _buffers.Count;
     /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
     public long GeometryBytes { get; private set; }
+    /// <summary>Number of instance buffer regions staged in this upload.</summary>
+    public int InstanceUploadCopies { get; private set; }
     /// <summary>Bytes copied to instance buffers in this upload, including full replacements.</summary>
     public long InstanceUploadBytes { get; private set; }
     /// <summary>
@@ -86,6 +88,7 @@ public partial class GpuHost
         size = checked(size + mapBytes);
         _direct = 0;
         InstanceUploadBytes = 0;
+        InstanceUploadCopies = 0;
         ContinueOrdering();
 
         UploadCacheHits = 0;
@@ -335,6 +338,7 @@ public partial class GpuHost
                     if (baseline != 0 && instances.Length >= DynamicInstances.MinTrackedCount &&
                         DynamicInstances.Owner(instances) is { } owner && owner.Revision == revision &&
                         PatchInstances(pass, handle, instances, owner, baseline)) continue;
+                    InstanceUploadCopies++;
                     InstanceUploadBytes += bytes;
                 }
                 var target = StageGPUBuffer(pass, new GPUBufferRegion { Buffer = handle, Size = (uint)bytes });
@@ -492,7 +496,7 @@ public partial class GpuHost
 
     private bool PatchInstances(nint pass, nint handle, Instance[] values, DynamicInstances owner, ulong baseline)
     {
-        // Limit copy commands on a small buffer. ChangesSince falls back to the whole buffer on overflow.
+        // Limit copy commands and include any gaps bridged by ChangesSince in the density check.
         Span<InstanceRange> ranges = stackalloc InstanceRange[values.Length < DynamicInstances.LargeCount ? 4 : 128];
         int count = owner.ChangesSince(baseline, ranges);
         int changed = 0;
@@ -506,6 +510,7 @@ public partial class GpuHost
             data.CopyTo(StageGPUBuffer(pass, region));
         }
         _direct -= (values.Length - changed) * stride;
+        InstanceUploadCopies += count;
         InstanceUploadBytes += changed * stride;
         return true;
     }

@@ -121,6 +121,17 @@ public sealed class InstanceBlocksTests
         foreach (int i in new[] { 0, 5, 63, 64, count - 1 }) live[i] = row[i];
         Check();
 
+        // Lose the first edit from the ring, then change winding repeatedly in
+        // another block. Refitting must include both, even on the return trip.
+        live[count - 1] = new(Matrix4x4.CreateTranslation(-100, 0, 0), Vector4.One);
+        for (int i = 0; i < 513; i++)
+            live[64] = i % 2 == 0 ? row[64] with { Model = mirror * row[64].Model } : row[64];
+        Check();
+        live[64] = row[64];
+        for (int i = 0; i < 513; i++)
+            live[count - 1] = i % 2 == 0 ? row[count - 1] : row[0];
+        Check();
+
         // A reader that missed the edit history must refresh even the earliest changed blocks.
         for (int i = 0; i < count; i++) live[i] = row[i] with { Model = mirror * row[i].Model };
         Check();
