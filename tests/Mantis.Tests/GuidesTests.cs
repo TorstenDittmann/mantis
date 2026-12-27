@@ -149,7 +149,7 @@ public sealed class GuidesTests
     public void TheCodeOfTheRecipesIsThatOfTheirExample()
     {
         string example = Regex.Replace(File.ReadAllText(Path.Combine(Repo(), "examples", "arena.cs")), @"\s+", " ");
-        var blocks = Regex.Matches(File.ReadAllText(Path.Combine(Repo(), "docs", "recipes.md")), "```csharp\n(.*?)```", RegexOptions.Singleline);
+        var blocks = Regex.Matches(File.ReadAllText(Path.Combine(Repo(), "docs", "recipes.md")).ReplaceLineEndings("\n"), "```csharp\n(.*?)```", RegexOptions.Singleline);
         Assert.True(blocks.Count > 10);
         Assert.All(blocks, block => Assert.Contains(Regex.Replace(block.Groups[1].Value, @"\s+", " ").Trim(), example));
     }
