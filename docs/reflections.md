@@ -50,6 +50,7 @@ Keep one `LiveReflection` object for each place and add it again every frame. Th
 - `Intensity` multiplies its light.
 - `Layers` chooses which batches it shows. Leave out what surrounds the center, such as a closed car, by giving that batch another `Batch.Layers` bit.
 - `LodError` (1 to 64) multiplies `Scene.LodPixelError` for the picture. Water with waves can show distant trees from a coarser level. With 4, a wood costs a fraction of its triangles.
+- `Smallest` leaves out batches that would be smaller than this many pixels of the picture. Zero, the default, shows everything.
 
 A scene accepts up to `LiveReflection.Limit` (4). Earlier ones take precedence where they overlap. They require `Scene.Lighting` and `Scene.Environment`.
 
@@ -68,6 +69,8 @@ private readonly LiveReflection _road = LiveReflection.Floor(new(0, 0, -3), new(
 - `size` is 256, 512, 1024 (default) or 2048 pixels along each edge of the picture. The picture covers the view of the camera, whatever its shape.
 
 Only surfaces that face up reflect it. Their normals may tilt a little, as between slabs or on moving water, and the reflection follows them. Roughness blurs it, more so for things that are far from the floor. A mirror covers screen reflections, because it knows more. It does not count for the budget, and rests when its box is out of view, when the camera is below the floor and for orthographic cameras. Camera views do not show it.
+
+Set `Every` to 2 to draw a mirror in every second frame only (up to 4). In between the last picture stays, and each surface finds its place in it for the camera of now, so a mirror of still things does not lag when the camera walks or turns. Only what moves is a frame late. The picture then covers 6 percent more than the view, for what comes in at the edges when the camera turns. All mirrors in view rest together, by the smallest `Every` among them.
 
 A mirror costs one more camera with the draws, shadows and lights of the main one, at `size` × `size` pixels, and one blur of its picture. It takes 19 bytes for each pixel, plus 11 in the environment image, and shares its depth and color targets with other mirrors of the same size.
 

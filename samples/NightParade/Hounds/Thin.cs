@@ -38,6 +38,8 @@ internal static class Slot
     public static bool Tended(Vector3 p) { if (p.X is < -958 or > -900 || p.Z is < -580 or > -532) return false; var (l, k) = In(p.X, p.Z); return l is > From - 2.5f and < To + 3 && MathF.Abs(k - Mid(l)) < Rim(l) + (l < RoofTo + 3 ? 2.3f : .8f); }
     /// <summary>Below everything in it, around it as far as a step of the far land goes, and nothing elsewhere.</summary>
     public static float? Under(float x, float z) { if (x is < -985 or > -875 || z is < -605 or > -510) return null; var (l, k) = In(x, z); return l is > From - 11 and < To + 11 && MathF.Abs(k) < 14 ? Base - 3 : null; }
+    /// <summary>Somebody stands on its floor.</summary>
+    public static bool Within(Vector3 p) { var (l, k) = In(p.X, p.Z); return l is > From and < 31 && p.Y < Base + 3 && MathF.Abs(k - Mid(l)) < Foot(l) + .35f; }
     public static bool Open(Vector3 p) { if (p.X is < -970 or > -890 || p.Z is < -590 or > -525) return false; var (l, k) = In(p.X, p.Z); return l is > From - 5 and < To + 7 && MathF.Abs(k - Mid(l)) < Rim(l) + 4.5f; }
 
     /// <summary>How far one is under or on the roof, from 0 at its edge to its middle, in metres. Nothing if one is beside it.</summary>

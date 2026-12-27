@@ -55,7 +55,11 @@ static void Compare(bool web, string folder, JsonNode[] ordinary, JsonNode[] dir
             Check.Equal(visible * 12, (long)b["passes"]!["color"]!["triangles"]!);
         }
         if (i == 0)
-            Check.That((int)b["passes"]!["color"]!["drawCalls"]! * 10 < (int)a["passes"]!["color"]!["drawCalls"]!);
+        {
+            // Neither way needs a draw for each piece of what is in view.
+            int Draws(JsonNode result) => (int)result["passes"]!["color"]!["drawCalls"]!;
+            Check.That(Draws(a) < 10 && Draws(b) < 10, (platform, Draws(a), Draws(b)));
+        }
         if (i == 5) Check.Equal(0, (int)b["uploadedBytes"]!);
     }
     Check.That(frames[3].CountPixelsDifferingBy(frames[4], 0) > 100);

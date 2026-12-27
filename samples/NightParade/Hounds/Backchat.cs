@@ -34,7 +34,7 @@ internal sealed class Backchat
     /// <summary>How far the hands are up on the rim, from 0 to 1, and where the one is that holds yours.</summary>
     public float Up { get; private set; } public float UpBefore { get; private set; } public Vector3 Hand { get; private set; } public Vector3 HandBefore { get; private set; }
     /// <summary>How the water stands: it trembles when something moves below.</summary>
-    public float Stirs { get; private set; } public bool Taut { get; private set; }
+    internal static Vector3 Edge => World(0, Rim + .05f, Inner + .1f); public float Stirs { get; private set; } public bool Taut { get; private set; }
     private void Do(Does does) { (Now, _since) = (does, 0); }
 
     /// <summary>What one can call each time, and what comes back.</summary>

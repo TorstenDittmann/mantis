@@ -69,7 +69,7 @@ public sealed partial class ProjectGame
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();
             var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
-            _canvas.Begin(pose.Eye, front, blend, time, turns);
+            _canvas.Begin(pose.Eye, front, blend, time, turns); Folk.Needed.Begin(game);
             Later.Come(game); _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)
             {
@@ -108,6 +108,7 @@ public sealed partial class ProjectGame
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };
             if (game.Chapter == Chapter.Free) Yokai.LastFlame.Draw(_canvas, game);
+            if (!title && (!studio || Folk.Needed.Forced != "")) Folk.Needed.Draw(_canvas);
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
             _air.Cover(_canvas, game); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas); Weight.Of("prints", Scene);

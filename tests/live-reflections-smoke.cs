@@ -13,6 +13,7 @@ using Mantis.TestSupport;
 const int Width = 320, Height = 180, Small = 3;
 // Toward the pair, and down at the ground so that both are above the picture.
 var toward = new Shot("", [0, 1.7, 3.2], [0, .5, -4]);
+var aside = toward with { Eye = [.08, 1.7, 3.12], Target = [.2, .47, -4] };
 var down = toward with { Target = [0, -1, 0] };
 Shot[] shots =
 [
@@ -40,6 +41,13 @@ Shot[] shots =
     down with { Name = "mirror-hdr", Tick = 21, Mirror = true, Hdr = true },
     // The jitter of TAA is all that moves here.
     .. Enumerable.Range(0, 24).Select(t => down with { Name = $"mirror-still{t}", Tick = 21, Mirror = true, Hdr = true, Screen = true, Temporal = true }),
+    // A mirror that rests in every second frame, while the camera turns and steps aside.
+    aside with { Name = "aside-truth", Tick = 20, Live = false, Truth = true },
+    aside with { Name = "aside", Tick = 20, Mirror = true },
+    toward with { Name = "rest0", Tick = 20, Mirror = true, Every = 2, Seek = true },
+    aside with { Name = "rest1", Tick = 20, Mirror = true, Every = 2 },
+    aside with { Name = "rest2", Tick = 20, Mirror = true, Every = 2 },
+    aside with { Name = "rest3", Tick = 20, Mirror = true, Every = 2, Seek = true },
 ];
 var study = new JsonObject { ["Width"] = Width, ["Height"] = Height, ["Shots"] = new JsonArray([.. shots.Select(s => s.Json())]) };
 
@@ -101,7 +109,7 @@ Dictionary<string, Rgb> Verify(Frame[] frames, string name, string? output)
     // The pair is reflected where the mirrored world has it, also when nobody sees the pair itself.
     Check.That(!Red(images["away-off"]).Contains(true) && !Green(images["away-off"]).Contains(true), (name, "the pair is out of the picture"));
     var overlaps = new List<double>();
-    foreach (var (live, truth, least) in new[] { ("mirror", "truth", .75), ("mirror-away", "away-truth", .75), ("mirror-hdr", "away-truth", .75), ("mirror-still23", "away-truth", .75),
+    foreach (var (live, truth, least) in new[] { ("mirror", "truth", .75), ("rest1", "aside-truth", .75), ("rest2", "aside-truth", .75), ("mirror-away", "away-truth", .75), ("mirror-hdr", "away-truth", .75), ("mirror-still23", "away-truth", .75),
         ("play20", "truth", .7), ("away", "away-truth", .5), ("hdr", "away-truth", .5), ("screen", "away-truth", .5) })
         foreach (var mask in new Func<Rgb, bool[]>[] { Red, Green })
         {
@@ -117,6 +125,12 @@ Dictionary<string, Rgb> Verify(Frame[] frames, string name, string? output)
     Check.That(S("mirror", "faces") == 2 && S("mirror", "age") == 0, (name, status["mirror"]!.ToJsonString()));
     var still = Enumerable.Range(17, 6).SelectMany(t => Differences(images[$"mirror-still{t}"], images[$"mirror-still{t + 1}"])).ToArray();
     Check.That(Quantile(still, .999) <= 6, (name, "still", Quantile(still, .999), still.Max()));
+
+    // A mirror that rests draws nothing, and its last picture still fits a camera that has moved.
+    Check.Equal((2, 0, 2, 2), (S("rest0", "faces"), S("rest1", "faces"), S("rest2", "faces"), S("rest3", "faces")));
+    var rest = Differences(images["rest1"], images["rest2"]).ToArray();
+    Check.That(rest.Average() <= .5 && Quantile(rest, .99) <= 12, (name, "resting", Quantile(rest, .99), rest.Average()));
+    Console.WriteLine($"{name}: resting {rest.Average():0.000} on average, 1% above {Quantile(rest, .99)}");
 
     // A seek draws the frame that playing drew, and the next frame does not change it.
     var seek = Differences(images["away"], images["away-seek"]).ToArray();
@@ -167,14 +181,14 @@ static IEnumerable<double> Differences(Rgb a, Rgb b) => a.Pixels.Zip(b.Pixels, (
 
 record Shot(string Name, double[] Eye, double[] Target, double Tick = 0, bool Live = true, int Budget = 6, bool Truth = false,
     bool Car = true, bool Walker = true, bool Post = true, bool Hdr = false, bool Seek = false, bool Screen = false, bool Temporal = false,
-    bool Mirror = false)
+    bool Mirror = false, int Every = 1)
 {
     public JsonNode Json() => new JsonObject
     {
         ["Name"] = Name, ["Eye"] = new JsonArray([.. Eye.Select(v => JsonValue.Create(v))]),
         ["Target"] = new JsonArray([.. Target.Select(v => JsonValue.Create(v))]), ["Tick"] = Tick, ["Live"] = Live, ["Budget"] = Budget,
         ["Truth"] = Truth, ["Car"] = Car, ["Walker"] = Walker, ["Post"] = Post, ["Hdr"] = Hdr, ["Seek"] = Seek, ["Screen"] = Screen,
-        ["Temporal"] = Temporal, ["Mirror"] = Mirror
+        ["Temporal"] = Temporal, ["Mirror"] = Mirror, ["Every"] = Every
     };
 }
 
