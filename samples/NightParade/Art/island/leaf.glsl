@@ -8,8 +8,8 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = mix(s.baseColor, vec3(dot(s.baseColor, vec3(.3, .6, .1))) * vec3(.80, .98, .92), .34 * needle); thin *= 1. - .55 * needle;
     s.translucency = s.baseColor * mix(vec3(1.5, 1.35, .9), vec3(1.55, 1.42, 1.50), bloom) * thin * mix(open, 1., .5 * bloom);
     s.metallic = 0.; s.specular = .22; s.roughness = max(s.roughness, .62); s.alpha = 1.;
-    // Far away a wet leaf is smaller than a pixel, and its glint would only flicker.
-    s.wet *= 1. - .75 * smoothstep(12., 42., distance(i.position, cameraPosition()));
+    // Far away a wet leaf is smaller than a pixel, and its glint would only flicker. Close by a whole bush against the sun must not turn white either.
+    s.wet *= .5 - .3 * smoothstep(12., 42., distance(i.position, cameraPosition()));
     // Snow lies on some plants and not on others. In deep snow every third one has bent and let its load slide off, and what carries one lets no light through. A brush stroke has one place for all of it, so finer spots than a plant would show its edges.
     if (night.y > .01) {
         vec3 p = i.position; float load = .55 * fract(dot(i.instance.rgb, vec3(317., 211., 97.))) + .45 * noise2(p.xz * 1.3 + p.y * vec2(1.7, 1.1)), kept = max(smoothstep(.38, .42, load), smoothstep(.8, .6, night.y));
