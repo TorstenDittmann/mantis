@@ -47,7 +47,7 @@ Automatic exposure keeps a scene readable when the camera walks from sunlight in
 
 - **Time.** Adaptation follows `Lighting.EyeTime.W`, the seconds a lit scene already passes to the shaders. A paused game or a frame drawn twice at the same tick does not adapt, and a replay adapts the same way every time. One frame adapts by at most one second.
 - **Cuts and seeks.** A new `Scene.CameraShot` jumps to the metered exposure, as does the first frame and turning the effect back on. `NativeHost.ResetHistory()` and `WebRenderer.ResetHistory()` do the same after a replay seek.
-- **Metering.** The first pass averages 16 × 16 pixel blocks into a target 1/16 of the frame. A second pass averages the blocks into a 1 × 1 target and adapts. Luminance is clamped to 2^−10–2^14 first, so a black sky counts as very dark rather than infinitely dark. Bloom and the grade read the exposure from the GPU. Nothing is read back to the CPU.
+- **Metering.** The first pass averages log luminance in 16 × 16 pixel blocks after clamping luminance to 2^−10–2^14. Each edge block contributes in proportion to its covered pixels. Above 256 blocks, a [compute pass](../src/Mantis.Graphics/Shaders/meter.comp.wgsl) combines them into 16 weighted means. The final pass adapts the exposure in a 1 × 1 target. It can read the original blocks directly for small pictures or when the extra resources are unavailable. Bloom and grading read the result on the GPU.
 
 `AutoExposure.Target` and `AutoExposure.Adapt` compute the same values on the CPU, for gameplay that reacts to the light or for tests.
 
@@ -106,7 +106,7 @@ The blur follows McGuire's reconstruction filter. A first pass finds the longest
 
 | Effect | Targets | Work per pixel |
 | --- | --- | --- |
-| Automatic exposure | 1/256 of the frame plus two 1 × 1, RGBA16F | One read, then one read per block in a single pixel |
+| Automatic exposure | RGBA16F block means and two 1 × 1 targets, plus a 256-byte buffer and 256-byte RGBA32F row for parallel reduction | One read per pixel, one per block and up to 16 intermediate means |
 | Color grading | None | A few operations in the existing pass |
 | Depth of field | One RGBA16F frame and the camera depth target | 49 color and 49 depth reads |
 | Motion blur | One RGBA16F frame and 1/1,024 for tiles, plus the motion stage | 9 tile reads, 17 color and 17 motion reads |
@@ -120,7 +120,7 @@ The [effects test](../tests/effects-smoke.cs) with `--timings` measures each eff
 | SDL, software Vulkan (lavapipe) | 3.4 ms | +3.2 ms | +0.3 ms | +30.7 ms | +7.0 ms | +73.3 ms |
 | Chromium WebGL (SwiftShader) | 11.1 ms | +2.2 ms | +0.0 ms | +85.4 ms | +9.2 ms | +217.4 ms |
 
-These timings come from the earlier SDL and WebGL hosts, before both moved to WebGPU. They are software timings on a shared CPU and vary by about a third between runs. Depth of field includes the camera depth prepass it turns on. Hardware GPU cost is not measured yet.
+These timings come from the earlier SDL and WebGL hosts, before both moved to WebGPU. They are software timings on a shared CPU and vary by about a third between runs. Depth of field includes the camera depth prepass it turns on. For hardware measurements of exposure see the [renderer benchmark](progress/2026-12-27-renderer-scaling.md).
 
 ## Verify
 

@@ -75,6 +75,16 @@ Shot[] shots =
 ];
 Shot[] timingShots = [.. effectSets.Select(e => e.Shot with { Name = $"time-{e.Name}", Repeat = 12, Width = 640, Height = 360 })];
 
+// More than 4,096 blocks, so some lanes meter twice. Bright strips on the partial blocks make
+// the exposure of the dark wall sensitive to the weight of the right and bottom edges.
+Shot[] meterShots = [new("outside-edges", Auto: auto, Width: 1283, Height: 851)];
+Quad[] meterQuads =
+[
+    new((-20, -20, 1300, 870), 48, (.125, .125, .125), false),
+    new((1280, -20, 1300, 870), 40, (128, 128, 128), false),
+    new((-20, 848, 1280, 870), 40, (128, 128, 128), false),
+];
+
 return await Check.Run(async () =>
 {
     var timings = args.Contains("--timings");
@@ -90,6 +100,10 @@ return await Check.Run(async () =>
         Verify(RenderProbe.Lines(lines), "sdl-" + quality, output, native);
         requests.Add(("web-" + quality, new JsonObject { ["quality"] = quality, ["study"] = Study(shots) }));
     }
+    var meter = Study(meterShots, meterQuads);
+    var edges = RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(300), meter.ToJsonString(), "review");
+    VerifyMeter(RenderProbe.Lines(edges), "sdl", output, native);
+    requests.Add(("meter", new JsonObject { ["quality"] = "review", ["study"] = meter }));
     if (timings)
     {
         var lines = RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(600), Study(timingShots).ToJsonString(), "review");
@@ -102,17 +116,32 @@ return await Check.Run(async () =>
         JsonNode[] frames = [.. result!.AsArray().Select(f => f!)];
         if (name == "timings")
             ReportTimings("web", frames);
+        else if (name == "meter")
+            VerifyMeter(frames, "web", output, null);
         else
             Verify(frames, name, output, null);
     }
 });
 
-JsonObject Study(Shot[] list) => new()
+JsonObject Study(Shot[] list, Quad[]? geometry = null) => new()
 {
     ["FieldOfView"] = 1.0,
-    ["Quads"] = new JsonArray([.. quads.Select(q => q.Json())]),
+    ["Quads"] = new JsonArray([.. (geometry ?? quads).Select(q => q.Json())]),
     ["Shots"] = new JsonArray([.. list.Select(s => s.Json())]),
 };
+
+void VerifyMeter(JsonNode[] frames, string name, string? output, string? native)
+{
+    var shot = meterShots[0];
+    var data = frames.Single();
+    Check.Equal("autoExposure", (string)data["Effects"]!.AsArray().Single()!);
+    var actual = RenderProbe.Frame(data, native is null, native is null ? "" : Path.Combine(native, "0.png"), output, $"{name}-{shot.Name}");
+    var (expected, stops) = Reference(shot, new Exposure(), null, meterQuads);
+    Check.Equal(expected.Length, actual.Pixels.Length);
+    var error = actual.Pixels.Select((pixel, i) => Math.Abs(pixel - expected[i])).Max();
+    Check.That(error <= 3, (name, shot.Name, error));
+    Console.WriteLine($"{name} {shot.Name}: {stops:0.00} stops, max error {error:0}");
+}
 
 static void ReportTimings(string name, JsonNode[] frames)
 {
@@ -237,9 +266,9 @@ void Verify(JsonNode[] frames, string name, string? output, string? native)
     Console.WriteLine($"{name}: exposure {stopsText}; max error per shot: {summary}");
 }
 
-(double[] Image, double Stops) Reference(Shot s, Exposure exposure, float[]? motion)
+(double[] Image, double Stops) Reference(Shot s, Exposure exposure, float[]? motion, Quad[]? geometry = null)
 {
-    var (radiance, depth) = World(s);
+    var (radiance, depth) = World(s, geometry ?? quads);
     if (s.Focus is { } f)
         radiance = DepthOfField(radiance, depth, f, s.Width, s.Height);
     if (s.Shutter is { } shutter && motion is not null)
@@ -250,13 +279,13 @@ void Verify(JsonNode[] frames, string name, string? output, string? native)
 }
 
 // Radiance (three values per pixel) and view depth of every pixel, top row first.
-(double[] Radiance, double[] Depth) World(Shot s)
+(double[] Radiance, double[] Depth) World(Shot s, Quad[] geometry)
 {
     int w = s.Width, h = s.Height;
     var radiance = new double[w * h * 3];
     var depth = new double[w * h];
     Array.Fill(depth, double.PositiveInfinity);
-    foreach (var q in quads.OrderBy(q => -q.Depth))
+    foreach (var q in geometry.OrderBy(q => -q.Depth))
     {
         var shift = (q.Mover ? s.Mover : 0) - s.Camera / q.Depth;
         for (var y = 0; y < h; y++)

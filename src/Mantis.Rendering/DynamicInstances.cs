@@ -15,6 +15,7 @@ public sealed class DynamicInstances
     // Projects that use immutable instances exclusively never create or query the table.
     private static ConditionalWeakTable<Instance[], DynamicInstances>? _owners;
     private readonly Instance[] _values;
+    internal const int HistoryThreshold = 256;
     private const int History = 512;
     private int[]? _changes;
 
@@ -44,7 +45,7 @@ public sealed class DynamicInstances
             if (_values[index] == value) return;
             _values[index] = value;
             Revision++;
-            if (_values.Length >= 256)
+            if (_values.Length >= HistoryThreshold)
                 (_changes ??= new int[History])[Revision % History] = index;
         }
     }

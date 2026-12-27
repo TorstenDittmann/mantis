@@ -32,7 +32,7 @@ public partial class GpuHost
     // Motion vectors run for temporal anti-aliasing or motion blur. Only anti-aliasing keeps a history.
     private bool _freshHistory, _motionActive, _temporalActive;
     // Contents of vertex and instance buffers before this frame's upload replaced them in place.
-    private readonly Dictionary<object, nint> _previousBuffers = [];
+    private readonly Dictionary<object, (nint Handle, ulong Revision)> _previousBuffers = [];
     private readonly HashSet<object> _changedThisFrame = [];
 
     /// <summary>Temporal anti-aliasing state: off, active, or fallback when the targets could not be allocated.</summary>
@@ -268,27 +268,27 @@ public partial class GpuHost
         if (_motionDownload != 0) ReleaseGPUTransferBuffer(_device, _motionDownload);
         _motionDownload = 0;
         _motionDownloadBytes = 0;
-        foreach (var handle in _previousBuffers.Values) ReleaseGPUBuffer(_device, handle);
+        foreach (var pose in _previousBuffers.Values) ReleaseGPUBuffer(_device, pose.Handle);
         _previousBuffers.Clear();
         _changedThisFrame.Clear();
     }
 
     // Before a changed vertex or instance array replaces its buffer, set the old contents aside.
     // The motion pass reads them as the previous frame's positions.
-    // Each upload replaces the whole buffer, so the two change places instead of one being copied into the other.
-    // Returns the buffer to upload into.
-    private nint KeepPrevious(object source, nint existing, int bytes)
+    // The buffers swap roles. A sparse upload must catch up from the destination's own revision,
+    // typically two uploads ago. Revision zero denotes a fresh buffer that needs every instance.
+    private (nint Handle, ulong Revision) KeepPrevious(object source, in GeometryUpload existing)
     {
-        if (existing == 0 || !KeepsPose(source)) return existing;
+        if (!KeepsPose(source)) return (existing.Handle, existing.Revision);
         // Another pane may still have it as the current pose.
-        if (_previousBuffers.TryGetValue(source, out var other) && !Exclusive(source, other))
+        if (_previousBuffers.TryGetValue(source, out var other) && !Exclusive(source, other.Handle))
         {
-            ReleaseGPUBuffer(_device, other);
-            other = 0;
+            ReleaseGPUBuffer(_device, other.Handle);
+            other = default;
         }
-        if (other == 0)
-            other = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)bytes, Usage = UsageOf(source) }));
-        _previousBuffers[source] = existing;
+        if (other.Handle == 0)
+            other.Handle = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)existing.Bytes, Usage = UsageOf(source) }));
+        _previousBuffers[source] = (existing.Handle, existing.Revision);
         _changedThisFrame.Add(source);
         return other;
     }
@@ -297,10 +297,10 @@ public partial class GpuHost
     private void EndPreviousBuffers()
     {
         List<object>? stale = null;
-        foreach (var (array, handle) in _previousBuffers)
+        foreach (var (array, pose) in _previousBuffers)
             if (!_buffers.ContainsKey(array))
             {
-                ReleaseGPUBuffer(_device, handle);
+                ReleaseGPUBuffer(_device, pose.Handle);
                 (stale ??= []).Add(array);
             }
         if (stale != null) foreach (var array in stale) _previousBuffers.Remove(array);
@@ -310,7 +310,7 @@ public partial class GpuHost
     {
         if (replaced != null && !ReferenceEquals(replaced, current) && _buffers.TryGetValue(replaced, out var old))
             return old.Handle;
-        if (_changedThisFrame.Contains(current) && _previousBuffers.TryGetValue(current, out var copy)) return copy;
+        if (_changedThisFrame.Contains(current) && _previousBuffers.TryGetValue(current, out var copy)) return copy.Handle;
         return _buffers[current].Handle;
     }
 

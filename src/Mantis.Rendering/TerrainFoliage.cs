@@ -210,7 +210,16 @@ public sealed class TerrainFoliage : IDisposable
     /// Bytes of plant transforms for all detail levels and shadows. The CPU keeps them twice and the GPU once, plus
     /// room for the visible ones.
     /// </summary>
-    public long InstanceBytes => _kinds.Sum(k => k.Patches.Values.Sum(p => p.Bytes));
+    public long InstanceBytes
+    {
+        get
+        {
+            long bytes = 0;
+            foreach (var kind in _kinds)
+                foreach (var patch in kind.Patches.Values) bytes += patch.Bytes;
+            return bytes;
+        }
+    }
 
     /// <summary>
     /// Place plants on worker threads for scenes with <see cref="Scene.Details"/>. Its Loads, Ahead and Wait apply:
@@ -352,7 +361,17 @@ public sealed class TerrainFoliage : IDisposable
                     _missing.Add(new(distance >= reach, distance, k, tile));
         }
         _missing.Sort();
-        Fit();
+        // Count each placed tile and reserve what a previously refused tile would cost. A new tile
+        // only changes this balance by the difference. Distance order matters only on overflow.
+        int first = 0;
+        long left = MaxInstanceBytes;
+        bool limited = left != long.MaxValue;
+        if (limited)
+        {
+            left -= InstanceBytes;
+            foreach (var want in _missing) left -= _kinds[want.Kind].Refused.GetValueOrDefault(want.Tile);
+            if (left < 0) Fit();
+        }
         for (int i = 0; i < _missing.Count;)
         {
             var (_, _, k, tile) = _missing[i];
@@ -364,12 +383,17 @@ public sealed class TerrainFoliage : IDisposable
                 continue;
             }
             if (maxTiles-- <= 0) break;
-            _missing.RemoveAt(i);
+            // Consume a run in one go. Only a worker finishing ahead of another leaves a gap.
+            if (i == first) { first++; i++; }
+            else _missing.RemoveAt(i);
             kind.Jobs.Remove(tile);
-            Join(kind, tile, job?.Plan.GetAwaiter().GetResult() ?? Now(kind, tile));
+            var plan = job?.Plan.GetAwaiter().GetResult() ?? Now(kind, tile);
+            if (limited) left += kind.Refused.GetValueOrDefault(tile) - plan.Bytes;
+            Join(kind, tile, plan);
             // This can take tiles after this one off the list.
-            Fit();
+            if (left < 0) Fit();
         }
+        _missing.RemoveRange(0, first);
         if (workers) Start(details!.Loads);
         // A tile without heights is not in the list yet.
         Waiting = _missing.Count(static want => !want.Later) + _unloaded * _kinds.Length;
@@ -386,9 +410,8 @@ public sealed class TerrainFoliage : IDisposable
         // Make room by dropping the farthest tiles, whether they are placed or only wanted.
         void Fit()
         {
-            if (MaxInstanceBytes == long.MaxValue) return;
             _order.Clear();
-            _order.AddRange(_missing);
+            for (int i = first; i < _missing.Count; i++) _order.Add(_missing[i]);
             for (int k = 0; k < _kinds.Length; k++)
                 foreach (var tile in _kinds[k].Patches.Keys)
                 {
@@ -397,22 +420,30 @@ public sealed class TerrainFoliage : IDisposable
                     _order.Add(new(distance >= _kinds[k].Layer.Reach, wait ? distance : distance * .8f, k, tile));
                 }
             _order.Sort();
-            long left = MaxInstanceBytes;
+            left = MaxInstanceBytes;
             int kept = 0;
             for (; kept < _order.Count; kept++)
             {
                 var (kind, tile) = (_kinds[_order[kept].Kind], _order[kept].Tile);
-                left -= kind.Patches.TryGetValue(tile, out var patch) ? patch.Bytes : kind.Refused.GetValueOrDefault(tile);
-                if (left < 0) break;
+                long bytes = kind.Patches.TryGetValue(tile, out var patch) ? patch.Bytes : kind.Refused.GetValueOrDefault(tile);
+                if (bytes > left) break;
+                left -= bytes;
             }
-            foreach (var want in _order.Skip(kept))
+            int dropped = 0;
+            for (int i = kept; i < _order.Count; i++)
             {
+                var want = _order[i];
                 var kind = _kinds[want.Kind];
                 kind.Cancel(want.Tile);
-                if (kind.Patches.TryGetValue(want.Tile, out var patch)) kind.Refused[want.Tile] = patch.Bytes;
-                Remove(kind, want.Tile);
-                _missing.Remove(want);
+                if (kind.Patches.TryGetValue(want.Tile, out var patch))
+                {
+                    kind.Refused[want.Tile] = patch.Bytes;
+                    Remove(kind, want.Tile);
+                }
+                else dropped++;
             }
+            // Missing tiles have the same relative order in both lists.
+            _missing.RemoveRange(_missing.Count - dropped, dropped);
         }
 
         float Distance(TerrainTile tile)

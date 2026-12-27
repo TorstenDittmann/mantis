@@ -41,7 +41,10 @@ internal static partial class Program
     // A tower against an empty background, which no surface covers in the motion pass.
     private static readonly Scene Tower = new() { ClearColor = new(.25f, .45f, .8f, 1), HdrExposure = 0 };
     private static readonly Scene Outdoors = new() { ClearColor = new(0, 0, 0, 1) };
-    private static readonly DynamicInstances Box = new(1);
+    // Keep the visible box in a buffer large enough for sparse edits. The motion probes
+    // then check that the renderer preserved its previous pose through buffer swaps.
+    private static readonly DynamicInstances Box = new(Enumerable.Repeat(
+        new Instance(Matrix4x4.CreateTranslation(0, 0, 10), Vector4.One), 256).ToArray());
     private static Mesh _wavy = null!;
     private static Vertex[] _wavyRest = null!;
     private static int _leafBatch, _coarseBatch;

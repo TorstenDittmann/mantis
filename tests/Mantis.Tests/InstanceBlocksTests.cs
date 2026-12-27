@@ -104,6 +104,58 @@ public sealed class InstanceBlocksTests
     }
 
     [Fact]
+    public void SparseEditsMatchFreshBoundsAfterGrowthShrinkageAndHistoryLoss()
+    {
+        const int count = 37 * InstanceBlocks.Size + 17;
+        var row = Row(count);
+        var live = new DynamicInstances(row);
+        var mesh = Box();
+        var mirror = Matrix4x4.CreateScale(-1, 1, 1);
+        Check();
+
+        // Two runs in the first block, a run crossing a block boundary and a partial last block.
+        live[0] = new(mirror * Matrix4x4.CreateTranslation(-100, 0, 0), Vector4.One);
+        live[5] = live[0];
+        live[63] = live[64] = live[count - 1] = new(Matrix4x4.CreateTranslation(count + 100, 0, 0), Vector4.One);
+        Check();
+        foreach (int i in new[] { 0, 5, 63, 64, count - 1 }) live[i] = row[i];
+        Check();
+
+        // A reader that missed the edit history must refresh even the earliest changed blocks.
+        for (int i = 0; i < count; i++) live[i] = row[i] with { Model = mirror * row[i].Model };
+        Check();
+        live[7] = row[7];
+        Check();
+
+        // Neither a vertex edit nor a change of sway is confined to the blocks that moved.
+        mesh.Vertices[1] = mesh.Vertices[1] with { Position = new(.5f, 3, .5f) };
+        mesh.MarkVerticesChanged();
+        live[2] = row[2];
+        Check();
+        mesh = new(mesh.Vertices, mesh.Indices) { Surface = Surface.Foliage };
+        live[9] = row[9];
+        Check();
+
+        void Check()
+        {
+            var batch = live.Bind(mesh);
+            var copy = new Batch(mesh, batch.Instances.ToArray());
+            var actual = InstanceBlocks.Of(batch);
+            var fresh = InstanceBlocks.Of(copy);
+            Assert.Equal(fresh.Orientation, actual.Orientation);
+            Assert.Equal(fresh.Box, actual.Box);
+            Assert.Equal(TransparentOrder.Position(copy), TransparentOrder.Position(batch));
+            for (int i = 0; i < fresh.Count; i++)
+            {
+                Assert.Equal(fresh.Min(i), actual.Min(i));
+                Assert.Equal(fresh.Max(i), actual.Max(i));
+            }
+            foreach (var view in new[] { Window(-120, -80), Window(65, 201), Window(count + 80, count + 120) })
+                Assert.Equal(Runs(fresh, view, count), Runs(actual, view, count));
+        }
+    }
+
+    [Fact]
     public void SeparateVisibleBlocksBecomeSeparateRuns()
     {
         // Instances 0-63 and 128-191 sit together near the origin; 64-127 and 192-255 far away.

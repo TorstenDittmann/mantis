@@ -351,6 +351,81 @@ public class TerrainFoliageTests
         Assert.Equal(0, foliage.Plants);
     }
 
+    [Fact]
+    public void ARefusedTileReservesItsCostOnlyOnceDuringPartialLoads()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        for (int x = 0; x < 6; x++) terrain.Load(new(x, 0));
+        // The third tile costs twice as much as its neighbors.
+        var plants = new PlacedPlants([new(16, 16), new(48, 16), new(72, 16), new(88, 16), new(112, 16), new(144, 16), new(176, 16)]);
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(plants, new FoliageLevel(0, Fine)) { Reach = 200 });
+        const int bytes = 84; // One transform, tint and reach.
+
+        void Draw(float eye, int loads, int waiting, params float[] expected)
+        {
+            var scene = View(eye);
+            foliage.Append(scene, loads);
+            Assert.Equal(waiting, foliage.Waiting);
+            Assert.Equal(expected.Length * (long)bytes, foliage.InstanceBytes);
+            Assert.Equal(expected, Places(scene, RenderPass.Color).Select(p => p.X).Order().ToArray());
+        }
+
+        // Discover the cost of the third tile. No cheaper tile beyond it may take its place.
+        foliage.MaxInstanceBytes = 3 * bytes;
+        Draw(16, 1, 5, 16);
+        Draw(16, 2, 0, 16, 48);
+        Draw(16, 6, 0, 16, 48);
+
+        // Exactly enough for the remembered tile. The next three still have unknown costs.
+        foliage.MaxInstanceBytes = 4 * bytes;
+        Draw(16, 1, 3, 16, 48, 72, 88);
+        Draw(16, 1, 0, 16, 48, 72, 88);
+
+        // Moving across the row evicts old residents while some nearer tiles still await placement.
+        foliage.MaxInstanceBytes = 2 * bytes;
+        Draw(176, 1, 2, 176);
+        Draw(176, 1, 0, 144, 176);
+        Draw(16, 6, 0, 16, 48);
+    }
+
+    [Fact]
+    public void AWorkerFinishingOutOfOrderLeavesTheNearestTileInTheQueue()
+    {
+        var terrain = new Terrain(static (_, _) => 0);
+        for (int x = 0; x < 3; x++) terrain.Load(new(x, 0));
+        using var gate = new ManualResetEventSlim();
+        var scatter = new TerrainScatter(1, 32, (p, _) =>
+        {
+            if (p.X < 32) gate.Wait();
+            return 1;
+        }) { Jitter = 0 };
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(scatter, new FoliageLevel(0, Fine)))
+            { Background = true, MaxInstanceBytes = 84 };
+        var details = new DetailStream { Loads = 3 };
+        var scene = View(16, details);
+        try
+        {
+            // Only the two farther workers can finish. Of those, just the nearer one fits.
+            foliage.Append(scene);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (foliage.Waiting != 1)
+            {
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30));
+                Thread.Sleep(1);
+                scene = View(16, details);
+                foliage.Append(scene);
+            }
+            Assert.Equal(new Vector3(48, 0, 16), Assert.Single(Places(scene, RenderPass.Color)));
+        }
+        finally { gate.Set(); }
+
+        details.Wait = true;
+        scene = View(16, details);
+        foliage.Append(scene);
+        Assert.Equal(0, foliage.Waiting);
+        Assert.Equal(new Vector3(16, 0, 16), Assert.Single(Places(scene, RenderPass.Color)));
+    }
+
     private static PlacedPlant[] Bushes(int count)
     {
         var random = new Random(5);
