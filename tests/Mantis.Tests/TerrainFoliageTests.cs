@@ -246,6 +246,23 @@ public class TerrainFoliageTests
     }
 
     [Fact]
+    public void ACutTakesTheNearestTilesFromEveryProcessor()
+    {
+        // The workers have begun with the tiles around one place when the camera is suddenly at another one that shares some.
+        List<Vector3> Draw(bool background)
+        {
+            using var foliage = new TerrainFoliage(Load(200), new FoliageLayer(new TerrainScatter(5, 3), Levels) { Reach = 80 }) { Background = background };
+            if (background) foliage.Append(View(0, new DetailStream { Loads = 2 }), 1);
+            var scene = View(100);
+            foliage.Append(scene, 12);
+            return [.. scene.Batches.SelectMany(b => b.Instances).Select(i => i.Model.Translation).Where(p => MathF.Abs(p.X - 100) < 32 && MathF.Abs(p.Z) < 32).Distinct().OrderBy(p => (p.X, p.Z))];
+        }
+        var plain = Draw(false);
+        Assert.NotEmpty(plain);
+        Assert.Equal(plain, Draw(true));
+    }
+
+    [Fact]
     public void FinishedTilesOfALayerComeTogether()
     {
         var terrain = Load(150);
@@ -516,6 +533,35 @@ public class TerrainFoliageTests
         Assert.Equal(meadow.Plants * Levels.Length, counted);
         Assert.All(scene.Batches, b => Assert.InRange(b.Instances.Length, 1, 4096));
         Assert.InRange(scene.Batches.Count, counted / 4096, counted / 1024);
+    }
+
+    [Fact]
+    public void ALayerChoosesHowManyPlantsShareADraw()
+    {
+        var terrain = Load();
+        var layer = new FoliageLayer(new TerrainScatter(9, .5f), Levels) { Reach = 60 };
+        var usual = Draws(layer);
+        var large = Draws(layer with { PlantsPerDraw = ResidentScene.PageCapacity });
+        Assert.InRange(usual.Count, 4 * large.Count, 1000);
+        Assert.Contains(large, b => b.Instances.Length > 4096);
+        Assert.Equal(Places(usual), Places(large));
+        Assert.All(Draws(layer with { PlantsPerDraw = 1000 }), b => Assert.InRange(b.Instances.Length, 1, 1000));
+        foreach (int wrong in new[] { 63, ResidentScene.PageCapacity + 1 })
+            Assert.Throws<ArgumentException>(() => new TerrainFoliage(terrain, layer with { PlantsPerDraw = wrong }));
+
+        List<Batch> Draws(FoliageLayer layer)
+        {
+            using var foliage = new TerrainFoliage(terrain, layer);
+            var scene = View(0);
+            foliage.Append(scene);
+            // An edit writes the plants of its tiles again and keeps the others.
+            foliage.Invalidate(new(3), new(4));
+            scene.Batches.Clear();
+            foliage.Append(scene);
+            return scene.Batches;
+        }
+
+        static HashSet<(Mesh, Matrix4x4)> Places(List<Batch> draws) => [.. draws.SelectMany(b => b.Instances.Select(i => (b.Mesh, i.Model)))];
     }
 
     [Fact]

@@ -146,7 +146,15 @@ Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [reside
 - **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change. `Layers` puts the plants and their shadows on [layers](local-lights.md#choose-what-a-light-reaches), so a live reflection in a room or a lamp can leave them out. `SwayingShadow` takes over the nearest `SwayCascades` sun cascades with a mesh that bends in the wind. A `Shadow` that [sheds its leaves](seasons.md#shadows) needs `ShadowMotion = ShadowVertexMotion.Fixed`.
 - **Reach per layer.** Grass can end long before trees.
 
-Plants share a draw per level with up to 4,096 others of their layer. So a dense meadow takes a draw for every 4,096 plants in reach, however large its tiles are.
+Plants share a draw per level with up to 4,096 others of their layer. So a dense meadow takes a draw for every 4,096 plants in reach, however large its tiles are. `PlantsPerDraw` on the layer changes that number, from 64 to 65,536. A draw keeps its plants in one buffer, and a tile that comes, goes or changes writes the whole buffer again. In a flat meadow of 230,400 plants with two levels, one edit gave:
+
+| `PlantsPerDraw` | Draws | Written again |
+| --- | --- | --- |
+| 4,096 | 116 | 2.3 MB |
+| 16,384 | 30 | 2.6 MB |
+| 65,536 | 8 | 10.4 MB |
+
+The picture stays the same. Keep 4,096 unless a measurement says otherwise. No Man's Village tried 32,768 for its dense grass on an RTX 5050 laptop. It took 140 fewer draws at the same frame rate, uploaded 356 instead of 222 KB per frame and had more slow frames of 13 to 21 ms. `dotnet run tests/foliage-smoke.cs -- --measure` prints these numbers.
 
 Plants also dissolve from one level into the next. Both levels draw for a while, each in its part of a fine pattern, so together they fill every pixel once. The finer level stays up to a fifth beyond its error, so the picture never gets coarser than `Scene.LodPixelError` allows. [Temporal anti-aliasing](temporal-antialiasing.md) averages the pattern into a smooth fade. Without it the pattern stands still and can be seen up close. Set `Blend = false` on a layer to switch at once, which halves its GPU lists. Prefer levels that are close in cost when the fine one is expensive, because it draws longer.
 
@@ -191,6 +199,8 @@ foliage.Append(scene);
 
 With `Background`, worker threads place new tiles for scenes that have a [`DetailStream`](detail-streaming.md). Its `Loads` says how many at once and its `Ahead` how far before a tile comes into reach. The terrain must be loaded that far too. A tile shows no plants until its own are ready. Placing stops when the camera has moved away or the ground has gone. Edited ground is still placed again at once.
 
+After a cut the picture needs its surroundings at once. Leave `Scene.Details` empty for that one frame: with `Background`, the call then places the nearest `maxTiles` tiles on all processors before it returns, and does not wait for what the workers had begun elsewhere. Set `TerrainGeometry.Together` for it too, which makes all new tiles of the ground at the same time. The colors and masks then have to allow calls from several threads. In Night Parade a jump of 300 metres takes a third of the time.
+
 - **Densities and tints run on several threads at once.** They may read noise, paths and other data that never changes, but no game state. An exception in one comes out of a later `Append`.
 - **Replays and captures.** A frame with `DetailStream.Wait` places everything in reach before it draws, whatever `maxTiles` says.
 - **Loading screens.** `Waiting` counts the tiles in reach whose plants are still on their way. Gameplay must not read it. Collect the places it needs from the `TerrainScatter`.
@@ -213,7 +223,7 @@ To use the plants of a tile on a thread of your own, copy `Terrain.Samples` and 
 
 The first two rows give identical pixels, as do the last two. The last two switch levels at once, because the CPU does not blend them. Blending doubles the GPU lists, as in the second row. While the camera holds still, nothing is uploaded and no shadow is drawn. The CPU keeps the transforms twice. Each level stores its own copy of them, so prefer two levels for dense grass.
 
-Plants of a layer share a draw for each level and mesh, up to 4,096 of them, wherever they stand. Sparse layers such as flowers and weeds therefore cost one draw per level and mesh. In a test with four such layers around 62 m and trees up to 190 m, 66,113 plants took 39 batches. Shadows stay in groups of neighboring tiles, so that a far tile does not make the sun's nearest map draw again.
+Plants of a layer share a draw for each level and mesh, up to `PlantsPerDraw` of them, wherever they stand. Sparse layers such as flowers and weeds therefore cost one draw per level and mesh. In a test with four such layers around 62 m and trees up to 190 m, 66,113 plants took 39 batches. Shadows stay in groups of neighboring tiles, so that a far tile does not make the sun's nearest map draw again.
 
 ## Walk and climb
 
@@ -261,6 +271,8 @@ An edge still follows a coarser neighbor, so pin both tiles where something cros
 Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They lie lower by that much, so a coarse one never darkens the ground it stands for. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. [Rain maps](weather.md#shelter-from-the-scene) draw the same grids. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
 
 ## Cost
+
+Run the [terrain benchmark](../benchmarks/terrain.cs) with `dotnet run -c Release benchmarks/terrain.cs` to measure short rays, streaming while walking, and cutting diagonal roads. The first ray after a tile loads, leaves or changes measures the resident bounds. Later rays reuse them. Streaming compares the edges of each row while the whole disc is loaded. With tiles still missing, it checks the resident set.
 
 Measured in .NET on a shared cloud Linux x64 machine with eight octaves of noise:
 

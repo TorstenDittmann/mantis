@@ -192,7 +192,7 @@ try
     bool measured = windowed && Environment.GetEnvironmentVariable("MANTIS_GPU_TIMES") == "1";
     var stageTimes = new Dictionary<FrameStage, (double Sum, int Frames)>();
     // The loading bar is up while the shaders of the last start compile, and the game loads beside them.
-    GpuHost.DeferredPipelineWarmup = mode == "play";
+    GpuHost.DeferredPipelineWarmup = mode == "play" || windowed;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
         ProfileFrames = mode == "benchmark" && !windowed || measured, Debug = debug, KeepPixels = pixelX >= 0,
@@ -377,15 +377,16 @@ try
         int looks = 0;
         // Each build of the game and of the renderer has shaders of its own.
         string build = $"{game.GetType().Module.ModuleVersionId:N} {typeof(GpuHost).Module.ModuleVersionId:N} {typeof(Scene).Module.ModuleVersionId:N}";
-        bool known = host.KnowsLooks(build), all = true;
+        bool began = host.KnowsLooks(build), known = began, all = true;
         foreach (var look in session.Opening(is3D, (float)host.Width / host.Height))
         {
             // Keep what the looks upload until play shows it, and between two visits to the same place.
             host.UploadCacheLimit = game.KeptUploads;
-            host.Prepare(look);
+            host.Prepare(look, known);
             looks++;
             if (!Bar(Stepped + (Looked - Stepped) * Math.Clamp(game.LooksDone, 0, 1))) return false;
-            if (!known || !game.LooksEnough || host.UnknownPipelines > 0) continue;
+            known &= host.UnknownPipelines == 0;
+            if (!known || !game.LooksEnough) continue;
             all = false;
             break;
         }
@@ -394,7 +395,8 @@ try
         for (int left = total; left > 0; left = host.BuildPrepared() + host.PendingWarmup)
             if (!Bar(1 - (1 - Looked) * left / total)) return false;
         host.PipelineThreads = 0;
-        if (all) host.RememberLooks(build);
+        // If a setting has changed, some looks were only half prepared. The next start does all of them.
+        if (all) host.RememberLooks(began == known ? build : "");
         // A game without looks keeps its opening only until the next frame shows it.
         keepOpening = looks == 1;
         return true;

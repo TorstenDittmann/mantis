@@ -28,8 +28,9 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far =
             : [One(first, 0, 8, 1), One(second, 9, 18, 0)];
     }
 
-    public readonly Pose On(in Pose stand, float t)
+    public readonly Pose On(Kind kind, float t)
     {
+        var stand = kind.Stand;
         float hard = heft switch { Heft.Fell => 1.35f, Heft.Heavy => 1, _ => .55f * Sqrt(Min(2.4f, Max(1, far))) } * Min(1.55f, Sqrt(Max(1, far))), u = t / Length;
         float hit = Turn.Smooth(t / 4) * (1 - Turn.Smooth(.30f, 1, u)), late = Turn.Smooth(t / 9) * (1 - Turn.Smooth(.35f, 1, u)), sway = Sin(Math.Clamp(u, 0, 1) * Tau * 1.1f) * (1 - u);
         var lean = new Vector3(Math.Clamp(side, -1, 1) * .55f * hit, push.Z * .48f * hit + .22f * late * hard, -push.X * .42f * hit + .10f * sway) * hard;
@@ -43,7 +44,8 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far =
             pose.Grip = Vector3.Lerp(pose.Grip, new(-.56f, 1.60f, -.22f), fling); pose.Blade = Quaternion.Slerp(pose.Blade, Pose.Edge(new(-.35f, .62f, -.70f), new(.5f, .2f, .5f)), fling);
             pose.Chest += new Vector3(-.40f, -.28f, .10f) * fling; pose.Fist = Vector3.Lerp(pose.Fist, new(.42f, 1.02f, .10f), fling * .8f);
         }
-        return pose;
+        // A two-handed sword gives less freedom to throw out the sword arm for balance.
+        return kind.Paired && kind.Span < 0 ? Pose.Lerp(stand, pose, .25f) : pose;
     }
 
     /// <summary>Bent over the own sword and fighting for breath, open to anything.</summary>
@@ -53,9 +55,24 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far =
         var stoop = kind.Stand with
         {
             Hips = new(-.03f, .735f + .010f * heave, -.06f), Pelvis = new(-.30f, .30f, 0), Chest = new(-.22f + .03f * Sin(t * .05f), .86f - .05f * heave, .14f), Head = new(-.10f, 1.00f - .06f * heave, .08f),
-            Grip = new(-.27f, .74f + .008f * heave, .44f), Blade = Pose.Edge(new(-.16f, -.80f, .58f), new(0, -.5f, -.8f)), Fist = new(.20f, .66f + .010f * heave, .36f), Board = Pose.Face(new(.75f, -.35f, .55f), Vector3.UnitY)
+            Grip = new(-.32f, .79f + .008f * heave, .50f), Blade = Pose.Edge(new(-.16f, -.76f, .63f), new(0, -.5f, -.8f)), Fist = new(.20f, .66f + .010f * heave, .36f), Board = Pose.Face(new(.75f, -.35f, .55f), Vector3.UnitY)
         };
-        return Pose.Lerp(On(kind.Stand, t), stoop, down * (1 - up));
+        // A pole stays across the body. Tipping it like a sword would bury the spike and pull the upper hand off the shaft.
+        if (kind.Paired && kind.Span > 0)
+        {
+            stoop.Grip = new(-.31f, .84f + .008f * heave, .30f);
+            stoop.Blade = Pose.Edge(new(.78f, -.30f, .55f), -Vector3.UnitY);
+        }
+        else if (kind.Weapon.To.Z > 1)
+        {
+            stoop.Grip = new(-.24f, .85f + .008f * heave, .57f);
+            stoop.Blade = Pose.Edge(new(-.16f, -.56f, .81f), -Vector3.UnitY);
+        }
+        float weight = down * (1 - up);
+        var pose = Pose.Lerp(On(kind, t), stoop, weight);
+        // A hand kept behind the back swings around the outside of the hip.
+        if (!kind.Paired && kind.Stand.Fist.Z < 0) pose.Fist.X += .32f * (4 * weight * (1 - weight));
+        return pose;
     }
 
     /// <summary>Down on the right knee, leaning on the sword.</summary>
@@ -65,7 +82,7 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far =
         return kind.Stand with
         {
             Hips = new(-.02f, .50f, -.12f), Pelvis = new(-.10f, .14f, 0), Chest = new(-.08f, .46f - .03f * breath, .05f), Head = new(0, .62f - .03f * breath, .03f),
-            Grip = new(-.20f, .84f + .004f * breath, .42f), Blade = Pose.Edge(new(.02f, -1, .08f), new(0, 0, -1)), Fist = new(.18f, .62f, .40f), Board = Pose.Face(new(.8f, .1f, .5f), Vector3.UnitY)
+            Grip = new(-.22f, .93f + .004f * breath, .51f), Blade = Pose.Edge(new(.12f, -.79f, .60f), new(0, 0, -1)), Fist = new(.18f, .62f, .40f), Board = Pose.Face(new(.8f, .1f, .5f), Vector3.UnitY)
         };
     }
 

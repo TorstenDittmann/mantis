@@ -41,6 +41,38 @@ public class StaticGeometryTests
     }
 
     [Fact]
+    public void GroupedSelectionMatchesTheSameDrawsSubmittedIndividually()
+    {
+        var sky = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky };
+        var draws = Enumerable.Range(-135, 271).Select(i => i switch
+        {
+            0 => new Batch(sky, [At(0, -100)]) { Passes = RenderPass.Color },
+            _ => new Batch(Geometry.Cube, [At(i)]) { Passes = (i % 3) switch
+            {
+                0 => RenderPass.Transparent | RenderPass.Shadow,
+                1 => RenderPass.Color,
+                _ => RenderPass.Both
+            } }
+        }).ToArray();
+        var grouped = new StaticGeometry(draws);
+        var separate = draws.Select(b => new StaticGeometry([b])).ToArray();
+        var scene = new Scene { LocalLights = [LocalLight.Point(new(95, 0, 0), Vector3.One, 4, shadows: true)] };
+        for (int i = -120; i <= 120; i += 5)
+        {
+            scene.ViewProjection = Matrix4x4.CreateTranslation(-i, 0, 0);
+            scene.Lighting = Light(-i);
+            scene.LiveReflections.Clear();
+            if (i % 2 == 0) scene.LiveReflections.Add(new(new(i, 0, 0), new(2), size: 32));
+            scene.Batches.Clear();
+            foreach (var draw in separate) draw.AppendVisible(scene);
+            var expected = scene.Batches.ToArray();
+            scene.Batches.Clear();
+            grouped.AppendVisible(scene);
+            Assert.Equal(expected, scene.Batches);
+        }
+    }
+
+    [Fact]
     public void PartitionRetainsStableBuffersWithoutChangingSourceOrderOrAllocatingOnRedraw()
     {
         Instance[] instances = [At(20), At(0), At(21), At(.2f)];

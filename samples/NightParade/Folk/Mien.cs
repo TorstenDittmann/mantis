@@ -253,7 +253,7 @@ internal sealed class Mien
         // The head goes most of the way, slower than the eyes, and never lies still.
         float over = Math.Clamp(across * .62f, -.95f, .95f) + .035f * Drift(time * .45f, 6), nod = Math.Clamp(high * .55f, -.4f, .35f) + .028f * Drift(time * .6f, 7) - .05f * loud * (.5f + Chance((int)(time * 1.7f), 8)) + .006f * breath;
         over += now.Head.X + lead.X; nod += now.Head.Y + lead.Y; left += now.Eyes.X; up += now.Eyes.Y;
-        _body.Turn = new(over, nod, .05f * Drift(time * .35f, 9) + .06f * aside + now.Head.Z + lead.Z);
+        /* A head that leans over far looks broken as soon as the picture stands still. */ _body.Turn = new(over, nod, .15f * MathF.Tanh((.05f * Drift(time * .35f, 9) + .06f * aside + now.Head.Z + lead.Z) / .26f));
         // Eyes jump, and hold.
         // They go from one of your eyes to the other and to your mouth, and none of it is in time with anything.
         const float Hold = .55f; int jump = (int)Floor(time / Hold); float t = Ease((time - (jump + .85f * Chance(jump, 18)) * Hold) / .04f); var a = Small(jump - 1); var b = Small(jump); var small = Vector2.Lerp(a, b, t);

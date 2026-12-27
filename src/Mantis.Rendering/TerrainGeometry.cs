@@ -100,10 +100,10 @@ public sealed class TerrainGeometry : IDisposable
     }
 
     /// <summary>
-    /// Work out the weights of <see cref="Materials"/> on all processors. For a loading screen or a cut, which shows many
-    /// new tiles at once. The masks of the materials have to allow calls from several threads.
+    /// Make new tiles on all processors. For a loading screen or a cut, which shows many of them at once. The color and the
+    /// masks of <see cref="Materials"/> have to allow calls from several threads.
     /// </summary>
-    public bool WeightsTogether { get; set; }
+    public bool Together { get; set; }
 
     /// <summary>
     /// Weights per terrain quad along one axis, from 1 to 4. More follow narrow paths better.
@@ -232,6 +232,7 @@ public sealed class TerrainGeometry : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var projection = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
         int triangles = 0;
+        if (Together) MakeTogether(scene);
         foreach (var tile in _terrain.Tiles)
         {
             if (without?.Contains(tile) == true) continue;
@@ -402,13 +403,8 @@ public sealed class TerrainGeometry : IDisposable
         if (entry.Shading != null) return entry.Shading;
         int detail = DetailOf(tile), side = Size * detail + 1;
         var shares = new Vector4[side * side];
-        void Row(int z)
-        {
+        for (int z = 0; z < side; z++)
             for (int x = 0; x < side; x++) shares[z * side + x] = Share(_terrain.Samples(tile), x, z, detail);
-        }
-        if (WeightsTogether) Parallel.For(0, side, Row);
-        else
-            for (int z = 0; z < side; z++) Row(z);
         // A neighbor with fewer weights filters between those it has. Take the same line along the shared edge.
         Match(new(tile.X - 1, tile.Z), 0, side, along => (0, along));
         Match(new(tile.X + 1, tile.Z), side - 1, side, along => (Size, along));
@@ -484,13 +480,31 @@ public sealed class TerrainGeometry : IDisposable
     private Entry Get(TerrainTile tile)
     {
         if (_tiles.TryGetValue(tile, out var entry)) return entry;
+        entry = Make(tile);
+        _tiles.Add(tile, entry);
+        return entry;
+    }
+
+    // First what every tile needs, because a tile also asks its neighbors, then the weights of those in view.
+    private void MakeTogether(Scene scene)
+    {
+        var missing = _terrain.Tiles.Where(t => !_tiles.ContainsKey(t)).ToArray();
+        var made = new Entry[missing.Length];
+        Parallel.For(0, missing.Length, i => made[i] = Make(missing[i]));
+        for (int i = 0; i < missing.Length; i++) _tiles.Add(missing[i], made[i]);
+        var bare = _terrain.Tiles.Where(t => _tiles[t] is { Shading: null } e
+            && (Geometry.Visible(e.Min, e.Max, scene.ViewProjection) || scene.Reflects(e.Min, e.Max) || scene.VisibleToLight(e.Min, e.Max))).ToArray();
+        if (Materials != null && Shading != null) Parallel.ForEach(bare, t => Shade(t, _tiles[t]));
+    }
+
+    private Entry Make(TerrainTile tile)
+    {
         var (low, high) = _terrain.Range(tile);
         float size = _terrain.TileSize, x = (float)((double)tile.X * size), z = (float)((double)tile.Z * size);
-        entry = new() { Pinned = _pinned.Contains(tile), Min = new(x, low, z), Max = new(x + size, high, z + size) };
+        var entry = new Entry { Pinned = _pinned.Contains(tile), Min = new(x, low, z), Max = new(x + size, high, z + size) };
         Measure(_terrain.Samples(tile), entry.Errors);
         entry.Errors.CopyTo(entry.Seen, 0);
         if (ColorDetail > 0) MeasureColors(Vertices(tile, 1), entry.Seen);
-        _tiles.Add(tile, entry);
         return entry;
     }
 

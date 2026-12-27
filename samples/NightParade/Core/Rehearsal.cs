@@ -126,7 +126,7 @@ public sealed partial class ProjectGame
     {
         if (!Rehearses) yield break; int all = 32, at = 0;
         // What takes longest is begun first, on every processor. Whoever comes to it earlier waits for it.
-        Backstage.Everybody = true; Hounds.Snag.Ahead(); foreach (var place in Isle.Places) Backstage.Run(() => _ = place.Plan); foreach (var part in Pass.Yunomori.Parts()) Backstage.Run(part, later: true);
+        Backstage.Everybody = true; Hounds.Snag.Ahead(); foreach (string name in Tale.Written.Names) Backstage.Run(() => { CharmShape.Both(name); }); foreach (var place in Isle.Places) Backstage.Run(() => _ = place.Plan);
         foreach (int _ in Ready.Make()) yield return MathF.Min(1, ++at / (float)all); yield return 1;
     }
 
@@ -140,6 +140,9 @@ public sealed partial class ProjectGame
         System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
 
+    /// <summary>Goes on with what somebody else has seen behind the loading bar, as the player does in a host. For tools that let another game play.</summary>
+    internal void Inherit(ProjectGame other) { if (_view == other._view) return; _view = other._view; _view!.Turn(this); }
+
     private float _shown; private bool _enough;
     public override float LooksDone => _shown;
     public override bool LooksEnough => _enough;
@@ -148,7 +151,7 @@ public sealed partial class ProjectGame
     internal static string LookedAt { get; private set; } = "";
 
     /// <summary>What a host does behind the loading bar, without a graphics card. For tools that measure how the game plays afterwards.</summary>
-    internal void Rehearse(bool everything = false) { foreach (float _ in Loading()) { } foreach (var _ in Looks(true, 16 / 9f)) if (LooksEnough && !everything) break; }
+    internal void Rehearse(bool everything = false) { foreach (float _ in Loading()) { } DrawFrame(true, 16 / 9f, 0); foreach (var _ in Looks(true, 16 / 9f)) if (LooksEnough && !everything) break; }
 
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
@@ -163,7 +166,7 @@ public sealed partial class ProjectGame
             LookedAt = "walk"; foreach (var g in Walk()) { view.Turn(g); yield return Of(g); }
             LookedAt = "hunts"; foreach (var g in Hunts()) { view.Turn(g); var scene = Of(g); /* At night with a lamp, whose programs also draw a clear dawn. */ if (g.Chapter == Chapter.Clearing) Ready.Show(scene, g.Hunter.Eyes); yield return scene; }
             foreach (var (stage, plays, ticks) in Firsts) { int left = ticks.Length; foreach (var scene in At(stage, plays, ticks)) { _enough = --left == 0 && stage == Firsts[^1].Stage; yield return scene; } }
-            Yokai.SilkPicture.Early(); foreach (var (stage, plays, ticks) in Afterwards) foreach (var scene in At(stage, plays, ticks)) yield return scene;
+            Yokai.SilkPicture.Early(); foreach (var part in Pass.Yunomori.Parts()) Backstage.Run(part, later: true); foreach (var (stage, plays, ticks) in Afterwards) foreach (var scene in At(stage, plays, ticks)) yield return scene;
         }
         finally { _looks = Backstage.Everybody = false; view.Turn(this); view.Draw(aspect, 1, 0); /* What the scouts leave behind is more than a gigabyte. It goes back now, while the bar still stands. */ Sweep(); }
     }

@@ -102,6 +102,49 @@ public class TerrainMaterialTests
     }
 
     [Fact]
+    public void LongDiagonalPathsVisitABandOfCells()
+    {
+        var path = new TerrainPath([new(-512, 3, 384), new(512, 5, -384)], width: 2, shoulder: 1);
+        // Even at a shallow angle, a narrow path should visit cells along its length.
+        Assert.InRange(path.Lattice(1).Count(), 1, (int)path.Length * 32);
+        var flat = path.WithFlatEnds(28, 40);
+        Assert.True(flat.Find(-532, 399, out var start));
+        Assert.Equal(-25, start.Past, 4);
+        Assert.True(flat.Find(540, -405, out var end));
+        Assert.Equal(35, end.Past, 4);
+    }
+
+    [Theory]
+    [InlineData(127, 89)]
+    [InlineData(-51, -113)]
+    [InlineData(-83, 3)]
+    [InlineData(1, -85)]
+    [InlineData(0, 100)]
+    [InlineData(-100, 0)]
+    public void CarvingAndGradingReachEverySampleAlongAStrip(int dx, int dz)
+    {
+        const float cell = .75f, inner = 1, outer = 3;
+        Vector3 a = new(-47, 1, -37), b = a + new Vector3(dx, 0, dz);
+        var carved = new Terrain((_, _) => 0, cell);
+        var graded = new Terrain((_, _) => 0, cell);
+        carved.Carve(new([a, b], 2 * inner, outer - inner));
+        graded.Grade(a, b, inner, outer);
+
+        // Check the entire rectangle independently of the rows and the path's spatial index.
+        for (int z = (int)Math.Floor((Math.Min(a.Z, b.Z) - outer) / cell); z <= Math.Ceiling((Math.Max(a.Z, b.Z) + outer) / cell); z++)
+            for (int x = (int)Math.Floor((Math.Min(a.X, b.X) - outer) / cell); x <= Math.Ceiling((Math.Max(a.X, b.X) + outer) / cell); x++)
+            {
+                double u = x * cell - a.X, v = z * cell - a.Z;
+                double t = Math.Clamp((u * dx + v * dz) / (dx * dx + dz * dz), 0, 1);
+                double distance = Math.Sqrt(Math.Pow(u - t * dx, 2) + Math.Pow(v - t * dz, 2));
+                double weight = Math.Clamp((outer - distance) / (outer - inner), 0, 1);
+                float expected = (float)(weight * weight * (3 - 2 * weight));
+                Assert.Equal(expected, carved.Sample(x, z), 6);
+                Assert.Equal(expected, graded.Sample(x, z), 6);
+            }
+    }
+
+    [Fact]
     public void FlatEndsStopThePathStraightAcross()
     {
         var round = new TerrainPath([new(0, 5, 0), new(40, 5, 0)], width: 4, shoulder: 3);
@@ -247,6 +290,41 @@ public class TerrainMaterialTests
         var top = Road.Points[30];
         Assert.Equal("road", materials.Find(terrain, top.X, top.Z).Name);
         Assert.Equal("grass", materials.Find(new Terrain((_, _) => 0), 0, 200).Name);
+    }
+
+    [Fact]
+    public void TilesMadeTogetherAreTheSame()
+    {
+        var shader = new SurfaceShader("ground", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}",
+            textures: [new("weights", MaterialTextureKind.Data)]);
+        List<(Vertex[] Vertices, uint[] Indices, byte[]? Weights)> Draw(bool together)
+        {
+            var terrain = new Terrain(Hills.Height);
+            terrain.Stream(default, 90);
+            using var geometry = new TerrainGeometry(terrain, (p, n) => new(p.X / 100, n.Y, p.Z / 100, 1))
+            {
+                Together = together, ColorDetail = 1, Shading = shader.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
+                Materials = new(new("grass"), new("rock", Slope: TerrainBand.Above(.3f, .2f))),
+            };
+            geometry.SetWeightDetail(default, 4);
+            var scene = new Scene
+            {
+                LodPixelError = 2,
+                ViewProjection = Matrix4x4.CreateLookAt(new(0, 60, 0), new(20, 0, 20), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1.2f, 1, .1f, 500)
+            };
+            geometry.AppendVisible(scene, 800, 800);
+            return [.. scene.Batches.Select(b => (b.Mesh.Vertices.ToArray(), b.Mesh.Indices.ToArray(),
+                (b.Mesh.Shading?.TextureAt(0) as TextureMap)?.Image.Prepared?.Chains[0].Data))];
+        }
+        var (one, all) = (Draw(false), Draw(true));
+        Assert.True(one.Count > 4 && one.Any(b => b.Weights != null));
+        Assert.Equal(one.Count, all.Count);
+        for (int i = 0; i < one.Count; i++)
+        {
+            Assert.Equal(one[i].Vertices, all[i].Vertices);
+            Assert.Equal(one[i].Indices, all[i].Indices);
+            Assert.Equal(one[i].Weights, all[i].Weights);
+        }
     }
 
     [Fact]
