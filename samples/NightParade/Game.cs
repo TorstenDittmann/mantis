@@ -288,6 +288,9 @@ public sealed partial class ProjectGame : MenuGame
     /// <summary>Says it only the first time. After that the eyes know it.</summary>
     internal void Once(string text, int ticks = 0) { if (_taught.Add(text)) Tell(text, ticks); }
 
+    /// <summary>Takes this text away while it is still being read, for it is not true any more.</summary>
+    internal void Unsay(string text) { if (Line == text) LineTicks = 0; }
+
     /// <summary>From here on it is silent: no text stands on the picture any more, not even one that somebody is still reading.</summary>
     internal void Hush() => (LineTicks, VoiceTicks, Silent) = (0, 0, Tick);
     internal long Silent { get; private set; } = -1;

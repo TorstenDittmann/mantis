@@ -57,7 +57,7 @@ internal record struct LanternPose
             case "spit": { float in_ = Hill(0, .55f, .62f, .70f, t), out_ = Hill(.64f, .72f, 1.15f, 1.5f, t); p.Long = 1 + .22f * in_ - .14f * out_; p.Front = -.34f * in_ + .42f * out_; p.Open = .10f * in_ + .80f * out_; p.Flame = 1 - .5f * in_ + 2.4f * out_; p.Quick = 2; p.Shade = .2f; p.Tongue = .25f * out_; break; }
             // It rises, leans back and breathes in with the whole mouth, so that one sees the fire flutter down in its throat. Then the mouth shuts.
             case "swallow":
-                if (t < .97f) { float o = Soft(.06f, .34f, t); p.Open = .84f * o + .03f * S(t * 40) * o; p.Long = 1 + .30f * o; p.Front = -.34f * o; p.Tongue = .15f * o; p.Curl = .8f; p.Flame = 1 + .45f * Soft(.1f, .5f, t) + .15f * S(t * 37) * o; p.Shade = 0; p.Awake = 1; p.Quick = 2.4f; p.Reach = 1 - o; }
+                if (t < .97f) { float o = Soft(.06f, .34f, t); p.Open = 1.05f * o + .03f * S(t * 40) * o; p.Long = 1 + .30f * o; p.Front = -.34f * o; p.Tongue = .15f * o; p.Curl = .8f; p.Flame = 1 + .45f * Soft(0, .2f, t) - .85f * Soft(.25f, .95f, t) + .12f * S(t * 37) * o; p.Shade = 0; p.Awake = 1; p.Quick = 2.4f; p.Reach = 1 - o; }
                 else { p.Open = -.04f + .20f * Soft(1.3f, 1.7f, t); p.Long = .74f + .26f * Soft(1.2f, 1.7f, t); p.Front = .30f * (1 - Soft(1.2f, 1.6f, t)); p.Flame = 1.7f; p.Quick = 5; }
                 break;
             // A cut: it shrieks, and the wind comes in.

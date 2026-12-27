@@ -82,7 +82,7 @@ internal sealed class Spirit : Foe
                 break;
             case SpiritMood.Swallow:
                 // It opens as wide as it can and breathes in, and its own fire flutters in the breath. A blade that is held before it goes in as well. Whoever cuts into the open mouth meanwhile cuts the breath.
-                up = Ticks < Shuts ? 1.62f : 1.2f; if (Ticks < 52) speed = far > 1.5f ? 3.2f : 0; if (Ticks is 1 or 26) _w.Cue("breath", Head, Ticks == 1 ? 1.3f : 1); if (Ticks == 14) _w.Cue("ring-stretch", Head, 1); if (Ticks is > 14 and < Shuts && far is > 1.1f and < 4.5f) h.Shove(Scale(toward, -.006f)); if (Ticks == Shuts) _w.Cue("ring-snap", Head, 1);
+                if (Ticks == 1) _w.Unsay(Teach("lantern-snap")); up = Ticks < Shuts ? 1.62f : 1.2f; if (Ticks < 52) speed = far > 1.5f ? 3.2f : 0; if (Ticks is 1 or 26) _w.Cue("breath", Head, Ticks == 1 ? 1.3f : 1); if (Ticks == 14) _w.Cue("ring-stretch", Head, 1); if (Ticks is > 14 and < Shuts && far is > 1.1f and < 4.5f) h.Shove(Scale(toward, -.006f)); if (Ticks == Shuts) _w.Cue("ring-snap", Head, 1);
                 if (Ticks > 104) Rest(16); break;
             case SpiritMood.Laugh: if (Ticks == 2) _w.Cue("ring-laugh", Head, 1.2f); if (Ticks > 125) Rest(10); break;
             case SpiritMood.Hurt: way = Scale(toward, -1); speed = Ticks < 14 ? 2.6f : 0; if (Ticks > 40) After(); break;
@@ -189,7 +189,7 @@ internal sealed class Spirit : Foe
     {
         "lantern-snap" => "[guard] Turn it away, when it has folded flat", "lantern-spit" => "[step] Out of its breath", "lantern-gutter" => "It is nearly out. It looks for a light.", "lantern-fire" => "It drinks the fire.", _ => ""
     };
-    public override void Draw(Canvas canvas) { if (canvas.Sees(Feet, 2, 160)) SpiritPicture.Of(this).Draw(canvas, this, _w); Scraps.Draw(canvas, _w); }
+    public override void Draw(Canvas canvas) { if (canvas.Sees(Feet, 2, 160)) SpiritPicture.Of(this).Draw(canvas, this, _w); Scraps.Draw(canvas, _w, this); }
 }
 
 /// <summary>The picture of one of them, and of the empty paper that it leaves.</summary>
@@ -209,9 +209,21 @@ internal static class Scraps
         var flesh = new Flesh(); for (int side = 0; side < 2; side++) flesh.Sheet(6, 5, (u, v) => { float x = u - .5f, z = v - .5f, torn = 1 - .45f * Noise.Dice((int)(u * 6), (int)(v * 5), 9) * (Math.Abs(x) + Math.Abs(z)); return new(x * torn, .16f * MathF.Sin(u * 4) * v, z * .7f * torn); }, (_, _) => new(0, 1), (u, v, _) => new(.4f + .02f * u, .16f + .02f * v, .5f, LanternBody.Paper), (_, _) => new(1, 1), side == 1);
         return flesh.Net(LanternLook.Wood);
     }
-    public static void Draw(Canvas canvas, ProjectGame w)
+    public static void Draw(Canvas canvas, ProjectGame w, Spirit s)
     {
         var scraps = new List<Instance>(); var sparks = new List<Instance>();
+        // While it breathes in, whatever lies before it goes up into its mouth: old paper and the sparks of its own fire.
+        if (s.Mood == SpiritMood.Swallow && s.Ticks is > 10 and < Spirit.Shuts)
+        {
+            float age = s.Ticks + canvas.Turns; var mouth = Vector3.Lerp(s.Earlier.Fire, s.Joints.Fire, canvas.Blend); var ahead = Vector3.Normalize(s.Ahead); var beside = new Vector3(ahead.Z, 0, -ahead.X);
+            for (int i = 0; i < 26; i++)
+            {
+                float R(int k) => Noise.Dice(i, k, 67); float born = 8 + 30 * R(1), lasts = 13 + 9 * R(2), u = (age - born) / lasts; if (u is < 0 or > 1) continue;
+                var from = Ground.On(mouth + ahead * (.25f + 1.0f * R(3)) + beside * (1.5f * (R(4) - .5f))) + new Vector3(0, .01f, 0); float go = u * u, a = u * 5 + i; var p = Vector3.Lerp(from, mouth, go) + (beside * MathF.Sin(a) + Vector3.UnitY * MathF.Cos(a)) * .09f * u * (1 - u) * 4;
+                if (i % 2 == 0) { float size = (.030f + .035f * R(5)) * (1 - .6f * go); scraps.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(a * 1.7f) * Matrix4x4.CreateRotationY(a) * Matrix4x4.CreateTranslation(p), new(0, 0, 0, 0))); }
+                else { var to = Vector3.Normalize(canvas.Eye - p); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); float size = .012f + .008f * R(5); sparks.Add(new(new(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, to.X, to.Y, to.Z, 0, p.X, p.Y, p.Z, 1), new(1.5f, i, 0, 0))); }
+            }
+        }
         foreach (var b in w.Hunter.Blows)
         {
             float t = (w.Tick - b.Tick + canvas.Turns) / 60; if (!b.Dry || t is < 0 or > 40) continue; int seed = (int)(b.Tick % 9973); float R(int i, int k) => Noise.Dice(seed + i, k, 61);
