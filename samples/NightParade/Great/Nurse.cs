@@ -111,6 +111,8 @@ internal sealed class Nurse : Foe
 
     /// <summary>Ticks until the blow is there.</summary>
     public override int Soon => _met ? -1 : Mood == Care.Reaches && Ticks <= Reach + 2 ? Reach + 2 - Ticks : Mood == Care.Sweeps && Ticks <= Winds + 2 ? Winds + 2 - Ticks : -1;
+    public override string NowComes => Mood == Care.Reaches ? "nurse.hand" : "nurse.sweep";
+    public override Lands? Marks => _met ? null : Mood == Care.Reaches ? Blade.Lands.Fan(Feet, Ahead, 3.0f, .35f, Reach - Ticks, Reach, Tone.Wind, Blow) : Mood == Care.Sweeps ? Blade.Lands.Fan(Feet, Ahead, 2.35f, .35f, Winds - Ticks, Winds, Tone.Wind, Blow) : null;
     public override void Touch()
     {
         var h = _w.Hunter; if (_met) return; bool wall = Mood == Care.Reaches, room = Mood == Care.Sweeps; int hits = wall ? Reach : Winds; if (!wall && !room || Ticks < hits || Ticks > hits + Blow) return; var to = Flat(h.Feet - Feet); if (Length(to) > (wall ? 3.0f : 2.35f) || Dot(Unit(to), Ahead) < .35f) return;

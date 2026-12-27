@@ -103,7 +103,7 @@ internal sealed class Refuge
     private void Hand(ProjectGame w, int i) { _hand = i; _handed = 34; w.Cue("cloth", w.Hunter.Eyes, .25f); }
     private void Feels(ProjectGame w)
     {
-        int i = _hand; _hand = -1; if (i == Dry) { _empty = 0; All[Dry].Gone = true; w.Cue("hiss", All[Dry].At, .5f); w.Cue("cloth", All[Dry].At, .9f); w.Hunter.Shake = MathF.Max(w.Hunter.Shake, .12f); w.Tell("Dry, and cold.", 95); Fear = 0; Ends(w, "kept"); return; }
+        int i = _hand; _hand = -1; if (i < 0) return; if (i == Dry) { _empty = 0; All[Dry].Gone = true; w.Cue("hiss", All[Dry].At, .5f); w.Cue("cloth", All[Dry].At, .9f); w.Hunter.Shake = MathF.Max(w.Hunter.Shake, .12f); w.Tell("Dry, and cold.", 95); Fear = 0; Ends(w, "kept"); return; }
         Fear = MathF.Min(1, Fear + .62f); w.Once(i == Hind ? "Wet to the skin, and warm. She shivers." : "Wet to the skin, and warm.", 170); w.Cue(i == Tanuki ? "grunt" : "wet-drag", All[i].At, .3f); if (Fear >= 1) Bolts(w);
     }
     public static IEnumerable<Handle> Handles(ProjectGame w)

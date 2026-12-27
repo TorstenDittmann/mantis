@@ -14,6 +14,7 @@ internal static partial class Steps
         var h = w.Hunter; if (l.Name == "sled") { if (Letters(w) is { } letter) return Slot.Within(h.Feet) || Slot.In(h.Feet.X, h.Feet.Z) is (> 0 and < 44, > -5 and < 5) && h.Feet.Y < Slot.Base + 3 ? ("Walk out of the crack at its open end", Slot.In(h.Feet.X, h.Feet.Z).L < 37 ? Slot.At(40, .5f, Slot.Mid(31)) : Slot.At(41, .5f, Slot.In(letter.Item2.X, letter.Item2.Z).Z > 0 ? 9 : -9)) : letter; if (w.Fact("sled.box") == "empty") return null; } if (l.Name == "child" && Sandal(w) is { } sandal) return sandal; bool done = Astray.Done(w, l.Name); float far = Far(h.Feet, l.To);
         if (l.Name == "slats" && w.Fact("astray.slats") == "open") return w.Fact("slats.hung") == "1" ? null : ("Hang your half of the paper beside the other one in the monastery [look]", Slats.Half);
         if (done && l.Name is not ("snare" or "grave" or "fort" or "five" or "loot" or "sled" or "monkeys") || done && far > l.Room + 30 || l == Astray.Grave && (Grave.Rested(w) || done && !Grave.Taken(w)) || l == Astray.Fort && !Fort.Open(w)) return null;
+        if (l == Astray.Refuge && Refuge.Of(w).Bolted && far < 44) return Hut_(w);
         // The road, the way and the place.
         if (l.Name == "knots" ? Knots.Off(h.Feet) > 8 : far > (l.Name == "sled" ? Thin.Whole(w) && Astray.Along(l, h.Feet).Off < 6 ? 16 : 45 : l.Room + 7))
         {

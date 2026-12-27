@@ -19,6 +19,8 @@ internal static class Stranger
     private static readonly Vector3 Lies = new(-424, 0, 762), Fire = new(-541, 0, 731); private const float Land = .8f, Keel = Land - .5f;
     private const float Hold = .9f, Tween = 2.95f, Deck = 5.05f, Poop = 7.0f, Nest = 14.8f, Mast = 1.0f;
     private static Vector3 In(float x, float y, float z) => new(Lies.X + x, Keel + y, Lies.Z + z);
+    /// <summary>The ring on the mast, where the line of his kite is tied, and whether he is still here to fly it (Coast/Kite.cs).</summary>
+    internal static Vector3 Ring => In(Mast - .6f, Nest + 1.15f, 0); internal static bool Stays(ProjectGame w) => End(w) != "home";
     private static float Dice(int k, uint row = 0) => Maker.Dice(k, 1301 + row);
     private static readonly Vector3[] Way = [new(-441, 0, 682), new(-437, 0, 696), new(-431, 0, 712), new(-424, 0, 728), new(-419.6f, 0, 744), new(-419.4f, 0, 757)];
 
