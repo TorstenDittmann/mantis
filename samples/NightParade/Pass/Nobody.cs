@@ -78,7 +78,7 @@ internal static class Nobody
     {
         if (!There(w)) return; var h = w.Hunter;
         // Nights are counted from the first one on.
-        if (w.Fact("nobody.nights") != "" && w.Tick % 20 == 0) { bool noon = w.Hour is > 11 and < 13; if (noon && w.Fact("nobody.noon") == "") { w.Facts["nobody.nights"] = $"{Nights(w) + 1}"; w.Facts["nobody.noon"] = "1"; if (Games.TryGetValue(w, out var old)) (old.Steps, old.Small, old.Backs, old.Dark) = (0, 0, 0, 0); } else if (!noon && w.Hour is > 14 or < 10) w.Facts.Remove("nobody.noon"); }
+        if (w.Fact("nobody.nights") != "" && w.Tick % 20 == 0) { /* Whoever sleeps past noon has seen it go by as well. */ if (w.Hour < 12) w.Facts["nobody.noon"] = "0"; else if (w.Fact("nobody.noon") == "0") { w.Facts["nobody.nights"] = $"{Nights(w) + 1}"; w.Facts["nobody.noon"] = "1"; if (Games.TryGetValue(w, out var old)) (old.Steps, old.Small, old.Backs, old.Dark) = (0, 0, 0, 0); } }
         if (Games.TryGetValue(w, out var kept) && kept.Keeps > 0) kept.Keeps--; if (Exact.Far(h.Feet, Middle) > 120) return;
         var n = Of(w); (n.LidBefore, n.PartBefore, n.RiseBefore) = (n.Lid, n.Part, n.Rise); bool shut = n.Shuts || n.Then != null; n.Lid = Math.Clamp(n.Lid + (shut ? 1 : -1) / 42f, 0, 1);
         if (n.Then != null && n.Lid >= 1 && --n.Shut <= 0) { var then = n.Then; n.Then = null; then(); }
@@ -168,6 +168,17 @@ internal static class Nobody
         if (!Asks(w)) return false; var n = Of(w); if (++n.Heard < 45) return true; foreach (var (press, _, does) in Sayings) if ((input.Pressed & press) != 0) { n.Said = does; break; } return true;
     }
 
+    /// <summary>What to do here now, in one plain line, and where. Tale puts it on the screen. Null when there is nothing to do here at the moment.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free || w.Fact("nobody.end") == "peg" || Tale.Quiet.Here(w)) return null; Games.TryGetValue(w, out var n); var water = At(0, F + .08f, .30f);
+        if (n is { Asks: true }) return ("[look] Answer: nobody", water); if (n is { Sits: true } && Theirs(w) && Night(w) && !Cold_(w)) return n.Shuts ? ("Keep your eyes closed", water) : ("[look] Close your eyes", At(.05f, F + .42f, 1.4f));
+        if (Cold_(w)) return null; /* In the cold water no time passes. By noon it is hot again. */
+        if (n is { Sits: true }) return ("[look] Close your eyes and let the time pass", At(.05f, F + .42f, 1.4f));
+        if (w.Fact("nobody.board") == "") return ("[look] Read the board beside the door", At(Board.X, Board.Y, Board.Z));
+        if (w.Fact("nobody.nights") == "") return ("[look] Get into the hot water", water);
+        return !Theirs(w) ? ("[look] Get into the water and let the day pass", water) : ("[look] Get into the hot water", water);
+    }
     private static readonly Vector3 Board = new(3.05f, 1.42f, 4.35f), Blade_ = new(1.30f, F + .10f, .52f), Pegs = new(-Half + .12f, 1.62f, .55f), Mine = new(-Half + .12f, 1.66f, 1.62f), Row = new(0, .26f, 2.74f);
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
