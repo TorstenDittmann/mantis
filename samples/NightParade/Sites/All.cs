@@ -15,7 +15,7 @@ internal static partial class All
         Child,
         Castle,
         Charcoal,
-        Dolls,
+        Dolls, Dreaded,
         Empty,
         Faces,
         Fan,
@@ -68,6 +68,8 @@ internal static partial class All
         WhiteRoads,
         WetWoman,
         Whale,
+        Harbour,
+        Boiler,
         Wreck, Kite,
     ];
 
