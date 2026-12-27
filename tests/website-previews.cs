@@ -25,8 +25,8 @@ return await Check.Run(async () =>
 
     await page.GotoAsync(site.Url);
     await page.Locator(".scr").ScrollIntoViewIfNeededAsync();
-    await Button("Pelagic").ClickAsync();
-    await page.Locator(".scr video[aria-label=Pelagic]").WaitForAsync();
+    await Button("The Expedition").ClickAsync();
+    await page.Locator(".scr video[aria-label='The Expedition']").WaitForAsync();
     Check.Equal(0, await page.Locator("video[src]").CountAsync());
     await Button("Play reel").ClickAsync();
     await page.WaitForFunctionAsync("document.querySelector('video').currentTime > 0");

@@ -62,6 +62,7 @@ export const groups = [
         "Wheels and feet sink in and push it aside. It piles up, slides where it is steep and keeps its ruts.",
         "slipface-ruts",
         "loose-ground",
+        { clip: "truck" },
       ),
       f(
         "levels",
@@ -177,9 +178,9 @@ export const groups = [
         "animation",
         "Animation",
         "State machines, blend spaces, and feet that find uneven ground.",
-        "pelagic",
+        "climb",
         "animation",
-        { clip: "Pelagic" },
+        { clip: "climb" },
       ),
       f(
         "motion",
@@ -209,9 +210,8 @@ export const groups = [
         "cloth",
         "Cloth and wind",
         "Capes, flags and nets that move with the body and the weather.",
-        "gorge",
+        "expedition-flag",
         "cloth",
-        { clip: "Cloth" },
       ),
       f(
         "ai",
@@ -543,6 +543,7 @@ export const games: Work[] = [
     {
       play: "https://clever-wind-a632.yeet.page",
       src: "Expedition",
+      clip: "climb",
       shots: ["expedition-ridge", "expedition-face", "expedition-flag"],
       uses: ["climbing", "cloth", "faces", "scans"],
     },
@@ -597,10 +598,11 @@ export const games: Work[] = [
     "Slipface",
     "Game",
     "Drive the last truck of the year over dunes, a drying lake and a snowy pass. Let air out of the tires on sand, and dig when it is stuck.",
-    "slipface-dunes",
+    "truck",
     {
       src: "Slipface",
-      shots: ["slipface-sand", "slipface-ruts", "slipface-camp"],
+      clip: "truck",
+      shots: ["slipface-dunes", "slipface-sand", "slipface-ruts", "slipface-camp"],
       uses: ["loose-ground", "terrain", "physics"],
     },
   ),
