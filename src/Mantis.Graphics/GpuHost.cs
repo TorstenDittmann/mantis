@@ -1071,6 +1071,11 @@ public partial class GpuHost : IDisposable
         return page.Visible(volume, eye, CullInstances, _runs, lod);
     }
 
+    // Shadows and reflection probes use the same world bounds. InstanceBlocks maintains
+    // their union when transforms change, even when only a few blocks need updating.
+    private static BatchBounds BatchBox(in Batch batch) =>
+        batch.Resident?.Bounds ?? batch.Bounds ?? InstanceBlocks.Of(batch).Box;
+
     // The eye and error budget that select resident detail for one view.
     private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {

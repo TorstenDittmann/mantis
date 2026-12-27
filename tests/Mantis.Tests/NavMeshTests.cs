@@ -430,6 +430,31 @@ public class NavMeshTests
 
     // ---- Crowds.
 
+    [Fact]
+    public void EquallyCloseNeighborsAreChosenByIdEvenAcrossCells()
+    {
+        static Vector3 Step(params float[] ends)
+        {
+            using var mesh = new NavMesh(Body, [Floor(5), Box(-5, 3, -5, 5, 4, 5)]);
+            var crowd = new NavCrowd(mesh);
+            int walker = crowd.Add(default, 1, .05f);
+            crowd.SetGoal(walker, new(3, 0, 0));
+            crowd.Add(new(0, 4, 0), 0, .05f); // Closer in the grid but on another floor.
+            for (int i = -4; i <= 4; i++) crowd.Add(new(i * .05f, 0, .5f), 0, .05f);
+            // The last place in the nearest ten goes to the first of these, even if found later.
+            foreach (float x in ends) crowd.Add(new(x, 0, 0), 0, .05f);
+            crowd.Step();
+            return crowd[walker].Velocity;
+        }
+
+        const float ahead = .625f, behind = -.625f;
+        var slow = Step(ahead);
+        var fast = Step(behind);
+        Assert.True(slow.X < fast.X);
+        Assert.Equal(slow, Step(ahead, behind));
+        Assert.Equal(fast, Step(behind, ahead));
+    }
+
     [Theory]
     [InlineData(24)]
     [InlineData(260)]

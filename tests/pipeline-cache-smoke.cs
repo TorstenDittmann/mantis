@@ -71,8 +71,14 @@ async Task Desktop(string root, JsonObject original, JsonObject edited, string? 
     Check.That((bool)cold.Opened["Cache"]! && (int)cold.Opened["Warmed"]! == 0 && cold.Opened["Invalidated"] is null, cold.Opened.ToJsonString());
     int compiled = (int)cold.Totals["Compiled"]!, entries = (int)cold.Totals["Entries"]!;
     Check.That(compiled > 20 && (int)cold.Totals["Hits"]! == 0, cold.Totals.ToJsonString());
-    // Every feature but motion blur, which shares the depth of field program, brings programs of its own.
-    foreach (var step in cold.Steps.Where(s => (string)s["Effect"]! != "motionBlur"))
+    // Auto-exposure and depth of field together use two effects layouts. Compute metering
+    // binds 32-bit means in the depth slot, so both layouts can already be built at grading.
+    var focus = cold.Steps.Single(s => (string)s["Effect"]! == "depthOfField");
+    var grade = cold.Steps.Single(s => (string)s["Effect"]! == "grading");
+    Check.That(focus["Active"]!.AsArray().Any(a => (string)a! == "depthOfField"), focus.ToJsonString());
+    Check.Equal(2, grade["Built"]!.AsArray().Concat(focus["Built"]!.AsArray())
+        .Count(p => ((string)p!).StartsWith("effects (", StringComparison.Ordinal)));
+    foreach (var step in cold.Steps.Where(s => (string)s["Effect"]! is not ("motionBlur" or "depthOfField")))
         Check.That((int)step["Compiled"]! > 0, step.ToJsonString());
     var directory = (string)cold.Opened["Directory"]!;
     var index = Path.Combine(directory, "index.json");
