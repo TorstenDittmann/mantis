@@ -125,8 +125,8 @@ return await Check.Run(async () =>
         for (int y = 0; y < shots["empty"][1].Height; y++)
             for (int x = 0; x < shots["empty"][1].Width; x++)
             {
-                if (shots["impostor"][19].Pixel(x, y) == shots["empty"][1].Pixel(x, y) || shots["impostor"][20].Pixel(x, y) == shots["empty"][1].Pixel(x, y)) continue;
-                var (shiny, plain) = (Light(shots["impostor"][19].Pixel(x, y)), Light(shots["impostor"][20].Pixel(x, y)));
+                if (shots["impostor"][22].Pixel(x, y) == shots["empty"][1].Pixel(x, y) || shots["impostor"][23].Pixel(x, y) == shots["empty"][1].Pixel(x, y)) continue;
+                var (shiny, plain) = (Light(shots["impostor"][22].Pixel(x, y)), Light(shots["impostor"][23].Pixel(x, y)));
                 for (int c = 0; c < 3; c++) lost[c] += shiny[c] - plain[c];
                 dull++;
             }

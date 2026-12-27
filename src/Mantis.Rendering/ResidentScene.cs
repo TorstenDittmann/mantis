@@ -693,15 +693,16 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     // Direct reference path, also used for secondary cameras and shadow maps. A hidden caster can
     // still reach the camera. Always test the pass's own projection.
     internal int Visible(in Matrix4x4 volume, Vector3 eye, bool cull, Span<(int First, int Count)> runs,
-        in LodProjection lod = default)
+        in LodProjection lod = default, bool bridge = false)
     {
         int n = 0;
         // A block of plants can be far larger than the volume, so a block that reaches into it tests each instance.
         bool refine = cull && Refine;
         var (center, radius) = refine ? InstanceBlocks.LocalBounds(packed.Mesh) : default;
-        // One more draw costs far more than some instances beside the volume, which clipping drops. So a run goes on
-        // over a short gap, but never over instances of another level: those would be drawn twice.
-        int gap = Math.Min(MostBeside, 3 * TrianglesBeside / Math.Max(1, packed.Mesh.IndexCount)), beside = 0;
+        // A mirror has many small runs, where one more draw costs more than some instances beside the volume, which clipping
+        // drops. With bridge a run goes on over a short gap, but never over instances of another level: those would be drawn
+        // twice. Kept shadow maps need the exact runs, or a caster out of their reach would redraw them.
+        int gap = bridge ? Math.Min(MostBeside, 3 * TrianglesBeside / Math.Max(1, packed.Mesh.IndexCount)) : 0, beside = 0;
         foreach (ref readonly var block in Blocks.AsSpan(0, BlockCount))
         {
             if (cull && !Geometry.Visible(block.Min, block.Max, volume))
