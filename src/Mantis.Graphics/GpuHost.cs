@@ -1096,7 +1096,7 @@ public partial class GpuHost : IDisposable
         if (CullInstances && !page.Intersects(volume)) return 0;
         if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
         var (eye, lod) = Detail(volume, scene, view, residentView);
-        return page.Visible(volume, eye, CullInstances, _runs, lod);
+        return page.Visible(volume, eye, CullInstances, _runs, lod, bridge: _liveBit != 0);
     }
 
     // Shadows and reflection probes use the same world bounds. InstanceBlocks maintains

@@ -243,8 +243,10 @@ public sealed class ResidentSceneTests
         world.AppendTo(scene);
         var page = scene.Batches[0].Resident!;
         var runs = new (int First, int Count)[page.MaxRuns];
-        // One draw goes over the short gap, but not over the long ones.
         int n = page.Visible(Matrix4x4.Identity, default, true, runs);
+        Assert.Equal([(0, 1), (71, 1), (73, 1)], runs[..n]);
+        // In a mirror one draw goes over the short gap, but not over the long ones.
+        n = page.Visible(Matrix4x4.Identity, default, true, runs, bridge: true);
         Assert.Equal([(0, 1), (71, 3)], runs[..n]);
         Assert.Equal(1, page.Visible(Matrix4x4.Identity, default, false, runs));
         Assert.Equal((0, places.Length), runs[0]);
@@ -254,8 +256,8 @@ public sealed class ResidentSceneTests
         world.Add(new(Geometry.Cube, scene.Batches[0].Instances));
         scene.Batches.Clear();
         world.AppendTo(scene);
-        Assert.Equal(3, scene.Batches[0].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
-        Assert.Equal((144, 1), runs[2]);
+        Assert.Equal(4, scene.Batches[0].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
+        Assert.Equal((144, 1), runs[3]);
     }
 
     [Fact]
