@@ -18,16 +18,18 @@ internal static class Marked
 
     private static Vector3 On(Vector2 at) => Momiji.On(at.X, at.Y);
     private static Matrix4x4 Set(Vector2 at, float quarters) => Matrix4x4.CreateRotationY(Momiji.Toward(quarters)) * Matrix4x4.CreateTranslation(On(at));
-    private static readonly Vector2 Post = new(Street.Gate, 2.65f), Fire = new(61.0f, 2.95f), Watch = new(61.9f, 2.35f), Ape = new(63.2f, -3.9f), Child = new(63.2f, -2.95f), One = new(61.6f, 2.5f), Other = new(62.6f, 2.95f), Heap = new(60.0f, 4.3f);
+    private static readonly Vector2 Beam = new(Street.Gate, 0), Fire = new(64.0f, 3.25f), Watch = new(64.6f, 2.45f), Ape = new(65.6f, -3.7f), Child = new(65.6f, -2.75f), One = new(64.6f, 2.6f), Other = new(65.5f, 3.2f), Heap = new(61.4f, 4.1f);
 
     // ---------------------------------------------------------------- what stands there
 
     private static readonly House Arrow = new("marked-arrow", (m, _, _) =>
     {
-        // As long as a man. The head is in the wood, and nobody has dared to pull it out.
-        var tip = new Vector3(0, 2.20f, .12f); var way = Vector3.Normalize(new Vector3(.30f, .34f, 1)); var end = tip + way * 1.30f; m.Log(Looks.Bamboo, tip, end, .017f, .017f, default, new(1.1f, .95f, .72f), .02f, 7); m.Tube(Looks.Red, [end - way * .50f, end - way * .44f], _ => .024f, null, 7);
-        for (int i = 0; i < 3; i++) { var side = Vector3.Transform(Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)), Quaternion.CreateFromAxisAngle(way, i * Tau / 3)); m.Sheet(Looks.Sheet, (u, v) => end - way * (.02f + .40f * u) + side * (.012f + v * .085f * Sin(PI * Min(1, .18f + u * .95f))) + way * (.05f * v), 10, 3, Vector3.UnitY, (u, v) => new(u * .4f, v * .1f), (u, _) => new(1.5f, 1.5f, 1.48f, 1)); }
-    }, 2),
+        // He is as tall as a house, and so is his arrow. The head is in the beam, and nobody has dared to pull it out.
+        var tip = new Vector3(-.35f, 3.62f, .10f); var way = Vector3.Normalize(new Vector3(.80f, .50f, .52f)); var end = tip + way * 3.1f; m.Log(Looks.Hinoki, tip, end, .042f, .042f, default, new(.62f, .46f, .34f), .02f, 9); foreach (float x in (float[])[.80f, .92f, 1.72f]) m.Tube(Looks.Red, [end - way * x, end - way * (x - .07f)], _ => .042f, null, 8);
+        for (int i = 0; i < 3; i++) { var side = Vector3.Transform(Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)), Quaternion.CreateFromAxisAngle(way, i * Tau / 3)); m.Sheet(Looks.Sheet, (u, v) => end - way * (.05f + .66f * u - .10f * v) + side * (.030f + v * .27f * Pow(Max(.02f, Sin(PI * Min(1, .22f + u * .78f))), .6f)), 12, 3, Vector3.UnitY, (u, v) => new(u * .7f, v * .2f), (u, v) => new(new Vector3(1.5f, 1.5f, 1.48f) * (u > .78f ? .45f : 1), 1)); }
+        // The beam has split where it went in, and a strip of paper hangs from the shaft with the name of the one he wants.
+        for (int i = 0; i < 5; i++) { float a = i * 1.3f; m.Log(Looks.Hinoki, tip, tip + new Vector3(Cos(a) * .16f, Sin(a) * .13f, .10f), .016f, .002f, default, new(1.6f, 1.4f, 1.05f), .05f, 5); } m.Flat(Looks.Sheet, tip + way * .95f + new Vector3(-.10f, -.03f, 0), new(.20f, 0, 0), new(.02f, -.74f, .02f), Vector3.UnitZ, new(1.5f, 1.5f, 1.48f)); m.Flat(Looks.Black, tip + way * .95f + new Vector3(-.025f, -.16f, .008f), new(.05f, 0, 0), new(.014f, -.42f, .02f), Vector3.UnitZ);
+    }, 4),
         Rope = new("marked-rope", (m, _, _) =>
         {
             // Straw twisted to the left, and paper in lightnings: whatever is out there may not come in.
@@ -37,8 +39,8 @@ internal static class Marked
         Stakes = new("marked-stakes", (m, _, _) =>
         {
             // Bamboo cut to a point, crossed and tied to a rail. It looks up the road.
-            m.Log(Looks.Bamboo, new(-1.35f, .72f, 0), new(1.35f, .72f, 0), .036f, .034f, default, new(.72f, .78f, .46f), .02f, 8);
-            for (int i = 0; i < 9; i++) { float x = -1.2f + i * .30f, a = i % 2 == 0 ? 1 : -1; Vector3 foot = new(x + .05f * Maker.Dice(i, 6200), -.12f, -.62f * a), top = new(x, 1.42f + .16f * Maker.Dice(i, 6201), .56f * a); m.Log(Looks.Bamboo, foot, top, .031f, .029f, default, new Vector3(.74f, .80f, .48f) * (.85f + .3f * Maker.Dice(i, 6202)), .02f, 8); m.Log(Looks.Hinoki, top, top + Vector3.Normalize(top - foot) * .20f, .028f, .004f, default, new(1.5f, 1.35f, .98f), .02f, 7); }
+            m.Log(Looks.Bamboo, new(-1.35f, .72f, 0), new(1.35f, .72f, 0), .036f, .034f, default, new(.40f, .50f, .30f), .02f, 8);
+            for (int i = 0; i < 9; i++) { float x = -1.2f + i * .30f, a = i % 2 == 0 ? 1 : -1; Vector3 foot = new(x + .05f * Maker.Dice(i, 6200), -.12f, -.62f * a), top = new(x, 1.42f + .16f * Maker.Dice(i, 6201), .56f * a); m.Log(Looks.Bamboo, foot, top, .031f, .029f, default, new Vector3(.40f, .50f, .30f) * (.85f + .3f * Maker.Dice(i, 6202)), .02f, 8); m.Log(Looks.Hinoki, top, top + Vector3.Normalize(top - foot) * .20f, .028f, .004f, default, new(1.5f, 1.35f, .98f), .02f, 7); }
         }, 2),
         Bundle = new("marked-bundle", (m, _, _) =>
         {
@@ -62,12 +64,16 @@ internal static class Marked
             foreach (int s in (int[])[-1, 1]) { m.Sheet(Looks.Sheet, (u, v) => new Vector3(s * .058f, 1.225f, .200f) + new Vector3(Cos(u * Tau) * .036f, Sin(u * Tau) * .036f, 0) * v, 12, 2, Vector3.UnitZ, (u, v) => new(u, v), (_, _) => new(1.6f, 1.55f, 1.4f, 1)); m.Sheet(Looks.Black, (u, v) => new Vector3(s * .052f, 1.222f, .207f) + new Vector3(Cos(u * Tau) * .014f, Sin(u * Tau) * .014f, 0) * v, 8, 2, Vector3.UnitZ, (u, v) => new(u, v)); }
             m.Box(Looks.Black, new(.15f, .040f, .010f), Matrix4x4.CreateTranslation(0, 1.120f, .195f), null, .004f); for (int i = 0; i < 4; i++) m.Box(Looks.Sheet, new(.020f, .026f, .008f), Matrix4x4.CreateTranslation(-.051f + .034f * i, 1.126f, .203f), new(1.6f, 1.55f, 1.4f), .002f);
         }, 1.6f),
-        Lit = new("marked-lamp", (m, _, _) => Dress.Lantern(m, default, .21f, Looks.Lit, .20f), 1), Dull = new("marked-lamp-out", (m, _, _) => Dress.Lantern(m, default, .21f, Looks.Pane, .20f), 1);
+        // Cloth on a tall bamboo, as at every feast, in the two colours of the village: two breadths of cloth, tied to the pole with loops.
+        Pole = new("marked-pole", (m, _, _) => { m.Log(Looks.Bamboo, new(0, -.2f, 0), new(.02f, 5.3f, 0), .040f, .024f, new(.03f, 0, 0), new(.8f, .74f, .48f), .02f, 9); m.Log(Looks.Bamboo, new(-.02f, 5.02f, 0), new(.86f, 5.08f, 0), .018f, .014f, default, new(.8f, .74f, .48f), .02f, 6); for (int i = 0; i < 8; i++) m.Tube(Looks.Hemp, [new(.03f, 4.85f - i * .48f, .02f), new(.09f, 4.88f - i * .48f, 0)], _ => .012f, null, 5); }, 3),
+        Blue = Flag("marked-flag-blue", Looks.Indigo, new(1.25f)), Warm = Flag("marked-flag-warm", Looks.Persimmon, new(1.15f)),
+        Lit = new("marked-lamp", (m, _, _) => Dress.Lantern(m, default, .29f, Looks.Lit, .20f), 1), Dull = new("marked-lamp-out", (m, _, _) => Dress.Lantern(m, default, .29f, Looks.Pane, .20f), 1);
+    private static House Flag(string id, Look cloth, Vector3 tint) => new(id, (m, _, _) => m.Sheet(cloth, (u, v) => new(.08f + .74f * u + .02f * Sin(v * 9), 5.0f - 3.7f * v, .10f * u * Sin(v * 7 + u * 2.2f)), 8, 26, Vector3.UnitZ, (u, v) => new(u * .8f, v * 3.7f), (_, v) => new(v is > .08f and < .15f or > .84f and < .97f ? new Vector3(2.6f, 2.5f, 2.3f) : tint, 1)), 3);
     private static ParticleEmitter[]? _fire;
 
     public static IEnumerable<Action> Parts()
     {
-        foreach (var thing in (House[])[Arrow, Rope, Stakes, Bundle, Basket, Dummy, Lit, Dull]) yield return () => { while (thing.Ahead()) { } };
+        foreach (var thing in (House[])[Arrow, Rope, Stakes, Bundle, Basket, Dummy, Pole, Blue, Warm, Lit, Dull]) yield return () => { while (thing.Ahead()) { } };
         foreach (var part in People.Ahead(("carter", default, false), ("aunt", default, false), ("mei", default, false))) yield return part;
     }
 
@@ -81,7 +87,7 @@ internal static class Marked
     private static void Before(Canvas canvas, ProjectGame w, float t, bool lit)
     {
         foreach (var (_, at, out_) in Momiji.Doors) if (canvas.Sees(at, 3, 70)) Rope.Draw(canvas, Matrix4x4.CreateRotationY(Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(at - out_ * .32f), RenderPass.Color);
-        Arrow.Draw(canvas, Set(Post, 0)); foreach (int s in (int[])[-1, 1]) Stakes.Draw(canvas, Set(new(60.3f, s * 4.1f), 0), copy: s + 1);
+        Arrow.Draw(canvas, Set(Beam, 0)); foreach (int s in (int[])[-1, 1]) Stakes.Draw(canvas, Matrix4x4.CreateScale(1.5f) * Set(new(61.6f, s * 3.55f), -s * .16f), copy: s + 1);
         Basket.Draw(canvas, Set(Fire, 0)); var fire = On(Fire) + new Vector3(0, 1.05f, 0); if (lit) Burns(canvas, fire, t);
         if (!Free(w) || w.Hour is < 5.5f or > 20.5f) return; var feet = On(Watch); var up = Vector3.Normalize(On(new(70, 0)) - On(new(60, 0))); float far = Vector3.Distance(canvas.Eye, feet);
         // He watches the road. As soon as he sees that it is only you he looks at the ground.
@@ -101,6 +107,7 @@ internal static class Marked
             var hangs = On(new(Street.Gate + .34f, s * 1.75f)) + new Vector3(0, 3.02f, 0); (lit ? Lit : Dull).Draw(canvas, Matrix4x4.CreateTranslation(0, -.45f, 0) * Matrix4x4.CreateRotationZ(.045f * Sin(t * 1.1f + s)) * Matrix4x4.CreateTranslation(0, .45f, 0) * Matrix4x4.CreateRotationY(Momiji.Toward(0)) * Matrix4x4.CreateTranslation(hangs), RenderPass.Color, true, s + 1, lit ? glow * .85f : .8f);
             if (lit && canvas.Sees(hangs, 6, 80)) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .1f, 0), new Vector3(1, .56f, .24f) * .55f * Math.Clamp(glow * 1.6f, .3f, 1), 9, false) with { Scatter = .12f, Falloff = 1.3f });
         }
+        for (int i = 0; i < 4; i++) { var at = Set(i switch { 0 => new(61.0f, 3.5f), 1 => new(61.0f, -3.5f), 2 => new(64.0f, 11.2f), _ => new(66.5f, -5.6f) }, 0); Pole.Draw(canvas, at, copy: i); (i is 0 or 3 ? Blue : Warm).Draw(canvas, Matrix4x4.CreateRotationY(.16f * Sin(t * .9f + i * 1.7f) + .07f * Sin(t * 2.3f + i)) * at, RenderPass.Both, true, i); }
         float hit = 0; if (Plays(w)) { var feet = On(Child); hit = Relief.Hunts(canvas, "mei", feet, Vector3.Normalize((On(Ape) - feet) with { Y = 0 }), 4, Answers.How(w, "ape") != "killed"); }
         Dummy.Draw(canvas, Matrix4x4.CreateRotationX(-.16f * hit * Cos(hit * 9)) * Set(Ape, 1), moves: hit > .01f); if (!Free(w) || w.Hour is < 7.2f or > 20.6f) return;
         Vector3 a = On(One), b = On(Other), road = Vector3.Normalize(On(new(70, -1.5f)) - On(new(61, 2.5f))); var across = Vector3.Normalize((b - a) with { Y = 0 });
