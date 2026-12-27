@@ -39,6 +39,10 @@ internal static class Echo
         ("suma", "coast.seat", "door", "“My sister has written,” says Granny Suma. “They had a guest who wanted to sit in the draught.”"),
         // The silk house.
         ("kichi", "silk", "opened", "“A girl asked me what month it is,” says Kichi. “She had threads in her hair.”"),
+        // The hollow cedar off the coast road, in the rain.
+        ("kichi", "astray.refuge", "kept", "“I have found the fur of a hare, without a hare,” says Kichi. “It was dry. It had rained for three days.”"),
+        ("kichi", "astray.refuge", "watched", "“I have counted the hares by the coast road,” says Kichi. “When it rains there is one more.”"),
+        ("kichi", "astray.refuge", "less", "“The hares by the coast road do not sit together any more,” says Kichi. “Each of them has a bush.”"),
     ];
 
     /// <summary>What somebody has to tell now, or nothing. It is told as soon as somebody asks for it.</summary>
