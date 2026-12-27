@@ -28,11 +28,14 @@ internal sealed class Gesture(string name, int length, params Key[] keys)
     {
         if (!_films.TryGetValue(kind, out var film)) _films[kind] = film = new(Move, kind, kind.Calm);
         var pose = film.At(tick);
-        if (Plants && Vector3.Transform(Vector3.UnitZ, pose.Blade) is { Y: < -.8f } tip)
+        if (Plants && Vector3.Transform(Vector3.UnitZ, pose.Blade) is { Y: < -.70f } tip)
         {
             // A long blade leans away from the hand, and over a short one the hand comes down.
-            float sure = Turn.Smooth(-.80f, -.95f, tip.Y), most = kind.Weapon.To.Z, high = pose.Grip.Y; if (high > most) pose.Grip.Y -= (high - most) * sure;
-            else pose.Blade = Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Acos(-tip.Y) - Acos(high / most)) * sure) * pose.Blade;
+            float sure = Turn.Smooth(-.70f, -.84f, tip.Y), length = kind.WeaponEnds.Tip > 0 ? kind.WeaponEnds.Tip : kind.Weapon.To.Z;
+            // Pitch changes only the vertical and forward components. Preserve the blade's sideways lean as it lifts.
+            float reach = length * Sqrt(tip.Y * tip.Y + tip.Z * tip.Z), high = pose.Grip.Y;
+            if (high > reach) pose.Grip.Y -= (high - reach) * sure;
+            else pose.Blade = Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Atan2(tip.Z, -tip.Y) - Acos(high / reach)) * sure) * pose.Blade;
         }
         // Nobody stands like a statue: breath, and the slow unrest of the trunk.
         float s = tick / 60, breath = Sin(s * 1.7f); pose.Chest += new Vector3(.006f * Sin(s * .73f), -.013f * breath, .005f * Sin(s * .61f)); pose.Head += new Vector3(.012f * Sin(s * .47f), .008f * Sin(s * .9f + 1), 0); pose.Fist.Y += .005f * breath;
@@ -71,15 +74,15 @@ internal static class Gestures
     public static readonly Gesture Wake = new("wake", 210,
         new(0) { Hips = V(0, .978f, .00f), Pelvis = V(0, 2, 0), Chest = V(-3, 12, 0), Head = V(2, 33, 3), Grip = V(-.05f, 1.02f, .42f), Tip = V(.02f, -1, .03f), Edge = V(.40f, 0, .92f), ElbowR = .75f, Fist = V(.30f, .93f, .16f), Board = V(.92f, .02f, .35f) },
         new(62) { Chest = V(-3, 7, 0), Head = V(0, -2, -2), Still = true }, new(120) { Grip = V(-.05f, 1.02f, .42f), Tip = V(.02f, -1, .03f), Edge = V(.40f, 0, .92f), ElbowR = .75f, Chest = V(-4, 8, 0), Still = true },
-        new(150) { Hips = V(0, .940f, 0), Pelvis = V(-8, 4, 0), Chest = V(-16, 5, 2), Grip = V(-.20f, .98f, .46f), Tip = V(.30f, -.50f, .81f), Edge = V(.2f, -.82f, -.55f), ElbowR = .6f },
+        new(150) { Hips = V(0, .940f, 0), Pelvis = V(-8, 4, 0), Chest = V(-16, 5, 2), Grip = V(-.20f, 1.04f, .46f), Tip = V(.22f, -.46f, .86f), Edge = V(.2f, -.82f, -.55f), ElbowR = .6f },
         new(178) { Hips = V(-.01f, .925f, -.01f), Pelvis = V(-18, 4, 0), Chest = V(-27, 8, 1), Grip = V(-.38f, 1.12f, .26f), Tip = V(-.30f, .10f, .95f), Edge = V(.95f, .10f, .30f), Fist = V(.18f, 1.12f, .36f), Board = V(.35f, .05f, .95f) },
-        new(206) { Hips = V(-.015f, .915f, -.02f), Pelvis = V(-24, 4, 0), Chest = V(-30, 9, 1), Head = V(-3, 4, 0), Grip = V(-.36f, 1.06f, .20f), Tip = V(.18f, .62f, .76f), Edge = V(.1f, -.75f, .6f), Fist = V(.13f, 1.20f, .40f), Board = V(.22f, .06f, 1), Still = true })
+        new(206) { Hips = V(-.015f, .915f, -.02f), Pelvis = V(-24, 4, 0), Chest = V(-30, 9, 1), Head = V(-3, 4, 0), Grip = V(-.24f, 1.04f, .22f), Tip = V(.18f, .62f, .76f), Edge = V(.1f, -.75f, .6f), Fist = V(.13f, 1.20f, .40f), Board = V(.22f, .06f, 1), Still = true })
     { Plants = true, Feet = [new(0, new(.17f, .03f, 16, 0), new(-.17f, .01f, -18, 0)), new(140, new(.17f, .03f, 16, 0), new(-.17f, .01f, -18, 0)), new(190, new(.13f, .20f, 6, 0), new(-.15f, -.22f, -42, 0))] };
 
     /// <summary>Down on the right knee, the sword upright as a cross before him. This is how they swore, and how they rest.</summary>
     public static readonly Gesture Kneel = new("kneel", 120,
-        new(0) { }, new(20) { Hips = V(.01f, .88f, .02f), Pelvis = V(-4, 9, 0), Chest = V(-8, 16, 0), Head = V(-2, 20, 0), Grip = V(-.31f, .78f, .24f), Tip = V(-.05f, -.38f, .92f), Edge = V(0, -.9f, -.4f) },
-        new(38) { Hips = V(-.01f, .70f, -.03f), Grip = V(-.22f, .88f, .40f), Tip = V(.46f, -.66f, .60f), Edge = V(.45f, -.45f, .77f), ElbowR = .30f },
+        new(0) { }, new(20) { Hips = V(.01f, .88f, .02f), Pelvis = V(-4, 9, 0), Chest = V(-8, 16, 0), Head = V(-2, 20, 0), Grip = V(-.31f, .78f, .24f), Fist = V(.36f, .91f, .08f), Board = V(1, 0, .1f), Tip = V(-.05f, -.38f, .92f), Edge = V(0, -.9f, -.4f) },
+        new(38) { Hips = V(-.01f, .70f, -.03f), Grip = V(-.22f, .92f, .40f), Tip = V(.34f, -.54f, .78f), Edge = V(.45f, -.45f, .77f), ElbowR = .30f },
         new(56) { Hips = V(-.02f, .545f, -.07f), Pelvis = V(-6, 10, 0), Chest = V(-7, 17, 0), Head = V(-1, 18, 0), Grip = V(-.11f, .98f, .42f), Tip = V(.06f, -1, .08f), Edge = V(.72f, 0, .70f), ElbowR = -.20f, Fist = V(.21f, .84f, .30f), Board = V(.85f, .10f, .5f) },
         new(84) { Hips = V(-.02f, .505f, -.09f), Pelvis = V(-6, 8, 0), Chest = V(-6, 15, 0), Head = V(0, 31, 2), Grip = V(-.08f, .95f, .43f), Tip = V(0, -1, .04f), Edge = V(.72f, 0, .70f), ElbowR = -.20f, Fist = V(.19f, .69f, .40f), Board = V(.85f, .10f, .5f), Still = true })
     { Plants = true, Feet = [Easy, new(8, Easy.Left, Easy.Right), new(46, new(.12f, .33f, 6, 0), new(-.12f, -.42f, -8, 1.12f))] };
@@ -107,9 +110,9 @@ internal static class Gestures
 
     /// <summary>He folds himself up, and then the whole bird of his shield stands there.</summary>
     public static readonly Gesture Unfold = new("unfold", 300,
-        new Key(0) { Hips = V(0, .96f, 0), Grip = V(-.24f, .90f, .22f), Tip = V(-.10f, -.90f, .40f), Edge = V(.2f, .2f, .95f), ElbowR = .4f, Fist = V(.24f, .92f, .20f), Board = V(1, 0, .2f), Head = V(0, 10, 0) },
-        new(36) { Hips = V(0, .90f, -.05f), Pelvis = V(-4, 13, 0), Chest = V(-5, 34, 0), Head = V(0, 30, 0), Grip = V(-.14f, .86f, .34f), Tip = V(.05f, -.95f, .25f), Edge = V(.3f, .1f, .95f), ElbowR = .5f, Fist = V(.14f, .88f, .34f) },
-        new(50) { Hips = V(0, .895f, -.05f), Pelvis = V(-4, 14, 0), Chest = V(-5, 36, 0), Head = V(0, 32, 0), Grip = V(-.14f, .86f, .34f), Tip = V(.05f, -.95f, .25f), Edge = V(.3f, .1f, .95f), ElbowR = .5f, Fist = V(.14f, .88f, .34f), Still = true },
+        new Key(0) { Hips = V(0, .96f, 0), Grip = V(-.24f, .90f, .22f), Tip = V(-.10f, -.70f, .71f), Edge = V(.2f, .2f, .95f), ElbowR = .4f, Fist = V(.24f, .92f, .20f), Board = V(1, 0, .2f), Head = V(0, 10, 0) },
+        new(36) { Hips = V(0, .90f, -.05f), Pelvis = V(-4, 13, 0), Chest = V(-5, 34, 0), Head = V(0, 30, 0), Grip = V(-.14f, .86f, .34f), Tip = V(.05f, -.66f, .75f), Edge = V(.3f, .1f, .95f), ElbowR = .5f, Fist = V(.24f, .88f, .39f) },
+        new(50) { Hips = V(0, .895f, -.05f), Pelvis = V(-4, 14, 0), Chest = V(-5, 36, 0), Head = V(0, 32, 0), Grip = V(-.14f, .86f, .34f), Tip = V(.05f, -.66f, .75f), Edge = V(.3f, .1f, .95f), ElbowR = .5f, Fist = V(.24f, .88f, .39f), Still = true },
         new(76) { Hips = V(0, .985f, .04f), Pelvis = V(0, -5, 0), Chest = V(0, -17, 0), Head = V(0, -7, 0), Grip = V(-.64f, 1.30f, .06f), Tip = V(-.62f, -.74f, .22f), Edge = V(-.7f, .6f, 0), Fist = V(.64f, 1.32f, .06f), ElbowR = .5f, ElbowL = .5f },
         new(110) { Hips = V(0, .985f, .04f), Pelvis = V(0, -4, 0), Chest = V(0, -13, 0), Head = V(0, 9, 0), Grip = V(-.66f, 1.27f, .08f), Tip = V(-.60f, -.76f, .24f), Edge = V(-.7f, .6f, 0), Fist = V(.66f, 1.29f, .08f), ElbowR = .5f, ElbowL = .5f, Still = true })
     { Wings = (52, 78), Feet = [new(0, new(.15f, .04f, 14, 0), new(-.15f, .0f, -14, 0)), new(48, new(.15f, .04f, 14, 0), new(-.15f, .0f, -14, 0)), new(72, new(.23f, .10f, 18, 0), new(-.23f, -.04f, -18, 0))] };
