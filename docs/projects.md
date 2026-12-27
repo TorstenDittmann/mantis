@@ -43,7 +43,7 @@ All but the duck rescue have a title, a pause menu, settings, sound, saving, a s
 
 ### Check setup
 
-`mantis doctor --json` checks SDK selection, template files and the current directory. Use `--project DIR` to select a project explicitly. `ready` covers headless prerequisites. `targets` lists the available host files. The probe runs `dotnet --version` in the launch directory. It does not build, run game code, test package restoration, launch a browser, verify a GPU or invoke a modeler. Use `mantis check` to validate a trusted game. Exit 0 means ready, 1 reports setup problems and 2 means invalid usage. See [feedback and diagnostics](beta-feedback.md).
+`mantis doctor --json` checks SDK selection, template files and the current directory. Use `--project DIR` to select a project explicitly. `ready` covers headless prerequisites. `targets` says what this computer can build. Android needs its .NET workload, and iOS a Mac with Xcode and the workload. `missing` says what to install. The probe runs `dotnet --version` in the launch directory. It does not build, run game code, test package restoration, launch a browser, verify a GPU or invoke a modeler. Use `mantis check` to validate a trusted game. Exit 0 means ready, 1 reports setup problems and 2 means invalid usage. See [feedback and diagnostics](beta-feedback.md).
 
 ## Develop against engine source
 

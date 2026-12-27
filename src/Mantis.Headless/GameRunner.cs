@@ -29,6 +29,8 @@ public static class GameRunner
                 return PickCommand.Run(picking, game, assets, output);
             if (args is ["playtest", .. var playing])
                 return PlaytestCommand.Run(playing, game, output);
+            if (args is ["play", .. var steps])
+                return PlayCommand.Run(steps, game, output);
             if (args is ["bake", .. var baking])
             {
                 _ = new GameSession(game);
@@ -161,7 +163,7 @@ public static class GameRunner
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
-                throw new ArgumentException("Expected check, audit, pick, bake, playtest, benchmark --headless, or run [options].");
+                throw new ArgumentException("Expected check, audit, pick, play, bake, playtest, benchmark --headless, or run [options].");
             return Run(args, game, create, output, Console.Error);
         }
         catch (Exception ex)
@@ -195,6 +197,7 @@ public static class GameRunner
         Replay<PlayerCommand>? commands = null;
         Replay<PartyCommand>? party = null;
         CrashInputs? crash = null;
+        int? recordedSeed = null;
         var flags = new HashSet<string>();
         for (int i = 1; i < args.Length; i++)
         {
@@ -209,7 +212,7 @@ public static class GameRunner
                 case "--seed": seed = Number(); break;
                 case "--until": until = Number(); break;
                 case "--replay":
-                    (replay, commands, party, crash) = ReadInputs(Next(), game);
+                    (replay, commands, party, crash) = ReadInputs(Next(), game, out recordedSeed);
                     break;
                 case "--stop": stop = Next(); break;
                 case "--save": save = Next(); break;
@@ -220,6 +223,7 @@ public static class GameRunner
         }
         bool trace = flags.Contains("--trace"), verify = flags.Contains("--verify");
         if (trace && flags.Contains("--json")) throw new ArgumentException("Choose either --json or --trace.");
+        if (recordedSeed is { } played && !flags.Contains("--seed")) seed = played;
         if (crash != null)
         {
             if (!flags.Contains("--seed")) seed = crash.Seed;
@@ -431,8 +435,9 @@ public static class GameRunner
 
     // A plain array of inputs, or a crash report that holds the array with its seed and last tick.
     private static (Replay<GameInput>?, Replay<PlayerCommand>?, Replay<PartyCommand>?, CrashInputs?) ReadInputs(
-        string path, Project game)
+        string path, Project game, out int? recordedSeed)
     {
+        recordedSeed = null;
         using var stream = File.OpenRead(path);
         if (stream.Length > 64 * 1024 * 1024) throw new InvalidDataException("Replay exceeds 64 MiB.");
         using var document = JsonDocument.Parse(stream, new() { AllowDuplicateProperties = false, MaxDepth = 64 });
@@ -441,8 +446,16 @@ public static class GameRunner
         if (array.ValueKind == JsonValueKind.Object)
         {
             var root = JsonObject.Create(array)!;
-            if (root["format"] is not JsonValue format || !format.TryGetValue(out string? name) || name != CrashReport.Format)
-                throw new InvalidDataException("Expected a JSON array of inputs or a crash report.");
+            if (root["format"] is not JsonValue format || !format.TryGetValue(out string? name) || name is not (CrashReport.Format or RecordedPlay.Format))
+                throw new InvalidDataException("Expected a JSON array of inputs, a played run or a crash report.");
+            if (name == RecordedPlay.Format)
+            {
+                if (game is PartyGame) throw new InvalidDataException("A played run has the inputs of one player.");
+                var played = RecordedPlay.Parse(root.ToJsonString());
+                recordedSeed = played["seed"]!.GetValue<int>();
+                return game is CommandGame ? (null, new([.. RecordedPlay.Entries(played, PlayerCommand.Parse)]), null, null)
+                    : (new([.. RecordedPlay.Entries(played, TraceData.Input)]), null, null, null);
+            }
             if (root["replay"] is not JsonObject recorded) throw new InvalidDataException("This crash report holds no inputs.");
             if (!TraceData.Required<bool>(recorded["complete"], "complete"))
                 throw new InvalidDataException("This crash report holds only the last inputs of a long run, so it cannot be played from the start.");

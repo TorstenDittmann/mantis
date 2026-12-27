@@ -1007,10 +1007,11 @@ export const setupPrompt = `Set up Mantis, a C# game engine, on this computer an
 5. Read NAME/AGENTS.md, then run \`mantis check --project NAME\`.
 6. Add a local MCP server called mantis to your own settings, unless the project already has one. Its command is \`mantis\` and its arguments are \`mcp\`, \`--project\` and the absolute path of the game. Tell me if I have to restart you to load it.
 7. Tell me that \`mantis play --project NAME --watch\` starts the game, and ask what we should build. Look things up with \`mantis docs\`.`;
-export const agentConfig = `[mcp_servers.mygame]
-command = "/absolute/path/to/kit/tools/mantis"
-args = ["mcp", "--project", "/absolute/path/to/kit/MyGame"]
-cwd = "/absolute/path/to/kit"`;
+export const agentConfig = `{
+  "mcpServers": {
+    "mantis": { "command": "mantis", "args": ["mcp", "--project", "."] }
+  }
+}`;
 export const agentPrompt =
   "Read AGENTS.md in MyGame. Check the project through MCP. Run with seed 17 and verification enabled. Inspect duck-1 at tick 15. Change RescueRange from 1 to 2 and run again on the same server. Compare the two runs and explain the first difference.";
 

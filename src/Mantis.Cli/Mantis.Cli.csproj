@@ -27,7 +27,7 @@
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/season.glsl" LogicalName="season.glsl" />
     <!-- The guides for people who build games, not those about building or releasing the engine. See Guides.cs. -->
     <EmbeddedResource Include="../../docs/*.md" LogicalName="docs/%(Filename)%(Extension)"
-                      Exclude="../../docs/README.md;../../docs/progress.md;../../docs/maintainers.md;../../docs/releases.md;../../docs/reproducibility.md;../../docs/testing.md;../../docs/beta-record.md;../../docs/beta-2-record.md;../../docs/high-end-3d.md;../../docs/hardware-references.md;../../docs/route-checks.md;../../docs/iteration.md" />
+                      Exclude="../../docs/README.md;../../docs/progress.md;../../docs/maintainers.md;../../docs/releases.md;../../docs/reproducibility.md;../../docs/testing.md;../../docs/beta-record.md;../../docs/beta-2-record.md;../../docs/high-end-3d.md;../../docs/hardware-references.md;../../docs/route-checks.md;../../docs/iteration.md;../../docs/unreal-engine-review.md;../../docs/unreal-game-review.md;../../docs/beta.md;../../docs/beta-compatibility.md" />
     <EmbeddedResource Include="../../examples/*.cs" LogicalName="examples/%(Filename)%(Extension)" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>

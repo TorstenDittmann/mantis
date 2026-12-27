@@ -21,6 +21,8 @@ Look up every system before you write it. `mantis docs search climb a ledge` or 
 - **Rise and rest.** Follow a tense part with a quiet one with something beautiful to look at.
 - **An end.** The player wins, sees what they did and can play again.
 
+Play it yourself after each change with [steps](agent-play.md) such as "walk to the door and open it", and save the way as the game's replay.
+
 Read numbers out of a replay instead of guessing: how long the way takes, how often the reference replay is hit, how close a jump is. `run` with `verify` and `inspect` show them.
 
 ## Make every action answer
@@ -89,6 +91,7 @@ Start from a [template](projects.md) with `mantis new MyGame --template third-pe
 
 | Example | Shows |
 | --- | --- |
+| [arena](../examples/arena.cs) | Shots, health, waves, items, a locked door and a new try. Explained in [recipes](recipes.md) |
 | [walk](../examples/walk.cs) | A character that walks, jumps and climbs, with a camera |
 | [figure](../examples/figure.cs) | A person who moves naturally without an animation file |
 | [enemy](../examples/enemy.cs) | A guard who patrols, sees, hunts and gives up |
