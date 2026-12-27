@@ -53,8 +53,8 @@ internal sealed class Ferry
     // Where it is on its way and how fast, where it goes: 1 east, -1 west, 0 when it waits. The stroke of the pole, and how much of the one who got in is there.
     private float _s = Lies, _v, _beat, _weight; private int _to, _time, _goes, _feet, _stops; private bool _deep, _heavy, _hunts;
     public int Goes => _to; public float Beat => _beat; public float Weight => _weight; public bool Deep => _deep;
-    private bool East => _s > Lane.Length / 2; private bool Waits => _to == 0 && _goes == 0; private static bool Gone(ProjectGame w) => w.Fact("ferry") == "gone";
-    private static bool Dark(ProjectGame w) => w.Hour is > 17.8f or < 5;
+    internal bool East => _s > Lane.Length / 2; internal bool Heavy => _heavy; internal bool Crosses => !Waits; internal Vector3 Pole => To(new(_x, 1.45f, _z)); private bool Waits => _to == 0 && _goes == 0; private static bool Gone(ProjectGame w) => w.Fact("ferry") == "gone";
+    internal static bool Dark(ProjectGame w) => w.Hour is > 17.8f or < 5;
 
     private static (float Z, float X) Place(int to) => (-Stern * to, -.36f * to);
     private float _z, _x, _zWas, _xWas, _faces = 1, _facesWas = 1; private bool _walks;

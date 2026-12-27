@@ -23,7 +23,7 @@ internal static partial class All
         Icefall,
         WindStonesSite,
         Ladle,
-        Keel,
+        Keel, Tarry,
         Row,
         DryStep, Net, Line, Cave,
         LongRoads,

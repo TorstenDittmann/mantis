@@ -39,7 +39,7 @@ internal sealed class Choir
     public bool Lifts => _sits && _good < Strikes && _beat >= Period - 96 + Rope - 6 && _beat <= Period + Pardon; private const int Rope = 6, Pardon = 12;
     private bool _lost; private int Period => 190 - 4 * _good;
 
-    private static string End(ProjectGame w) => w.Fact("temple"); private static bool Awake(ProjectGame w) => End(w) == "awake" && w.Fact("temple.end") != "settled";
+    private static string End(ProjectGame w) => w.Fact("temple"); internal static bool Awake(ProjectGame w) => End(w) == "awake" && w.Fact("temple.end") != "settled";
     /// <summary>It lifts, holds, and lets go. Between two breaths it is quiet for a long time.</summary>
     private static float Raise(int t, int period) { float u = t - (period - 96); return u < 0 ? 0 : u < 40 ? Easing.Smooth(u / 40) : u < 74 ? 1 : 1 - Easing.Smooth((u - 74) / 22); }
 

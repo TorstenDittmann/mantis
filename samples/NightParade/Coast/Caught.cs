@@ -31,7 +31,7 @@ internal sealed class Caught
     // ---------------------------------------------------------------- hauling
 
     /// <summary>Whether the hands have it, on which side of the boat, how much of it has come in, from 0 to 1, and how hard the other end pulls.</summary>
-    public bool Held { get; private set; } public int Side { get; private set; } = 1; public float In { get; private set; } private float _inWas, _tug, _tugWas, _reach, _reachWas, _ran; private int _turn, _slack = 150, _strain, _still, _hand, _cut, _dips, _source = 3, _wait = 300; private uint _dice;
+    internal bool Ripe => _hand > 50; public bool Held { get; private set; } public int Side { get; private set; } = 1; public float In { get; private set; } private float _inWas, _tug, _tugWas, _reach, _reachWas, _ran; private int _turn, _slack = 150, _strain, _still, _hand, _cut, _dips, _source = 3, _wait = 300; private uint _dice;
     private const int Warns = 24, Tugs = 74, Thanks = 420;
     /// <summary>The point of the row of floats that is nearest to a place.</summary>
     private static Vector3 Near(Vector3 p) { float t = Math.Clamp(Vector3.Dot(p - From, Along with { Y = 0 }), 2, Gap * (Floats - 1) - 2); return From + Along * t; }

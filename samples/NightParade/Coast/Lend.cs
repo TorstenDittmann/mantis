@@ -143,7 +143,7 @@ internal sealed class Lend : Hunt
     }
 
     public override bool Asks(ProjectGame w) => Step_(w) == "fight" && Of(w).Kneels > 240;
-    public override (string Do, string Then)[]? Choices(ProjectGame w) => [("[fire] Push the hook through their boat", "Its bone goes into your blade."), ("[scroll] Hold: bind them", "They will fight for you once."), (Right_(w) && w.Fact("ladle.kasa") != "" ? "[look] Open the sixth umbrella" : "[look] Ask what they want", "They will remember you.")];
+    public override (string Do, string Then)[]? Choices(ProjectGame w) => [("[fire] Push the hook through their boat", "Its bone goes into your blade."), ("[scroll] Hold: bind them", Right_(w) ? "They will fight for you once." : "It needs their name, and what you wrote down is not it."), Right_(w) && w.Fact("ladle.kasa") != "" ? ("[look] Open the sixth umbrella", "They will remember you.") : ("[look] Ask what they want", "They answer. It ends nothing.")];
     public override bool Hands(ProjectGame w, PlayerCommand input)
     {
         var n = Of(w); if (Step_(w) != "fight") return false; if (n.Kneels < 0) return false; if (n.Kneels <= 240 || n.How != "") return true; bool Pressed(PlayerButtons b) => (input.Pressed & b) != 0;
