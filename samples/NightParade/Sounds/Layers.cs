@@ -71,7 +71,7 @@ internal static class Layers
         On("dog-sneeze", new Layer("dog_sneeze", 1, 3.2f, 40) { Vary = .05f }); On("dog-rolls", new Layer("dog_rolls", 1, 3.2f, 34) { Vary = .04f, Dull = 3600 });
         On("sniff", new Layer("ape_sniff", .8f, 1.4f, 22) { Priority = 3, Least = 1 }, new Layer("sniff", .5f, 1.2f, 12) { Most = .99f });
         On("dodge", new Layer("ape_grunt", .6f, 3, 50) { Throat = true }, new Layer("leaves", .8f, 2, 30));
-        On("roar", new Layer("ape_roar", .72f, 6, 170) { Rest = 9, Throat = true, Priority = 4, Hush = .6f });
+        On("roar", new Layer("ape_roar", .92f, 6, 170) { Rest = 9, Throat = true, Priority = 4, Hush = .6f });
         On("scream", new Layer("ape_scream", 1, 7, 190) { Wakes = true, Throat = true, Priority = 5, Hush = .8f });
         On("pain", new Layer("ape_pain", .95f, 5, 90) { Throat = true, Priority = 3 });
         On("grunt", new Layer("ape_grunt", .75f, 4, 70) { Throat = true, Priority = 3 });
@@ -86,6 +86,17 @@ internal static class Layers
 
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
         On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .7f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
+        // The hunter's own cuts. A light one is edge and a short stop. A heavy one is the same with a whole body behind it: lower, longer, and the ground hears it too.
+        On("met-flesh", new Layer("cut_edge", .62f, 3, 40) { Priority = 5, Parts = .6f }, new Layer("cut_weight", .42f, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .4f }, new Layer("cut_wet", .55f, 2, 24) { After = .05f, Priority = 3 });
+        On("heavy-flesh", new Layer("cut_edge", .8f, 3, 40) { Priority = 5, Parts = .9f, Pitch = .84f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .8f, Pitch = .84f }, new Layer("cut_bone", 1, 2.5f, 30) { Priority = 4, After = .012f, Pitch = .85f }, new Layer("sub", .36f) { Close = true, Dry = true, Priority = 4 }, new Layer("cut_wet", 1, 2, 24) { After = .06f, Priority = 3, Pitch = .8f }, new Layer("spill", .5f, 1.5f, 14) { After = .34f });
+        foreach (string what in (string[])["straw", "wood", "ice", "water", "shell", "cloth", "paper", "feather", "plate", "bone", "hair"])
+        {
+            string family = what switch { "bone" => "cut_bone", "hair" => "hair_cut", _ => "met_" + what };
+            On("met-" + what, new Layer(family, .95f, 3, 40) { Priority = 5, Vary = .05f, Parts = .6f }, new Layer("cut_weight", .28f) { Priority = 4, Dry = true, Close = true, Hush = .3f });
+            On("heavy-" + what, new Layer(family, 1, 3, 50) { Priority = 5, Vary = .04f, Parts = .9f, Pitch = .72f }, new Layer(family, 1, 3, 50) { Priority = 5, After = .012f, Pitch = .9f }, new Layer(family, .6f, 3, 40) { Priority = 4, After = .09f, Pitch = .62f }, new Layer("cut_weight", .84f) { Priority = 5, Dry = true, Close = true, Hush = .8f, Pitch = .84f }, new Layer("sub", .34f) { Close = true, Dry = true, Priority = 4 });
+        }
+                // The one after which it is over. For a second there is nothing at all, then the wind, then what lives.
+        On("last-blow", new Layer("cut_weight", 1) { Priority = 6, Dry = true, Close = true, Hush = 1, Alone = 1.05f, Pitch = .62f }, new Layer("sub", 1) { Priority = 6, Dry = true, Close = true, Alone = 1.05f, Pitch = .85f }, new Layer("slam_hit", .8f) { Priority = 6, Dry = true, Close = true, Alone = 1.05f, Pitch = .8f });
         // The mane alone: the edge hisses through and nothing stops it. And the bone right under the skin: it stops at once, dry and high, and the arms feel it.
         On("hair", new Layer("hair_cut", 1, 2.2f, 26) { Priority = 5, Vary = .05f }, new Layer("hair_cut", 1, 2.2f, 26) { Priority = 5, Vary = .05f, Pitch = .86f, After = .014f });
         On("stem", new Layer("stem_cut", 1, 2.6f, 40) { Priority = 5, Vary = .04f }, new Layer("stem_cut", 1, 2.6f, 40) { Priority = 4, Vary = .04f, Pitch = .9f }, new Layer("leaves", .8f, 2, 26) { After = .22f }, new Layer("stem_falls", .8f, 2.6f, 36) { After = .45f, Vary = .05f }, new Layer("leaves", .6f, 2, 26) { After = .95f, Pitch = .9f });
@@ -237,10 +248,10 @@ internal static class Layers
         // ---- The water, the kappa, and somebody on the mill road
         // The lake warns three times, each time nearer. Then it opens, and for as long as one is under it there is no world.
         On("ice-crack", new Layer("ice_sing", 1, 12, 160) { Priority = 4, Vary = .08f, Clear = true, Hush = .7f }, new Layer("ice_crack", 1, 6, 60) { Priority = 5, After = .05f, Vary = .1f, Clear = true }, new Layer("ice_crack", .8f, 6, 60) { Priority = 5, Least = .8f, After = .34f, Pitch = .82f }, new Layer("sub", .35f) { Close = true, Dry = true, Least = 1, Priority = 4, After = .05f });
-        On("ice-break", new Layer("ice_break", 1) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .9f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
+        On("ice-break", new Layer("ice_break", .72f) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .5f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
         // The woman of ice. Her wind and her burst are the only loud things in that night, and both are announced.
-        On("ice-swell", new Layer("ice_swell", 1, 8, 70) { Priority = 5, Clear = true }); On("ice-burst", new Layer("ice_burst", 1, 6, 130) { Priority = 5, Hush = .8f, Vary = .04f, Clear = true }, new Layer("sub", .8f, 4, 40) { Dry = true, Priority = 4 }); On("ice-grow", new Layer("ice_grow", 1, 5, 60) { Vary = .06f, Priority = 4 });
-        On("ice-chip", new Layer("ice_chip", 1, 3, 50) { Vary = .06f, Priority = 4, Hush = .3f }); On("ice-touch", new Layer("ice_grow", 1) { Close = true, Priority = 5, Hush = .6f, Pitch = .8f }, new Layer("ice_chip", .7f) { Close = true, Priority = 5, Pitch = .7f }, new Layer("sub", .5f) { Close = true, Dry = true });
+        On("ice-swell", new Layer("ice_swell", 1, 8, 70) { Priority = 5, Clear = true }); On("ice-burst", new Layer("ice_burst", .8f, 6, 130) { Priority = 5, Hush = .8f, Vary = .04f, Clear = true }, new Layer("sub", .8f, 4, 40) { Dry = true, Priority = 4 }); On("ice-grow", new Layer("ice_grow", 1, 5, 60) { Vary = .06f, Priority = 4 });
+        On("ice-chip", new Layer("ice_chip", 1, 3, 50) { Vary = .06f, Priority = 4, Hush = .3f }); On("ice-touch", new Layer("ice_grow", .7f) { Close = true, Priority = 5, Hush = .6f, Pitch = .8f }, new Layer("ice_chip", .7f) { Close = true, Priority = 5, Pitch = .7f }, new Layer("sub", .5f) { Close = true, Dry = true });
         On("snow-through", new Layer("her_glide", 1, 3, 30) { Pitch = 1.3f, Vary = .06f, Priority = 3 }, new Layer("blade_swing", .4f, 2, 20) { Pitch = .85f });
         On("her-glide", new Layer("her_glide", 1, 9, 90) { Vary = .05f, Priority = 4, Clear = true }); On("her-draw", new Layer("her_draw", 1, 8, 60) { Priority = 5, Clear = true, Hush = .5f }); On("her-wind", new Layer("her_wind", 1, 7, 90) { Priority = 5, Hush = .7f, Clear = true });
         On("freeze-run", new Layer("freeze_run", 1, 17, 200) { Vary = .06f, Priority = 4, Clear = true }, new Layer("ice_sing", .5f, 10, 160) { Priority = 3, Rest = 2.2f, Vary = .08f });

@@ -78,11 +78,17 @@ else if (what.StartsWith("find:"))
         game.StepCommand(c); Hear(game); if (game.Tick == 400 && !done) Console.WriteLine($"nobody can do that here: {game.Hunter.Feet:F1}");
     }
 }
+else if (what.StartsWith("once:"))
+{
+    // once:last-blow:watch@21 stands in a place and plays one cue after eight seconds, two metres ahead: what does the world do around it?
+    var ask = what.Split(':'); var game = new ProjectGame { Staged = "place:" + ask[2] }; game.Reset(); game.StepCommand(begin);
+    while (game.Tick < last) { game.StepCommand(default); if (game.Tick == 480) game.Cue(ask[1], game.Hunter.Eyes + game.Hunter.Ahead * 2); Hear(game); }
+}
 else if (what.StartsWith("cue:"))
 {
-    // cue:comes-kasa:8:180 plays one cue again and again, eight metres away and right behind one's back.
+    // cue:comes-kasa:8:180 plays one cue again and again, eight metres away and right behind one's back. cue:met-ice:1.5:0:.7 plays it with that strength.
     var ask = what.Split(':'); float off = float.Parse(ask[2]), turn = float.Parse(ask[3]) * MathF.PI / 180; var game = new ProjectGame { Staged = "place:watch@21" }; game.Reset(); game.StepCommand(begin);
-    while (game.Tick < last) { game.StepCommand(default); var h = game.Hunter; var side = new System.Numerics.Vector3(-h.Ahead.Z, 0, h.Ahead.X); if (game.Tick % 120 == 60) game.Cue(ask[1], h.Eyes + h.Ahead * (MathF.Cos(turn) * off) + side * (MathF.Sin(turn) * off) - new System.Numerics.Vector3(0, 1.2f, 0)); Hear(game); }
+    while (game.Tick < last) { game.StepCommand(default); var h = game.Hunter; var side = new System.Numerics.Vector3(-h.Ahead.Z, 0, h.Ahead.X); if (game.Tick % 120 == 60) game.Cue(ask[1], h.Eyes + h.Ahead * (MathF.Cos(turn) * off) + side * (MathF.Sin(turn) * off) - new System.Numerics.Vector3(0, 1.2f, 0), ask.Length > 4 ? float.Parse(ask[4], CultureInfo.InvariantCulture) : 1); Hear(game); }
 }
 else if (what.StartsWith("hunt:"))
 {

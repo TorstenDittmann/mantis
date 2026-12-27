@@ -66,7 +66,7 @@ internal sealed class Night
         _hill += Math.Clamp((Pass.Roots.Warm(w, w.Hunter.Feet) ? 1 : 0) - _hill, -.02f, .02f); double beat = Pass.Roots.Of(w).Phase % 1; if (_hill > .1f && w.Aloud > .5f && Pass.Roots.Of(w).Light > .1f) foreach (var (at, loud) in new[] { (.14, 1f), (.38, .55f) }) if (beat >= at && (_beat < at || _beat > beat)) Now.Add(("roots-beat", w.Hunter.Feet - new Vector3(0, .5f, 0), loud * _hill)); _beat = beat;
         // After the second ending nothing is awake in a street at night but the air in it.
         bool stillStreet = dark && Tale.After.How(w) == "dark" && w.Running is not Tale.Parade && Island.Isle.Places.Any(p => p.Kind is not ("hunt" or "view" or "great") && Far(p.At, w.Hunter.Feet) < p.Radius + 8); _street += Math.Clamp((stillStreet ? 1 : 0) - _street, -.004f, .002f);
-        if (_marsh > .04f) Now.Clear();
+        if (_marsh > .04f || w.Life < .3f) Now.Clear();
     }
 
     /// <summary>In the court of the castle the night has stood still, and the air with it. One hears one's own feet, and every forty seconds all the others. Once the ice has gone, there is wind again.</summary>
@@ -74,7 +74,7 @@ internal sealed class Night
 
     public void Loops(ProjectGame w, AudioLoops loops, Rooms rooms)
     {
-        float open = 1 - rooms.Shelter, frozen = (1 - .85f * Pass.ColdWater.Calm(w)) * (1 - .88f * Stands(w)) * (1 - .92f * _hill) * (1 - _narrows.Cave), quiet = (1 - .85f * w.Hushed) * frozen; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
+        float open = 1 - rooms.Shelter, frozen = (1 - .85f * Pass.ColdWater.Calm(w)) * (1 - .88f * Stands(w)) * (1 - .92f * _hill) * (1 - _narrows.Cave), quiet = (1 - .85f * w.Hushed) * frozen * w.Life; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
         float world = w.Aloud * w.Aloud * (1 - w.Table.Held) * (1 - _marsh);
         void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Named(name) is { } clip) loops.Add(name, new(clip, at, Math.Min(1, volume), near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
