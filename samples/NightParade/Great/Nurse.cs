@@ -19,7 +19,7 @@ internal sealed class Nurse : Foe
 {
     public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = NurseBones.Size;
     /// <summary>How long she lifts her arm in the wall and in the room, and how long the dark needs until she has made her step.</summary>
-    public const int Reach = 42, Winds = 50, Blow = 6, Step = 34;
+    public const int Reach = 42, Winds = 58, Blow = 6, Step = 34;
     private readonly ProjectGame _w; private readonly SeededRandom _dice; public readonly Creeper[] Roots_;
     public Care Mood { get; private set; } = Care.Gone; public int Ticks { get; private set; } public int Age { get; private set; }
     /// <summary>The light is out. And how long until it changes.</summary>
@@ -37,7 +37,7 @@ internal sealed class Nurse : Foe
     {
         get
         {
-            var h = _w.Hunter; if (Soon >= 0 && !Spent && Far(h.Feet, Feet) < (Mood == Care.Reaches ? 3.2f : 2.8f)) return Seen ? ("Keep your eyes on her, and go back", Head) : Dot(Unit(Flat(Feet - h.Feet)), Unit(Flat(h.Sight))) > .6f ? ("[guard] In the dark she moves. Turn her hand away", Head) : ("She lifts her hand behind you. Look at her", Head); if (Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } tied) return ("[fire] Cut the root that has your leg", tied.Line[^Math.Min(2, tied.Line.Count)]); if (Open) return ("[fire] Cut her now", Heart);
+            var h = _w.Hunter; if (Soon >= 0 && !Spent && Far(h.Feet, Feet) < (Mood == Care.Reaches ? 3.4f : 3.1f)) return Seen ? ("Keep your eyes on her, and go back", Head) : Dot(Unit(Flat(Feet - h.Feet)), Unit(Flat(h.Sight))) > .6f ? ("[guard] In the dark she moves. Turn her hand away", Head) : ("She lifts her hand behind you. Look at her", Head); if (Roots_.FirstOrDefault(r => r.Mood == Creeps.Holds) is { } tied) return ("[fire] Cut the root that has your leg", tied.Line[^Math.Min(2, tied.Line.Count)]); if (Open) return ("[fire] Cut her now", Heart);
             if (Mood == Care.Feeds) return ("Do not look at her. Look at the ground behind you", h.Feet + Scale(Unit(Flat(h.Feet - Feet)), 1.6f)); if (Spent) return ("She only wants to go to her grave. Let her pass", Roots.Grave);
             return Roots_.Where(r => r.Alive).OrderBy(r => Far(r.Tip, h.Feet)).FirstOrDefault() is { } near ? ("Look at the root: what you look at stands still. [fire] Cut it when it is near", near.Tip) : ("What you do not look at grows. Look round for roots", Heart);
         }

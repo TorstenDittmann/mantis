@@ -195,6 +195,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
 
     /// <summary>Ticks until the blow is there.</summary>
     public override string NowComes => Mood == Soldiers.Thrusts ? "spear" : "shaft";
+    public override Vector3 Striker => Spear(Pose).Hand;
     public override int Soon => Mood == Soldiers.Thrusts && !_hit && Ticks - _wait is >= 0 and <= Winds + 4 and var t ? Winds + 4 - t : Mood == Soldiers.Shoves && !_hit && Ticks <= Shove ? Shove - Ticks : -1;
     public override void Touch()
     {

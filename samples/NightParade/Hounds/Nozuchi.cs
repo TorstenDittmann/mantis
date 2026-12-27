@@ -149,8 +149,8 @@ internal sealed class Nozuchi : Foe
                 if (Ticks > 190) { _sure = 0; _rest = 60; var away = Unit(Flat(Spine[0] - h.Feet)); _spot = Enumerable.Range(0, Spots.Length).MaxBy(i => Dot(Unit(Flat(Spots[i] - Spine[0])), away) * 6 + (i == _spot ? -9 : 0)); _to = Spots[_spot]; Heard = -9999; Go(Blind.Feels); }
                 break;
             case Blind.Snaps:
-                gape = Ticks < 17 ? 1 : .15f; rears = Ticks < 14 ? .8f : .35f; if (Ticks == 1) _w.Cue("nozuchi-open", Spine[0], 1.2f); if (Ticks is > 15 and < 25) { _speed = Learnt ? 8.4f : 6.6f; Ahead = Turn(Ahead, _look, .12f); if (far > .95f) Moves(Scale(Ahead, _speed / 60)); } // Whoever makes a sound while it shuts its mouth gets the second one, once it has learnt.
-                if (Learnt && !_twice && Ticks > 46 && _w.Tick - Heard < 24 && Far(_heard, Spine[0]) < 3.4f) { Go(Blind.Snaps); _twice = true; _w.Cue("nozuchi-roar", Spine[0], .8f); break; } if (Ticks > 62) { _sure = .2f; _twice = false; Go(Blind.Listens); }
+                gape = Ticks < Draws + 17 ? 1 : .15f; rears = Ticks < Draws + 14 ? .8f : .35f; if (Ticks < Draws) Ahead = Turn(Ahead, _look, .03f); if (Ticks == 1) _w.Cue("nozuchi-open", Spine[0], 1.2f); if (Ticks is > Draws + 15 and < Draws + 25) { _speed = Learnt ? 8.4f : 6.6f; Ahead = Turn(Ahead, _look, .12f); if (far > .95f) Moves(Scale(Ahead, _speed / 60)); } // Whoever makes a sound while it shuts its mouth gets the second one, once it has learnt.
+                if (Learnt && !_twice && Ticks > Draws + 46 && _w.Tick - Heard < 24 && Far(_heard, Spine[0]) < 3.4f) { Go(Blind.Snaps); _twice = true; _w.Cue("nozuchi-roar", Spine[0], .8f); break; } if (Ticks > Draws + 62) { _sure = .2f; _twice = false; Go(Blind.Listens); }
                 break;
             // It takes its own end into its mouth. Until then one can still get out of the line.
             case Blind.Curls:
@@ -242,8 +242,10 @@ internal sealed class Nozuchi : Foe
         Feet = to; if (_moves < 1.3f && Ticks > 40 || Ticks > 420 || Ticks > 60 && Far(Feet, _heard) > 9 && Dot(Unit(Flat(_heard - Feet)), Ahead) < 0 && _moves < 4.5f) Go(Blind.Uncurls);
     }
 
+    /// <summary>For how long it rears with an open mouth before it snaps. Whoever stood beside its body needs that long to look at its head.</summary>
+    private const int Draws = 16;
     /// <summary>Ticks until the blow is there.</summary>
-    public override int Soon => Mood == Blind.Snaps && !_hit && Ticks <= 20 ? 20 - Ticks : -1;
+    public override int Soon => Mood == Blind.Snaps && !_hit && Ticks <= Draws + 20 ? Draws + 20 - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit) return;
@@ -251,7 +253,7 @@ internal sealed class Nozuchi : Foe
         {
             var off = Flat(h.Feet - Feet); if (Length(off) > 1.25f || Math.Abs(Dot(off, Right(Ahead))) > Thick + .30f || h.Feet.Y > Feet.Y + 2) return; if (h.Struck(MathF.Min(56, 22 + _moves * 4.4f), Feet, false, "nozuchi-wheel") is var met && met == Answer.Miss) return; _hit = true; if (met != Answer.Hit) { _sure = 0; Go(Blind.Stunned); return; } if (!h.Flying) h.Throw(Scale(Ahead, 2.6f), .4f, 0);
         }
-        else if (Mood == Blind.Snaps && Ticks is > 16 and < 27 && Far(h.Feet, Spine[0]) < 1.25f && Dot(Unit(Flat(h.Feet - Spine[1])), Ahead) > .35f)
+        else if (Mood == Blind.Snaps && Ticks is > Draws + 16 and < Draws + 27 && Far(h.Feet, Spine[0]) < 1.25f && Dot(Unit(Flat(h.Feet - Spine[1])), Ahead) > .35f)
         {
             var answer = h.Struck(19, Spine[0], true, "nozuchi-bite"); if (answer == Answer.Miss) return; _hit = true; if (answer == Answer.Parried) { _sure = 0; Go(Blind.Stunned); Ticks = Lies_ - 120; Feet = Ground.On(Spine[6]); }
         }
