@@ -166,6 +166,53 @@ public sealed class LiveReflectionTests
     }
 
     [Fact]
+    public void RejectedLayoutsNeverReuseThePreviousImage()
+    {
+        var buffer = new ReflectionBuffer();
+        var scene = Lit();
+        var plain = buffer.Atlas(scene);
+        var small = LiveReflection.Floor(default, Vector3.One, size: 256);
+        scene.LiveReflections.Add(small);
+        var valid = buffer.Atlas(scene);
+        scene.LiveReflections[0] = LiveReflection.Floor(default, Vector3.One, size: 2048);
+        scene.LiveReflections.Add(LiveReflection.Floor(Vector3.One, Vector3.One, size: 2048));
+        for (int i = 0; i < 3; i++)
+            Assert.Contains("8192", Assert.Throws<ArgumentException>(() => buffer.Atlas(scene)).Message);
+        scene.LiveReflections.Clear();
+        scene.LiveReflections.Add(small);
+        Assert.Same(valid, buffer.Atlas(scene));
+
+        scene.LiveReflections.Clear();
+        scene.BakedLight = new BakedLight("wide", "", new Half[8193 * 4], 8193, 1, 0, 0, 0, default, [], []);
+        for (int i = 0; i < 3; i++)
+            Assert.Contains("8192", Assert.Throws<ArgumentException>(() => buffer.Atlas(scene)).Message);
+        scene.BakedLight = null;
+        Assert.Same(plain, buffer.Atlas(scene));
+    }
+
+    [Fact]
+    public void ReorderKeepsPendingSceneryWithItsProbe()
+    {
+        var plan = new LiveReflectionPlan();
+        var needs = new Need[12];
+        var a = new LiveReflection(Vector3.Zero, Vector3.One);
+        var b = new LiveReflection(Vector3.One, Vector3.One);
+        needs[5] = Need.Scenery;
+        plan.Next(needs, 1);
+        Assert.Equal(1, plan.Age);
+        plan.Reorder([a, b], [b, a]);
+        Array.Clear(needs);
+        plan.Next(needs, 2);
+        Assert.Contains(new Turn(11, true), plan.Turns);
+        Assert.Equal(0, plan.Age);
+        needs[9] = Need.Movement;
+        plan.Next(needs, 1);
+        plan.Reorder([b, a], [b]);
+        plan.Next(new Need[6], 6);
+        Assert.Single(plan.Turns);
+    }
+
+    [Fact]
     public void ANewProbeDrawsEverythingAndQuietScenesOnlyRenewScenery()
     {
         var plan = new LiveReflectionPlan();

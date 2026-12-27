@@ -59,14 +59,31 @@ internal sealed class SkyTables(Vector3 ground, int size)
     {
         var (height, up) = Between(Position(elevation), Highest);
         var (thin, more) = Haze(haze);
-        var parts = new List<(Node, float)>(4);
+        var parts = new (Node, float)[(up is 0 or 1 ? 1 : 2) * (more is 0 or 1 ? 1 : 2)];
+        int at = 0;
         for (int h = 0; h < 2; h++)
             for (int e = 0; e < 2; e++)
             {
                 float share = (e == 0 ? 1 - up : up) * (h == 0 ? 1 - more : more);
-                if (share > 0) parts.Add((Get((height + e, thin + h)), share));
+                if (share > 0) parts[at++] = (Get((height + e, thin + h)), share);
             }
-        return [.. parts];
+        return parts;
+    }
+
+    // The moving light needs the exact brightness between table rebuilds. Accumulate
+    // the same four terms as Around and Level without creating a new table array.
+    public float LevelAt(float elevation, float haze)
+    {
+        var (height, up) = Between(Position(elevation), Highest);
+        var (thin, more) = Haze(haze);
+        float log = 0;
+        for (int h = 0; h < 2; h++)
+            for (int e = 0; e < 2; e++)
+            {
+                float share = (e == 0 ? 1 - up : up) * (h == 0 ? 1 - more : more);
+                if (share > 0) log += Get((height + e, thin + h)).LogLevel * share;
+            }
+        return MathF.Exp(log);
     }
 
     /// <summary>Brightness of the sky for one unit of light, with the same blend as the tables.</summary>

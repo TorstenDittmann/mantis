@@ -28,6 +28,7 @@ internal static partial class Program
     private static Scene _scene = null!;
     private static EnvironmentMap _sky = null!;
     private static LiveReflection _probe = null!;
+    private static LiveReflection _empty = null!;
     private static LiveReflection[] _mirrors = null!;
     private static Mesh _polished = null!, _asphalt = null!, _puddle = null!, _body = null!, _cabin = null!, _post = null!, _wall = null!;
     private static Instance[] _ground = null!, _still = null!;
@@ -50,6 +51,7 @@ internal static partial class Program
             Array.Fill(radiance, y < height / 2 ? new Vector3(.35f, .4f, .5f) : new Vector3(.12f, .11f, .1f), y * width, width);
         _sky = EnvironmentMap.Bake(width, height, radiance, size: 8, samples: 32);
         _probe = new(new(0, 1.2f, -1.5f), new(9, 5, 9), 1);
+        _empty = new(_probe.Center, _probe.Extents) { Layers = 0 };
         // One for the floor and one for the water, which stands a little higher.
         _mirrors = [LiveReflection.Floor(new(-5, 0, 0), new(5, .005f, 10), size: 512), LiveReflection.Floor(new(2.4f, .01f, -.6f), new(1.8f, .005f, 1.8f), size: 512)];
         _polished = Box(new(new(.04f, .04f, .045f, 1), 0, .08f));
@@ -95,6 +97,8 @@ internal static partial class Program
         scene.Temporal = shot.Temporal ? new TemporalAntialiasing() : null;
         scene.LiveReflectionBudget = shot.Budget;
         if (shot.Live) scene.LiveReflections.AddRange(shot.Mirror ? _mirrors : [_probe]);
+        if (shot.Name == "empty-first") scene.LiveReflections.Insert(0, _empty);
+        if (shot.Name == "post-first") scene.LiveReflections.Add(_empty);
         foreach (var mirror in shot.Truth ? [Matrix4x4.Identity, Matrix4x4.CreateScale(1, -1, 1)] : new[] { Matrix4x4.Identity })
         {
             float s = shot.Tick;
@@ -114,7 +118,9 @@ internal static partial class Program
                 _pose.AddTo(scene, Matrix4x4.CreateTranslation(3.6f - .09f * s, 0, -3.6f) * mirror, Vector4.One);
             }
             // The post leaves itself out when nothing sees it, and its reflection counts.
-            if (shot.Post && mirror.IsIdentity) _standing.AppendVisible(scene);
+            if (shot.Name.StartsWith("glass-post", StringComparison.Ordinal))
+                scene.Batches.Add(new Batch(_post, _still) { Passes = RenderPass.Transparent, StaticTransforms = true });
+            else if (shot.Post && mirror.IsIdentity) _standing.AppendVisible(scene);
             else if (shot.Post) scene.Add(_post, _still[0].Model * mirror, Vector4.One);
         }
         if (!shot.Truth)
