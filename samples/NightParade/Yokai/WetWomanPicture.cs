@@ -52,12 +52,16 @@ internal sealed class WetWomanPicture
     private readonly Bone[] _bones = new Bone[Rings]; private SkinPose? _near, _far; private readonly List<Vector3> _way = [], _line = []; private readonly Vector3[] _x = new Vector3[Rings], _y = new Vector3[Rings], _z = new Vector3[Rings];
 
     /// <summary>From the throat down through the hip to the ground, and then along the line that her head has gone.</summary>
+    // How much of it each piece of her upper body goes along, from the head down.
+    private static readonly float[] Bends = [1, .82f, .55f, .28f, .08f, 0];
+    /// <summary>Before her head comes she does what a snake does: she draws back and up and opens her sleeves like a hood, and stays so, trembling. The moment the sleeves shut she is there. From 0 to 1, and then how far she is thrown forward.</summary>
+    private static (float Hood, float Thrown) Strikes(WetWoman n, float t) { if (n.Mood != Wets.Lunges) return default; float at = n.Ticks + t; return (Smooth(2, 17, at) * (1 - Smooth(WetWoman.Rears - 2, WetWoman.Rears + 3, at)), Smooth(WetWoman.Rears - 1, WetWoman.Rears + 5, at) * (1 - Smooth(WetWoman.Darts + 6, WetWoman.Darts + 34, at))); }
     private void Spine(WetWoman n, float t, float time, Vector3 ahead, float high, float sunk)
     {
         Vector3 On(float back) { float k = Math.Clamp(back / WetWoman.Gap, 0, WetWoman.Points - 1.001f); int i = (int)k; return Vector3.Lerp(Vector3.Lerp(n.LineBefore[i], n.Line[i], t), Vector3.Lerp(n.LineBefore[i + 1], n.Line[i + 1], t), k - i); }
-        float up = Smooth(.40f, 1.15f, high), breath = .008f * Sin(time * 1.7f); _way.Clear();
+        float up = Smooth(.40f, 1.15f, high), breath = .008f * Sin(time * 1.7f); _way.Clear(); var (hood, thrown) = Strikes(n, t);
         ReadOnlySpan<(float Back, float High)> tall = [(.03f, .885f), (.055f, .750f), (.085f, .585f), (.10f, .400f), (.20f, .215f), (.48f, .105f)], low = [(.10f, .74f), (.28f, .60f), (.52f, .46f), (.74f, .37f), (.90f, .33f), (1.06f, .31f)];
-        for (int i = 0; i < tall.Length; i++) { float back = float.Lerp(low[i].Back, tall[i].Back, up), y = float.Lerp(low[i].High, tall[i].High, up) * high; var p = On(back); _way.Add(p + new Vector3(0, MathF.Max(y, .10f) + (i < 3 ? breath : 0), 0) + Vector3.Cross(Vector3.UnitY, ahead) * (.022f * Sin(time * .8f + i * .7f) * up)); }
+        for (int i = 0; i < tall.Length; i++) { float back = float.Lerp(low[i].Back, tall[i].Back, up), y = float.Lerp(low[i].High, tall[i].High, up) * high; var p = On(back); _way.Add(p + new Vector3(0, MathF.Max(y, .10f) + (i < 3 ? breath : 0), 0) + Vector3.Cross(Vector3.UnitY, ahead) * (.022f * Sin(time * .8f + i * .7f) * up + .012f * hood * Sin(time * 47 + i)) + ahead * (Bends[i] * (.42f * thrown - .50f * hood)) + new Vector3(0, Bends[i] * (.24f * hood - .20f * thrown), 0)); }
         for (float s = 1.32f; s < WetWoman.Long; s += .25f) _way.Add(On(s) + new Vector3(0, Size(s + .5f * up).Deep * .80f + .30f * _arch * Smooth(2, 3, s) * Smooth(9.5f, 7.5f, s) * MathF.Max(0, Sin(s * 1.5f - time * .9f)), 0)); // In the fight her back stands up in humps.
         var last = _way[^1]; var on = Vector3.Normalize(last - _way[^3]); for (int i = 1; i < 14; i++) { var p = last + on * (i * .25f); p.Y = Max(Ground.Height(p.X, p.Z), WetWoman.Depth(p) > 0 ? WetWoman.Level - .06f : -99) + .03f; _way.Add(p); }
         // Points at equal steps along a smooth line.
@@ -262,6 +266,7 @@ internal sealed class WetWomanPicture
         }
         // Before the hair flies it is gathered on one side, high up. Then it goes round in front of her.
         _drag = default; if (n.Mood == Wets.Sweeps && n.Ticks is > 8 and < WetWoman.Round_ + 8) { float round = float.Lerp(-1.75f, 1.75f, Smooth(WetWoman.Swings - 5, WetWoman.Swings + 7, n.Ticks + t)), hard = n.Ticks < WetWoman.Swings - 5 ? 26 * Smooth(8, 26, n.Ticks) : 95; _drag = (ahead * Cos(round) + Vector3.Cross(ahead, Vector3.UnitY) * Sin(round)) * hard + Vector3.UnitY * (n.Ticks < WetWoman.Swings ? 11 : 9); }
+        if (Strikes(n, t).Hood is > .05f and var opens) _drag = (Vector3.UnitY * 3 - ahead * 9) * opens;
         Licks(canvas, top, tongue, time, reads); Arms(canvas, w, n, dt, time, ahead, high, holds, up, reads, fights); Falls(canvas, top, veil, Max(dt, .001f), n.Mood == Wets.Washes ? _grip : null); _posed = true;
         if (holds > .02f && n.Mood == Wets.Offers) { var chest = Chest(); var y = Vector3.Normalize(Vector3.UnitY - ahead * .35f); var x = Vector3.Normalize(Vector3.Cross(y, -ahead)); var z = Vector3.Cross(x, y); var at = Vector3.Transform(new(0, -.055f, -.36f), chest) ; Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); Reaches(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), n.Ticks + t - 60, 0, 1, false); }
         else if (n.Mood is Wets.Sits or Wets.Washes or Wets.Offers) { var chest = Chest(); var at = Vector3.Transform(n.Mood == Wets.Sits ? new(.02f, -.16f, -.19f) : new(-.16f, -.34f, -.12f), chest); var y = Vector3.Normalize(_z[1] + Vector3.UnitY * .8f); var x = Vector3.Normalize(_x[1] + Vector3.UnitY * .35f); x = Vector3.Normalize(x - y * Vector3.Dot(x, y)); var z = Vector3.Cross(x, y); Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); }
@@ -272,7 +277,7 @@ internal sealed class WetWomanPicture
 
     private void Arms(Canvas canvas, ProjectGame w, WetWoman n, float dt, float time, Vector3 ahead, float high, float holds, float up, bool reads, bool fights)
     {
-        var chest = Chest(); Matrix4x4.Invert(chest, out var back); var side = Vector3.Cross(ahead, Vector3.UnitY); var feet = n.Line[0]; float quick = fights ? 14 : 6; var limp = n.Mood == Wets.Lies;
+        var chest = Chest(); Matrix4x4.Invert(chest, out var back); var side = Vector3.Cross(ahead, Vector3.UnitY); var feet = n.Line[0]; float quick = fights ? 14 : 6; var limp = n.Mood == Wets.Lies; var (hood, _) = Strikes(n, canvas.Blend);
         if (fights && n.Mood != Wets.Lunges) { float over = Vector3.Dot((n.Lies_ ?? w.Hunter.Feet) - feet, side); if (Abs(over) > .4f) _reaches = over > 0; }
         for (int i = 0; i < 2; i++)
         {
@@ -291,7 +296,8 @@ internal sealed class WetWomanPicture
                 float darts = n.Mood == Wets.Lunges ? Smooth(WetWoman.Rears - 4, WetWoman.Rears + 7, n.Ticks) : 0, grabs = .5f + .5f * Sin(time * 3.1f + own); var empty = (Wrist: new Vector3(.02f, -.17f, -.20f), Fingers: new Vector3(-.95f, .12f, -.25f), Back: new Vector3(0, -.45f, -.9f), Curl: .55f);
                 var goal = n.Lies_ is { } lies ? lies + new Vector3(0, .1f, 0) : Vector3.Lerp(w.Hunter.FeetBefore, w.Hunter.Feet, canvas.Blend) + new Vector3(0, .9f, 0); var way = In(goal) - new Vector3(.15f, .01f, .01f); var on = Vector3.Normalize(way); bool mine = i == 0 == _reaches; if (on.Z > -.15f) on = Vector3.Normalize(on with { Z = -.15f }); if (on.X < -.35f) on = Vector3.Normalize(on with { X = -.35f });
                 var reach = (Wrist: new Vector3(.15f, .01f, .01f) + on * (.56f + .05f * Sin(time * 1.3f)), Fingers: on + new Vector3(0, .25f * grabs, 0), Back: Vector3.Normalize(new Vector3(.1f, 1, .2f) - on * on.Y), Curl: .15f + .75f * grabs * grabs); var open = (Wrist: new Vector3(.15f, -.05f, -.60f), Fingers: new Vector3(-.10f, .10f, -1), Back: new Vector3(.75f, .6f, 0), Curl: .12f);
-                want = mine ? reach : empty; want = (Vector3.Lerp(want.Wrist, open.Wrist, darts), Vector3.Lerp(want.Fingers, open.Fingers, darts), Vector3.Lerp(want.Back, open.Back, darts), float.Lerp(want.Curl, open.Curl, darts)); quick = darts > 0 ? 18 : 5;
+                want = mine ? reach : empty; want = (Vector3.Lerp(want.Wrist, open.Wrist, darts), Vector3.Lerp(want.Fingers, open.Fingers, darts), Vector3.Lerp(want.Back, open.Back, darts), float.Lerp(want.Curl, open.Curl, darts)); quick = darts > 0 ? 22 : 5;
+                if (hood > .01f) { want = (Vector3.Lerp(want.Wrist, new(.60f, .06f + .015f * Sin(time * 41 + own), -.10f), hood), Vector3.Lerp(want.Fingers, new(.85f, .35f, -.35f), hood), Vector3.Lerp(want.Back, new(-.2f, .35f, .9f), hood), float.Lerp(want.Curl, .30f, hood)); quick = 16; }
             }
             else if (n.Mood == Wets.Offers) want = (Vector3.Lerp(new(.13f, -.20f, -.22f), new(.115f, -.140f, -.315f), holds), new(-.28f, .10f, -.95f), new(.20f, -.95f, .15f), .3f);
             else if (n.Mood == Wets.Sits) want = i == 0 ? (new(.20f, -.20f, -.17f), new(-.9f, .05f, -.4f), new(-.1f, -.6f, -.75f), .4f) : (new(.17f, -.13f, -.22f), new(-.85f, .30f, -.35f), new(0, -.5f, -.85f), .4f);

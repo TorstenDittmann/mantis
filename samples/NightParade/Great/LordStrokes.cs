@@ -36,6 +36,18 @@ internal sealed class IceStroke
     }
     /// <summary>Whether somebody who stands there would be cut: at the knee, the belt or the neck.</summary>
     public bool Holds(Vector3 feet, float tall, float round) => Holds(feet + new Vector3(0, tall * .25f, 0), round) || Holds(feet + new Vector3(0, tall * .58f, 0), round) || Holds(feet + new Vector3(0, tall * .92f, 0), round);
+    /// <summary>Its shadow on the ground, for whoever stands in it. It is measured with the same question that decides whether somebody is cut: a lane for what goes up and down, a part of a circle for what goes round.</summary>
+    public Blade.Lands Marks(Vector3 feet, int comes)
+    {
+        var ahead = Unit(Flat(X)); if (Kind == Cuts.Sweep) return Blade.Lands.Fan(Pivot with { Y = feet.Y }, ahead, Reach + .24f, MathF.Cos(1.2f), comes, 96, Blade.Tone.Frost);
+        if (_shadow is not { } wide || _shadowed != Pivot)
+        {
+            var side = Right(ahead); float left = 9, right = -9, near = 9, far = 0; for (float z = 0; z < 3.4f; z += .1f) for (float x = -2.6f; x < 2.65f; x += .1f) if (Holds(new Vector3(Pivot.X, feet.Y, Pivot.Z) + Scale(ahead, z) + Scale(side, x), 1.62f, .34f)) (left, right, near, far) = (MathF.Min(left, x), MathF.Max(right, x), MathF.Min(near, z), MathF.Max(far, z));
+            if (right < left) (left, right, near, far) = (-.3f, .3f, 1, 2); _shadow = wide = new(left, right, near, far); _shadowed = Pivot;
+        }
+        var from = Pivot with { Y = feet.Y } + Scale(ahead, wide.Z) + Scale(Right(ahead), (wide.X + wide.Y) / 2); return Blade.Lands.Lane(from, from + Scale(ahead, wide.W - wide.Z), (wide.Y - wide.X) / 2 + .05f, comes, 96, Blade.Tone.Frost);
+    }
+    private Vector4? _shadow; private Vector3 _shadowed;
     /// <summary>A parry turns it round, so that it hangs over him who has struck it.</summary>
     public void Turns() { Turned = true; Pivot += Scale(X, 1.9f); X = Scale(X, -1); if (Kind != Cuts.Cleave) Y = new(-Y.X, Y.Y, -Y.Z); }
 
