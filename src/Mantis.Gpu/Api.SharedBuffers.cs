@@ -172,7 +172,7 @@ public static unsafe partial class Api
     }
 
     private static nint Whole(Buffer buffer) => buffer.Shared == null ? buffer.Handle
-        : throw new InvalidOperationException("A compute pass cannot bind a buffer created with a stride.");
+        : throw new InvalidOperationException("A shader cannot read a buffer created with a stride as storage.");
 
     // Bind the vertex and index buffers that the next draw reads. A direct draw reaches into a shared chunk through its
     // own offsets, so the chunk stays bound from one mesh to the next. The arguments of an indirect one are already on
@@ -223,12 +223,14 @@ public static unsafe partial class Api
     }
 
     private static uint Stride(RenderPass pass, Pipeline pipeline, in GPUVertexBufferDescription description) =>
-        pipeline.DrawsVertices && HoldsVertices(description) ? (uint)GPUVertexSize(pass.Layout) : description.Pitch;
+        pipeline.DrawsVertices && HoldsVertices(description) ? (uint)GPUVertexSize(pass.Layout)
+        : pipeline.DrawsInstances && HoldsInstances(description) ? (uint)GPUInstanceSize(pass.InstanceLayout) : description.Pitch;
 
     private static ulong Before(ulong offset, ulong skipped) => offset >= skipped ? offset - skipped
         : throw new InvalidOperationException("An indirect draw starts after the beginning of a bound buffer.");
 
-    // The element at which every buffer of one step rate starts inside its chunk, or 0 when they do not agree.
+    // The element at which every buffer of one step rate starts inside its chunk or at its offset, or 0 when they do not
+    // agree.
     private static long Base(RenderPass pass, Pipeline pipeline, GPUVertexInputRate rate)
     {
         long common = -1;
@@ -236,7 +238,7 @@ public static unsafe partial class Api
         {
             if (description.InputRate != rate) continue;
             ref var wanted = ref pass.VertexBuffers[description.Slot];
-            if (wanted.Buffer is not { Shared: not null } buffer) return 0;
+            if (wanted.Buffer is not { } buffer) return 0;
             uint stride = Stride(pass, pipeline, description);
             ulong offset = buffer.Offset + wanted.Offset;
             if (stride == 0 || offset % stride != 0) return 0;
