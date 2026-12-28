@@ -7,6 +7,16 @@ namespace Mantis.Tests;
 
 public sealed class GpuTimingTests
 {
+    [Fact]
+    public void OnlyCompleteSlotsFromTheSubmittedFrameHaveTimes()
+    {
+        int[] missing = new int[Api.GPUTimingSlotCount];
+        missing[2] = 1;
+        Assert.Equal((0b110, 0b010), Api.TimingMasks([1, 2, 2], missing));
+        Assert.Equal((0b1000, 0b1000), Api.TimingMasks([3], missing));
+        Assert.Equal((0, 0), Api.TimingMasks([], missing));
+    }
+
     // Drive the same private callback state as a device, without creating handles or polling a GPU.
     private static readonly Type Timing = typeof(Api).GetNestedType("Timing", BindingFlags.NonPublic)!;
 

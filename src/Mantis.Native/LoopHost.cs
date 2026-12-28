@@ -426,7 +426,8 @@ public sealed class LoopHost : IDisposable
             File.WriteAllText(png + ".json", new JsonObject
             {
                 ["path"] = png, ["frame"] = Frame, ["ticks"] = Ticks, ["width"] = Renderer.Width, ["height"] = Renderer.Height,
-                ["driver"] = Renderer.Driver, ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId.ToString()
+                ["driver"] = Renderer.Driver, ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId.ToString(),
+                ["rendererModules"] = NativeHost.RendererModules()
             }.ToJsonString() + Environment.NewLine);
         }
         if (Options.Profile)

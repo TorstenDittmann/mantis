@@ -44,6 +44,11 @@ return await Check.Run(async () =>
     RenderProbe.Build(native, "light-route", web: false, sources: sources);
     var text = RenderProbe.Native(native, TimeSpan.FromSeconds(600), [$"{Width}", $"{Height}", .. ticks.Select(t => t.ToString())]);
     var stats = RenderProbe.Lines(text);
+    // A result belongs to the submitting draw, even when it arrives several camera positions later.
+    var nativeTimes = new Dictionary<long, JsonNode>();
+    foreach (var poll in stats)
+        if (poll["gpuSourceFrame"] is { } source)
+            nativeTimes.TryAdd((long)source, poll);
     RenderProbe.Build(browser, "light-route", web: true, sources: sources);
     var result = (await RenderProbe.WebGpu(browser, "light-route", [("route", new { width = Width, height = Height, ticks })],
         hardware ? ["--enable-unsafe-webgpu"] : RenderProbe.SoftwareWebGpu))["route"]!;
@@ -55,7 +60,11 @@ return await Check.Run(async () =>
     for (var i = 0; i < stats.Length; i++)
     {
         var (nativeFrame, webFrame) = (stats[i], webFrames[i]!);
+        nativeTimes.TryGetValue((long)nativeFrame["frame"]!, out var measured);
         var tick = (int)nativeFrame["tick"]!;
+        if (measured != null) Check.Equal(tick, (int)measured["gpuSourceTick"]!);
+        string desktopStatus = measured != null ? "timestamps" : (string)nativeFrame["gpuStatus"]!;
+        if (measured == null && desktopStatus == "timestamps") desktopStatus = "pending";
         Check.Equal(tick, (int)webFrame["tick"]!);
         var lights = webFrame["lights"]!;
         foreach (var key in new[] { "count", "visible", "overflow" })
@@ -112,15 +121,25 @@ return await Check.Run(async () =>
             ["sdlSubmissionMs"] = Math.Round((double)nativeFrame["submissionMs"]!, 2),
             ["sdlWaitMs"] = Math.Round((double)nativeFrame["waitMs"]!, 2), ["probes"] = probes, ["worst"] = worst, ["parity"] = parity, ["stray"] = stray,
             ["gpuStatus"] = webFrame["gpuStatus"]!.DeepClone(), ["gpuMs"] = gpu,
+            ["desktopGpu"] = new JsonObject
+            {
+                ["frame"] = nativeFrame["frame"]!.DeepClone(),
+                ["status"] = desktopStatus, ["planMask"] = measured?["gpuPlanMask"]?.DeepClone(),
+                ["readAtFrame"] = measured?["frame"]?.DeepClone(), ["tickNs"] = measured?["gpuTickNs"]?.DeepClone(),
+                ["stageMask"] = measured?["gpuStageMask"]?.DeepClone(), ["ms"] = measured?["gpuMs"]?.DeepClone()
+            },
         });
     }
     var route = rows.Where(r => (int)r["tick"]! >= 0).ToArray();
     Check.That(route.Max(r => (int)r["visible"]!) >= 600, route.Max(r => (int)r["visible"]!));
     Check.That(route.Min(r => (int)r["visible"]!) >= 200, route.Min(r => (int)r["visible"]!));
+    int desktopSamples = rows.Count(r => r["desktopGpu"]!["ms"] is JsonObject ms && ms.Any(p => p.Value != null));
+    int browserSamples = rows.Count(r => r["gpuMs"]!.AsObject().Any(p => p.Value != null));
     var report = new JsonObject
     {
         ["sdl"] = stats[0]["driver"]!.DeepClone(), ["web"] = result["renderer"]!.DeepClone(), ["width"] = Width, ["height"] = Height,
         ["frames"] = new JsonArray([.. rows]),
+        ["desktopGpuSamples"] = desktopSamples, ["browserGpuSamples"] = browserSamples,
     };
     if (output is not null)
         File.WriteAllText(Path.Combine(output, "route.json"), report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
@@ -130,7 +149,7 @@ return await Check.Run(async () =>
         + $"{route.Sum(r => (int)r["probes"]!)} floor probes within {route.Max(r => (int)r["worst"]!)}/255 "
         + $"of the uncapped sum, desktop and browser within {rows.Max(r => (int)r["parity"]!)}/255; the overflow frame "
         + $"dropped {last["overflow"]} light-cluster pairs and missed {last["worst"]}/255. "
-        + $"GPU timings: {string.Join(", ", rows.Select(r => (string)r["gpuStatus"]!).Distinct().Order(StringComparer.Ordinal))}.");
+        + $"GPU samples on desktop {desktopSamples}/{rows.Count}, browser {browserSamples}/{rows.Count}.");
 });
 
 static double[] Transform(double[] point, double[] m) =>

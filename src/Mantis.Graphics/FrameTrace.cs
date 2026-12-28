@@ -125,6 +125,7 @@ public sealed class FrameTrace
 
     /// <summary>The frame being recorded, counted from 0. The first covers everything up to the end of the first draw.</summary>
     public long Frame => _now.Id;
+    internal long CurrentTick => _now.Tick;
 
     /// <summary>
     /// Time from now on belongs to <paramref name="phase"/>. Hosts mark their own phases. A game with its own loop

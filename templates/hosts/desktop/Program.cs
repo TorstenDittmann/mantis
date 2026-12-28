@@ -191,6 +191,7 @@ try
     // MANTIS_GPU_TIMES=1 writes into the receipt of a windowed run what each stage cost the graphics card on average.
     bool measured = windowed && Environment.GetEnvironmentVariable("MANTIS_GPU_TIMES") == "1";
     var stageTimes = new Dictionary<FrameStage, (double Sum, int Frames)>();
+    long lastGpuSample = -1;
     // The loading bar is up while the shaders of the last start compile, and the game loads beside them.
     GpuHost.DeferredPipelineWarmup = mode == "play" || windowed;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
@@ -332,9 +333,12 @@ try
         host.Trace.Enter(FramePhase.Scene);
         var scene = game.DrawFrame(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
-        if (measured)
+        if (measured && host.GpuSourceFrame is long sample && sample > lastGpuSample)
+        {
+            lastGpuSample = sample;
             foreach (var stage in Enum.GetValues<FrameStage>())
                 if (host.GpuStageMs(stage) is { } ms) { var (sum, frames) = stageTimes.GetValueOrDefault(stage); stageTimes[stage] = (sum + ms, frames + 1); }
+        }
         if (keepOpening) host.UploadCacheLimit = 0;
         keepOpening = false;
     }
@@ -503,6 +507,7 @@ try
         ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
         ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
+        ["rendererModules"] = NativeHost.RendererModules(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
         ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
@@ -722,11 +727,13 @@ try
     JsonObject Measure()
     {
         var ms = new double[frames];
+        int worstIndex = 0;
+        long worstTick = 0;
         long start = Stopwatch.GetTimestamp();
         Draw();
         double firstFrameMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         for (int i = 0; i < 5; i++) Draw();
-        long totalUploadBytes = 0;
+        long totalUploadBytes = 0, totalLightBytes = 0;
         double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
         double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0, depth = 0, fog = 0;
         int overlays = 0, alphaFrames = 0, postFrames = 0, depthFrames = 0, fogFrames = 0;
@@ -740,6 +747,8 @@ try
         var gpuFrames = new int[gpuTotals.Length];
         double gpuBetween = 0;
         int gpuBetweenFrames = 0;
+        long firstMeasured = host.Trace.Frame, lastMeasuredGpu = firstMeasured - 1;
+        var stagesToMeasure = Enum.GetValues<FrameStage>();
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
@@ -760,6 +769,11 @@ try
             long drawn = Stopwatch.GetTimestamp();
             host.Draw(scene);
             ms[i] = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+            if (i == 0 || ms[i] > ms[worstIndex])
+            {
+                worstIndex = i;
+                worstTick = game.Tick;
+            }
             lastSimulation = Stopwatch.GetElapsedTime(before, stepped).TotalMilliseconds;
             lastScene = Stopwatch.GetElapsedTime(stepped, drawn).TotalMilliseconds;
             camera = scene.ViewProjection;
@@ -776,14 +790,20 @@ try
             if (profile.DepthMs is double d) { depth += d; depthFrames++; }
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
-            foreach (var stage in host.TimedStages)
-                if (host.GpuStageMs(stage) is double g)
-                {
-                    gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
-                    gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
-                }
-            if (host.GpuBetweenPassesMs is double between) { gpuBetween += between; gpuBetweenFrames++; }
+            // A poll can return the same result again, or one from warmup.
+            if (host.GpuSourceFrame is long source && source > lastMeasuredGpu)
+            {
+                lastMeasuredGpu = source;
+                foreach (var stage in stagesToMeasure)
+                    if (host.GpuStageMs(stage) is double g)
+                    {
+                        gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
+                        gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
+                    }
+                if (host.GpuBetweenPassesMs is double between) { gpuBetween += between; gpuBetweenFrames++; }
+            }
             totalUploadBytes += host.UploadedBytes;
+            totalLightBytes += host.LocalLightBytes;
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
             mostAssignments = Math.Max(mostAssignments, host.LocalLightAssignments);
@@ -804,7 +824,9 @@ try
         JsonObject GpuStages(Func<FrameStage, double?> ms)
         {
             var result = new JsonObject();
-            foreach (var stage in host.TimedStages) result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
+            foreach (var stage in stagesToMeasure)
+                if (gpuFrames[(int)stage] > 0 || host.LastPlan.Has(stage) || stage == FrameStage.Compute)
+                    result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
             return result;
         }
         string? gpuReason = host.GpuTimingStatus switch
@@ -847,6 +869,8 @@ try
             ["waitMs"] = last.WaitMs, ["uploadMs"] = last.UploadMs, ["uploadedBytes"] = host.UploadedBytes,
             ["geometryBytes"] = host.GeometryBytes, ["drawCalls"] = host.DrawCalls, ["triangles"] = host.Triangles,
             ["culledInstances"] = host.CulledInstances,
+            ["skinnedParts"] = host.SkinnedParts, ["skinnedVertices"] = host.SkinnedVertices,
+            ["skinsCulled"] = host.SkinsCulled, ["skinBytes"] = host.SkinBytes,
             ["textures"] = new JsonObject { ["atlasBytes"] = host.AtlasBytes,
             ["environmentBytes"] = host.EnvironmentBytes,
                 ["materialBytes"] = host.MaterialBytes, ["targetBytes"] = host.TargetBytes,
@@ -870,6 +894,8 @@ try
             },
             ["stages"] = Stages(), ["gpuStatus"] = host.GpuTimingStatus, ["gpuTickNs"] = host.GpuTickNanoseconds,
             ["gpuStages"] = GpuStages(host.GpuStageMs),
+            ["gpuSourceFrame"] = host.GpuSourceFrame, ["gpuStageMask"] = host.GpuStageMask,
+            ["gpuSourceTick"] = host.GpuSourceTick, ["gpuPlanMask"] = host.GpuPlanMask,
             ["passes"] = new JsonObject
             {
                 ["shadow"] = Stage(FrameStage.Shadow, last.ShadowMs),
@@ -878,18 +904,25 @@ try
                 ["postProcess"] = Stage(FrameStage.PostProcess, last.PostProcessMs),
                 ["overlay"] = Stage(FrameStage.Hud, last.OverlayMs),
                 ["depth"] = Stage(FrameStage.Depth, last.DepthMs), ["views"] = Stage(FrameStage.Views, last.ViewsMs),
+                ["motion"] = Stage(FrameStage.Motion, last.MotionMs), ["splats"] = Stage(FrameStage.Splats, last.SplatsMs),
+                ["accumulation"] = Stage(FrameStage.Accumulate, last.AccumulationMs),
                 ["atmosphere"] = Stage(FrameStage.Atmosphere, last.AtmosphereMs)
             }
         };
+        long peak = PeakMemory.Bytes(process);
         return new JsonObject
         {
             ["lastFrame"] = lastFrame, ["frames"] = frames, ["litFrames"] = litFrames,
             ["framesPerSecond"] = frames / seconds, ["firstFrameMs"] = firstFrameMs,
             ["medianMs"] = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
-            ["peakWorkingSetBytes"] = PeakMemory.Bytes(process),
+            ["peakWorkingSetBytes"] = peak > 0 ? peak : null,
+            ["peakWorkingSetReason"] = peak > 0 ? null : "The operating system supplied no process peak.",
             ["p95Ms"] = ms[(int)Math.Ceiling(frames * .95) - 1],
             ["p99Ms"] = ms[(int)Math.Ceiling(frames * .99) - 1],
             ["worstMs"] = ms[^1], ["drawCalls"] = host.DrawCalls, ["totalUploadBytes"] = totalUploadBytes,
+            ["worstTick"] = worstTick,
+            ["totalLocalLightBytes"] = totalLightBytes,
+            ["gpuStageSamples"] = GpuStages(stage => gpuFrames[(int)stage]),
             ["simulationMs"] = simulation / frames, ["sceneMs"] = sceneTime / frames,
             ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
             ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,

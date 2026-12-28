@@ -7,6 +7,14 @@ namespace Mantis.Native;
 /// <summary>A <see cref="GpuHost"/> that opens a desktop window for presentation and input. Use it on one thread.</summary>
 public sealed partial class NativeHost : GpuHost
 {
+    /// <summary>Identify each renderer assembly independently, including local rebuilds.</summary>
+    public static System.Text.Json.Nodes.JsonObject RendererModules() => new()
+    {
+        ["native"] = typeof(NativeHost).Module.ModuleVersionId,
+        ["graphics"] = typeof(GpuHost).Module.ModuleVersionId,
+        ["gpu"] = typeof(Mantis.Gpu.Api).Module.ModuleVersionId
+    };
+
     private readonly PlatformWindow? _platformWindow;
 
     public NativeHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
