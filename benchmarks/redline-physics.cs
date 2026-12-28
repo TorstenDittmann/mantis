@@ -46,6 +46,7 @@ public sealed partial class ProjectGame
         Measure("Rollover", roll);
 
 #if !SIMULATION_ONLY
+        TrailBrake();
         CasualInputs();
         for (int stage = 0; stage < 3; stage++)
         foreach (bool coupe in new[] { false, true })
@@ -55,6 +56,33 @@ public sealed partial class ProjectGame
     }
 
 #if !SIMULATION_ONLY
+    static void TrailBrake()
+    {
+        foreach (bool coupe in new[] { false, true })
+        {
+            // Start turning at 90 km/h. Keep the throttle down, apply the
+            // independent brake, then allow five ticks for pressure to fall.
+            float Turn(float steer, int ticks, float pressure)
+            {
+                Car car = new() { Casual = true, Speed = 25, Heading = .04f, Coupe = coupe };
+                for (int i = 0; i < 9; i++) car.Drive(new(steer, 1));
+                float entry = car.Course;
+                for (int i = 0; i < ticks + 5; i++)
+                    car.Drive(new(steer, 1, Lean: i < ticks ? -pressure : 0));
+                float angle = (car.Course - entry) * 180 / MathF.PI;
+                for (int i = 0; i < 24; i++) car.Drive(new(0, 1));
+                if (car.Crashes != 0 || car.Speed < 22 || MathF.Abs(car.Heading - car.Course) > .05f)
+                    throw new InvalidOperationException("Unstable exit after braking in a turn.");
+                return angle;
+            }
+
+            float stick = Turn(.75f, 12, .4f), keys = Turn(1, 8, 1);
+            if (!(stick > 1.15f * Turn(.75f, 12, 0) && keys > 1.12f * Turn(1, 8, 0) && Turn(0, 8, 1) == 0))
+                throw new InvalidOperationException("Brake should tighten a turn only while steering.");
+            Console.WriteLine($"{(coupe ? "Kestrel GT" : "Lynx RS")} trail braking, stick {stick:F2}°, keys {keys:F2}°.");
+        }
+    }
+
     static void CasualInputs()
     {
         // Compare a short lane correction and a committed turn at 122 km/h.

@@ -62,6 +62,10 @@ public sealed partial class ProjectGame
             float throttle = Max(0, Pedal) * (1 - brake);
             float drive = reversing ? Max(8 * Pedal, -9 * back - Speed) : throttle * power;
             float drift = EBrake * Math.Clamp((v - 3) / 8, 0, 1);
+            // Trail braking brings the nose into the bend. A moderate squeeze
+            // leaves more cornering grip than standing on the pedal.
+            float braking = Min(1, brake * 2.5f) * (1 - EBrake) * Math.Clamp((Speed - 5) / 10, 0, 1);
+            float trail = braking * (1 - .35f * brake);
             float assist = Assist switch { 1 => .5f, 2 => 0, _ => 1 };
             float grade = (Height(S + .5f) - Height(S - .5f)) * Cos(Heading);
             float lockAngle = .60f / (1 + .0028f * v * v);
@@ -78,16 +82,21 @@ public sealed partial class ProjectGame
                     Tumble(dt);
                     continue;
                 }
-                Springs(dt, SideForce, Sin(Heading), Cos(Heading));
+                // Limit suspension rebound when braking hard at full lock.
+                // Only the springs see this limit. Recompute acceleration
+                // from the full forces below before integrating velocity.
+                float transfer = braking > 0 ? 11 / Max(11, braking * Sqrt(Accel * Accel + SideForce * SideForce)) : 1;
+                Accel *= transfer;
+                Springs(dt, SideForce * transfer, Sin(Heading), Cos(Heading));
                 float contact = Min(1, Grounded * .36f);
                 float shoulder = Math.Clamp((Abs(Offset) - 3.9f) * .6f, 0, 1);
                 float traction = contact * grip * (1 - .18f * shoulder);
                 float speed = Abs(Speed), direction = Math.Clamp(Speed, -1, 1);
                 float resistance = .23f + .0036f * speed * speed + (Abs(gas) < .05f ? .95f : 0);
                 if (Speed < 0 && !reversing) resistance += 5 * contact;
-                // Scrub speed on tight turns. A quick handbrake tap costs less
-                // momentum than dragging the rear axle through the whole bend.
-                float scrub = speed * ((.40f - .10f * drift) * steer * steer + .21f * shoulder);
+                // The same tyres slow us through cornering and braking.
+                // Avoid adding all of the cornering drag to a hard stop.
+                float scrub = speed * ((.40f - .10f * drift) * steer * steer * (1 - .65f * brake) + .21f * shoulder);
                 float pull = drive * (1 - EBrake * .50f);
                 float stopping = (15.5f * brake + 8.2f * EBrake + scrub) * traction;
                 Accel = pull * traction - 6 * grade - direction * (resistance + stopping);
@@ -107,9 +116,10 @@ public sealed partial class ProjectGame
                 // The short hatch changes direction more readily. The GT
                 // rotates farther on power and holds a slide until the driver
                 // lifts or countersteers. Never add yaw from throttle alone.
-                float arc = steer * turnRate * traction * (1 + .19f * drift);
+                float bite = trail * Min(1, (Loads.X + Loads.Y) * 1.7f);
+                float arc = steer * turnRate * traction * (1 + .19f * drift + .47f * bite);
                 float lead = steer * direction * (.057f * Min(1, speed / 16)
-                    + (.50f + throttle * (Coupe ? .21f : .08f)) * drift);
+                    + .05f * bite + (.50f + throttle * (Coupe ? .21f : .08f)) * drift);
                 float error = lead - slip;
                 float hold = steer * slip < 0 ? 0 : throttle * Math.Clamp((Abs(slip) - .1f) * 6, 0, 1) * (1 - drift);
                 float catchRate = (4.5f + 2.6f * assist) * (1 - hold * (Coupe ? .56f : .28f));
