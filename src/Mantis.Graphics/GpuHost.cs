@@ -787,7 +787,7 @@ public partial class GpuHost : IDisposable
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
         ShaderMaterial? boundTextures = null, boundVertexTextures = null;
-        bool firstPerson = false, previousData = false;
+        bool firstPerson = false, previousData = false, previousPlainDepth = false;
         Impostor? previousImpostor = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null && cut == CutDraw.None;
@@ -952,7 +952,15 @@ public partial class GpuHost : IDisposable
                 previous = null;
             }
             float soft = softPass ? batch.SoftDistance : 0;
-            if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
+            // The plain depth shader reads the projection and the foliage
+            // selector only. Consecutive opaque PBR draws use the same value
+            // for both, even if colour, finish, lighting layers or winding
+            // change. Keep separate pushes for cutouts and vertex effects.
+            bool plainDepth = shadow && maps == null && shading == null && mesh.Impostor == null
+                && mesh.Material.HasValue && !data && cut == CutDraw.None;
+            bool reuseDepth = plainDepth && previousPlainDepth;
+            previousPlainDepth = plainDepth;
+            if (lit && !reuseDepth && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft || previousLayers != batch.Layers || previousData != data || uniforms.Layers.Y != (near ? 1 : 0) || uniforms.Layers.Z != (batch.ReceiveSunShadow ? 0 : 1)))
             {
                 _surfaceInputs.Z = data ? 1 : 0;
