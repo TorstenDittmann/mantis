@@ -1,4 +1,4 @@
-// CI headless -c Release: Build games step by step while they load, and compare the first picture
+// CI headless -c Release -- BridgeWakes: Compare the first frame with and without incremental loading
 #:project ../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
 

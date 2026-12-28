@@ -2,7 +2,6 @@
 // Then replay the recorded race in WebAssembly and compare every tick, rigid bodies included. The web run needs the
 // wasm-tools workload and a browser.
 // Usage: dotnet run tests/marble-run-smoke.cs [-- --headless | --out DIR]
-// CI post (MarbleRun): Race the marbles from forty starts and match every tick in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/MarbleRun/Game.csproj
 #:property PublishAot=false

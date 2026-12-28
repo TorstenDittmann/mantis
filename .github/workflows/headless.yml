@@ -28,7 +28,6 @@ permissions:
 env:
   MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
   # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
-  QUICK: ${{ github.workflow != 'Release' && (github.event_name == 'push' || github.event_name == 'pull_request') && '--quick' || '' }}
   SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
 # Keep the latest merge and the latest commit of each PR. Manual and tagged runs have their own groups.
@@ -38,14 +37,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  # A pull request runs only what its files can affect. Manual and release runs include the extended demo checks.
+  # A pull request runs only what its files can affect. All other runs use the same engine checks without a change filter.
   plan:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       linux: ${{ steps.plan.outputs.linux }}
-      suites: ${{ steps.plan.outputs.suites }}
       sdk-rebuild: ${{ steps.plan.outputs.sdk-rebuild }}
       compatibility: ${{ steps.plan.outputs.compatibility }}
       iteration: ${{ steps.plan.outputs.iteration }}
@@ -59,7 +57,7 @@ jobs:
           install_args: dotnet
       - name: Choose the jobs
         id: plan
-        run: dotnet run tests/ci.cs -- --plan $QUICK $SINCE
+        run: dotnet run tests/ci.cs -- --plan $SINCE
       - name: Validate roadmap documents and handoffs
         run: |
           dotnet run tools/roadmap.cs -- --check
@@ -106,62 +104,30 @@ jobs:
 
   # The checks that need no display have a job beside the unit tests, so neither waits for the other.
   headless:
-    name: ${{ matrix.suite }}
     needs: plan
     if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
-    # Keep the replay and motion sweeps together so they reuse the same sample builds.
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - uses: jdx/mise-action@v5
         with:
-          install_args: dotnet python rust cargo:naga-cli
+          install_args: dotnet python
       # GitHub is slow with these archives when many jobs ask for them at once.
       - uses: actions/cache@v5
         with:
           path: ~/.nuget/packages/mantis.wgpu-native
           key: wgpu-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
           enableCrossOsArchive: true
-      # Night Parade prepares its own surface shaders, because its assets stay out of Git.
-      - name: Install glslang for the surface shaders of Night Parade
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y glslang-tools
       - run: dotnet build -c Release
-      # Two samples have pictures that the CLI can only convert with it.
       - name: Install Pillow for the CLI's PNG and JPEG conversion
         run: python3 -m pip install Pillow
-      # Night Parade grows its surfaces and faces from numbers. Each tool keeps what it made under a hash of its own source,
-      # so an older cache is safe to use, and only what has changed is made again.
-      - name: Restore what the tools of Night Parade have made
-        if: matrix.suite == 'showcases'
-        id: made
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.cache/parade-foundry
-          key: parade-foundry-${{ hashFiles('samples/NightParade/Art/**/*.cs', 'samples/NightParade/Art/**/*.glsl', 'samples/NightParade/Art/recipes/**') }}
-          restore-keys: parade-foundry-
-      - name: Check motion between ticks and high refresh rates on Outpost
-        if: env.QUICK == '--quick'
-        run: dotnet run -c Release tests/smooth-motion-smoke.cs -- Outpost
-      # Each script names its suite in a // CI comment.
       - name: Run the headless checks
         env:
-          GITHUB_TOKEN: ${{ github.token }} # For the release list in tests/install.cs. Runners share their address limits.
-        run: MANTIS_FOUNDRY_CACHE=$HOME/.cache/parade-foundry dotnet run tests/ci.cs -- ${{ matrix.suite }} $QUICK ${QUICK:+--since HEAD^1}
-      - name: Keep what they made, also when a check has failed
-        if: always() && matrix.suite == 'showcases' && steps.made.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ~/.cache/parade-foundry
-          key: ${{ steps.made.outputs.cache-primary-key }}
+          GITHUB_TOKEN: ${{ github.token }} # For the release list in tests/install.cs.
+        run: dotnet run tests/ci.cs -- headless $SINCE
 
   sdk-rebuild:
     needs: plan

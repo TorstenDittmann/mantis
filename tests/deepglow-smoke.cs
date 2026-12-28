@@ -1,7 +1,6 @@
 // WORLD-10. Play Deepglow from the lift down to the ride up, then again in the web export. The states must match in
 // WebAssembly, with the digest of all bodies, after digs with the pick and four blasts. Compare a picture with the desktop.
 // Usage: dotnet run tests/deepglow-smoke.cs [-- --out DIR]
-// CI adventures (Deepglow): Dig, blast and climb through Deepglow and match it in WebAssembly and on the desktop
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

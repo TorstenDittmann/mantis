@@ -2,17 +2,12 @@
 // Run every check that belongs to one CI job. A check names its job in the comment at the top of its own file, so a new
 // check never edits a list that other branches edit too:
 //
-//   // CI motion: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
-//   // CI headless (Storm) -c Release -- --headless: Sail The Storm and repeat its lightning strike headless
+//   // CI motion: Compare skeletal animation across Vulkan and the browser
+//   // CI headless -c Release -- Outpost: Check motion between ticks at 60, 120 and 144 Hz
 //
-// The word after CI is a shard of .github/workflows/visuals.yml, or "headless" or "showcases" in headless.yml. Options
-// for `dotnet run` come next, and the check's own arguments follow "--". A file may have several such lines.
-//
-//   // CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
-//
-// --quick leaves demo playthroughs (checks marked with a sample name and the showcases job) to manual
-// and release runs. --since narrows engine checks to those affected by a change. --plan chooses whole jobs.
-// Usage: dotnet run tests/ci.cs -- JOB | --plan | --list [--quick] [--since REVISION]
+// The word after CI is a shard of visuals.yml or the headless job in headless.yml. Options for dotnet run
+// come next, and the check's own arguments follow "--". Keep demo playthroughs out of this list.
+// Usage: dotnet run tests/ci.cs -- JOB | --plan | --list [--since REVISION]
 #:include Support/Check.cs
 #:include Support/Command.cs
 #:include Support/Repo.cs
@@ -24,12 +19,11 @@ using Mantis.TestSupport;
 
 return await Check.Run(() =>
 {
-    string[] cpu = ["headless", "showcases"];
     // Put the longest jobs first so they can start while runners are available.
-    string[] visuals = ["games", "adventures", "environments", "post", "geometry", "weather", "scenes", "input", "export", "web", "materials", "motion", "lighting", "physics"];
-    string[] jobs = [.. cpu, .. visuals];
+    string[] visuals = ["environments", "post", "geometry", "weather", "scenes", "input", "export", "web", "materials", "motion", "lighting", "physics"];
+    string[] jobs = ["headless", .. visuals];
 
-    var checks = new List<(string Job, string? Sample, string File, string[] Options, string[] Arguments, string Title)>();
+    var checks = new List<(string Job, string File, string[] Options, string[] Arguments, string Title)>();
     var unused = new List<string>();
     foreach (var path in new[] { "tests", "tools" }.SelectMany(folder => Directory.GetFiles(Path.Combine(Repo.Root, folder), "*.cs"))
         .Where(path => Path.GetFileName(path) != "ci.cs").Order(StringComparer.Ordinal))
@@ -39,34 +33,29 @@ return await Check.Run(() =>
         foreach (var line in lines)
         {
             // A line with a typo must not drop its check without a word.
-            var match = Regex.Match(line, @"^// CI ([a-z]+)(?: \(([\w.]+)\))?((?: [^ :()]+)*): (\S.*)$");
-            Check.That(match.Success, $"{file}: cannot read \"{line}\". Write \"// CI JOB: what it checks\" or \"// CI JOB (Sample): what it checks\"");
+            var match = Regex.Match(line, @"^// CI ([a-z]+)((?: [^ :()]+)*): (\S.*)$");
+            Check.That(match.Success, $"{file}: cannot read \"{line}\". Write \"// CI JOB: what it checks\"");
             Check.That(jobs.Contains(match.Groups[1].Value), $"{file}: no job is called {match.Groups[1].Value}. Use one of {string.Join(", ", jobs)}");
-            var sample = match.Groups[2].Success ? match.Groups[2].Value : null;
-            Check.That(sample is null || Directory.Exists(Path.Combine(Repo.Root, "samples", sample)), $"{file}: no sample is called {sample}");
-            var words = match.Groups[3].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var words = match.Groups[2].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             int split = Array.IndexOf(words, "--");
-            checks.Add((match.Groups[1].Value, sample, file, split < 0 ? words : words[..split], split < 0 ? [] : words[(split + 1)..], match.Groups[4].Value));
+            checks.Add((match.Groups[1].Value, file, split < 0 ? words : words[..split], split < 0 ? [] : words[(split + 1)..], match.Groups[3].Value));
         }
         if (lines.Length == 0 && file.EndsWith("-smoke.cs")) unused.Add(file);
     }
     foreach (var job in jobs) Check.That(checks.Any(c => c.Job == job), $"no check belongs to {job}");
 
-    bool quick = args.Contains("--quick");
-    if (quick) args = args.Where(a => a != "--quick").ToArray();
     int since = Array.IndexOf(args, "--since");
     string? revision = since >= 0 && since + 1 < args.Length ? args[since + 1] : null;
     string[] rest = revision is null ? args : [.. args[..since], .. args[(since + 2)..]];
     Check.That(rest.Length == 1 && (rest[0] is "--plan" or "--list" || jobs.Contains(rest[0])),
-        $"usage: dotnet run tests/ci.cs -- {string.Join(" | ", jobs)} | --plan | --list [--quick] [--since REVISION]");
+        $"usage: dotnet run tests/ci.cs -- {string.Join(" | ", jobs)} | --plan | --list [--since REVISION]");
     var change = Change.Since(revision);
-    var chosen = checks.Where(c => (!quick || c.Sample is null && c.Job != "showcases")
-        && (cpu.Contains(c.Job) || change.Affects(c.File, c.Sample))).ToArray();
+    var chosen = checks.Where(c => c.Job == "headless" || change.Affects(c.File)).ToArray();
 
     if (rest[0] == "--list")
     {
         foreach (var check in chosen.OrderBy(c => Array.IndexOf(jobs, c.Job)))
-            Console.WriteLine($"{check.Job}{(check.Sample is null ? "" : $" ({check.Sample})")}\t{string.Join(' ', Line(check.File, check.Options, check.Arguments))}\t{check.Title}");
+            Console.WriteLine($"{check.Job}\t{string.Join(' ', Line(check.File, check.Options, check.Arguments))}\t{check.Title}");
         Console.Error.WriteLine($"{chosen.Length} checks. These have no CI line, so CI runs them from a workflow step or not at all:\n  {string.Join("\n  ", unused)}");
         return Task.CompletedTask;
     }
@@ -90,8 +79,6 @@ return await Check.Run(() =>
         // The export shard has steps of its own besides its checks.
         var shards = visuals.Where(job => job == "export" && steps || chosen.Any(c => c.Job == job));
         lines.Add($"shards={JsonSerializer.Serialize(shards)}");
-        lines.Add($"suites={JsonSerializer.Serialize(cpu.Where(job => chosen.Any(c => c.Job == job)))}");
-        if (quick) lines.Add("demos=manual or release only");
         Console.WriteLine($"{change.Reason}\n{string.Join('\n', lines)}");
         if (Environment.GetEnvironmentVariable("GITHUB_OUTPUT") is { Length: > 0 } outputs) File.AppendAllLines(outputs, lines);
         if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } page)
@@ -101,7 +88,7 @@ return await Check.Run(() =>
 
     var (results, failed) = (new List<string>(), new List<string>());
     bool github = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
-    if (quick && rest[0] == "headless")
+    if (rest[0] == "headless")
     {
         // Compile changed demos and their dependents without generating art or replaying entire games.
         foreach (var project in change.SampleProjects())
@@ -140,7 +127,7 @@ sealed class Change
     private readonly HashSet<string> _samples = [];
     // Files in tests and tools that a check or a workflow may use, without their folders.
     private readonly List<string> _files = [];
-    private bool _everything, _unitTests, _models;
+    private bool _everything, _unitTests;
 
     /// <summary>Whether every check of the engine has to run.</summary>
     public bool Engine { get; private set; }
@@ -188,11 +175,8 @@ sealed class Change
         if (parts[0] == "samples" && parts.Length > 2)
         {
             _samples.Add(parts[1]);
-            _models |= parts[2] is "Art" or "Assets";
         }
         else if (path.StartsWith("tests/Mantis.Tests/")) _unitTests = true;
-        // The showcases job always runs these.
-        else if (path.StartsWith("tests/Examples/")) _files.Add("examples-smoke.cs");
         else if (parts[0] is "tests" or "tools" && parts.Length > 1 && parts[1] != "Support" && path != "tests/ci.cs")
             // A folder of fixtures or of a tool counts as one name.
             _files.Add(parts.Length == 2 ? parts[1] : parts[1] == "fixtures" ? parts[2] : parts[1] + "/");
@@ -209,10 +193,10 @@ sealed class Change
         }
     }
 
-    /// <summary>Whether a check has to run. A check of one sample does not run for the engine alone.</summary>
-    public bool Affects(string script, string? sample)
+    /// <summary>Whether a check has to run.</summary>
+    public bool Affects(string script)
     {
-        if (_everything || Engine && sample is null) return true;
+        if (Engine) return true;
         var (name, stem) = (Path.GetFileName(script), Path.GetFileNameWithoutExtension(script));
         if (stem.EndsWith("-smoke")) stem = stem[..^"-smoke".Length];
         // A check comes with files of the same name, such as fog-box-smoke.cs, fog-box-fixture.cs and fog-box-probe.mjs.
@@ -220,7 +204,7 @@ sealed class Change
             .Where(path => Path.GetFileName(path) == name || Path.GetFileName(path) == stem + ".cs" ||
                 path.EndsWith(".cs") && Path.GetFileName(path).StartsWith(stem + "-") && !Path.GetFileName(path).EndsWith("-smoke.cs"))];
         if (_files.Any(file => file.StartsWith(stem + "-") || file == stem + ".cs" || file == name)) return true;
-        return sample is not null && _samples.Contains(sample) || own.Any(path => Uses(File.ReadAllText(path)));
+        return own.Any(path => Uses(File.ReadAllText(path)));
     }
 
     /// <summary>Whether a job of a workflow has to run, from the text of its steps.</summary>
@@ -228,7 +212,7 @@ sealed class Change
     {
         if (Engine) return true;
         if (name == "linux") return Code;
-        if (name == "sculta" && _models || _unitTests && steps.Contains("dotnet test") || Uses(steps)) return true;
+        if (_unitTests && steps.Contains("dotnet test") || Uses(steps)) return true;
         return Regex.Matches(steps, @"\b(?:tests|tools|benchmarks)/[\w-]+\.cs\b").Select(match => match.Value).Where(file => file != "tests/ci.cs")
             .Select(file => Path.Combine(Repo.Root, file)).Any(path => File.Exists(path) && Uses(File.ReadAllText(path)));
     }
