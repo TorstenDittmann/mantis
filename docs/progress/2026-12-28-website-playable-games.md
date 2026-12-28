@@ -24,4 +24,6 @@ At tick 7040 of Hush, the browser with pressed textures and the desktop show the
 
 `dotnet run tests/website-previews.cs -- website/build` passes with the nine players in the build and launches and closes each one.
 
-**Not verified.** Frame rates on a graphics card, Firefox and Safari. Try Hush first: it has the largest download and up to 9 million triangles, and its first picture of another room took 25 s on the software adapter. Then Deepglow, Slipface and Kerfuffle with four players. The new deploy jobs have not run yet, because the workflow only runs on main.
+**Not verified.** Frame rates on a graphics card, Firefox and Safari. Try Hush first: it has the largest download and up to 9 million triangles, and its first picture of another room took 25 s on the software adapter. Then Deepglow, Slipface and Kerfuffle with four players.
+
+**Deploy.** The [first run](https://github.com/TorstenDittmann/mantis/actions/runs/52209720888) exported ten games and the scenes in 13 minutes and stopped at Hush, because the job had no Pillow. The job installs it now, as the headless one does.
