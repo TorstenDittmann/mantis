@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Mantis.Rendering;
@@ -7,6 +8,9 @@ namespace Mantis.Graphics;
 public partial class GpuHost
 {
     private int _profileFrame;
+    private ArrayBufferWriter<byte>? _profileBuffer;
+    private int _rankedBuilds;
+    private Mantis.Gpu.Api.GPUPipelineBuild[] _slowestBuilds = [];
 
     /// <summary>
     /// The last frame as JSON, in the shape of the desktop profile's lastFrame: stages, per-pass
@@ -15,7 +19,8 @@ public partial class GpuHost
     /// </summary>
     public string ProfileJson(long tick = 0, double simulationMs = 0)
     {
-        var buffer = new System.IO.MemoryStream();
+        var buffer = Interlocked.Exchange(ref _profileBuffer, null) ?? new ArrayBufferWriter<byte>(4096);
+        buffer.ResetWrittenCount();
         using (var json = new Utf8JsonWriter(buffer))
         {
             var t = LastTimings;
@@ -87,15 +92,17 @@ public partial class GpuHost
             json.WriteNumber("targetReleases", TargetReleases);
             json.WriteStartArray("stages");
             foreach (var stage in LastPlan.Stages)
-                json.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(stage.ToString()));
+                json.WriteStringValue(FrameTrace.Name(stage));
             json.WriteEndArray();
             json.WriteString("gpuStatus", GpuTimingStatus);
             json.WriteNumber("gpuTickNs", GpuTickNanoseconds);
             // Every planned stage's GPU time, including those without an entry under passes, and that of compute passes.
             json.WriteStartObject("gpuStages");
-            foreach (var stage in TimedStages)
+            foreach (var stage in LastPlan.Stages) WriteStage(stage);
+            WriteStage(FrameStage.Compute);
+            void WriteStage(FrameStage stage)
             {
-                string key = JsonNamingPolicy.CamelCase.ConvertName(stage.ToString());
+                string key = FrameTrace.Name(stage);
                 if (GpuStageMs(stage) is double ms) json.WriteNumber(key, ms); else json.WriteNull(key);
             }
             json.WriteEndObject();
@@ -229,7 +236,10 @@ public partial class GpuHost
             if (Windowed) WritePresentation(json);
             json.WriteEndObject();
         }
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+        string result = Encoding.UTF8.GetString(buffer.WrittenSpan);
+        // Retain an ordinary frame's scratch space, but let an unusually large report go.
+        if (buffer.Capacity <= 65536) Interlocked.Exchange(ref _profileBuffer, buffer);
+        return result;
     }
 
     /// <summary>
@@ -257,7 +267,14 @@ public partial class GpuHost
         json.WriteNumber("preparedMs", pipelines.PreparedMs);
         // The builds that hurt most, by name. BuiltPipelines has them all.
         json.WriteStartArray("slowest");
-        foreach (var build in BuiltPipelines.Where(b => !b.Prepared).OrderByDescending(b => b.Ms).Take(8))
+        // A device only appends completed builds. The order cannot change between appends.
+        var builds = BuiltPipelines;
+        if (_rankedBuilds != builds.Count)
+        {
+            _rankedBuilds = builds.Count;
+            _slowestBuilds = [.. builds.Where(b => !b.Prepared).OrderByDescending(b => b.Ms).Take(8)];
+        }
+        foreach (var build in _slowestBuilds)
         {
             json.WriteStartObject();
             json.WriteString("name", build.Name);

@@ -8,9 +8,10 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 320, Height = 180, Pixels = Width * Height;
-const int Temporal = 1, NoShadow = 2, NoClouds = 4, Flash = 8, Strokes = 16;
+const int Temporal = 1, NoShadow = 2, NoClouds = 4, Flash = 8, Strokes = 16, FaintShadow = 32;
+const int Faded = 19, Rebuilt = 21;
 const int Noon = 0, NoonClear = 1, Later = 2, NextTick = 3, Seek = 4, Sunset = 5, SunsetClear = 6, Storm = 7, Lightning = 8,
-    FromSun = 9, Ground = 10, GroundLater = 11, Above = 12, Inside = 13, InsideClear = 14, Smooth = 15, SmoothNext = 16, Few = 17, Many = 18, Painted = 19, PaintedNext = 20;
+    FromSun = 9, Ground = 10, GroundLater = 11, Above = 12, Inside = 13, InsideClear = 14, Smooth = 15, SmoothNext = 16, Few = 17, Many = 18, Painted = 22, PaintedNext = 23;
 // View, thousandths of an hour, cover, storm, towers, time, heading, pitch, field of view, options, temporal frames.
 int[][] frames =
 [
@@ -22,6 +23,8 @@ int[][] frames =
     [1, 15000, 45, 0, 60, 0, 200, -10, 60, 0], [2, 12000, 90, 0, 60, 0, 20, 0, 60, 0], [2, 12000, 90, 0, 60, 0, 20, 0, 60, NoClouds],
     [0, 12000, 45, 0, 60, 40, 20, 18, 60, Temporal, 16], [0, 12000, 45, 0, 60, 41, 20, 18, 60, Temporal, 17],
     [0, 12000, 20, 0, 60, 0, 20, 30, 90, 0], [0, 12000, 60, 0, 60, 0, 20, 30, 90, 0],
+    [0, 12000, 60, 0, 60, 0, 20, 30, 90, FaintShadow], [0, 12000, 60, 0, 60, 0, 20, 30, 90, NoClouds],
+    [0, 12000, 60, 0, 60, 0, 20, 30, 90, FaintShadow],
     [0, 12000, 45, 0, 60, 0, 20, 18, 60, Strokes], [0, 12000, 45, 0, 60, 1, 20, 18, 60, Strokes],
 ];
 
@@ -34,6 +37,7 @@ return await Check.Run(async () =>
     var lines = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(600), [$"{Width}", $"{Height}", "review", .. frames.Select(f => string.Join(",", f))]));
     // The map of shadows is drawn when the sky moves and kept while it does not.
     Check.That((bool)lines[Noon]["drawn"]! && (bool)lines[Later]["drawn"]!, "shadow map");
+    Check.That((bool)lines[Many]["drawn"]! && !(bool)lines[Faded]["drawn"]! && (bool)lines[Rebuilt]["drawn"]!, "shadow reuse");
     var desktop = Verify("desktop", lines, false, native, output, lines);
     RenderProbe.Build(browser, "clouds", web: true);
     var page = new { width = Width, height = Height, frames, quality = "review" };
@@ -102,6 +106,9 @@ List<Rgb> Verify(string name, JsonNode[] results, bool web, string folder, strin
     Check.That(images[Noon].Pixels.AsSpan().SequenceEqual(images[Seek].Pixels), (name, "seek"));
     double Cover(int n) => sky.Count(p => Red(images[n], p) - Red(images[NoonClear], p) > 45) / (double)sky.Length;
     Check.That(Cover(Many) > Cover(Few) + .2, (name, "cover", Cover(Few), Cover(Many)));
+    int faded = images[Many].CountPixelsDifferingBy(images[Faded], 2);
+    Check.That(faded > 100 && images[Faded].Pixels.AsSpan().SequenceEqual(images[Rebuilt].Pixels), (name, "shadow fade", faded));
+    Console.WriteLine($"{name}: fading the shadow changed {faded} pixels, cached and rebuilt agree");
     // Clouds have a bright and a shaded side.
     var tones = sky.Where(p => Red(images[Noon], p) - Red(images[NoonClear], p) > 90).Select(p => Light(images[Noon], p)).Order().ToArray();
     var relief = tones[tones.Length * 95 / 100] - tones[tones.Length * 5 / 100];

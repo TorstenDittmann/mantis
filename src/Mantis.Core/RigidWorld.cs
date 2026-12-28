@@ -111,6 +111,7 @@ public sealed partial class RigidWorld
         float friction, float restitution, int layer, bool trigger)
     {
         if (shapes.IsEmpty) throw new ArgumentException("A body needs at least one shape.", nameof(shapes));
+        if (!Enum.IsDefined(motion)) throw new ArgumentOutOfRangeException(nameof(motion));
         if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
         var rotation = orientation ?? Quaternion.Identity;
         if (!RigidMath.Finite(rotation) || !(rotation.LengthSquared() > 0)) throw new ArgumentOutOfRangeException(nameof(orientation));
@@ -118,7 +119,11 @@ public sealed partial class RigidWorld
         if (!float.IsFinite(restitution) || restitution is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(restitution));
         CheckLayer(layer);
         bool meshed = false;
-        foreach (var shape in shapes) meshed |= shape.Mesh is not null;
+        foreach (ref readonly var shape in shapes)
+        {
+            if (shape.Density <= 0) throw new ArgumentException("Expected an initialized shape.", nameof(shapes));
+            meshed |= shape.Mesh is not null;
+        }
         if (meshed && (motion != RigidMotion.Static || trigger)) throw new ArgumentException("Only a static body can have a triangle mesh.", nameof(shapes));
         rotation = RigidMath.Normalize(rotation);
 

@@ -166,6 +166,21 @@ public readonly record struct DepthOfField(float FocusDistance = 10, float Focus
         return radius * Math.Min(Math.Max(MathF.Abs(depth - FocusDistance) - FocusRange, 0) / Math.Max(depth, 1e-4f), 1);
     }
 
+    // Scale the radius before applying the direction, as in the original disk construction.
+    // Pre-multiplying them can change which way a half-pixel offset rounds.
+    private static readonly (double Radius, double X, double Y)[] Disk = MakeDisk();
+
+    private static (double, double, double)[] MakeDisk()
+    {
+        var disk = new (double, double, double)[Taps];
+        for (int i = 0; i < disk.Length; i++)
+        {
+            double angle = i * 2.399963229728653;
+            disk[i] = (Math.Sqrt((i + .5) / Taps), Math.Cos(angle), Math.Sin(angle));
+        }
+        return disk;
+    }
+
     /// <summary>
     /// Integer pixel offsets and radii of the gather taps on a Vogel disk, (dx, dy, radius, 0)
     /// with Y down. Hosts upload them so both round each offset the same way.
@@ -175,8 +190,9 @@ public readonly record struct DepthOfField(float FocusDistance = 10, float Focus
         if (taps.Length < Taps) throw new ArgumentException($"Expected room for {Taps} taps.", nameof(taps));
         for (int i = 0; i < Taps; i++)
         {
-            double r = radius * Math.Sqrt((i + .5) / Taps), angle = i * 2.399963229728653;
-            taps[i] = new((float)Math.Floor(Math.Cos(angle) * r + .5), (float)Math.Floor(Math.Sin(angle) * r + .5), (float)r, 0);
+            var sample = Disk[i];
+            double r = radius * sample.Radius;
+            taps[i] = new((float)Math.Floor(sample.X * r + .5), (float)Math.Floor(sample.Y * r + .5), (float)r, 0);
         }
     }
 }
@@ -249,7 +265,7 @@ public static class PostEffectData
 
     /// <summary>
     /// White balance and contrast, lift and saturation, gamma and an active flag, then gain. A
-    /// neutral or missing grade writes a zero flag and the shader skips it.
+    /// missing grade writes a zero flag and the shader skips it.
     /// </summary>
     public static void FillGrade(Span<float> data, ColorGrading? grading)
     {

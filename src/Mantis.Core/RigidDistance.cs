@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Mantis.Core;
 
@@ -37,6 +38,7 @@ internal static class RigidDistance
 
     public static Result Between(ReadOnlySpan<Vector3> a, ReadOnlySpan<Vector3> b) => Between(a, b, default);
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static Result Between(ReadOnlySpan<Vector3> a, ReadOnlySpan<Vector3> b, Vec shift)
     {
         Span<Corner> simplex = stackalloc Corner[4], best = stackalloc Corner[4];
@@ -46,18 +48,29 @@ internal static class RigidDistance
         Vec nearest = default;
         for (int iteration = 0; iteration < 64; iteration++)
         {
-            if (!Reduce(simplex, ref count, out var v)) return default;
+            Vec v;
+            if (count == 1) v = simplex[0].At;
+            else if (count == 2) v = Segment(simplex, ref count);
+            else if (count == 3) v = Triangle(simplex, ref count);
+            else if (!ReduceTetrahedron(simplex, ref count, out v)) return default;
             double squared = Dot(v, v);
             // Without progress the last answer is as good as it gets.
             if (squared >= least) break;
             (least, nearest, kept) = (squared, v, count);
-            simplex[..count].CopyTo(best);
+            // Only the indices and weights are needed to reconstruct the two witnesses.
+            for (int i = 0; i < count; i++)
+            {
+                best[i].A = simplex[i].A;
+                best[i].B = simplex[i].B;
+                best[i].Weight = simplex[i].Weight;
+            }
             if (squared < 1e-14) return default;
-            var next = new Corner { A = Support(a, v, -1), B = Support(b, v, 1) };
+            var next = new Corner { A = Support(a, v * -1), B = Support(b, v) };
             bool known = false;
             for (int i = 0; i < count; i++) known |= simplex[i].A == next.A && simplex[i].B == next.B;
+            if (known) break;
             next.At = Vec.Of(a[next.A]) - Vec.Of(b[next.B]) - shift;
-            if (known || squared - Dot(v, next.At) <= 1e-10 * squared) break;
+            if (squared - Dot(v, next.At) <= 1e-10 * squared) break;
             simplex[count++] = next;
         }
         Vec onA = default, onB = default;
@@ -70,34 +83,20 @@ internal static class RigidDistance
         return new() { Distance = (float)length, OnA = onA.Single(), OnB = onB.Single(), Normal = (nearest * (-1 / length)).Single() };
     }
 
-    private static int Support(ReadOnlySpan<Vector3> points, Vec direction, double sign)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Support(ReadOnlySpan<Vector3> points, Vec direction)
     {
+        if (points.Length == 1) return 0;
         int best = 0;
-        double most = double.NegativeInfinity;
-        for (int i = 0; i < points.Length; i++)
-            if (sign * Dot(direction, Vec.Of(points[i])) is var d && d > most) (most, best) = (d, i);
+        double most = Dot(direction, Vec.Of(points[0]));
+        for (int i = 1; i < points.Length; i++)
+            if (Dot(direction, Vec.Of(points[i])) is var d && d > most) (most, best) = (d, i);
         return best;
     }
 
     // Keep the corners that carry the point nearest to the origin. False when the origin lies inside.
-    private static bool Reduce(Span<Corner> s, ref int count, out Vec nearest)
+    private static bool ReduceTetrahedron(Span<Corner> s, ref int count, out Vec nearest)
     {
-        if (count == 1)
-        {
-            s[0].Weight = 1;
-            nearest = s[0].At;
-            return true;
-        }
-        if (count == 2)
-        {
-            nearest = Segment(s, ref count);
-            return true;
-        }
-        if (count == 3)
-        {
-            nearest = Triangle(s, ref count);
-            return true;
-        }
         Span<Corner> face = stackalloc Corner[3], best = stackalloc Corner[3];
         double least = double.PositiveInfinity;
         nearest = default;
@@ -110,8 +109,9 @@ internal static class RigidDistance
             if (-Dot(normal, face[0].At) * Dot(normal, s[skip].At - face[0].At) > 0) continue;
             int corners = 3;
             var v = Triangle(face, ref corners);
-            if (Dot(v, v) >= least) continue;
-            (least, nearest, count) = (Dot(v, v), v, corners);
+            double squared = Dot(v, v);
+            if (squared >= least) continue;
+            (least, nearest, count) = (squared, v, corners);
             face[..corners].CopyTo(best);
         }
         if (double.IsPositiveInfinity(least)) return false;

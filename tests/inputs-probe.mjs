@@ -9,7 +9,7 @@ export async function run({ surfaces, frames, quality }) {
     canvas.height = 96;
     const renderer = await createRenderer(canvas, runtime, { quality, capture: true });
     return renderer.each(frames, async frame => {
-        Mantis.Probe.Program.Render(surfaces);
+        Mantis.Probe.Program.Render(surfaces, frame);
         return { png: await renderer.png() };
     });
 }

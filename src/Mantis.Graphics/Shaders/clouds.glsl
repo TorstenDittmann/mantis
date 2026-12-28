@@ -79,12 +79,17 @@ vec4 marchClouds(vec3 eye, vec3 ray, vec2 span, float offset) {
         if (density <= 0.) continue;
         // The cloud between this point and the sun, with longer steps further away.
         float depth = 0., at = 0., stride = .035 * CLOUD_LAYER.y;
-        if (sun.r + sun.g + sun.b > 0.)
-            for (int n = 0; n < 6; n++) {
-                depth += cloudDensity(p + l * (at + .5 * stride), n < 2 ? 2 : 1).x * stride;
-                at += stride;
-                stride *= 1.75;
+        if (sun.r + sun.g + sun.b > 0.) {
+            // Fixed detail lets the compiler drop the fine noise from the four
+            // distant samples. Keep the additions in distance order.
+#define LIGHT_TAP(D) { \
+                depth += cloudDensity(p + l * (at + .5 * stride), D).x * stride; \
+                at += stride; stride *= 1.75; \
             }
+            LIGHT_TAP(2) LIGHT_TAP(2)
+            LIGHT_TAP(1) LIGHT_TAP(1) LIGHT_TAP(1) LIGHT_TAP(1)
+#undef LIGHT_TAP
+        }
         vec3 beam = exp(-depth * vec3(1., .3, .08)) * vec3(.8, .75, .55);
         vec3 lit = sun * dot(beam, round);
         // What passes a thick cloud from the sky falls with its depth, not exponentially. The ground lights the base.

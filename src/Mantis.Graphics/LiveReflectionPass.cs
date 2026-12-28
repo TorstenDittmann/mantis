@@ -119,9 +119,22 @@ public partial class GpuHost
         }
         if (_liveShape != (_worldFormat, LitSamples)) ReleaseLiveReflections(pipelines: true);
         _liveShape = (_worldFormat, LitSamples);
+        bool same = _probeFaces.Count == LiveReflections;
+        for (int i = 0; same && i < LiveReflections; i++) same = ReferenceEquals(_probeFaces[i].Probe, scene.LiveReflections[i]);
+        if (!same) MatchLiveProbes(scene.LiveReflections);
+        ScanLiveBatches(scene);
+        (_liveCamera, _jitteredCamera) = (camera, scene.ViewProjection);
+        PlanLiveReflections(scene);
+    }
+
+    private void MatchLiveProbes(List<LiveReflection> probes)
+    {
+        _reflectionPlan.Reorder(CollectionsMarshal.AsSpan(_shownReflections), CollectionsMarshal.AsSpan(probes));
+        // Equal-sized blocks can exchange places without replacing the atlas itself.
+        _liveReflectionImage = null;
         foreach (var faces in _probeFaces) faces.Listed = false;
         int used = 0;
-        foreach (var probe in scene.LiveReflections)
+        foreach (var probe in probes)
             if (_probeFaces.Find(f => ReferenceEquals(f.Probe, probe)) is { } known)
             {
                 known.Listed = true;
@@ -137,7 +150,7 @@ public partial class GpuHost
         // The order of the scene decides which one covers another.
         for (int i = 0; i < LiveReflections; i++)
         {
-            var probe = scene.LiveReflections[i];
+            var probe = probes[i];
             int at = _probeFaces.FindIndex(f => ReferenceEquals(f.Probe, probe));
             if (at < 0)
             {
@@ -149,10 +162,7 @@ public partial class GpuHost
         }
 
         _shownReflections.Clear();
-        _shownReflections.AddRange(scene.LiveReflections);
-        ScanLiveBatches(scene);
-        (_liveCamera, _jitteredCamera) = (camera, scene.ViewProjection);
-        PlanLiveReflections(scene);
+        _shownReflections.AddRange(probes);
     }
 
     private LiveFaces Allocate(LiveReflection probe, int slot)
@@ -211,6 +221,12 @@ public partial class GpuHost
         _liveScan++;
         _liveBatchOf.Clear();
         _liveStill.Clear();
+        // A floor always redraws its whole view. No face keeps its scenery.
+        if (!_probeFaces.Exists(static faces => !faces.Probe.IsFloor))
+        {
+            _liveBatches.Clear();
+            return;
+        }
         int present = 0;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
@@ -226,7 +242,8 @@ public partial class GpuHost
                     (place.Scan, place.Kept, place.Box) = (0, 0, BatchBox(batch));
                 }
                 record = place!;
-                still = known || batch.StaticTransforms;
+                // A newly added transparent batch still needs an overlay turn, even at a fixed pose.
+                still = known || batch.StaticTransforms && (batch.Passes & RenderPass.Color) != 0;
                 if (record.Scan != _liveScan) present++;
                 record.Scan = _liveScan;
             }
@@ -243,10 +260,11 @@ public partial class GpuHost
             for (int i = 0; i < _probeFaces.Count; i++)
             {
                 var faces = _probeFaces[i];
+                if (faces.Probe.IsFloor || (faces.Probe.Layers & key.Layers) == 0) continue;
                 for (int face = 0; face < faces.Pictures; face++)
-                    if ((record.Kept >> 6 * faces.Slot + face & 1) != 0
+                    if ((key.Blends || (record.Kept >> 6 * faces.Slot + face & 1) != 0)
                         && Geometry.Visible(record.Box.Min, record.Box.Max, faces.Probe.ViewProjection(face)))
-                        _reflectionNeeds[6 * i + face] |= LiveReflectionPlan.Need.Scenery;
+                        _reflectionNeeds[6 * i + face] |= key.Blends ? LiveReflectionPlan.Need.Movement : LiveReflectionPlan.Need.Scenery;
             }
             _liveBatches.Remove(key);
             _spareLiveBatches.Push(record);
@@ -330,7 +348,7 @@ public partial class GpuHost
     private bool LiveSkips(int index, in Batch batch, RenderPass pass)
     {
         if ((batch.Layers & _liveLayers) == 0 || !LiveDraws(batch)) return true;
-        if (pass == RenderPass.Transparent) return false;
+        if (pass == RenderPass.Transparent || _liveBatchOf.Count == 0) return false;
         bool kept = _liveBatchOf[index] is { } record && (record.Kept & _liveBit) != 0;
         return kept != _liveKeeps;
     }
@@ -640,6 +658,7 @@ public partial class GpuHost
     {
         foreach (var faces in _probeFaces) Release(faces);
         _probeFaces.Clear();
+        _shownReflections.Clear();
         foreach (var target in _liveTurns) ReleaseLightData(target.LightData);
         _liveTurns.Clear();
         foreach (var work in _liveWork.Values) ReleaseWorld(work);

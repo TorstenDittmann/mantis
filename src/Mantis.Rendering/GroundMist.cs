@@ -51,32 +51,49 @@ public sealed class GroundMist
         if (!float.IsFinite(depth)) throw new ArgumentOutOfRangeException(nameof(depth), "Expected a finite depth.");
         var land = new GroundMist(corner, spacing, side, p => (height(p.X, p.Y), 1));
         // Two passes of a running mean along each axis come close to a round bell.
-        int r = Math.Min((int)MathF.Round(reach / spacing / 2), side - 1);
-        var level = land._points.Select(p => p.X).ToArray();
-        for (int pass = 0; pass < 2 && r > 0; pass++)
+        int r = (int)MathF.Min(MathF.Round(reach / spacing / 2), side - 1);
+        var points = land._points;
+        if (r > 0)
         {
-            level = Mean(level, side, r, 1, side);
-            level = Mean(level, side, r, side, 1);
+            // Over always sets the amount to one. Use that channel for the horizontal means
+            // until both passes finish, and keep one running sum per column for the vertical ones.
+            Span<double> sums = stackalloc double[side];
+            Mean(points, side, r, sums);
+            Mean(points, side, r, sums);
         }
-        for (int i = 0; i < level.Length; i++) land._points[i].X = level[i] + depth;
+        for (int i = 0; i < points.Length; i++) points[i] = new(points[i].X + depth, 1);
         return land;
     }
 
-    private static float[] Mean(float[] from, int side, int r, int step, int line)
+    private static void Mean(Vector2[] points, int side, int r, Span<double> sums)
     {
-        var to = new float[from.Length];
-        for (int l = 0; l < side; l++)
+        double width = 2 * r + 1;
+        for (int start = 0; start < points.Length; start += side)
         {
+            var row = points.AsSpan(start, side);
             double sum = 0;
-            int first = l * line;
-            for (int i = -r; i <= r; i++) sum += from[first + Math.Clamp(i, 0, side - 1) * step];
-            for (int i = 0; i < side; i++)
+            for (int x = -r; x <= r; x++) sum += row[Math.Max(x, 0)].X;
+            for (int x = 0; x < row.Length; x++)
             {
-                to[first + i * step] = (float)(sum / (2 * r + 1));
-                sum += from[first + Math.Min(i + r + 1, side - 1) * step] - from[first + Math.Max(i - r, 0) * step];
+                row[x].Y = (float)(sum / width);
+                sum += row[Math.Min(x + r + 1, side - 1)].X - row[Math.Max(x - r, 0)].X;
             }
         }
-        return to;
+        sums.Clear();
+        for (int y = -r; y <= r; y++)
+        {
+            int start = Math.Max(y, 0) * side;
+            for (int x = 0; x < side; x++) sums[x] += points[start + x].Y;
+        }
+        for (int y = 0; y < side; y++)
+        {
+            int add = Math.Min(y + r + 1, side - 1) * side, remove = Math.Max(y - r, 0) * side;
+            for (int x = 0; x < side; x++)
+            {
+                points[y * side + x].X = (float)(sums[x] / width);
+                sums[x] += points[add + x].Y - points[remove + x].Y;
+            }
+        }
     }
 
     /// <summary>Height of the surface and amount at a point, as the shaders read them. Outside the grid there is no mist.</summary>

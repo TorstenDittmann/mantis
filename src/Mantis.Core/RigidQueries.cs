@@ -64,10 +64,15 @@ public sealed partial class RigidWorld
         CheckPath(from, to);
         var d = to - from;
         hit = new(-1, 1, to, default);
-        foreach (int i in Along(BoxSweep.Ray(from, d), ordered: !any))
-            if (Sees(see, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal) && t < hit.Fraction)
+        // Resolve ties by part index so nearest-hit rays need no sort. Parts follow body
+        // order, even when a removed slot is reused. Keep the existing open endpoint.
+        int bestPart = -1;
+        foreach (int i in Along(BoxSweep.Ray(from, d), ordered: false))
+            if (Sees(see, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal, hit.Fraction)
+                && (t < hit.Fraction || t == hit.Fraction && i < bestPart))
             {
                 if (any) return true;
+                bestPart = i;
                 hit = Hit(i, t, from + Scale(d, t), normal);
             }
         foreach (int ground in _grounds)
@@ -160,12 +165,12 @@ public sealed partial class RigidWorld
         return b.Motion switch { RigidMotion.Static => filter.Static, RigidMotion.Kinematic => filter.Kinematic, _ => filter.Dynamic };
     }
 
-    private bool RayMeets(int index, Vector3 from, Vector3 d, out float t, out Vector3 normal)
+    private bool RayMeets(int index, Vector3 from, Vector3 d, out float t, out Vector3 normal, float limit = 1)
     {
         var part = _parts[index];
         var to = from + d;
         (t, normal) = (1, default);
-        return !Apart(part, Vector3.Min(from, to), Vector3.Max(from, to)) && RayInto(part, from, d, out t, out normal);
+        return !Apart(part, Vector3.Min(from, to), Vector3.Max(from, to)) && RayInto(part, from, d, limit, out t, out normal);
     }
 
     private RigidRayHit Hit(int part, float t, Vector3 point, Vector3 normal)

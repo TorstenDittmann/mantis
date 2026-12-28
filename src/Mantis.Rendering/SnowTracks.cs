@@ -23,6 +23,8 @@ public sealed class SnowTracks
     /// <summary>A track shows on ground that lies at most this far above or below it.</summary>
     public const float Reach = .6f;
     private readonly List<SnowTrack> _tracks = [];
+    // A contact's tick never changes. Defer integration until a contact matters to a query or tile.
+    private readonly List<double> _renewal = [];
     private readonly Dictionary<(int X, int Z), List<int>> _tiles = [];
     private readonly HashSet<(int X, int Z)> _stale = [];
     private int _x = int.MinValue, _z = int.MinValue;
@@ -71,12 +73,15 @@ public sealed class SnowTracks
             || Vector3.Distance(track.From, track.To) > 100)
             throw new ArgumentException("Expected finite points within 100 units, a width from 0.01 to 10 and a depth in (0, 1].", nameof(track));
         _tracks.Add(track);
-        foreach (var tile in TilesOf(track))
-        {
-            if (!_tiles.TryGetValue(tile, out var list)) _tiles.Add(tile, list = []);
-            list.Add(_tracks.Count - 1);
-            _stale.Add(tile);
-        }
+        _renewal.Add(-1);
+        var (x0, z0, x1, z1) = TilesOf(track);
+        for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                if (!_tiles.TryGetValue((x, z), out var list)) _tiles.Add((x, z), list = []);
+                list.Add(_tracks.Count - 1);
+                _stale.Add((x, z));
+            }
     }
 
     /// <summary>Forget the contacts after a tick, for a seek or a restored checkpoint.</summary>
@@ -85,14 +90,26 @@ public sealed class SnowTracks
         int keep = _tracks.Count;
         while (keep > 0 && _tracks[keep - 1].Tick > tick) keep--;
         for (int i = _tracks.Count - 1; i >= keep; i--)
-            foreach (var tile in TilesOf(_tracks[i]))
-            {
-                var list = _tiles[tile];
-                list.RemoveAt(list.Count - 1);
-                if (list.Count == 0) _tiles.Remove(tile);
-                _stale.Add(tile);
-            }
+        {
+            var (x0, z0, x1, z1) = TilesOf(_tracks[i]);
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    var list = _tiles[(x, z)];
+                    list.RemoveAt(list.Count - 1);
+                    if (list.Count == 0) _tiles.Remove((x, z));
+                    _stale.Add((x, z));
+                }
+        }
         _tracks.RemoveRange(keep, _tracks.Count - keep);
+        _renewal.RemoveRange(keep, _renewal.Count - keep);
+    }
+
+    private double Renewal(int index)
+    {
+        double value = _renewal[index];
+        if (value < 0) _renewal[index] = value = Weather.SnowRenewed(_tracks[index].Tick);
+        return value;
     }
 
     /// <summary>
@@ -111,7 +128,7 @@ public sealed class SnowTracks
             if (track.Tick > tick) break;
             var (depth, height) = Shape(track, new(point.X, point.Z));
             if (depth > 0 && MathF.Abs(height - point.Y) <= Reach)
-                deepest = MathF.Max(deepest, depth - (float)(fallen - Weather.SnowRenewed(track.Tick)));
+                deepest = MathF.Max(deepest, depth - (float)(fallen - Renewal(i)));
         }
         return deepest;
     }
@@ -161,7 +178,7 @@ public sealed class SnowTracks
         foreach (int i in CollectionsMarshal.AsSpan(list))
         {
             var track = _tracks[i];
-            float fallen = (float)Weather.SnowRenewed(track.Tick), pad = track.Width * .55f;
+            float fallen = (float)Renewal(i), pad = track.Width * .55f;
             var low = Vector3.Min(track.From, track.To);
             var high = Vector3.Max(track.From, track.To);
             int x0 = Math.Max(tx * Tile, (int)MathF.Floor((low.X - pad) / Spacing)), x1 = Math.Min(tx * Tile + Tile - 1, (int)MathF.Floor((high.X + pad) / Spacing));
@@ -187,15 +204,12 @@ public sealed class SnowTracks
         return (track.Depth * (1 - WeatherShelter.SmoothStep(.7f, 1.05f, from)), track.From.Y + (track.To.Y - track.From.Y) * t);
     }
 
-    private List<(int, int)> TilesOf(in SnowTrack track)
+    private (int X0, int Z0, int X1, int Z1) TilesOf(in SnowTrack track)
     {
         float pad = track.Width * .55f, size = Tile * Spacing;
         var low = Vector3.Min(track.From, track.To);
         var high = Vector3.Max(track.From, track.To);
-        var tiles = new List<(int, int)>();
-        for (int z = (int)MathF.Floor((low.Z - pad) / size); z <= (int)MathF.Floor((high.Z + pad) / size); z++)
-            for (int x = (int)MathF.Floor((low.X - pad) / size); x <= (int)MathF.Floor((high.X + pad) / size); x++)
-                tiles.Add((x, z));
-        return tiles;
+        return ((int)MathF.Floor((low.X - pad) / size), (int)MathF.Floor((low.Z - pad) / size),
+            (int)MathF.Floor((high.X + pad) / size), (int)MathF.Floor((high.Z + pad) / size));
     }
 }

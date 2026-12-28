@@ -291,6 +291,10 @@ public partial class GpuHost
     private void Stage(nint copy, int slot, int offset, ReadOnlySpan<byte> data) =>
         data.CopyTo(StageGPUBuffer(copy, new GPUBufferRegion { Buffer = _live[slot].Handle, Offset = (uint)offset, Size = (uint)data.Length }));
 
+    // Align only the spare capacity. Probe state uses 121 floats per probe and may end between rows.
+    internal static int LiveCapacity(int current, int required) =>
+        Math.Max(required, (int)Math.Min(current * 3L / 2, int.MaxValue) & ~15);
+
     // True when the buffer is new, so what it held is gone.
     private bool Fit(int slot, int bytes)
     {
@@ -299,7 +303,7 @@ public partial class GpuHost
         // Geometry grows step by step while a level loads.
         if (buffer.Handle != 0)
         {
-            bytes = (int)Math.Min(Math.Max(bytes, buffer.Bytes * 3L / 2), int.MaxValue) & ~15;
+            bytes = LiveCapacity(buffer.Bytes, bytes);
             ReleaseGPUBuffer(_device, buffer.Handle);
         }
         buffer = default;

@@ -37,16 +37,25 @@ float speed(vec4 m, vec2 pixels) {
     return length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.;
 }
 
+vec2 speeds(ivec2 p, vec2 pixels) {
+    return vec2(speed(texelFetch(motionVectors, p, 0), pixels), speed(texelFetch(previousMotion, p, 0), pixels));
+}
+
 // Rounded up to a step that an 8-bit target holds too, so a tile never claims less motion than it has.
 vec4 motionTile(ivec2 tile) {
     ivec2 size = textureSize(motionVectors, 0);
     ivec2 start = tile * TILE, end = min(start + TILE, size);
     vec2 most = vec2(0.), pixels = vec2(size) * .5;
-    for (int y = start.y; y < end.y; y++)
-        for (int x = start.x; x < end.x; x++) {
-            ivec2 p = ivec2(x, y);
-            most = max(most, vec2(speed(texelFetch(motionVectors, p, 0), pixels), speed(texelFetch(previousMotion, p, 0), pixels)));
+    for (int y = start.y; y < end.y; y++) {
+        // Issue independent reads together, then handle the partial right edge.
+        int x = start.x;
+        for (; x + 3 < end.x; x += 4) {
+            vec2 a = speeds(ivec2(x, y), pixels), b = speeds(ivec2(x + 1, y), pixels);
+            vec2 c = speeds(ivec2(x + 2, y), pixels), d = speeds(ivec2(x + 3, y), pixels);
+            most = max(most, max(max(a, b), max(c, d)));
         }
+        for (; x < end.x; x++) most = max(most, speeds(ivec2(x, y), pixels));
+    }
     // The quarter step keeps half floats from rounding below the step.
     vec2 steps = min(ceil(most / TILE_REACH * 255.) + .25, 255.);
     return vec4(mix(vec2(0.), steps / 255., greaterThan(most, vec2(0.))), 0., 1.);

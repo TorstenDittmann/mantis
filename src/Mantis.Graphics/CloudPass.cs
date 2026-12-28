@@ -15,7 +15,7 @@ public partial class GpuHost
     private nint _cloudMap;
     private bool _cloudNoiseDrawn, _cloudMapDrawn;
     private readonly float[] _drawnCloudMap = new float[CloudMapKey];
-    private const int CloudMapKey = 24;
+    private const int CloudMapKey = 17;
     // The clouds without the world in front of them, one ray for each 2 x 2 pixels, or 4 x 4 for painted ones.
     private nint _cloudColor;
     private (int Width, int Height) _cloudShape;
@@ -96,11 +96,14 @@ public partial class GpuHost
             _cloudNoiseDrawn = !_preparing;
         }
         if (_cloudMap == 0) return;
-        // Everything that the map depends on: the sun, the layer and its travel, its growth and the corner of the map.
+        // Only the optical depth matters here. Shadow strength changes how surfaces
+        // and fog use the map, so fading a shadow can reuse the same texels.
         Span<float> key = stackalloc float[CloudMapKey];
         _atmosphere.Data.AsSpan(36, 3).CopyTo(key);
-        _atmosphere.Data.AsSpan(AtmosphereBuffer.CloudOffset, 8).CopyTo(key[4..]);
-        _atmosphere.Data.AsSpan(AtmosphereBuffer.CloudShapeOffset, 12).CopyTo(key[12..]);
+        _atmosphere.Data.AsSpan(AtmosphereBuffer.CloudOffset, 7).CopyTo(key[3..]);
+        _atmosphere.Data.AsSpan(AtmosphereBuffer.CloudShapeOffset, 2).CopyTo(key[10..]);
+        _atmosphere.Data.AsSpan(AtmosphereBuffer.CloudShapeOffset + 4, 2).CopyTo(key[12..]);
+        _atmosphere.Data.AsSpan(AtmosphereBuffer.CloudShapeOffset + 8, 3).CopyTo(key[14..]);
         if (_cloudMapDrawn && key.SequenceEqual(_drawnCloudMap)) return;
         if (_cloudMapPipeline == 0) _cloudMapPipeline = CreatePipeline("clouds", 2, post: true, format: MapColor);
         DrawCloudPass(commands, _cloudMapPipeline, _cloudMap, 1);

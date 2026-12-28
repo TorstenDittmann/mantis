@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using N = Mantis.Gpu.Native;
 
@@ -211,14 +212,43 @@ public static unsafe partial class Api
         public readonly Dictionary<GroupKey, nint> Groups = new(GroupComparer.Instance);
     }
 
+    // The binding keeps its largest size for the encoder, even after a smaller push.
+    // Only the bytes of the last push can be nonzero within that range.
+    internal struct UniformData
+    {
+        private byte[]? _data;
+        private int _length, _written;
+        public readonly int Size => (Math.Max(_length, UniformFloor) + 15) & ~15;
+        public readonly ReadOnlySpan<byte> Bytes => _data.AsSpan(0, _length);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool Push(ReadOnlySpan<byte> data)
+        {
+            if (_length >= data.Length && data.SequenceEqual(_data.AsSpan(0, data.Length)) &&
+                (_written <= data.Length || !_data.AsSpan(data.Length, _written - data.Length).ContainsAnyExcept((byte)0)))
+            {
+                _written = data.Length;
+                return false;
+            }
+            if (_data == null || _data.Length < data.Length) _data = new byte[Math.Max(data.Length, UniformFloor)];
+            data.CopyTo(_data);
+            if (_written > data.Length) _data.AsSpan(data.Length, _written - data.Length).Clear();
+            _length = Math.Max(_length, data.Length);
+            _written = data.Length;
+            return true;
+        }
+
+        public void Reset() => _length = _written = 0;
+    }
+
     // The last data pushed to a slot, and where the current buffer holds it.
     private struct UniformSlot
     {
-        public byte[]? Data;
-        public int Length, PlacedSize;
+        public UniformData Data;
+        public int PlacedSize;
         public UniformChunkBuffer? Placed;
         public uint Offset;
-        public readonly int Size => (Math.Max(Length, UniformFloor) + 15) & ~15;
+        public readonly int Size => Data.Size;
     }
 
     private sealed class UniformStage
@@ -229,7 +259,11 @@ public static unsafe partial class Api
         public void Return(ref UniformStage? spare)
         {
             // Keep capacity only. Bindings, versions and lengths belong to the old encoder.
-            foreach (ref var slot in Slots.AsSpan()) slot = new() { Data = slot.Data };
+            foreach (ref var slot in Slots.AsSpan())
+            {
+                slot.Data.Reset();
+                slot = new() { Data = slot.Data };
+            }
             Version = 0;
             Interlocked.CompareExchange(ref spare, this, null);
         }
