@@ -367,7 +367,7 @@ public static class RenderGraph
             if ((uint)batch.Mesh.Surface > (uint)Surface.Sky)
                 throw new ArgumentException($"Unknown surface {batch.Mesh.Surface}.");
             batch.Mesh.Maps?.Validate(batch, scene);
-            if (batch.Mesh.Material is { } material)
+            if (batch.Mesh.HasMaterial)
             {
                 // An unlit function may draw the sky. The check below names what it requires.
                 bool shadedSky = batch.Mesh is { Surface: Surface.Sky, Shading: not null };
@@ -375,16 +375,16 @@ public static class RenderGraph
                     throw new ArgumentException("A PBR material requires standard world geometry.");
                 if (!scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                     throw new ArgumentException("A PBR world draw requires Scene.Lighting.");
-                material.Validate(scene.Texture, batch.Mesh.Maps != null);
+                batch.Mesh.ValidateFactors(scene.Texture);
                 if (batch.Mesh is { Shading: { } shading, Maps: not null } && !shading.Shader.HasMappedVariant)
                     throw new ArgumentException(shading.Shader.Textures.Count > 0
                         ? $"Surface '{shading.Shader.Name}' declares textures, so it draws without SurfaceMaps. Bind its own textures instead."
                         : $"Surface '{shading.Shader.Name}' was prepared before surface " +
                         "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
-                if (material.Translucency != default && batch.Mesh.Shading is { Shader.ReadsTranslucency: false } opaque)
+                if (batch.Mesh.Shading is { Shader.ReadsTranslucency: false } opaque && opaque.Factors.Translucency != default)
                     throw new ArgumentException($"Surface '{opaque.Shader.Name}' was prepared before surface shaders could read " +
                         "PbrMaterial.Translucency. Run mantis prepare with the current SDK.");
-                if ((material.Scatter != default || material.Hair != null) && batch.Mesh.Shading is { Shader.ReadsHairAndSkin: false } hard)
+                if (batch.Mesh.Shading is { Shader.ReadsHairAndSkin: false } hard && (hard.Factors.Scatter != default || hard.Factors.Hair != null))
                     throw new ArgumentException($"Surface '{hard.Shader.Name}' was prepared before surface shaders could read " +
                         "PbrMaterial.Scatter and Hair. Run mantis prepare with the current SDK.");
             }
@@ -474,7 +474,7 @@ public static class RenderGraph
             }
             if (accumulate) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
-                !batch.Mesh.Material.HasValue)
+                !batch.Mesh.HasMaterial)
                 throw new ArgumentException("HDR world draws require PBR materials. Legacy surfaces output display colors."
                     + (batch.Mesh.Source is { } source ? $" The mesh of '{source.Asset}' has none. A model in the manifest's scenes section keeps its materials, and so does a rig with \"materials\": true." : ""));
             if ((batch.Passes & RenderPass.Transparent) != 0)

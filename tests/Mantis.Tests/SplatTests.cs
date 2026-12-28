@@ -240,6 +240,51 @@ public sealed class SplatTests
     }
 
     // A flat wall of overlapping splats with a slow change of color.
+    [Fact]
+    public void SelectionMatchesIndividualBlocksAcrossClippingBudgetRetriesAndTruncation()
+    {
+        var cloud = SplatCloud.Build(Wall(129));
+        var selection = new SplatSelection();
+        var scene = new Scene { SplatPixelError = 0, ViewProjection = Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 100) };
+        foreach (float x in new[] { 0f, 6f, -6f, 40f, 0f })
+            scene.Splats.Add(new(cloud, Matrix4x4.CreateTranslation(x, 0, -12)));
+        scene.Splats[^1].Opacity = 0;
+        foreach (int limit in new[] { 1024, 80, 2, 0, 1024 })
+        {
+            selection.Update(scene, default, 800, 800, limit);
+            var expected = new List<SplatSelection.Entry>();
+            float error = 0;
+            for (int attempt = 0; ; attempt++)
+            {
+                expected.Clear();
+                var lod = LodProjection.Create(scene.ViewProjection, 800, 800, error);
+                for (int i = 0; i < scene.Splats.Count; i++)
+                {
+                    if (scene.Splats[i].Opacity == 0) continue;
+                    var model = scene.Splats[i].Model;
+                    foreach (var group in cloud.Groups)
+                    {
+                        var (min, max) = group.Bounds;
+                        float allowed = lod.LocalLimit((min + max) * .5f, (max - min) * .5f, model);
+                        var chosen = group.Levels[0];
+                        foreach (var level in group.Levels)
+                            if (level.Blocks > 0 && level.Error <= allowed) chosen = level;
+                        for (int b = chosen.First; b < chosen.First + chosen.Blocks; b++)
+                        {
+                            var box = cloud.BlockBounds[b];
+                            if (Geometry.Visible(box.Min, box.Max, model * scene.ViewProjection)) expected.Add(new(b, i));
+                        }
+                    }
+                }
+                if (expected.Count <= limit || attempt == 24) break;
+                error = Math.Max(error, .5f) * 1.5f;
+            }
+            Assert.Equal(error, selection.PixelError);
+            Assert.Equal(expected.Take(limit), selection.Entries.ToArray());
+            Assert.Equal(expected.Take(limit).Sum(e => (int)cloud.Blocks[(e.Block + 1) * SplatCloud.BlockWords - 1]), selection.Splats);
+        }
+    }
+
     private static SplatSource Wall(int side)
     {
         int count = side * side;

@@ -43,6 +43,13 @@ internal static class RigidMath
     public static Quaternion Normalize(Quaternion q)
     {
         float length = MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W);
+        // Finite inputs can still overflow when squared. Leave ordinary poses bit-identical.
+        if (float.IsPositiveInfinity(length) && Finite(q))
+        {
+            float scale = MathF.Max(MathF.Max(MathF.Abs(q.X), MathF.Abs(q.Y)), MathF.Max(MathF.Abs(q.Z), MathF.Abs(q.W)));
+            q = new(q.X / scale, q.Y / scale, q.Z / scale, q.W / scale);
+            length = MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W);
+        }
         if (!(length > 0)) return Quaternion.Identity;
         return new(q.X / length, q.Y / length, q.Z / length, q.W / length);
     }

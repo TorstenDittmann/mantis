@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Mantis.Core;
 
 namespace Mantis.Rendering;
@@ -23,7 +24,7 @@ public static class Geometry
         if (indices == null || indices.Length % 3 != 0 || source.Uv1?.Length < vertices.Length)
             throw new ArgumentException("Expected complete triangles and vertex streams.", nameof(source));
 
-        var corners = new Dictionary<(uint Index, Vector3 Normal), uint>();
+        var corners = new Dictionary<(uint Index, Vector3 Normal), uint>(Math.Min(vertices.Length, indices.Length));
         var flat = new List<Vertex>(vertices.Length);
         var uv1 = source.Uv1 == null ? null : new List<Vector2>(vertices.Length);
         var faces = new uint[indices.Length];
@@ -39,9 +40,10 @@ public static class Geometry
             for (int j = i; j < i + 3; j++)
             {
                 uint index = indices[j];
-                if (!corners.TryGetValue((index, n), out uint place))
+                ref uint place = ref CollectionsMarshal.GetValueRefOrAddDefault(corners, (index, n), out bool found);
+                if (!found)
                 {
-                    corners.Add((index, n), place = (uint)flat.Count);
+                    place = (uint)flat.Count;
                     flat.Add(vertices[index] with { Normal = n });
                     uv1?.Add(source.Uv1![index]);
                 }

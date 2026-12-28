@@ -41,6 +41,12 @@ Shot[] shots =
     down with { Name = "mirror-hdr", Tick = 21, Mirror = true, Hdr = true },
     // The jitter of TAA is all that moves here.
     .. Enumerable.Range(0, 24).Select(t => down with { Name = $"mirror-still{t}", Tick = 21, Mirror = true, Hdr = true, Screen = true, Temporal = true }),
+    // Equal-sized probes keep the atlas layout. Reordering them changes the first reflection.
+    down with { Name = "empty-first", Car = false, Walker = false },
+    down with { Name = "post-first", Car = false, Walker = false, Budget = 1 },
+    down with { Name = "glass-start", Car = false, Walker = false, Post = false, Seek = true },
+    .. Enumerable.Range(0, 3).Select(t => down with { Name = $"glass-post{t}", Car = false, Walker = false, Seek = t == 1 }),
+    down with { Name = "glass-end", Car = false, Walker = false, Post = false },
     // A mirror that rests in every second frame, while the camera turns and steps aside.
     aside with { Name = "aside-truth", Tick = 20, Live = false, Truth = true },
     aside with { Name = "aside", Tick = 20, Mirror = true },
@@ -156,6 +162,12 @@ Dictionary<string, Rgb> Verify(Frame[] frames, string name, string? output)
     Check.That(S("quiet2", "faces") == 1, (name, "quiet", status["quiet2"]!.ToJsonString()));
     int post = Blue(images["quiet2"]).Count(p => p), postLeft = Blue(images["no-post"]).Count(p => p);
     Check.That(post > 50 && postLeft == 0, (name, "post", post, postLeft));
+    int BluePixels(string shot) => Blue(images[shot]).Count(p => p);
+    var order = (BluePixels("empty-first"), BluePixels("post-first"));
+    var glass = (BluePixels("glass-start"), BluePixels("glass-post0"), BluePixels("glass-post2"), BluePixels("glass-end"));
+    Console.WriteLine($"{name}: blue pixels in probe order {order}, transparent addition and removal {glass}");
+    Check.That(order is (0, > 50), (name, "probe order", order));
+    Check.That(glass is (0, > 50, > 50, 0), (name, "transparent updates", glass));
     Console.WriteLine($"{name}: overlap {string.Join(' ', overlaps.Select(o => o.ToString("0.00")))}, seek within {Quantile(seek, .999)}/255, age {age} with a budget of {Small}, {S("away", "bytes") / 1048576.0:0.0} MB");
     return images;
 }

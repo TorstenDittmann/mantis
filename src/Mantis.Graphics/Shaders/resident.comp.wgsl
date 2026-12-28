@@ -198,9 +198,7 @@ fn keep(b: Block, lane: u32) -> u32 {
 // reuse it across workgroups without the zero initialization WGSL promises.
 var<workgroup> masks: array<atomic<u32>, 64>;
 var<workgroup> seen: array<u32, 16>;
-@compute @workgroup_size(64)
-fn mark(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
-    let item = take(group);
+fn markMasks(item: vec2u, lane: u32) {
     atomicStore(&masks[lane], 0u);
     if (lane < itemBlocks) {
         // Reject off-camera blocks before fetching per-instance transforms and ancestor ranges.
@@ -218,6 +216,12 @@ fn mark(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) la
         if (kind != 0u) { atomicOr(&masks[4u * i + 2u * kind - 2u + (lane >> 5u)], 1u << (lane & 31u)); }
     }
     workgroupBarrier();
+}
+
+@compute @workgroup_size(64)
+fn mark(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
+    let item = take(group);
+    markMasks(item, lane);
     if (lane < item.y) {
         let at = page.draw + firstMark + (item.x + lane) * markWords;
         for (var kind = 0u; kind < 2u; kind++) {
@@ -245,10 +249,10 @@ fn prefix(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
     totals[lane] = sum;
     for (var step = 1u; step < 128u; step *= 2u) {
         workgroupBarrier();
-        var prev = vec2u(0u);
-        if (lane >= step) { prev = totals[lane - step]; }
-        workgroupBarrier();
-        totals[lane] += prev;
+        // Right halves add the last total of their left half, which is idle at this step.
+        if ((lane & step) != 0u) {
+            totals[lane] += totals[(lane & ~(2u * step - 1u)) + step - 1u];
+        }
     }
     var offset = totals[lane] - sum;
     for (var i = begin; i < limit; i++) {
@@ -258,26 +262,41 @@ fn prefix(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
         draw[at + 3u] = offset.y;
         offset += count;
     }
-    if (lane == 127u) {
-        for (var i = 0u; i < 4u; i++) {
-            let kind = i & 1u;
-            let start = pages[page.row + 13u + (i >> 1u)];
-            let at = page.draw + 5u * i;
-            draw[at] = pages[page.row + 6u].w;
-            draw[at + 1u] = offset[kind];
-            draw[at + 2u] = start.x;
-            draw[at + 3u] = start.y;
-            // Zero without the optional indirect-first-instance feature.
-            draw[at + 4u] = start.z + start.w * kind * page.fade;
-        }
+    if (lane == 127u) { arguments(offset); }
+}
+
+fn arguments(offset: vec2u) {
+    for (var i = 0u; i < 4u; i++) {
+        let kind = i & 1u;
+        let start = pages[page.row + 13u + (i >> 1u)];
+        let at = page.draw + 5u * i;
+        draw[at] = pages[page.row + 6u].w;
+        draw[at + 1u] = offset[kind];
+        draw[at + 2u] = start.x;
+        draw[at + 3u] = start.y;
+        // Zero without the optional indirect-first-instance feature.
+        draw[at + 4u] = start.z + start.w * kind * page.fade;
     }
 }
 
-// Where a surviving lane's instance goes within the list that these three words describe.
-fn place(at: u32, lane: u32) -> u32 {
-    let low = draw[at];
-    let bits = select(low, draw[at + 1u], lane >= 32u);
-    return draw[at + 2u] + select(0u, countOneBits(low), lane >= 32u) + countOneBits(bits & ((1u << (lane & 31u)) - 1u));
+// Earlier survivors of a block in source order.
+fn rank(low: u32, bits: u32, lane: u32) -> u32 {
+    return select(0u, countOneBits(low), lane >= 32u) + countOneBits(bits & ((1u << (lane & 31u)) - 1u));
+}
+
+fn emit(block: u32, lane: u32, solid: bool, to: u32) {
+    let b = blocks[page.blocks + block];
+    let index = page.source + b.first + lane;
+    var inst = source[index];
+    if (!solid) {
+        // The last row of an affine transform is free to carry the part. Dissolve.cs takes it out again.
+        let part = window(b, index);
+        inst.x.w = part.x;
+        inst.y.w = part.y;
+        inst.z.w = camera(9u).w - 1.0;
+    }
+    visible[page.visible + to] = inst;
+    if (camera(7u).w == 1.0) { attributes[page.attributes + to] = data[page.data + b.first + lane]; }
 }
 
 @compute @workgroup_size(64)
@@ -285,26 +304,36 @@ fn scatter(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index)
     let item = take(group);
     let half = lane >> 5u;
     let bit = 1u << (lane & 31u);
-    let attributed = camera(7u).w == 1.0;
     for (var i = 0u; i < item.y; i++) {
         let at = page.draw + firstMark + (item.x + i) * markWords;
         let solid = (draw[at + half] & bit) != 0u;
         if (!solid && (draw[at + 3u + half] & bit) == 0u) { continue; }
-        let b = blocks[page.blocks + item.x + i];
-        let index = page.source + b.first + lane;
-        var to = 0u;
-        var inst = source[index];
-        if (solid) {
-            to = place(at, lane);
-        } else {
-            to = page.fade + place(at + 3u, lane);
-            // The last row of an affine transform is free to carry the part. Dissolve.cs takes it out again.
-            let part = window(b, index);
-            inst.x.w = part.x;
-            inst.y.w = part.y;
-            inst.z.w = camera(9u).w - 1.0;
-        }
-        visible[page.visible + to] = inst;
-        if (attributed) { attributes[page.attributes + to] = data[page.data + b.first + lane]; }
+        let start = select(at + 3u, at, solid);
+        let to = select(page.fade, 0u, solid) + draw[start + 2u] + rank(draw[start], draw[start + half], lane);
+        emit(item.x + i, lane, solid, to);
     }
+}
+
+// Only for lists where every page fits in one item. All lanes walk the same masks, so
+// their running counts are identical and a separate prefix dispatch is unnecessary.
+@compute @workgroup_size(64)
+fn compact(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
+    open(group.x);
+    markMasks(vec2u(0u, page.count), lane);
+    let bit = 1u << (lane & 31u);
+    var offset = vec2u(0u);
+    for (var i = 0u; i < page.count; i++) {
+        let at = 4u * i;
+        let low = vec2u(atomicLoad(&masks[at]), atomicLoad(&masks[at + 2u]));
+        let high = vec2u(atomicLoad(&masks[at + 1u]), atomicLoad(&masks[at + 3u]));
+        let bits = select(low, high, lane >= 32u);
+        if (((bits.x | bits.y) & bit) != 0u) {
+            let solid = (bits.x & bit) != 0u;
+            let kind = select(1u, 0u, solid);
+            let to = select(page.fade, 0u, solid) + offset[kind] + rank(low[kind], bits[kind], lane);
+            emit(i, lane, solid, to);
+        }
+        offset += countOneBits(low) + countOneBits(high);
+    }
+    if (lane == 0u) { arguments(offset); }
 }

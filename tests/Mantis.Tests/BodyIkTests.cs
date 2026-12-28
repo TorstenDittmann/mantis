@@ -462,6 +462,8 @@ public sealed class BodyIkTests
         Assert.Equal(ramps[0].Normal, Find(-1.5f, .5f)!.Value.Normal);
         Assert.Null(Find(0, -3, y: 2));
         Assert.Null(Find(9, 0));
+        Assert.False(Physics3D.FindGround(new(0, float.MinValue, 0), 0, float.MaxValue, [], [], [], out var empty));
+        Assert.Equal(default, empty);
         Assert.Throws<ArgumentOutOfRangeException>(() => Find(0, 0, down: -1));
     }
 }

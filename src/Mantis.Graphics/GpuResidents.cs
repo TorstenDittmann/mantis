@@ -94,7 +94,8 @@ public partial class GpuHost
     private readonly List<ResidentTarget> _residentFrame = [];
     // Pages in this frame's scene whose lists stay while no view shows them, for the shadows and for the camera.
     private readonly HashSet<ResidentPage> _shadowPages = [], _colorPages = [];
-    private readonly nint[] _residentKernels = new nint[3];
+    private const int SingleItemKernel = 3;
+    private readonly nint[] _residentKernels = new nint[SingleItemKernel + 1];
     private nint _residentDownload;
 
     private void BeginResidentFrame()
@@ -245,7 +246,7 @@ public partial class GpuHost
             ResidentScratchBytes += list.Sources.Buffer.UsedBytes + list.Blocks.Buffer.UsedBytes + list.Data.Buffer.UsedBytes;
         if (_residentFrame.Count == 0) return;
 
-        ReadOnlySpan<string> names = ["mark", "prefix", "scatter"];
+        ReadOnlySpan<string> names = ["mark", "prefix", "scatter", "compact"];
         for (int i = 0; i < _residentKernels.Length; i++)
             if (_residentKernels[i] == 0)
                 _residentKernels[i] = Kernel(ShaderText("resident.comp"), names[i], 5, 3);
@@ -266,7 +267,11 @@ public partial class GpuHost
         var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));
         try
         {
-            for (int i = 0; i < _residentKernels.Length; i++)
+            // Every page has at least one block. With exactly one work item per page the
+            // whole page fits in a workgroup and its masks never need a trip to storage.
+            bool single = list.Items == list.Work.Count;
+            int end = single ? _residentKernels.Length : SingleItemKernel;
+            for (int i = single ? SingleItemKernel : 0; i < end; i++)
             {
                 BindGPUComputePipeline(pass, _residentKernels[i]);
                 BindGPUComputeBindings(pass, bindings);

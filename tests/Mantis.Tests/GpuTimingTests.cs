@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection;
 using Mantis.Gpu;
 using Xunit;
 
@@ -5,6 +7,66 @@ namespace Mantis.Tests;
 
 public sealed class GpuTimingTests
 {
+    // Drive the same private callback state as a device, without creating handles or polling a GPU.
+    private static readonly Type Timing = typeof(Api).GetNestedType("Timing", BindingFlags.NonPublic)!;
+
+    [Fact]
+    public void ReadyFramesKeepSubmissionOrderAndStableTies()
+    {
+        var timing = Activator.CreateInstance(Timing)!;
+        var ready = Timing.GetMethod("Ready")!.CreateDelegate<Func<Span<int>, int>>(timing);
+        var frames = (Array)Timing.GetField("Frames")!.GetValue(timing)!;
+        var type = frames.GetType().GetElementType()!;
+        var state = type.GetField("State")!;
+        var submitted = type.GetField("SubmittedAt")!;
+        int Code(string name) => (int)type.GetField(name)!.GetRawConstantValue()!;
+        int mapped = Code("Mapped"), failed = Code("Failed"), pending = Code("Mapping");
+        long[] times = [15, 3, 3, 0, 5, 1, 8, 0];
+        Assert.Equal(frames.Length, times.Length);
+        for (int i = 0; i < frames.Length; i++)
+        {
+            var frame = Activator.CreateInstance(type)!;
+            submitted.SetValue(frame, times[i]);
+            frames.SetValue(frame, i);
+        }
+        var indices = new int[frames.Length];
+        for (int mask = 0; mask < 1 << frames.Length; mask++)
+        {
+            bool Included(int i) => (mask & 1 << i) != 0;
+            for (int i = 0; i < frames.Length; i++)
+                state.SetValue(frames.GetValue(i), !Included(i) ? pending : i % 2 == 0 ? mapped : failed);
+            int count = ready(indices);
+            Assert.Equal(Enumerable.Range(0, times.Length).Where(Included).OrderBy(i => times[i]), indices.Take(count));
+        }
+    }
+
+    [Fact]
+    public void CalibrationMatchesSlidingWindowThroughRestartsAndLongPauses()
+    {
+        var timing = Activator.CreateInstance(Timing)!;
+        var calibrate = typeof(Api).GetMethod("Calibrate", BindingFlags.Static | BindingFlags.NonPublic)!
+            .CreateDelegate<Action<long, ulong>>(timing);
+        var tick = Timing.GetField("TickNanoseconds")!;
+        Queue<(long Cpu, ulong Gpu)> history = new();
+        long cpu = 0;
+        ulong gpu = 0;
+        double expected = 0;
+        var random = new Random(128);
+        for (int i = 0; i < 3000; i++)
+        {
+            cpu += i == 1500 ? 6 * Stopwatch.Frequency : Stopwatch.Frequency / random.Next(40, 220);
+            gpu = i switch { 600 => 0, 1100 => gpu, 2400 => 1, _ => gpu + (uint)random.Next(10000, 50000) };
+            if (history.Count > 0 && gpu <= history.Last().Gpu) history.Clear();
+            history.Enqueue((cpu, gpu));
+            while (history.Count > 2 && cpu - history.Peek().Cpu > 3 * Stopwatch.Frequency) history.Dequeue();
+            var first = history.Peek();
+            double seconds = (double)(cpu - first.Cpu) / Stopwatch.Frequency;
+            if (seconds >= .5 && gpu > first.Gpu) expected = seconds * 1e9 / (gpu - first.Gpu);
+            calibrate(cpu, gpu);
+            Assert.Equal(expected, (double)tick.GetValue(timing)!);
+        }
+    }
+
     // Begin and end ticks of passes in submission order, attributed to slots.
     static (ulong[] Sums, ulong First) Run(ulong[] ticks, int[] slots)
     {
