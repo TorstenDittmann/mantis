@@ -478,6 +478,36 @@ const adapterKey = () => {
     return [info.vendor, info.architecture, info.device, GAME].map(part => part ?? '').join('|');
 };
 
+// Optional first-visit hint recorded from a clean player. It contains only
+// recipes and WGSL, never GPU binaries or another adapter's database. Use
+// the normal warm-up path so only an exact layout and source can be served.
+async function seedPipelines() {
+    const path = globalThis.document?.querySelector('meta[name=mantis-pipelines]')?.content;
+    if (!path || typeof DecompressionStream !== 'function') return;
+    try {
+        const response = await fetch(path, { mode: 'same-origin', signal: AbortSignal.timeout(2500) });
+        if (!response.ok) return;
+        const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+        const seed = await new Response(stream).json();
+        if (seed.format !== CACHE_FORMAT) return;
+        const texts = new Map(seed.shaders);
+        for (const [h, code] of texts) if (typeof code !== 'string' || hash(code) !== h) return;
+        for (const key of seed.entries) {
+            const recipe = JSON.parse(key);
+            if (!Array.isArray(recipe.layout) || !texts.has(recipe.vertex.module) ||
+                (recipe.fragment && !texts.has(recipe.fragment.module))) return;
+        }
+        for (const [h, code] of texts) {
+            const module = new ShaderSource(code);
+            recipes.set(module, h);
+            cache.modules.set(h, { code, module });
+        }
+        for (const key of seed.entries) cache.entries.set(key, 0);
+    } catch {
+        // A missing, incomplete or outdated hint must not prevent normal loading.
+    }
+}
+
 async function openCache(keep, defer) {
     const start = performance.now();
     cache.key = adapterKey();
@@ -520,6 +550,7 @@ async function openCache(keep, defer) {
         cache.error = String(error?.message ?? error);
         return;
     }
+    if (!cache.entries.size && compiling.background) await seedPipelines();
     cache.enabled = true;
     cache.deferred = defer;
     cache.pending = cache.entries.size;

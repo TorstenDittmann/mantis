@@ -31,6 +31,11 @@ if (!source.Contains(draw) || locked && !source.Contains(scale)) throw new Inval
 // the maximum over the settling interval, including any texture promotion.
 source = source.Replace(draw, "const startDraw = performance.now(); " + draw +
     " window.recordDraw?.(performance.now() - startDraw, renderer.held);");
+// Capture phase boundaries on the same navigation. Early compilation can
+// overlap scene creation. Only the remaining wait counts as pipeline time.
+source = source.Replace("if (!capturing && !live) await prepareLooks", "performance.mark('opening-start'); if (!capturing && !live) await prepareLooks")
+    .Replace("if (total === 0) return;", "performance.mark('opening-prepared'); if (total === 0) return;")
+    .Replace("renderer.restored(redraw);", "performance.mark('opening-built'); renderer.restored(redraw);");
 if (locked) source = source.Replace(scale, "resolution: 'off|1', playback:");
 await page.RouteAsync("**/main.js", r => r.FulfillAsync(new() { Body = source, ContentType = "text/javascript" }));
 await page.GotoAsync(server.Url);
@@ -44,8 +49,14 @@ var ready = await page.EvaluateAsync<JsonElement>("""
         window.draws = [];
         document.addEventListener('keydown', () => { draws.length = 0 }, true);
         window.recordDraw = (ms, held) => draws.push({ms, held});
+        const mark = name => performance.getEntriesByName(name)[0]?.startTime;
+        const {hits, loaded, warmed, compiled, error} = mantisRenderer.pipelines();
         return {ms: performance.getEntriesByName('mantis-ready')[0].startTime,
             adapter: mantisRenderer.adapter, software: mantisRenderer.software,
+            setupMs: mark('opening-start'),
+            sceneMs: mark('opening-prepared') - mark('opening-start'),
+            pipelineWaitMs: mark('opening-built') - mark('opening-prepared'),
+            pipelines: {hits, loaded, warmed, compiled, error},
             width: canvas.width, height: canvas.height};
     }
     """);
@@ -67,8 +78,19 @@ foreach (var step in new[] { "c5", "c0", "f1", "f2", "f3", "f4", "f5", "f6", "f0
         _ => "camera === " + step[1]
     };
     var before = await Health();
-    await page.Keyboard.PressAsync(step[..1]);
-    await page.WaitForFunctionAsync("() => vehicle()." + target + " && draws.some(d => !d.held)");
+    // Stage selection samples an axis. A press and release between ticks
+    // can disappear before the game reads it, especially on a fast frame.
+    await page.Keyboard.DownAsync(step[..1]);
+    try
+    {
+        await page.WaitForFunctionAsync("() => vehicle()." + target + " && draws.some(d => !d.held)",
+            null, new() { Timeout = 10000 });
+    }
+    catch (TimeoutException e)
+    {
+        throw new InvalidOperationException($"No complete frame after {step} at change {actions.Count + 1}.", e);
+    }
+    finally { await page.Keyboard.UpAsync(step[..1]); }
     await page.WaitForTimeoutAsync(600);
     actions.Add(await page.EvaluateAsync<JsonElement>("""
         ({key, status}) => {
