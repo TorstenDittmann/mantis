@@ -1,0 +1,91 @@
+#!/usr/bin/env dotnet
+// Usage: dotnet run benchmarks/redline-switch.cs -- artifacts/redline-web [--fixed] [--discrete]
+// Measure main-thread draws and audio starvation during a repeated set of camera, car and stage changes.
+// The reported draw times do not include subsequent GPU execution or screen presentation.
+#:project ../tests/Support/Mantis.TestSupport.csproj
+#:property PublishAot=false
+using Mantis.TestSupport;
+using Microsoft.Playwright;
+using System.Text.Json;
+
+if (args.Length < 1 || args.Skip(1).Except(["--discrete", "--fixed"]).Any())
+    throw new ArgumentException("Expected a player directory and optional --fixed --discrete.");
+bool locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
+var folder = Path.GetFullPath(args[0]);
+await using var server = await StaticSite.Start(folder);
+using var pw = await Playwright.CreateAsync();
+string? exe = Environment.GetEnvironmentVariable("CHROMIUM_PATH");
+await using var browser = await pw.Chromium.LaunchAsync(new()
+{
+    ExecutablePath = exe, Channel = exe == null ? "msedge" : null, Headless = true,
+    Args = discrete ? ["--enable-gpu", "--force-high-performance-gpu"] : ["--enable-gpu"]
+});
+var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 1920, Height = 1080 }, DeviceScaleFactor = 1 });
+page.SetDefaultTimeout(180000);
+var errors = Browser.Errors(page);
+const string draw = "game.Draw(is3D, resize(), yaw, moving ? remainder : 1);";
+const string scale = "resolution, playback:";
+string source = File.ReadAllText(Path.Combine(folder, "main.js"));
+if (!source.Contains(draw) || locked && !source.Contains(scale)) throw new InvalidOperationException("Unrecognized web host.");
+// No screenshots or WebGPU reads in the timed windows. Keep the first draw and
+// the maximum over the settling interval, including any texture promotion.
+source = source.Replace(draw, "const startDraw = performance.now(); " + draw +
+    " window.recordDraw?.(performance.now() - startDraw, renderer.held);");
+if (locked) source = source.Replace(scale, "resolution: 'off|1', playback:");
+await page.RouteAsync("**/main.js", r => r.FulfillAsync(new() { Body = source, ContentType = "text/javascript" }));
+await page.GotoAsync(server.Url);
+await page.WaitForFunctionAsync("() => document.body.dataset.ready === 'true'");
+var ready = await page.EvaluateAsync<JsonElement>("""
+    async () => {
+        const runtime = getDotnetRuntime(0);
+        const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
+        window.vehicle = () => JSON.parse(Mantis.Web.Program.Snapshot()).state.vehicle;
+        const canvas = document.querySelector('canvas');
+        window.draws = [];
+        document.addEventListener('keydown', () => { draws.length = 0 }, true);
+        window.recordDraw = (ms, held) => draws.push({ms, held});
+        return {ms: performance.getEntriesByName('mantis-ready')[0].startTime,
+            adapter: mantisRenderer.adapter, software: mantisRenderer.software,
+            width: canvas.width, height: canvas.height};
+    }
+    """);
+if (ready.GetProperty("software").GetBoolean() || ready.GetProperty("width").GetInt32() != 1920 ||
+    ready.GetProperty("height").GetInt32() != 1080) throw new InvalidOperationException(ready.ToString());
+await page.Mouse.ClickAsync(820, 574);
+await page.WaitForFunctionAsync("() => window.mantisAudio?.()?.activeVoices > 0");
+await page.WaitForTimeoutAsync(2200);
+async Task<JsonElement> Health() => await page.EvaluateAsync<JsonElement>("() => mantisAudio()");
+var audioBefore = await Health();
+var actions = new List<JsonElement>();
+foreach (var step in new[] { "c5", "c0", "f1", "f2", "f3", "f4", "f5", "f6", "f0", "c5", "c0",
+    "a2", "c5", "c0", "v9", "c5", "c0", "d0", "d1", "c5", "c0" })
+{
+    var target = step[0] switch
+    {
+        'a' or 'd' => "stage === " + step[1],
+        'v' => "car === 'Kestrel GT'",
+        _ => "camera === " + step[1]
+    };
+    var before = await Health();
+    await page.Keyboard.PressAsync(step[..1]);
+    await page.WaitForFunctionAsync("() => vehicle()." + target + " && draws.some(d => !d.held)");
+    await page.WaitForTimeoutAsync(600);
+    actions.Add(await page.EvaluateAsync<JsonElement>("""
+        ({key, status}) => {
+            const before = JSON.parse(status);
+            const {stage, car, camera} = vehicle();
+            const now = mantisAudio();
+            return {key, stage, car, camera, firstDrawMs: +draws[0].ms.toFixed(2),
+                worstDrawMs: +Math.max(...draws.map(d => d.ms)).toFixed(2),
+                held: draws.filter(d => d.held).length,
+                underruns: now.underruns - before.underruns,
+                missingFrames: now.starvedFrames - before.starvedFrames,
+                coveredFrames: now.coveredFrames - before.coveredFrames};
+        }
+        """, new { key = step[..1], status = before.GetRawText() }));
+}
+if (errors.Count != 0) throw new InvalidOperationException(string.Join("\n", errors));
+Console.WriteLine(JsonSerializer.Serialize(new
+{
+    browser = browser.Version, ready, fixedScale = locked, audioBefore, audioAfter = await Health(), actions
+}));
