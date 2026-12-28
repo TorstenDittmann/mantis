@@ -34,17 +34,24 @@ public sealed partial class ProjectGame
         // Neither direction depends on the centreline or the next bend.
         void DriveCasual(PlayerCommand input, float v)
         {
-            float request = (float)input.MoveX;
-            float rate = request * Steer < 0 || Abs(request) < Abs(Steer) ? .165f : .135f / (1 + .022f * v);
+            // At speed, soften small stick corrections and brief key taps.
+            // Build lock faster once committed, with a quicker return to centre.
+            float request = (float)input.MoveX, pace = Min(1, v / 34);
+            float turnIn = .13f / (1 + .019f * v) * (1 + pace * (Abs(Steer) - .28f) * .48f);
+            float rate = request * Steer < 0 || Abs(request) < Abs(Steer) ? .165f : turnIn;
             Steer += Math.Clamp(request - Steer, -rate, rate);
-            float steer = Steer * (.74f + .26f * Steer * Steer);
+            float steer = Steer * (1 - (.29f + .12f * pace) * (1 - Abs(Steer)));
             float gas = (float)input.MoveY, service = Max(0, -(float)input.Lean);
             BrakePressure += Math.Clamp(service - BrakePressure, -.25f, .22f);
-            bool back = gas < 0 || gas == 0 && service > .2f;
-            ReverseDelay = back && Speed < .25f ? ReverseDelay + 1 : 0;
+            // Require a deliberate brake hold to engage reverse. Once engaged,
+            // a lighter squeeze controls the backing speed.
+            float back = gas > 0 ? 0 : Max(-gas, service);
+            bool reverseHeld = back > (ReverseDelay > 12 ? .05f : .5f);
+            ReverseDelay = reverseHeld && Speed < .25f && !Slide ? ReverseDelay + 1 : 0;
             bool reversing = ReverseDelay > 12;
             float brake = reversing ? 0 : Max(-gas, BrakePressure);
-            if (reversing && gas == 0) gas = -service;
+            if (reversing) gas = -back;
+            else if (gas < 0) gas = 0;
             Pedal += Math.Clamp(gas - Pedal, -.34f, .23f);
             EBrake += Math.Clamp((Slide ? 1 : 0) - EBrake, -.085f, .21f);
             Brake = Slide || brake > 0 || Speed < 0 && gas > 0;
@@ -52,7 +59,8 @@ public sealed partial class ProjectGame
             float grip = Stage == 1 ? .85f : Stage == 2 ? .94f : 1;
             float power = Coupe ? Min(10.9f, 259 / Max(v, 1)) : Min(11.8f, 228 / Max(v, 1));
             power *= (Shift > 0 ? .71f : 1) * (1 - Damage * .0015f);
-            float drive = reversing ? Max(7 * Pedal, -9 - Speed) : Max(0, Pedal) * power * (1 - brake);
+            float throttle = Max(0, Pedal) * (1 - brake);
+            float drive = reversing ? Max(8 * Pedal, -9 * back - Speed) : throttle * power;
             float drift = EBrake * Math.Clamp((v - 3) / 8, 0, 1);
             float assist = Assist switch { 1 => .5f, 2 => 0, _ => 1 };
             float grade = (Height(S + .5f) - Height(S - .5f)) * Cos(Heading);
@@ -76,10 +84,11 @@ public sealed partial class ProjectGame
                 float traction = contact * grip * (1 - .18f * shoulder);
                 float speed = Abs(Speed), direction = Math.Clamp(Speed, -1, 1);
                 float resistance = .23f + .0036f * speed * speed + (Abs(gas) < .05f ? .95f : 0);
+                if (Speed < 0 && !reversing) resistance += 5 * contact;
                 // Scrub speed on tight turns. A quick handbrake tap costs less
                 // momentum than dragging the rear axle through the whole bend.
-                float scrub = speed * (.40f * steer * steer + .21f * shoulder);
-                float pull = drive * (1 - EBrake * .58f);
+                float scrub = speed * ((.40f - .10f * drift) * steer * steer + .21f * shoulder);
+                float pull = drive * (1 - EBrake * .50f);
                 float stopping = (15.5f * brake + 8.2f * EBrake + scrub) * traction;
                 Accel = pull * traction - 6 * grade - direction * (resistance + stopping);
                 float next = Speed + dt * Accel;
@@ -89,16 +98,22 @@ public sealed partial class ProjectGame
                 Lateral *= 1 - dt * contact * Max(0, 10 - speed);
 
                 float slip = Atan2(-Lateral * direction, Max(speed, 2));
-                float lockRate = Min(.24f * speed, Min(1.42f, 28 / Max(speed, 1)));
+                float lockRate = Min((Coupe ? .215f : .26f) * speed, Min(Coupe ? 1.36f : 1.49f, 28 / Max(speed, 1)));
                 float turnRate = direction * lockRate;
                 // Let the driver pivot out of a jam even if the front bumper
                 // is pressed against a post and the driven wheels are spinning.
                 if (Cage != null && Abs(Offset) > 2 && speed < 4 && Abs(drive) > 1)
                     turnRate = float.Lerp(turnRate, CopySign(1.28f, drive), 1 - speed * .25f);
+                // The short hatch changes direction more readily. The GT
+                // rotates farther on power and holds a slide until the driver
+                // lifts or countersteers. Never add yaw from throttle alone.
                 float arc = steer * turnRate * traction * (1 + .19f * drift);
-                float lead = steer * direction * (.057f * Min(1, speed / 16) + .53f * drift);
+                float lead = steer * direction * (.057f * Min(1, speed / 16)
+                    + (.50f + throttle * (Coupe ? .21f : .08f)) * drift);
                 float error = lead - slip;
-                float turn = arc + Math.Clamp(error * (4.5f + 2.6f * assist), -2, 2);
+                float hold = steer * slip < 0 ? 0 : throttle * Math.Clamp((Abs(slip) - .1f) * 6, 0, 1) * (1 - drift);
+                float catchRate = (4.5f + 2.6f * assist) * (1 - hold * (Coupe ? .56f : .28f));
+                float turn = arc + Math.Clamp(error * catchRate, -2, 2);
                 YawRate += (turn - YawRate) * (dt * 15 * contact);
                 Heading += YawRate * dt;
 

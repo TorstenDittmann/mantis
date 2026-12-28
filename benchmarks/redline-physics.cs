@@ -46,6 +46,7 @@ public sealed partial class ProjectGame
         Measure("Rollover", roll);
 
 #if !SIMULATION_ONLY
+        CasualInputs();
         for (int stage = 0; stage < 3; stage++)
         foreach (bool coupe in new[] { false, true })
             CasualRoute(stage, coupe);
@@ -54,6 +55,62 @@ public sealed partial class ProjectGame
     }
 
 #if !SIMULATION_ONLY
+    static void CasualInputs()
+    {
+        // Compare a short lane correction and a committed turn at 122 km/h.
+        static float Turn(int ticks)
+        {
+            Car car = new() { Casual = true, Speed = 34, Heading = .1f };
+            for (int i = 0; i < 26; i++) car.Drive(new(i < ticks ? 1 : 0, 1));
+            return (car.Course - .1f) * 180 / MathF.PI;
+        }
+        float tap = Turn(4), turn = Turn(12);
+        if (!(tap is > 0 and < 1 && turn is > 5 and < 8))
+            throw new InvalidOperationException("Steering lost its fine control or full-speed lock.");
+
+        // Repeat the same partial-stick entry in both cars. Lifting should
+        // settle the rear sooner than keeping power on through the exit.
+        static float Slide(bool coupe)
+        {
+            Car power = new() { Casual = true, Coupe = coupe, Speed = 23, Heading = .1f };
+            for (int i = 0; i < 13; i++) power.Drive(new(.65f, .8f, Held: PlayerButtons.Jump));
+            var lift = power;
+            float peak = 0;
+            for (int i = 13; i < 42; i++)
+            {
+                power.Drive(new(0, .8f));
+                lift.Drive(default);
+                float slip = power.Heading - power.Course;
+                peak = MathF.Max(peak, slip);
+                if (i == 26 && slip <= lift.Heading - lift.Course)
+                    throw new InvalidOperationException("Lifting did not help catch a slide.");
+            }
+            if (power.Crashes != 0 || MathF.Abs(power.Heading - power.Course) > .05f || power.Speed < 20)
+                throw new InvalidOperationException("Slide failed to settle under power.");
+            return peak * 180 / MathF.PI;
+        }
+        float lynx = Slide(false), kestrel = Slide(true);
+        if (!(lynx > 10 && kestrel > lynx + 1))
+            throw new InvalidOperationException("GT should rotate farther under power.");
+
+        // A light trigger squeeze holds the stopped car. A sustained firm
+        // squeeze backs up, and releasing it arrests the reverse coast.
+        foreach (float pressure in new[] { .25f, 1 })
+        {
+            Car car = new() { Casual = true, S = 10, Speed = 15, Heading = .2f };
+            car.X = car.Road(car.S);
+            for (int i = 0; i < 180 && car.Speed > .05f; i++) car.Drive(new(Lean: -pressure));
+            if (car.Speed > .05f || pressure == 1 && car.S > 19)
+                throw new InvalidOperationException("Service brake took too long to stop.");
+            for (int i = 0; i < 42; i++) car.Drive(new(Lean: -pressure));
+            if (pressure == 1 ? car.Speed > -3 : car.Speed != 0)
+                throw new InvalidOperationException("Unexpected reverse engagement.");
+            for (int i = 0; i < 60; i++) car.Drive(default);
+            if (car.Speed != 0) throw new InvalidOperationException("Still coasting in reverse.");
+        }
+        Console.WriteLine($"Casual steering {tap:F2} / {turn:F2} degrees, slide peaks {lynx:F2} / {kestrel:F2} degrees, brakes and reverse passed.");
+    }
+
     // Model a keyboard driver holding W, choosing left, straight or right only
     // every 150 ms. Replay the same commands on an independent copy.
     static void CasualRoute(int stage, bool coupe)
