@@ -212,6 +212,9 @@ void ProfileAndCaptureCommand(string work)
     var bad = benchmark.DeepClone().AsObject();
     bad["tick"] = 29;
     Record(work, Base, benchmark: bad, code: 2, error: "Benchmark mismatch");
+    var differentRenderer = benchmark.DeepClone().AsObject();
+    differentRenderer["rendererModules"] = new JsonObject { ["gpu"] = Guid.NewGuid().ToString() };
+    Record(work, Base, benchmark: differentRenderer, code: 2, error: "Benchmark renderer modules mismatch");
     var camera = benchmark["measurements"]!["lastFrame"]!["viewProjection"]!.AsArray();
     camera[0] = 2;
     Record(work, other, benchmark: benchmark);

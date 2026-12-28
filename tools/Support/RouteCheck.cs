@@ -383,11 +383,16 @@ public static class RouteCheck
                     work[StageOfPass.GetValueOrDefault(pass, pass)] = new JsonObject
                     {
                         ["drawCalls"] = counts["drawCalls"]?.DeepClone(), ["triangles"] = counts["triangles"]?.DeepClone(),
+                        ["cascades"] = counts["cascades"]?.DeepClone(),
                     };
         return new JsonObject
         {
             ["frames"] = m["frames"]?.DeepClone(), ["clock"] = gpu ? "gpu" : "cpu", ["gpuStatus"] = m["gpuStatus"]?.DeepClone(),
             ["medianMs"] = m["medianMs"]?.DeepClone(), ["p95Ms"] = m["p95Ms"]?.DeepClone(), ["worstMs"] = m["worstMs"]?.DeepClone(),
+            ["p99Ms"] = m["p99Ms"]?.DeepClone(), ["worstTick"] = m["worstTick"]?.DeepClone(),
+            ["submissionMs"] = m["submissionMs"]?.DeepClone(), ["gpuStageSamples"] = m["gpuStageSamples"]?.DeepClone(),
+            ["totalUploadBytes"] = m["totalUploadBytes"]?.DeepClone(), ["totalLocalLightBytes"] = m["totalLocalLightBytes"]?.DeepClone(),
+            ["rendererModules"] = benchmark["rendererModules"]?.DeepClone(),
             ["firstFrameMs"] = m["firstFrameMs"]?.DeepClone(), ["peakWorkingSetBytes"] = m["peakWorkingSetBytes"]?.DeepClone(),
             ["stages"] = stages, ["work"] = work, ["stageOrder"] = benchmark["stages"]?.DeepClone(), ["state"] = benchmark["state"]?.DeepClone(),
             ["tick"] = benchmark["tick"]?.DeepClone(),

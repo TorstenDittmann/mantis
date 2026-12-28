@@ -362,7 +362,12 @@ public partial class GpuHost : IDisposable
         _commands = commands;
         _trace.Enter(FramePhase.Upload);
         bool timing = _gpuTiming && !_preparing;
-        if (timing) SetGPUTimingFrame(commands, _trace.Frame);
+        if (timing)
+        {
+            int planned = 0;
+            foreach (var stage in plan.Stages) planned |= 1 << (int)stage;
+            SetGPUTimingFrame(commands, _trace.Frame, _trace.CurrentTick, planned);
+        }
         bool motionCapture = false, shown = false, joined = scene.Panes.Count == 0;
         try
         {
@@ -596,6 +601,7 @@ public partial class GpuHost : IDisposable
             LastTimings = Timings(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds, waitMs);
             foreach (var pane in _panes) LastTimings = LastTimings.With(pane.LastTimings);
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
+            if (_gpuStagesReady) (_gpuSource, _gpuSourceTick, _gpuPlanned, _gpuSubmitted) = TimingSource(_device);
             _gpuBetweenMs = _gpuStagesReady ? GetGPUTimeBetweenPasses(_device) : double.NaN;
         }
         ReadResidentCounts();

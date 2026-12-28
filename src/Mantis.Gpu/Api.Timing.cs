@@ -29,11 +29,13 @@ public static unsafe partial class Api
         public readonly TimingFrame[] Frames = new TimingFrame[TimingFramesInFlight];
         public readonly ulong[] LatestTicks = new ulong[GPUTimingSlotCount];
         public readonly ulong[] LatestOverlaps = new ulong[GPUTimingSlotCount];
-        // False until a frame had every timestamp of the slot's passes, and how many frames did not, of all read ones.
-        public readonly bool[] Known = new bool[GPUTimingSlotCount];
+        public long Source = -1;
+        public long SourceTick;
+        public int Planned;
+        public int Submitted, Complete;
         public readonly long[] Incomplete = new long[GPUTimingSlotCount];
         public long Read;
-        // Ticks between the passes of the newest frame that had every timestamp.
+        // Only meaningful if every timestamp in this result was written.
         public ulong? LatestBetween;
         public bool Have;
         public long LatestSubmit;
@@ -74,6 +76,7 @@ public static unsafe partial class Api
                     frame.NextTraceSlot = -1;
                     frame.SplitTrace = false;
                     frame.Number = -1;
+                    frame.Tick = frame.Planned = 0;
                     return frame;
                 }
             return null;
@@ -90,6 +93,8 @@ public static unsafe partial class Api
         public bool SplitTrace;
         public int Count;
         public long Number = -1;
+        public long Tick;
+        public int Planned;
         // The newest timestamp this buffer has ever held. Anything up to it was not written since.
         public ulong Newest;
         public long SubmittedAt;
@@ -223,9 +228,12 @@ public static unsafe partial class Api
     }
 
     /// <summary>Number the frame a command buffer draws, so <see cref="TakeGPUFrameTicks"/> can say whose times it returns.</summary>
-    public static void SetGPUTimingFrame(nint commandBuffer, long frame)
+    public static void SetGPUTimingFrame(nint commandBuffer, long frame) => SetGPUTimingFrame(commandBuffer, frame, 0, 0);
+
+    internal static void SetGPUTimingFrame(nint commandBuffer, long frame, long tick, int planned)
     {
-        if (Get<CommandBuffer>(commandBuffer).Timing is { } timing) timing.Number = frame;
+        if (Get<CommandBuffer>(commandBuffer).Timing is { } timing)
+            (timing.Number, timing.Tick, timing.Planned) = (frame, tick, planned);
     }
 
     /// <summary>
@@ -256,9 +264,8 @@ public static unsafe partial class Api
     public static double GetGPUTickNanoseconds(nint device) => Get<Device>(device).Timing?.TickNanoseconds ?? 0;
 
     /// <summary>
-    /// The GPU milliseconds each slot's passes took in the most recent frame whose timestamps have
-    /// all arrived, and the calibrated length of one timestamp tick in nanoseconds. NaN for a slot
-    /// that never had them all. False until the first results arrive and a second of frames has calibrated the tick.
+    /// GPU milliseconds in the most recent result and the calibrated timestamp tick in nanoseconds.
+    /// Absent or incomplete slots are NaN. False until results arrive and the tick is calibrated.
     /// </summary>
     public static bool TryGetGPUTimings(nint device, Span<double> milliseconds, out double tickNanoseconds) =>
         TryGetGPUTimings(device, milliseconds, default, out tickNanoseconds);
@@ -278,16 +285,27 @@ public static unsafe partial class Api
         tickNanoseconds = timing.TickNanoseconds;
         if (!timing.Have || timing.TickNanoseconds <= 0) return false;
         for (int i = 0; i < Math.Min(milliseconds.Length, GPUTimingSlotCount); i++)
-            milliseconds[i] = timing.Known[i] ? timing.LatestTicks[i] * timing.TickNanoseconds / 1e6 : double.NaN;
+            milliseconds[i] = (timing.Complete & (1 << i)) != 0 ? timing.LatestTicks[i] * timing.TickNanoseconds / 1e6 : double.NaN;
         for (int i = 0; i < Math.Min(overlapped.Length, GPUTimingSlotCount); i++)
-            overlapped[i] = timing.Known[i] ? timing.LatestOverlaps[i] * timing.TickNanoseconds / 1e6 : double.NaN;
+            overlapped[i] = (timing.Complete & (1 << i)) != 0 ? timing.LatestOverlaps[i] * timing.TickNanoseconds / 1e6 : double.NaN;
         return true;
     }
 
-    /// <summary>
-    /// GPU milliseconds between the start of the first timed pass and the end of the last one in which no timed pass ran,
-    /// for the newest frame with every timestamp. NaN before the first such frame and before the tick is calibrated.
-    /// </summary>
+    internal static (long Source, long Tick, int Planned, int Submitted) TimingSource(nint device) =>
+        Get<Device>(device).Timing is { } t ? (t.Source, t.SourceTick, t.Planned, t.Submitted) : (-1, 0, 0, 0);
+
+    internal static (int Submitted, int Complete) TimingMasks(ReadOnlySpan<int> slots, ReadOnlySpan<int> missing)
+    {
+        int submitted = 0, complete = 0;
+        foreach (int slot in slots)
+        {
+            submitted |= 1 << slot;
+            if (missing[slot] == 0) complete |= 1 << slot;
+        }
+        return (submitted, complete);
+    }
+
+    /// <summary>Idle milliseconds between passes in the latest result. NaN if incomplete or uncalibrated.</summary>
     public static double GetGPUTimeBetweenPasses(nint device) =>
         Get<Device>(device).Timing is { LatestBetween: { } between, TickNanoseconds: > 0 and var tick } ? between * tick / 1e6 : double.NaN;
 
@@ -321,17 +339,17 @@ public static unsafe partial class Api
                 ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums,
                     overlaps, frame.Newest, missing);
                 bool whole = AllWritten(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), ref frame.Newest);
-                // Part of a stage's time would look like a fast stage, so its last complete result stays the latest one.
-                // Other stages of the frame still count: on some scenes no frame has every timestamp.
+                // Never carry a stage forward from a different frame, even for partial Metal results.
+                (timing.Source, timing.SourceTick, timing.Planned) = (frame.Number, frame.Tick, frame.Planned);
+                (timing.Submitted, timing.Complete) = TimingMasks(frame.Slots.AsSpan(0, frame.Count), missing);
                 timing.Read++;
                 for (int slot = 0; slot < GPUTimingSlotCount; slot++)
                 {
                     if (missing[slot] > 0) { timing.Incomplete[slot]++; continue; }
                     (timing.LatestTicks[slot], timing.LatestOverlaps[slot]) = (sums[slot], overlaps[slot]);
-                    timing.Known[slot] = true;
                 }
                 timing.Have = true;
-                if (whole) timing.LatestBetween = IdleTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count));
+                timing.LatestBetween = whole ? IdleTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count)) : null;
                 // For the same reason a frame's own total needs all of them.
                 if (frame.Number >= 0 && whole)
                 {

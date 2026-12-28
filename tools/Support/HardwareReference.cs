@@ -162,6 +162,7 @@ public static partial class HardwareReference
         if (benchmark is null)
             return null;
         Same(receipt, benchmark, [.. Fixed, "driver", "followingReplay", "targetCount", "hdrReason"], "Benchmark");
+        Require(JsonNode.DeepEquals(receipt["rendererModules"], benchmark["rendererModules"]), "Benchmark renderer modules mismatch");
         var m = Get(benchmark, "measurements");
         var last = Get(m, "lastFrame");
         Same(receipt, last, Last, "Benchmark last frame");
@@ -451,6 +452,7 @@ public static partial class HardwareReference
         var (before, reference, left) = Load(args.Reference!);
         var (after, candidate, right) = Load(args.Candidate!);
         Same(before, after, Fixed, "Frame");
+        Require(JsonNode.DeepEquals(before["rendererModules"], after["rendererModules"]), "Frame renderer modules mismatch");
         Same(reference, candidate, ["revision", "exposureStops"], "Source");
         if (!args.CrossDevice)
             Same(Get(reference, "device"), Get(candidate, "device"), Get(reference, "device")!.AsObject().Select(p => p.Key).ToList(), "Device");

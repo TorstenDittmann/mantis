@@ -95,11 +95,16 @@ public partial class GpuHost
                 json.WriteStringValue(FrameTrace.Name(stage));
             json.WriteEndArray();
             json.WriteString("gpuStatus", GpuTimingStatus);
+            if (GpuSourceFrame is long source) json.WriteNumber("gpuSourceFrame", source);
+            else json.WriteNull("gpuSourceFrame");
+            if (GpuSourceTick is long sourceTick) json.WriteNumber("gpuSourceTick", sourceTick);
+            else json.WriteNull("gpuSourceTick");
+            json.WriteNumber("gpuPlanMask", GpuPlanMask);
+            json.WriteNumber("gpuStageMask", GpuStageMask);
             json.WriteNumber("gpuTickNs", GpuTickNanoseconds);
             // Every planned stage's GPU time, including those without an entry under passes, and that of compute passes.
             json.WriteStartObject("gpuStages");
-            foreach (var stage in LastPlan.Stages) WriteStage(stage);
-            WriteStage(FrameStage.Compute);
+            foreach (var stage in TimedStages) WriteStage(stage);
             void WriteStage(FrameStage stage)
             {
                 string key = FrameTrace.Name(stage);

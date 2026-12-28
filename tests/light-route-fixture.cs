@@ -65,6 +65,8 @@ internal static partial class Program
         {
             int tick = int.Parse(args[i]);
             var scene = Frame(width, height, tick, out var eye);
+            long frame = host.Trace.Frame;
+            host.Trace.Stepped(tick, 0);
             host.Draw(scene, $"{i - 2}.png");
             Matrix4x4.Invert(scene.ViewProjection, out var inverse);
             var timings = host.LastTimings;
@@ -72,6 +74,10 @@ internal static partial class Program
             {
                 tick, eye = new[] { eye.X, eye.Y, eye.Z }, moon = new[] { Street.Moon.X, Street.Moon.Y, Street.Moon.Z },
                 inverse = Floats(inverse),
+                frame, gpuSourceFrame = host.GpuSourceFrame, gpuSourceTick = host.GpuSourceTick,
+                gpuStageMask = host.GpuStageMask, gpuPlanMask = host.GpuPlanMask,
+                gpuStatus = host.GpuTimingStatus, gpuTickNs = host.GpuTickNanoseconds,
+                gpuMs = host.TimedStages.ToDictionary(s => JsonNamingPolicy.CamelCase.ConvertName(s.ToString()), host.GpuStageMs),
                 lights = scene.LocalLights.Select(l => new[]
                 {
                     l.Position.X, l.Position.Y, l.Position.Z, l.Intensity.X, l.Intensity.Y, l.Intensity.Z, l.Range

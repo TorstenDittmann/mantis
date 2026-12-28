@@ -54,11 +54,13 @@ static async Task CheckProfile(IBrowser browser, string url, JsonArray frames)
     var errors = Browser.Errors(page);
     foreach (var (preset, edge) in new[] { ("review", 1024), ("standard", 2048), ("cinematic", 2048) })
     {
-        await page.GotoAsync(url + "&profile=1&quality=" + preset);
+        var queue = preset == "review" ? "&queue-limit=1" : "";
+        await page.GotoAsync(url + "&profile=1&quality=" + preset + queue);
         await page.WaitForSelectorAsync("body[data-ready], #notice.error");
         Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
         await page.Locator("#step").ClickAsync();
         await page.WaitForFunctionAsync("window.mantisProfile?.tick === 69");
+        Check.Equal(preset == "review" ? 1 : 2, await page.EvaluateAsync<int>("window.mantisRenderer.queueLimit"));
         var pair = JsonNode.Parse(await page.EvaluateAsync<string>("""
             async () => {
                 const runtime = getDotnetRuntime(0)

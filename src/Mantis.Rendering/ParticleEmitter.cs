@@ -54,6 +54,7 @@ public sealed class ParticleEmitter
     private readonly Vector4[]? _data;
     // The draw order of puffs, from the farthest to the nearest, rewritten for each eye.
     private DynamicInstances? _sorted;
+    private int _sortedCount;
     private Vector4[]? _sortedData;
     private Batch _sortedBatch;
     private (float Distance, int Slot)[]? _order;
@@ -102,7 +103,8 @@ public sealed class ParticleEmitter
         int capacity = CapacityFor(effect, detail);
         if (pool != null && pool.Count != capacity) throw new ArgumentException("Expected a pool of the emitter's capacity.", nameof(pool));
         _pool = pool ?? new DynamicInstances(capacity);
-        for (int i = 0; i < _pool.Count; i++) _pool[i] = default;
+        if (pool != null)
+            for (int i = 0; i < _pool.Count; i++) _pool[i] = default;
         _deaths = new float[capacity];
         _deaths.AsSpan().Fill(float.NegativeInfinity);
         _min = new Vector3[capacity];
@@ -297,11 +299,15 @@ public sealed class ParticleEmitter
 
     private float ContinuousTime(long k) => Start + (float)((k + .5) / Effect.Rate);
 
+    // Spawn fills consecutive slots until the first wrap. A restored path can skip a prefix,
+    // but never writes outside this range.
+    private int UsedSlots => Math.Min(_written, _values.Length);
+
     /// <summary>Particles alive at <paramref name="time"/>, at most the capacity.</summary>
     public int Alive(float time)
     {
         int count = 0;
-        for (int i = 0; i < _values.Length; i++)
+        for (int i = 0; i < UsedSlots; i++)
         {
             float spawn = _values[i].Model.M14;
             if (_deaths[i] > time && spawn <= time) count++;
@@ -318,7 +324,7 @@ public sealed class ParticleEmitter
             : Effect.Rate > 0;
         bool bursts = _burst < _bursts.Length && Start + _bursts[_burst].Time < (_stop ?? float.PositiveInfinity);
         if (continuous || bursts) return false;
-        foreach (float death in _deaths)
+        foreach (float death in _deaths.AsSpan(0, UsedSlots))
             if (death > time) return false;
         return true;
     }
@@ -345,15 +351,16 @@ public sealed class ParticleEmitter
             _sortedBatch = _sorted.Bind(_batch.Mesh, _batch.Passes) with { SoftDistance = _batch.SoftDistance, Data = _sortedData };
         }
         int count = 0;
-        for (int slot = 0; slot < _values.Length; slot++)
+        for (int slot = 0; slot < UsedSlots; slot++)
             if (Sample(slot, _time) is { } p) _order![count++] = (-Vector3.DistanceSquared(p.Position, eye), slot);
         // Equal distances fall back to the slot, so the order never depends on the previous frame.
         _order.AsSpan(0, count).Sort();
-        for (int i = 0; i < _values.Length; i++)
+        for (int i = 0; i < Math.Max(count, _sortedCount); i++)
         {
             _sorted[i] = i < count ? _values[_order![i].Slot] : default;
             _sortedData![i] = i < count ? _data![_order![i].Slot] : default;
         }
+        _sortedCount = count;
         InstanceData.MarkChanged(_sortedData!);
         return _sortedBatch;
     }
@@ -427,7 +434,7 @@ public sealed class ParticleEmitter
     /// <summary>Every live particle at <paramref name="time"/>.</summary>
     public IEnumerable<ParticleSample> Particles(float time)
     {
-        for (int i = 0; i < _values.Length; i++)
+        for (int i = 0; i < UsedSlots; i++)
             if (Sample(i, time) is { } sample) yield return sample;
     }
 
@@ -453,8 +460,8 @@ public sealed class ParticleEmitter
 
     private void Rewind()
     {
-        for (int i = 0; i < _values.Length; i++) _pool[i] = default;
-        _deaths.AsSpan().Fill(float.NegativeInfinity);
+        for (int i = 0; i < UsedSlots; i++) _pool[i] = default;
+        _deaths.AsSpan(0, UsedSlots).Fill(float.NegativeInfinity);
         _index = _continuous = 0;
         _burst = _written = 0;
         Overwritten = 0;
@@ -669,7 +676,7 @@ public sealed class ParticleEmitter
         var max = new Vector3(float.NegativeInfinity);
         float expire = float.PositiveInfinity;
         int alive = 0;
-        for (int i = 0; i < _deaths.Length; i++)
+        for (int i = 0; i < UsedSlots; i++)
         {
             if (_deaths[i] <= _time) continue;
             alive++;

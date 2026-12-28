@@ -54,6 +54,11 @@ void Unchanged(string work)
     // Three segments: two frames, three frames, one frame; each with the frame and two debug channels.
     var segments = record["segments"]!.AsArray();
     Check.Equal(3, segments.Count);
+    var costs = segments[0]!["benchmark"]!;
+    Check.Equal(38, (int)costs["p99Ms"]!);
+    Check.Equal(10, (int)costs["worstTick"]!);
+    Check.Equal(500, (int)costs["totalLocalLightBytes"]!);
+    Check.That(costs["gpuStageSamples"] is null, costs);
     Check.That(segments.Select(s => s!["channels"]!["frame"]!["frames"]!.AsArray().Count).SequenceEqual([2, 3, 1]), segments);
     Check.That(segments.All(s => s!["channels"]!.AsObject().Select(p => p.Key).SequenceEqual(["frame", "shadows", "direct"])), segments);
     // Benchmarks measure exactly each segment's ticks.
@@ -332,6 +337,7 @@ static class Fake
             ["measurements"] = new JsonObject
             {
                 ["frames"] = frames, ["gpuStatus"] = "timestamps", ["medianMs"] = 30, ["p95Ms"] = 32, ["worstMs"] = 40, ["firstFrameMs"] = 90,
+                ["p99Ms"] = 38, ["worstTick"] = tick + frames, ["totalLocalLightBytes"] = 500,
                 ["peakWorkingSetBytes"] = 1 << 28, ["gpuStages"] = stages, ["lastFrame"] = new JsonObject { ["passes"] = passes },
             },
         }.ToJsonString());

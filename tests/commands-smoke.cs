@@ -19,8 +19,15 @@ return await Check.Run(() =>
     var info = server.Tool("check");
     Check.That((string?)info["format"] == "mantis.game/2" && (int)info["replayTicks"]! == 270, info);
     Check.That(Same(info["hdrExposure"], JsonNode.Parse("""{"2d": null, "3d": null}""")), info["hdrExposure"]);
-    var empty = JsonNode.Parse("""{"count": 0, "materials": [], "truncated": false}""");
-    Check.That(Same(info["mappedMaterials"]!["3d"], empty) && Same(info["pbr"]!["3d"], empty), info);
+    // Outpost can run with plain props or baked Sculta finishes. Verify both inventories.
+    bool baked = File.Exists(Path.Combine(project, "Assets", "Finishes", "stamp.json"));
+    foreach (var (key, expected) in new[] { ("mappedMaterials", baked ? 6 : 0), ("pbr", baked ? 4 : 0) })
+    {
+        var inventory = info[key]!["3d"]!;
+        Check.Equal(expected, (int)inventory["count"]!);
+        Check.Equal(expected, inventory["materials"]!.AsArray().Count);
+        Check.That(!(bool)inventory["truncated"]!, inventory);
+    }
     Check.Equal("shadow,opaque,hud", string.Join(",", info["renderGraph"]!["3d"]!.AsArray().Select(n => (string)n!["stage"]!)));
     var run = server.Tool("run", new() { ["segmented"] = true, ["verify"] = true, ["noBuild"] = true, ["expectComplete"] = true });
     Check.That((bool)run["verified"]! && (int)run["tick"]! == 270 && (bool)run["state"]!["extraction"]!["complete"]!, run);
@@ -76,6 +83,11 @@ return await Check.Run(() =>
         Check.That(Same(profile["quality"], JsonNode.Parse("""{"preset": "review", "shadowSize": 1024, "samples": 1}""")), profile);
         Check.That((int)profile["tick"]! == 69 && (bool)profile["state"]!["door"]!["open"]!, profile);
         var m = profile["measurements"]!;
+        Check.That((int)m["worstTick"]! is >= 67 and <= 69, m);
+        Check.That((long)m["totalLocalLightBytes"]! >= 0, m);
+        Check.That(m["gpuStageSamples"]!.AsObject().All(pair => (double)pair.Value! is >= 0 and <= 3), m);
+        Check.That(profile["rendererModules"]?["native"]?.ToString() == profile["rendererBuild"]?.ToString()
+            && profile["rendererModules"]?["graphics"] != null && profile["rendererModules"]?["gpu"] != null, profile);
         double D(JsonNode node, string key) => (double)node[key]!;
         string[] costs = ["simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs"];
         // Timestamp queries calibrate over half a second of frames, so a short profile may have no GPU times yet.

@@ -11,6 +11,10 @@ partial class Film
         int frames = 0, batches = 0;
         long worst = 0;
         Jump(1500);
+        // Logical payloads of the full-detail path. Packing, staging and multiple passes are separate costs.
+        int stride = System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>();
+        Console.WriteLine($"Dynamic vertex bytes per rebuild: cape {cape.Vertices.Length * stride}, hair {hair.Vertices.Length * stride}. " +
+            $"Unexpanded guide positions: {Guides * Steps * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector3>()} bytes.");
         for (int tick = 1501; tick <= 1740; tick++)
         {
             Step();
