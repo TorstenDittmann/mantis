@@ -111,7 +111,7 @@ Hosts drive that class. The desktop and browser players feed it live input, and 
 
 ## Test and debug by tick
 
-Record a run, change the code and record it again. `compare` finds the first tick where the two differ and exits with code 1. In [Oathbreaker](samples/Oathbreaker), for example, `ParryFor` is the number of ticks in which a raised shield turns a blow away.
+Record a run, change the code and record it again. `compare` finds the first tick where the two differ and exits with code 1. In [Touchdown](samples/Touchdown), for example, two numbers in `Crossing.cs` set how much wind the grain elevator can take.
 
 ```sh
 mantis run --project MyGame --verify --save before.json
@@ -119,9 +119,9 @@ mantis run --project MyGame --verify --save after.json
 mantis compare before.json after.json
 ```
 
-![The same duel in Oathbreaker with two values of ParryFor. The knight parries with 11 ticks and only blocks with 5, and mantis compare names tick 263](docs/tick-review.webp)
+![The same tornado in Touchdown before and after a code change. The grain elevator falls in one run and stands in the other, and mantis compare names tick 243](docs/tick-review.webp)
 
-`mantis review` puts both runs side by side on one timeline. `mantis inspect after.json OBJECT --tick 263` shows an object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/install.md#connect-an-agent) to try it.
+`mantis review` puts both runs side by side on one timeline. `mantis inspect after.json OBJECT --tick 243` shows an object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/install.md#connect-an-agent) to try it.
 
 ## Use the CLI
 
