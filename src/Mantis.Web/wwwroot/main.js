@@ -293,9 +293,63 @@ async function premiere(game, runtime, renderer, last) {
 
 // Plays blocks posted from the main thread. Keep at most half a second queued.
 const mixProcessor = `
-class MantisMix extends AudioWorkletProcessor {
+// Opt in for continuous beds such as engine and road noise. Keep the last
+// 44 ms on the audio thread. Bridge a short empty queue without delaying
+// normal playback, then fade out rather than replaying a stale mix forever.
+class MixTail {
     constructor() {
+        this.size = Math.round(sampleRate * .044);
+        this.left = new Float32Array(this.size);
+        this.right = new Float32Array(this.size);
+        this.join = Math.round(sampleRate * .003);
+        this.limit = Math.round(sampleRate * .18);
+        this.covered = 0;
+        this.reset();
+    }
+    reset() {
+        this.at = this.valid = this.gap = this.blend = 0;
+    }
+    process(left, right, short) {
+        const live = left.length - short;
+        for (let i = 0; i < left.length; i++) {
+            const p = this.at;
+            let l = left[i], r = right[i];
+            if (i >= live) {
+                if (this.valid < this.size || this.gap >= this.limit) continue;
+                if (!this.gap) {
+                    const last = p ? p - 1 : this.size - 1;
+                    this.fromL = this.left[last];
+                    this.fromR = this.right[last];
+                }
+                // Smooth the splice once. Writing it back keeps the next
+                // wrap continuous, including when a gap spans many quanta.
+                const t = Math.min(1, this.gap / this.join);
+                l = this.fromL + (this.left[p] - this.fromL) * t;
+                r = this.fromR + (this.right[p] - this.fromR) * t;
+                const gain = Math.min(1, (this.limit - this.gap) / (this.limit - this.size));
+                left[i] = l * gain;
+                right[i] = r * gain;
+                this.gap++;
+                this.covered++;
+                this.blend = this.join;
+            } else if (this.blend) {
+                const f = this.blend-- / this.join;
+                const gain = Math.min(1, (this.limit - this.gap) / (this.limit - this.size));
+                left[i] = l = l * (1 - f) + this.left[p] * gain * f;
+                right[i] = r = r * (1 - f) + this.right[p] * gain * f;
+                if (!this.blend) this.gap = 0;
+            }
+            this.left[p] = l;
+            this.right[p] = r;
+            if (this.valid < this.size) this.valid++;
+            this.at = p + 1 === this.size ? 0 : p + 1;
+        }
+    }
+}
+class MantisMix extends AudioWorkletProcessor {
+    constructor(options) {
         super();
+        this.tail = options?.processorOptions?.tail ? new MixTail() : null;
         this.queue = [];
         this.offset = 0;
         this.queued = 0;
@@ -306,7 +360,12 @@ class MantisMix extends AudioWorkletProcessor {
         this.starved = 0;
         this.reported = 0;
         this.port.onmessage = ({ data }) => {
-            if (data === 'flush') { this.queue = []; this.offset = 0; this.queued = 0; this.primed = false; return; }
+            if (data === 'flush') {
+                this.queue = []; this.offset = 0; this.queued = 0;
+                this.primed = this.starving = false;
+                this.tail?.reset();
+                return;
+            }
             this.primed = true;
             this.queue.push(data);
             this.queued += data.length / 2;
@@ -328,16 +387,17 @@ class MantisMix extends AudioWorkletProcessor {
             this.queued--;
             if (this.offset >= block.length) { this.queue.shift(); this.offset = 0; }
         }
+        if (this.primed && this.tail) this.tail.process(left, right, short);
         if (short && this.primed) {
             if (!this.starving) this.underruns++;
             this.starved += short;
         }
         this.starving = short > 0 && this.primed;
         // Report at most ten times a second, and only after something changed.
-        if (this.underruns !== this.reported && currentFrame - (this.sentAt ?? -sampleRate) >= sampleRate / 10) {
-            this.reported = this.underruns;
+        if (this.starved !== this.reported && currentFrame - (this.sentAt ?? -sampleRate) >= sampleRate / 10) {
+            this.reported = this.starved;
             this.sentAt = currentFrame;
-            this.port.postMessage({ underruns: this.underruns, starved: this.starved });
+            this.port.postMessage({ underruns: this.underruns, starved: this.starved, covered: this.tail?.covered ?? 0 });
         }
         return true;
     }
@@ -351,7 +411,7 @@ function setupAudio(runtime, game, external = false) {
     // reports adds 40 ms of lead, up to 240 ms, so a page that keeps stalling trades latency for continuity.
     const trace = params.has('audiotrace'), lead = { min: .08, max: .24, step: .04 };
     let context, node, open = false, muted = false, resuming = false, sent = 0, pump = 0, ahead = lead.min;
-    const health = { underruns: 0, starvedFrames: 0, resyncs: 0 };
+    const health = { underruns: 0, starvedFrames: 0, coveredFrames: 0, resyncs: 0 };
 
     function audible() {
         return open && context.state === 'running' && !muted && !document.hidden;
@@ -407,13 +467,15 @@ function setupAudio(runtime, game, external = false) {
         context.addEventListener('statechange', sync);
         const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
         try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
-        node = new AudioWorkletNode(context, 'mantis-mix', { numberOfInputs: 0, outputChannelCount: [2] });
+        node = new AudioWorkletNode(context, 'mantis-mix', { numberOfInputs: 0, outputChannelCount: [2],
+            processorOptions: { tail: !external && !!document.querySelector('canvas[data-audio-tail]') } });
         // A new context brings a new worklet whose counts start again from zero.
         const base = { ...health };
         node.port.onmessage = ({ data }) => {
             if (base.underruns + data.underruns > health.underruns) ahead = Math.min(lead.max, ahead + lead.step);
             health.underruns = base.underruns + data.underruns;
             health.starvedFrames = base.starvedFrames + data.starved;
+            health.coveredFrames = base.coveredFrames + data.covered;
         };
         node.connect(context.destination);
         game.AudioOpen(context.sampleRate, trace);

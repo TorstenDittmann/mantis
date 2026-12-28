@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed] [--discrete] [--rain] [--short] [--simulation]
+// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed] [--discrete] [--rain] [--short] [--simulation] [--audio]
 // Steer through a stage in real time. Measure new rendered frames observed by requestAnimationFrame,
 // including stalls after the countdown. These timings do not measure display presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -8,8 +8,8 @@ using Mantis.TestSupport;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--rain", "--fixed", "--discrete", "--short", "--simulation"]).Any())
-    throw new ArgumentException("Expected an exported player directory and optional --rain --fixed --discrete --short --simulation.");
+if (args.Length < 1 || args.Skip(1).Except(["--rain", "--fixed", "--discrete", "--short", "--simulation", "--audio"]).Any())
+    throw new ArgumentException("Expected an exported player directory and optional --rain --fixed --discrete --short --simulation --audio.");
 bool rain = args.Contains("--rain"), locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
 string folder = Path.GetFullPath(args[0]);
 await using var site = await StaticSite.Start(folder);
@@ -53,6 +53,12 @@ var ready = await page.EvaluateAsync<JsonElement>("""
     """);
 if (ready.GetProperty("software").GetBoolean() || ready.GetProperty("width").GetInt32() != 1920 ||
     ready.GetProperty("height").GetInt32() != 1080) throw new InvalidOperationException(ready.ToString());
+bool sound = args.Contains("--audio");
+if (sound)
+{
+    await page.Locator("canvas").First.ClickAsync();
+    await page.WaitForFunctionAsync("() => window.mantisAudio?.()?.activeVoices > 0");
+}
 if (args.Contains("--simulation") && await page.EvaluateAsync<bool>("() => vehicle().handling === 'casual'"))
 {
     await page.Keyboard.PressAsync("Shift");
@@ -66,6 +72,9 @@ if (rain)
     await page.WaitForFunctionAsync("() => vehicle().camera === 5");
 }
 await page.WaitForTimeoutAsync(4500);
+async Task<JsonElement?> AudioHealth() =>
+    sound ? await page.EvaluateAsync<JsonElement>("() => mantisAudio()") : null;
+var audioBefore = await AudioHealth();
 var result = await page.EvaluateAsync<JsonElement>("""
     limit => new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(Error('No frames arriving')), limit + 30000);
@@ -117,6 +126,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
         drive();
     })
     """, args.Contains("--short") ? 22000 : 155000);
+var audioAfter = await AudioHealth();
 if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors));
 var samples = result.GetProperty("samples").Deserialize<double[]>()!;
 if (samples.Length < 2) throw new InvalidOperationException("No driving intervals recorded.");
@@ -125,7 +135,7 @@ var gaps = samples.Zip(samples.Skip(1), (a, b) => b - a).Order().ToArray();
 double Percentile(double fraction) => Math.Round(gaps[(int)Math.Ceiling(fraction * gaps.Length) - 1], 2);
 Console.WriteLine(JsonSerializer.Serialize(new
 {
-    browser = browser.Version, ready, fixedScale = locked, discreteRequested = discrete,
+    browser = browser.Version, ready, audioBefore, audioAfter, fixedScale = locked, discreteRequested = discrete,
     elapsedMs = elapsed, observations = samples.Length, observedPerSecond = Math.Round(1000 * gaps.Length / elapsed, 2),
     medianMs = Percentile(.5), p95Ms = Percentile(.95), p99Ms = Percentile(.99), longestMs = Percentile(1),
     over33ms = gaps.Count(x => x > 1000d/30), over100ms = gaps.Count(x => x > 100),
