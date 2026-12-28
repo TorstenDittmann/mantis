@@ -63,7 +63,10 @@ public sealed record LoopOptions
     public Assembly? AssetAssembly { get; init; }
     /// <summary>Start with <see cref="LoopAudio.Muted"/> set.</summary>
     public bool Mute { get; init; }
-    /// <summary>Write what the audio device plays to this new WAV file, as <c>mantis play --record-audio</c> does.</summary>
+    /// <summary>
+    /// Write what the audio device plays to this new WAV file, as <c>mantis play --record-audio</c> does. Offscreen it
+    /// holds one tick of sound for each tick, so with <see cref="Lockstep"/> it lines up with the frames.
+    /// </summary>
     public string? RecordAudio { get; init; }
     /// <summary>
     /// Write every voice command <see cref="LoopAudio"/> issues to this JSON file on disposal and add their hash to
@@ -260,8 +263,6 @@ public sealed class LoopHost : IDisposable
         try
         {
             if (options.Trace != null && Path.Exists(options.Trace)) throw new ArgumentException("Choose a new JSON path for --trace.");
-            if (options.Offscreen && options.RecordAudio != null)
-                throw new ArgumentException("An offscreen host has headless audio. Drop --record-audio or --offscreen.");
             Audio = new LoopAudio(options, headless: options.Offscreen) { RumbleTarget = Rumble };
             if (Window != null && Gamepads.Init())
             {
