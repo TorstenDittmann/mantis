@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-switch.cs -- artifacts/redline-web [--fixed] [--discrete]
+// Usage: dotnet run benchmarks/redline-switch.cs -- artifacts/redline-web [--fixed] [--discrete] [--impacts]
 // Measure main-thread draws and audio starvation during a repeated set of camera, car and stage changes.
 // The reported draw times do not include subsequent GPU execution or screen presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -8,8 +8,8 @@ using Mantis.TestSupport;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--discrete", "--fixed"]).Any())
-    throw new ArgumentException("Expected a player directory and optional --fixed --discrete.");
+if (args.Length < 1 || args.Skip(1).Except(["--discrete", "--fixed", "--impacts"]).Any())
+    throw new ArgumentException("Expected a player directory and optional --fixed --discrete --impacts.");
 bool locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
 var folder = Path.GetFullPath(args[0]);
 await using var server = await StaticSite.Start(folder);
@@ -84,8 +84,43 @@ foreach (var step in new[] { "c5", "c0", "f1", "f2", "f3", "f4", "f5", "f6", "f0
         }
         """, new { key = step[..1], status = before.GetRawText() }));
 }
+var audioAfter = await Health();
+var impacts = new List<JsonElement>();
+if (args.Contains("--impacts"))
+{
+    // Keep impact results separate from the switch windows. Include the
+    // delayed panel upload and let the worklet report any missing frames.
+    for (int i = 0; i < 3; i++)
+    {
+        await page.Keyboard.PressAsync("x");
+        await page.WaitForFunctionAsync("() => vehicle().countdown < 0 && vehicle().impacts === 0");
+        await page.WaitForTimeoutAsync(800);
+        await page.Keyboard.DownAsync("w");
+        await page.WaitForFunctionAsync("() => vehicle().speed > 18", null, new() { Timeout = 15000 });
+        var before = await Health();
+        await page.Keyboard.DownAsync("d");
+        await page.Keyboard.DownAsync("Space");
+        await page.WaitForFunctionAsync("() => vehicle().impacts > 0", null, new() { Timeout = 9000 });
+        await page.Keyboard.UpAsync("Space");
+        await page.Keyboard.UpAsync("d");
+        await page.Keyboard.UpAsync("w");
+        await page.WaitForTimeoutAsync(1950);
+        impacts.Add(await page.EvaluateAsync<JsonElement>("""
+            status => {
+                const before = JSON.parse(status), now = mantisAudio();
+                const {stage, car, impacts, peakFlex} = vehicle();
+                return {stage, car, impacts, peakFlex,
+                    worstDrawMs: +Math.max(...draws.map(d => d.ms)).toFixed(2),
+                    held: draws.filter(d => d.held).length,
+                    underruns: now.underruns - before.underruns,
+                    missingFrames: now.starvedFrames - before.starvedFrames,
+                    coveredFrames: now.coveredFrames - before.coveredFrames};
+            }
+            """, before.GetRawText()));
+    }
+}
 if (errors.Count != 0) throw new InvalidOperationException(string.Join("\n", errors));
 Console.WriteLine(JsonSerializer.Serialize(new
 {
-    browser = browser.Version, ready, fixedScale = locked, audioBefore, audioAfter = await Health(), actions
+    browser = browser.Version, ready, fixedScale = locked, audioBefore, audioAfter, actions, impacts
 }));

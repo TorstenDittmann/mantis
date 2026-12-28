@@ -162,6 +162,77 @@ public sealed partial class ProjectGame
         public readonly Vertex[][] Rest = [.. Panels.Select(p => p.Vertices.ToArray())];
         public int Revision = -1;
         public Structure? Cage;
+        DamageBuffer? damage;
+
+        public void Deform(Structure? cage, int revision, bool coupe, bool settling)
+        {
+            // Cancel partial work on reset. A second strike on the same cage
+            // queues its latest shape once the current snapshot is visible.
+            if (cage != Cage) damage?.Cancel();
+            if (damage?.Pending == true)
+            {
+                damage.Advance(this);
+                return;
+            }
+            if (settling || Cage == cage && Revision == revision) return;
+            Cage = cage;
+            Revision = revision;
+            if (OperatingSystem.IsBrowser() && cage != null)
+            {
+                damage ??= new DamageBuffer(this, coupe);
+                damage.Start(cage);
+                damage.Advance(this);
+                return;
+            }
+            BendPanel(Deposit, Clean, cage);
+            for (int i = 0; i < Panels.Length; i++) BendPanel(Panels[i], Rest[i], cage);
+        }
+    }
+
+    // The browser submits sound and graphics on one thread. Bending every
+    // vertex on impact can starve the mixer for hundreds of milliseconds.
+    // Freeze the 45 offsets and stage complete panels off-screen so body,
+    // lamps and dirt all receive the same deformation on the same frame.
+    sealed class DamageBuffer(Skin skin, bool coupe)
+    {
+        readonly Structure frozen = new(coupe);
+        readonly Vertex[] next = new Vertex[skin.Clean.Length + skin.Rest.Sum(p => p.Length)];
+        int part, vertex, written;
+        public bool Pending { get; private set; }
+        public void Cancel() => Pending = false;
+        public void Start(Structure cage)
+        {
+            cage.Offset.CopyTo(frozen.Offset, 0);
+            part = vertex = written = 0;
+            Pending = true;
+        }
+
+        public void Advance(Skin target)
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            while (part <= target.Rest.Length)
+            {
+                var rest = part == 0 ? target.Clean : target.Rest[part - 1];
+                while (vertex < rest.Length)
+                {
+                    next[written++] = frozen.Bend(rest[vertex++]);
+                    if ((written & 255) == 0 && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 10)
+                        return;
+                }
+                vertex = 0;
+                part++;
+            }
+            int offset = 0;
+            void Publish(Mesh mesh)
+            {
+                Array.Copy(next, offset, mesh.Vertices, 0, mesh.VertexCount);
+                offset += mesh.VertexCount;
+                mesh.MarkVerticesChanged();
+            }
+            Publish(target.Deposit);
+            foreach (var mesh in target.Panels) Publish(mesh);
+            Pending = false;
+        }
     }
     readonly Skin?[] skins = new Skin?[2];
 
@@ -201,13 +272,7 @@ public sealed partial class ProjectGame
         bool quick = car.Casual && OperatingSystem.IsBrowser();
         if (quick && car.Crashes == 0) cage = null;
         int shape = cage == null ? -1 : quick ? car.Crashes : cage.Revision;
-        if ((!quick || cage == null || car.ContactDelay <= 3) && (skin.Cage != cage || skin.Revision != shape))
-        {
-            skin.Cage = cage;
-            skin.Revision = shape;
-            BendPanel(deposit, skin.Clean, cage);
-            for (int i = 0; i < panels.Length; i++) BendPanel(panels[i], skin.Rest[i], cage);
-        }
+        skin.Deform(cage, shape, car.Coupe, quick && cage != null && car.ContactDelay > 3);
         if (car.Soiling > .005f)
         {
             Vector3 pigment = car.Stage switch { 1 => new(1.58f, 1.81f, 2.24f), 2 => new(.41f, .21f, .095f), _ => new(.93f, .77f, .60f) };
