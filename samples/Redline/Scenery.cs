@@ -87,9 +87,9 @@ public sealed partial class ProjectGame
 
     void AppendRoad(Scene scene, float s, bool reverseView)
     {
-        float ahead = _detail switch { Detail.Low => 116, Detail.Medium => 142, Detail.Ultra => 214, _ => 165 };
+        float ahead = _detail switch { Detail.Low => 144, Detail.Medium => 166, Detail.Ultra => 242, _ => 190 };
         float behind = reverseView ? 150 : 65;
-        float detail = _detail switch { Detail.Low => .58f, Detail.Medium => .8f, Detail.Ultra => 1.32f, _ => 1 };
+        float detail = _detail switch { Detail.Low => .72f, Detail.Medium => .85f, Detail.Ultra => 1.32f, _ => 1 };
         // Stable world strips. Keep the rear light casters and extra camera coverage
         // for the mirror and orbit. Only the active sections are traversed.
         int first = Math.Max(-1, (int)Floor((s - behind) / 100));
@@ -100,7 +100,7 @@ public sealed partial class ProjectGame
         var probe = scene.LiveReflections.Count != 0 && scene.LiveReflections[0].Size == 64 ? scene.LiveReflections[0] : null;
         // Use spare frames on approach. Only the next section can be in
         // progress, and no partial geometry enters a camera or reflection.
-        if (s > 0 && last < Length / 100 + 1 && (last + 1) * 100 - s - ahead < 60)
+        if (s > 0 && last < Length / 100 + 1 && (last + 1) * 100 - s - ahead < 80)
         {
             var next = sections[last + 2] ??= prepareSection((last + 1) * 100);
             next.Advance(finish: false);
@@ -113,9 +113,9 @@ public sealed partial class ProjectGame
             {
                 float distance = strip.At - s;
                 if (distance < -behind - strip.Margin || distance > ahead + strip.Margin) continue;
-                float range = Max(0, Abs(distance) - strip.Margin) / detail;
+                float range = Abs(distance) / detail;
                 var mesh = range >= strip.Radius ? strip.Far :
-                    range > 32 && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
+                    range > 34 && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
                 if (mesh == null) continue;
                 if (!reverseView && strip.DetailBounds is { } box &&
                     !Geometry.Visible(box.Min, box.Max, scene.ViewProjection)) continue;
@@ -124,12 +124,13 @@ public sealed partial class ProjectGame
             }
             if (car.Camera == 5) scene.Batches.AddRange(section.fixedParts); // Mirror uses a second frustum.
             else section.visible.AppendVisible(scene);
-            for (int j = 0; j < section.closeScenery.Length; j++)
+            for (int j = 0; j < section.closeScenery.Length * 2; j++)
             {
-                int start = 100 * i + j * 20;
-                if (start + 10 < s - (reverseView ? 28 : 16) || start + 10 >= s + 52 * detail) continue;
-                var batches = section.closeScenery[j] ??= prepareVerge(start);
-                if (Abs(start + 10 - s) < Max(21, 26 * detail))
+                float distance = 100 * i + j * 10 + 5 - s;
+                if (distance < -(reverseView ? 28 : 16) || distance >= 58 * detail) continue;
+                var pair = section.closeScenery[j / 2] ??= prepareVerge(100 * i + j / 2 * 20);
+                var batches = pair[j % 2];
+                if (Abs(distance) < Max(26, 31 * detail))
                 {
                     foreach (ref readonly var batch in batches.AsSpan()) IncludeScenery(batch);
                 }

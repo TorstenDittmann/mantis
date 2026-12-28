@@ -16,7 +16,7 @@ public sealed partial class ProjectGame
         BatchBounds? DetailBounds = null);
     sealed class RoadSection
     {
-        public readonly Batch[]?[] closeScenery = new Batch[5][];
+        public readonly Batch[][]?[] closeScenery = new Batch[5][][];
         public readonly List<RoadStrip> roadside = [];
         public Batch[] fixedParts = [];
         public StaticGeometry visible = null!;
@@ -33,7 +33,7 @@ public sealed partial class ProjectGame
     }
     RoadSection?[] sections = null!;
     Func<int, RoadSection> prepareSection = null!;
-    Func<int, Batch[]> prepareVerge = null!;
+    Func<int, Batch[][]> prepareVerge = null!;
     readonly Dictionary<string, Mesh> scans = [];
     List<LiveReflection> routeLight = null!;
     const int LightSpacing = 32;
@@ -236,7 +236,7 @@ public sealed partial class ProjectGame
     // Keep the start and its builders when the player changes stage. Drop
     // later sectors so a round trip through the menu cannot pin three routes.
     sealed record PassStart(RoadSection?[] Sections, List<LiveReflection> Probes,
-        Func<int, RoadSection> Section, Func<int, Batch[]> Verge);
+        Func<int, RoadSection> Section, Func<int, Batch[][]> Verge);
     readonly PassStart?[] starts = new PassStart?[3];
 
     void BuildPass()
@@ -371,11 +371,17 @@ public sealed partial class ProjectGame
         prepareVerge = strip =>
         {
             var seed = new Random(7193 + strip + car.Stage * 5821);
+            // Keep the original per-20 m random sequence and placements, but
+            // admit stones and individual blades in smaller groups on approach.
+            return [VergeHalf(strip, 0, seed), VergeHalf(strip, 10, seed)];
+        };
+        Batch[] VergeHalf(int strip, int first, Random seed)
+        {
             Dictionary<Mesh, List<Instance>> near = [];
-            var stones = new Instance[20 * 2 * 7];
+            var stones = new Instance[10 * 2 * 7];
             int count = 0;
             Vector4 tint = car.Stage switch { 1 => new(1.4f, 1.46f, 1.65f, 1), 2 => new(.89f, .58f, .27f, 1), _ => new(.56f, .69f, .37f, 1) };
-            for (int j = 0; j < 20; j++)
+            for (int j = first; j < first + 10; j++)
             {
                 float s = strip + j;
                 for (int side = -1; side <= 1; side += 2)
@@ -397,7 +403,7 @@ public sealed partial class ProjectGame
             foreach (var (mesh, group) in near)
                 batches[slot++] = new(mesh, [.. group]) { StaticTransforms = true, Layers = 4, ShadowCascades = 1 };
             return batches;
-        };
+        }
         prepareSection = start =>
         {
             RoadSection section = new();
@@ -642,27 +648,28 @@ public sealed partial class ProjectGame
                 int kind = Array.IndexOf(trees, mesh);
                 bool leaves = mesh.Source?.Part is "leaves_lod2" or "leaves_autumn_lod2";
                 bool branches = mesh.Source?.Part == "branches_lod2";
+                bool treeTrunk = mesh.Source?.Part == "trunk_lod2";
                 // The second tree line shares one coarse draw per species.
                 bool backdrop = mesh == sapling || Array.IndexOf(far, mesh) >= 0;
-                bool canopy = kind >= 0 || leaves || branches || backdrop;
+                bool canopy = kind >= 0 || leaves || branches || treeTrunk || backdrop;
                 bool small = mesh == grass || mesh == bolt || mesh == fern || mesh == stump || mesh == stone || mesh == boulder || mesh == rock || mesh == cutEnd;
                 if (!canopy && !small)
                 {
                     var batch = new Batch(mesh, [.. instances]) { StaticTransforms = true };
                     if (mesh == box || mesh == post || mesh == wood || mesh == railSteel || mesh == ridge || mesh == arrow)
-                        section.roadside.Add(new(start + 50, batch, null, null, float.PositiveInfinity, 20));
+                        // Supports, beams and the road they border arrive together.
+                        section.roadside.Add(new(start + 50, batch, null, null, float.PositiveInfinity, 50));
                     else
                         fixedParts.Add(batch);
                     continue;
                 }
                 Mesh? middle = kind switch { 1 => mediumPine, 2 => mediumYoung, _ => null };
                 Mesh? distant = kind switch { 0 => far[0], 1 => far[1], 2 => sapling, _ => leaves ? DistantCrown(mesh) : null };
-                float radius = backdrop ? float.PositiveInfinity : branches ? 96 : leaves ? 66 : canopy ? 54 :
-                    mesh == bolt ? 25 : mesh == grass ? 39 : mesh == fern ? 46 : 65;
-                // Group by station. Sparse objects share a single draw across
-                // the section, with a margin to keep the nearest end in range.
-                int span = mesh == grass || mesh == fern || mesh == bolt ? 25 :
-                    kind >= 0 || leaves ? 50 : 100;
+                float radius = backdrop || treeTrunk ? float.PositiveInfinity : branches ? 102 : leaves ? 68 : canopy ? 56 :
+                    mesh == bolt ? 30 : mesh == grass ? 44 : mesh == fern ? 51 : 74;
+                // These are visibility intervals, not draws. Use narrow intervals
+                // near the road to keep the nearest tree from switching late.
+                int span = backdrop ? 50 : kind >= 0 || mesh == fern || mesh == grass || mesh == bolt ? 10 : 20;
                 int first = 0;
                 while (first < instances.Count)
                 {
@@ -679,7 +686,7 @@ public sealed partial class ProjectGame
                         ShadowCascades = mesh == bolt || mesh == grass ? 1 :
                             mesh == fern || mesh == stone || mesh == stump ? 3 : Batch.AllCascades
                     };
-                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, radius, span == 100 ? 20 : 0,
+                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, radius, 0,
                         small ? DetailBounds(batch) : null));
                     first = next;
                 }
