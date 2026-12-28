@@ -151,7 +151,7 @@ The [reflection test](../tests/reflections-smoke.cs) draws a [fixture](../tests/
 - A probe transition: nine positions across the blend band must match the linear blend of the two probes within 0.02.
 - HDR history, and a six-frame pan across wet stone with TAA, AO, SSR and probes together. The desktop and browser must agree on every shot within 12/255 at the 99th percentile.
 
-The [live reflection test](../tests/live-reflections-smoke.cs) draws a red car and a green person that pass a polished floor and a puddle, on the desktop and in the browser, with and without MSAA. It checks:
+The [live reflection test](../tests/live-reflections-smoke.cs) draws a red car and a green person that pass a polished floor and a puddle, on the desktop and in the browser at review quality. It checks:
 
 - That both reflections cover the place of the mirrored world, with the pair in the picture, after the camera has turned away from it, with HDR and with screen reflections.
 - That a frame after `ResetHistory()` matches the frame that playing drew.

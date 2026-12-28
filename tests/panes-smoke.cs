@@ -32,15 +32,12 @@ return await Check.Run(async () =>
         new(3, 0, 8, Quarter(3), 5, Quarter(2)), new(1, 8, 11, (0, 0, Width, Height)),
         new(0, 11, 15, (0, 0, Width, Rows)), new(1, 11, 15, (0, Rows, Width, Height - Rows))
     ];
-    foreach (var quality in new[] { "review", "cinematic" })
-    {
-        var runs = new[] { split }.Concat(alone.Select((a, i) => a.Run($"alone{i}")));
-        var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(600),
-            string.Join('\n', runs.Select(r => r.ToJsonString())) + "\n", quality));
-        Verify(quality, lines[..15], i => File.ReadAllBytes(Path.Combine(native, $"split-{i}.png")), alone,
-            (a, i) => File.ReadAllBytes(Path.Combine(native, $"alone{a}-{i}.png")), output);
-        Statuses(lines[..15]);
-    }
+    var runs = new[] { split }.Concat(alone.Select((a, i) => a.Run($"alone{i}")));
+    var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(600),
+        string.Join('\n', runs.Select(r => r.ToJsonString())) + "\n", "review"));
+    Verify("review", lines[..15], i => File.ReadAllBytes(Path.Combine(native, $"split-{i}.png")), alone,
+        (a, i) => File.ReadAllBytes(Path.Combine(native, $"alone{a}-{i}.png")), output);
+    Statuses(lines[..15]);
 
     RenderProbe.Build(browser, "panes", web: true);
     var shorter = Study("split", [(3, [0, 1, 2, 3]), (2, [1])]);

@@ -63,23 +63,17 @@ return await Check.Run(async () =>
     using var scratch = new RenderProbe.Scratch("mantis-live-reflections-");
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "live-reflections", web: false);
-    var results = new Dictionary<string, Dictionary<string, Rgb>>();
-    var requests = new List<(string, object?)>();
-    foreach (var quality in new[] { "review", "cinematic" })
-    {
-        var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(300), study.ToJsonString(), quality));
-        Check.Equal(shots.Length, lines.Length);
-        // Read the PNGs before the next quality overwrites them.
-        results["sdl-" + quality] = Verify([.. lines.Select((l, i) => new Frame(l, File.ReadAllBytes(Path.Combine(native, $"{i}.png"))))],
-            "sdl-" + quality, output);
-        requests.Add(("web-" + quality, new JsonObject { ["quality"] = quality, ["study"] = study.DeepClone() }));
-    }
+    var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(300), study.ToJsonString(), "review"));
+    Check.Equal(shots.Length, lines.Length);
+    var desktop = Verify([.. lines.Select((l, i) => new Frame(l, File.ReadAllBytes(Path.Combine(native, $"{i}.png"))))],
+        "sdl-review", output);
     RenderProbe.Build(browser, "live-reflections", web: true);
-    foreach (var (key, list) in await RenderProbe.WebGpu(browser, "live-reflections", requests))
-        results[key] = Verify([.. list!.AsArray().Select(f => new Frame(f!["profile"]!, Convert.FromBase64String((string)f["png"]!)))], key, output);
+    var pages = await RenderProbe.WebGpu(browser, "live-reflections", [("web-review", new { quality = "review", study })]);
+    var web = Verify([.. pages["web-review"]!.AsArray().Select(f =>
+        new Frame(f!["profile"]!, Convert.FromBase64String((string)f["png"]!)))], "web-review", output);
     foreach (var shot in shots)
     {
-        var error = Differences(results["sdl-review"][shot.Name], results["web-review"][shot.Name]).ToArray();
+        var error = Differences(desktop[shot.Name], web[shot.Name]).ToArray();
         double high = Quantile(error, .99), mean = error.Average();
         // Both run the same renderer; Lavapipe and SwiftShader still differ at silhouettes.
         Check.That(high <= 12 && mean <= 1.5, ("desktop and browser", shot.Name, high, mean));

@@ -76,7 +76,7 @@ A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md
 
 ## What it saves
 
-[`tests/impostor-smoke.cs`](../tests/impostor-smoke.cs) draws a wood of 2,400 trees at 1920 × 1080. The trees are about 100 pixels high at its edge and 25 at its far end. The median of 20 frames with a moving eye, on llvmpipe with four cores:
+[`tests/impostor-smoke.cs`](../tests/impostor-smoke.cs) checks triangle counts and depth prepass images for 2,400 trees at 960 × 540. An earlier benchmark drew the same wood at 1920 × 1080 with a moving camera. The table shows median times across 20 frames on four-core llvmpipe.
 
 | | Triangles | Frame |
 | --- | --- | --- |

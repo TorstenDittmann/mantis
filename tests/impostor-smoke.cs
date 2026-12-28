@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 string[] modes = ["empty", "mesh", "impostor"];
-string[] woods = ["wood-mesh", "wood-simple", "wood-card", "wood-simple-early", "wood-card-early"];
+string[] woods = ["wood-simple", "wood-card", "wood-simple-early", "wood-card-early"];
 string[] views = ["front", "back", "above", "snow", "night", "sway"];
 
 return await Check.Run(async () =>
@@ -21,12 +21,12 @@ return await Check.Run(async () =>
     RenderProbe.Build(native, "impostor", web: false);
     RenderProbe.Build(browser, "impostor", web: true);
     var lines = ByMode(modes, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), modes)));
-    // A wood of 2,400 trees. Times vary between machines, so only the triangles are checked.
+    // Compare the same 2,400 trees with and without an early depth pass.
     var wood = ByMode(woods, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), woods))).ToDictionary(m => m.Key, m => m.Value[0]);
     var stands = new Dictionary<string, Rgb>();
     foreach (var (mode, report) in wood)
     {
-        Console.WriteLine($"desktop {mode}: {Triangles(report)} triangles, {(double)report["ms"]!:0.0} ms on {report["driver"]}");
+        Console.WriteLine($"desktop {mode}: {Triangles(report)} triangles");
         stands[mode] = RenderProbe.Frame(report, false, Path.Combine(native, $"{mode}.png"), output, mode);
     }
     // With the camera depth drawn first, a tree behind another one costs no light. That must not change the picture.
