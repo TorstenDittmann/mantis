@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # The guides and the list of releases come from docs.
-    paths: ['website/**', 'docs/*.md']
+    paths: ['website/**', 'docs/*.md', '.github/workflows/deploy.yml']
   workflow_dispatch:
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
       - uses: jdx/mise-action@v5
         if: steps.player.outputs.cache-hit != 'true'
         with:
-          install_args: dotnet rust cargo:naga-cli
+          install_args: dotnet python rust cargo:naga-cli
       - name: Export
         if: steps.player.outputs.cache-hit != 'true'
         env:
@@ -56,6 +56,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y glslang-tools
           dotnet workload install wasm-tools
+          # Hush has JPEG textures, which the CLI converts with Pillow.
+          python3 -m pip install Pillow
           if [ "$PLAYER" = scenes ]; then
             dotnet run website/export.cs -- --films
           else
