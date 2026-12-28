@@ -97,6 +97,45 @@ public sealed class ResidentGroupsTests
         Assert.Empty(street.Scene.Upcoming);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PartsPackedInTheBackgroundShareTheInstancesOfTheirLevels(bool wait)
+    {
+        var (world, groups, scene) = (new ResidentScene(), new ResidentGroups(), new Scene { Lighting = new Lighting() });
+        Mesh fine = new([.. Geometry.Cube.Vertices], [.. Geometry.Cube.Indices]), coarse = new([.. Geometry.Cube.Vertices], [.. Geometry.Cube.Indices]);
+        ResidentPart Part(float x, int count)
+        {
+            var part = new ResidentPart();
+            Instance[] instances = [.. Enumerable.Repeat(new Instance(Matrix4x4.CreateTranslation(x, 0, 0), Vector4.One), count)];
+            part.In(world).Add(new Batch(fine, instances), until: 20);
+            part.In(world).Add(new Batch(coarse, instances), from: 20);
+            return part;
+        }
+        int first = groups.Add(Part(1, 3));
+        groups.Add(Part(2, 2));
+        Batch[] Frame()
+        {
+            scene.Batches.Clear();
+            groups.Update(scene, wait);
+            world.AppendTo(scene);
+            return [.. scene.Batches];
+        }
+        void Check(params float[] x)
+        {
+            var frame = Frame();
+            for (var clock = Stopwatch.StartNew(); groups.Pending != 0 && clock.Elapsed.TotalSeconds < 30; Thread.Sleep(1)) frame = Frame();
+            Assert.Equal([fine, coarse], frame.Select(static b => b.Mesh));
+            Assert.Equal(x, frame[0].Instances.Select(static i => i.Model.M41));
+            Assert.Same(frame[0].Instances, frame[1].Instances);
+        }
+        Check(1, 1, 1, 2, 2);
+        groups.Replace(first, () => Part(3, 1));
+        Check(3, 2, 2);
+        groups.Replace(first, () => Part(4, 2));
+        Check(4, 4, 2, 2);
+    }
+
     [Fact]
     public void WaitingAndImmediateReplacementsShowInTheSameFrame()
     {

@@ -2,7 +2,6 @@
   import { agentConfig, agentPrompt, install, setupPrompt } from "#lib/site.ts";
   import Code from "#lib/site/Code.svelte";
   import Head from "#lib/site/Head.svelte";
-  import Starter from "#lib/site/Starter.svelte";
 </script>
 
 <Head
@@ -26,7 +25,7 @@
   </section>
   <div class="w st">
     <ol class="steps">
-      {#each install as step, i (step.t)}
+      {#each install as step (step.t)}
         <li>
           <h3>{step.t}</h3>
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -37,7 +36,6 @@
             <p>{@html part.p}</p>
             {#if part.code}<Code text={part.code} />{/if}
           {/each}
-          {#if i === 2}<Starter />{/if}
         </li>
       {/each}
     </ol>
@@ -54,8 +52,8 @@
         </p>
         <Code text={agentConfig} lang="json" />
         <p>
-          Then try this prompt on the starter game. The first difference is one
-          more rescue at tick 15.
+          Then try this prompt on the new game. The first difference is where the
+          character stands at tick 42.
         </p>
         <Code text={agentPrompt} lang="text" wrap />
       </div>

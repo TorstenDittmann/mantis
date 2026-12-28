@@ -53,7 +53,7 @@ public static partial class Program
         host.UploadCacheLimit = 8L << 20;
         host.GpuDriven = mode == "gpu";
         host.GpuDrivenShadows = host.GpuDrivenViews = true;
-        host.ViewScratchLimit = frame switch { 12 => 0, 13 => 3000, _ => 64L << 20 };
+        host.ViewScratchLimit = frame switch { 12 => 0, 13 => 400, _ => 64L << 20 };
         if (frame < Route.Length)
         {
             var (tick, count) = Route[frame];

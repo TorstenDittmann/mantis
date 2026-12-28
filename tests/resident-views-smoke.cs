@@ -39,7 +39,7 @@ return await Check.Run(async () =>
             long bytes = (long)gpu[i]["viewScratchBytes"]!;
             Check.Equal(compact, bytes > 0);
             Check.Equal(compact, (int)gpu[i]["viewIndirectDrawCalls"]! > 0);
-            if (i == 13) Check.That(bytes <= 3000 && bytes < (long)gpu[11]["viewScratchBytes"]!);
+            if (i == 13) Check.That(bytes <= 400 && bytes < (long)gpu[11]["viewScratchBytes"]!, bytes);
             if (browser) Check.That(gpu[i]["viewVisible"] == null);
             else
             {

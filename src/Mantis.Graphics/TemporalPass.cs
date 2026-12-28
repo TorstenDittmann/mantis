@@ -558,7 +558,7 @@ public partial class GpuHost
                     BindVertexTextures(pass, moved);
                 }
                 bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
-                bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
+                bindings[1] = indirect != null ? VisibleInstances(pass, indirect) : PlainInstances(pass, instances);
                 bindings[2] = batch.Clusters != null ? bindings[0] : new() { Buffer = PreviousVertexBuffer(mesh) };
                 // Resident pages are immutable and their visible transforms can be reordered.
                 // Direct draws can animate the data packed into a static transform's last row.
@@ -579,7 +579,7 @@ public partial class GpuHost
                     if (indirect.Blends)
                     {
                         BindGPUGraphicsPipeline(pass, bound = Specialized(general, dissolve: true, depth: true, sharp: sharp, cut: cut));
-                        bindings[3].Offset = bindings[1].Offset += indirect.FadeOffset * 80;
+                        bindings[3] = bindings[1] = VisibleInstances(pass, indirect, dissolving: true);
                         BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
                         DrawResident(pass, indirect, stage, dissolving: true);
                     }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
@@ -66,7 +67,36 @@ public sealed class ResidentScene
         bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap,
         int Layers, bool ReceiveSunShadow);
     internal sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks,
-        LodRange? Parent, RangeMetric Metric, bool Blend = false, float[]? Reaches = null);
+        LodRange? Parent, RangeMetric Metric, bool Blend = false, float[]? Reaches = null)
+    {
+        // Weak in the array, so a source that nobody needs any more can go.
+        private static readonly ConditionalWeakTable<Instance[], object> Origins = new();
+        private Instance[] _from = Batch.Instances;
+        private int _first;
+
+        /// <summary>The registration. Read its instances through <see cref="Instances"/>.</summary>
+        public Batch Batch { get; private set; } = Batch;
+        public readonly int Count = Batch.Instances.Length;
+        /// <summary>Equal for cells that were registered with the same array.</summary>
+        public readonly object Origin = Origins.GetValue(Batch.Instances, static _ => new());
+        private InstanceBlocks _bounds = InstanceBlocks.Of(Batch);
+        public ReadOnlySpan<Instance> Instances => _from.AsSpan(_first, Count);
+
+        /// <summary>The boxes of the instances. They are measured again after an edit of the mesh.</summary>
+        public InstanceBlocks Bounds => _bounds.Current(Batch.Mesh, Count, Batch.InstanceRevision) ? _bounds
+            : _bounds = InstanceBlocks.Of(Batch with { Instances = Instances.ToArray() });
+
+        // A game can write to its array between two registrations, so the same array alone is not enough.
+        public bool SameInstances(Cell other) => Origin == other.Origin && (_from == other._from && _first == other._first
+            || MemoryMarshal.AsBytes(Instances).SequenceEqual(MemoryMarshal.AsBytes(other.Instances)));
+
+        // The page has a copy now, so let go of the array the game registered.
+        public void Move(Instance[] packed, int first)
+        {
+            (_from, _first) = (packed, first);
+            if (Batch.Instances.Length != 0) Batch = Batch with { Instances = [] };
+        }
+    }
     internal sealed class Page(Key key)
     {
         public readonly Key Key = key;
@@ -74,7 +104,20 @@ public sealed class ResidentScene
         public readonly SortedDictionary<long, Cell> Cells = [];
         public int Count, Blocks;
         public Batch? Packed, Previous;
-        public bool Fits(Cell cell, int limit) => Count + cell.Batch.Instances.Length <= limit && Blocks + cell.Blocks <= MaxBlocks;
+
+        /// <summary>Draw this from now on. The cells keep their place in it instead of the arrays they came with.</summary>
+        public Batch Show(in Batch packed)
+        {
+            Packed = packed;
+            int first = 0;
+            foreach (var cell in Cells.Values)
+            {
+                cell.Move(packed.Instances, first);
+                first += cell.Count;
+            }
+            return packed;
+        }
+        public bool Fits(Cell cell, int limit) => Count + cell.Count <= limit && Blocks + cell.Blocks <= MaxBlocks;
     }
     private readonly Dictionary<Key, List<Page>> _pages = [];
     private readonly Dictionary<long, Page> _locations = [];
@@ -167,7 +210,7 @@ public sealed class ResidentScene
         _order = null;
         _drawn = null;
         var cell = page.Cells[handle];
-        page.Count -= cell.Batch.Instances.Length;
+        page.Count -= cell.Count;
         page.Blocks -= cell.Blocks;
         page.Cells.Remove(handle);
         // Never replay cells which have been evicted.
@@ -239,11 +282,11 @@ public sealed class ResidentScene
 
     internal void Put(long handle, in Key key, Cell cell)
     {
-        int instances = cell.Batch.Instances.Length;
+        int instances = cell.Count;
         if (_locations.TryGetValue(handle, out var current) && current.Key == key)
         {
             var old = current.Cells[handle];
-            int count = current.Count - old.Batch.Instances.Length + instances;
+            int count = current.Count - old.Count + instances;
             int size = current.Blocks - old.Blocks + cell.Blocks;
             if (count <= PageCapacity && size <= MaxBlocks)
             {
@@ -288,7 +331,7 @@ public sealed class ResidentScene
     internal void Hold()
     {
         var shown = new List<Batch>();
-        foreach (var page in Ordered()) shown.Add(page.Packed ??= Pack(page));
+        foreach (var page in Ordered()) shown.Add(page.Packed ?? page.Show(Pack(page)));
         _held = shown;
         _drawn = null;
     }
@@ -367,7 +410,7 @@ public sealed class ResidentScene
             // Detail levels and parts of the same objects change together, and their pages hold the same instances.
             // One copy of them and their reaches serves all, in memory and on the GPU. Each level still has its own
             // bounds and visibility tests.
-            Dictionary<(Instance[], float[]?), Page>? levels = null;
+            Dictionary<(object, float[]?), Page>? levels = null;
             foreach (var page in pages)
             {
                 if (page.Packed == null)
@@ -387,15 +430,15 @@ public sealed class ResidentScene
                     {
                         levels ??= [];
                         var first = page.Cells.Values.First();
-                        var key = (first.Batch.Instances, first.Reaches);
+                        var key = (first.Origin, first.Reaches);
                         if (levels.TryGetValue(key, out var other) && SamePlants(page, other, out sameBoxes))
                             shared = other.Packed!.Value.Resident;
                         else levels[key] = page;
                     }
-                    page.Packed = Pack(page, shared, sameBoxes);
+                    page.Show(Pack(page, shared, sameBoxes));
                     page.Previous = null;
                 }
-                drawn.Add(page.Packed.Value);
+                drawn.Add(page.Packed!.Value);
             }
         }
         _drawnDistance = false;
@@ -405,14 +448,14 @@ public sealed class ResidentScene
     }
 
     // One matching cell is only a hint. Mesh parts can split across pages at different places.
-    private static bool SamePlants(Page a, Page b, out bool sameBoxes)
+    internal static bool SamePlants(Page a, Page b, out bool sameBoxes)
     {
         sameBoxes = true;
         if (a.Cells.Count != b.Cells.Count) return false;
         using var other = b.Cells.Values.GetEnumerator();
         foreach (var cell in a.Cells.Values)
         {
-            if (!other.MoveNext() || cell.Batch.Instances != other.Current.Batch.Instances || cell.Reaches != other.Current.Reaches)
+            if (!other.MoveNext() || !cell.SameInstances(other.Current) || cell.Reaches != other.Current.Reaches)
                 return false;
             sameBoxes &= cell.DistanceBox == other.Current.DistanceBox;
         }
@@ -421,7 +464,7 @@ public sealed class ResidentScene
 
     internal Batch Pack(Page page) => Pack(page, null, false);
 
-    private Batch Pack(Page page, ResidentPage? shared, bool sameBoxes)
+    internal Batch Pack(Page page, ResidentPage? shared, bool sameBoxes)
     {
         // Each cell fills its entire slice before the new immutable array is published.
         var instances = shared?.Instances ?? GC.AllocateUninitializedArray<Instance>(page.Count);
@@ -451,7 +494,7 @@ public sealed class ResidentScene
         foreach (var cell in page.Cells.Values)
         {
             var batch = cell.Batch;
-            if (shared == null) batch.Instances.CopyTo(instances, first);
+            if (shared == null) cell.Instances.CopyTo(instances.AsSpan(first));
             batch.Data?.CopyTo(data!, first);
             batch.Lightmap?.Charts.CopyTo(charts!, first);
             if (shared == null && cell.Reaches != null)
@@ -459,7 +502,7 @@ public sealed class ResidentScene
                 if (reaches == null) Array.Fill(reaches = new Vector4[(page.Count + 3) / 4], new(float.MaxValue));
                 cell.Reaches.CopyTo(MemoryMarshal.Cast<Vector4, float>(reaches.AsSpan())[first..]);
             }
-            var blocks = batch.Bounds == null ? InstanceBlocks.Of(batch) : null;
+            var blocks = batch.Bounds == null ? cell.Bounds : null;
             int parent = ParentIndex(cell.Parent);
             for (int i = 0; i < cell.Blocks; i++)
             {
@@ -467,11 +510,11 @@ public sealed class ResidentScene
                 low = Vector3.Min(low, bounds.Min);
                 high = Vector3.Max(high, bounds.Max);
                 int offset = i * InstanceBlocks.Size;
-                int count = Math.Min(InstanceBlocks.Size, batch.Instances.Length - offset);
+                int count = Math.Min(InstanceBlocks.Size, cell.Count - offset);
                 records[index++] = new(bounds.Min, first + offset, bounds.Max, ResidentBlock.Pack(count, parent, cell.Metric, cell.Blend),
                     cell.DistanceBox.Min, cell.From, cell.DistanceBox.Max, cell.Until);
             }
-            first += batch.Instances.Length;
+            first += cell.Count;
         }
         if (parents != null)
         {

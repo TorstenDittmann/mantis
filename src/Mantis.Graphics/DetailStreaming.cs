@@ -81,6 +81,8 @@ public partial class GpuHost
     private void BeginDetails(Scene scene)
     {
         _swapped.Clear();
+        // A menu may show no stream for minutes, and a stopped load would hold what it read all that time.
+        _stopping.RemoveAll(static s => s.Load.IsCompleted);
         if (scene.Details is not { } stream)
         {
             if (!_preparing) DropDetails();
@@ -313,7 +315,6 @@ public partial class GpuHost
 
     private long DetailCpu()
     {
-        _stopping.RemoveAll(static s => s.Load.IsCompleted);
         long total = 0;
         foreach (var (_, bytes) in _stopping) total += bytes;
         foreach (var detail in _details.Values)
@@ -482,7 +483,7 @@ public partial class GpuHost
             work = () =>
             {
                 var (chain, native) = ChooseEncoding(storedLevels.Load(preview, format, levels, stop.Token), key.Srgb);
-                return new([], chain, native, chain.Data.Length, chain.Data.Length, levels);
+                return new([], chain, native, chain.Bytes, chain.Bytes, levels);
             };
         }
         if (!OperatingSystem.IsBrowser())

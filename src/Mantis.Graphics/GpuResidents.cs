@@ -82,6 +82,13 @@ public partial class GpuHost
         public bool Blends;
         public int Survivors => Batch.Instances.Length * (Blends ? 2 : 1);
         public uint FadeOffset => Blends ? (uint)Batch.Instances.Length : 0;
+        // A word for each solid instance, then four for each that dissolves. Ranges are a multiple of four words, so the
+        // second draw can start at any.
+        public int FadeWords => Batch.Instances.Length + 3 & ~3;
+        public int VisibleWords => FadeWords + (Blends ? 4 * Batch.Instances.Length : 0);
+        /// <summary>It lives as long as its page is in the scene, and its instances never change. A copy that carries data
+        /// in its transforms can.</summary>
+        public bool Keeps => View == MainView && Instances == Batch.Instances;
     }
 
     private LodProjection _lod;
@@ -157,14 +164,14 @@ public partial class GpuHost
         if (secondary != null)
         {
             if (!page.Intersects(vp)) return;
-            long bytes = CompactBytes(page, batch.Instances.Length, batch.Data != null || batch.Lightmap != null);
+            long bytes = CompactBytes(page, batch.Instances.Length, batch.Data != null || batch.Lightmap != null ? batch.Instances.Length : 0);
             if (ViewScratchBytes + bytes > ViewScratchLimit) return;
             ViewScratchBytes += bytes;
         }
         else if (view != MainView)
         {
             if (!page.Intersects(vp)) return;
-            long bytes = CompactBytes(page, batch.Instances.Length, false);
+            long bytes = CompactBytes(page, batch.Instances.Length, 0);
             if (ShadowScratchBytes + bytes > ShadowScratchLimit) return;
             ShadowScratchBytes += bytes;
         }
@@ -229,8 +236,8 @@ public partial class GpuHost
     // Four draws, then what mark keeps for each block.
     private static int ArgumentBytes(ResidentPage page) => (DrawWords + page.BlockCount * MarkWords) * sizeof(uint);
 
-    private static long CompactBytes(ResidentPage page, int count, bool attributes) =>
-        ArgumentBytes(page) + count * (attributes ? 96L : 80L);
+    private static long CompactBytes(ResidentPage page, int words, int attributes) =>
+        ArgumentBytes(page) + (words + 3L & ~3L) * sizeof(uint) + attributes * 16L;
 
     private ResidentTarget? ResidentTargetFor(in Batch batch, int view = MainView) =>
         batch.Resident is { } page && GpuDriven && CullInstances &&
@@ -290,7 +297,8 @@ public partial class GpuHost
         // Two draws for the color passes, then two for the others.
         bool color = stage is FrameStage.Opaque or FrameStage.Views;
         var start = color ? target.Starts.Color : target.Starts.Depth;
-        if (dissolving && start.Instance != 0) start = start with { Instance = start.Instance + target.FadeOffset };
+        if (dissolving && start.Instance != 0) start = start with { Instance = (start.Instance + (uint)target.FadeWords) / 4 };
+        PlanDirectInstances(pass, target, stage);
         DrawGPUIndexedPrimitivesIndirect(pass, target.List!.Draws.Handle, ((uint)target.Arguments + (color ? 0u : 10u) + (dissolving ? 5u : 0u)) * 4, start);
         target.Stages |= 1 << (int)stage;
         if (stage == FrameStage.Views) ViewIndirectDrawCalls++;
@@ -301,6 +309,15 @@ public partial class GpuHost
         }
         IndirectDrawCalls++;
         DrawCalls++;
+    }
+
+    // Pages of lights and secondary cameras draw directly when their lists are full, with programs that read whole instances.
+    private void PlanDirectInstances(nint pass, ResidentTarget target, FrameStage stage)
+    {
+        if (!_preparing || stage is not (FrameStage.Shadow or FrameStage.Views)) return;
+        SetGPUInstanceLayout(pass, GPUInstanceLayout.Full);
+        DrawGPUIndexedPrimitives(pass, (uint)target.Batch.Mesh.IndexCount, 1, 0, 0, 0);
+        SetGPUInstanceLayout(pass, GPUInstanceLayout.Index, target.List!.Sources.Buffer.Handle);
     }
 
     private void DownloadResidentCounts(nint commands)

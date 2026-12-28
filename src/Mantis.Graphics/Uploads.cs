@@ -11,6 +11,8 @@ public partial class GpuHost
     private readonly Dictionary<object, GeometryUpload> _buffers = [];
     // What this upload uses and _buffers did not hold when it was asked for. A buffer notes its own use.
     private readonly HashSet<object> _visible = [];
+    // Instances of resident pages. Whether they need a buffer of their own depends on what else reads them.
+    private readonly HashSet<Instance[]> _residentInstances = [];
     private ulong _uploads;
     private readonly List<(object Source, int Size, GeometryUpload Existing, ulong Revision, GeometryForm Form)> _pending = [];
     private readonly List<(object Source, GeometryUpload Buffer)> _retired = [];
@@ -37,7 +39,8 @@ public partial class GpuHost
 
     /// <summary>Unique vertex, index and instance buffers held by the most recently drawn scene.</summary>
     public int GeometryBuffers => _buffers.Count;
-    /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
+    /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies. The instances of
+    /// resident pages that GPU culling reads are in shared buffers instead, see <see cref="ResidentScratchBytes"/>.</summary>
     public long GeometryBytes { get; private set; }
     /// <summary>Number of instance buffer regions staged in this upload.</summary>
     public int InstanceUploadCopies { get; private set; }
@@ -94,6 +97,8 @@ public partial class GpuHost
         UploadCacheHits = 0;
         TrimUploads(UploadCacheLimit);
         _visible.Clear();
+        _residentInstances.Clear();
+        _keptInstances = 0;
         _uploads++;
         _pending.Clear();
         _neededImages.Clear();
@@ -200,6 +205,9 @@ public partial class GpuHost
                 ResidentScratchBytes += target.Bytes;
                 continue;
             }
+            // Planning a scene must not cost the shown one its lists.
+            if (_preparing) continue;
+            if (UploadCacheLimit > 0) KeepInstances(commands, target);
             ReleaseResident(target);
             _residentTargets.Remove(key);
         }
@@ -215,6 +223,9 @@ public partial class GpuHost
             foreach (var batch in upcoming) QueueUpcoming(batch);
         foreach (var batch in _preload ?? []) QueueUpcoming(batch);
         _preload = null;
+        // The shared buffers have what the camera's lists name. A buffer that exists still serves them this frame.
+        foreach (var placed in _residentInstances)
+            if (!Shares(placed, out bool ready) || !ready && (_buffers.ContainsKey(placed) || _idle.ContainsKey(new(placed)))) Queue(placed);
 
         void QueueUpcoming(in Batch batch)
         {
@@ -268,7 +279,7 @@ public partial class GpuHost
             if (_preparing || buffer.Used == _uploads) continue;
             _buffers.Remove(array);
             if (Pin(array, buffer)) continue;
-            if (UploadCacheLimit > 0 && !_evicted.Contains(array) && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
+            if (UploadCacheLimit > 0 && !(array is Instance[] placed && _residentInstances.Contains(placed)) && !_evicted.Contains(array) && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
                 GeometryStore<Vertex> or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector3[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
                 Retain(new(new(array), buffer, default))) continue;
             if (_pending.Count != 0 && _retired.Count < 64 && !IsGPUBufferShared(buffer.Handle) && IsGPUBufferHeldOnce(buffer.Handle)) _retired.Add((array, buffer));
@@ -390,7 +401,8 @@ public partial class GpuHost
         void QueueInstances(in Batch batch)
         {
             var drawn = DataInstances.Of(batch, out ulong revision);
-            Queue(drawn, revision);
+            if (batch.Resident != null && drawn == batch.Instances && revision == 0) _residentInstances.Add(drawn);
+            else Queue(drawn, revision);
             // The programs without a surface function take plain transforms.
             if (drawn != batch.Instances && (!scene.Lighting.HasValue || (batch.Passes & RenderPass.Overlay) != 0))
                 Queue(batch.Instances, batch.InstanceRevision);
@@ -651,6 +663,7 @@ public partial class GpuHost
             if (closing || !Pin(key, buffer)) ReleaseGPUBuffer(_device, buffer.Handle);
         if (closing) ReleasePinned();
         _dropping.Clear();
+        _droppingImages.Clear();
         _buffers.Clear();
         _visible.Clear();
         _pending.Clear();
@@ -719,6 +732,8 @@ public partial class GpuHost
             CacheOrdered.Remove(store);
         }
         _dropping.Clear();
+        foreach (var image in _droppingImages) image.Release();
+        _droppingImages.Clear();
         _packed.Clear();
         foreach (var area in _areas) area.Submitted();
     }

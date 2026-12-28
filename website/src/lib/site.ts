@@ -545,7 +545,7 @@ export const games: Work[] = [
     "Game",
     "Men with lanterns break into a dark house, and you are what lives there. Crawl over walls and ceilings, put out their lights and take them one by one.",
     "hush",
-    { src: "Hush", uses: ["ai", "lights", "audio"] },
+    { play: "hush.html", src: "Hush", uses: ["ai", "lights", "audio"] },
   ),
   s(
     "expedition",
@@ -580,7 +580,11 @@ export const games: Work[] = [
     "Game",
     "A kart race around the tomatoes for one to four players at one screen. Friends can join in the middle of a lap.",
     "kerfuffle",
-    { src: "Kerfuffle", uses: ["split-screen", "physics"] },
+    {
+      play: "kerfuffle.html",
+      src: "Kerfuffle",
+      uses: ["split-screen", "physics"],
+    },
   ),
   s(
     "switchback",
@@ -588,7 +592,7 @@ export const games: Work[] = [
     "Game",
     "A stunt race on a deck high above a desert, with jumps, a spiral and a loop. After a mistake, go back a few seconds and try again.",
     "switchback",
-    { src: "Switchback", uses: ["rewind", "physics"] },
+    { play: "switchback.html", src: "Switchback", uses: ["rewind", "physics"] },
   ),
   s(
     "holdfast",
@@ -596,7 +600,7 @@ export const games: Work[] = [
     "Game",
     "Climb to the bell of a clock tower while it falls apart.",
     "holdfast",
-    { src: "Holdfast", uses: ["climbing", "physics"] },
+    { play: "holdfast.html", src: "Holdfast", uses: ["climbing", "physics"] },
   ),
   s(
     "deepglow",
@@ -604,7 +608,11 @@ export const games: Work[] = [
     "Game",
     "Dig through a glowing cave, find the three hearts of the mountain and bring them back to the lift.",
     "deepglow",
-    { src: "Deepglow", uses: ["caves", "lights", "water"] },
+    {
+      play: "deepglow.html",
+      src: "Deepglow",
+      uses: ["caves", "lights", "water"],
+    },
   ),
   s(
     "slipface",
@@ -613,9 +621,15 @@ export const games: Work[] = [
     "Drive the last truck of the year over dunes, a drying lake and a snowy pass. Let air out of the tires on sand, and dig when it is stuck.",
     "truck",
     {
+      play: "slipface.html",
       src: "Slipface",
       clip: "truck",
-      shots: ["slipface-dunes", "slipface-sand", "slipface-ruts", "slipface-camp"],
+      shots: [
+        "slipface-dunes",
+        "slipface-sand",
+        "slipface-ruts",
+        "slipface-camp",
+      ],
       uses: ["loose-ground", "terrain", "physics"],
     },
   ),
@@ -625,7 +639,7 @@ export const games: Work[] = [
     "Game",
     "A 2D platformer in a mine that has gone dark. Light six braziers before your torch burns down.",
     "emberdeep",
-    { src: "Emberdeep", uses: ["sprites"] },
+    { play: "emberdeep.html", src: "Emberdeep", uses: ["sprites"] },
   ),
   s(
     "halves",
@@ -633,7 +647,7 @@ export const games: Work[] = [
     "Game",
     "One sword against fruit, statues and a stone gate. Cut everything exactly in half.",
     "halves",
-    { src: "Halves", uses: ["cutting"] },
+    { play: "halves.html", src: "Halves", uses: ["cutting"] },
   ),
   s(
     "gloop",
@@ -641,7 +655,7 @@ export const games: Work[] = [
     "Game",
     "Raspberry jelly wants out of the plumbing and onto a plate. It is wider than the pipes, so it has to squeeze.",
     "gloop",
-    { src: "Gloop", uses: ["soft-bodies"] },
+    { play: "gloop.html", src: "Gloop", uses: ["soft-bodies"] },
   ),
   s(
     "bridge",
@@ -1003,8 +1017,8 @@ export const install: {
   },
   {
     t: "Create a game and play it",
-    p: "<code>new</code> writes a small playable game to <code>MyGame/Game.cs</code>. <code>--watch</code> reloads assets as you edit them. For a plain base instead, add <code>--template</code> with <code>first-person</code>, <code>third-person</code>, <code>platformer</code>, <code>top-down</code> or <code>driving</code>.",
-    code: "mantis new MyGame\nmantis play --project MyGame --watch",
+    p: "This gives you a character in 3D with a camera, a pause menu, settings, sound and saving. The rules are in <code>MyGame/Game.cs</code>, and <code>--watch</code> reloads assets as you edit them. The other bases are <code>first-person</code>, <code>platformer</code>, <code>top-down</code> and <code>driving</code>.",
+    code: "mantis new MyGame --template third-person\nmantis play --project MyGame --watch",
   },
   {
     t: "Export it",
@@ -1018,7 +1032,7 @@ export const setupPrompt = `Set up Mantis, a C# game engine, on this computer an
 1. Run \`dotnet --list-sdks\`. If no 11.x SDK is listed, install the .NET 11 SDK: with \`mise use -g dotnet@11\` if I use mise, otherwise from https://dotnet.microsoft.com/download/dotnet/11.0. Ask me before anything that needs administrator rights.
 2. Install the \`mantis\` command. On macOS and Linux run \`curl -fsSL https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.sh | sh\`. In PowerShell on Windows run \`irm https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.ps1 | iex\`. If it says that it changed the PATH, use the new PATH for your next commands too.
 3. Run \`mantis doctor --json\`. Go on when \`ready\` is true, otherwise fix what it reports.
-4. Ask me for a name and whether I want the small duck rescue game or a plain base: first-person, third-person, platformer, top-down or driving. Create it with \`mantis new NAME\`, plus \`--template BASE\` for a plain base.
+4. Ask me for a name and which base I want: first-person, third-person, platformer, top-down or driving. Create the game with \`mantis new NAME --template BASE\`.
 5. Read NAME/AGENTS.md, then run \`mantis check --project NAME\`.
 6. Add a local MCP server called mantis to your own settings, unless the project already has one. Its command is \`mantis\` and its arguments are \`mcp\`, \`--project\` and the absolute path of the game. Tell me if I have to restart you to load it.
 7. Tell me that \`mantis play --project NAME --watch\` starts the game, and ask what we should build. Look things up with \`mantis docs\`.`;
@@ -1028,7 +1042,7 @@ export const agentConfig = `{
   }
 }`;
 export const agentPrompt =
-  "Read AGENTS.md in MyGame. Check the project through MCP. Run with seed 17 and verification enabled. Inspect duck-1 at tick 15. Change RescueRange from 1 to 2 and run again on the same server. Compare the two runs and explain the first difference.";
+  "Read AGENTS.md in MyGame. Check the project through MCP. Run it with verification enabled. Change WalkSpeed in Game.cs from 3 to 6 and run again on the same server. Compare the two runs and explain the first difference.";
 
 export const roadmap = (
   [

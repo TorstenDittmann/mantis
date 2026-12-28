@@ -4,13 +4,11 @@ on:
   push:
     branches: [main]
     # The guides and the list of releases come from docs.
-    paths: ['website/**', 'docs/*.md']
+    paths: ['website/**', 'docs/*.md', '.github/workflows/deploy.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
-  # orch proves which repository and branch this run is for. No secrets are stored.
-  id-token: write
 
 env:
   MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
@@ -21,24 +19,80 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # Exporting takes most of the time, so each game has a job of its own. The scenes share one.
+  players:
     # A manual run can name another branch.
     if: github.ref == 'refs/heads/main'
+    strategy:
+      # One failed export keeps the others for the next run.
+      fail-fast: false
+      matrix:
+        player: [scenes, Oathbreaker, Spanbreaker, Hush, Kerfuffle, Switchback, Holdfast, Deepglow, Slipface, Emberdeep, Halves, Gloop]
+    name: Export ${{ matrix.player }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # The players take most of the time and change only with the engine, their samples or the export scripts.
+      # A player changes only with the engine, its samples or the export script. Spanbreaker uses the bridge of The Bridge Wakes.
       - uses: actions/cache@v5
-        id: players
+        id: player
         with:
           path: |
             website/static/public/armor
             website/static/public/films
             website/static/public/games
-          key: website-players-${{ hashFiles('global.json', 'mise.toml', 'Directory.Build.props', '.github/workflows/deploy.yml', 'website/export.cs', 'src/**', 'samples/Oathbreaker/**', 'samples/Spanbreaker/**', 'samples/BridgeWakes/**', 'samples/Pelagic/**', 'samples/Ornithopter/**', 'samples/Clerestory/**', 'samples/FirstLight/**') }}
+          key: website-player-${{ matrix.player }}-${{ hashFiles('global.json', 'mise.toml', 'Directory.Build.props', '.github/workflows/deploy.yml', 'website/export.cs', 'src/**') }}-${{ matrix.player == 'scenes' && hashFiles('samples/BridgeWakes/**', 'samples/Pelagic/**', 'samples/Ornithopter/**', 'samples/Clerestory/**', 'samples/FirstLight/**') || matrix.player == 'Spanbreaker' && hashFiles('samples/Spanbreaker/**', 'samples/BridgeWakes/**') || hashFiles(format('samples/{0}/**', matrix.player)) }}
+      - uses: jdx/mise-action@v5
+        if: steps.player.outputs.cache-hit != 'true'
+        with:
+          install_args: dotnet python rust cargo:naga-cli
+      - name: Export
+        if: steps.player.outputs.cache-hit != 'true'
+        env:
+          PLAYER: ${{ matrix.player }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y glslang-tools
+          dotnet workload install wasm-tools
+          # Hush has JPEG textures, which the CLI converts with Pillow.
+          python3 -m pip install Pillow
+          if [ "$PLAYER" = scenes ]; then
+            dotnet run website/export.cs -- --films
+          else
+            dotnet run website/export.cs -- --game "$PLAYER"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: player-${{ matrix.player }}
+          # The common folder of these paths, public, is the root of the artifact.
+          path: |
+            website/static/public/armor
+            website/static/public/films
+            website/static/public/games
+          if-no-files-found: error
+          retention-days: 1
+          # The files are compressed already, or small.
+          compression-level: 1
+
+  deploy:
+    needs: players
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # orch proves which repository and branch this run is for. No secrets are stored.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: player-*
+          path: website/static/public
+          merge-multiple: true
       - uses: actions/cache@v5
         id: previews
         with:
@@ -46,27 +100,22 @@ jobs:
           key: website-previews-${{ hashFiles('website/clips.cs', 'website/static/previews/*.mp4') }}
       - uses: jdx/mise-action@v5
         with:
-          install_args: ${{ steps.players.outputs.cache-hit != 'true' && 'bun dotnet rust cargo:naga-cli' || steps.previews.outputs.cache-hit != 'true' && 'bun dotnet' || 'bun' }}
-      - name: Install media and shader tools
-        if: steps.previews.outputs.cache-hit != 'true' || steps.players.outputs.cache-hit != 'true'
+          install_args: ${{ steps.previews.outputs.cache-hit != 'true' && 'bun dotnet' || 'bun' }}
+      - name: Install media tools
+        if: steps.previews.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg glslang-tools
+          sudo apt-get install -y ffmpeg
       - name: Encode small previews
         if: steps.previews.outputs.cache-hit != 'true'
         run: dotnet run website/clips.cs -- --compact
-      - name: Export the games and scenes
-        if: steps.players.outputs.cache-hit != 'true'
-        run: |
-          dotnet workload install wasm-tools
-          dotnet run website/export.cs
       - name: Build the website
         working-directory: website
         run: |
           bun install --frozen-lockfile
           bun run check
           bun run build
-          for page in games/Oathbreaker games/Spanbreaker armor films/BridgeWakes films/Pelagic films/Ornithopter films/Clerestory; do
+          for page in games/{Oathbreaker,Spanbreaker,Hush,Kerfuffle,Switchback,Holdfast,Deepglow,Slipface,Emberdeep,Halves,Gloop} armor films/BridgeWakes films/Pelagic films/Ornithopter films/Clerestory; do
             test -f "build/public/$page/index.html"
           done
           du -sh build
