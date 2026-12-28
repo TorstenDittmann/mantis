@@ -11,22 +11,8 @@ using System.Text.RegularExpressions;
 using Mantis.TestSupport;
 using Mantis.Tools;
 
-// Two published betas. The newer one has two digits, so sorting versions as text would put beta.9 above it.
-const string Old = "0.4.0-beta.12", Pinned = "0.4.0-beta.13";
-// These kits have no bin folder, so mise needs more than the line in the guide.
-const string MiseConfig = $$$"""
-    [tools]
-    dotnet = "11"
-
-    [tools."github:TorstenDittmann/mantis"]
-    version = "{{{Pinned}}}"
-    prerelease = true
-    version_order = "semver"
-    strip_components = 1
-    bin_path = "bin"
-    depends = ["dotnet"]
-    postinstall = '''{% if os() == "windows" %}{% set kit = "%MISE_TOOL_INSTALL_PATH%" %}{% else %}{% set kit = "$MISE_TOOL_INSTALL_PATH" %}{% endif %}dotnet tool install Mantis.Cli.Local --prerelease --source "{{ kit }}/packages" --tool-path "{{ kit }}/bin"'''
-    """;
+// An old release to update from, and the first one that mise installs with the line in the guide.
+const string Old = "0.4.0-beta.12", Pinned = "0.4.0";
 
 return await Check.Run(() =>
 {
@@ -95,7 +81,7 @@ return await Check.Run(() =>
         var newest = Run(home, mantis, ["--version"]);
         Console.WriteLine($"{shell}: updated {Old} to {newest}");
         Check.That(output.Contains($"Installed Mantis {newest}"), output);
-        Check.That(!newest.StartsWith("0.4.0-beta.") || int.Parse(newest["0.4.0-beta.".Length..]) >= 13, newest);
+        Check.That(!newest.Contains('-'), $"{newest} is a prerelease, although stable releases exist");
 
         // Installing twice must not add the folder twice.
         if (windows)
@@ -135,7 +121,9 @@ return await Check.Run(() =>
     if (args.Contains("--mise"))
     {
         var game = Directory.CreateDirectory(Path.Combine(home, "mise game")).FullName;
-        File.WriteAllText(Path.Combine(game, "mise.toml"), MiseConfig);
+        // The line in the guide takes the newest release that is a day old. Name one, so that a release day does not matter.
+        var line = Block("Install with mise", "sh").Split(' ');
+        Check.That(line is ["mise", "use", .., "github:TorstenDittmann/mantis"], string.Join(' ', line));
         // mise keeps its downloads of .NET, so the folders of the account stay in use, but not its settings.
         environment["MISE_GLOBAL_CONFIG_FILE"] = Path.Combine(home, "none.toml");
         environment["MISE_TRUSTED_CONFIG_PATHS"] = game;
@@ -144,7 +132,7 @@ return await Check.Run(() =>
         environment["MISE_CACHE_DIR"] = Path.Combine(home, "mise cache");
         environment["MISE_STATE_DIR"] = Path.Combine(home, "mise state");
         environment["MISE_DOTNET_ROOT"] = Path.Combine(home, "mise dotnet");
-        Run(game, "mise", ["install"]);
+        Run(game, "mise", [.. line[1..^1], $"{line[^1]}@{Pinned}"]);
         Check.Equal(Pinned, Run(game, "mise", ["exec", "--", "mantis", "--version"]).Split('\n')[^1].Trim());
         Plays(game, "mise", "exec", "--", "mantis");
         Console.WriteLine($"mise: installed {Pinned}");
