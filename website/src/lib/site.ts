@@ -545,7 +545,7 @@ export const games: Work[] = [
     "Game",
     "Men with lanterns break into a dark house, and you are what lives there. Crawl over walls and ceilings, put out their lights and take them one by one.",
     "hush",
-    { src: "Hush", uses: ["ai", "lights", "audio"] },
+    { play: "hush.html", src: "Hush", uses: ["ai", "lights", "audio"] },
   ),
   s(
     "expedition",
@@ -580,7 +580,11 @@ export const games: Work[] = [
     "Game",
     "A kart race around the tomatoes for one to four players at one screen. Friends can join in the middle of a lap.",
     "kerfuffle",
-    { src: "Kerfuffle", uses: ["split-screen", "physics"] },
+    {
+      play: "kerfuffle.html",
+      src: "Kerfuffle",
+      uses: ["split-screen", "physics"],
+    },
   ),
   s(
     "switchback",
@@ -588,7 +592,7 @@ export const games: Work[] = [
     "Game",
     "A stunt race on a deck high above a desert, with jumps, a spiral and a loop. After a mistake, go back a few seconds and try again.",
     "switchback",
-    { src: "Switchback", uses: ["rewind", "physics"] },
+    { play: "switchback.html", src: "Switchback", uses: ["rewind", "physics"] },
   ),
   s(
     "holdfast",
@@ -596,7 +600,7 @@ export const games: Work[] = [
     "Game",
     "Climb to the bell of a clock tower while it falls apart.",
     "holdfast",
-    { src: "Holdfast", uses: ["climbing", "physics"] },
+    { play: "holdfast.html", src: "Holdfast", uses: ["climbing", "physics"] },
   ),
   s(
     "deepglow",
@@ -604,7 +608,11 @@ export const games: Work[] = [
     "Game",
     "Dig through a glowing cave, find the three hearts of the mountain and bring them back to the lift.",
     "deepglow",
-    { src: "Deepglow", uses: ["caves", "lights", "water"] },
+    {
+      play: "deepglow.html",
+      src: "Deepglow",
+      uses: ["caves", "lights", "water"],
+    },
   ),
   s(
     "slipface",
@@ -613,9 +621,15 @@ export const games: Work[] = [
     "Drive the last truck of the year over dunes, a drying lake and a snowy pass. Let air out of the tires on sand, and dig when it is stuck.",
     "truck",
     {
+      play: "slipface.html",
       src: "Slipface",
       clip: "truck",
-      shots: ["slipface-dunes", "slipface-sand", "slipface-ruts", "slipface-camp"],
+      shots: [
+        "slipface-dunes",
+        "slipface-sand",
+        "slipface-ruts",
+        "slipface-camp",
+      ],
       uses: ["loose-ground", "terrain", "physics"],
     },
   ),
@@ -625,7 +639,7 @@ export const games: Work[] = [
     "Game",
     "A 2D platformer in a mine that has gone dark. Light six braziers before your torch burns down.",
     "emberdeep",
-    { src: "Emberdeep", uses: ["sprites"] },
+    { play: "emberdeep.html", src: "Emberdeep", uses: ["sprites"] },
   ),
   s(
     "halves",
@@ -633,7 +647,7 @@ export const games: Work[] = [
     "Game",
     "One sword against fruit, statues and a stone gate. Cut everything exactly in half.",
     "halves",
-    { src: "Halves", uses: ["cutting"] },
+    { play: "halves.html", src: "Halves", uses: ["cutting"] },
   ),
   s(
     "gloop",
@@ -641,7 +655,7 @@ export const games: Work[] = [
     "Game",
     "Raspberry jelly wants out of the plumbing and onto a plate. It is wider than the pipes, so it has to squeeze.",
     "gloop",
-    { src: "Gloop", uses: ["soft-bodies"] },
+    { play: "gloop.html", src: "Gloop", uses: ["soft-bodies"] },
   ),
   s(
     "bridge",

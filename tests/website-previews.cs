@@ -112,18 +112,22 @@ return await Check.Run(async () =>
     await InspectLayout();
 
     // Keep a stalled game launch escapable. The curtain stands in for the large game download.
-    foreach (var name in new[] { "Oathbreaker", "Spanbreaker" })
+    foreach (var name in new[] { "Oathbreaker", "Spanbreaker", "Hush", "Kerfuffle", "Switchback", "Holdfast", "Deepglow", "Slipface", "Emberdeep", "Halves", "Gloop" })
     {
         if (!File.Exists(Path.Combine(root, "public", "games", name, "index.html"))) continue;
         await page.RouteAsync($"**/public/games/{name}/index.html", route =>
             route.FulfillAsync(new() { ContentType = "text/html", Body = "<body>Starting</body>" }));
         await page.GotoAsync(site.Url + name.ToLowerInvariant() + ".html");
-        await Button("Watch preview").WaitForAsync();
+        await page.Locator(".game .button, .game + p").First.WaitForAsync();
+        // Without WebGPU, a game with a recording offers it, and the others show their picture and the reason.
         if (!await Button("Play").IsVisibleAsync()) continue;
-        await Button("Watch preview").ClickAsync();
-        await page.WaitForFunctionAsync("document.querySelector('video')?.currentTime > 0");
-        Check.Equal(0, await page.Locator("iframe").CountAsync());
-        await Button("Close preview").ClickAsync();
+        if (await Button("Watch preview").IsVisibleAsync())
+        {
+            await Button("Watch preview").ClickAsync();
+            await page.WaitForFunctionAsync("document.querySelector('video')?.currentTime > 0");
+            Check.Equal(0, await page.Locator("iframe").CountAsync());
+            await Button("Close preview").ClickAsync();
+        }
         await Button("Play").ClickAsync();
         await page.Locator("iframe").WaitForAsync();
         await Button("Close game").ClickAsync();
