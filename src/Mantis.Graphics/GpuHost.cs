@@ -1007,7 +1007,7 @@ public partial class GpuHost : IDisposable
                 previousData = data;
             }
             bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
-            bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
+            bindings[1] = indirect != null ? VisibleInstances(pass, indirect) : PlainInstances(pass, instances);
             if (maps != null) bindings[2] = batch.Clusters != null ? ClusterVertices : new() { Buffer = _buffers[mesh.Uv1!].Handle };
             uint buffers = maps != null ? 3u : 2u;
             // Shaded color programs read Batch.Data, or zeros, as a second vec4 per instance.
@@ -1039,7 +1039,7 @@ public partial class GpuHost : IDisposable
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
                     BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp, drawn: known, cut: cut));
-                    bindings[1].Offset += indirect.FadeOffset * 80;
+                    bindings[1] = VisibleInstances(pass, indirect, dissolving: true);
                     // The compacted attribute is always in the last buffer.
                     if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;
                     BindGPUVertexBuffers(pass, 0, bindings, buffers);
@@ -1059,6 +1059,7 @@ public partial class GpuHost : IDisposable
             Triangles += (long)(mesh.IndexCount / 3) * drawn;
             CulledInstances += instances.Length - drawn;
         }
+        SetGPUInstanceLayout(pass, GPUInstanceLayout.Full);
         // What draws into this pass next starts with the whole range.
         SetDepthRange(pass, false, ref firstPerson);
     }

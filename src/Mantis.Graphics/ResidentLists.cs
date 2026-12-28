@@ -75,16 +75,20 @@ public partial class GpuHost
     private sealed class SharedSource
     {
         public int First, Users;
+        /// <summary>Those that stay as long as their page is in the scene.</summary>
+        public int Keepers;
+        /// <summary>Its copy is recorded, so draws can read it.</summary>
+        public bool Ready;
     }
 
     // Uploaded once, then read by every view of a page.
-    private sealed class SharedSources(int stride)
+    private sealed class SharedSources(int stride, GPUBufferUsageFlags usage = GPUBufferUsageFlags.Storage)
     {
-        public readonly SharedBuffer Buffer = new(stride, GPUBufferUsageFlags.Storage);
+        public readonly SharedBuffer Buffer = new(stride, usage);
         public readonly Dictionary<Array, SharedSource> Items = new(ReferenceEqualityComparer.Instance);
         public readonly List<Array> Fresh = [];
 
-        public int Take(Array source)
+        public int Take(Array source, bool keeper = false)
         {
             if (!Items.TryGetValue(source, out var item))
             {
@@ -92,12 +96,14 @@ public partial class GpuHost
                 Fresh.Add(source);
             }
             item.Users++;
+            if (keeper) item.Keepers++;
             return item.First;
         }
 
-        public void Give(Array source)
+        public void Give(Array source, bool keeper = false)
         {
             var item = Items[source];
+            if (keeper) item.Keepers--;
             if (--item.Users > 0) return;
             Items.Remove(source);
             Fresh.Remove(source);
@@ -112,9 +118,12 @@ public partial class GpuHost
         public readonly bool Late = late;
         // Another list was full when this one began.
         public readonly bool Later = later;
-        public readonly SharedSources Sources = new(80), Blocks = new(64), Data = new(16);
+        // Vertex stages read the instances of compacted draws by index, and direct draws bind their page's part.
+        public readonly SharedSources Sources = new(80, GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Vertex),
+            Blocks = new(64), Data = new(16);
         public readonly SharedBuffer Draws = new(sizeof(uint), GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Indirect);
-        public readonly SharedBuffer Visible = new(80, GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Vertex);
+        // The places of the surviving instances in Sources. See ResidentTarget.VisibleWords.
+        public readonly SharedBuffer Visible = new(sizeof(uint), GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Vertex);
         public readonly SharedBuffer Attributes = new(16, GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Vertex);
         // Header, one record per target, then packed work items. Integer words travel in the floats' bits.
         public Vector4[] Table = [];
@@ -144,14 +153,14 @@ public partial class GpuHost
         var page = target.Batch.Resident!;
         target.List = list;
         list.Targets++;
-        target.FirstInstance = list.Sources.Take(target.Instances);
+        target.FirstInstance = list.Sources.Take(target.Instances, target.Keeps);
         target.FirstBlock = list.Blocks.Take(page.Blocks);
         target.FirstData = target.CullData is { } data ? list.Data.Take(data) : 0;
         target.Arguments = list.Draws.Ranges.Take(DrawWords + page.BlockCount * MarkWords);
-        target.Visible = list.Visible.Ranges.Take(target.Survivors);
+        target.Visible = list.Visible.Ranges.Take(target.VisibleWords);
         target.Attributes = list.Attributes.Ranges.Take(target.HasData ? target.Survivors : 0);
         target.Compacted = 0;
-        target.Bytes = CompactBytes(page, target.Survivors, target.HasData);
+        target.Bytes = CompactBytes(page, target.VisibleWords, target.HasData ? target.Survivors : 0);
         long limit = GPUStorageBinding(_device);
         if (Fits(list.Sources.Buffer) && Fits(list.Blocks.Buffer) && Fits(list.Data.Buffer) &&
             Fits(list.Draws) && Fits(list.Visible) && Fits(list.Attributes)) return true;
@@ -169,9 +178,9 @@ public partial class GpuHost
 
     private long GrowthLimit()
     {
-        long visible = 0;
-        foreach (var list in _residentLists) visible += list.Visible.Bytes;
-        return Math.Max(SmallBuffer, visible / 8);
+        long instances = 0;
+        foreach (var list in _residentLists) instances += list.Sources.Buffer.Bytes;
+        return Math.Max(SmallBuffer, instances / 8);
     }
 
     // The elements that a buffer holds once it has room for what it has given out, and a little for later pages.
@@ -188,7 +197,8 @@ public partial class GpuHost
     {
         if (buffer.Handle != 0) return 0;
         long used = (long)buffer.Ranges.End * buffer.Stride;
-        long room = list.Later ? SmallBuffer - used
+        // Indices take a small part of the instances they name.
+        long room = list.Later ? (buffer == list.Visible ? SmallBuffer / 16 : SmallBuffer) - used
             : buffer == list.Visible && !list.Late && GpuDrivenShadows ? Math.Min(ShadowScratchLimit - ShadowScratchBytes, used) : 0;
         return Math.Max(0, room) / buffer.Stride;
     }
@@ -197,11 +207,11 @@ public partial class GpuHost
     {
         if (target.List is not { } list) return;
         var page = target.Batch.Resident!;
-        list.Sources.Give(target.Instances);
+        list.Sources.Give(target.Instances, target.Keeps);
         list.Blocks.Give(page.Blocks);
         if (target.CullData is { } data) list.Data.Give(data);
         list.Draws.Ranges.Give(target.Arguments, DrawWords + page.BlockCount * MarkWords);
-        list.Visible.Ranges.Give(target.Visible, target.Survivors);
+        list.Visible.Ranges.Give(target.Visible, target.VisibleWords);
         if (target.HasData) list.Attributes.Ranges.Give(target.Attributes, target.Survivors);
         target.List = null;
         list.Targets--;
@@ -344,11 +354,27 @@ public partial class GpuHost
             for (int i = sources.Fresh.Count - 1; i >= 0; i--)
             {
                 var source = sources.Fresh[i];
+                var item = sources.Items[source];
+                var region = new GPUBufferRegion
+                {
+                    Buffer = buffer.Handle, Offset = (uint)((long)item.First * buffer.Stride), Size = (uint)((long)source.Length * buffer.Stride)
+                };
+                GPUBufferBinding there = _buffers.TryGetValue(source, out var uploaded) ? new() { Buffer = uploaded.Handle }
+                    : source is Instance[] placed ? FindShared(placed) : default;
+                if (there.Buffer != 0)
+                    CopyGPUBufferToBuffer(Copy(), new() { Buffer = there.Buffer, Offset = there.Offset },
+                        new() { Buffer = region.Buffer, Offset = region.Offset }, region.Size, false);
+                else if (source is Instance[] instances && item.Keepers > 0)
+                {
+                    // A buffer of its own would only live until the next frame.
+                    MemoryMarshal.AsBytes(instances.AsSpan()).CopyTo(StageGPUBuffer(Copy(), region));
+                    UploadedBytes += (int)region.Size;
+                    InstanceUploadCopies++;
+                    InstanceUploadBytes += region.Size;
+                }
                 // A page can leave before the frame that would have uploaded it.
-                if (!_buffers.TryGetValue(source, out var uploaded) || uploaded.Handle == 0) continue;
-                CopyGPUBufferToBuffer(Copy(), new() { Buffer = uploaded.Handle },
-                    new() { Buffer = buffer.Handle, Offset = (uint)((long)sources.Items[source].First * buffer.Stride) },
-                    (uint)((long)source.Length * buffer.Stride), false);
+                else continue;
+                item.Ready = true;
                 sources.Fresh.RemoveAt(i);
             }
             return grown;
@@ -369,8 +395,72 @@ public partial class GpuHost
         }
     }
 
-    private static GPUBufferBinding VisibleInstances(ResidentTarget target) =>
-        new() { Buffer = target.List!.Visible.Handle, Offset = (uint)((long)target.Visible * target.List.Visible.Stride) };
+    // Bind the places of the instances that a page keeps, or of those that dissolve, and the instances themselves.
+    private static GPUBufferBinding VisibleInstances(nint pass, ResidentTarget target, bool dissolving = false)
+    {
+        var list = target.List!;
+        SetGPUInstanceLayout(pass, dissolving ? GPUInstanceLayout.IndexAndParts : GPUInstanceLayout.Index, list.Sources.Buffer.Handle);
+        return new() { Buffer = list.Visible.Handle, Offset = (uint)((long)target.Visible + (dissolving ? target.FadeWords : 0)) * sizeof(uint) };
+    }
+
+    // The instances of a direct draw: their own buffer, or their part of one that resident pages share.
+    private GPUBufferBinding PlainInstances(nint pass, Instance[] instances)
+    {
+        SetGPUInstanceLayout(pass, GPUInstanceLayout.Full);
+        return InstancesOf(instances);
+    }
+
+    private GPUBufferBinding InstancesOf(Instance[] instances)
+    {
+        if (_buffers.TryGetValue(instances, out var own)) return new() { Buffer = own.Handle };
+        foreach (var list in _residentLists)
+            if (list.Sources.Items.TryGetValue(instances, out var item) && item.Ready) return Part(list, item);
+        throw new KeyNotFoundException("These instances were not uploaded.");
+    }
+
+    private static GPUBufferBinding Part(ResidentList list, SharedSource item) =>
+        new() { Buffer = list.Sources.Buffer.Handle, Offset = (uint)((long)item.First * list.Sources.Buffer.Stride) };
+
+    // Where this host or another pane already shares these instances.
+    private GPUBufferBinding FindShared(Instance[] instances)
+    {
+        foreach (var host in _family)
+            foreach (var list in host._residentLists)
+                if (list.Sources.Items.TryGetValue(instances, out var item) && item.Ready) return Part(list, item);
+        return default;
+    }
+
+    // Whether the shared buffers hold these instances for as long as their page is in the scene, or will from this frame
+    // on. They need no buffer of their own then.
+    private bool Shares(Instance[] instances, out bool ready)
+    {
+        bool shares = ready = false;
+        foreach (var list in _residentLists)
+        {
+            if (!list.Sources.Items.TryGetValue(instances, out var item) || item.Keepers == 0) continue;
+            shares = true;
+            ready |= item.Ready;
+        }
+        return shares;
+    }
+
+    // With an upload cache, a page that leaves the scene gets a buffer of its own back, so that its return uploads nothing.
+    private void KeepInstances(nint commands, ResidentTarget target)
+    {
+        var instances = target.Instances;
+        long bytes = instances.LongLength * GPUFullInstanceSize;
+        if (!target.Keeps || target.List is not { } list || _evicted.Contains(instances) || _keptInstances + bytes > UploadCacheLimit) return;
+        var item = list.Sources.Items[instances];
+        if (!item.Ready || item.Keepers > 1 || Uses(instances) || _buffers.ContainsKey(instances) || _idle.ContainsKey(new(instances))) return;
+        var from = Part(list, item);
+        nint handle = CreateBuffer(instances, (int)bytes, 0, default);
+        var copy = Require(BeginGPUCopyPass(commands));
+        CopyGPUBufferToBuffer(copy, new() { Buffer = from.Buffer, Offset = from.Offset }, new() { Buffer = handle }, (uint)bytes, false);
+        EndGPUCopyPass(copy);
+        _keptInstances += bytes;
+        if (!Retain(new(new(instances), new(handle, 0, (int)bytes), default))) ReleaseGPUBuffer(_device, handle);
+    }
+    private long _keptInstances;
 
     private static GPUBufferBinding VisibleAttributes(ResidentTarget target) =>
         new() { Buffer = target.List!.Attributes.Handle, Offset = (uint)((long)target.Attributes * target.List.Attributes.Stride) };

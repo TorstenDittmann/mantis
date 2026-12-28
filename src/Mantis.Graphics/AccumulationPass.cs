@@ -120,7 +120,7 @@ public partial class GpuHost
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
                 bindings[0] = new() { Buffer = VertexBuffer(mesh) };
-                bindings[1] = new() { Buffer = _buffers[instances].Handle };
+                bindings[1] = PlainInstances(pass, instances);
                 BindGPUVertexBuffers(pass, 0, bindings, 2);
                 BindGeometry(pass, mesh, mesh.IndexStore);
                 DrawGPUIndexedPrimitives(pass, (uint)mesh.IndexCount, (uint)instances.Length, 0, 0, 0);

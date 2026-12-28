@@ -24,7 +24,7 @@ const itemBlocks = 16u;
 @group(0) @binding(3) var<storage, read> data: array<vec4f>;
 @group(0) @binding(4) var<storage, read> pyramid: Pyramid;
 @group(0) @binding(5) var<storage, read_write> draw: array<u32>;
-@group(0) @binding(6) var<storage, read_write> visible: array<Instance>;
+@group(0) @binding(6) var<storage, read_write> visible: array<u32>;
 @group(0) @binding(7) var<storage, read_write> attributes: array<vec4f>;
 
 // The page this lane works on, where its data starts in the shared buffers, its number of blocks and where its
@@ -265,6 +265,10 @@ fn prefix(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
     if (lane == 127u) { arguments(offset); }
 }
 
+// Where the dissolving instances of a page start in "visible", from its first word. The solid ones before them take a
+// word each, and the draw needs a multiple of its own four.
+fn fadeWords() -> u32 { return (page.fade + 3u) & ~3u; }
+
 fn arguments(offset: vec2u) {
     for (var i = 0u; i < 4u; i++) {
         let kind = i & 1u;
@@ -274,8 +278,8 @@ fn arguments(offset: vec2u) {
         draw[at + 1u] = offset[kind];
         draw[at + 2u] = start.x;
         draw[at + 3u] = start.y;
-        // Zero without the optional indirect-first-instance feature.
-        draw[at + 4u] = start.z + start.w * kind * page.fade;
+        // Zero without the optional indirect-first-instance feature. A dissolving instance takes four words.
+        draw[at + 4u] = select(start.z, (start.z + fadeWords()) / 4u, start.w * kind == 1u);
     }
 }
 
@@ -284,18 +288,21 @@ fn rank(low: u32, bits: u32, lane: u32) -> u32 {
     return select(0u, countOneBits(low), lane >= 32u) + countOneBits(bits & ((1u << (lane & 31u)) - 1u));
 }
 
+// Only name the instance. The vertex stage reads it from the shared source.
 fn emit(block: u32, lane: u32, solid: bool, to: u32) {
     let b = blocks[page.blocks + block];
     let index = page.source + b.first + lane;
-    var inst = source[index];
-    if (!solid) {
-        // The last row of an affine transform is free to carry the part. Dissolve.cs takes it out again.
+    if (solid) { visible[page.visible + to] = index; }
+    else {
+        // The last row of an affine transform is free to carry the part, so the vertex stage puts it there. Dissolve.cs
+        // takes it out again.
         let part = window(b, index);
-        inst.x.w = part.x;
-        inst.y.w = part.y;
-        inst.z.w = camera(9u).w - 1.0;
+        let at = page.visible + fadeWords() + 4u * (to - page.fade);
+        visible[at] = index;
+        visible[at + 1u] = bitcast<u32>(part.x);
+        visible[at + 2u] = bitcast<u32>(part.y);
+        visible[at + 3u] = bitcast<u32>(camera(9u).w - 1.0);
     }
-    visible[page.visible + to] = inst;
     if (camera(7u).w == 1.0) { attributes[page.attributes + to] = data[page.data + b.first + lane]; }
 }
 

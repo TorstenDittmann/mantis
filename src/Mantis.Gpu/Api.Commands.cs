@@ -611,13 +611,13 @@ public static unsafe partial class Api
         if (device.Plan.Recording)
         {
             PlanVariant(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default));
+                VertexSignature(pass, pipeline));
             return false;
         }
         if (pass.TexturesDirty || pass.Variant == null)
         {
             var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default))
+                VertexSignature(pass, pipeline))
                 ?? throw new InvalidOperationException($"Pipeline variant failed: {GetError()}");
             if (variant != pass.Variant)
             {
@@ -633,7 +633,8 @@ public static unsafe partial class Api
                 pass.VertexVersion = pass.FragmentVersion = -1;
             }
             SetGroup(pass, 0,
-                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex), 0, null);
+                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex,
+                    pipeline.DrawsInstances && pass.InstanceLayout != GPUInstanceLayout.Full ? pass.Instances.Buffer : null), 0, null);
             SetGroup(pass, 2,
                 TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, pipeline.Fragment), 0, null);
             pass.TexturesDirty = false;
@@ -699,12 +700,13 @@ public static unsafe partial class Api
         SetGroup(pass, group, bindGroup, count, offsets);
     }
 
-    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, Shader shader)
+    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, Shader shader,
+        Buffer? instances = null)
     {
         uint count = shader.Samplers;
         var device = commands.Device;
-        if (count == 0) return device.EmptyGroup;
-        Span<nint> items = stackalloc nint[(int)count * 2];
+        if (count == 0 && instances == null) return device.EmptyGroup;
+        Span<nint> items = stackalloc nint[(int)count * 2 + (instances != null ? 1 : 0)];
         for (int i = 0; i < count; i++)
         {
             if (bindings[i].Texture == 0 || bindings[i].Sampler == 0)
@@ -715,6 +717,7 @@ public static unsafe partial class Api
             // An unfilterable texture takes a nearest sampler with the same wrapping.
             items[2 * i + 1] = texture.Unfilterable && sampler.Filtering ? Unfiltered(device, sampler.Address) : sampler.Handle;
         }
+        if (instances != null) items[^1] = Whole(instances);
         lock (device.TextureGroups)
         {
             var groups = device.TextureGroups.GetAlternateLookup<GroupItems>();
@@ -728,6 +731,7 @@ public static unsafe partial class Api
                 Keep(Get<Texture>(bindings[i].Texture), device, kept);
                 Keep(Get<Sampler>(bindings[i].Sampler), device, kept);
             }
+            if (instances != null) Keep(instances, device, kept);
             return group;
         }
     }
@@ -745,18 +749,20 @@ public static unsafe partial class Api
 
     private static nint CreateTextureGroup(Device device, nint layout, ReadOnlySpan<nint> items)
     {
-        int count = items.Length / 2;
-        var entries = stackalloc N.BindGroupEntry[count * 2];
-        for (int i = 0; i < count * 2; i++)
+        // The last of an odd number is a storage buffer.
+        int count = items.Length;
+        var entries = stackalloc N.BindGroupEntry[count];
+        for (int i = 0; i < count; i++)
         {
             entries[i] = N.BindGroupEntry.Init;
             entries[i].Binding = (uint)i;
-            if (i % 2 == 0) entries[i].TextureView = items[i];
+            if (i == count - 1 && i % 2 == 0) entries[i].Buffer = items[i];
+            else if (i % 2 == 0) entries[i].TextureView = items[i];
             else entries[i].Sampler = items[i];
         }
         var descriptor = N.BindGroupDescriptor.Init;
         descriptor.Layout = layout;
-        descriptor.EntryCount = (nuint)(count * 2);
+        descriptor.EntryCount = (nuint)count;
         descriptor.Entries = entries;
         return W.DeviceCreateBindGroup(device.Handle, &descriptor);
     }

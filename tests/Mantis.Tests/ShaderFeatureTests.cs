@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Mantis.Graphics;
 using Xunit;
+using static Mantis.Gpu.Api;
 
 namespace Mantis.Tests;
 
@@ -45,6 +46,45 @@ public sealed class ShaderFeatureTests
         Assert.Equal(flags.Length, found.Count);
         foreach (var flag in flags)
             Assert.Equal(Snake(flag.ToString()), found[System.Numerics.BitOperations.Log2((uint)flag)]);
+    }
+
+    // Every program that can draw a resident page takes all instance rows from the storage buffer.
+    [Fact]
+    public void EveryInstancedVertexProgramCanReadItsInstancesByIndex()
+    {
+        const string Prefix = "Mantis.Graphics.Shaders.", Suffix = ".vert.wgsl";
+        var names = typeof(GpuHost).Assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(Prefix) && n.EndsWith(Suffix)).Select(n => n[Prefix.Length..^5])
+            .Where(n => Embedded(n).Contains("@location(4) model0_: vec4<f32>")).ToArray();
+        Assert.Contains("lit.vert", names);
+        Assert.Contains("motionmapped.vert", names);
+        foreach (var name in names)
+        {
+            bool motion = Embedded(name).Contains("@location(10) previousModel0_");
+            GPUVertexBufferDescription[] buffers =
+            [
+                new() { Slot = 0, Pitch = 48, InputRate = GPUVertexInputRate.Vertex },
+                new() { Slot = 1, Pitch = 80, InputRate = GPUVertexInputRate.Instance },
+                .. motion ? [new GPUVertexBufferDescription { Slot = 3, Pitch = 80, InputRate = GPUVertexInputRate.Instance }] : Array.Empty<GPUVertexBufferDescription>()
+            ];
+            GPUVertexAttribute[] attributes =
+            [
+                .. Enumerable.Range(0, 5).Select(i => new GPUVertexAttribute { Location = 4u + (uint)i, BufferSlot = 1, Offset = (uint)i * 16 }),
+                .. Enumerable.Range(0, motion ? 4 : 0).Select(i => new GPUVertexAttribute { Location = 10u + (uint)i, BufferSlot = 3, Offset = (uint)i * 16 })
+            ];
+            var solid = IndexedInstanceShader(Embedded(name), GPUInstanceLayout.Index, 2, attributes, buffers);
+            Assert.Contains("@group(0) @binding(2)\nvar<storage, read> mantis_instances: array<MantisInstance>;", solid.ReplaceLineEndings("\n"));
+            Assert.Contains("fn main(@location(4) mantis_instance: u32, ", solid);
+            Assert.Contains("let model2_ = mantis_instances[mantis_instance].rows[2];", solid);
+            var main = solid[solid.IndexOf("@vertex")..];
+            foreach (var attribute in attributes) Assert.DoesNotContain($"@location({attribute.Location}) {(attribute.Location < 8 ? "model" : "previous")}", main);
+            if (motion) Assert.Contains("let previousModel3_ = mantis_instances[mantis_instance].rows[3];", solid);
+            // Where the last column would be, a dissolving instance brings its part of the pattern.
+            var parts = IndexedInstanceShader(Embedded(name), GPUInstanceLayout.IndexAndParts, 0, attributes, buffers);
+            Assert.Contains("@location(4) mantis_instance: vec4<u32>, ", parts);
+            Assert.Contains("let model1_ = vec4<f32>(mantis_instances[mantis_instance.x].rows[1].xyz, bitcast<f32>(mantis_instance.z));", parts);
+            Assert.Contains("let model3_ = mantis_instances[mantis_instance.x].rows[3];", parts);
+        }
     }
 
     [Fact]

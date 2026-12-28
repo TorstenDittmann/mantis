@@ -95,9 +95,9 @@ public static unsafe partial class Api
             try
             {
                 long start = Stopwatch.GetTimestamp();
-                vertex = LoadVertexModule(Pipeline, LayoutOf(Vertex), out _);
+                vertex = LoadVertexModule(Pipeline, Vertex, out _);
                 if (vertex != 0) fragment = LoadModule(Pipeline.Device, Pipeline.Fragment, out _);
-                if (fragment != 0) Handle = Compile(Pipeline, Layouts.Layout, LayoutOf(Vertex), vertex, fragment);
+                if (fragment != 0) Handle = Compile(Pipeline, Layouts.Layout, Vertex, vertex, fragment);
                 Ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 if (Handle == 0) Error = GetError();
             }

@@ -60,9 +60,9 @@ public static unsafe partial class Api
         public readonly PipelinePlan Plan = new();
         // Threads that compile pipelines while frames continue. See Api.Builder.cs.
         public readonly PipelineBuilder Builder = new();
-        // Vertex modules rewritten for compact vertices, by the hash of the original text. Lock it to use it, since builder
+        // Vertex modules rewritten for compact vertices or indexed instances, by the hash of the original text. Lock it to use it, since builder
         // threads share it.
-        public readonly Dictionary<(string Hash, GPUVertexLayout Layout), ShaderSource> CompactModules = [];
+        public readonly Dictionary<(string Hash, GPUVertexLayout Layout, GPUInstanceLayout Instances), ShaderSource> CompactModules = [];
     }
 
     // Something bind groups name, with the groups to drop when it goes.
@@ -129,7 +129,7 @@ public static unsafe partial class Api
         public GPUSamplerAddressMode Address;
     }
 
-    private sealed class Buffer
+    private sealed class Buffer : Bindable
     {
         public nint Handle;
         public ulong Size;
@@ -179,6 +179,8 @@ public static unsafe partial class Api
         public bool Released;
         // Whether it draws engine vertices, which can be compact.
         public bool DrawsVertices;
+        // Whether it draws engine instances, which can be indices.
+        public bool DrawsInstances;
     }
 
     private sealed class Variant
@@ -301,6 +303,9 @@ public static unsafe partial class Api
         public int VertexVersion = -1, FragmentVersion = -1;
         public uint SampleCount;
         public GPUVertexLayout Layout;
+        public GPUInstanceLayout InstanceLayout;
+        // What the indices of the next draw name.
+        public (nint Handle, Buffer? Buffer) Instances;
         // What the encoder already has bound. Draws of one mesh share its buffers.
         public readonly (nint Handle, ulong Offset)[] BoundVertexBuffers = new (nint, ulong)[8];
         public (nint Handle, ulong Offset, GPUIndexElementSize Size) BoundIndexBuffer;
@@ -328,6 +333,7 @@ public static unsafe partial class Api
             (TexturesDirty, BuffersDirty, BuffersDirect) = (true, true, false);
             (VertexVersion, FragmentVersion) = (-1, -1);
             (SampleCount, Layout, BuffersStart) = (0, default, default);
+            (InstanceLayout, Instances) = (default, default);
             (BaseVertex, BaseIndex, BaseInstance) = (0, 0, 0);
         }
     }
