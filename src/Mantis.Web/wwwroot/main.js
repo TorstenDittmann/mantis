@@ -409,6 +409,7 @@ function setupAudio(runtime, game, external = false) {
     const button = $('#mute');
     // Mix about 80 ms ahead of the audio clock, in at most 8192 frames per call. Each underrun the worklet
     // reports adds 40 ms of lead, up to 240 ms, so a page that keeps stalling trades latency for continuity.
+    const tail = !external && !!document.querySelector('canvas[data-audio-tail]');
     const trace = params.has('audiotrace'), lead = { min: .08, max: .24, step: .04 };
     let context, node, open = false, muted = false, resuming = false, sent = 0, pump = 0, ahead = lead.min;
     const health = { underruns: 0, starvedFrames: 0, coveredFrames: 0, resyncs: 0 };
@@ -461,6 +462,12 @@ function setupAudio(runtime, game, external = false) {
             wanted -= frames;
         }
     }
+    // A timer that becomes due inside a long draw cannot feed the worklet.
+    // After advancing the game, top up an aging queue before encoding GPU
+    // commands. Keep the same target lead and avoid tiny duplicate mixes.
+    function beforeDraw() {
+        if (audible() && sent / context.sampleRate - context.currentTime < ahead - .012) mix();
+    }
     async function connect(next) {
         open = false;
         context = next;
@@ -468,7 +475,7 @@ function setupAudio(runtime, game, external = false) {
         const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
         try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
         node = new AudioWorkletNode(context, 'mantis-mix', { numberOfInputs: 0, outputChannelCount: [2],
-            processorOptions: { tail: !external && !!document.querySelector('canvas[data-audio-tail]') } });
+            processorOptions: { tail } });
         // A new context brings a new worklet whose counts start again from zero.
         const base = { ...health };
         node.port.onmessage = ({ data }) => {
@@ -546,7 +553,7 @@ function setupAudio(runtime, game, external = false) {
     });
     document.addEventListener('visibilitychange', sync);
     // Loops follow the ticks. Silence them while playback holds, and the next tick restarts them.
-    return { stop, hold: () => { if (open) game.AudioHold(); } };
+    return { stop, beforeDraw: tail ? beforeDraw : null, hold: () => { if (open) game.AudioHold(); } };
 }
 
 // Safari stops a page that changes its address more than 100 times in 30 seconds, as while someone drags the seek bar.
@@ -1124,6 +1131,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     }
 
     function draw(moving = false) {
+        sounds?.beforeDraw?.();
         game.Draw(is3D, resize(), yaw, moving ? remainder : 1);
         renderer.drawn();
         // A held frame showed nothing. Draw it again once its shaders have compiled.

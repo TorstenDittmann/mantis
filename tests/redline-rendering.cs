@@ -166,11 +166,15 @@ static bool Ultra(Scene scene) => scene.SunShadows is { Cascades: 4 } &&
 static Batch[] Rain(Scene scene) => [.. scene.Batches.Where(b => b.Passes == RenderPass.Transparent &&
     b.Mesh.Maps is { Normal: not null, Emissive: not null })];
 
-// A single-sided quad must also face the eye. A winding regression makes the
+// A single-sided card must also face the eye. A winding regression makes the
 // effect invisible even though the material, instance and triangle counts pass.
 static void CheckCards(Scene scene, Batch batch)
 {
-    Check.That(batch.Passes == RenderPass.Transparent && batch.InstanceRevision > 0 && batch.Mesh.IndexCount == 6);
+    Check.That(batch.Passes == RenderPass.Transparent && batch.InstanceRevision > 0);
+    // The rounded dust silhouette skips the corners of its transparent atlas.
+    int vertices = batch.SoftDistance > 0 ? 16 : 4;
+    Check.Equal(vertices, batch.Mesh.Vertices.Length);
+    Check.Equal((vertices - 2) * 3, batch.Mesh.IndexCount);
     Check.That(batch.Mesh.Maps is { Alpha: AlphaMode.Blend, BaseColor: not null, DoubleSided: false, Transmits: false });
     var eye = scene.Lighting!.Value.EyeTime;
     Check.That(batch.Instances.Any(i =>
@@ -179,7 +183,11 @@ static void CheckCards(Scene scene, Batch batch)
         var clip = Vector4.Transform(new Vector4(p, 1), scene.ViewProjection);
         if (i.Color.W <= .05f || clip.Z < 0 || clip.Z > clip.W || MathF.Max(MathF.Abs(clip.X), MathF.Abs(clip.Y)) > clip.W) return false;
         Vector3 Point(int k) => Vector3.Transform(batch.Mesh.Vertices[batch.Mesh.Indices[k]].Position, i.Model);
-        var normal = Vector3.Cross(Point(1) - Point(0), Point(2) - Point(0));
-        return Vector3.Dot(normal, new Vector3(eye.X, eye.Y, eye.Z) - p) > 0;
+        for (int k = 0; k < batch.Mesh.IndexCount; k += 3)
+        {
+            var normal = Vector3.Cross(Point(k + 1) - Point(k), Point(k + 2) - Point(k));
+            if (Vector3.Dot(normal, new Vector3(eye.X, eye.Y, eye.Z) - p) <= 0) return false;
+        }
+        return true;
     }), "Visible front-facing card");
 }

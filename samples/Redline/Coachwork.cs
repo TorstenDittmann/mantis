@@ -13,8 +13,6 @@ public sealed partial class ProjectGame
     static TextureMap FabricMap(string file) => Film(file) with { TexCoord = 1 };
 
     static Vector3 Crumple(Vector3 p, Structure? cage) => cage?.Skin(p) ?? p;
-    Mesh[]? panels;
-    Mesh? deposit;
     TextureMap? silt;
     static readonly Lazy<Dictionary<string, string>> surfaceFiles = new(() =>
     {
@@ -36,11 +34,12 @@ public sealed partial class ProjectGame
     // speck with its underlying vertex after the structure deforms.
     Mesh Deposit(Mesh[] parts)
     {
-        List<Vertex> vertices = [];
-        List<uint> triangles = [];
+        var vertices = new Vertex[parts.Sum(part => part.VertexCount)];
+        var triangles = new uint[parts.Sum(part => part.IndexCount)];
+        int vertexAt = 0, indexAt = 0;
         foreach (var part in parts)
         {
-            uint first = (uint)vertices.Count;
+            uint first = (uint)vertexAt;
             foreach (var vertex in part.Vertices)
             {
                 var p = vertex.Position;
@@ -49,15 +48,15 @@ public sealed partial class ProjectGame
                 float arch = Math.Clamp(1 - Abs(Abs(p.Z) - 1.26f) * 1.2f, 0, 1);
                 float exposed = .49f + .36f * arch + .15f * Abs(n.Z);
                 var uv = new Vector2(.5f + p.X * .49f + p.Z * .413f, Math.Clamp(1 - p.Y / 1.58f, .025f, .983f));
-                vertices.Add(new(p + n * .0024f, n, new(1, 1, 1, top * exposed), uv));
+                vertices[vertexAt++] = new(p + n * .0024f, n, new(1, 1, 1, top * exposed), uv);
             }
-            foreach (uint k in part.Indices) triangles.Add(first + k);
+            foreach (uint k in part.Indices) triangles[indexAt++] = first + k;
         }
-        return new([.. vertices], [.. triangles])
+        return new(vertices, triangles)
         {
             Maps = new SurfaceMaps(silt ??= SprayMask(), Alpha: AlphaMode.Blend),
             Material = new PbrMaterial(Vector4.One, 0, .94f),
-            Uv1 = new Vector2[vertices.Count]
+            Uv1 = new Vector2[vertices.Length]
         };
     }
     // Sculta writes every named part at the vehicle origin. Keep its authoring
@@ -85,9 +84,21 @@ public sealed partial class ProjectGame
     }
 
     readonly DynamicInstances bodyPose = new(1), dirtPose = new(1), wheelPoses = new(4), carriers = new(4);
+    readonly DynamicInstances platePose = new(1), logoPose = new(1);
     Mesh[]? rims, wheelDetail;
     Mesh caliper = null!, lettering = null!;
     ModelScene? wheelSource;
+
+    void Badges(Scene scene, Matrix4x4 frame)
+    {
+        // The backing panels already cast the silhouette of these raised letters.
+        var mount = Crumple(car.Coupe ? new(0, .639f, 2.20f) : new(0, .708f, 2.021f), car.Cage);
+        platePose[0] = new(CreateTranslation(mount) * frame, Coal);
+        scene.Batches.Add(platePose.Bind(plate, RenderPass.Color));
+        if (car.Coupe) return;
+        logoPose[0] = new(CreateRotationX(-.69f) * CreateTranslation(Crumple(new(0, 1.084f, 1.733f), car.Cage)) * frame, Snow);
+        scene.Batches.Add(logoPose.Bind(logo, RenderPass.Color));
+    }
 
     Mesh Sidewall()
     {
@@ -136,68 +147,77 @@ public sealed partial class ProjectGame
         foreach (var part in rims!) scene.Batches.Add(wheelPoses.Bind(part));
         bool close = countdown < 0 && !cameraChosen || car.Camera == 6 || car.Tumbling;
         if (!close && (_detail == Detail.Low || car.Camera is 1 or 2 or 3 or 4)) return;
-        scene.Batches.Add(carriers.Bind(caliper));
-        foreach (var part in wheelDetail!) scene.Batches.Add(wheelPoses.Bind(part));
+        // Keep the tyre, rim, hub, spokes and disc in the sun maps. The fine
+        // tread, fasteners and drilled holes fit inside their projected depth.
+        var passes = close || _detail == Detail.Ultra ? RenderPass.Both : RenderPass.Color;
+        scene.Batches.Add(carriers.Bind(caliper, passes));
+        foreach (var part in wheelDetail!) scene.Batches.Add(wheelPoses.Bind(part, passes));
         if (close || _detail == Detail.Ultra) scene.Batches.Add(wheelPoses.Bind(lettering, RenderPass.Color));
     }
 
     static readonly Vector3 RunningLight = new(.36f, .0015f, .0006f);
-    Mesh? stop, brightStop;
-    Vertex[]? cleanDeposit;
-    Vertex[][]? originals;
-    int revision;
-    Structure? panelCage;
-    ModelScene? panelSource;
-
-    void Shell(Scene scene, Matrix4x4 frame)
+    sealed record Skin(Mesh[] Panels, Mesh Deposit, Mesh Stop, Mesh BrightStop)
     {
-        var source = car.Coupe ? coupe : body;
-        var cage = car.Cage is { Peak: > .001f } ? car.Cage : null;
-        if (panels == null || panelSource != source)
+        public readonly Vertex[] Clean = [.. Deposit.Vertices];
+        public readonly Vertex[][] Rest = [.. Panels.Select(p => p.Vertices.ToArray())];
+        public int Revision = -1;
+        public Structure? Cage;
+    }
+    readonly Skin?[] skins = new Skin?[2];
+
+    Skin Coachwork(bool gt)
+    {
+        ref var cached = ref skins[gt ? 1 : 0];
+        if (cached == null)
         {
-            panelSource = source;
+            var source = gt ? coupe : body;
             // Prepare long edges once on selection. A first contact can now
             // update the same vertex buffers without rebuilding any topology.
-            var parts = source.Primitives.Select(part => (part.MeshName, Mesh: Panel(part))).ToArray();
-            deposit = Deposit([.. parts.Where(p => p.MeshName is
+            var parts = source.Primitives.Select(part => (part.MeshName, Mesh: Panel(part, gt))).ToArray();
+            var deposit = Deposit([.. parts.Where(p => p.MeshName is
                 "Body" or "Hull" or "Flares" or "Fenders" or "Liners" or "Sill" or "Sills" or "Flaps" or "FlareFoot" or
                 "Diffuser" or "RearLip" or "BackRubber" or "Buffer" or "Tail" or "Panel" or "Plate" or "Intake" or "Grille")
                 .Select(p => p.Mesh)]);
-            panels = Assemble(parts.Select(p => p.Mesh));
-            stop = panels.Single(p => p.Material!.Value.Emissive == RunningLight);
-            brightStop = new(stop.Vertices, stop.Indices)
+            var panels = Assemble(parts.Select(p => p.Mesh));
+            var stop = panels.Single(p => p.Material!.Value.Emissive == RunningLight);
+            Mesh brightStop = new(stop.Vertices, stop.Indices)
             {
                 Material = stop.Material!.Value with { Emissive = new(4.8f, .034f, .006f) },
                 Maps = stop.Maps, Uv1 = stop.Uv1
             };
-            cleanDeposit = [.. deposit.Vertices];
-            originals = [.. panels.Select(p => p.Vertices.ToArray())];
-            panelCage = null;
-            revision = -1;
+            cached = new(panels, deposit, stop, brightStop);
         }
+        return cached;
+    }
+
+    void Shell(Scene scene, Matrix4x4 frame)
+    {
+        var skin = Coachwork(car.Coupe);
+        var (panels, deposit, stop, brightStop) = skin;
+        var cage = car.Cage is { Peak: > .001f } ? car.Cage : null;
         // In Casual web play, let the initial impact settle for eight ticks
         // and skin the car once per collision. The full cage keeps solving
         // every step. A fresh vehicle must also restore the straight panels.
         bool quick = car.Casual && OperatingSystem.IsBrowser();
         if (quick && car.Crashes == 0) cage = null;
         int shape = cage == null ? -1 : quick ? car.Crashes : cage.Revision;
-        if ((!quick || cage == null || car.ContactDelay <= 3) && (panelCage != cage || revision != shape))
+        if ((!quick || cage == null || car.ContactDelay <= 3) && (skin.Cage != cage || skin.Revision != shape))
         {
-            panelCage = cage;
-            revision = shape;
-            BendPanel(deposit!, cleanDeposit!, cage);
-            for (int i = 0; i < panels.Length; i++) BendPanel(panels[i], originals![i], cage);
+            skin.Cage = cage;
+            skin.Revision = shape;
+            BendPanel(deposit, skin.Clean, cage);
+            for (int i = 0; i < panels.Length; i++) BendPanel(panels[i], skin.Rest[i], cage);
         }
         if (car.Soiling > .005f)
         {
             Vector3 pigment = car.Stage switch { 1 => new(1.58f, 1.81f, 2.24f), 2 => new(.41f, .21f, .095f), _ => new(.93f, .77f, .60f) };
             dirtPose[0] = new(frame, new Vector4(pigment, .89f * Sqrt(car.Soiling)));
-            scene.Batches.Add(dirtPose.Bind(deposit!, RenderPass.Transparent));
+            scene.Batches.Add(dirtPose.Bind(deposit, RenderPass.Transparent));
         }
         bodyPose[0] = new(frame, Vector4.One);
         foreach (var panel in panels)
         {
-            var mesh = car.Brake && panel == stop ? brightStop! : panel;
+            var mesh = car.Brake && panel == stop ? brightStop : panel;
             scene.Batches.Add(bodyPose.Bind(mesh, mesh.Maps?.Translucent == true ? RenderPass.Transparent : RenderPass.Both));
         }
     }
@@ -251,7 +271,7 @@ public sealed partial class ProjectGame
         return new([.. points], triangles) { Maps = new SurfaceMaps(film, m.Maps?.Normal), Uv1 = [.. detail], Surface = m.Surface };
     }
 
-    Mesh Panel(ModelPrimitive part)
+    Mesh Panel(ModelPrimitive part, bool gt)
     {
         var mesh = Geometry.RemoveDegenerateTriangles(part.Mesh);
         var mat = mesh.Material!.Value;
@@ -272,7 +292,7 @@ public sealed partial class ProjectGame
             mesh = new Mesh(mesh.Vertices, mesh.Indices) { Maps = new SurfaceMaps(Alpha: AlphaMode.Blend), Uv1 = new Vector2[mesh.Vertices.Length] };
         if (part.MeshName is "Body" or "Hull" or "Flares" or "Fenders")
         {
-            mesh = Wrap(mesh, car.Coupe ? scarlet ??= Film("scarlet") : ocean ??= Film("ocean"));
+            mesh = Wrap(mesh, gt ? scarlet ??= Film("scarlet") : ocean ??= Film("ocean"));
             mat = mat with { BaseColor = Vector4.One, Roughness = .18f, Metallic = .31f, NormalScale = .057f };
         }
         List<Vertex> verts = [.. mesh.Vertices];
@@ -349,19 +369,26 @@ public sealed partial class ProjectGame
         panel.MarkVerticesChanged();
     }
 
+    readonly DynamicInstances?[] shards = new DynamicInstances?[25];
     void Fragments(Scene scene, Matrix4x4 frame)
     {
         if (car.Crashes == 0 || car.Impact < .001f) return;
         float t = -Log(car.Impact / Max(.001f, initialHit)) / 10.46f;
         if (t < 0 || t > .69f) return;
-        for (int i = 0; i < 24; i++)
+        Span<Instance> visible = stackalloc Instance[24];
+        int count = 0;
+        for (int i = 0; i < visible.Length; i++)
         {
             var dir = new Vector3(Sin(i * 13), .5f + 1.4f * Abs(Cos(i * 7)), Cos(i * 17));
             var p = car.ContactPoint + dir * t * (1 + initialHit * 3) + new Vector3(0, -4.905f * t * t, car.Speed * t);
             if (p.Y < 0) continue;
-            scene.Add(trim, CreateScale(.013f, .009f, .031f + .041f * initialHit) * CreateRotationX(i + t * 24) * CreateTranslation(p) * frame,
+            visible[count++] = new(CreateScale(.013f, .009f, .031f + .041f * initialHit) * CreateRotationX(i + t * 24) * CreateTranslation(p) * frame,
                 i % 4 == 0 ? new(3.5f, 1.4f, .08f, 1) : Coal);
         }
+        if (count == 0) return;
+        var debris = shards[count] ??= new DynamicInstances(count);
+        for (int i = 0; i < count; i++) debris[i] = visible[i];
+        scene.Batches.Add(debris.Bind(trim, RenderPass.Color));
     }
     float initialHit;
 }

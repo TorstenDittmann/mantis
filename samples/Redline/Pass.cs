@@ -12,7 +12,7 @@ public sealed partial class ProjectGame
     static readonly Vector4 Snow = new(.95f, .91f, .78f, 1), Ember = new(1, .09f, .015f, 1),
         Coal = new(.024f, .031f, .038f, 1), Pine = new(.042f, .136f, .091f, 1);
     // Build on approach. The section seed and draw order are identical on a seek.
-    sealed record RoadStrip(float At, Batch Near, Mesh? Middle, Mesh? Far, float Radius);
+    sealed record RoadStrip(float At, Batch Near, Mesh? Middle, Mesh? Far, float Radius, float Margin);
     sealed class RoadSection
     {
         public readonly Batch[]?[] closeScenery = new Batch[5][];
@@ -30,13 +30,18 @@ public sealed partial class ProjectGame
             pending = null;
         }
     }
-    readonly RoadSection?[] sections = new RoadSection?[Length / 100 + 3];
+    RoadSection?[] sections = null!;
     Func<int, RoadSection> prepareSection = null!;
     Func<int, Batch[]> prepareVerge = null!;
     readonly Dictionary<string, Mesh> scans = [];
-    readonly List<LiveReflection> routeLight = [];
+    List<LiveReflection> routeLight = null!;
     const int LightSpacing = 32;
-    readonly DaySky sky = new(new DaySkySettings { Ground = new(.125f, .111f, .083f), Latitude = 44, DayOfYear = 256, North = .38f });
+    static readonly DaySkySettings SunPath = new() { Ground = new(.125f, .111f, .083f), Latitude = 44, DayOfYear = 256, North = .38f };
+    // Solar time and cloud cover are fixed for each event. Solve the sky
+    // once, retaining that event's irradiance tables and environment map.
+    readonly DaySky.Frame?[] daylight = new DaySky.Frame?[3];
+    DaySky.Frame SkyFor(int stage) => daylight[stage] ??= new DaySky(SunPath).At(
+        stage switch { 1 => 15, 2 => 16, _ => 15.42 }, new SkyWeather(stage == 0 ? .13f : .6f, .23f));
     readonly Hud hud = new(640, 360);
     Typeface face = null!;
     ModelScene body = null!, coupe = null!, wheel = null!;
@@ -174,13 +179,24 @@ public sealed partial class ProjectGame
             }
         // CreateBillboard points local -Z at the camera. Match the single-sided
         // transparent pipeline already prepared for the glazing and body dirt.
-        static Vertex Corner(float x, float y, float u, float v) =>
-            new(new(x, y, 0), -Vector3.UnitZ, Vector4.One, new(u, v));
-        return new([Corner(-1, -1, 0, 0), Corner(1, -1, 1, 0), Corner(1, 1, 1, 1), Corner(-1, 1, 0, 1)], [0, 2, 1, 0, 3, 2])
+        // A round outline avoids shading the fully transparent corners of
+        // every overlapping dust layer as it passes the chase camera.
+        const int sides = 16;
+        var vertices = new Vertex[sides];
+        var indices = new uint[3 * (sides - 2)];
+        for (int i = 0; i < sides; i++)
+        {
+            var (y, x) = SinCos(-Tau * i / sides);
+            vertices[i] = new(new(x, y, 0), -Vector3.UnitZ, Vector4.One, new(.5f + .5f * x, .5f + .5f * y));
+            if (i < 2) continue;
+            indices[3 * (i - 2) + 1] = (uint)i - 1;
+            indices[3 * (i - 2) + 2] = (uint)i;
+        }
+        return new(vertices, indices)
         {
             Material = new PbrMaterial(Vector4.One, 0, 1),
             Maps = new SurfaceMaps(new TextureMap(new Atlas(dim, dim, rgba)), Alpha: AlphaMode.Blend),
-            Uv1 = new Vector2[4]
+            Uv1 = new Vector2[sides]
         };
     }
 
@@ -215,11 +231,23 @@ public sealed partial class ProjectGame
         return models;
     }
 
+    // Keep the start and its builders when the player changes stage. Drop
+    // later sectors so a round trip through the menu cannot pin three routes.
+    sealed record PassStart(RoadSection?[] Sections, List<LiveReflection> Probes,
+        Func<int, RoadSection> Section, Func<int, Batch[]> Verge);
+    readonly PassStart?[] starts = new PassStart?[3];
+
     void BuildPass()
     {
+        if (built >= 0) Array.Clear(sections, 4, sections.Length - 4);
         built = car.Stage;
-        Array.Clear(sections);
-        routeLight.Clear();
+        if (starts[built] is { } cached)
+        {
+            (sections, routeLight, prepareSection, prepareVerge) = cached;
+            return;
+        }
+        sections = new RoadSection?[Length / 100 + 3];
+        routeLight = [];
         for (int s = 0; s <= Length + LightSpacing; s += LightSpacing)
             routeLight.Add(new LiveReflection(At(s, 0, 1.38f), new(6, 3, 16), 1.8f, 64) { Layers = 1, Intensity = 1.1f });
         var assembly = typeof(ProjectGame).Assembly;
@@ -262,7 +290,7 @@ public sealed partial class ProjectGame
                 Maps = mesh.Maps! with { Cutoff = fir ? .245f : .33f }
             };
         }
-        Mesh[] trees = [Scan("fir-tall-2"), Scan("fir-wide-1"), Scan("fir-young-1"), Scan("fir-young-2")];
+        Mesh[] trees = [Scan("fir-tall-2"), Scan("fir-wide-1"), Scan("fir-young-1")];
         Mesh[] far = [Scan("fir-tall-3"), Scan("fir-wide-3"), Scan("fir-bare-3")];
         var fern = Scan("fern-large-1");
         var stone = Scan("mossy-0-1");
@@ -310,6 +338,7 @@ public sealed partial class ProjectGame
         var chip = Gravel();
 
         var mediumPine = Scan("fir-wide-2");
+        var mediumYoung = Scan("fir-young-2");
         var sapling = Scan("fir-young-3");
         var hoop = Paint(Solid.Torus(1.7f, .085f));
         var grass = Sedge();
@@ -373,6 +402,7 @@ public sealed partial class ProjectGame
             section.pending = BuildSection(start, section);
             return section;
         };
+        starts[built] = new(sections, routeLight, prepareSection, prepareVerge);
         // Pause between rows, roadside groups and the larger gate assets. On a
         // direct seek the caller exhausts the very same steps in the same order.
         IEnumerator<bool> BuildSection(int start, RoadSection section)
@@ -474,7 +504,7 @@ public sealed partial class ProjectGame
                     Vector4 tint = car.Stage switch { 1 => new(1.32f, 1.55f, 1.8f, 1), 2 => new(1.48f, .92f, .48f, 1), _ => Vector4.One };
                     if (s % 14 == 0 && s > 20 && car.Stage != 1)
                         Place(s % 28 == 0 ? maple : plane, Plant(d, -.35f), k * .95f, s, car.Stage == 2 ? new(1.64f, .56f, .16f, 1) : new(.49f, .64f, .33f, 1), groups);
-                    else if (s % 2 == 0) Add(trees[rng.Next(4)], Plant(d, -.55f), tint, yaw: s, size: new(k * 1.45f, k, k * 1.45f));
+                    else if (s % 2 == 0) Add(trees[Math.Min(2, rng.Next(4))], Plant(d, -.55f), tint, yaw: s, size: new(k * 1.45f, k, k * 1.45f));
                     if (s % 3 == 0) Add(far[Math.Abs(s / 3) % 2], Plant(d + 6 + 4 * Sin(.47f * s), -.73f), tint * new Vector4(.78f, .83f, .79f, 1), yaw: s * .73f, size: new(k * 1.52f, k * 1.18f, k * 1.52f));
                     if (s % 3 == 0) Add(far[rng.Next(3)], Plant(d + 22, -2), tint, yaw: -s, size: new(k * 2.1f, k * 1.25f, k * 2.1f));
                     if (s % 300 == 87 && side == (s / 300 % 2 == 0 ? -1 : 1))
@@ -597,19 +627,23 @@ public sealed partial class ProjectGame
                 int kind = Array.IndexOf(trees, mesh);
                 bool leaves = mesh.Source?.Part is "leaves_lod2" or "leaves_autumn_lod2";
                 bool branches = mesh.Source?.Part == "branches_lod2";
-                bool canopy = kind >= 0 || leaves || branches;
+                // The second tree line shares one coarse draw per species.
+                bool backdrop = mesh == sapling || Array.IndexOf(far, mesh) >= 0;
+                bool canopy = kind >= 0 || leaves || branches || backdrop;
                 bool small = mesh == grass || mesh == bolt || mesh == fern || mesh == stump || mesh == stone || mesh == boulder || mesh == rock || mesh == cutEnd;
                 if (!canopy && !small)
                 {
                     fixedParts.Add(new Batch(mesh, [.. instances]) { StaticTransforms = true });
                     continue;
                 }
-                Mesh? middle = kind switch { 1 => mediumPine, 2 => trees[3], _ => null };
-                Mesh? distant = kind switch { 0 => far[0], 1 => far[1], 2 or 3 => sapling, _ => leaves ? DistantCrown(mesh) : null };
-                float radius = branches ? 96 : leaves ? 66 : canopy ? 54 : mesh == bolt ? 25 : mesh == grass ? 39 : mesh == fern ? 46 : 65;
-                // Groups are populated in station order. The nearest detail changes
-                // in smaller steps, while the rest share a draw over half a section.
-                int span = middle != null || mesh == grass || mesh == fern || mesh == bolt ? 25 : 50;
+                Mesh? middle = kind switch { 1 => mediumPine, 2 => mediumYoung, _ => null };
+                Mesh? distant = kind switch { 0 => far[0], 1 => far[1], 2 => sapling, _ => leaves ? DistantCrown(mesh) : null };
+                float radius = backdrop ? float.PositiveInfinity : branches ? 96 : leaves ? 66 : canopy ? 54 :
+                    mesh == bolt ? 25 : mesh == grass ? 39 : mesh == fern ? 46 : 65;
+                // Group by station. Sparse objects share a single draw across
+                // the section, with a margin to keep the nearest end in range.
+                int span = mesh == grass || mesh == fern || mesh == bolt ? 25 :
+                    kind >= 0 || leaves ? 50 : 100;
                 int first = 0;
                 while (first < instances.Count)
                 {
@@ -621,10 +655,12 @@ public sealed partial class ProjectGame
                     var batch = new Batch(mesh, buffer)
                     {
                         StaticTransforms = true, Layers = canopy ? 1 : 4,
+                        Passes = mesh == bolt ? RenderPass.Color : RenderPass.Both,
                         // Distant shadow texels are wider than these details.
-                        ShadowCascades = mesh == bolt || mesh == grass ? 1 : mesh == fern ? 3 : Batch.AllCascades
+                        ShadowCascades = mesh == bolt || mesh == grass ? 1 :
+                            mesh == fern || mesh == stone || mesh == stump ? 3 : Batch.AllCascades
                     };
-                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, radius));
+                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, radius, span == 100 ? 20 : 0));
                     first = next;
                 }
             }

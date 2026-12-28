@@ -107,13 +107,22 @@ public sealed partial class ProjectGame
         };
     }
 
-    void RainOnGlass(Scene scene, Matrix4x4 glass, float t)
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(drops), nameof(bead), nameof(rivulet), nameof(beadPool), nameof(runPool))]
+    void PrepareRain()
     {
         drops ??= WetGlass();
+        bead ??= WaterLens(false);
+        rivulet ??= WaterLens(true);
+        runPool ??= new DynamicInstances(Runs);
         int budget = _detail switch { Detail.Low => 1080, Detail.Medium => 1620, _ => drops.Length };
         if (beadPool?.Count != budget) beadPool = new DynamicInstances(budget);
+    }
+
+    void RainOnGlass(Scene scene, Matrix4x4 glass, float t)
+    {
+        PrepareRain();
         var beads = beadPool;
-        var runs = runPool ??= new DynamicInstances(Runs);
+        var runs = runPool;
         int small = 0, large = 0;
         float phase = t * StrokeRate % Tau;
         int cycle = (int)(t * StrokeRate / Tau);
@@ -122,7 +131,7 @@ public sealed partial class ProjectGame
         var sidePane = CreateRotationY(PI / 2) * CreateTranslation(-.783f, 0, .828f)
             * CreateRotationX(-.91f) * glass;
         float slipstream = Math.Clamp(car.Speed * .026f, 0, 1);
-        foreach (ref readonly var drop in drops.AsSpan(0, budget))
+        foreach (ref readonly var drop in drops.AsSpan(0, beads.Count))
         {
             float x = drop.X, y = drop.Y;
             float amount, size = drop.Radius;
@@ -166,7 +175,8 @@ public sealed partial class ProjectGame
             var cap = CreateScale(size, size * (1.06f + .55f * drop.Fall), 1);
             cap.M21 = size * (drop.Phase - .5f) * .48f;
             if (drop.Side) cap.M21 += size * slipstream * 1.25f;
-            var transform = cap * CreateTranslation(x, y, -.004f) * (drop.Side ? sidePane : glass);
+            cap.Translation = new(x, y, -.004f);
+            var transform = cap * (drop.Side ? sidePane : glass);
             var water = new Instance(transform, new(1, 1, 1, amount));
             if (running) runs[large++] = water;
             else beads[small++] = water;
@@ -174,7 +184,7 @@ public sealed partial class ProjectGame
         var hidden = new Instance(CreateScale(.001f) * CreateTranslation(0, -.2f, 0) * glass, Vector4.Zero);
         for (int i = small; i < beads.Count; i++) beads[i] = hidden;
         for (int i = large; i < runs.Count; i++) runs[i] = hidden;
-        scene.Batches.Add(beads.Bind(bead ??= WaterLens(false), RenderPass.Transparent));
-        scene.Batches.Add(runs.Bind(rivulet ??= WaterLens(true), RenderPass.Transparent));
+        scene.Batches.Add(beads.Bind(bead, RenderPass.Transparent));
+        scene.Batches.Add(runs.Bind(rivulet, RenderPass.Transparent));
     }
 }

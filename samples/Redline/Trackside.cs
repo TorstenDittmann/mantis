@@ -32,36 +32,44 @@ public sealed partial class ProjectGame
         };
     }
 
-    readonly DynamicInstances[] clouds = [new(16), new(24), new(32), new(44)];
+    readonly DynamicInstances?[] clouds = new DynamicInstances?[39];
     readonly DynamicInstances chips = new(8);
-    readonly (float Depth, Instance Card)[] sortedCloud = new (float, Instance)[44];
+    readonly (float Depth, Instance Card)[] sortedCloud = new (float, Instance)[38];
 
     void Spray(Scene scene, float blend, Vector3 pos, Vector3 axis, Vector3 eye, Vector3 up, float slope)
     {
-        var cloud = clouds[(int)_detail];
+        // Keep roughly the same total opacity with fewer overlapping layers.
+        // There are 38 unique emission phases before particles repeat.
+        int samples = _detail switch { Detail.Low => 14, Detail.Medium => 18, Detail.Ultra => 38, _ => 22 };
+        int count = 0;
+        Vector3 right = new(-axis.Z, 0, axis.X);
         float strength = Math.Clamp(.23f + car.Skid * 1.2f + (car.Loose || car.Slide ? .42f : 0), .23f, 1);
         float density = (.12f + .35f * strength) * Math.Clamp((car.Speed - 8) * .17f, 0, 1);
         Vector3 tint = car.Stage switch { 1 => new(.89f, .94f, 1), 2 => new(.27f, .13f, .068f), _ => new(.76f, .563f, .392f) };
-        for (int i = 0; i < cloud.Count; i++)
+        for (int i = 0; i < samples; i++)
         {
             int side = i % 2 == 0 ? -1 : 1;
             float t = ((Tick + blend + i * 17) % 38) / 38;
             float trail = 1.72f + t * Min(11, car.Speed * .49f);
             float spread = .85f + t * (1.1f + .66f * Sin(7 * i));
-            Vector3 p = pos - axis * trail + new Vector3(side * spread + .13f * Sin(i * 13),
-                .12f + .94f * t * t + (.11f + .34f * t) * Cos(11 * i) - slope * trail, 0);
+            // Both wakes start behind the contact patches even in a bend.
+            Vector3 p = pos - axis * trail + right * (side * spread + .13f * Sin(i * 13))
+                + Vector3.UnitY * (.12f + .94f * t * t + (.11f + .34f * t) * Cos(11 * i) - slope * trail);
             if (i < chips.Count)
             {
                 float age = t * .36f;
-                var stone = pos - axis * (1.55f + age * car.Speed * .79f)
-                    + new Vector3(side * (.87f + 1.13f * age), .045f + age * (1.82f - 4.905f * age) - slope * trail, 0);
+                float distance = 1.55f + age * car.Speed * .79f;
+                var stone = pos - axis * distance + right * (side * (.87f + 1.13f * age))
+                    + Vector3.UnitY * (.045f + age * (1.82f - 4.905f * age) - slope * distance);
                 chips[i] = new(CreateScale(.012f + .009f * Sin(i)) * CreateTranslation(stone), new(.22f, .16f, .092f, 1));
             }
             float d2 = Vector3.DistanceSquared(eye, p);
             float radius = (.36f + 2.26f * t) * (.7f + .55f * strength);
-            float opacity = density * (1 - t) * Math.Clamp((d2 - 1) * .13f, 0, 1) * (44f / cloud.Count);
+            float opacity = density * (1 - t) * Math.Clamp((d2 - 1) * .13f, 0, 1) * (44f / samples);
+            var bounds = new Vector3(radius);
+            if (opacity < .003f || !Geometry.Visible(p - bounds, p + bounds, scene.ViewProjection)) continue;
             var transform = CreateScale(radius, radius * .79f, 1) * CreateRotationZ(i * 1.86f + side * t) * CreateBillboard(p, eye, up, axis);
-            int j = i;
+            int j = count++;
             while (j > 0 && sortedCloud[j - 1].Depth < d2)
             {
                 sortedCloud[j] = sortedCloud[j - 1];
@@ -69,8 +77,10 @@ public sealed partial class ProjectGame
             }
             sortedCloud[j] = (d2, new(transform, new Vector4(tint, opacity)));
         }
-        for (int i = 0; i < cloud.Count; i++) cloud[i] = sortedCloud[i].Card;
         scene.Batches.Add(chips.Bind(dust, RenderPass.Color));
+        if (count == 0) return;
+        var cloud = clouds[count] ??= new DynamicInstances(count);
+        for (int i = 0; i < count; i++) cloud[i] = sortedCloud[i].Card;
         scene.Batches.Add(cloud.Bind(mist, RenderPass.Transparent) with { SoftDistance = .28f });
     }
     const int TreadLimit = 240;

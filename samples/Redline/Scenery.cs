@@ -15,6 +15,10 @@ public sealed partial class ProjectGame
         // for the mirror and orbit. Only the active sections are traversed.
         int first = Math.Max(-1, (int)Floor((s - behind) / 100));
         int last = Math.Min(Length / 100 + 1, (int)Floor((s + ahead) / 100));
+        // Use the fixed cell centre for probe coverage so a moving car doesn't
+        // invalidate its reflection faces between cells. The showroom retains
+        // its larger, full-range probe.
+        var probe = scene.LiveReflections.Count != 0 && scene.LiveReflections[0].Size == 64 ? scene.LiveReflections[0] : null;
         // Use spare frames on approach. Only the next section can be in
         // progress, and no partial geometry enters a camera or reflection.
         if (s > 0 && last < Length / 100 + 1 && (last + 1) * 100 - s - ahead < 60)
@@ -29,14 +33,16 @@ public sealed partial class ProjectGame
             foreach (var strip in section.roadside)
             {
                 float distance = strip.At - s;
-                if (distance < -behind || distance > ahead) continue;
+                if (distance < -behind - strip.Margin || distance > ahead + strip.Margin) continue;
                 // Ground-level details behind the driver have no reflection
                 // layer. Keep nearby casters even when they are off camera.
-                if (!reverseView && distance < -36 && strip.Near.Layers == 4) continue;
-                float range = Abs(distance) / detail;
+                if (!reverseView && distance < -36 - strip.Margin && strip.Near.Layers == 4) continue;
+                float range = Max(0, Abs(distance) - strip.Margin) / detail;
                 var mesh = range >= strip.Radius ? strip.Far :
-                    range > 29 && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
-                if (mesh != null) scene.Batches.Add(strip.Near with { Mesh = mesh });
+                    range > 32 && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
+                if (mesh == null) continue;
+                int layers = probe != null && Abs(strip.At + probe.Center.Z) > 76 + strip.Margin ? 4 : strip.Near.Layers;
+                scene.Batches.Add(strip.Near with { Mesh = mesh, Layers = layers });
             }
             if (car.Camera == 5) scene.Batches.AddRange(section.fixedParts); // Mirror uses a second frustum.
             else section.visible.AppendVisible(scene);

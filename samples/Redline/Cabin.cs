@@ -25,6 +25,14 @@ public sealed partial class ProjectGame
     Batch[]? interior;
     Batch[] controls = [];
 
+    // Called after the opening pass has loaded the font and the cloth maps.
+    // The same meshes and water masks serve every stage and both cars.
+    void PrepareCockpit()
+    {
+        Instruments(library!, cockpitFinish);
+        PrepareRain();
+    }
+
     // Work in the driver's local frame. Limit travel to a few centimetres
     // and interpolate the previous physics sample, even above 60 Hz.
     static Vector3 DriverEye(Car before, Car current, float blend)
@@ -38,19 +46,80 @@ public sealed partial class ProjectGame
 
     static Mesh DriverGlove(SurfaceMaps? cloth)
     {
-        // Each finger follows a knuckle, a folded middle joint and a
-        // fingertip hooked around the grip. The thumb crosses the spoke.
-        var palm = Sculpture.Capsule(new(.187f, .06f, .02f), new(.193f, .001f, .038f), .024f, .032f)
-            .Join(Sculpture.Capsule(new(.192f, .03f, .036f), new(.209f, -.032f, .074f), .027f, .036f), .016f)
-            .Join(Sculpture.Path([new(.174f,.008f,.043f), new(.148f,.041f,.04f), new(.126f,.066f,.022f),
-                new(.124f,.072f,.005f)], [.021f, .016f, .013f, .011f], .004f), .01f);
+        // Fit the leather around the grip directly. Each station is a centre
+        // and radius in millimetres, ending at a point on either end. A
+        // stitched glove has separate panels at the roots of the fingers.
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        void Panel(ReadOnlySpan<Vector4> stations, Vector3 across, int sides, float width = 1)
+        {
+            int rings = stations.Length - 2;
+            int start = vertices.Count;
+            var points = new Vector3[rings * sides + 2];
+            static Vector3 Centre(Vector4 v) => new(v.X, v.Y, v.Z);
+            points[^2] = Centre(stations[0]);
+            points[^1] = Centre(stations[^1]);
+            for (int i = 0; i < rings; i++)
+            {
+                var station = stations[i + 1];
+                var tangent = Vector3.Normalize(Centre(stations[i + 2]) - Centre(stations[i]));
+                var axis = Vector3.Normalize(Vector3.Cross(across, tangent));
+                var lateral = Vector3.Cross(tangent, axis) * width;
+                for (int j = 0; j < sides; j++)
+                {
+                    float a = Tau * j / sides;
+                    points[i * sides + j] = Centre(station) + station.W * (Cos(a) * axis + Sin(a) * lateral);
+                }
+            }
+            void Stitch(int a, int b, int c)
+            {
+                indices.Add((uint)(start + a));
+                indices.Add((uint)(start + b));
+                indices.Add((uint)(start + c));
+            }
+            void Point(Vector3 p, Vector3 normal)
+            {
+                float x = p.X - 195;
+                Vector2 uv = new(.5f + (x + .32f * p.Y) / 160, .5f - (p.Y + .55f * x) / 160);
+                vertices.Add(new(p * .001f, Vector3.Normalize(normal), Vector4.One, uv));
+            }
+            for (int i = 0; i < rings; i++)
+            for (int j = 0; j < sides; j++)
+            {
+                int here = i * sides + j, next = i * sides + (j + 1) % sides;
+                int above = i == rings - 1 ? points.Length - 1 : here + sides;
+                int below = i == 0 ? points.Length - 2 : here - sides;
+                var around = points[next] - points[i * sides + (j + sides - 1) % sides];
+                Point(points[here], Vector3.Cross(around, points[above] - points[below]));
+                if (i == 0) Stitch(here, below, next);
+                Stitch(here, next, above);
+                if (i < rings - 1) Stitch(above, next, next + sides);
+            }
+            Point(points[^2], points[^2] - Centre(stations[1]));
+            Point(points[^1], points[^1] - Centre(stations[^2]));
+        }
+
+        // The cuff covers the heel. Broaden the back across the knuckles,
+        // then curl the thumb over the spoke, inside the ring of the wheel.
+        Panel([new(213,-57,89,0), new(211,-50,85,23), new(209,-36,76,31),
+            new(206,-22,66,32), new(201,-10,56,31), new(197,3,46,30),
+            new(192,19,37,29), new(189,35,30,28), new(186,49,24,26),
+            new(183,61,20,23), new(181,70,17,18), new(179,76,15,11),
+            new(178,79,14,0)], Vector3.UnitX, 26, 1.11f);
+        Panel([new(199,-17,56,0), new(191,-5,54,17), new(177,9,51,20),
+            new(165,23,48,19), new(155,36,44,17), new(144,48,38,15),
+            new(134,58,30,14), new(127,66,20,13), new(124,71,10,12),
+            new(123,73,1,10), new(123,74,-3,7), new(123,74,-6,0)],
+            new(.72f, .69f, 0), 18);
         for (int i = 0; i < 4; i++)
         {
-            float y = .073f - i * .022f, x = Sqrt(.164f * .164f - y * y), r = .012f - i * .0005f;
-            var finger = Sculpture.Path([new(x+.029f,y,.028f), new(x+.04f,y,.003f),
-                new(x+.028f,y,-.024f), new(x-.004f,y,-.029f), new(x-.015f,y,-.016f)],
-                [r + .003f, r, r, r - .001f, r - .002f], .003f);
-            palm = palm.Join(finger, .003f);
+            float y = 73 - i * 22, x = Sqrt(164 * 164 - y * y), r = 12.5f - i * .54f;
+            Panel([new(x+9,y,25,0), new(x+18,y,29,r), new(x+27,y,27,r+1),
+                new(x+34,y,21,r+1), new(x+38,y,12,r), new(x+39,y,2,r-1),
+                new(x+36,y,-10,r), new(x+29,y,-21,r), new(x+19,y,-27,r-1),
+                new(x+7,y,-30,r-2), new(x-4,y,-29,r-2), new(x-12,y,-23,r-2),
+                new(x-16,y,-15,r-3), new(x-17,y,-11,r-5), new(x-17,y,-8,0)],
+                -Vector3.UnitY, 12);
         }
         // Project the sewn panel and its two stripes on the back of the
         // glove. Keep the cloth normal map on the independent second UV.
@@ -66,6 +135,8 @@ public sealed partial class ProjectGame
                 band is > .004f and < .033f && panel < .022f ? new(173, 174, 170) :
                 band is > -.003f and < .001f or > -.007f and < -.005f ? new(242, 164, 41) :
                 band is > .037f and < .039f ? new(161, 161, 155) : new(37, 44, 57);
+            if (Abs(panel - .024f) < .00065f && band > 0 && band < .036f)
+                fabric = band % .004f < .0026f ? new(164, 151, 123) : new(23, 27, 34);
             float thread = 1 + .075f * Sin(2 * (i % n - i / n));
             pixels[4 * i] = (byte)Min(255, fabric.X * thread);
             pixels[4 * i + 1] = (byte)(fabric.Y * thread);
@@ -73,16 +144,23 @@ public sealed partial class ProjectGame
             pixels[4 * i + 3] = 255;
         }
         var panelMap = new SurfaceMaps(new TextureMap(new Atlas(n, n, pixels), Anisotropy: 4), cloth?.Normal);
-        var skin = Solid.Sculpted(palm, 40).With(new(Vector4.One, 0, .78f, NormalScale: .26f));
-        var vertices = skin.Vertices;
-        for (int i = 0; i < vertices.Length; i++)
+        // The wheel carries both hands as one rigid mesh. Reflect the
+        // winding along with the normals so back-face culling still works.
+        int count = vertices.Count, end = indices.Count;
+        var flip = new Vector3(-1, 1, 1);
+        for (int i = 0; i < count; i++)
         {
             var v = vertices[i];
-            var p = v.Position;
-            float x = p.X - .195f;
-            vertices[i] = v with { UV = new(.5f + (x + .32f * p.Y) / .16f, .5f - (p.Y + .55f * x) / .16f) };
+            vertices.Add(v with { Position = v.Position * flip, Normal = v.Normal * flip });
         }
-        return Finishes.Apply(Geometry.RemoveDegenerateTriangles(skin), panelMap, .095f);
+        for (int i = 0; i < end; i += 3)
+        {
+            indices.Add((uint)count + indices[i + 2]);
+            indices.Add((uint)count + indices[i + 1]);
+            indices.Add((uint)count + indices[i]);
+        }
+        var skin = new Mesh([.. vertices], [.. indices]) { Material = new PbrMaterial(Vector4.One, 0, .78f, NormalScale: .26f) };
+        return Finishes.Apply(skin, panelMap, .095f);
     }
 
     static Vertex Glass(float x, float y, float u, float v) => new(new(x, y, 0), Vector3.UnitZ, Vector4.One, new(u, v));
@@ -110,12 +188,6 @@ public sealed partial class ProjectGame
         var rubber = Finishes.Find(typeof(ProjectGame).Assembly, "rubber");
         var dash = Finishes.Apply(Solid.RoundedBox(new(1.8f, .347f, .542f), .076f, 5)
             .With(new(Vector4.One, .08f, .76f, NormalScale: .18f)), twill, .18f);
-        var rightGlove = DriverGlove(twill);
-        var flip = new Vector3(-1, 1, 1);
-        var mirrored = rightGlove.Vertices.Select(v => v with { Position = v.Position * flip, Normal = v.Normal * flip }).ToArray();
-        var winding = rightGlove.Indices.ToArray();
-        for (int i = 0; i < winding.Length; i += 3) (winding[i], winding[i + 1]) = (winding[i + 1], winding[i]);
-        var leftGlove = new Mesh(mirrored, winding) { Maps = rightGlove.Maps, Material = rightGlove.Material, Uv1 = rightGlove.Uv1 };
         suit = Sleeve(twill);
         driverSleeve = Finishes.Apply(Paint(Solid.Cylinder(1, 1, 24)), twill, .195f);
         Mesh Label(string text, float size) => Solid.Text(text, font, size, .001f, true, 2).With(
@@ -325,9 +397,9 @@ public sealed partial class ProjectGame
             Part(pivotNut, CreateScale(.31f) * CreateRotationX(PI / 2) * CreateTranslation(0, 0, .002f) * bolt, Carbon);
         }
         var pod = Finishes.Apply(Paint(Solid.RoundedBox(new(.04f, .083f, .034f), .016f, 3)), twill, .13f);
+        Part(DriverGlove(twill), Identity, Vector4.One);
         foreach (int side in new[] { -1, 1 })
         {
-            Part(side < 0 ? leftGlove : rightGlove, Identity, Vector4.One);
             Part(pod, CreateTranslation(side * .115f, .01f, .005f), Coal);
             for (int i = 0; i < 2; i++)
             {
@@ -385,9 +457,9 @@ public sealed partial class ProjectGame
         void Needle(float x, float level) => pieces.Add(redLed,
             CreateScale(.036f, .0024f, 1) * CreateRotationZ(PI / 2) * CreateTranslation(0, .016f, 0) *
             CreateRotationZ(2.37f - 4.74f * Math.Clamp(level, 0, 1)) * CreateTranslation(x, 1.045f, -.485f) * frame, Ember, RenderPass.Color);
-        float rpm = float.Lerp(last.Rpm, car.Rpm, blend);
-        Needle(-.449f, rpm / 8500);
-        Needle(-.219f, Math.Clamp(car.Pedal, 0, 1) * Math.Clamp((rpm - 1100) / 3500, 0, 1) * .91f);
+        // Follow the clutch, free revs and gear changes heard by the driver.
+        Needle(-.449f, engineRpm / 8500);
+        Needle(-.219f, load * Math.Clamp((engineRpm - 1100) / 3500, 0, 1) * .91f);
         int speed = (int)Round(Abs(car.Speed) * 3.6f), metres = (int)Max(car.S, 0);
         for (int i = 0; i < 3; i++, speed /= 10)
             Numeral(readout, speed % 10, -.334f - i * .023f, 1.046f, -.495f, .016f, frame);
@@ -399,7 +471,7 @@ public sealed partial class ProjectGame
         {
             float x = -.334f + (i - 7) * .008f;
             pieces.Add(i < 9 ? trip : i < 12 ? gear : redLed, CreateScale(.007f, .004f, 1)
-                * CreateTranslation(x, 1.077f, rpm > (i + 1) * 490 ? -.495f : -.51f) * frame, Carbon, RenderPass.Color);
+                * CreateTranslation(x, 1.077f, engineRpm > (i + 1) * 490 ? -.495f : -.51f) * frame, Carbon, RenderPass.Color);
         }
         void Warning(float x, bool active) => pieces.Add(redLed, CreateScale(.024f, .007f, 1)
             * CreateTranslation(x, 1.012f, active ? -.39f : -.409f) * frame, Ember, RenderPass.Color);

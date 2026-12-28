@@ -24,7 +24,7 @@ public sealed partial class ProjectGame
     [
         new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 48, CasterReach = 42, Resolution = 512, ContactLength = 0 },
         new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 64, CasterReach = 48, Resolution = 1024, ContactLength = .18f },
-        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 3, Distance = 78, CasterReach = 58, Resolution = 1024, Softness = .067f, CacheMargin = .16f },
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 3, Distance = 78, CasterReach = 58, Resolution = 1024, Softness = .067f, CacheMargin = .16f, SplitBlend = .52f },
         new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 4, Distance = 96, CasterReach = 72, Resolution = 2048, Softness = .067f }
     ];
     static readonly TemporalAntialiasing temporal = new(.84f) { ShareDepth = true };
@@ -41,26 +41,63 @@ public sealed partial class ProjectGame
         LiveReflectionBudget = 1
     };
 
-    // Let the host cover both weather and dry shader paths in the same plan.
-    // Reuse the opening geometry, including the materials visible in the mirrors.
+    // Prepare the actual mirror, water and cabin materials. An empty camera
+    // view used to prepare the shaders but left the first switch to build and
+    // upload the dashboard, hands and windscreen while audio was running.
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
         if (!OperatingSystem.IsBrowser() || world.Batches.Count == 0) yield break;
         var weather = world.Weather;
         var motion = world.MotionBlur;
+        int batches = world.Batches.Count;
         int views = world.Views.Count;
         try
         {
             world.Weather = Rainfall;
             world.MotionBlur = new MotionBlur(.155f);
-            world.Views.Add(new CameraView(mirror, world.ViewProjection, Vector3.Zero));
+            PrepareCockpit();
+            // Split the second car's deformable panels and upload its paint
+            // along with the selected one. Do not share live vertex arrays.
+            foreach (var panel in Coachwork(!car.Coupe).Panels)
+                world.Batches.Add(bodyPose.Bind(panel, panel.Maps?.Translucent == true ? RenderPass.Transparent : RenderPass.Both));
+            PrepareStarts();
             yield return world;
         }
         finally
         {
             world.Weather = weather;
             world.MotionBlur = motion;
-            world.Views.RemoveAt(views);
+            world.Batches.RemoveRange(batches, world.Batches.Count - batches);
+            world.Views.RemoveRange(views, world.Views.Count - views);
+            mirrorTick = -2;
+        }
+    }
+
+    void PrepareStarts()
+    {
+        // Borrow only the drawing inputs, restoring them before yielding to
+        // the host. No commands, markers, times or records advance here.
+        var saved = car;
+        try
+        {
+            car.Camera = 5;
+            for (int stage = 0; stage < starts.Length; stage++)
+            {
+                car.Stage = stage;
+                if (built != stage) BuildPass();
+                if (stage != saved.Stage)
+                {
+                    world.Batches.Add(SkyFor(stage).Dome());
+                    AppendRoad(world, 0, true);
+                }
+            }
+            mirrorTick = -2;
+            Cockpit(world, Identity, 1);
+        }
+        finally
+        {
+            car = saved;
+            if (built != saved.Stage) BuildPass();
         }
     }
 
@@ -198,7 +235,7 @@ public sealed partial class ProjectGame
         };
         scene.Bloom = _detail == Detail.Low ? null : glow;
         scene.DepthOfField = showroom && _detail >= Detail.High ? focus : null;
-        var light = sky.At(car.Stage switch { 1 => 15, 2 => 16, _ => 15.42 }, new SkyWeather(car.Stage == 0 ? .13f : .6f, .23f));
+        var light = SkyFor(car.Stage);
         scene.Lighting = new(Lighting.DirectionalShadow(pos, light.LightDirection, 56), new(eye, Tick / 60f), new(Vector3.UnitY, 1), default, default);
         light.Apply(scene, car.Stage == 1 ? .22f : .55f);
         if (showroom && _detail != Detail.Low) scene.LiveReflections.Add(garage);
@@ -222,8 +259,7 @@ public sealed partial class ProjectGame
             mirrorTick = -2;
             Shell(scene, frame);
             Fragments(scene, frame);
-            scene.Add(plate, CreateTranslation(Crumple(car.Coupe ? new(0, .639f, 2.20f) : new(0, .708f, 2.021f), car.Cage)) * frame, Coal);
-            if (!car.Coupe) scene.Add(logo, CreateRotationX(-.69f) * CreateTranslation(0, 1.084f, 1.733f) * frame, Snow);
+            Badges(scene, frame);
             Wheels(scene, frame, chassis, before, current, blend);
             if (car.Speed > 8 && !car.Done && !car.Tumbling && car.Camera is 0 or 1 or 6)
                 Spray(scene, blend, pos, axis, eye, up, slope);
@@ -232,8 +268,10 @@ public sealed partial class ProjectGame
             scene.Batches[i] = scene.Batches[i] with
             {
                 Layers = 2,
-                // The fitted car stays within the first two tiles in close views.
-                ShadowCascades = car.Camera is 0 or 2 or 3 or 4 or 5 or 6 ? 3 : Batch.AllCascades
+                // High's first split is 12.7 m deep. The car stays inside
+                // its unblended 10.8 m region in the close driving views.
+                ShadowCascades = _detail == Detail.High && !car.Tumbling && !showroom && car.Camera is 0 or 2 or 3 or 4 or 5
+                    ? 1 : car.Camera == 1 ? Batch.AllCascades : 3
             };
         DrawTrackside(scene);
         scene.SortTransparent(eye);
