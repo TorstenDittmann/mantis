@@ -74,18 +74,35 @@ public sealed partial class ProjectGame
             float x = (i % w + .5f) * 2 / w - 1;
             float y = (i / w + .5f - h) * 2 / w + 1;
             float tail = running ? Max(0, -y - .36f) : 0;
-            float trail = Min(1, tail * 2);
-            x += tail * .022f * Sin(2.4f * tail);
-            x /= (1 - .72f * trail) * (1 + .107f * y + .03f * Sin(6 * y) + tail * .107f);
-            y = Max(y, running ? -.81f : -1);
+            // A receding film pinches into beads along its path. Keep the
+            // irregular width, highlights and fine edge in this one mask.
+            float trail = Min(1, tail * 1.8f);
+            float width = 1 + .12f * y + .04f * Sin(6 * y);
+            if (tail > 0)
+            {
+                x += tail * .032f * Sin(2.4f * tail);
+                float ridge = .5f + .5f * Sin(4.5f * tail + Sin(1.7f * tail));
+                width = float.Lerp(width, .16f + .28f * ridge * ridge, trail);
+                y = Max(y, -.81f + trail * (.24f - .16f * ridge));
+            }
+            x /= width;
             float r = x * x + y * y;
-            float edge = Math.Clamp((1 - r) * 8, 0, 1);
-            float lip = Exp(-41 * (r - .72f) * (r - .72f));
-            float glint = Exp(-31 * ((x + .27f) * (x + .27f) + (y + .53f) * (y + .53f)));
-            float sky = Math.Clamp((y - .08f) * 2.6f, 0, 1) * (1 - .47f * r);
-            float value = Min(255, 10 + 126 * sky + 62 * lip * Max(0, y) + 261 * glint + 40 * lip * trail);
-            float opacity = Min(1, .19f + .64f * lip + .92f * glint + .11f * sky);
             int p = 4 * i;
+            // Neutral normals in clear texels keep the small mips unbiased.
+            if (r >= 1)
+            {
+                normals[p] = normals[p + 1] = 128;
+                normals[p + 2] = normals[p + 3] = 255;
+                continue;
+            }
+            float edge = Min(1, (1 - r) * 9);
+            float lip = Exp(-48 * (r - .76f) * (r - .76f));
+            float glint = Exp(-19 * (x + .29f) * (x + .29f) - 70 * (y + .57f - x * .25f) * (y + .57f - x * .25f));
+            // An inverted, curved horizon separates the dark canopy from
+            // the strip of bright overcast sky at the lower edge.
+            float sky = Math.Clamp(4.6f * (y + .3f * x * x - .13f), 0, 1);
+            float value = Min(255, 6 + sky * (123 + 79 * lip) + 305 * glint + 69 * lip * trail);
+            float opacity = Min(1, .22f + .57f * lip + .94f * glint + .14f * sky);
             rgba[p] = (byte)(.91f * value);
             rgba[p + 1] = (byte)(.96f * value);
             rgba[p + 2] = (byte)value;

@@ -12,7 +12,8 @@ public sealed partial class ProjectGame
     static readonly Vector4 Snow = new(.95f, .91f, .78f, 1), Ember = new(1, .09f, .015f, 1),
         Coal = new(.024f, .031f, .038f, 1), Pine = new(.042f, .136f, .091f, 1);
     // Build on approach. The section seed and draw order are identical on a seek.
-    sealed record RoadStrip(float At, Batch Near, Mesh? Middle, Mesh? Far, float Radius, float Margin);
+    sealed record RoadStrip(float At, Batch Near, Mesh? Middle, Mesh? Far, float Radius, float Margin,
+        BatchBounds? DetailBounds = null);
     sealed class RoadSection
     {
         public readonly Batch[]?[] closeScenery = new Batch[5][];
@@ -501,9 +502,22 @@ public sealed partial class ProjectGame
                     float d = Tree(s, side);
 
                     Vector3 Plant(float offset, float y = 0) => At(s, side * offset, Rise(s, side * offset) + y);
-                    Vector4 tint = car.Stage switch { 1 => new(1.32f, 1.55f, 1.8f, 1), 2 => new(1.48f, .92f, .48f, 1), _ => Vector4.One };
+                    // Nearby trees share a tint, with smaller differences between
+                    // individual crowns. The stage seed and placement stay intact.
+                    float patchTone = .5f + .31f * Sin(.127f * s + side) + .19f * Sin(4.61f * s + 2.91f * side);
+                    Vector4 tint = car.Stage switch
+                    {
+                        1 => Vector4.Lerp(new(1.21f, 1.43f, 1.74f, 1), new(1.43f, 1.66f, 1.86f, 1), patchTone),
+                        2 => Vector4.Lerp(new(1.25f, .85f, .55f, 1), new(1.65f, 1.02f, .41f, 1), patchTone),
+                        _ => Vector4.Lerp(new(.79f, .9f, .98f, 1), new(1.19f, 1.13f, .81f, 1), patchTone)
+                    };
                     if (s % 14 == 0 && s > 20 && car.Stage != 1)
-                        Place(s % 28 == 0 ? maple : plane, Plant(d, -.35f), k * .95f, s, car.Stage == 2 ? new(1.64f, .56f, .16f, 1) : new(.49f, .64f, .33f, 1), groups);
+                    {
+                        var leaves = car.Stage == 2
+                            ? Vector4.Lerp(new(1.5f, .38f, .13f, 1), new(1.78f, .8f, .2f, 1), patchTone)
+                            : Vector4.Lerp(new(.37f, .57f, .35f, 1), new(.66f, .77f, .31f, 1), patchTone);
+                        Place(s % 28 == 0 ? maple : plane, Plant(d, -.35f), k * .95f, s, leaves, groups);
+                    }
                     else if (s % 2 == 0) Add(trees[Math.Min(2, rng.Next(4))], Plant(d, -.55f), tint, yaw: s, size: new(k * 1.45f, k, k * 1.45f));
                     if (s % 3 == 0) Add(far[Math.Abs(s / 3) % 2], Plant(d + 6 + 4 * Sin(.47f * s), -.73f), tint * new Vector4(.78f, .83f, .79f, 1), yaw: s * .73f, size: new(k * 1.52f, k * 1.18f, k * 1.52f));
                     if (s % 3 == 0) Add(far[rng.Next(3)], Plant(d + 22, -2), tint, yaw: -s, size: new(k * 2.1f, k * 1.25f, k * 2.1f));
@@ -633,7 +647,11 @@ public sealed partial class ProjectGame
                 bool small = mesh == grass || mesh == bolt || mesh == fern || mesh == stump || mesh == stone || mesh == boulder || mesh == rock || mesh == cutEnd;
                 if (!canopy && !small)
                 {
-                    fixedParts.Add(new Batch(mesh, [.. instances]) { StaticTransforms = true });
+                    var batch = new Batch(mesh, [.. instances]) { StaticTransforms = true };
+                    if (mesh == box || mesh == post || mesh == wood || mesh == railSteel || mesh == ridge || mesh == arrow)
+                        section.roadside.Add(new(start + 50, batch, null, null, float.PositiveInfinity, 20));
+                    else
+                        fixedParts.Add(batch);
                     continue;
                 }
                 Mesh? middle = kind switch { 1 => mediumPine, 2 => mediumYoung, _ => null };
@@ -660,7 +678,8 @@ public sealed partial class ProjectGame
                         ShadowCascades = mesh == bolt || mesh == grass ? 1 :
                             mesh == fern || mesh == stone || mesh == stump ? 3 : Batch.AllCascades
                     };
-                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, radius, span == 100 ? 20 : 0));
+                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, radius, span == 100 ? 20 : 0,
+                        small ? DetailBounds(batch) : null));
                     first = next;
                 }
             }

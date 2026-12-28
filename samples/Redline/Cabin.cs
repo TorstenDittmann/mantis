@@ -198,6 +198,30 @@ public sealed partial class ProjectGame
         // extruded sides or back faces is visible from the driver's seat.
         List<Vertex> lettering = [];
         List<uint> ink = [];
+        // Read one phosphor colour per printed element. The two dark entries
+        // give the LCD backing a cool falloff under the lip of its visor.
+        var phosphors = new Atlas(8, 1,
+        [
+            6, 11, 15, 255,   15, 27, 31, 255,   84, 86, 81, 255,    106, 19, 9, 255,
+            234, 64, 26, 255, 38, 65, 76, 255,   80, 122, 138, 255,  188, 218, 229, 255
+        ]);
+        static Vector2 Light(int swatch) => new((swatch + .5f) / 8, .5f);
+        void Print(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int bottom, int top)
+        {
+            uint n = (uint)lettering.Count;
+            lettering.Add(new(a, Vector3.UnitZ, Carbon, Light(bottom)));
+            lettering.Add(new(b, Vector3.UnitZ, Carbon, Light(bottom)));
+            lettering.Add(new(c, Vector3.UnitZ, Carbon, Light(top)));
+            lettering.Add(new(d, Vector3.UnitZ, Carbon, Light(top)));
+            ink.AddRange([n, n + 1, n + 2, n, n + 2, n + 3]);
+        }
+        void Screen(float left, float right, float bottom, float top, float z)
+        {
+            float mid = float.Lerp(bottom, top, .73f);
+            Vector3 a = new(left, mid - .006f, z), b = new(right, mid + .006f, z);
+            Print(new(left, bottom, z), new(right, bottom, z), b, a, 1, 0);
+            Print(a, b, new(right, top, z), new(left, top, z), 1, 0);
+        }
         void Legend(string text, float size, Vector3 position, Vector4 color)
         {
             var mesh = Label(text, size);
@@ -207,7 +231,7 @@ public sealed partial class ProjectGame
                 var v = mesh.Vertices[i];
                 if (v.Normal.Z < .99f) continue;
                 front[i] = (uint)lettering.Count;
-                lettering.Add(v with { Position = position + v.Position, Color = color });
+                lettering.Add(v with { Position = position + v.Position, Color = color, UV = Light(color == Ember ? 4 : 2) });
             }
             for (int i = 0; i < mesh.IndexCount; i += 3)
             {
@@ -225,7 +249,7 @@ public sealed partial class ProjectGame
             Part(boss, CreateScale(radius, depth, radius) * CreateRotationX(PI / 2) * CreateTranslation(x, y, z), color);
         var machined = Solid.Torus(.046f, .0022f, 42, 6).With(new(Vector4.One, .84f, .27f));
         var bezel = Solid.RoundedBox(new(.306f, .189f, .016f), .007f, 3).With(new(Vector4.One, .53f, .32f));
-        Part(bezel, CreateTranslation(.062f, .933f, -.398f), Coal);
+        Part(bezel, CreateTranslation(.062f, .933f, -.402f), Coal);
         var shelf = Finishes.Apply(Solid.RoundedBox(new(.339f, .021f, .163f), .009f, 3)
             .With(new(Vector4.One, .17f, .42f, NormalScale: .16f)), twill, .1675f);
         Part(shelf, CreateRotationX(.053f) * CreateTranslation(.065f, 1.04f, -.457f), Coal);
@@ -312,7 +336,7 @@ public sealed partial class ProjectGame
         // indicates estimated boost from engine speed and throttle load.
         Part(surround, CreateTranslation(-.334f, 1.043f, -.572f), Coal);
         Box(-.334f, 1.045f, -.507f, .348f, .118f, .008f, Carbon);
-        Box(-.334f, 1.044f, -.5f, .128f, .082f, .005f, new(.003f, .006f, .009f, 1));
+        Screen(-.398f, -.27f, 1.003f, 1.085f, -.4975f);
         Legend("KM/H         GEAR", .011f, new(-.334f, 1.014f, -.495f), Snow);
         foreach (float x in new[] { -.449f, -.219f })
         {
@@ -326,18 +350,28 @@ public sealed partial class ProjectGame
                 string number = revs ? i.ToString() : (i / 4f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
                 Legend(number, .011f, new(x + .027f * Sin(a), 1.041f + .027f * Cos(a), -.492f), i > 6 ? Ember : Snow);
             }
-            for (int j = 0; j <= (revs ? 34 : 32); j++)
+            // Print the graduations and the red sector on the fixed dial.
+            // Only the needle needs a separate moving part.
+            Vector3 Mark(float angle, float r) => new(x + r * Sin(angle), 1.045f + r * Cos(angle), -.49f);
+            int divisions = revs ? 34 : 32;
+            float step = 4.74f / divisions;
+            for (int j = 0; j <= divisions; j++)
             {
-                float angle = -2.37f + 4.74f * j / (revs ? 34 : 32);
-                Box(x + .037f * Sin(angle), 1.045f + .037f * Cos(angle), -.49f, .0016f,
-                    j % 4 == 0 ? .008f : .0035f, .002f, j > 27 ? Ember : Snow, -angle);
+                float angle = -2.37f + step * j;
+                bool major = j % 4 == 0, red = j >= 28;
+                float half = major ? .033f : .017f, inner = major ? .032f : .0365f;
+                Print(Mark(angle - half, inner), Mark(angle + half, inner),
+                    Mark(angle + half, .0405f), Mark(angle - half, .0405f), red ? 3 : 6, red ? 4 : major ? 7 : 6);
+                if (j < divisions)
+                    Print(Mark(angle, .041f), Mark(angle + step, .041f),
+                        Mark(angle + step, .043f), Mark(angle, .043f), red ? 4 : 6, red ? 3 : 5);
             }
             Legend(revs ? "x1000" : "BAR", .008f, new(x, 1.025f, -.492f), Silver);
             Disc(x, 1.045f, -.481f, .005f, .006f, Silver);
             Disc(x, 1.045f, -.477f, .0028f, .005f, Carbon);
         }
         Part(radio, CreateTranslation(.062f, .934f, -.476f), Carbon);
-        Box(.062f, .98f, -.397f, .306f, .092f, .008f, new(.005f, .011f, .013f, 1));
+        Screen(-.079f, .203f, .939f, 1.02f, -.393f);
         Legend("TRIP   /   KM", .016f, new(.002f, 1.006f, -.39f), Snow);
         Legend("HB", .01f, new(.124f, 1.001f, -.39f), Silver);
         Legend("DMG", .01f, new(.157f, 1.001f, -.39f), Silver);
@@ -365,7 +399,12 @@ public sealed partial class ProjectGame
         for (int i = 0; i < 4; i++) Disc(-.086f + .293f * (i % 2), .841f + .183f * (i / 2), -.392f, .004f, .006f, Silver);
         Part(button, CreateScale(.041f, .053f, .041f) * CreateTranslation(-.019f, .857f, -.172f), Carbon);
         Part(boss, CreateScale(.016f, .211f, .016f) * CreateTranslation(-.019f, .728f, -.172f), Silver);
-        parts.Add(new Mesh([.. lettering], [.. ink]) { Material = badge.Material }, Identity, Vector4.One, RenderPass.Color);
+        parts.Add(new Mesh([.. lettering], [.. ink])
+        {
+            Material = new PbrMaterial(Vector4.One, 0, .62f, Vector3.One),
+            Maps = new SurfaceMaps(Emissive: new TextureMap(phosphors, MinFilter: 9729)),
+            Uv1 = new Vector2[lettering.Count]
+        }, Identity, Vector4.One, RenderPass.Color);
         interior = parts.Build();
         parts.Clear();
 

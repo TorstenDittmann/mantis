@@ -6,6 +6,85 @@ namespace MantisProject;
 
 public sealed partial class ProjectGame
 {
+    // Adjacent strips of the same species can share a draw. Keep the packed
+    // array immutable for the GPU and shadow cache until membership changes.
+    sealed class SceneryGroup(Batch batch)
+    {
+        readonly List<Instance[]> strips = [];
+        int used;
+        bool changed;
+
+        public bool Include(Instance[] instances)
+        {
+            if (used == strips.Count)
+            {
+                strips.Add(instances);
+                changed = true;
+            }
+            else if (strips[used] != instances)
+            {
+                strips[used] = instances;
+                changed = true;
+            }
+            return used++ == 0;
+        }
+
+        public Batch Finish()
+        {
+            if (used < strips.Count)
+            {
+                strips.RemoveRange(used, strips.Count - used);
+                changed = true;
+            }
+            if (changed)
+            {
+                var packed = strips[0];
+                if (used > 1)
+                {
+                    int count = 0;
+                    foreach (var strip in strips) count += strip.Length;
+                    packed = new Instance[count];
+                    int first = 0;
+                    foreach (var strip in strips)
+                    {
+                        strip.CopyTo(packed, first);
+                        first += strip.Length;
+                    }
+                }
+                batch = batch with { Instances = packed };
+                changed = false;
+            }
+            used = 0;
+            return batch;
+        }
+    }
+
+    readonly Dictionary<(Mesh, int, RenderPass, int), SceneryGroup> sceneryGroups = [];
+    readonly List<SceneryGroup> activeGroups = [];
+
+    void IncludeScenery(in Batch batch)
+    {
+        var key = (batch.Mesh, batch.Layers, batch.Passes, batch.ShadowCascades);
+        if (!sceneryGroups.TryGetValue(key, out var group)) sceneryGroups.Add(key, group = new(batch));
+        if (group.Include(batch.Instances)) activeGroups.Add(group);
+    }
+
+    static BatchBounds DetailBounds(in Batch batch)
+    {
+        // Tiny ground details are absent from the probes. Include room for
+        // their shadows when rejecting whole strips before combining them.
+        var blocks = InstanceBlocks.Of(batch);
+        var min = blocks.Min(0);
+        var max = blocks.Max(0);
+        for (int i = 1; i < blocks.Count; i++)
+        {
+            min = Vector3.Min(min, blocks.Min(i));
+            max = Vector3.Max(max, blocks.Max(i));
+        }
+        var margin = new Vector3(3.5f);
+        return new(min - margin, max + margin);
+    }
+
     void AppendRoad(Scene scene, float s, bool reverseView)
     {
         float ahead = _detail switch { Detail.Low => 116, Detail.Medium => 142, Detail.Ultra => 214, _ => 165 };
@@ -34,15 +113,14 @@ public sealed partial class ProjectGame
             {
                 float distance = strip.At - s;
                 if (distance < -behind - strip.Margin || distance > ahead + strip.Margin) continue;
-                // Ground-level details behind the driver have no reflection
-                // layer. Keep nearby casters even when they are off camera.
-                if (!reverseView && distance < -36 - strip.Margin && strip.Near.Layers == 4) continue;
                 float range = Max(0, Abs(distance) - strip.Margin) / detail;
                 var mesh = range >= strip.Radius ? strip.Far :
                     range > 32 && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
                 if (mesh == null) continue;
+                if (!reverseView && strip.DetailBounds is { } box &&
+                    !Geometry.Visible(box.Min, box.Max, scene.ViewProjection)) continue;
                 int layers = probe != null && Abs(strip.At + probe.Center.Z) > 76 + strip.Margin ? 4 : strip.Near.Layers;
-                scene.Batches.Add(strip.Near with { Mesh = mesh, Layers = layers });
+                IncludeScenery(strip.Near with { Mesh = mesh, Layers = layers });
             }
             if (car.Camera == 5) scene.Batches.AddRange(section.fixedParts); // Mirror uses a second frustum.
             else section.visible.AppendVisible(scene);
@@ -51,16 +129,21 @@ public sealed partial class ProjectGame
                 int start = 100 * i + j * 20;
                 if (start + 10 < s - (reverseView ? 28 : 16) || start + 10 >= s + 52 * detail) continue;
                 var batches = section.closeScenery[j] ??= prepareVerge(start);
-                if (Abs(start + 10 - s) < Max(21, 26 * detail)) scene.Batches.AddRange(batches);
+                if (Abs(start + 10 - s) < Max(21, 26 * detail))
+                {
+                    foreach (ref readonly var batch in batches.AsSpan()) IncludeScenery(batch);
+                }
                 else
                 {
                     // Beyond the individual stones, retain the silhouettes of
                     // tufts with fewer blades and no sub-pixel shadow casters.
                     for (int b = 1; b < batches.Length; b++)
-                        scene.Batches.Add(batches[b] with { Mesh = DistantGrass(batches[b].Mesh), Passes = RenderPass.Color });
+                        IncludeScenery(batches[b] with { Mesh = DistantGrass(batches[b].Mesh), Passes = RenderPass.Color });
                 }
             }
         }
+        foreach (var group in activeGroups) scene.Batches.Add(group.Finish());
+        activeGroups.Clear();
     }
 
     readonly Dictionary<Mesh, Mesh> distantCrowns = [];
