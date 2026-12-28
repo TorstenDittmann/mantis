@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # The guides and the list of releases come from docs.
-    paths: ['website/**', 'docs/*.md']
+    paths: ['website/**', 'docs/*.md', '.github/workflows/deploy.yml']
   workflow_dispatch:
 
 permissions:
