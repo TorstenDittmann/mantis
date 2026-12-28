@@ -95,7 +95,7 @@ public sealed class InstanceBlocks
     {
         var blocks = Kept(batch) ?? Drawn(batch, lasts);
         // ResidentGroups measures new batches on a worker, which can share arrays with the frame being drawn.
-        if (!blocks.Current(batch.Mesh, batch.Instances, batch.InstanceRevision))
+        if (!blocks.Current(batch.Mesh, batch.Instances.Length, batch.InstanceRevision))
             lock (blocks) blocks.Refresh(batch.Mesh, batch.Instances, batch.InstanceRevision);
         return blocks;
     }
@@ -149,17 +149,18 @@ public sealed class InstanceBlocks
         }
     }
 
-    private bool Current(Mesh mesh, Instance[] instances, ulong revision) =>
+    /// <summary>Whether these are still the boxes of that many instances of the mesh.</summary>
+    internal bool Current(Mesh mesh, int instances, ulong revision) =>
         SameGeometry(mesh, instances) && _instanceRevision == revision;
 
-    private bool SameGeometry(Mesh mesh, Instance[] instances) =>
+    private bool SameGeometry(Mesh mesh, int instances) =>
         Volatile.Read(ref _valid) && ReferenceEquals(_vertices, mesh.VertexStore) && _vertexRevision == mesh.VertexRevision &&
         ReferenceEquals(_skin, mesh.Skin) && _skinRevision == (mesh.Skin?.Revision ?? 0) &&
-        _sway == (mesh.Surface == Surface.Foliage) && Count == (instances.Length + Size - 1) / Size;
+        _sway == (mesh.Surface == Surface.Foliage) && Count == (instances + Size - 1) / Size;
 
     private void Refresh(Mesh mesh, Instance[] instances, ulong revision)
     {
-        bool same = SameGeometry(mesh, instances);
+        bool same = SameGeometry(mesh, instances.Length);
         if (same && _instanceRevision == revision) return;
         Volatile.Write(ref _valid, false);
         MeasuredBlocks = 0;

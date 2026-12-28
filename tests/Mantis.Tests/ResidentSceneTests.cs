@@ -73,6 +73,58 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void APackedPageLetsGoOfTheArraysItWasFilledFrom()
+    {
+        var world = new ResidentScene();
+        var sources = new List<WeakReference>();
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        int Put(float x)
+        {
+            var cell = Cell(x, 100);
+            sources.Add(new(cell.Instances));
+            return world.Add(cell);
+        }
+        Batch[] Draw()
+        {
+            var scene = new Scene();
+            world.AppendTo(scene);
+            // The boxes of a measured batch last for two pictures.
+            for (int i = 0; i < 3; i++) InstanceBlocks.EndPicture();
+            return [.. scene.Batches];
+        }
+        static float[] X(Batch batch) => [.. batch.Instances.Select(static i => i.Model.M41).Distinct()];
+        int[] cells = [Put(0), Put(1), Put(2)];
+        var before = Draw();
+        GC.Collect();
+        Assert.All(sources, static source => Assert.False(source.IsAlive));
+        // Later packs read what is left from the page before, with the same boxes.
+        Assert.True(world.Remove(cells[1]));
+        cells[1] = Put(4);
+        var after = Draw();
+        Assert.Equal([0, 2, 4], X(after[0]));
+        Assert.Equal(300, after[0].Instances.Length);
+        Assert.Equal([0, 1, 2], X(before[0]));
+        var blocks = after[0].Resident!.Blocks;
+        Assert.Equal([-.5f, -.5f, 1.5f, 1.5f, 3.5f, 3.5f], blocks[..6].ToArray().Select(static b => b.Min.X));
+    }
+
+    [Fact]
+    public void LevelsAreNotSharedWhenTheirArrayWasWrittenBetweenThem()
+    {
+        var world = new ResidentScene();
+        var cell = Cell(1, 3);
+        world.Add(cell);
+        world.AppendTo(new Scene());
+        cell.Instances[1] = Cell(7).Instances[0];
+        world.Add(cell with { Id = "far" });
+        world.Add(Cell(2));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        Assert.Equal([1, 1, 1, 2], scene.Batches[0].Instances.Select(static i => i.Model.M41));
+        Assert.Equal([1, 7, 1], scene.Batches[1].Instances.Select(static i => i.Model.M41));
+    }
+
+    [Fact]
     public void EditsKeepUnaffectedPageBuffersAndInvalidEditsAreAtomic()
     {
         var world = new ResidentScene();

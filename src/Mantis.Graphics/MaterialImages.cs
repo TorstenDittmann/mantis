@@ -122,6 +122,8 @@ public partial class GpuHost
     private readonly Dictionary<ImageKey, bool> _neededImages = [];
     private readonly HashSet<SamplerKey> _neededSamplers = [];
     private readonly List<ImageKey> _newImages = [];
+    // Images whose dropped pixels can go once this frame's commands are on their way.
+    private readonly HashSet<Atlas> _droppingImages = [];
     private nint _mappedPipeline, _mappedAlphaPipeline, _cutoutPipeline;
 
     /// <summary>Estimated live material textures including mip levels. Excludes the scene and environment atlases.</summary>
@@ -178,6 +180,8 @@ public partial class GpuHost
         foreach (var (key, mip) in _neededImages)
         {
             var image = key.Image;
+            // Its pixels can go once this frame is submitted, uploaded now or earlier.
+            if (image.Releasable) _droppingImages.Add(image);
             bool cachedImage = false;
             if (_idle.Count != 0 && Reclaim(new(image, key.Srgb), out var cached))
             {
@@ -215,9 +219,9 @@ public partial class GpuHost
                         Format = format, SampleCount = GPUSampleCount.SampleCount1, Usage = GPUTextureUsageFlags.Sampler
                     }));
                     if (resident.Handle != 0) ReleaseGPUTexture(_device, resident.Handle);
-                    _images[key] = resident = new(handle, chain.Levels, chain.Data.Length, chain);
+                    _images[key] = resident = new(handle, chain.Levels, chain.Bytes, chain);
                     _newImages.Add(key);
-                    _direct = checked(_direct + chain.Data.Length);
+                    _direct = checked(_direct + chain.Bytes);
                 }
                 else if (cachedImage) UploadCacheHits++;
                 MaterialBytes += resident.Bytes;
@@ -245,7 +249,7 @@ public partial class GpuHost
                 if (texture.Handle != 0) ReleaseGPUTexture(_device, texture.Handle);
                 _images[key] = texture = new(handle, levels, bytes, null, image.Revision);
                 _newImages.Add(key);
-                _direct = checked(_direct + image.Pixels.Length);
+                _direct = checked(_direct + 4 * image.Width * image.Height);
             }
             else
             {

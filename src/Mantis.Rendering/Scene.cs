@@ -364,7 +364,11 @@ public sealed class Atlas
 
     public int Width { get; }
     public int Height { get; }
-    public byte[] Pixels => Prepared is null ? _pixels! : _pixels ??= Prepared.Fallback.Level(0).ToArray();
+    /// <summary>RGBA8 rows from the top. After <see cref="DropCpuCopy"/> this can load the image again.</summary>
+    public byte[] Pixels => Volatile.Read(ref _pixels) ?? (_dropped != null ? _dropped.Read()
+        : Prepared is null ? null! : _pixels = Prepared.Fallback.Level(0).ToArray());
+    // Whether there are pixels for the whole size, without reading them again.
+    internal bool Complete => Prepared != null || _dropped != null || _pixels?.LongLength == Width * Height * 4L;
     public PreparedTexture? Prepared { get; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
@@ -400,8 +404,55 @@ public sealed class Atlas
         Changes.Mark(region);
     }
 
+    private DroppedImage? _dropped;
+    private bool _released;
+
+    /// <summary>
+    /// Give up the pixels, and every encoding of a prepared image. The renderer lets go of them once the image is on the
+    /// graphics card as a material texture. Whatever reads them later, such as picking through a cutout, light baking or
+    /// the next upload after the image left the scene, gets them from <paramref name="reload"/>. Call it on images that
+    /// only materials draw. The memory is only freed when the game holds no reference to the arrays either.
+    /// </summary>
+    /// <param name="reload">
+    /// Reads the image again and returns a new one with the same size, encodings and bytes. It can run on any thread, also
+    /// in the middle of a draw, so it should be quick. The result stays for a few seconds.
+    /// </param>
+    public void DropCpuCopy(Func<Atlas> reload)
+    {
+        ArgumentNullException.ThrowIfNull(reload);
+        if (Feed != null) throw new InvalidOperationException("A render texture has no CPU copy to drop.");
+        if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and keeps its pixel.");
+        if (!Complete) throw new InvalidOperationException("The image must have one RGBA8 pixel per texel.");
+        Func<byte[]> read;
+        if (Prepared is { } prepared)
+        {
+            prepared.Drop(() => reload().Prepared ?? throw new InvalidOperationException("Reloading a prepared image returned one without its encodings."));
+            read = () => prepared.Fallback.Level(0).ToArray();
+        }
+        else read = () => reload() is var again && ReferenceEquals(again, this) ? throw SameImage()
+            : again.Width == Width && again.Height == Height ? again.Pixels
+            : throw new InvalidOperationException($"Reloading an image returned {again.Width} × {again.Height} texels instead of {Width} × {Height}.");
+        if (_dropped != null) _dropped.Reload = read;
+        else _dropped = new(checked(Width * Height * 4), read);
+    }
+
+    internal static InvalidOperationException SameImage() =>
+        new("The reload function returned the image that gave up its pixels. It must read a new one.");
+
+    /// <summary>Whether <see cref="DropCpuCopy"/> was called and the bytes are still here.</summary>
+    internal bool Releasable => _dropped != null && !_released;
+
+    internal void Release()
+    {
+        if (_dropped == null) return;
+        _released = true;
+        Volatile.Write(ref _pixels, null);
+        Prepared?.Release();
+    }
+
     private void CheckMutable()
     {
+        if (_dropped != null) throw new InvalidOperationException("DropCpuCopy gave up these pixels, so they cannot change. Use a new image.");
         if (Prepared != null) throw new InvalidOperationException("A prepared image cannot change. Create an Atlas from RGBA8 pixels.");
         if (Feed != null) throw new InvalidOperationException("Hosts draw a render texture. Its pixels cannot change.");
         if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and cannot change.");

@@ -44,7 +44,7 @@ public partial class GpuHost
     public int TargetReleases { get; private set; }
 
     /// <summary>RGBA8 atlas payload. Excludes any internal driver copies.</summary>
-    public long AtlasBytes => _texture?.Pixels.LongLength ?? 0;
+    public long AtlasBytes => _texture is { } atlas ? 4L * atlas.Width * atlas.Height : 0;
     /// <summary>Logical size of live RGBA8, RGBA16F and D32 attachments, excluding padding.</summary>
     public long TargetBytes
     {

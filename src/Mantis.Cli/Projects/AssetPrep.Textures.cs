@@ -147,7 +147,7 @@ internal sealed partial class AssetPrep
         _textureCosts[name] = new TextureCost(scene, use.Name, use.Role.ToString().ToLowerInvariant(), [source.Width, source.Height],
             width, height, texture.Levels, settings.Anisotropy, output.Length, 0,
             PreparedTexture.ChainBytes(TextureFormat.Rgba8, width, height),
-            chains.Select(c => new TextureFormatCost(FormatName(c.Format), c.Data.Length, c.Data.Length)).ToArray());
+            chains.Select(c => new TextureFormatCost(FormatName(c.Format), c.Bytes, c.Bytes)).ToArray());
         return hash + ".mtex";
     }
 
