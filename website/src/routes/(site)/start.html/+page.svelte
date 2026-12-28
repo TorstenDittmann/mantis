@@ -2,7 +2,6 @@
   import { agentConfig, agentPrompt, install, setupPrompt } from "#lib/site.ts";
   import Code from "#lib/site/Code.svelte";
   import Head from "#lib/site/Head.svelte";
-  import Starter from "#lib/site/Starter.svelte";
 </script>
 
 <Head
@@ -37,7 +36,20 @@
             <p>{@html part.p}</p>
             {#if part.code}<Code text={part.code} />{/if}
           {/each}
-          {#if i === 2}<Starter />{/if}
+          {#if i === 2}
+            <figure class="demo">
+              <img
+                src="images/site/third-person.webp"
+                alt="A blue capsule in the air above a grid floor, with wooden blocks, stairs and a ramp around it"
+                width="1920"
+                height="1080"
+                loading="lazy"
+              />
+              <figcaption>
+                The third-person base. Swap the plain shapes for your own models.
+              </figcaption>
+            </figure>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -54,8 +66,8 @@
         </p>
         <Code text={agentConfig} lang="json" />
         <p>
-          Then try this prompt on the starter game. The first difference is one
-          more rescue at tick 15.
+          Then try this prompt on the new game. The first difference is where the
+          character stands at tick 42.
         </p>
         <Code text={agentPrompt} lang="text" wrap />
       </div>

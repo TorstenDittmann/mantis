@@ -30,7 +30,7 @@ Check the installation and make a first game.
 ```sh
 mantis --version
 mantis doctor --json
-mantis new Tidepool
+mantis new Tidepool --template third-person
 mantis doctor --project Tidepool --json
 ```
 
@@ -58,7 +58,7 @@ Set up Mantis, a C# game engine, on this computer and make a first game with it.
 1. Run `dotnet --list-sdks`. If no 11.x SDK is listed, install the .NET 11 SDK: with `mise use -g dotnet@11` if I use mise, otherwise from https://dotnet.microsoft.com/download/dotnet/11.0. Ask me before anything that needs administrator rights.
 2. Install the `mantis` command. On macOS and Linux run `curl -fsSL https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.sh | sh`. In PowerShell on Windows run `irm https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.ps1 | iex`. If it says that it changed the PATH, use the new PATH for your next commands too.
 3. Run `mantis doctor --json`. Go on when `ready` is true, otherwise fix what it reports.
-4. Ask me for a name and whether I want the small duck rescue game or a plain base: first-person, third-person, platformer, top-down or driving. Create it with `mantis new NAME`, plus `--template BASE` for a plain base.
+4. Ask me for a name and which base I want: first-person, third-person, platformer, top-down or driving. Create the game with `mantis new NAME --template BASE`.
 5. Read NAME/AGENTS.md, then run `mantis check --project NAME`.
 6. Add a local MCP server called mantis to your own settings, unless the project already has one. Its command is `mantis` and its arguments are `mcp`, `--project` and the absolute path of the game. Tell me if I have to restart you to load it.
 7. Tell me that `mantis play --project NAME --watch` starts the game, and ask what we should build. Look things up with `mantis docs`.
@@ -94,9 +94,9 @@ Only open trusted games. Builds and game logic can execute code. The project dir
 
 Try this prompt with a fresh agent.
 
-> Read AGENTS.md in Tidepool. Check the project through MCP. Run with seed 17 and verification enabled. Inspect duck-1 at tick 15. Change RescueRange from 1 to 2 and run again on the same server. Compare the two runs and explain the first difference. Export a browser review for tick 15 without publishing it.
+> Read AGENTS.md in Tidepool. Check the project through MCP. Run it with verification enabled. Change WalkSpeed in Game.cs from 3 to 6 and run again on the same server. Compare the two runs and explain the first difference. Export a browser review for tick 42 without publishing it.
 
-The game should finish at tick 210. The first difference is one additional rescue at tick 15. Keep the original run ID for comparison. A compile error leaves earlier recordings available.
+Both runs should finish at tick 229. The first difference is the position of `hero` at tick 42, where the character has walked further. Keep the original run ID for comparison. A compile error leaves earlier recordings available.
 
 ## Run without an agent
 
@@ -104,21 +104,21 @@ These steps assume a newly created, unedited game. Keep recording and export pat
 
 ```sh
 mantis check --project Tidepool
-mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json
-mantis inspect before.json duck-1 --tick 15
-# Edit Tidepool/Game.cs and change RescueRange from 1 to 2.
-mantis run --project Tidepool --seed 17 --verify --expect-complete --save after.json
+mantis run --project Tidepool --verify --expect-complete --save before.json
+mantis inspect before.json hero --tick 42
+# Edit Tidepool/Game.cs and change WalkSpeed from 3 to 6.
+mantis run --project Tidepool --verify --expect-complete --save after.json
 mantis compare before.json after.json
 ```
 
-A difference returns exit 1. Expect `goal.rescued` to change from 0 to 1 at tick 15. To review the updated game, export it and serve the directory over HTTP. Python is one option for local serving.
+A difference returns exit 1. Expect `hero.z` to differ first at tick 42. To review the updated game, export it and serve the directory over HTTP. Python is one option for local serving.
 
 ```sh
 mantis export web --project Tidepool --out web
 python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 ```
 
-[Open tick 15](http://127.0.0.1:8080/?tick=15&view=2d&seed=17), then take control and use the arrow keys and Space. Press V to switch views. You can move the web directory to another device. Preserve its notices and serve .wasm files as application/wasm.
+[Open tick 42](http://127.0.0.1:8080/?tick=42), then take control. Walk with W, A, S and D, look around with the mouse and jump with Space. You can move the web directory to another device. Preserve its notices and serve .wasm files as application/wasm.
 
 ## If something goes wrong
 

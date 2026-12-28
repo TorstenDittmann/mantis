@@ -612,7 +612,8 @@
     background: #0b3a4a;
     border: 1px solid var(--line);
   }
-  .demo canvas {
+  .demo img {
+    display: block;
     width: 100%;
     aspect-ratio: 16/9;
     height: auto;
