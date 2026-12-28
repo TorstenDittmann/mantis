@@ -165,7 +165,7 @@ internal static partial class Program
         Console.WriteLine(JsonSerializer.Serialize(new { frame = "resize", temporalFrame = host.TemporalFrame, reflections = host.ReflectionStatus }));
     }
 
-    // Measure both views at full scale, then cross the expensive view twice with a budget between them.
+    // Measure both views at full scale, then cross the expensive view with a budget between them.
     // Offscreen frames wait for the device, so each frame's duration is its cost.
     private static void Cross(NativeHost host, string[] route)
     {

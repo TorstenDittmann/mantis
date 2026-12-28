@@ -1,4 +1,5 @@
 // Check tools/route_check.cs with a simulated CLI. No GPU, project or display required.
+// CI export: Check route recording and regression diagnostics with a simulated CLI
 // Usage: dotnet run tests/route-check.cs
 #:project Support/Mantis.TestSupport.csproj
 #:project ../tools/Support/Mantis.Tools.csproj
