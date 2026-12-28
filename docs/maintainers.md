@@ -64,42 +64,35 @@ The file of an [area](areas) lists the checks for a change in it.
 CI finds its checks by itself. A line at the top of a test script names the job that runs it, with the arguments after `--`:
 
 ```csharp
-// CI motion: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
-// CI headless -- --headless: Walk the Wilderness' route to the ridge and back headless
+// CI motion: Compare skeletal animation across Vulkan and the browser
+// CI headless -c Release -- Outpost: Check motion between ticks at 60, 120 and 144 Hz
 ```
 
-The job is `headless`, `showcases` or a shard of the [visual workflow](../.github/workflows/visuals.yml), where a comment says what each shard is for. `dotnet run tests/ci.cs -- --list` prints every check with its job, then the smoke tests without such a line. `dotnet run tests/ci.cs -- motion` runs one job. A misspelled line fails the run. Only a check that needs an environment or several commands of its own is a step in a workflow.
+The job is `headless` or a shard of the [visual workflow](../.github/workflows/visuals.yml), where a comment says what each shard is for. `dotnet run tests/ci.cs -- --list` prints every check with its job, then the smoke tests without such a line. `dotnet run tests/ci.cs -- motion` runs one job. A misspelled line fails the run. Only a check that needs an environment or several commands of its own is a step in a workflow.
 
 ### What a pull request runs
 
-The two CPU suites run in parallel. Use `dotnet run tests/ci.cs -- headless` for the general checks and `dotnet run tests/ci.cs -- showcases` for the replay and motion sweeps, example games and Kerfuffle. Both suites run in full whenever the Linux build runs.
+Pull requests, pushes to main, manual runs and releases share one set of engine checks. A pull request selects jobs by the files it changes. CI can use a particular project to test an engine feature, such as Outpost for motion at 60, 120 and 144 Hz. Keep demo playthroughs, scene comparisons and sweeps over the sample library out of CI.
 
-A pull request runs only what its files can affect. Main and releases run everything. Main runs one commit at a time: a run that has started always finishes, and only the newest merge waits behind it. Merging a pull request cancels the runs that it still has.
-
-| Changed files | What runs |
+| Changed files | Pull request checks |
 | --- | --- |
 | `docs/`, `website/`, Markdown in samples | The roadmap and link check |
-| A sample | The Linux build with unit tests and every headless check, plus the checks and jobs that name the sample |
-| A test or tool | The same, plus the checks and jobs that use the file. Unit tests also run on Windows and macOS. |
-| `src/`, `templates/`, `benchmarks/` | Everything except the slow checks of samples that did not change |
-| Workflows, `tests/ci.cs`, `tests/Support`, pinned tools and files of a new kind | Everything |
+| A sample | The Linux build, unit tests, general headless checks, changed sample builds and engine checks that use the sample |
+| A test or tool | The Linux build, unit tests, general headless checks and engine checks that use the file. Unit tests also run on Windows and macOS. |
+| `src/`, `templates/`, `benchmarks/`, workflows, `tests/ci.cs`, `tests/Support`, pinned tools and files of a new kind | All routine engine checks |
 
-Name a sample in brackets when a check is slow and only shows that this sample still works. A change to the engine alone then skips it until main:
+Use `dotnet run tests/ci.cs -- --plan --since origin/main` to preview the jobs for a pull request. Replace `--plan` with `--list` for individual scripts or with a job name to run its checks. Omit `--since origin/main` to run the job without filtering by changed files.
 
-```csharp
-// CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
-```
-
-Leave the brackets out when the check is the only one for an engine feature, even if it plays a sample. After a change to the engine that such samples depend on, run their checks yourself or start both workflows by hand for the branch, which runs everything. `dotnet run tests/ci.cs -- --plan --since origin/main` prints what a pull request with your commits runs, and `dotnet run tests/ci.cs -- motion --since origin/main` runs its part of one shard. Watch main after merging, because a fault in how one sample looks can show up only there.
+A new merge cancels superseded Headless and Native and browser review runs on main. A new commit to a pull request or its merge cancels that pull request's older runs. Manual and tagged runs are independent.
 
 ## Add a sample
 
 A sample touches no list that other branches edit too.
 
 1. Its README links the guides that it is the reference for in the line below the title. A showcase also names its roadmap item. The guides link back to it.
-2. A class in its own file in [tests/Examples](../tests/Examples), named after the sample's folder, replays it and checks what happens. `dotnet run tests/examples-smoke.cs -- Gauntlet` runs one of them. The geometry audit runs by itself.
-3. A test with a `// CI` line covers what needs a browser, a window or more than one run. Put the sample's name [in brackets](#what-a-pull-request-runs) if it is slow.
-4. The smooth motion check finds every sample with a `Game.csproj`. It skips one whose `.gitignore` keeps its prepared assets out of Git.
+2. To check a replay locally, put its class in [tests/Examples](../tests/Examples), named after the sample's folder. For example, `dotnet run tests/examples-smoke.cs -- Gauntlet` runs one replay and its geometry audit.
+3. Document how to run any sample-specific browser or desktop checks directly. Reserve `// CI` lines for engine regressions.
+4. Use `dotnet run tests/smooth-motion-smoke.cs -- Outpost` with the sample's name to check motion after preparing its assets.
 
 The [headless workflow](../.github/workflows/headless.yml) and [visual workflow](../.github/workflows/visuals.yml) contain the platform matrix, dependencies and command order. Native captures on Linux use Vulkan. A CPU-only renderer needs [Mesa Lavapipe](../tests/native-ci.md). Interactive desktop tests use a virtual X display. Browser tests use Playwright with Chromium and software WebGPU through SwiftShader. The [test support library](../tests/Support) holds the Chromium flags. Pass `capture=1` to an exported page to keep frames readable through `window.mantisRenderer.png()`. Use a dedicated build directory for each export. A static web export needs HTTP with the correct WebAssembly MIME type.
 

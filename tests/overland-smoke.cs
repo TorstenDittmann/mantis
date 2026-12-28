@@ -2,7 +2,6 @@
 // rates, drawing every frame, and in the web export. Every tick must have the same state, including a checksum over the
 // whole physics world. A jump back to a checkpoint must continue the same ride.
 // Usage: dotnet run tests/overland-smoke.cs [-- --out DIR]
-// CI motion (Overland): Drive Overland at several frame rates and in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Runtime.Loader;
@@ -70,11 +69,7 @@ return await Check.Run(async () =>
     page.SetDefaultTimeout(600000);
     var errors = Browser.Errors(page);
     // The mounds, where opposite corners of the truck stand high.
-    await page.GotoAsync($"{server.Url}?tick=470&capture=1");
-    await page.WaitForSelectorAsync("body[data-ready], #notice.error");
-    Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
-    var picture = await Browser.Frame(page);
-    if (args is ["--out", var output]) File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(output).FullName, "mounds.png"), picture.Png());
+    await Browser.OpenReplay(page, server.Url, args, 470, "mounds.png");
     var web = JsonNode.Parse(await page.EvaluateAsync<string>("""
         async last => {
             const runtime = getDotnetRuntime(0)

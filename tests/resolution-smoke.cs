@@ -52,6 +52,7 @@ return await Check.Run(async () =>
 
     // The controller's own changes keep the history of temporal anti-aliasing, reflections and exposure.
     var history = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(120), ["history"]));
+    Check.Equal(50, history.Length);
     var steps = history[..48];
     double Change(int frame) => (double)steps[frame]["change"]!;
     Check.That((double)steps[15]["scale"]! == 1 && (double)steps[16]["scale"]! < 1 && (double)steps[32]["scale"]! > (double)steps[31]["scale"]!,
@@ -149,7 +150,8 @@ void VerifyCrossing(string host, (int View, int Frames)[] route, JsonNode calibr
         start += count;
     }
     static double At(JsonNode f, string key) => (double)f[key]!;
-    Check.That(segments[0].Skip(10).All(f => At(f, "scale") == 1), host);
+    // The browser warmup lasts just ten frames. Always check the last one before the turn.
+    Check.That(segments[0].Skip(Math.Min(10, segments[0].Length - 1)).All(f => At(f, "scale") == 1), host);
     foreach (int expensiveSegment in new[] { 1, 3 })
     {
         var segment = segments[expensiveSegment];
@@ -164,7 +166,6 @@ void VerifyCrossing(string host, (int View, int Frames)[] route, JsonNode calibr
         double heldMedian = Median(held), settledMedian = Median(settled);
         var after = segments[expensiveSegment + 1];
         int recovered = Array.FindIndex(after, f => At(f, "scale") == 1);
-        var scalesUsed = segment.Select(f => At(f, "scale")).Distinct().Count();
         // Image stability: how often the scale changes while the camera holds still.
         int changes = segment.Zip(segment.Skip(1)).Count(p => At(p.First, "scale") != At(p.Second, "scale"));
         string stability = segment[0]["change"] is null ? ""

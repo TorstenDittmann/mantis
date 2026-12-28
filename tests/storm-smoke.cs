@@ -4,8 +4,6 @@
 // everywhere and look for traps, and look at the ship from the sea. Prepare frames without a GPU. With a browser, compare
 // the game in WebAssembly and the pictures of both renderers.
 // Usage: dotnet run -c Release tests/storm-smoke.cs [-- --headless | --out NEW_DIRECTORY]
-// CI headless -c Release -- --headless: Play The Storm to its end and lose the medicine on purpose headless
-// CI weather (Storm) -c Release: Compare The Storm's wave on deck, flooded hold, open hatches and island on the desktop and in the browser, and its story in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Storm/Game.csproj
 #:property PublishAot=false

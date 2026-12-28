@@ -3,7 +3,6 @@
 // off the broken span, pause, restart and change the level. Check that loading prepares every shader of the race.
 // Usage: dotnet run tests/spanbreaker-smoke.cs [-- --headless] [--out DIR]
 // --headless leaves out the shader check and the browser.
-// CI export (Spanbreaker): Race Spanbreaker in WebAssembly, crash and fall off the bridge
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
@@ -157,12 +156,7 @@ return await Check.Run(async () =>
     page.SetDefaultTimeout(600000);
     var errors = Browser.Errors(page);
     int look = Array.FindIndex(states, s => (int)s["lap"]! == 3 && (double)s["x"]! > -60);
-    await page.GotoAsync($"{server.Url}?tick={look}&capture=1");
-    await page.WaitForSelectorAsync("body[data-ready], #notice.error");
-    Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
-    var picture = await Browser.Frame(page);
-    int output = Array.IndexOf(args, "--out");
-    if (output >= 0) File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(args[output + 1]).FullName, "leap.png"), picture.Png());
+    await Browser.OpenReplay(page, server.Url, args, look, "leap.png");
     var web = JsonNode.Parse(await page.EvaluateAsync<string>("""
         async last => {
             const runtime = getDotnetRuntime(0)

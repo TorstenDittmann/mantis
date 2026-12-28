@@ -15,24 +15,29 @@ using static Mantis.Tests.WebRoomTests;
 
 namespace Mantis.Tests;
 
-// The attempts take a while, so they run beside the other tests.
 public sealed class WebRoomRetryTests
 {
     [Fact]
     public async Task GivesUpWhenNobodyAnswers()
     {
-        var closed = new TcpListener(IPAddress.Loopback, 0);
-        closed.Start();
-        int port = ((IPEndPoint)closed.LocalEndpoint).Port;
-        closed.Stop();
+        // Close each connection before the handshake. A closed port can spend seconds in OS retries.
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var delays = new List<int>();
         using var player = new RoomClient<int>(Invitation.Parse($"ws://127.0.0.1:{port}/#{Invitation.NewTicket()}"),
-            // Eight attempts of five seconds and the 16 between them could take all of the minute below on Windows.
-            new(Guid.NewGuid(), HandshakeMs: 1000), new Codec(), (state, _, _) => state);
-        for (var clock = Stopwatch.StartNew(); player.Status != RoomStatus.Lost; await Task.Delay(5))
+            new(Guid.NewGuid(), HandshakeMs: 1000), new Codec(), (state, _, _) => state, null, 3,
+            (ms, _) => { delays.Add(ms); return Task.CompletedTask; });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (!player.Completion.IsCompleted)
         {
-            Assert.True(clock.Elapsed.TotalSeconds < 60);
+            if (listener.Pending()) listener.AcceptTcpClient().Dispose();
             player.Step(default);
+            await Task.Delay(5, timeout.Token);
         }
+        await player.Completion;
+        Assert.Equal([250, 500, 1000, 2000, 4000, 4000, 4000], delays);
+        Assert.Equal(RoomStatus.Lost, player.Status);
         Assert.NotNull(player.Problem);
     }
 

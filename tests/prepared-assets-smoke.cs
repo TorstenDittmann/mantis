@@ -1,8 +1,7 @@
 // Check that the prepared assets of every sample in Git match their sources and the current preparation. A stale sample
-// still runs here but fails in `mantis export`, which CI only does for the samples that a change touches.
+// still runs here but fails in `mantis export`, so check before publishing a sample.
 // Usage: dotnet run tests/prepared-assets-smoke.cs -- [--update]
 //   --update  prepare the stale ones again, each for the target it was made for
-// CI headless: Check that the prepared assets of every sample are current
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;
