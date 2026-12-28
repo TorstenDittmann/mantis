@@ -1,5 +1,11 @@
 # Redline Rally assets
 
+## Driving sounds
+
+The nine WAVs in `Assets/Audio/` are original Sound-generated effects made for this project. The engine uses separate idle, low-load exhaust and sustained high-load intake layers. Road, rain and tire scrub supply the running textures. The short shift, turbo and impact samples play as events. Neither car uses manufacturer recordings.
+
+The game files are 24 kHz 16-bit PCM. The impact, road and rain retain stereo. The source takes were trimmed, high-pass filtered, equalized and gain matched. Sustained sections use phase-matched overlapping ends. The baked loops include the crossfade, so use the entire file. Retune engine pitch and cockpit filtering in `Audio.cs` if replacing a layer. These WAVs are registered in the asset manifest. No separate runtime audio codec or network service is needed.
+
 ## Surface maps
 
 The loose source images live in `Art/Masters/` and `Art/Tiles/`. Their 19 runtime maps are in `Assets/Surfaces/`. The bake converts moss, snow and wet soil heights to normal maps and limits the six crowd atlases to 512 pixels on their longest side. Each file contains mip levels for BC7 colour or BC5 normals and a compressed representation for web streaming. Mantis uses the content hashes in `Assets/surfaces.txt` to separate small previews from the higher detail levels during export.

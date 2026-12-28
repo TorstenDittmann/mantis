@@ -1,34 +1,45 @@
 # Redline Rally
 
-Three point-to-point rally time trials. Timber Pass runs on gravel, Frost Lake has lower grip, and Copper Ridge links tighter corners through autumn woods. The local profile stores the fastest finish for each car on each stage. The replay uses ordinary steering and throttle inputs on Timber Pass.
+Three point-to-point rally time trials. Timber Pass runs on gravel, Frost Lake has lower grip, and Copper Ridge links tighter corners through autumn woods. The local profile stores the fastest finish for each car, stage and handling mode. The replay uses ordinary steering and throttle inputs on Timber Pass.
 
 ## Play
 
-[Play the browser build](https://cool-star-de11.yeet.page/). For the rain, press A at the start screen, C to enter the cockpit, then W to drive.
+[Play the browser build](https://clean-fire-8b6e.yeet.page/). Casual starts selected. Hold W to launch, then tap Space as you turn into a bend. Release Space and steer back as the rear steps out. Watch for the clean drift distance when you straighten up. Press Shift before starting for Simulation. For rain, press A at the start screen, C to enter the cockpit and W to drive.
 
-Use a WebGPU-capable browser with hardware acceleration. Serve the extracted player over HTTPS or localhost with `.wasm` mapped to `application/wasm`. One local option is `python -m http.server 8437 --bind 127.0.0.1` in the extracted directory, then open [the player](http://127.0.0.1:8437/). The complete player occupies about 41 MB. You may see the low-resolution road or livery briefly while the browser streams the sharper levels. Use landscape orientation for touch controls.
+Use a WebGPU-capable browser with hardware acceleration. Serve the extracted player over HTTPS or localhost with `.wasm` mapped to `application/wasm`. One local option is `python -m http.server 8437 --bind 127.0.0.1` in the extracted directory, then open [the player](http://127.0.0.1:8437/). The complete player occupies about 42 MB. You may see the low-resolution road or livery briefly while the browser streams the sharper levels. Use landscape orientation for touch controls.
 
 | Keyboard | Standard gamepad | Action |
 | --- | --- | --- |
 | A / D or left / right | Left stick left / right | Select a stage, then steer |
 | V | D-pad up | Switch cars before the start |
+| Shift | Press the left stick | Switch between Casual and Simulation before the start. Touch players can tap MODE. |
 | W or up | Right trigger | Start the countdown, then accelerate |
 | S or down | Left stick down | Brake, then hold at a stop to reverse |
 | Q | Left trigger or left bumper | Apply the service brake independently of the throttle |
 | Space | South button | Pull the handbrake |
 | C | East button | Toggle cockpit and chase |
 | F | North button | Cycle chase, wide chase, roof, bonnet, bumper, cockpit and orbit |
-| R | West button | Recover on the road with a three-second penalty |
+| R | West button | Recover with a one-second penalty in Casual or three in Simulation |
 | X | D-pad down | Return to stage selection |
 | Z | Press the right stick | Cycle countersteering assist through Standard, Reduced and Off |
 | G | Back / View | Cycle Low, Medium, High and Ultra graphics |
 | B | — | Toggle motion blur above 14 m/s on Medium or higher |
 
-For left-foot braking, squeeze both triggers or hold W and tap Q. Each trigger has a 5% dead zone. The left bumper gives the same full brake request as Q. To reverse with the triggers, release the throttle and hold the left trigger firmly at a stop. The left stick also controls acceleration and braking vertically, so keep it level when steering with the triggers. Returning to selection keeps the graphics, blur and steering assist settings for this session.
+For left-foot braking, squeeze both triggers or hold W and tap Q. Each trigger has a 5% dead zone. The left bumper gives the same full brake request as Q. To reverse with the triggers, release the throttle and hold the left trigger firmly at a stop. The left stick also controls acceleration and braking vertically, so keep it level when steering with the triggers. Returning to selection keeps the handling, graphics, blur and steering assist settings for this session.
 
 Lower numbers in the pace notes indicate tighter turns. The clock starts on GO. Red and graphite arches mark the splits and finish. Use R to recover if you get stuck. The Kestrel has stiffer springs and a different power curve. From chase view, press C then F for an orbit around the car. In cockpit view the wheel follows steering input, the dashboard shows speed and gear, and the mirror renders the road behind you.
 
-## Driving model
+## Handling
+
+Casual uses a 1.2 second countdown, quicker acceleration, progressive steering and more forgiving impacts. Steering sets the turn rate and the rear can rotate farther under the handbrake. Release it to regain grip. The car never steers itself toward the next corner. A clean slide of at least three metres counts toward your best drift of the run. A collision or reset cancels the current attempt. R keeps some forward momentum. The browser updates Casual panel deformation once per impact after a short settling delay. The contact solver still runs each step.
+
+Simulation keeps the three-second countdown, tire and suspension tuning, split-axle torque, permanent wheel misalignment and rollovers of the previous version. The included reference replays press Sprint on the first tick to select it. For older JSON input tapes, include `"sprint"` in `input.pressed` on the first tick before driving. Simulation retains the old record keys. Casual has separate records for each car and stage. Return to selection with X to change mode.
+
+## Sound
+
+Click the player or press a key to enable browser audio. The speaker button mutes it. Idle, exhaust and intake crossfade with revs and throttle, with separate shift and turbo cues. The Kestrel has a lower engine note. Gravel, wet clay and snow change the rolling layer. Tire scrub follows slip and handbrake pressure, rain plays on Copper Ridge and the cockpit filters the outside sounds. The [audio check](../../tests/redline-audio.cs) can write a short stereo mixer capture to a new WAV file. If a slow frame starves the browser audio queue, the worklet briefly blends recent samples and fades to silence within 180 ms. This can soften interruptions. Long stalls remain audible.
+
+## Simulation model
 
 The car takes three physics steps per 60 Hz game tick. Each wheel follows the road on its own spring and damper. Anti-roll bars, bump stops and weight transfer change how much load each tire carries. The shoulder reduces grip, and braking leaves less grip for cornering. The Lynx sends 51% of its drive demand to the front axle and the Kestrel sends 41%. The independent service brake requests 64% at the front.
 
@@ -98,6 +109,8 @@ Run these from the repository root after the Release build.
 ```sh
 dotnet run tests/examples-smoke.cs -- Redline
 dotnet run -c Release tests/redline-rendering.cs
+dotnet run -c Release tests/redline-audio.cs
+dotnet run -c Release tests/redline-worklet.cs -- artifacts/redline-web
 dotnet run -c Release benchmarks/redline-physics.cs
 ```
 
@@ -110,4 +123,4 @@ dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web --fixed --discre
 dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web --fixed --discrete --rain
 ```
 
-This driver steers from the current vehicle state using a virtual gamepad. `--rain` selects Copper Ridge and the cockpit. Add `--short` for a 22 second run including countdown. `--fixed` overrides the player’s resolution option in memory for a full 1920 × 1080 scene. Omit it to test the shipped adaptive player. `--discrete` requests the high performance GPU for this browser process. Check the actual adapter in the report. Observations measure renderer progress sampled by browser callbacks. Check the slowest gaps as well as the average. See the [rain and performance handoff](../../docs/progress/2026-12-28-redline-rain.md) for local measurements and limits.
+This driver steers from the current vehicle state using a virtual gamepad. It defaults to Casual. Add `--simulation` to run the original handling. Use `--audio` to activate the mixer and collect audio health before the countdown and at the end. Subtract the two readings to compare total missing frames (`starvedFrames`) with frames supplied by the short fallback (`coveredFrames`). `--rain` selects Copper Ridge and the cockpit. Add `--short` for a 22 second run including countdown. `--fixed` overrides the player’s resolution option in memory for a full 1920 × 1080 scene. Omit it to test the shipped adaptive player. `--discrete` requests the high performance GPU for this browser process. Check the actual adapter in the report. Observations measure renderer progress sampled by browser callbacks. Check the slowest gaps as well as the average. See the [handling and audio handoff](../../docs/progress/2026-12-28-redline-casual.md) and the [rain and performance handoff](../../docs/progress/2026-12-28-redline-rain.md) for local measurements and limits.
