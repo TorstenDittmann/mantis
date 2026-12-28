@@ -9,6 +9,7 @@
 #:project ../src/Mantis.Game/Mantis.Game.csproj
 #:include ../src/Mantis.Cli/Projects/TextureEncoder.cs
 #:include ../src/Mantis.Cli/Projects/TextureMips.cs
+using System.Numerics;
 using System.Security.Cryptography;
 using Mantis.Cli;
 using Mantis.Game;
@@ -20,23 +21,35 @@ const string folder = root + "Assets/Surfaces/";
 const string index = root + "Assets/surfaces.txt";
 if (!check) Directory.CreateDirectory(folder);
 List<string> entries = [];
-foreach (var name in new[] { "forest-track", "forest-normal", "ocean", "scarlet", "spray" })
+string[] maps =
+[
+    "forest-track", "forest-normal", "ocean", "scarlet", "spray", "flake", "twill",
+    "moss", "moss-height", "snow", "snow-height", "mire", "mire-height",
+    "fan-worker", "fan-artist", "fan-shopper", "fan-student", "fan-neighbor", "fan-friend"
+];
+foreach (var name in maps)
 {
-    bool normal = name == "forest-normal", mask = name == "spray";
-    string source = root + "Art/Masters/" + name + (mask ? ".png" : ".jpg");
+    bool relief = name.EndsWith("-height", StringComparison.Ordinal);
+    bool normal = relief || name == "forest-normal", mask = name == "spray";
+    string directory = name is "flake" or "twill" ? "Tiles" : "Masters";
+    string source = root + $"Art/{directory}/" + name + (mask ? ".png" : ".jpg");
     using var input = File.OpenRead(source);
     var image = mask ? Assets.ReadPng(input) : Assets.ReadJpeg(input);
+    if (relief) image = Relief(image);
     var role = normal ? TextureRole.Normal : TextureRole.Color;
     var format = normal ? TextureFormat.Bc5 : TextureFormat.Bc7;
     int w = image.Width, h = image.Height;
-    var levels = TextureMips.Chain(image.Pixels, w, h, role, null, 4096, default, blocks: true);
+    // A spectator is much smaller than the car in any driving view.
+    int limit = name.StartsWith("fan-", StringComparison.Ordinal) ? 512 : 4096;
+    var levels = TextureMips.Chain(image.Pixels, w, h, role, null, limit, default, blocks: true);
+    (w, h) = (levels[0].Width, levels[0].Height);
     using var blocks = new MemoryStream();
     foreach (var level in levels)
         blocks.Write(TextureEncoder.Encode(format, level.Pixels, level.Width, level.Height, default));
-    var sharp = levels.TakeWhile(level => Math.Max(level.Width, level.Height) > 256).Select(level => level.Pixels).ToArray();
+    var sharp = levels.TakeWhile(level => Math.Max(level.Width, level.Height) > AssetFiles.PreviewSize).Select(level => level.Pixels).ToArray();
     var texture = new PreparedTexture(w, h, role, mask ? 4 : 8, [new TextureChain(format, w, h, blocks.ToArray())])
     {
-        Pressed = TexturePress.Encode(sharp, w, h, role, normal ? 9 : mask ? 12 : 7)
+        Pressed = sharp.Length == 0 ? null : TexturePress.Encode(sharp, w, h, role, normal ? 9 : mask ? 12 : 7)
     };
     using var output = new MemoryStream();
     texture.Save(output);
@@ -74,3 +87,23 @@ foreach (var path in Directory.EnumerateFiles(folder, "*.mtex"))
         if (check) throw new InvalidDataException(message);
         Console.Error.WriteLine(message);
     }
+
+// Match the old terrain normal field, including its periodic edge samples.
+// Moving this work out of BuildPass saves the nested pixel loops in WASM.
+static Atlas Relief(Atlas height)
+{
+    int w = height.Width, h = height.Height;
+    byte[] pixels = new byte[w * h * 4];
+    float H(int x, int y) => height.Pixels[((x + w) % w + (y + h) % h * w) * 4] / 255f;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            Vector3 n = Vector3.Normalize(new Vector3(H(x - 1, y) - H(x + 1, y), H(x, y - 1) - H(x, y + 1), .64f));
+            int p = 4 * (x + y * w);
+            pixels[p] = (byte)(127 + 127 * n.X);
+            pixels[p + 1] = (byte)(127 + 127 * n.Y);
+            pixels[p + 2] = (byte)(127 + 127 * n.Z);
+            pixels[p + 3] = 255;
+        }
+    return new(w, h, pixels);
+}

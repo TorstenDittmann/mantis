@@ -5,7 +5,7 @@ using System.Numerics;
 using static System.MathF;
 
 const int N=4096;
-const string project="samples/Redline/Assets/";
+const string project="samples/Redline/Art/Masters/";
 const string scans="samples/Touchdown/Assets/scans/";
 byte[] Read(string file)
 {

@@ -97,7 +97,7 @@ public sealed partial class ProjectGame
         }).ToArray();
         return new(vertices, pane.Indices)
         {
-            Material = new PbrMaterial(new(0, 0, 0, 1), 0, .29f, new(.35f, .395f, .43f)),
+            Material = new PbrMaterial(new(0, 0, 0, 1), 0, .29f, new(.216f, .242f, .259f)),
             Maps = new SurfaceMaps(Emissive: new TextureMap(mirror.Image)),
             Uv1 = new Vector2[vertices.Length]
         };
@@ -360,14 +360,21 @@ public sealed partial class ProjectGame
         }
     }
 
+    int mirrorTick = -2;
     void Cockpit(Scene scene, Matrix4x4 frame, float blend)
     {
         pieces.Clear();
         Windscreen(scene, frame, (float)TickAt(blend) / 60);
-        var rear = Vector3.Transform(new Vector3(0, 1.36f, 2.19f), frame);
-        var look = Vector3.TransformNormal(new Vector3(0, -.058f, 1), frame);
-        scene.Views.Add(new CameraView(mirror, CreateLookAt(rear, rear + look, Vector3.TransformNormal(Vector3.UnitY, frame)) *
-            CreatePerspectiveFieldOfView(.426f, 4, .085f, 275), rear));
+        // The material holds the most recent image between rear-camera draws.
+        // Cap only the browser mirror at 30 Hz, refreshing immediately on cuts.
+        if (!OperatingSystem.IsBrowser() || _detail == Detail.Ultra || Tick < mirrorTick || Tick - mirrorTick >= 2)
+        {
+            mirrorTick = Tick;
+            var rear = Vector3.Transform(new Vector3(0, 1.36f, 2.19f), frame);
+            var look = Vector3.TransformNormal(new Vector3(0, -.058f, 1), frame);
+            scene.Views.Add(new CameraView(mirror, CreateLookAt(rear, rear + look, Vector3.TransformNormal(Vector3.UnitY, frame)) *
+                CreatePerspectiveFieldOfView(.426f, 4, .085f, 135), rear));
+        }
         void Place(Batch[] parts, Matrix4x4 parent)
         {
             foreach (ref readonly var part in parts.AsSpan())

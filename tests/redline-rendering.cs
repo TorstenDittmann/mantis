@@ -4,6 +4,7 @@
 #:project ../samples/Redline/Game.csproj
 #:include Support/Check.cs
 #:property PublishAot=false
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Mantis.Game;
 using Mantis.Rendering;
@@ -54,6 +55,21 @@ return await Check.Run(() =>
             Check.That(!audit.Incomplete && audit.Errors == 0 && audit.Warnings == 0 && audit.FullyVisibleTriangles > 0,
                 $"{label} {string.Join(", ", audit.Issues.Select(i => i.Code))}");
             Check.That(JsonNode.DeepEquals(state, game.VehicleState), label);
+            var rain = Rain(scene);
+            Check.Equal(stage == 2 && camera == 5 ? 2 : 0, rain.Length);
+            if (rain.Length > 0)
+            {
+                Check.That(!RenderGraph.ForScene(scene).Produces(FrameResource.RefractionColor), label);
+                Check.That(rain.Sum(b => b.Instances.Length) <= 2450, label);
+                foreach (var batch in rain) CheckCards(scene, batch);
+                // The buffers are live. Snapshot opacity so car motion alone cannot pass this check.
+                var opacity = rain.ToDictionary(b => b.Mesh, b => b.Instances.Select(i => i.Color.W).ToArray());
+                for (int i = 0; i < 12; i++) game.StepCommand(new(MoveY: 1));
+                var later = Rain(Draw());
+                Check.Equal(2, later.Length);
+                foreach (var batch in later)
+                    Check.That(!opacity[batch.Mesh].SequenceEqual(batch.Instances.Select(i => i.Color.W)), label);
+            }
             count++;
         }
         game.StepCommand(new(Pressed: Interact));
@@ -79,6 +95,7 @@ return await Check.Run(() =>
         {
             var scene = Draw();
             Check.That((float)game.VehicleState["speed"]! > 14, tick);
+            if (tick == 340) CheckCards(scene, scene.Batches.Single(b => b.SoftDistance > 0));
             Check.That(tick switch
             {
                 342 => Ultra(scene),
@@ -90,6 +107,11 @@ return await Check.Run(() =>
         }
         Check.That(JsonNode.DeepEquals(control.State, game.State), tick);
     }
+    for (int i = 0; i < 8; i++) game.StepCommand(new(MoveY: -1));
+    var braking = Draw();
+    CheckCards(braking, braking.Batches.Single(b => b.Passes == RenderPass.Transparent &&
+        b.Mesh.Maps?.BaseColor?.Image is { Width: 1, Height: 1 }));
+
     // Return to selection with Ultra, blur off and reduced steering assist.
     game.StepCommand(new(Pressed: Inventory | Prone));
     game.StepCommand(new(Pressed: Use));
@@ -109,3 +131,24 @@ return await Check.Run(() =>
 
 static bool Ultra(Scene scene) => scene.SunShadows is { Cascades: 4 } &&
     scene.AmbientOcclusion is { HalfResolution: false } && scene.Reflections != null;
+
+static Batch[] Rain(Scene scene) => [.. scene.Batches.Where(b => b.Passes == RenderPass.Transparent &&
+    b.Mesh.Maps is { Normal: not null, Emissive: not null })];
+
+// A single-sided quad must also face the eye. A winding regression makes the
+// effect invisible even though the material, instance and triangle counts pass.
+static void CheckCards(Scene scene, Batch batch)
+{
+    Check.That(batch.Passes == RenderPass.Transparent && batch.InstanceRevision > 0 && batch.Mesh.IndexCount == 6);
+    Check.That(batch.Mesh.Maps is { Alpha: AlphaMode.Blend, BaseColor: not null, DoubleSided: false, Transmits: false });
+    var eye = scene.Lighting!.Value.EyeTime;
+    Check.That(batch.Instances.Any(i =>
+    {
+        var p = i.Model.Translation;
+        var clip = Vector4.Transform(new Vector4(p, 1), scene.ViewProjection);
+        if (i.Color.W <= .05f || clip.Z < 0 || clip.Z > clip.W || MathF.Max(MathF.Abs(clip.X), MathF.Abs(clip.Y)) > clip.W) return false;
+        Vector3 Point(int k) => Vector3.Transform(batch.Mesh.Vertices[batch.Mesh.Indices[k]].Position, i.Model);
+        var normal = Vector3.Cross(Point(1) - Point(0), Point(2) - Point(0));
+        return Vector3.Dot(normal, new Vector3(eye.X, eye.Y, eye.Z) - p) > 0;
+    }), "Visible front-facing card");
+}

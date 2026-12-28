@@ -1,0 +1,23 @@
+{
+  "scenes": {
+    "forest": "forest.glb",
+    "tuft": "grass-clump.1.glb",
+    "meadow": "meadow-grass-patch.1.glb",
+    "plane": "plane-tree.2.glb",
+    "maple": "sugar-maple.2.glb",
+    "barn": "hay-barn.0.glb"
+  },
+  "textures": {
+    "formats": [
+      "bc"
+    ],
+    "anisotropy": 4,
+    "maxSize": 2048,
+    "press": {
+      "color": 8,
+      "data": 15,
+      "normal": 10
+    }
+  },
+  "license": "CC0-1.0. Poly Haven and Tevy, see Redline ASSETS.md."
+}

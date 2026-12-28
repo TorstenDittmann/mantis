@@ -73,14 +73,26 @@ public sealed partial class ProjectGame
         new(.006f,.069f),new(.004f,.244f),new(.002f,.26f)], 8).With(new(Carbon, .2f, .54f));
     readonly Mesh wipeArm = Solid.Turned([new(.008f,-.17f), new(.008f,-.141f), new(.004f,.162f),
         new(.004f,.17f)], 8).With(new(Coal, .34f, .42f));
-    readonly Mesh glassLine = Solid.Cylinder(1, 1, 6).With(new(new(.44f, .56f, .68f, .52f), .14f, .18f));
+    // Match the transparent glass pipeline already used by the windows.
+    // Compiling a different lit shader on the first hard impact can hold a frame for seconds.
+    readonly Mesh glassLine = FractureGlass();
+    static Mesh FractureGlass()
+    {
+        var line = Solid.Cylinder(1, 1, 6).Mesh;
+        return new(line.Vertices, line.Indices)
+        {
+            Material = new PbrMaterial(new(.44f, .56f, .68f, .52f), .14f, .18f),
+            Maps = new SurfaceMaps(Alpha: AlphaMode.Blend),
+            Uv1 = new Vector2[line.Vertices.Length]
+        };
+    }
     Matrix4x4[] fracture = [];
     DynamicInstances? cracks;
     (float Center, float Radius) lastFracture;
 
     void Windscreen(Scene scene, Matrix4x4 frame, float t)
     {
-        float stroke = car.Stage == 2 ? .68f * (1 - Cos(t * 4.1f)) : 0;
+        float stroke = car.Stage == 2 ? .68f * (1 - Cos(t * StrokeRate)) : 0;
         var glass = CreateRotationX(.91f) * CreateTranslation(0, 1.002f, -.976f) * frame;
         for (int side = -1; side <= 1; side += 2)
         {

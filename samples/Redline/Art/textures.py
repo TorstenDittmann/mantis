@@ -6,7 +6,7 @@ from PIL import Image
 # Source masters are optional. Runtime textures repeat over one quarter
 # the distance. The twill and peel periods divide both sizes exactly.
 master = "--masters" in sys.argv
-out = Path(__file__).resolve().parents[1] / ("Art/Masters" if master else "Assets")
+out = Path(__file__).resolve().parents[1] / ("Art/Masters" if master else "Art/Tiles")
 out.mkdir(exist_ok=True)
 rng = np.random.default_rng(71)
 n = 4096 if master else 1024

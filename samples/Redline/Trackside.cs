@@ -27,7 +27,7 @@ public sealed partial class ProjectGame
         return new(plane.Vertices, plane.Indices)
         {
             Material = plane.Material,
-            Maps = new SurfaceMaps(new TextureMap(new Atlas(1, 1, [255, 255, 255, 255])), Alpha: AlphaMode.Blend, DoubleSided: true),
+            Maps = new SurfaceMaps(new TextureMap(new Atlas(1, 1, [255, 255, 255, 255])), Alpha: AlphaMode.Blend),
             Uv1 = new Vector2[plane.Vertices.Length]
         };
     }
@@ -73,7 +73,12 @@ public sealed partial class ProjectGame
         scene.Batches.Add(chips.Bind(dust, RenderPass.Color));
         scene.Batches.Add(cloud.Bind(mist, RenderPass.Transparent) with { SoftDistance = .28f });
     }
-    readonly Matrix4x4[] tracks = new Matrix4x4[240];
+    const int TreadLimit = 240;
+    readonly Matrix4x4[] tracks = new Matrix4x4[TreadLimit];
+    // A bound instance buffer has a fixed draw count. Reuse the same storage for
+    // each visible count, allocating only when the car first reaches that count.
+    readonly DynamicInstances?[] trails = new DynamicInstances?[TreadLimit + 1];
+    readonly DynamicInstances coneBases = new(12), coneBands = new(12);
     int marks;
     void SetMarkers()
     {
@@ -131,22 +136,31 @@ public sealed partial class ProjectGame
     void DrawTrackside(Scene scene)
     {
         if (markerStage != car.Stage) return;
-        List<Instance> baseParts = [], bands = [], treads = [];
-        foreach (var marker in cones)
+        // One gate at most in view. Submit its 12 cones together so that a
+        // knocked-over one and its band never disappear independently.
+        for (int gate = 0; gate < cones.Length; gate += 12)
         {
-            float ahead = -marker.Position.Z - car.S;
-            if (ahead < -65 || ahead > 200) continue;
-            var frame = CreateRotationX(-marker.Tilt) * CreateRotationY(-marker.Direction) * CreateTranslation(marker.Position);
-            baseParts.Add(new(frame, Ember));
-            bands.Add(new(CreateTranslation(0, .37f, 0) * frame, Snow));
+            float ahead = gate / 12 * 600 - car.S;
+            if (ahead < -95 || ahead > 215) continue;
+            for (int i = 0; i < 12; i++)
+            {
+                ref var marker = ref cones[gate + i];
+                var frame = CreateRotationX(-marker.Tilt) * CreateRotationY(-marker.Direction) * CreateTranslation(marker.Position);
+                coneBases[i] = new(frame, Ember);
+                coneBands[i] = new(CreateTranslation(0, .37f, 0) * frame, Snow);
+            }
+            scene.Batches.Add(coneBases.Bind(cone));
+            scene.Batches.Add(coneBands.Bind(sleeve));
+            break;
         }
-        if (baseParts.Count > 0)
-        {
-            scene.Batches.Add(new(cone, [.. baseParts]));
-            scene.Batches.Add(new(sleeve, [.. bands]));
-        }
+        if (marks == 0) return;
+        Span<int> visible = stackalloc int[TreadLimit];
+        int count = 0;
         for (int i = 0; i < Math.Min(marks, tracks.Length); i++)
-            if (Abs(tracks[i].M43 + car.S) < 55) treads.Add(new(tracks[i], Vector4.One));
-        if (treads.Count > 0) scene.Batches.Add(new(rubberMark, [.. treads]) { Passes = RenderPass.Transparent });
+            if (Abs(tracks[i].M43 + car.S) < 55) visible[count++] = i;
+        if (count == 0) return;
+        var treads = trails[count] ??= new DynamicInstances(count);
+        for (int i = 0; i < count; i++) treads[i] = new(tracks[visible[i]], Vector4.One);
+        scene.Batches.Add(treads.Bind(rubberMark, RenderPass.Transparent));
     }
 }

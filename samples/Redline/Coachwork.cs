@@ -10,13 +10,7 @@ public sealed partial class ProjectGame
 {
     readonly LiveReflection garage = new(new(0, 1.31f, 0), new(3.6f, 2.4f, 4), .65f, 128) { Layers = 1 };
     TextureMap? enamel, weave;
-    static TextureMap FabricMap(string file)
-    {
-        using var stream = Assets.Open(typeof(ProjectGame).Assembly, file + ".jpg")!;
-        var atlas = Assets.ReadJpeg(stream);
-        if (atlas.Width != 1024 || atlas.Height != 1024) throw new InvalidDataException(file);
-        return new(atlas, TexCoord: 1, Anisotropy: 8);
-    }
+    static TextureMap FabricMap(string file) => Film(file) with { TexCoord = 1 };
 
     static Vector3 Crumple(Vector3 p, Structure? cage) => cage?.Skin(p) ?? p;
     Mesh[]? panels;
@@ -205,13 +199,15 @@ public sealed partial class ProjectGame
     TextureMap? ocean, scarlet;
     static TextureMap Film(string name)
     {
-        if (name is "forest-track" or "forest-normal" or "ocean" or "scarlet")
+        float span = name switch
         {
-            float span = name is "ocean" or "scarlet" ? 4.6f : 9.1f;
-            return new(Assets.StreamedImage(typeof(ProjectGame).Assembly, surfaceFiles.Value[name], span, 256), Anisotropy: 8);
-        }
-        using var file = Assets.Open(typeof(ProjectGame).Assembly, name + ".jpg")!;
-        return new(Assets.ReadJpeg(file), Anisotropy: 8);
+            "ocean" or "scarlet" => 4.6f,
+            "forest-track" or "forest-normal" => 9.1f,
+            "flake" or "twill" => .35f,
+            _ when name.StartsWith("fan-", StringComparison.Ordinal) => 2,
+            _ => 4
+        };
+        return new(Assets.StreamedImage(typeof(ProjectGame).Assembly, surfaceFiles.Value[name], span, 256), Anisotropy: 8);
     }
 
     // Separate atlas rows keep lettering legible on both flanks. Split shared

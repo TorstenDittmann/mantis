@@ -15,29 +15,107 @@ public sealed partial class ProjectGame
         // for the mirror and orbit. Only the active sections are traversed.
         int first = Math.Max(-1, (int)Floor((s - behind) / 100));
         int last = Math.Min(Length / 100 + 1, (int)Floor((s + ahead) / 100));
+        // Use spare frames on approach. Only the next section can be in
+        // progress, and no partial geometry enters a camera or reflection.
+        if (s > 0 && last < Length / 100 + 1 && (last + 1) * 100 - s - ahead < 60)
+        {
+            var next = sections[last + 2] ??= prepareSection((last + 1) * 100);
+            next.Advance(finish: false);
+        }
         for (int i = first; i <= last; i++)
         {
             var section = sections[i + 1] ??= prepareSection(i * 100);
+            section.Advance(finish: true);
             foreach (var strip in section.roadside)
             {
                 float distance = strip.At - s;
                 if (distance < -behind || distance > ahead) continue;
+                // Ground-level details behind the driver have no reflection
+                // layer. Keep nearby casters even when they are off camera.
+                if (!reverseView && distance < -36 && strip.Near.Layers == 4) continue;
                 float range = Abs(distance) / detail;
-                if (range < strip.Radius)
-                {
-                    var part = range > 29 && strip.Middle is { } mid ? mid : strip.Near;
-                    // Ground-level details behind the driver have no reflection
-                    // layer. Keep nearby casters even when they are off camera.
-                    if (!reverseView && distance < -21 && part.Layers == 4) continue;
-                    scene.Batches.Add(part);
-                }
-                else if (strip.Far is { } far) scene.Batches.Add(far);
+                var mesh = range >= strip.Radius ? strip.Far :
+                    range > 29 && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
+                if (mesh != null) scene.Batches.Add(strip.Near with { Mesh = mesh });
             }
             if (car.Camera == 5) scene.Batches.AddRange(section.fixedParts); // Mirror uses a second frustum.
             else section.visible.AppendVisible(scene);
-            foreach (var (at, batches) in section.closeScenery)
-                if (at >= s - (reverseView ? 28 : 16) && at < s + 52 * detail) scene.Batches.AddRange(batches);
+            for (int j = 0; j < section.closeScenery.Length; j++)
+            {
+                int start = 100 * i + j * 20;
+                if (start + 10 < s - (reverseView ? 28 : 16) || start + 10 >= s + 52 * detail) continue;
+                var batches = section.closeScenery[j] ??= prepareVerge(start);
+                if (Abs(start + 10 - s) < Max(21, 26 * detail)) scene.Batches.AddRange(batches);
+                else
+                {
+                    // Beyond the individual stones, retain the silhouettes of
+                    // tufts with fewer blades and no sub-pixel shadow casters.
+                    for (int b = 1; b < batches.Length; b++)
+                        scene.Batches.Add(batches[b] with { Mesh = DistantGrass(batches[b].Mesh), Passes = RenderPass.Color });
+                }
+            }
         }
+    }
+
+    readonly Dictionary<Mesh, Mesh> distantCrowns = [];
+    readonly Dictionary<Mesh, Mesh> distantGrass = [];
+    Mesh DistantGrass(Mesh mesh)
+    {
+        if (distantGrass.TryGetValue(mesh, out var distant)) return distant;
+        // The scans store disconnected ribbons in vertex order. Keep one in
+        // three whole ribbons so all retained blades still meet the ground.
+        var source = mesh.Indices;
+        var indices = new List<uint>(source.Length / 2);
+        uint first = 0, last = 0;
+        int ribbon = 0;
+        for (int i = 0; i < source.Length; i += 3)
+        {
+            uint a = source[i], b = source[i + 1], c = source[i + 2];
+            uint lo = Math.Min(a, Math.Min(b, c));
+            if (lo < first) return distantGrass[mesh] = mesh;
+            if (lo > last)
+            {
+                first = lo;
+                ribbon++;
+            }
+            last = Math.Max(last, Math.Max(a, Math.Max(b, c)));
+            if (ribbon % 3 != 0) continue;
+            indices.Add(a);
+            indices.Add(b);
+            indices.Add(c);
+        }
+        return distantGrass[mesh] = mesh.WithTriangles(new(mesh.Vertices, [.. indices]));
+    }
+
+    Mesh DistantCrown(Mesh mesh)
+    {
+        if (distantCrowns.TryGetValue(mesh, out var distant)) return distant;
+        // Maple and plane use crossed pairs of leaf cards. At distance keep
+        // the UV corners of the bent card and its perpendicular partner.
+        ReadOnlySpan<uint> original = [0,1,2,0,2,3,2,1,4,4,1,5,2,4,6,2,6,7,2,7,3,3,7,8,9,10,11,9,11,12];
+        ReadOnlySpan<uint> corners = [0,5,6,0,6,8,9,10,11,9,11,12];
+        int pairs = mesh.VertexCount / 13;
+        if (pairs * 13 != mesh.VertexCount || pairs * original.Length != mesh.IndexCount) return mesh;
+        var indices = new uint[pairs * corners.Length];
+        for (int i = 0; i < pairs; i++)
+        {
+            uint first = (uint)i * 13;
+            for (int j = 0; j < original.Length; j++)
+                if (mesh.Indices[i * original.Length + j] != first + original[j]) return mesh;
+            for (int j = 0; j < corners.Length; j++) indices[i * corners.Length + j] = first + corners[j];
+        }
+        return distantCrowns[mesh] = mesh.WithTriangles(new(mesh.Vertices, indices));
+    }
+
+    static Mesh Gravel()
+    {
+        static Vertex Point(float x, float y, float z) => new(new(x, y, z), Vector3.Normalize(new(x, y, z)), Vector4.One, default);
+        return new([Point(1, 0, 0), Point(0, 0, 1), Point(-.89f, 0, .14f), Point(.13f, 0, -.92f),
+            Point(.22f, .84f, .15f), Point(0, -1, 0)],
+            [0,4,1, 1,4,2, 2,4,3, 3,4,0, 0,1,5, 1,2,5, 2,3,5, 3,0,5])
+        {
+            Material = new PbrMaterial(Vector4.One, 0, .89f)
+        };
     }
 
     // Broad roots and bent tips catch the light above the edge of the cut.

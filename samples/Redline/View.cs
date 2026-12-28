@@ -16,12 +16,16 @@ public sealed partial class ProjectGame
     static readonly string[] QualityNames = ["LOW", "MEDIUM", "HIGH", "ULTRA"];
     static readonly string[] AssistNames = ["STANDARD", "REDUCED", "OFF"];
     static readonly int[] FogSteps = [8, 12, 16, 32];
+    // On WebGPU, copying the cached tiles trades some bandwidth for a single
+    // depth binding layout. This removes the second set of lit and fog programs
+    // and the shader transition when all static cascades are invalidated.
+    static readonly bool Layered = !OperatingSystem.IsBrowser();
     static readonly SunShadows[] Sun =
     [
-        new() { ReuseTiles = true, Cascades = 2, Distance = 48, CasterReach = 42, Resolution = 512, ContactLength = 0 },
-        new() { ReuseTiles = true, Cascades = 2, Distance = 64, CasterReach = 48, Resolution = 1024, ContactLength = .18f },
-        new() { ReuseTiles = true, Cascades = 3, Distance = 78, CasterReach = 58, Resolution = 1024, Softness = .067f, CacheMargin = .16f },
-        new() { ReuseTiles = true, Cascades = 4, Distance = 96, CasterReach = 72, Resolution = 2048, Softness = .067f }
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 48, CasterReach = 42, Resolution = 512, ContactLength = 0 },
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 64, CasterReach = 48, Resolution = 1024, ContactLength = .18f },
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 3, Distance = 78, CasterReach = 58, Resolution = 1024, Softness = .067f, CacheMargin = .16f },
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 4, Distance = 96, CasterReach = 72, Resolution = 2048, Softness = .067f }
     ];
     static readonly TemporalAntialiasing temporal = new(.84f) { ShareDepth = true };
     static readonly AmbientOcclusion contact = new(.55f, 1.35f, 10) { HalfResolution = true }, fullOcclusion = new(.55f, 1.35f, 16);
@@ -37,9 +41,42 @@ public sealed partial class ProjectGame
         LiveReflectionBudget = 1
     };
 
+    // Let the host cover both weather and dry shader paths in the same plan.
+    // Reuse the opening geometry, including the materials visible in the mirrors.
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        if (!OperatingSystem.IsBrowser() || world.Batches.Count == 0) yield break;
+        var weather = world.Weather;
+        var motion = world.MotionBlur;
+        int views = world.Views.Count;
+        try
+        {
+            world.Weather = Rainfall;
+            world.MotionBlur = new MotionBlur(.155f);
+            world.Views.Add(new CameraView(mirror, world.ViewProjection, Vector3.Zero));
+            yield return world;
+        }
+        finally
+        {
+            world.Weather = weather;
+            world.MotionBlur = motion;
+            world.Views.RemoveAt(views);
+        }
+    }
+
+    static readonly Weather Rainfall = new()
+    {
+        Rain = .32f, Wetness = .76f, Puddles = .26f, PuddleSize = 1.63f,
+        StreakWeight = .31f, Wind = new(-1, 1)
+    };
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
-        if (built != car.Stage) BuildPass();
+        if (built != car.Stage)
+        {
+            mirrorTick = -2;
+            BuildPass();
+        }
         float Mix(float a, float b) => a + (b - a) * blend;
         float s = Mix(last.S, car.S), x = Mix(last.X, car.X), heading = Mix(last.Heading, car.Heading);
         Vector3 pos = new(x, Height(s) + .025f, -s);
@@ -107,7 +144,16 @@ public sealed partial class ProjectGame
         scene.ViewProjection = CreateLookAt(eye, target, up) * CreatePerspectiveFieldOfView(fov, aspect, .035f, 550);
         scene.CameraShot = (showroom ? 8 : car.Camera) + 10 * car.Stage + (car.Coupe ? 30 : 0) + 60 * (int)_detail;
         scene.SunShadows = Sun[(int)_detail];
-        scene.Weather = car.Stage switch { 1 => new Weather { Snow = .29f, FlakeVariety = .85f, Wind = new(2.4f, .7f) }, 2 => new Weather { Rain = .29f, Wetness = .62f, Puddles = .205f, PuddleSize = 1.43f, StreakWeight = .31f, Wind = new(-1, 1), Shelters = car.Camera == 5 ? [new(pos + new Vector3(-.82f, 1.52f, -1.4f), pos + new Vector3(.82f, 1.62f, 1.28f))] : [] }, _ => null };
+        scene.Weather = car.Stage switch
+        {
+            1 => new Weather { Snow = .29f, FlakeVariety = .85f, Wind = new(2.4f, .7f) },
+            2 when car.Camera == 5 => Rainfall with
+            {
+                Shelters = [new(pos + new Vector3(-.82f, 1.52f, -1.4f), pos + new Vector3(.82f, 1.62f, 1.28f))]
+            },
+            2 => Rainfall,
+            _ => null
+        };
         scene.Temporal = temporal;
         scene.MotionBlur = blur && _detail != Detail.Low && Abs(car.Speed) > 14 ? new MotionBlur(.155f) : null;
         scene.Atmosphere = new Atmosphere
@@ -143,9 +189,14 @@ public sealed partial class ProjectGame
         bool reverseView = car.Tumbling || car.Camera is 5 or 6 || showroom;
         AppendRoad(scene, s, reverseView);
         int vehicleStart = scene.Batches.Count;
-        if (car.Camera == 5) Cockpit(scene, frame, blend);
+        if (car.Camera == 5)
+        {
+            Instruments(library!, cockpitFinish);
+            Cockpit(scene, frame, blend);
+        }
         else
         {
+            mirrorTick = -2;
             Shell(scene, frame);
             Fragments(scene, frame);
             scene.Add(plate, CreateTranslation(Crumple(car.Coupe ? new(0, .639f, 2.20f) : new(0, .708f, 2.021f), car.Cage)) * frame, Coal);
@@ -155,7 +206,12 @@ public sealed partial class ProjectGame
                 Spray(scene, blend, pos, axis, eye, up, slope);
         }
         for (int i = vehicleStart; i < scene.Batches.Count; i++)
-            scene.Batches[i] = scene.Batches[i] with { Layers = 2 };
+            scene.Batches[i] = scene.Batches[i] with
+            {
+                Layers = 2,
+                // The fitted car stays within the first two tiles in close views.
+                ShadowCascades = car.Camera is 0 or 2 or 3 or 4 or 5 or 6 ? 3 : Batch.AllCascades
+            };
         DrawTrackside(scene);
         scene.SortTransparent(eye);
         Display(scene, aspect);

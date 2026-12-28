@@ -17,7 +17,7 @@ foreach(string name in names)
     using var manifest=new MemoryStream(Encoding.UTF8.GetBytes("{\"rigs\":{\"person\":\""+name+".glb\"}}"));
     var rig=Assets.Load(manifest,path=>File.OpenRead(input+path)).Rig("person");
     var pose=rig.CreatePose();
-    File.Copy(input+name+".jpg",output+"fan-"+name+".jpg",true);
+    File.Copy(input+name+".jpg","samples/Redline/Art/Masters/fan-"+name+".jpg",true);
     data.Write(name);
     for(int style=0;style<2;style++)
     {

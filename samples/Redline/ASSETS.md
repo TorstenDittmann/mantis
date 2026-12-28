@@ -2,7 +2,7 @@
 
 ## Surface maps
 
-The five large source images live in `Art/Masters/`. The web player only ships the bakes in `Assets/Surfaces/`. Each file contains mip levels for BC7 colour or BC5 normals and a compressed representation for web streaming. Mantis uses the content hashes in `Assets/surfaces.txt` to separate small previews from the higher detail levels during export.
+The loose source images live in `Art/Masters/` and `Art/Tiles/`. Their 19 runtime maps are in `Assets/Surfaces/`. The bake converts moss, snow and wet soil heights to normal maps and limits the six crowd atlases to 512 pixels on their longest side. Each file contains mip levels for BC7 colour or BC5 normals and a compressed representation for web streaming. Mantis uses the content hashes in `Assets/surfaces.txt` to separate small previews from the higher detail levels during export.
 
 From the repository root, run the generator for the image you have changed, then rebake and check the results. The wrap tool uses librsvg, Cairo, DejaVu Sans and ImageMagick on Linux. The road and spray tools require ImageMagick 7 and a full checkout.
 
@@ -16,11 +16,22 @@ dotnet run -c Release tools/redline-textures.cs -- --check
 
 The bake reports obsolete hashes. Review and remove those superseded files in `Assets/Surfaces/` before checking, then commit the updated index, bakes and masters together. Regenerate the smaller tiling detail maps with `python3 samples/Redline/Art/textures.py` using NumPy and Pillow. Add `--masters` to regenerate the 4096 × 4096 reference versions in `Art/Masters/`.
 
+## Prepared scenery
+
+Six original CC0 scenes live with their import recipe in `Art/Scans/`. Mantis prepares their meshes and 30 shared material maps in `Assets/Scans/`. This keeps the original scene files out of the browser package and avoids rebuilding texture pyramids during launch. Keep the scene keys in `Assets/manifest.json` in sync. The road, flake and wrap maps still use the separate surface bake above.
+
+After building the Release CLI, run these from the repository root to regenerate, then verify the installed files.
+
+```sh
+dotnet run -c Release tools/redline-scans.cs
+dotnet run -c Release tools/redline-scans.cs -- --check
+```
+
 ## Sources and models
 
 The forest models and ground textures are CC0 assets by Poly Haven, packaged by the Mantis Wilderness sample. Sources include fir_tree_01, fir_sapling_medium, fern_02, dead_tree_trunk, tree_stump_01, rock_moss_set_01, rocky_trail and forrest_ground_01. See https://polyhaven.com/license and samples/Wilderness/ASSETS.md for source links and processing notes. The font is Chakra Petch Bold Italic under the SIL Open Font License. The Lynx RS, Kestrel GT and wheels are original Sculta models under MIT.
 
-Snow, wet soil and rock surface pairs are CC0 Poly Haven scans (snow_02, brown_mud_03, rock_face_03) from samples/Slipface. See samples/Slipface/ASSETS.md.
+Snow, wet soil and rock surface pairs are CC0 Poly Haven scans (snow_02, brown_mud_03, rock_face_03) from samples/Slipface. The rock pair remains in the masters for authoring. The roadside now uses the forest atlas for both boulders and exposed rock. See samples/Slipface/ASSETS.md.
 
 The 1024 × 1024 flake.jpg and twill.jpg detail maps are original MIT assets generated with Art/textures.py. These seamless finishes tile independently of the livery.
 

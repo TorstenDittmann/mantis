@@ -1,1 +1,1 @@
-{"fonts":{"race":"fonts/ChakraPetch-BoldItalic.ttf"},"scenes":{"meadow":"meadow-grass-patch.1.glb","tuft":"grass-clump.1.glb","maple":"sugar-maple.2.glb","plane":"plane-tree.2.glb","barn":"hay-barn.0.glb","kestrel":"kestrel.glb","forest":"forest.glb","lynx":"lynx.glb","wheel":"wheel.glb"}}
+{"fonts":{"race":"fonts/ChakraPetch-BoldItalic.ttf"},"scenes":{"meadow":"Scans/meadow.glb","tuft":"Scans/tuft.glb","maple":"Scans/maple.glb","plane":"Scans/plane.glb","barn":"Scans/barn.glb","kestrel":"kestrel.glb","forest":"Scans/forest.glb","lynx":"lynx.glb","wheel":"wheel.glb"}}
