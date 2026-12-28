@@ -4,31 +4,37 @@ Three point-to-point rally time trials. Timber Pass runs on gravel, Frost Lake h
 
 ## Play
 
-Use a WebGPU-capable browser with hardware acceleration. Serve the web export over HTTPS or localhost, with .wasm files mapped to application/wasm. The browser downloads about 53 MB. The body paint and carbon twill albedo maps are 4096 × 4096 in both builds. Secondary finish maps use Mantis’s 1024 web preset. The two large maps alone require about 171 MiB of GPU memory including mipmaps. Use landscape orientation with touch controls.
+Use a WebGPU-capable browser with hardware acceleration. Serve the extracted player over HTTPS or localhost with `.wasm` mapped to `application/wasm`. One local option is `python -m http.server 8437 --bind 127.0.0.1` in the extracted directory, then open [the player](http://127.0.0.1:8437/). The complete player occupies about 51 MB. You may see the low-resolution road or livery briefly while the browser streams the sharper levels. Use landscape orientation for touch controls.
 
-| Input | Action |
-| --- | --- |
-| A / D or left / right | Select a stage, then steer |
-| V | Switch between the Lynx RS hatchback and Kestrel GT coupe before starting |
-| W or up | Start the countdown, accelerate |
-| S or down | Brake, hold at a stop to reverse |
-| Space | Handbrake |
-| C | Toggle cockpit and chase |
-| F | Cycle chase, wide chase, roof, bonnet, bumper, cockpit, orbit |
-| R | Return to the road with a three-second penalty |
-| X | Return to stage selection during a run |
+| Keyboard | Standard gamepad | Action |
+| --- | --- | --- |
+| A / D or left / right | Left stick left / right | Select a stage, then steer |
+| V | D-pad up | Switch cars before the start |
+| W or up | Right trigger | Start the countdown, then accelerate |
+| S or down | Left stick down | Brake, then hold at a stop to reverse |
+| Q | Left trigger or left bumper | Apply the service brake independently of the throttle |
+| Space | South button | Pull the handbrake |
+| C | East button | Toggle cockpit and chase |
+| F | North button | Cycle chase, wide chase, roof, bonnet, bumper, cockpit and orbit |
+| R | West button | Recover on the road with a three-second penalty |
+| X | D-pad down | Return to stage selection |
+| Z | Press the right stick | Cycle countersteering assist through Standard, Reduced and Off |
+| G | Back / View | Cycle Low, Medium, High and Ultra graphics |
+| B | — | Toggle motion blur above 14 m/s on Medium or higher |
+
+For left-foot braking, squeeze both triggers or hold W and tap Q. Each trigger has a 5% dead zone. The left bumper gives the same full brake request as Q. To reverse with the triggers, release the throttle and hold the left trigger firmly at a stop. The left stick also controls acceleration and braking vertically, so keep it level when steering with the triggers. Returning to selection keeps the graphics, blur and steering assist settings for this session.
 
 Lower numbers in the pace notes indicate tighter turns. The clock starts on GO. Red and graphite arches mark the splits and finish. Use R to recover if you get stuck. The Kestrel has stiffer springs and a different power curve. From chase view, press C then F for an orbit around the car. In cockpit view the wheel follows steering input, the dashboard shows speed and gear, and the mirror renders the road behind you.
 
 ## Driving model
 
-At 180 Hz, four spring and damper assemblies follow the surface under each wheel. Load transfer, anti-roll bars and bump stops affect the loads available at each tire. Brake bias, the handbrake, throttle smoothing and front/rear torque distribution determine longitudinal demand. Braking and cornering share the available grip. The body pitches and rolls with suspension travel.
+The car takes three physics steps per 60 Hz game tick. Each wheel follows the road on its own spring and damper. Anti-roll bars, bump stops and weight transfer change how much load each tire carries. The shoulder reduces grip, and braking leaves less grip for cornering. The Lynx sends 51% of its drive demand to the front axle and the Kestrel sends 41%. The independent service brake requests 64% at the front.
 
-Grip falls as each tire moves across the shoulder. A speed-dependent delay builds lateral tire force. The steering has a small countersteering assist that fades under the handbrake. Stage times from the earlier handling model may differ.
+Each wheel tracks its own rotation. Excess drive torque can spin a tire, and the handbrake can lock the rears while the fronts keep rolling. Rear cornering force falls as the wheels lock. Countersteering assist fades as you pull the handbrake. Reduced halves the correction and Off leaves speed-sensitive steering in place.
 
-The chassis carries the car's overall motion. A 45-node, 232-beam structure moves relative to that chassis, with weaker front and rear crush zones. Impacts excite damped springs at 540 Hz. Beams stretch, compress and acquire permanent changes in length past their yield threshold. The resulting node positions drive both the collision envelope and the rendered panels. Roof, wheel and side contacts can tip the car, stop it on the roof or let it land on its wheels. R preserves damage. X starts a new selection.
+Roadside impacts can act at two separated points in one physics step. The 45-node, 232-beam structure runs at 540 Hz while active. Permanent shifts in the lower suspension mounts can change wheel alignment and pull the car off line. R puts you back on the road with the damage and misalignment intact. X starts a fresh run.
 
-This is a reduced vehicle simulation. Pitch is limited during a tumble. Individual panels cannot tear off, the wheels remain attached, and there is no detailed material fracture or occupant simulation. The cockpit uses a separate close-up mesh. Exterior deformation does not bend the cockpit instruments.
+The tire model approximates slip and uses fixed axle splits. Tumble pitch is limited, wheels and panels stay attached, and the structure does not simulate detailed fracture. The cockpit is a separate mesh. The spring network uses softer crush zones at both ends. Beams that pass their yield threshold retain a permanent change in length. The deformed nodes drive both the collision envelope and the exterior. The instrument panel does not deform.
 
 For the crash replay, run these commands from the repository root after building the CLI.
 
@@ -49,13 +55,13 @@ dotnet "$cli" play --project samples/Redline
 dotnet run tests/examples-smoke.cs -- Redline
 ```
 
-The Lynx RS and Kestrel GT bodies and shared wheels are original Sculta models. Source and GLBs are included under the Mantis MIT license. The desktop build bakes 4K finishes. Browser builds keep both 4096 × 2048 body wraps, clearcoat flake and cockpit twill at source resolution. Secondary finishes use the web preset. Rebuild the wraps from the repository root with `dotnet run tools/redline-wrap.cs` on Linux with librsvg, Cairo, DejaVu Sans and ImageMagick. Run `python3 samples/Redline/Art/textures.py` with NumPy and Pillow to regenerate the two dedicated 4K albedo maps. See [asset credits](ASSETS.md) for the CC0 forest and surface scans and the [SIL Open Font License](Assets/fonts/OFL.txt) for Chakra Petch Bold Italic.
+The Lynx RS and Kestrel GT bodies and shared wheels are original Sculta models. Source and GLBs are included under the Mantis MIT license. The 4096 × 2048 wraps and 4096 × 4096 road retain their source dimensions. Clearcoat flake and cockpit twill repeat at the same physical pitch using 1024 × 1024 tiles. See [asset credits](ASSETS.md) for the CC0 forest and surface scans and the [SIL Open Font License](Assets/fonts/OFL.txt) for Chakra Petch Bold Italic.
 
 Follow the [Sculta setup](../../docs/sculta.md), then run `dotnet run tools/sample_models.cs -- --project Redline --write` from the repository root to rebuild the models.
 
 ## Timber Pass surfaces
 
-From a full Mantis checkout, run `dotnet run tools/redline-road.cs` with ImageMagick 7 installed to regenerate the two forest road maps. The generator uses the Redline and Touchdown source scans. The included maps are ready to play. The texture covers a 9.1 m section, with UV variation along the course. Tyre impressions in the texture are static. The vehicle adds its own separate skid marks as it slides.
+From a full Mantis checkout, run `dotnet run tools/redline-road.cs` with ImageMagick 7 installed to regenerate the two forest road maps. The generator uses the Redline and Touchdown source scans. Rebake edited masters with `dotnet run -c Release tools/redline-textures.cs`. The checked-in textures are ready to play. The texture covers a 9.1 m section, with UV variation along the course. Tyre impressions in the texture are static. The vehicle adds its own separate skid marks as it slides.
 
 The driving-view example uses the included chase-inputs.json. Run the following from the checkout root with the CLI variable above.
 
@@ -64,10 +70,35 @@ dotnet "$cli" run --project samples/Redline --replay samples/Redline/Replays/cha
 dotnet "$cli" capture --project samples/Redline --from chase.json --tick 385 --out chase.png
 ```
 
+## Graphics settings
+
+High is the default. Press G twice from High to reach Low. This keeps the weather, temporal antialiasing, working cockpit mirror and physics. B switches speed-dependent motion blur separately. Browser resolution scaling runs independently of these presets.
+
+| Preset | Sun cascades | Fog steps | Ambient occlusion | Screen reflections |
+| --- | --- | --- | --- | --- |
+| Low | 2 × 512 | 8 | Off | Off |
+| Medium | 2 × 1024 | 12 | Half resolution, 10 samples | Copper Ridge only |
+| High | 3 × 1024 | 16 | Half resolution, 10 samples | 12 steps |
+| Ultra | 4 × 2048 | 32 | Full resolution, 16 samples | 28 steps |
+
 ## Reflections and weather
 
-The exterior cameras use 64-pixel cube faces along the road at 32 m intervals, with a fade toward the cell boundary. The stage selector uses a 128-pixel probe. Close vegetation and vehicle geometry are excluded from these captures. An on-screen reflection pass adds nearby detail. Shadow tiles and static strip transforms are reused as the car moves.
+On High and Ultra, chase, wide chase, roof, bonnet and orbit use 64-pixel cube faces along the road at 32 m intervals, with a fade toward the cell boundary. The stage selector uses a 128-pixel probe on Medium and above. The left cockpit mirror crops the rear-view feed. Exterior mirror glass uses material reflections. Close vegetation and vehicle geometry are excluded from these captures. Shadow tiles and static strip transforms are reused as the car moves.
 
 Wheel slip, shoulder travel, stage surface and grounded distance affect the `soiling` value in the replay state. This controls a transparent layer on the body that follows the deforming panels. Snow and gravel use different pigments. The pattern is a precomputed mask. Individual stones do not deposit paint-sized marks.
 
 Choose Copper Ridge with A from the opening screen, then press C for the rain view. Each droplet has a deterministic arrival and a blade crossing time for its place on the windscreen. The included `samples/Redline/Replays/rain-inputs.json` demonstrates the wipers while stationary. Use tick 297 for a capture. For the forest bend, use the standard demo at tick 3550.
+
+## Check the driving and cameras
+
+Run these from the repository root after the Release build.
+
+```sh
+dotnet run tests/examples-smoke.cs -- Redline
+dotnet run -c Release tests/redline-rendering.cs
+dotnet run -c Release benchmarks/redline-physics.cs
+```
+
+The [smoke test](../../tests/Examples/Redline.cs) checks the Timber Pass finish, independent braking, a handbrake slide, both guardrails, a rollover and recovery. The [CPU audit](../../tests/redline-rendering.cs) inspects all 42 car, stage and camera combinations at 1080p on High, checks both cockpit mirror panes and compares 360 driving states while graphics settings change. The [physics benchmark](../../benchmarks/redline-physics.cs) drives all six routes and times the Lynx on Timber Pass and in the rollover replay. It excludes rendering and replay generation. Set `DOTNET_TieredCompilation=0` for paired measurements.
+
+For a repeatable loading and frame pacing check, run `dotnet run benchmarks/redline-web.cs -- artifacts/redline-web` on the exported directory. It uses installed Edge or the Chromium executable in `CHROMIUM_PATH`. Check the adapter and software flag before comparing results. See the [performance handoff](../../docs/progress/2026-12-28-redline-performance.md) for local measurements and limits.
