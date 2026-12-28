@@ -17,17 +17,17 @@ Use the [Mantis issue tracker](https://github.com/TorstenDittmann/mantis/issues/
 
 ## Worked example
 
-This intentional change to the starter demonstrates the level of detail needed to investigate a regression.
+This intentional change to the third-person base demonstrates the level of detail needed to investigate a regression.
 
 - **Environment** — The output of `mantis --version`, on Linux x64 with .NET SDK 11.0.101. CPU-only. No graphics device involved.
-- **Steps** — Create Tidepool. Run with seed 17 and verification enabled. Save before.json. Change RescueRange from 1 to 2 in Game.cs. Rerun with the same input and save after.json.
-- **Expected** — At tick 15 the first rescue is still out of range.
-- **Observed** — Both runs complete at tick 210. Compare exits 1. The first difference is `goal.rescued` at tick 15, expected 0, actual 1. Inspecting `duck-1` shows `rescued` changed from false to true. Reverting the radius restores the original timing.
+- **Steps** — Create Tidepool with `--template third-person`. Run with verification enabled. Save before.json. Change WalkSpeed from 3 to 6 in Game.cs. Rerun with the same input and save after.json.
+- **Expected** — At tick 42 the character has walked as far as before.
+- **Observed** — Both runs complete at tick 229. Compare exits 1. The first difference is `z` of `hero` at tick 42, expected 11.657, actual 11.653. Reverting the speed restores the original positions.
 
 ```sh
 mantis compare before.json after.json
-mantis inspect before.json duck-1 --tick 15
-mantis inspect after.json duck-1 --tick 15
+mantis inspect before.json hero --tick 42
+mantis inspect after.json hero --tick 42
 ```
 
 The comparison identifies the gameplay edit. A nonzero comparison exit is expected when the simulation changes.

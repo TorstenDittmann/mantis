@@ -53,36 +53,36 @@ From the Mantis root, build the command once. This shell function keeps working 
 export MANTIS_ROOT="$PWD"
 dotnet build src/Mantis.Cli -c Release
 mantis() { dotnet "$MANTIS_ROOT/src/Mantis.Cli/bin/Release/net11.0/mantis.dll" "$@"; }
-mantis new ../Tidepool --title "Duck Patrol"
+mantis new ../Tidepool --template third-person
 cd ../Tidepool
 mantis check
-mantis run --verify --expect-complete --expect goal.rescued=3 --save before.json
-mantis inspect before.json player --tick 15
-mantis step --from before.json --tick 15 --by 30
+mantis run --verify --expect-complete --expect hero.grounded=true --save before.json
+mantis inspect before.json hero --tick 42
+mantis step --from before.json --tick 42 --by 30
 mantis play
 ```
 
-The starter is a small boat rescue. Move next to each duckling and press Space. Use V to change cameras. The reference replay wins at tick 210. Only the last command needs desktop graphics.
+The game is a character on a floor with a few blocks. Choose Play, walk with W, A, S and D, look around with the mouse and jump with Space. The recorded run quits at tick 229. Only the last command needs desktop graphics.
 
 Add `--watch` to `mantis play` to [hot reload](hot-reload.md) edited textures, models, materials and surface shaders without restarting. The game keeps its tick and state. A broken file leaves the last good version on screen.
 
 Use `mantis live` to keep a [browser page](live.md) open that swaps in C# and asset changes while the scene runs, for example while an agent works on the game.
 
-- `Game.cs` defines the game. `Harbor.cs` builds its scene. Replace both to create a different game.
+- `Game.cs` holds the rules, the controls and the picture. `Ground.cs` builds the floor and the light, and `Menu.cs` the title, the pause menu and the settings.
 - `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE to the selected SDK. Successful builds with the installed tool refresh unmodified generated hints after an [SDK upgrade](upgrades.md). It is ignored by Git. On another machine, use the installed tool or set `MANTIS_ROOT` to a trusted checkout.
 - `mantis` recognizes Game.csproj in the working directory. From another directory use `mantis run --project /path/to/game`. Paths to replays, recordings and exports are relative to the caller. Use `mantis mcp --project /path/to/game` to opt a specific project into the agent server.
 - Generated entry points for headless, desktop and browser are under `obj/mantis/`. The CLI refreshes these files and builds the relevant host when needed. Edit the game source. Changes to generated host files are overwritten.
 
 ## Review a real change
 
-In Game.cs, change `RescueRange` from 1 to 2. The first press of Space can now rescue the nearest duckling. The diff should be visible at tick 15.
+In Game.cs, change `WalkSpeed` from 3 to 6. The character now walks twice as fast, and `hero.z` differs from tick 42.
 
 ```sh
 mantis run --verify --save after.json
 mantis compare before.json after.json
-mantis capture --from after.json --tick 15 --out rescued.png
+mantis capture --from after.json --tick 90 --out faster.png
 mantis export web --out artifacts/current
-mantis review before.json after.json --tick 15 --after-png rescued.png --web artifacts/current --out artifacts/review
+mantis review before.json after.json --tick 90 --after-png faster.png --web artifacts/current --out artifacts/review
 python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/review
 ```
 
@@ -112,7 +112,7 @@ The executable is trimmed, so it carries only the parts of the .NET runtime the 
 
 Web exports write [each asset as its own file](assets.md#web-exports), and the scene starts while its sharp textures still load. Desktop exports embed `Assets/` in the game assembly unless the project has [`Assets/packs.json`](assets.md#ship-assets-in-packs). Then the export writes asset packs beside the game instead, and the game starts without decoding every asset first. `--assets embedded`, `--assets packs` or, for the web, `--assets files` overrides the choice. The JSON result reports `assets`.
 
-Web export produces a standalone site with .NET WebAssembly and WebGPU. Add `--player` for [a page that shows only the game](player-page.md), without the replay bar and debug controls. Players need a browser with WebGPU. Serve the folder over HTTPS, or over HTTP from localhost, because browsers only offer WebGPU in a secure context. Add `?replay=1` to watch the reference run or `?tick=45&view=2d` to inspect the first rescue. Each export needs a new output path. The export compiles the game and engine ahead of time to WebAssembly when the `wasm-tools` workload is installed (`dotnet workload install wasm-tools`). On Outpost that made the simulation 7 to 10 times faster and the per-frame scene and submission work several times faster than the IL interpreter. The first compile of a project takes a minute or two, and later exports reuse it. Without the workload the export interprets IL and prints a note on stderr. Pass `--no-aot` for a quick interpreted build, or `--aot` to fail instead of falling back. The JSON result reports `aot`. The page asks the browser for its high-performance GPU on laptops with two. Both targets validate embedded assets and the initial draw lists before publishing. While the page loads, a bar shows the downloaded megabytes of the runtime and game and of the assets that the scene needs to start, then of `core.mpak` for packed exports, and the page checks each file's hash as the runtime would.
+Web export produces a standalone site with .NET WebAssembly and WebGPU. Add `--player` for [a page that shows only the game](player-page.md), without the replay bar and debug controls. Players need a browser with WebGPU. Serve the folder over HTTPS, or over HTTP from localhost, because browsers only offer WebGPU in a secure context. Add `?replay=1` to watch the reference run or `?tick=90` to open that tick. Each export needs a new output path. The export compiles the game and engine ahead of time to WebAssembly when the `wasm-tools` workload is installed (`dotnet workload install wasm-tools`). On Outpost that made the simulation 7 to 10 times faster and the per-frame scene and submission work several times faster than the IL interpreter. The first compile of a project takes a minute or two, and later exports reuse it. Without the workload the export interprets IL and prints a note on stderr. Pass `--no-aot` for a quick interpreted build, or `--aot` to fail instead of falling back. The JSON result reports `aot`. The page asks the browser for its high-performance GPU on laptops with two. Both targets validate embedded assets and the initial draw lists before publishing. While the page loads, a bar shows the downloaded megabytes of the runtime and game and of the assets that the scene needs to start, then of `core.mpak` for packed exports, and the page checks each file's hash as the runtime would.
 
 A browser can lose the graphics device while a game runs, for example when the driver restarts or its GPU process ends. The page then keeps its last picture, holds the game, opens another device and goes on from the same tick with the same settings and texture levels. This takes as long as building the scene's shaders again. After three losses within a minute it gives up and asks the player to reload. `mantisRenderer.loseDevice()` in the page's console loses the device on purpose. A mesh that [gave up its CPU copy](mesh-memory.md) without a reload function cannot be drawn on the new device. Desktop games cannot do this yet: wgpu-native ends the process at the next submission after a loss.
 
