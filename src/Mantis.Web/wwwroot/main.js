@@ -657,7 +657,7 @@ early?.catch(() => {});
 let assets = null;
 
 // Upload and compile what the game says it will show, so its first appearance does not stall play.
-async function prepareLooks(game, resize, renderer) {
+async function prepareLooks(game, resize, renderer, streamTextures) {
     resize();
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     // Browsers hold the timers of a hidden page back to one a second. A message is not, so a game also gets ready
@@ -685,6 +685,10 @@ async function prepareLooks(game, resize, renderer) {
         await turn();
     }
     if (total === 0) return;
+    // The looks have registered their texture previews. Opted-in players can
+    // refine them while the shaders compile. Keep the preview fallback on a
+    // slow connection and resume normal pacing on the first draw.
+    if (streamTextures) assets?.prepare(game);
     // A call takes about 8 ms to ask for shaders. Ask again at once while there are more to ask for, so that the
     // graphics card never runs out of them, and otherwise when one may be ready.
     while ((left = game.BuildLooks()) > 0) {
@@ -697,7 +701,7 @@ async function prepareLooks(game, resize, renderer) {
 // the same on each visit. A running scene starts with previews and sharpens as it plays.
 async function present(game, renderer, resize, draw, complete, redraw = () => {}) {
     // Captures draw one picture and a live page starts often. Neither waits for what comes later.
-    if (!capturing && !live) await prepareLooks(game, resize, renderer);
+    if (!capturing && !live) await prepareLooks(game, resize, renderer, !complete && canvas.hasAttribute('data-prepare-textures'));
     renderer.restored(redraw);
     await renderer.settle(draw, shaders);
     // The first frame can load more textures. Forget frames that were drawn with previews.
@@ -806,6 +810,7 @@ async function start() {
                 downloads.set('assets/' + file, loaded, total);
             }, stores && new URL(stores, document.baseURI));
             await opened.core;
+            if (player && !capturing && !live && canvas.hasAttribute('data-prepare-textures')) opened.warm();
             return opened;
         })();
         // Awaited below, after the runtime. Show a failed download at once.

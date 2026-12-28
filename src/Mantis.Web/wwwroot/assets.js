@@ -11,26 +11,33 @@ async function inflate(bytes, size) {
 }
 
 // Pressed textures become GPU blocks in workers, so that the game goes on meanwhile. They start with the first one.
-function openPress() {
+function openPress(limit = 3, temporary = false) {
     const workers = [], waiting = new Map();
     let next = 0, last = 0;
-    return function restore(bytes, format) {
-        if (!workers.length) for (let i = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 2)); i > 0; i--) {
+    function stop() {
+        for (const w of workers) w.terminate();
+        workers.length = 0;
+    }
+    return async function restore(bytes, format, source) {
+        if (!workers.length) for (let i = Math.min(limit, Math.max(1, (navigator.hardwareConcurrency || 2) - 2)); i > 0; i--) {
             const worker = new Worker(new URL('./textures.js', import.meta.url), { type: 'module' });
             worker.onmessage = ({ data: { id, blocks, error } }) => {
+                if (!waiting.has(id)) return;
                 const { resolve, reject } = waiting.get(id);
                 waiting.delete(id);
                 if (error) reject(new Error(error)); else resolve(blocks);
+                if (temporary && !waiting.size) stop();
             };
             worker.onerror = event => {
                 for (const { reject } of waiting.values()) reject(new Error(event.message || 'The worker for textures does not start.'));
                 waiting.clear();
+                stop();
             };
             workers.push(worker);
         }
         return new Promise((resolve, reject) => {
             waiting.set(++last, { resolve, reject });
-            workers[next++ % workers.length].postMessage({ id: last, bytes, format }, [bytes.buffer]);
+            workers[next++ % workers.length].postMessage({ id: last, bytes, format, source }, bytes ? [bytes.buffer] : []);
         });
     };
 }
@@ -54,6 +61,13 @@ async function collect(response, size, received) {
     }
     if (at !== size) throw new Error('It has the wrong size.');
     return bytes;
+}
+
+// Workers use the same byte count, hash and decompression checks as the page.
+export async function readAsset(site, entry, options, received, remote) {
+    const bytes = remote ? await remote : await collect(await fetch(new URL(entry.file, site), options), entry.bytes, received);
+    await check(bytes, entry.file);
+    return entry.gzip ? inflate(bytes, entry.size) : bytes;
 }
 
 // Many hosts limit the size of a site, so a large game can leave files with other sites. `address` names a JSON file
@@ -128,11 +142,9 @@ export function openAssets(site, count, lent) {
             try {
                 received?.(0);
                 const home = await stores?.home(entry.file);
-                const bytes = home ? await stores.read(home, entry, { again: attempt > 0, received, signal }) : await collect(
-                    await fetch(new URL(entry.file, site), { cache: attempt ? 'reload' : 'force-cache', credentials: 'same-origin', signal, priority }),
-                    entry.bytes, received);
-                await check(bytes, entry.file);
-                const data = entry.gzip ? await inflate(bytes, entry.size) : bytes;
+                const remote = home && stores.read(home, entry, { again: attempt > 0, received, signal });
+                const data = await readAsset(site, entry,
+                    { cache: attempt ? 'reload' : 'force-cache', credentials: 'same-origin', signal, priority }, received, remote);
                 status.files++;
                 status.bytes += entry.bytes;
                 return data;
@@ -229,6 +241,7 @@ export function openAssets(site, count, lent) {
     core.catch(() => {});
 
     let game = null, redraw = null, waiting = false, turn = Promise.resolve(), refining = turn;
+    const opening = new Map();
     const nextFrame = () => new Promise(resolve => document.hidden ? setTimeout(resolve, 50) : requestAnimationFrame(resolve));
 
     // Fetch sharper levels in the background and add one texture per frame, so uploads do not stall the picture.
@@ -239,13 +252,27 @@ export function openAssets(site, count, lent) {
         for (const { entry } of list) formats.add(entry.format);
         const total = list.reduce((sum, item) => sum + item.entry.bytes, 0);
         let loaded = 0;
-        await each(list, paced ? parallelDetails : parallel, async ({ id, entry }) => {
+        // Already queued work has its own limit inside the workers. A large
+        // texture must not block smaller results that are ready to upload.
+        const slots = opening.size + (paced && redraw ? parallelDetails : parallel);
+        await each(list, slots, async ({ id, entry }) => {
             try {
-                let data = await download(entry, entry.path, { priority: paced ? 'low' : 'auto' });
-                if (entry.pressed) data = await restore(data, entry.format);
+                const pending = opening.get(entry.file);
+                opening.delete(entry.file);
+                let data = pending && await pending;
+                if (data) {
+                    status.files++;
+                    status.bytes += entry.bytes;
+                } else {
+                    data = await download(entry, entry.path, { priority: paced ? 'low' : 'auto' });
+                    if (entry.pressed) data = await restore(data, entry.format);
+                }
                 progress?.(loaded += entry.bytes, total);
                 await (turn = turn.catch(() => {}).then(async () => {
-                    if (paced) await nextFrame();
+                    // Before the first draw there is no picture to interrupt.
+                    // The GPU may leave animation callbacks waiting for a
+                    // shader. Resume normal pacing as soon as play starts.
+                    if (paced && redraw) await nextFrame();
                     game.RefineTexture(id, data, paced);
                     status.textures.applied++;
                     redraw?.();
@@ -293,6 +320,27 @@ export function openAssets(site, count, lent) {
                 ahead();
             },
             added: follow
+        },
+        // Short jobs first. On machines with spare cores give large surfaces
+        // their own queue so even a 4K road cannot delay a forest of cutouts.
+        // Only a single encoding is unambiguous before device selection.
+        warm() {
+            if (stores) return;
+            const large = navigator.hardwareConcurrency >= 8 ? openPress(2, true) : restore;
+            const entries = [...groups.get('core')?.values() ?? []]
+                .filter(e => e.detail?.encodings.length === 1 && e.detail.encodings[0].pressed)
+                .sort((a, b) => a.detail.width - b.detail.width);
+            for (const item of entries) {
+                const entry = item.detail.encodings[0];
+                const decode = item.detail.width >= 2048 ? large : restore;
+                if (!opening.has(entry.file))
+                    opening.set(entry.file, decode(null, entry.format, { site: site.href, entry }).catch(() => null));
+            }
+        },
+        /** Start refining known previews alongside opening shader compilation. */
+        prepare(host) {
+            game = host;
+            refining = refine(true).catch(console.warn);
         },
         /**
          * Load the sharper levels of all textures the game has loaded, now and later, while it runs.

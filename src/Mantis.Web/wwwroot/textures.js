@@ -342,10 +342,21 @@ export function restore(bytes, format) {
     return blocks;
 }
 
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope)
-    onmessage = ({ data: { id, bytes, format } }) => {
-        try {
-            const blocks = restore(bytes, format);
-            postMessage({ id, blocks }, [blocks.buffer]);
-        } catch (error) { postMessage({ id, error: error.message }); }
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+    // One opening request per worker at a time. The main thread can spend
+    // several seconds building a scene without delaying the next download.
+    let queue = Promise.resolve();
+    onmessage = ({ data: { id, bytes, format, source } }) => {
+        queue = queue.then(async () => {
+            try {
+                if (source) {
+                    const { readAsset } = await import('./assets.js');
+                    bytes = await readAsset(source.site, source.entry,
+                        { cache: 'force-cache', credentials: 'same-origin', priority: 'low' });
+                }
+                const blocks = restore(bytes, format);
+                postMessage({ id, blocks }, [blocks.buffer]);
+            } catch (error) { postMessage({ id, error: error.message }); }
+        });
     };
+}
