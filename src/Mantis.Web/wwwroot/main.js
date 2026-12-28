@@ -302,7 +302,10 @@ class MixTail {
         this.left = new Float32Array(this.size);
         this.right = new Float32Array(this.size);
         this.join = Math.round(sampleRate * .003);
-        this.limit = Math.round(sampleRate * .18);
+        // A busy browser can leave the queue empty for nearly 300 ms
+        // when changing stages. Extend the fade only on the worklet thread,
+        // keeping the normal queue lead (and the input response) unchanged.
+        this.limit = Math.round(sampleRate * .34);
         this.covered = 0;
         this.reset();
     }

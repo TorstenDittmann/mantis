@@ -62,8 +62,19 @@ Console.WriteLine(await page.EvaluateAsync<string>("""
                 send(block);
                 for (let i = 0; i < quanta; i++) run();
                 if (tail) check(step < .04, "click across gap or recovery");
-                for (let i = 0; i < 7 * quanta; i++) run();
-                check(run() === 0 && reported.underruns === 2, "bounded decay or missing underrun");
+                // Replay the longer gap seen on a loaded stage transition.
+                // Count the frames remaining in the live block before starvation.
+                const remaining = block.length / 2 - 128 * quanta;
+                const longGap = Math.ceil((remaining + .29 * rate) / 128);
+                for (let i = 0; i < longGap; i++) {
+                    const power = run();
+                    if (tail) check(power > .01, "early silence in 290 ms gap");
+                }
+                send(block);
+                for (let i = 0; i < quanta; i++) run();
+                if (tail) check(step < .04, "click after long gap");
+                for (let i = 0; i < 8 * quanta; i++) run();
+                check(run() === 0 && reported.underruns === 3, "bounded decay or missing underrun");
                 check(reported.starved > 0 && (reported.covered > 0) === tail, "telemetry");
                 send(block);
                 for (let i = 0; i < quanta; i++) run();
@@ -73,6 +84,6 @@ Console.WriteLine(await page.EvaluateAsync<string>("""
                 check(run() === 0 && run() === 0, "stale audio after resume");
             }
         }
-        return "Verified live audio, 60 ms gap, recovery, decay, counters and flush at 44.1, 48 and 96 kHz.";
+        return "Verified live audio, 60 and 290 ms gaps, recovery, decay, counters and flush at 44.1, 48 and 96 kHz.";
     }
     """));
