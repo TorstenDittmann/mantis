@@ -24,10 +24,16 @@ High, fixed 1920 × 1080. The GeForce RTX 5050 Laptop GPU reports as NVIDIA Blac
 | Intel, new short Timber Pass | 28.9 | 7.85 | 128.0 | 154.5 | 216.1 |
 | NVIDIA, previous short Timber Pass under load | 70.3 | 20.33 | 47.3 | 67.2 | 264.8 |
 | NVIDIA, new short Timber Pass under load | 36.0 | 20.35 | 46.9 | 73.9 | 229.7 |
+| NVIDIA, repeat full Timber Pass | 32.8 | 31.33 | 30.5 | 46.5 | 122.8 |
+| NVIDIA, repeat short wet cockpit | 37.5 | 14.89 | 64.1 | 85.7 | 202.4 |
 
 Background work and memory pressure varied substantially. Each initial full drive reached 1,800 m without contact. The slower first run overlapped heavy system activity. Do not attribute the entire difference to the patch. The two short runs under high CPU load had nearly identical averages and a worse P95 in the new build. A separate wet baseline under memory pressure had an 18.7 s outlier and is unsuitable for an FPS comparison. A development build reached 60.9 observations/s for 19 seconds, which does not establish sustained performance.
 
 On the unmodified adaptive player the earlier Intel smoke took 33.7 s to ready and 28.5 s to reload, with 215 renderer changes in 12 seconds. Two loaded runs on the new package showed 28.2 / 24.1 s and 34.5 / 31.0 s, with 134 and 103 changes. The second overlapped a separate CPU-heavy process with under 1 GB of memory available. These results show that the smaller package and absence of a multi-second hold alone do not guarantee better throughput.
+
+Repeat measurements with the same commands and the extracted ZIP followed. Both new full drives finished without contact and neither recorded a renderer hold in any gap over 50 ms. The short wet tests covered the first 269 m, not the whole stage. Their 14.89–23.76 observations/s still miss the target. On Intel the final adaptive first load and reload were 28.6 and 24.1 s. During the collision smoke it produced 122 observations, a median gap of 50.0 ms and a maximum of 382.6 ms. The previous player, retested afterwards, produced 63 observations, a 54.8 ms median and a 4.85 s maximum with considerably slower startup. The load on the machine did not stay constant. The updated player still had 22 gaps over 250 ms, clustered during collisions. Time the cage and mesh updates separately before attributing those gaps to GPU work.
+
+The [public player](https://cool-star-de11.yeet.page/) serves the same 170 player files as the ZIP. Only deploy a clean player directory. The `yeet.page` CLI 1.0.4 uses `Bun.file` for the upload. Run it with Bun. The hosted main script, asset manifest and native WASM binary matched their exported hashes. The host inserted a Cloudflare Insights beacon in the HTML. The hosted Edge check exercised both vehicles, all three stages, the wet cockpit, orbit, throttle, brake, controller disconnection and recovery with no page errors.
 
 ## Verification and next work
 

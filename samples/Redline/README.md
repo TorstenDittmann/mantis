@@ -4,6 +4,8 @@ Three point-to-point rally time trials. Timber Pass runs on gravel, Frost Lake h
 
 ## Play
 
+[Play the browser build](https://cool-star-de11.yeet.page/). For the rain, press A at the start screen, C to enter the cockpit, then W to drive.
+
 Use a WebGPU-capable browser with hardware acceleration. Serve the extracted player over HTTPS or localhost with `.wasm` mapped to `application/wasm`. One local option is `python -m http.server 8437 --bind 127.0.0.1` in the extracted directory, then open [the player](http://127.0.0.1:8437/). The complete player occupies about 41 MB. You may see the low-resolution road or livery briefly while the browser streams the sharper levels. Use landscape orientation for touch controls.
 
 | Keyboard | Standard gamepad | Action |
