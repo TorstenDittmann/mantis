@@ -4,7 +4,7 @@
 // the ground, turn the camera until both are out of the picture, seek, use a small budget, take things away and switch
 // HDR, screen reflections and TAA on. They check how old a reflection gets and that the feature costs nothing when off.
 // Usage: dotnet run tests/live-reflections-smoke.cs -- [--out NEW_DIRECTORY]
-// CI post: Check that reflections of a passing car and person stay when they leave the picture, on Vulkan and in the browser
+// CI environments: Check that reflections of a passing car and person stay when they leave the picture, on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

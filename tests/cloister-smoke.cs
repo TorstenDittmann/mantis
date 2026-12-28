@@ -5,7 +5,7 @@
 // stall of the main thread must register as an underrun and raise the page's mix-ahead.
 // Usage: dotnet run tests/cloister-smoke.cs [-- --headless]
 // CI web (Cloister): Stream, occlude and reverberate a walk through Cloister without underruns
-// CI headless -- --headless: Check Cloister's reverb transition and door occlusion headless
+// CI headless (Cloister) -- --headless: Check Cloister's reverb transition and door occlusion headless
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

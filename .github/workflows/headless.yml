@@ -28,23 +28,24 @@ permissions:
 env:
   MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
   # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
+  QUICK: ${{ github.workflow != 'Release' && (github.event_name == 'push' || github.event_name == 'pull_request') && '--quick' || '' }}
   SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run, and so does its merge. Main runs one commit at a time: a run that
-# has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
+# Keep the latest merge and the latest commit of each PR. Manual and tagged runs have their own groups.
 # The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
   group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged) && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  # A pull request runs only what its files can affect. Everything runs on main and for a release.
+  # A pull request runs only what its files can affect. Manual and release runs include the extended demo checks.
   plan:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       linux: ${{ steps.plan.outputs.linux }}
+      suites: ${{ steps.plan.outputs.suites }}
       sdk-rebuild: ${{ steps.plan.outputs.sdk-rebuild }}
       compatibility: ${{ steps.plan.outputs.compatibility }}
       iteration: ${{ steps.plan.outputs.iteration }}
@@ -58,7 +59,7 @@ jobs:
           install_args: dotnet
       - name: Choose the jobs
         id: plan
-        run: dotnet run tests/ci.cs -- --plan $SINCE
+        run: dotnet run tests/ci.cs -- --plan $QUICK $SINCE
       - name: Validate roadmap documents and handoffs
         run: |
           dotnet run tools/roadmap.cs -- --check
@@ -113,10 +114,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [headless, showcases]
+        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet python rust cargo:naga-cli
@@ -145,11 +148,14 @@ jobs:
           path: ~/.cache/parade-foundry
           key: parade-foundry-${{ hashFiles('samples/NightParade/Art/**/*.cs', 'samples/NightParade/Art/**/*.glsl', 'samples/NightParade/Art/recipes/**') }}
           restore-keys: parade-foundry-
+      - name: Check motion between ticks and high refresh rates on Outpost
+        if: env.QUICK == '--quick'
+        run: dotnet run -c Release tests/smooth-motion-smoke.cs -- Outpost
       # Each script names its suite in a // CI comment.
       - name: Run the headless checks
         env:
           GITHUB_TOKEN: ${{ github.token }} # For the release list in tests/install.cs. Runners share their address limits.
-        run: MANTIS_FOUNDRY_CACHE=$HOME/.cache/parade-foundry dotnet run tests/ci.cs -- ${{ matrix.suite }}
+        run: MANTIS_FOUNDRY_CACHE=$HOME/.cache/parade-foundry dotnet run tests/ci.cs -- ${{ matrix.suite }} $QUICK ${QUICK:+--since HEAD^1}
       - name: Keep what they made, also when a check has failed
         if: always() && matrix.suite == 'showcases' && steps.made.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

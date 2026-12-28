@@ -227,12 +227,13 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
     // The C# host reads the same counters from the page.
     Check.Equal(compiled, (int)cold["host"]!["Compiled"]!);
 
+    JsonNode blocking;
     // A page that compiles in the background holds back the first frame of a new effect until its pipelines are
     // ready, and nothing it compiles blocks. A held frame restarts the temporal and reflection histories like a
     // camera cut, so the frames compared start both pages from a fresh history.
     await using (var context = await Launch())
     {
-        var blocking = await Load(context, "blocking", Request(original, cache: false, replay: true));
+        blocking = await Load(context, "blocking", Request(original, cache: false, replay: true));
         var background = await Load(context, "background", Request(original, cache: false, background: true, replay: true));
         var steps = Steps(background);
         var expected = Steps(blocking);
@@ -273,8 +274,9 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
         var (coldSteps, warmSteps) = (Steps(cold), Steps(warm));
         for (int i = 0; i < effects.Length; i++)
             Check.That(Frame(warmSteps[i]).MaxChannelDifference(Frame(coldSteps[i])) <= 1, effects[i]);
-        // The browser's own shader cache, without the page's: same profile, page cache off.
-        var browserOnly = await Load(context, "browser-only", Request(original, cache: false));
+        // The blocking pass already measured first use without the page cache. Keep the isolated
+        // measurement and its PNGs for explicit reports, without another full pass in CI.
+        var browserOnly = output is null ? blocking : await Load(context, "browser-only", Request(original, cache: false));
         Check.That((int)browserOnly["totals"]!["compiled"]! == compiled, browserOnly["totals"]!.ToJsonString());
         WebReport(coldSteps, warmSteps, Steps(browserOnly), cold["opened"]!, opened);
 

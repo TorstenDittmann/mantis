@@ -3,18 +3,16 @@
 // check never edits a list that other branches edit too:
 //
 //   // CI motion: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
-//   // CI headless -c Release -- --headless: Sail The Storm and repeat its lightning strike headless
+//   // CI headless (Storm) -c Release -- --headless: Sail The Storm and repeat its lightning strike headless
 //
 // The word after CI is a shard of .github/workflows/visuals.yml, or "headless" or "showcases" in headless.yml. Options
 // for `dotnet run` come next, and the check's own arguments follow "--". A file may have several such lines.
 //
 //   // CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
 //
-// A sample's name in brackets marks a slow check of that sample alone. A pull request runs it only when it changes the
-// sample or the check. With --since REVISION this program runs only what the files changed since then can affect, and
-// --plan writes the same choice for whole jobs to the outputs of a workflow step. Without --since everything runs, as on main.
-// When it cannot tell what a file is for, it runs everything.
-// Usage: dotnet run tests/ci.cs -- JOB [--since REVISION] | --plan [--since REVISION] | --list
+// --quick leaves demo playthroughs (checks marked with a sample name and the showcases job) to manual
+// and release runs. --since narrows engine checks to those affected by a change. --plan chooses whole jobs.
+// Usage: dotnet run tests/ci.cs -- JOB | --plan | --list [--quick] [--since REVISION]
 #:include Support/Check.cs
 #:include Support/Command.cs
 #:include Support/Repo.cs
@@ -28,7 +26,7 @@ return await Check.Run(() =>
 {
     string[] cpu = ["headless", "showcases"];
     // Put the longest jobs first so they can start while runners are available.
-    string[] visuals = ["games", "post", "geometry", "weather", "scenes", "input", "export", "web", "materials", "motion", "lighting", "physics"];
+    string[] visuals = ["games", "adventures", "environments", "post", "geometry", "weather", "scenes", "input", "export", "web", "materials", "motion", "lighting", "physics"];
     string[] jobs = [.. cpu, .. visuals];
 
     var checks = new List<(string Job, string? Sample, string File, string[] Options, string[] Arguments, string Title)>();
@@ -46,7 +44,6 @@ return await Check.Run(() =>
             Check.That(jobs.Contains(match.Groups[1].Value), $"{file}: no job is called {match.Groups[1].Value}. Use one of {string.Join(", ", jobs)}");
             var sample = match.Groups[2].Success ? match.Groups[2].Value : null;
             Check.That(sample is null || Directory.Exists(Path.Combine(Repo.Root, "samples", sample)), $"{file}: no sample is called {sample}");
-            Check.That(sample is null || !cpu.Contains(match.Groups[1].Value), $"{file}: both CPU jobs run every check, so leave ({sample}) out");
             var words = match.Groups[3].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             int split = Array.IndexOf(words, "--");
             checks.Add((match.Groups[1].Value, sample, file, split < 0 ? words : words[..split], split < 0 ? [] : words[(split + 1)..], match.Groups[4].Value));
@@ -55,21 +52,24 @@ return await Check.Run(() =>
     }
     foreach (var job in jobs) Check.That(checks.Any(c => c.Job == job), $"no check belongs to {job}");
 
-    if (args is ["--list"])
-    {
-        foreach (var check in checks.OrderBy(c => Array.IndexOf(jobs, c.Job)))
-            Console.WriteLine($"{check.Job}{(check.Sample is null ? "" : $" ({check.Sample})")}\t{string.Join(' ', Line(check.File, check.Options, check.Arguments))}\t{check.Title}");
-        Console.Error.WriteLine($"{checks.Count} checks. These have no CI line, so CI runs them from a workflow step or not at all:\n  {string.Join("\n  ", unused)}");
-        return Task.CompletedTask;
-    }
+    bool quick = args.Contains("--quick");
+    if (quick) args = args.Where(a => a != "--quick").ToArray();
     int since = Array.IndexOf(args, "--since");
     string? revision = since >= 0 && since + 1 < args.Length ? args[since + 1] : null;
     string[] rest = revision is null ? args : [.. args[..since], .. args[(since + 2)..]];
-    Check.That(rest.Length == 1 && (rest[0] == "--plan" || jobs.Contains(rest[0])),
-        $"usage: dotnet run tests/ci.cs -- {string.Join(" | ", jobs)} | --plan [--since REVISION] | --list");
+    Check.That(rest.Length == 1 && (rest[0] is "--plan" or "--list" || jobs.Contains(rest[0])),
+        $"usage: dotnet run tests/ci.cs -- {string.Join(" | ", jobs)} | --plan | --list [--quick] [--since REVISION]");
     var change = Change.Since(revision);
-    // The CPU jobs cover all samples, even on pull requests.
-    var chosen = checks.Where(c => cpu.Contains(c.Job) || change.Affects(c.File, c.Sample)).ToArray();
+    var chosen = checks.Where(c => (!quick || c.Sample is null && c.Job != "showcases")
+        && (cpu.Contains(c.Job) || change.Affects(c.File, c.Sample))).ToArray();
+
+    if (rest[0] == "--list")
+    {
+        foreach (var check in chosen.OrderBy(c => Array.IndexOf(jobs, c.Job)))
+            Console.WriteLine($"{check.Job}{(check.Sample is null ? "" : $" ({check.Sample})")}\t{string.Join(' ', Line(check.File, check.Options, check.Arguments))}\t{check.Title}");
+        Console.Error.WriteLine($"{chosen.Length} checks. These have no CI line, so CI runs them from a workflow step or not at all:\n  {string.Join("\n  ", unused)}");
+        return Task.CompletedTask;
+    }
 
     if (rest[0] == "--plan")
     {
@@ -90,6 +90,8 @@ return await Check.Run(() =>
         // The export shard has steps of its own besides its checks.
         var shards = visuals.Where(job => job == "export" && steps || chosen.Any(c => c.Job == job));
         lines.Add($"shards={JsonSerializer.Serialize(shards)}");
+        lines.Add($"suites={JsonSerializer.Serialize(cpu.Where(job => chosen.Any(c => c.Job == job)))}");
+        if (quick) lines.Add("demos=manual or release only");
         Console.WriteLine($"{change.Reason}\n{string.Join('\n', lines)}");
         if (Environment.GetEnvironmentVariable("GITHUB_OUTPUT") is { Length: > 0 } outputs) File.AppendAllLines(outputs, lines);
         if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } page)
@@ -99,6 +101,17 @@ return await Check.Run(() =>
 
     var (results, failed) = (new List<string>(), new List<string>());
     bool github = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+    if (quick && rest[0] == "headless")
+    {
+        // Compile changed demos and their dependents without generating art or replaying entire games.
+        foreach (var project in change.SampleProjects())
+        {
+            Console.WriteLine($"Building {project}");
+            bool built = Command.Live("dotnet", "build", project, "-c", "Release") == 0;
+            results.Add($"| {(built ? "passed" : "FAILED")} | `{Path.GetRelativePath(Repo.Root, project)}` | Build sample |");
+            if (!built) failed.Add(project);
+        }
+    }
     foreach (var check in chosen.Where(c => c.Job == rest[0]))
     {
         Console.WriteLine($"{(github ? "::group::" : "")}{check.Title} ({check.File})");
@@ -135,6 +148,10 @@ sealed class Change
     public bool Code => Engine || _unitTests || _samples.Count > 0 || _files.Count > 0;
     public string Reason { get; private set; } = "Everything runs.";
 
+    public IEnumerable<string> SampleProjects() => _samples
+        .Select(name => Path.Combine(Repo.Root, "samples", name)).Where(Directory.Exists)
+        .SelectMany(folder => Directory.GetFiles(folder, "*.csproj")).Order();
+
     public static Change Since(string? revision)
     {
         if (revision is null) return new Change { _everything = true, Engine = true };
@@ -157,7 +174,7 @@ sealed class Change
             change.Reason = change.Code
                 ? $"The engine did not change. Samples: {Names(change._samples)}. Tests and tools: {Names(change._files)}{(change._unitTests ? ", unit tests" : "")}."
                 : "Only documents changed.";
-        else change.Reason += $" Slow sample checks run for: {Names(change._samples)}.";
+        else change.Reason += $" Changed samples and dependents: {Names(change._samples)}.";
         return change;
 
         static string Names(IEnumerable<string> names) => names.Any() ? string.Join(", ", names.Order()) : "none";

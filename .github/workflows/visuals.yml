@@ -19,17 +19,17 @@ permissions:
 env:
   MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
   # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
+  QUICK: ${{ github.workflow != 'Release' && (github.event_name == 'push' || github.event_name == 'pull_request') && '--quick' || '' }}
   SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run, and so does its merge. Main runs one commit at a time: a run that
-# has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
+# Keep the latest merge and the latest commit of each PR. Manual and tagged runs have their own groups.
 # The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
   group: visuals-${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged) && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  # A pull request runs only what its files can affect. Everything runs on main and for a release.
+  # A pull request runs only what its files can affect. Manual and release runs include the extended demo checks.
   plan:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
@@ -57,11 +57,11 @@ jobs:
           install_args: dotnet
       - name: Choose the jobs
         id: plan
-        run: dotnet run tests/ci.cs -- --plan $SINCE
+        run: dotnet run tests/ci.cs -- --plan $QUICK $SINCE
 
   software-rendering:
     # Every render check also runs its browser half since the WebGPU move, and one runner took
-    # about 40 minutes for all of them. Twelve shards run side by side;
+    # about 40 minutes for all of them. Fourteen shards run side by side;
     # each spends about a minute on setup and a build, then runs the checks that name it at the top of their files.
     # The same shard can take half as long again on a slower runner. Rebalance with the times in the summary of a
     # recent run when a shard grows past about 25 minutes.
@@ -76,20 +76,22 @@ jobs:
       fail-fast: false
       matrix:
         # tests/ci.cs lists the shards and chooses those that a pull request needs.
-        # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
+        # input: native frames, MCP sequences, command replay, input devices, menus, windows, split screens and profiles.
         # export: cross-platform export, world budgets, the standalone desktop player, route regression checks and
         #   Spanbreaker's race.
-        # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
-        # motion: fire and smoke, poses, skinning, animation, hair, cloth, WebAssembly replays and Oathbreaker.
-        # games: whole games that make their own assets first and are then played from start to end on the CPU.
-        # physics: rigid and soft bodies, solids, cuts, wall impacts and Deepglow's digs in WebAssembly.
+        # web: browser hosts, recorded-run takeover, asset packs, detached bundles and mesh memory.
+        # motion: fire and smoke, poses, skinning, animation, hair, cloth, looping audio, live updates, WebAssembly replays and Oathbreaker.
+        # games: prepare and play all chapters of Madness.
+        # adventures: Deepglow, Hush and The Storm.
+        # environments: live reflections, streamed detail, atmosphere, dust and After the Rain.
+        # physics: rigid and soft bodies, solids, cuts, wall impacts and live lighting on a moving crate.
         # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles, Picket,
         #   hot reload, samplers, glass, decals and soft edges.
         # post: HDR, bloom, TAA, reflections, grading, fonts and dynamic resolution.
-        # scenes: the routes of The Courtyard, After the Rain and Gaslight, a forest, impostors, visibility, debug passes and audits.
-        # lighting: the pipeline cache, local and clustered lights, the shadow pool, live light changes and IBL.
-        # weather: fog, boxes of dust, rain, snow, day and night, rivers and sea, sun shadows, baked light and shader stalls.
+        # scenes: the routes of The Courtyard and Gaslight, a forest, impostors, visibility, debug passes and audits.
+        # lighting: the pipeline cache, local and clustered lights, the shadow pool and IBL.
+        # weather: fog, rain, snow, day and night, rivers and sea, sun shadows, baked light and shader stalls.
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
@@ -115,8 +117,8 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
-      - name: Install Pillow and numpy for the photo scan and the JPEG textures of Hush
-        if: matrix.shard == 'geometry' || matrix.shard == 'games'
+      - name: Install Pillow and numpy for the photo scan and game textures
+        if: matrix.shard == 'geometry' || matrix.shard == 'games' || matrix.shard == 'adventures'
         run: |
           sudo apt-get install -y python3-pil python3-numpy
           python3 -I -c "import PIL, numpy"
@@ -125,7 +127,7 @@ jobs:
         id: build
       # Every check names its shard in a "// CI" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the checks of this shard
-        run: dotnet run tests/ci.cs -- ${{ matrix.shard }} $SINCE
+        run: dotnet run tests/ci.cs -- ${{ matrix.shard }} $QUICK $SINCE
       - name: Compile the engine's shaders and compare them with the committed ones
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'materials' && needs.plan.outputs.software-rendering == 'true' }}
         run: |

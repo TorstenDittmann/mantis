@@ -65,32 +65,31 @@ CI finds its checks by itself. A line at the top of a test script names the job 
 
 ```csharp
 // CI motion: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
-// CI headless -- --headless: Walk the Wilderness' route to the ridge and back headless
+// CI headless (Wilderness) -- --headless: Walk the Wilderness' route to the ridge and back headless
 ```
 
 The job is `headless`, `showcases` or a shard of the [visual workflow](../.github/workflows/visuals.yml), where a comment says what each shard is for. `dotnet run tests/ci.cs -- --list` prints every check with its job, then the smoke tests without such a line. `dotnet run tests/ci.cs -- motion` runs one job. A misspelled line fails the run. Only a check that needs an environment or several commands of its own is a step in a workflow.
 
 ### What a pull request runs
 
-The two CPU suites run in parallel. Use `dotnet run tests/ci.cs -- headless` for the general checks and `dotnet run tests/ci.cs -- showcases` for the replay and motion sweeps, example games and Kerfuffle. Both suites run in full whenever the Linux build runs.
+Pull requests and pushes to main use `--quick`. They run engine checks, build changed sample projects and their dependents, and use Outpost to check motion between ticks at 60, 120 and 144 Hz. Manual and release runs also play the demos, compare their scenes and run the full showcase replay and motion sweeps.
 
-A pull request runs only what its files can affect. Main and releases run everything. Main runs one commit at a time: a run that has started always finishes, and only the newest merge waits behind it. Merging a pull request cancels the runs that it still has.
-
-| Changed files | What runs |
+| Changed files | Pull request checks |
 | --- | --- |
 | `docs/`, `website/`, Markdown in samples | The roadmap and link check |
-| A sample | The Linux build with unit tests and every headless check, plus the checks and jobs that name the sample |
-| A test or tool | The same, plus the checks and jobs that use the file. Unit tests also run on Windows and macOS. |
-| `src/`, `templates/`, `benchmarks/` | Everything except the slow checks of samples that did not change |
-| Workflows, `tests/ci.cs`, `tests/Support`, pinned tools and files of a new kind | Everything |
+| A sample | The Linux build, unit tests, general headless checks, changed sample builds and engine checks that use the sample |
+| A test or tool | The Linux build, unit tests, general headless checks and engine checks that use the file. Unit tests also run on Windows and macOS. |
+| `src/`, `templates/`, `benchmarks/`, workflows, `tests/ci.cs`, `tests/Support`, pinned tools and files of a new kind | All routine engine checks |
 
-Name a sample in brackets when a check is slow and only shows that this sample still works. A change to the engine alone then skips it until main:
+Name the sample in parentheses when a check tests the demonstration itself. Leave the name out for an engine regression, even if it uses a sample. The `showcases` suite is reserved for extended runs.
 
 ```csharp
 // CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
 ```
 
-Leave the brackets out when the check is the only one for an engine feature, even if it plays a sample. After a change to the engine that such samples depend on, run their checks yourself or start both workflows by hand for the branch, which runs everything. `dotnet run tests/ci.cs -- --plan --since origin/main` prints what a pull request with your commits runs, and `dotnet run tests/ci.cs -- motion --since origin/main` runs its part of one shard. Watch main after merging, because a fault in how one sample looks can show up only there.
+Use `dotnet run tests/ci.cs -- --plan --quick --since origin/main` to preview the jobs for a pull request. Replace `--plan` with `--list` for individual scripts or with a job name to run its checks. Omit both `--quick` and `--since origin/main` to run a full job locally.
+
+A new merge cancels superseded Headless and Native and browser review runs on main. A new commit to a pull request or its merge cancels that pull request's older runs. Manual and tagged runs are independent.
 
 ## Add a sample
 

@@ -56,6 +56,20 @@ public static class Browser
         document.adoptedStyleSheets = [small]
         """);
 
+    /// <summary>Pause at the start for a state replay. Only seek to a preview and read pixels for --out.</summary>
+    public static async Task OpenReplay(IPage page, string url, string[] args, int previewTick, string file)
+    {
+        int output = Array.IndexOf(args, "--out");
+        await page.GotoAsync(output < 0 ? $"{url}?tick=0" : $"{url}?tick={previewTick}&capture=1");
+        await page.WaitForSelectorAsync("body[data-ready], #notice.error");
+        Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
+        if (output >= 0)
+        {
+            var directory = Directory.CreateDirectory(args[output + 1]);
+            File.WriteAllBytes(Path.Combine(directory.FullName, file), await FramePng(page));
+        }
+    }
+
     /// <summary>Ask the page to keep its frames readable. Headless browsers cannot read a WebGPU canvas.</summary>
     public static string Capture(string url)
     {
