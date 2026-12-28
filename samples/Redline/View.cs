@@ -96,11 +96,29 @@ public sealed partial class ProjectGame
         var eye = pos - axis * back + Vector3.UnitY * ((wide ? 4.03f : 2.63f) - slope * back);
         var target = pos + axis * 8 + Vector3.UnitY * ((wide ? .34f : .8f) + 8 * slope);
         float fov = (wide ? .91f : .818f) + Min(48, Abs(car.Speed)) * .00325f;
+        bool casualChase = car.Casual && car.Camera == 0 && !showroom;
         if (showroom)
         {
             eye = new(-6.05f, 1.27f, 5.41f);
             target = new(-1.08f, .96f, -.36f);
             fov = .559f;
+        }
+        else if (casualChase && !car.Tumbling)
+        {
+            // Follow the path of travel so the tail can swing across the frame.
+            // Aim a little into the turn without banking the horizon.
+            float pace = Min(1, Abs(Mix(last.Speed, car.Speed)) / 40);
+            float course = Mix(last.Course, car.Course);
+            float slip = Sin(heading - course);
+            float follow = course + .15f * slip + .2f * Sin(Atan(Slope(s)) - course);
+            Vector3 along = new(Sin(follow), 0, -Cos(follow));
+            Vector3 right = new(-along.Z, 0, along.X);
+            float bend = Sin(Atan(Slope(s + 8 + 7 * pace)) - follow);
+            float lead = Math.Clamp(2.6f * bend + .66f * slip + .52f * pace * Mix(last.Steer, car.Steer), -1.6f, 1.6f);
+            back = 6.31f + .42f * pace;
+            eye = pos - along * back + Vector3.UnitY * (2.53f - slope * back);
+            target = pos + along * 8 + right * lead + Vector3.UnitY * (.82f + 8 * slope);
+            fov = .82f + .19f * pace;
         }
         else if (car.Camera == 6)
         {
@@ -130,7 +148,12 @@ public sealed partial class ProjectGame
             target = center;
         }
         var up = car.Camera is >= 2 and <= 5 ? Vector3.TransformNormal(Vector3.UnitY, frame) : Vector3.UnitY;
-        if (car.Camera != 5) eye += new Vector3(Sin(Tick * 3.6f), Cos(Tick * 2.7f), 0) * car.Impact * .09f;
+        if (casualChase)
+        {
+            float phase = Tick - 1 + blend;
+            eye += new Vector3(Sin(phase * .93f), Cos(phase * .71f), 0) * Mix(last.Impact, car.Impact) * .028f;
+        }
+        else if (car.Camera != 5) eye += new Vector3(Sin(Tick * 3.6f), Cos(Tick * 2.7f), 0) * car.Impact * .09f;
         // Keep the fitted cascade matrices between draws. A fresh Scene forces every
         // tile to follow every small camera movement, even with ReuseTiles enabled.
         Scene scene = world;
@@ -231,9 +254,9 @@ public sealed partial class ProjectGame
         }
         if (countdown < 0 && !cameraChosen)
         {
-            float left = w * .05f, y = h * .3f;
-            hud.Fill(new(left - 10, y - 18, 189, 175), Coal with { W = .86f });
-            hud.Fill(new(left - 10, y - 18, 3, 175), Ember);
+            float left = w * .05f, y = h * .254f;
+            hud.Fill(new(left - 10, y - 18, 189, 201), Coal with { W = .86f });
+            hud.Fill(new(left - 10, y - 18, 3, 201), Ember);
             Text("REDLINE", left, y - 13, 34, Snow);
             Text($"RALLY    /    STAGE  0{car.Stage + 1}", left + 2, y + 26, 10, gold);
             Text(Names[car.Stage], left, y + 46, 21, Snow);
@@ -242,6 +265,8 @@ public sealed partial class ProjectGame
             Text("A / D   STAGE       W   START", left + 2, y + 101, 11, gold);
             Text("F   VIEW     C   COCKPIT     SPACE   SLIDE", left + 2, y + 118, 8, Snow);
             Text(car.Coupe ? "V   /   KESTREL GT" : "V   /   LYNX RS", left + 2, y + 137, 11, gold);
+            hud.Fill(new(left, y + 155, 163, 22), gold);
+            Text(car.Casual ? "SHIFT    /    CASUAL" : "SHIFT    /    SIMULATION", left + 6, y + 158, 11, Coal);
             float optionsY = h - 32;
             hud.Fill(new(left - 10, optionsY - 4, 298, 21), dark);
             Text($"G   {QualityNames[(int)_detail]}       B   BLUR  {(blur && _detail != Detail.Low ? "ON" : "OFF")}       Z   ASSIST  {AssistNames[car.Assist]}", left, optionsY, 10, Snow);
@@ -268,8 +293,11 @@ public sealed partial class ProjectGame
             float panelY = car.Camera == 5 ? h * .32f : h - 112;
             if (Best > 0) Text($"PERSONAL BEST   {Time(Best)}", m, panelY - 18, 12, Snow, true);
             hud.Fill(new(m - 148, panelY, 296, 43), dark);
-            Text(car.Done ? $"FINISH   /   {Time(car.Clock + car.Penalty)}" : countdown < 0 ? $"<   {Names[car.Stage]}   >" : $"REDLINE    /    {1 + (countdown - 1) / 60}", m, panelY + 1, 20, Snow, true);
-            Text(car.Done ? $"+{car.Penalty / 60}s  PENALTIES      X  /  STAGE SELECT" : countdown < 0 ? "A / D   SELECT STAGE          W   START" : "WASD   DRIVE     F   VIEW     R   RECOVER     X   RESTART", m, panelY + 26, 9, gold, true);
+            var mode = car.Casual ? "CASUAL" : "SIMULATION";
+            int light = 1 + (countdown - 1) / (car.Casual ? QuickStart / 3 : 60);
+            Text(car.Done ? $"FINISH   /   {Time(car.Clock + car.Penalty)}" : countdown < 0 ? $"<   {Names[car.Stage]}   >" : $"{mode}    /    {light}", m, panelY + 1, 20, Snow, true);
+            Text(car.Done ? $"+{car.Penalty / 60}s  PENALTIES      X  /  STAGE SELECT" : countdown < 0 ? $"A / D   STAGE      SHIFT  {mode}      W   START" : "WASD   DRIVE     F   VIEW     R   RECOVER     X   RESTART", m, panelY + 26, 9, gold, true);
+            if (car.Done && bestDrift >= 3) Text($"BEST DRIFT    {bestDrift:0} M", m, panelY + 48, 13, gold, true);
         }
         else
         {
@@ -291,6 +319,11 @@ public sealed partial class ProjectGame
             hud.Fill(new(m - 49, 15, 98, 36), dark);
             Text(note, m, 15, 17, gold, true);
             Text($"{(int)Min(d, Length - car.S)} M", m, 36, 10, Snow, true);
+            if (drift >= 3 || showDrift > 0)
+            {
+                hud.Fill(new(w - 125, 15, 110, 25), dark);
+                Text(drift >= 3 ? $"DRIFT   {drift:0} M" : $"CLEAN   {lastDrift:0} M", w - 70, 18, 13, gold, true);
+            }
             if (car.Clock < 55 || car.Loose || car.Clock - car.SplitAt < 145 && car.Split > 0)
             {
                 hud.Fill(new(m - 74, 59, 148, 21), dark);

@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed] [--discrete] [--rain] [--short]
+// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed] [--discrete] [--rain] [--short] [--simulation]
 // Steer through a stage in real time. Measure new rendered frames observed by requestAnimationFrame,
 // including stalls after the countdown. These timings do not measure display presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -8,8 +8,8 @@ using Mantis.TestSupport;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--rain", "--fixed", "--discrete", "--short"]).Any())
-    throw new ArgumentException("Expected an exported player directory and optional --rain --fixed --discrete --short.");
+if (args.Length < 1 || args.Skip(1).Except(["--rain", "--fixed", "--discrete", "--short", "--simulation"]).Any())
+    throw new ArgumentException("Expected an exported player directory and optional --rain --fixed --discrete --short --simulation.");
 bool rain = args.Contains("--rain"), locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
 string folder = Path.GetFullPath(args[0]);
 await using var site = await StaticSite.Start(folder);
@@ -53,6 +53,11 @@ var ready = await page.EvaluateAsync<JsonElement>("""
     """);
 if (ready.GetProperty("software").GetBoolean() || ready.GetProperty("width").GetInt32() != 1920 ||
     ready.GetProperty("height").GetInt32() != 1080) throw new InvalidOperationException(ready.ToString());
+if (args.Contains("--simulation") && await page.EvaluateAsync<bool>("() => vehicle().handling === 'casual'"))
+{
+    await page.Keyboard.PressAsync("Shift");
+    await page.WaitForFunctionAsync("() => vehicle().handling === 'simulation'");
+}
 if (rain)
 {
     await page.Keyboard.PressAsync("a");
@@ -82,13 +87,17 @@ var result = await page.EvaluateAsync<JsonElement>("""
                     (v.heading - heading) * 60 / (v.timeTicks - ticks);
                 heading = v.heading;
                 ticks = v.timeTicks;
-                const ahead = 6 + u * .46, aim = Math.atan((road(s+ahead) - road(s) - v.offset) / ahead);
-                let goal = 32;
+                const casual = v.handling === 'casual';
+                const ahead = 6 + u * (casual ? .44 : .46), aim = Math.atan((road(s+ahead) - road(s) - v.offset) / ahead);
+                let goal = casual ? 38 : 32;
                 for (let i = 0; i < 95; i += 4) {
                     const curve = Math.abs(angle(s+i+10) - angle(s+i-10)) / 20;
-                    goal = Math.min(goal, Math.sqrt(5.1 / Math.max(.002, curve) + Math.max(0, i-9) * 7));
+                    const cap = (casual ? 15 : 5.1) / Math.max(.002, curve) + Math.max(0, i-9) * (casual ? 16 : 7);
+                    goal = Math.min(goal, Math.sqrt(cap));
                 }
-                pad.axes[0] = stick((aim - v.heading - .067*delta) * (.86 + .004*u*u));
+                pad.axes[0] = stick(casual
+                    ? (aim - v.heading - .03*delta) * (1.4 + .0036*u*u)
+                    : (aim - v.heading - .067*delta) * (.86 + .004*u*u));
                 pad.axes[1] = -stick((goal - u) * .65);
                 if (ticks > 0) {
                     if (samples.length && now - samples.at(-1) > 50)

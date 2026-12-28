@@ -8,7 +8,10 @@ sealed class Redline : Example
     protected override void Verify()
     {
         var (end, frames) = Replay(6322);
-        Check.Equal("1:ready 61:ready 121:ready 180:go 6322:finished", Timeline(frames));
+        var events = Timeline(frames).Split(' ');
+        Check.That(events.Any(e => e.EndsWith(":shift")) && events.Any(e => e.EndsWith(":vent")), "Gearbox and turbo events");
+        Check.Equal("1:ready 61:ready 121:ready 180:go 6322:finished",
+            string.Join(" ", events.Where(e => !e.EndsWith(":shift") && !e.EndsWith(":vent"))));
         var finish = end["state"]!["vehicle"]!;
         Check.That((int)finish["recoveries"]! == 0 && (int)finish["impacts"]! == 0 &&
             (int)finish["timeTicks"]! == 6142, Name);
@@ -47,7 +50,7 @@ sealed class Redline : Example
             {
                 tick,
                 input = new { moveX = tick > 267 ? side : 0, moveY = 1,
-                    pressed = tick == 420 ? new[] { "reload" } : Array.Empty<string>() }
+                    pressed = tick == 1 ? new[] { "sprint" } : tick == 420 ? new[] { "reload" } : Array.Empty<string>() }
             });
             File.WriteAllText(file, JsonSerializer.Serialize(commands));
             var hit = Run(0, "--no-build", "--replay", file, "--until", 419, "--verify")["state"]!["vehicle"]!;

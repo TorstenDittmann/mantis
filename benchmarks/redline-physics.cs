@@ -1,7 +1,8 @@
 #!/usr/bin/env dotnet
 // From the repository root, set DOTNET_TieredCompilation=0 and run
 // dotnet run -c Release benchmarks/redline-physics.cs
-// Copy this file into both checkouts to compare. No renderer or asset loads.
+// To compare with a checkout before Casual, copy this file there and add
+// -p:DefineConstants=SIMULATION_ONLY to both runs. No renderer or asset loads.
 #:project ../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
 #:include ../samples/Redline/*.cs
@@ -43,7 +44,70 @@ public sealed partial class ProjectGame
         if (roof.Rolls == 0 || !roof.Tumbling || roof.Grounded != 0 || Math.Cos(roof.Roll) > -.7)
             throw new InvalidOperationException("Rollover did not settle on the roof.");
         Measure("Rollover", roll);
+
+#if !SIMULATION_ONLY
+        for (int stage = 0; stage < 3; stage++)
+        foreach (bool coupe in new[] { false, true })
+            CasualRoute(stage, coupe);
+        CasualManeuvers();
+#endif
     }
+
+#if !SIMULATION_ONLY
+    // Model a keyboard driver holding W, choosing left, straight or right only
+    // every 150 ms. Replay the same commands on an independent copy.
+    static void CasualRoute(int stage, bool coupe)
+    {
+        Car car = new() { Casual = true, Stage = stage, Coupe = coupe };
+        car.Heading = car.Course = MathF.Atan(car.Slope(0));
+        var replay = car;
+        PlayerCommand keys = default;
+        while (!car.Done && car.Clock < 60 * 90)
+        {
+            if (car.Clock % 9 == 0)
+            {
+                float ahead = 6 + car.Speed * .44f;
+                float aim = MathF.Atan((car.Road(car.S + ahead) - car.X) / ahead);
+                float steer = (aim - car.Course - .03f * car.YawRate) * (1.4f + .0036f * car.Speed * car.Speed);
+                keys = new(MathF.Abs(steer) > .27f ? MathF.Sign(steer) : 0, 1);
+            }
+            car.Drive(keys);
+            replay.Drive(keys);
+            if (car.Clock == 60 && car.Speed < 8) throw new InvalidOperationException("Slow Casual launch.");
+        }
+        string vehicle = coupe ? "Kestrel GT" : "Lynx RS";
+        if (!car.Done || car.Crashes != 0 || car.Hits != 0 || !car.Equals(replay))
+            throw new InvalidOperationException($"Casual {Names[stage]} {vehicle} at {car.S} m, {car.Crashes} hits.");
+        Console.WriteLine($"Casual {Names[stage]} {vehicle} finished in {car.Clock} ticks from GO.");
+    }
+
+    static void CasualManeuvers()
+    {
+        // Tap the handbrake on entry, then catch the slide and release steering.
+        Car car = new() { Casual = true, Speed = 23, Heading = .1f };
+        for (int i = 1; i <= 40; i++)
+        {
+            float steer = i <= 14 ? 1 : i <= 21 ? -.5f : 0;
+            car.Drive(new(steer, .8f, Held: i <= 13 ? PlayerButtons.Jump : 0));
+            if (i == 20 && !(car.Heading - car.Course > .24f && car.Speed > 16))
+                throw new InvalidOperationException("Handbrake failed to rotate the car at speed.");
+        }
+        if (MathF.Abs(car.Heading - car.Course) > .05f || car.Speed < 19 || car.Crashes != 0)
+            throw new InvalidOperationException("Failed to catch the slide.");
+
+        // Drive nose-first into a rail, then steer away under power without R.
+        car = new() { Casual = true, S = 10, Speed = 3, Heading = MathF.PI / 2 };
+        car.X = car.Road(car.S) + 3;
+        for (int i = 1; i <= 150; i++)
+            car.Drive(new(i > 30 && car.Heading > .1f ? -1 : 0, 1));
+        if (car.Crashes == 0 || car.Tumbling || car.Speed < 8 || car.S < 15 || car.Hits != 0)
+            throw new InvalidOperationException("Could not drive away from a rail.");
+        car.Drive(new(0, 1, Pressed: PlayerButtons.Reload));
+        if (car.Hits != 1 || car.Penalty != 60 || car.Offset != 0 || car.Speed is < 4 or > 14 || car.Lateral != 0)
+            throw new InvalidOperationException("Casual recovery lost momentum or charged the wrong penalty.");
+        Console.WriteLine("Casual handbrake, slide catch, rail escape and recovery passed.");
+    }
+#endif
 
     static Car DriveRoute(PlayerCommand[] commands, int stage = 0, bool coupe = false)
     {

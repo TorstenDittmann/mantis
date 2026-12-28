@@ -139,6 +139,11 @@ public sealed partial class ProjectGame
         // the horizontal plane, X is across the stage and Y is station.
         void Contact(int node, Vector3 point, Vector2 normal, float depth)
         {
+            if (Casual && !Tumbling)
+            {
+                Bump(node, point, normal, depth);
+                return;
+            }
             Vector2 forward = new(Sin(Heading), Cos(Heading)), right = new(forward.Y, -forward.X);
             float nx = Vector2.Dot(right, normal), nf = Vector2.Dot(forward, normal);
             float lever = -point.Z * nx - point.X * nf;

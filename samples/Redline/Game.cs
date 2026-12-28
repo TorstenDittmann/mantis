@@ -9,17 +9,17 @@ namespace MantisProject;
 
 public sealed partial class ProjectGame : CommandGame, IProfileGame
 {
-    const int Start = 180, Length = 1800;
+    const int Start = 180, QuickStart = 72, Length = 1800;
     public override string Title => "Redline Rally";
     public override bool SupportsViewSwitch => false;
     public override string BindingId => "mantis.redline";
     public override bool IsComplete => car.Done;
     Replay<PlayerCommand>? demo;
     public override Replay<PlayerCommand> CommandReplay => demo ??= Demo();
-    Car car = new(), last = new();
+    Car car = new() { Casual = true }, last = new() { Casual = true };
     static readonly string[] Names = ["TIMBER PASS", "FROST LAKE", "COPPER RIDGE"];
     public GameProfile Profile { get; } = new("mantis-redline", 1);
-    string RecordKey => Names[car.Stage] + (car.Coupe ? " GT" : "");
+    string RecordKey => Names[car.Stage] + (car.Coupe ? " GT" : "") + (car.Casual ? " Casual" : "");
     int Best => Profile.Current?.Data[RecordKey]?.GetValue<int>() ?? 0;
     int countdown = -1, chosen;
     float Road(float s) => car.Road(s);
@@ -29,6 +29,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
 
     partial struct Car
     {
+        public bool Casual;
         public int Assist;
         public float BrakePressure;
         public Vector4 Toe, WheelSpin;
@@ -71,7 +72,56 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             Impact *= .84f;
             if (ContactDelay > 0) ContactDelay--;
             Slide = input.Held.HasFlag(PlayerButtons.Jump);
-            float gas = (float)input.MoveY, v = Abs(Speed);
+            float old = S, v = Abs(Speed);
+            ShiftGears(v);
+            if (Casual) DriveCasual(input, v);
+            else DriveSimulation(input, v);
+            if (Cage != null)
+            {
+                Dents = Vector4.Max(Dents, Cage.Crush());
+                Toe = Cage.Alignment();
+            }
+            Course = Heading + Atan2(Lateral, Max(v, 2));
+            if (S <= -4 && Speed < 0) Speed = 0;
+            if (input.Pressed.HasFlag(PlayerButtons.Reload))
+            {
+                Hits++;
+                Penalty += Casual ? 60 : 180;
+                X = Road(S);
+                Course = Heading = Atan(Slope(S));
+                Speed = Casual ? Math.Clamp(Speed * .58f, 0, 14) : Max(0, Speed * .18f);
+                Lateral = YawRate = Steer = SideForce = Accel = Pedal = EBrake = BrakePressure = 0;
+                treadSpeed = new(Speed);
+                TireSlip = default;
+                Inverted = Tumbling = false;
+                if (Casual)
+                {
+                    ReverseDelay = 0;
+                    Skid = WheelAngle = Impact = 0;
+                }
+                Settle();
+            }
+            if ((int)(old / 600) != (int)(S / 600))
+            {
+                Split = Clock + Penalty;
+                SplitAt = Clock;
+            }
+        }
+
+        void ShiftGears(float v)
+        {
+            if (Gear < 1) Gear = 1;
+            // Ratios include the final drive. Wheel radius is 0.36 m.
+            ReadOnlySpan<float> ratios = [0, 17.2f, 12.8f, 9.7f, 7.6f, 6.1f, 5];
+            Rpm = Max(1050, v * 26.53f * ratios[Gear]);
+            if (Shift > 0) Shift--;
+            else if (Rpm > 7350 && Gear < 6) { Gear++; Shift = 8; }
+            else if (Rpm < 4250 && Gear > 1) { Gear--; Shift = 5; }
+        }
+
+        void DriveSimulation(PlayerCommand input, float v)
+        {
+            float gas = (float)input.MoveY;
             float service = Max(0, -(float)input.Lean);
             BrakePressure += Math.Clamp(service - BrakePressure, -.17f, .125f);
             ReverseDelay = (gas < 0 || gas == 0 && service > .2f) && Speed < .25f ? ReverseDelay + 1 : 0;
@@ -89,13 +139,6 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             float catchSlide = Math.Clamp(Lateral / Max(4, v), -.33f, .33f);
             float assist = Assist switch { 1 => .13f, 2 => 0, _ => .26f };
             WheelAngle = Steer * lockAngle + assist * catchSlide * Math.Clamp(v / 8, 0, 1) * (1 - EBrake);
-            if (Gear < 1) Gear = 1;
-            // Ratios include the final drive. Wheel radius is 0.36 m.
-            ReadOnlySpan<float> ratios = [0, 17.2f, 12.8f, 9.7f, 7.6f, 6.1f, 5];
-            Rpm = Max(1050, v * 26.53f * ratios[Gear]);
-            if (Shift > 0) Shift--;
-            else if (Rpm > 7350 && Gear < 6) { Gear++; Shift = 8; }
-            else if (Rpm < 4250 && Gear > 1) { Gear--; Shift = 5; }
             float power = (Coupe ? Min(7.1f, 195 / Max(v, 1)) : Min(7.9f, 174 / Max(v, 1))) * (Shift > 0 ? .18f : 1) * (1 - Damage * .005f);
             float drive = gas >= 0 ? gas * (Speed < 0 ? 10 : power) : reversing ? Max(-4, -7 - Speed) : -11 * Min(1, Speed * 6);
             // LT and Q operate the service brake separately from engine torque.
@@ -104,7 +147,6 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             float bias = braking && !Slide ? .64f : Coupe ? .41f : .51f;
             float mu = (Stage == 1 ? .67f : Stage == 2 ? .92f : 1.02f);
             float grade = (Height(S + .5f) - Height(S - .5f)) * Cos(Heading);
-            float old = S;
             // Four tire contacts, forces per unit mass. Slip and load transfer are
             // resolved at 180 Hz to keep the tyre response stable near standstill.
             const float dt = 1f / 180;
@@ -176,31 +218,6 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 S = Math.Clamp(S + (Cos(Heading) * Speed - Sin(Heading) * Lateral) * dt, -4, Length);
                 Collide();
             }
-            if (Cage != null)
-            {
-                Dents = Vector4.Max(Dents, Cage.Crush());
-                Toe = Cage.Alignment();
-            }
-            Course = Heading + Atan2(Lateral, Max(v, 2));
-            if (S <= -4 && Speed < 0) Speed = 0;
-            if (input.Pressed.HasFlag(PlayerButtons.Reload))
-            {
-                Hits++;
-                Penalty += 180;
-                X = Road(S);
-                Course = Heading = Atan(Slope(S));
-                Speed = Max(0, Speed * .18f);
-                Lateral = YawRate = Steer = SideForce = Accel = Pedal = EBrake = BrakePressure = 0;
-                treadSpeed = new(Speed);
-                TireSlip = default;
-                Inverted = Tumbling = false;
-                Settle();
-            }
-            if ((int)(old / 600) != (int)(S / 600))
-            {
-                Split = Clock + Penalty;
-                SplitAt = Clock;
-            }
         }
     }
 
@@ -208,7 +225,9 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     internal static Replay<PlayerCommand> Demo(int stage = 0, bool coupe = false)
     {
         Car test = new() { Stage = stage, Coupe = coupe };
-        List<ScheduledInput<PlayerCommand>> tape = [new(1, new(stage == 1 ? 1 : stage == 2 ? -1 : 0, 1, Pressed: coupe ? PlayerButtons.Vault : 0))];
+        // Keep the reference run on the simulation model through the same selector as live play.
+        var mode = PlayerButtons.Sprint | (coupe ? PlayerButtons.Vault : 0);
+        List<ScheduledInput<PlayerCommand>> tape = [new(1, new(stage == 1 ? 1 : stage == 2 ? -1 : 0, 1, Pressed: mode))];
         while (!test.Done && test.Clock < 12000)
         {
             float ahead = 6 + test.Speed * .44f;
@@ -229,7 +248,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnReset()
     {
-        car = last = default;
+        car = last = new() { Casual = true };
+        ResetAudio();
+        drift = bestDrift = lastDrift = 0;
+        straightTicks = showDrift = 0;
         countdown = -1;
         chosen = 0; cameraChosen = false; cameraChanged = -300;
         selecting = false;
@@ -239,6 +261,36 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         SetMarkers();
     }
     bool selecting;
+    float drift, bestDrift, lastDrift;
+    int straightTicks, showDrift;
+
+    // Count only controlled slides. A short grace period keeps a linked
+    // change of direction together. Crashes and resets cancel the attempt.
+    void TrackDrift()
+    {
+        if (showDrift > 0) showDrift--;
+        if (car.Crashes != last.Crashes || car.Hits != last.Hits || car.Tumbling)
+        {
+            drift = 0;
+            showDrift = 0;
+            return;
+        }
+        if (!car.Done && car.Grounded >= 2 && car.Speed > 6 && Abs(car.Course - car.Heading) > .105f)
+        {
+            drift += Sqrt(car.Speed * car.Speed + car.Lateral * car.Lateral) / 60;
+            straightTicks = 0;
+        }
+        else if (drift > 0 && (car.Done || ++straightTicks >= 13))
+        {
+            if (drift >= 3)
+            {
+                bestDrift = Max(bestDrift, drift);
+                lastDrift = drift;
+                showDrift = 69;
+            }
+            drift = 0;
+        }
+    }
     int cameraChanged = -300;
     bool cameraChosen;
     protected override void OnCommand(PlayerCommand input)
@@ -246,9 +298,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         last = car;
         if (input.Pressed.HasFlag(PlayerButtons.Use))
         {
-            var options = (_detail, blur, car.Assist);
+            var options = (_detail, blur, car.Assist, car.Casual);
             OnReset();
-            (_detail, blur, car.Assist) = options;
+            (_detail, blur, car.Assist, car.Casual) = options;
+            last = car;
             return;
         }
         if (input.Pressed.HasFlag(PlayerButtons.Inventory))
@@ -262,22 +315,32 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         if (input.Pressed.HasFlag(PlayerButtons.Interact)) { car.Camera = (car.Camera + 1) % 7; cameraChanged = Tick; cameraChosen = true; }
         if (countdown < 0)
         {
+            if (input.Pressed.HasFlag(PlayerButtons.Sprint)) car.Casual = !car.Casual;
             if (input.Pressed.HasFlag(PlayerButtons.Vault)) car.Coupe = !car.Coupe;
             if (!selecting && Abs((float)input.MoveX) > .55f)
                 chosen = (chosen + (input.MoveX > 0 ? 1 : 2)) % 3;
             selecting = Abs((float)input.MoveX) > .4f;
             car.Stage = chosen;
             if (markerStage != chosen) SetMarkers();
-            if (input.MoveY > 0) countdown = Start;
+            if (input.MoveY > 0)
+            {
+                countdown = car.Casual ? QuickStart : Start;
+                if (car.Casual)
+                {
+                    car.Course = car.Heading = Atan(car.Slope(car.S));
+                    last = car;
+                }
+            }
         }
         if (countdown > 0)
         {
-            if (countdown % 60 == 0) Emit(new("ready", "start"));
+            if (countdown % (car.Casual ? QuickStart / 3 : 60) == 0) Emit(new("ready", "start"));
             if (--countdown == 0) Emit(new("go", "start"));
         }
         else if (countdown == 0)
         {
             car.Drive(input);
+            if (car.Casual && !last.Done) TrackDrift();
             if (!last.Done && car.Grounded > 0)
             {
                 float distance = Abs(car.Speed) / 60;
@@ -298,6 +361,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 }
             }
         }
+        UpdateAudio(input);
     }
 
     public override JsonObject State => new() { ["vehicle"] = VehicleState };
@@ -305,6 +369,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     {
         ["stage"] = car.Stage,
         ["car"] = car.Coupe ? "Kestrel GT" : "Lynx RS",
+        ["handling"] = car.Casual ? "casual" : "simulation",
+        ["gear"] = car.Gear,
+        ["driftMetres"] = drift,
+        ["bestDriftMetres"] = bestDrift,
         ["countdown"] = countdown,
         ["station"] = car.S,
         ["speed"] = car.Speed,
@@ -338,32 +406,4 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     };
 
     public override Rumble? RumbleFor(GameEvent item) => item.Kind == "impact" ? new Rumble(.85f, .5f, 180) : null;
-
-    public override SoundClip? SoundFor(GameEvent item) => item.Kind switch
-    {
-        "ready" => SoundClip.Hum(110, 440),
-        "go" => SoundClip.Hum(320, 880),
-        "cone" => SoundClip.Sweep(155, 286, 81, .45f, .29f),
-        "impact" => SoundClip.Sweep(430, 174, 32, .91f, .88f),
-        "recovery" => SoundClip.Sweep(370, 115, 38, .72f, .58f),
-        _ => null
-    };
-    static readonly SoundClip Motor = Engine(),
-        Stones = SoundClip.Hum(750, 155, noise: .95f, volume: .26f);
-    static SoundClip Engine()
-    {
-        float[] samples = new float[SoundClip.SampleRate];
-        for (int i = 0; i < samples.Length; i++)
-        {
-            float phase = Tau * i / samples.Length;
-            float pulse = Sin(phase * 49) * .45f + Sin(phase * 98) * .74f + Sin(phase * 196) * .34f;
-            samples[i] = .28f * Tanh(1.8f * pulse + .16f * Sin(phase * 294) + .14f * Sin(phase * 441));
-        }
-        return new(samples);
-    }
-    public override void Loops(AudioLoops loops)
-    {
-        loops.Add("motor", new(Motor, Pitch: car.Done ? .65f : Math.Clamp(car.Rpm / (car.Coupe ? 3600 : 2940), .45f, 3.3f)));
-        if (!car.Done) loops.Add("gravel", new(Stones, Volume: Min(1, Abs(car.Speed) / 50 + (car.Slide || car.Loose || car.Skid > .22f ? .35f : 0))));
-    }
 }

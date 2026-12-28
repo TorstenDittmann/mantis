@@ -22,7 +22,7 @@ return await Check.Run(() =>
     foreach (bool coupe in new[] { false, true })
     {
         game.Reset();
-        game.StepCommand(new(MoveX: stage == 2 ? -1 : stage, MoveY: 1, Pressed: coupe ? Vault : None));
+        game.StepCommand(new(MoveX: stage == 2 ? -1 : stage, MoveY: 1, Pressed: Sprint | (coupe ? Vault : None)));
         while (game.Tick < 260) game.StepCommand(new(MoveY: 1));
         for (int camera = 0; camera < 7; camera++)
         {
@@ -133,7 +133,7 @@ return await Check.Run(() =>
     foreach (var row in rollover.Take(456))
     {
         var input = row!["input"]!;
-        game.StepCommand(new(MoveX: (float)input["moveX"]!, MoveY: (float)input["moveY"]!));
+        game.StepCommand(PlayerCommand.Parse(input));
     }
     game.StepCommand(new(Pressed: Crouch));
     var cracked = Draw();
@@ -141,6 +141,22 @@ return await Check.Run(() =>
     Check.That(cracked.Batches.Any(b => b.Passes == RenderPass.Transparent &&
         b.Mesh.Maps is { Alpha: AlphaMode.Blend, DoubleSided: false, BaseColor: null } &&
         b.Instances.Length is > 10 and <= 60), "Fractures share the mapped glass pipeline");
+    game.Reset();
+    Check.Equal("casual", (string)game.VehicleState["handling"]!);
+    game.StepCommand(new(MoveY: 1));
+    for (int i = 1; i < 72; i++) game.StepCommand(default);
+    Check.Equal(0, (int)game.VehicleState["countdown"]!);
+    for (int i = 0; i < 60; i++) game.StepCommand(new(MoveY: 1));
+    Check.That((float)game.VehicleState["speed"]! > 9);
+    Check.Equal("casual", (string)game.VehicleState["handling"]!);
+    Check.That(GeometryAudit.Inspect(Draw(), Width, Height) is { Errors: 0, Warnings: 0 });
+    game.StepCommand(new(Pressed: Sprint));
+    Check.Equal("casual", (string)game.VehicleState["handling"]!);
+    game.StepCommand(new(Pressed: Use));
+    game.StepCommand(new(Pressed: Sprint));
+    Check.Equal("simulation", (string)game.VehicleState["handling"]!);
+    game.StepCommand(new(Pressed: Use));
+    Check.Equal("simulation", (string)game.VehicleState["handling"]!);
     return Task.CompletedTask;
 });
 

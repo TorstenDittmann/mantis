@@ -175,10 +175,16 @@ public sealed partial class ProjectGame
             panelCage = null;
             revision = -1;
         }
-        if (panelCage != cage || revision != (cage?.Revision ?? -1))
+        // In Casual web play, let the initial impact settle for eight ticks
+        // and skin the car once per collision. The full cage keeps solving
+        // every step. A fresh vehicle must also restore the straight panels.
+        bool quick = car.Casual && OperatingSystem.IsBrowser();
+        if (quick && car.Crashes == 0) cage = null;
+        int shape = cage == null ? -1 : quick ? car.Crashes : cage.Revision;
+        if ((!quick || cage == null || car.ContactDelay <= 3) && (panelCage != cage || revision != shape))
         {
             panelCage = cage;
-            revision = cage?.Revision ?? -1;
+            revision = shape;
             BendPanel(deposit!, cleanDeposit!, cage);
             for (int i = 0; i < panels.Length; i++) BendPanel(panels[i], originals![i], cage);
         }
