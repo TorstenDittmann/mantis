@@ -126,6 +126,21 @@ return await Check.Run(() =>
     game.StepCommand(new(Pressed: Prone));
     Check.Equal(0, (int)game.VehicleState["assist"]!);
     Console.WriteLine("Verified all presets, motion blur, steering assist, retained selections and 360 identical driving states.");
+    // Switch to the cockpit after the standard rollover impact. A plain
+    // lit transparent mesh here used to compile on the first fracture.
+    game.Reset();
+    var rollover = JsonNode.Parse(File.ReadAllText("samples/Redline/Replays/rollover-inputs.json"))!.AsArray();
+    foreach (var row in rollover.Take(456))
+    {
+        var input = row!["input"]!;
+        game.StepCommand(new(MoveX: (float)input["moveX"]!, MoveY: (float)input["moveY"]!));
+    }
+    game.StepCommand(new(Pressed: Crouch));
+    var cracked = Draw();
+    Check.That((int)game.VehicleState["damage"]! >= 19 && (int)game.VehicleState["camera"]! == 5);
+    Check.That(cracked.Batches.Any(b => b.Passes == RenderPass.Transparent &&
+        b.Mesh.Maps is { Alpha: AlphaMode.Blend, DoubleSided: false, BaseColor: null } &&
+        b.Instances.Length is > 10 and <= 60), "Fractures share the mapped glass pipeline");
     return Task.CompletedTask;
 });
 
