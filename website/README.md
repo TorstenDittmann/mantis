@@ -1,6 +1,6 @@
 # Mantis website
 
-SvelteKit 3, Svelte 5 and strict TypeScript. The static adapter prerenders every page into `build/`: the home page, features, the showcase, get started, open source, one page for each guide in `docs/`, two game pages and five scene pages. Existing `.html` links work on a plain file server.
+SvelteKit 3, Svelte 5 and strict TypeScript. The static adapter prerenders every page into `build/`: the home page, features, the showcase, get started, open source, one page for each guide in `docs/`, eleven game pages and five scene pages. Existing `.html` links work on a plain file server.
 
 ## Develop
 
@@ -18,7 +18,7 @@ A clean checkout has every still and clip on the home page. When a live player i
 
 Select a picture in the showcase to see the recording or larger still. Switch views with the thumbnails or arrow keys and press Escape to close. The play and source links below each picture still open their destinations directly.
 
-Oathbreaker and Spanbreaker offer **Watch preview** before the game downloads. **Close game** unloads the player, including during startup, and returns to the choice of game or recording.
+Oathbreaker, Spanbreaker and Slipface offer **Watch preview** before the game downloads. The other games have no recording, so a phone or a browser without WebGPU shows their picture and the reason. **Close game** unloads the player, including during startup, and returns to the choice of game or recording.
 
 The home reel counts playback time only while visible. The showcase and feature cards play one clip at a time, giving priority to the card under the pointer or keyboard focus. Reduced motion and the browser's data saver turn off automatic previews. First Light starts on request and its **Orbit camera** button enables dragging and zooming inside the player.
 
@@ -48,11 +48,11 @@ python3 -m http.server 4173 --directory build --bind 127.0.0.1
 
 Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
 
-The export script builds [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](../samples/Spanbreaker) and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. Oathbreaker and Spanbreaker use their own release pages, `--games` builds only those two and `--films` only the scenes. Oathbreaker prepares its shaders first, which needs glslangValidator and naga. The games are compiled ahead of time, which needs the .NET `wasm-tools` workload. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
+The export script builds eleven games and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. `--games` builds only the games, `--game Gloop` one of them and `--films` only the scenes. One game takes three to five minutes. Oathbreaker and Spanbreaker use their own release scripts, and the others are plain [player pages](../docs/player-page.md). Oathbreaker and Hush prepare their assets first, which needs glslangValidator, naga and, for Hush, a download of its scans from Poly Haven. The games are compiled ahead of time, which needs the .NET `wasm-tools` workload. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
 
 ## Deploy with orch
 
-[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. The [deploy workflow](../.github/workflows/deploy.yml) builds the full site and deploys it when a push to main changes files in `website/`. Changes to the guides in `docs/`, the samples or the engine go out with the next deploy. Run the workflow by hand to publish them sooner. It reuses the exported players until the engine, their samples or the export script change. The cluster address is in the Actions variable `ORCH_CLUSTER`, and the cluster trusts this repository's main branch, so no secrets are stored.
+[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. The [deploy workflow](../.github/workflows/deploy.yml) builds the full site and deploys it when a push to main changes files in `website/`. Changes to the guides in `docs/`, the samples or the engine go out with the next deploy. Run the workflow by hand to publish them sooner. Every game has a job of its own beside one for the scenes, and each reuses its export until the engine, its samples or the export script change. A new game goes into the lists in [export.cs](export.cs) and the workflow, and into [scenes.ts](src/lib/scenes.ts). The cluster address is in the Actions variable `ORCH_CLUSTER`, and the cluster trusts this repository's main branch, so no secrets are stored.
 
 To deploy from your own computer, generate the full site first. Then run these commands in `website/`. `orch deploy` uploads whatever is in `build/` to your current orch target.
 
@@ -128,7 +128,7 @@ The home page uses stills and short clips of the samples, drawn by the native re
 | `spanbreaker` | [Spanbreaker](../samples/Spanbreaker) | Seed 0, tick 9160 | cinematic, 1920 × 1080 |
 | `views`, `views-small` | [Courtyard](../samples/Courtyard) | Seed 0, tick 1700. From left to right `square-daylight`, then captures with `--pass depth`, `albedo` and `normals` | standard, 2560 × 1440 |
 
-`voxels` and `sprites` are crops of `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. `ob-castle` is a frame of `castle.mp4`, `climb` one of `climb.mp4` and `truck` one of `truck.mp4`. `review` shows the great hall of Oathbreaker at tick 264, with `ParryFor` at 11 and at 5.
+`voxels` and `sprites` are crops of `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. `ob-castle` is a frame of `castle.mp4`, `climb` one of `climb.mp4` and `truck` one of `truck.mp4`. `gloop` is tick 1000 of [Gloop](../samples/Gloop) at the cinematic preset. `review` shows the great hall of Oathbreaker at tick 264, with `ParryFor` at 11 and at 5.
 
 The cards for the samples without captures of their own are scaled from the pictures in [docs](../docs). `prepare.mjs` copies those pictures for the expanded view. The `clouds`, `expedition`, `gauntlet`, `nightcap` and `slipface` stills are single panels of their pictures. The `night-parade` stills are captures from its development, most of them panels of larger sheets. `playtest-small` is part of a playtest report of The Storm, and `phone-small` shows the first-person template in an iPhone simulator.
 
