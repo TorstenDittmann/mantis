@@ -50,7 +50,7 @@ for(int cluster=0;cluster<5100;cluster++)
             }
     }
 }
-using var process=Process.Start(new ProcessStartInfo("magick",$"-size {W}x{H} -depth 8 rgba:- -strip +dither -colors 240 PNG32:samples/Redline/Assets/spray.png"){RedirectStandardInput=true})!;
+using var process=Process.Start(new ProcessStartInfo("magick",$"-size {W}x{H} -depth 8 rgba:- -strip +dither -colors 240 PNG32:samples/Redline/Art/Masters/spray.png"){RedirectStandardInput=true})!;
 process.StandardInput.BaseStream.Write(img);
 process.StandardInput.Close();
 process.WaitForExit();

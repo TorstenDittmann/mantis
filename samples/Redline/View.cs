@@ -29,6 +29,7 @@ public sealed partial class ProjectGame
         fineRays = new(.66f, 30, 28, MaxRoughness: .43f) { VarySteps = true };
     static readonly Bloom glow = new(Threshold: 1.6f, Intensity: .11f);
     static readonly DepthOfField focus = new(8.1f, 4.3f, .005f);
+    readonly DetailStream surfaces = new() { Ahead = 28 };
     readonly Scene world = new()
     {
         Lens = new Lens(Vignette: .18f),
@@ -97,6 +98,10 @@ public sealed partial class ProjectGame
         // tile to follow every small camera movement, even with ReuseTiles enabled.
         Scene scene = world;
         scene.Batches.Clear();
+        // Native captures wait for complete mips. Web file exports promote their
+        // previews independently through the browser's texture workers.
+        surfaces.Wait = blend == 1;
+        scene.Details = surfaces;
         scene.Views.Clear();
         scene.LiveReflections.Clear();
         scene.ViewProjection = CreateLookAt(eye, target, up) * CreatePerspectiveFieldOfView(fov, aspect, .035f, 550);

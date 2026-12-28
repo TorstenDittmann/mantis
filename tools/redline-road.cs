@@ -18,7 +18,7 @@ byte[] Read(string file)
 }
 void Store(string file,byte[] rgb,int size)
 {
-    using var child=Process.Start(new ProcessStartInfo("magick",$"-size {size}x{size} -depth 8 rgb:- -quality 94 {project}{file}.jpg"){RedirectStandardInput=true})!;
+    using var child=Process.Start(new ProcessStartInfo("magick",$"-size {size}x{size} -depth 8 rgb:- -quality 94 samples/Redline/Art/Masters/{file}.jpg"){RedirectStandardInput=true})!;
     child.StandardInput.BaseStream.Write(rgb);
     child.StandardInput.Close();
     child.WaitForExit();

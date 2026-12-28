@@ -62,7 +62,7 @@ foreach (bool coupe in new[] {false,true})
     string png=Path.GetTempFileName();
     if(cairo_surface_write_to_png(surface,png)!=0)throw new Exception();
     string file=coupe?"scarlet":"ocean";
-    using var convert=Process.Start("convert",$"{png} -sampling-factor 4:4:4 -quality 96 samples/Redline/Assets/{file}.jpg")!;
+    using var convert=Process.Start("convert",$"{png} -sampling-factor 4:4:4 -quality 96 samples/Redline/Art/Masters/{file}.jpg")!;
     convert.WaitForExit();
     File.Delete(png);
     if(convert.ExitCode!=0)throw new Exception();

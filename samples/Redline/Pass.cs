@@ -15,8 +15,9 @@ public sealed partial class ProjectGame
     sealed class RoadSection
     {
         public readonly List<(int At, Batch[] Batches)> closeScenery = [];
-        public readonly List<(float At, Batch Near, Batch? Far, float Radius)> roadside = [];
+        public readonly List<(float At, Batch Near, Batch? Middle, Batch? Far, float Radius)> roadside = [];
         public Batch[] fixedParts = [];
+        public StaticGeometry visible = null!;
     }
     readonly RoadSection?[] sections = new RoadSection?[Length / 100 + 3];
     Func<int, RoadSection> prepareSection = null!;
@@ -226,7 +227,6 @@ public sealed partial class ProjectGame
         logo ??= Paint(Solid.Text("REDLINE", font, .127f, .008f, true));
         mist ??= DustCard();
         face ??= new(new FontFamily(font));
-        var shale = Finishes.Find(assembly, "shale");
         var alloy = Finishes.Find(assembly, "alloy");
         var rubber = Finishes.Find(assembly, "rubber");
         enamel ??= FabricMap("flake");
@@ -247,9 +247,9 @@ public sealed partial class ProjectGame
         var box = Paint(Solid.Box(Vector3.One));
         var trunk = Paint(Solid.Cylinder(.19f, 5, 8));
         var post = Paint(Solid.Capsule(.068f, 1.1f, 8, 3));
-        var rock = Finishes.Apply(Paint(Solid.Sculpted(Sculpture.Sphere(1).Join(
-            Sculpture.Sphere(.7f).Move(new(.74f, .08f, 0)), .19f), 16)), shale, 1.4f);
-        var arch = Paint(Solid.Arch(10, 2, .4f, .75f));
+        var rock = Scan("mossy-3-1");
+        var boulder = Scan("mossy-2-1");
+        var truss = Solid.Cylinder(.039f, 1, 8).With(new(new(.45f, .46f, .48f, 1), .82f, .37f));
         var board = Paint(Solid.RoundedBox(new(10.6f, 1.62f, .25f), .11f));
         var arrow = Paint(Solid.Extrude(Outline.Polygon([new(-.36f,-.38f),new(.05f,-.38f),new(.37f,0),
             new(.05f,.38f),new(-.36f,.38f),new(-.04f,0)]), .04f));
@@ -264,6 +264,7 @@ public sealed partial class ProjectGame
         var bolt = Paint(Solid.Icosphere(1, 0));
         var chip = Paint(Solid.Icosphere(1, 0));
 
+        var mediumPine = Scan("fir-wide-2");
         var sapling = Scan("fir-young-3");
         var hoop = Paint(Solid.Torus(1.7f, .085f));
         var grass = Sedge();
@@ -276,7 +277,7 @@ public sealed partial class ProjectGame
             .With(new(new(.243f, .264f, .278f, 1), .64f, .41f));
         var wood = Solid.Cylinder(.22f, 5, 12).With(new(new(.19f, .082f, .029f, 1), 0, .96f));
         var cutEnd = Paint(Solid.Cylinder(.197f, .012f, 12));
-        var ridge = Finishes.Apply(Paint(Solid.Sculpted(Sculpture.Sphere(1).Join(Sculpture.Sphere(.64f).Move(new(.62f, .51f, .14f)), .13f).Join(Sculpture.Sphere(.83f).Move(new(-.59f, -.26f, .187f)), .11f), 20)), granite with { BaseColor = granite.BaseColor! with { TexCoord = 1 }, Normal = granite.Normal! with { TexCoord = 1 } }, .31f);
+        var ridge = Finishes.Apply(Paint(Solid.Sculpted(Sculpture.Sphere(1).Join(Sculpture.Sphere(.64f).Move(new(.62f, .51f, .14f)), .13f).Join(Sculpture.Sphere(.83f).Move(new(-.59f, -.26f, .187f)), .11f), 13)), granite with { BaseColor = granite.BaseColor! with { TexCoord = 1 }, Normal = granite.Normal! with { TexCoord = 1 } }, .31f);
         prepareSection = start =>
         {
             RoadSection section = new();
@@ -288,6 +289,8 @@ public sealed partial class ProjectGame
                 var at = CreateScale(scale) * CreateRotationY(yaw) * CreateTranslation(point);
                 foreach (var part in model.Primitives)
                 {
+                    // The maple contains two overlapping seasonal crowns.
+                    if (model == maple && part.MeshName == (car.Stage == 2 ? "leaves_lod2" : "leaves_autumn_lod2")) continue;
                     if (!target.TryGetValue(part.Mesh, out var group)) target[part.Mesh] = group = [];
                     group.Add(new(model.Nodes[part.NodeIndex].World * at, tint));
                 }
@@ -404,7 +407,7 @@ public sealed partial class ProjectGame
                     if (s % 4 == 0 && s > 24) Add(stone, Plant(5.75f + .7f * Sin(s), -.14f), car.Stage == 1 ? new(1.64f, 1.76f, 2.1f, 1) : Vector4.One, .205f * k, s * .079f);
                     if (s % 11 == 0) Add(stone, Plant(6.7f, -.1f), Vector4.One, k * .55f, s);
                     if (s % 19 == 0) Add(stump, Plant(7, -.12f), Vector4.One, k, s);
-                    if (s % 23 == 0) Add(rock, Plant(12), new(.21f, .2f, .19f, 1), k * .68f, s);
+                    if (s % 23 == 0) Add(rock, Plant(12, -.47f * k), tint, k * .85f, s);
                     if (s % 3 == 0)
                     {
                         float standAt = 7.8f + 1.86f * Cos(.34f * s);
@@ -427,20 +430,34 @@ public sealed partial class ProjectGame
                     }
                     if (s % 5 == 0)
                     {
-                        float off = 8 + 8 * cover.NextSingle();
+                        float off = 7 + 8 * cover.NextSingle();
                         Add(fern, Plant(off, -.18f), tint, 2.4f * k, s * .113f);
-                        Add(stone, Plant(off + 2, -.46f), tint, yaw: s * .79f, size: new(1.9f * k, .92f * k, 1.37f * k));
+                        if (cover.NextSingle() > .48f)
+                            Add(boulder, Plant(off + 2, -.68f * k), tint, yaw: s * .79f, size: new(1.2f * k, .92f * k, k));
+                        else
+                            Add(sapling, Plant(off + 1.6f, -.28f), tint, k * .54f, s * .3f);
                     }
                 }
             if (start >= 0 && start <= Length && start % 600 == 0)
             {
                 var gate = At(start, 0, 0);
-                Add(arch, gate, new(.061f, .067f, .074f, 1));
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    Add(box, gate + new Vector3(side * 5, .64f, 0), new(.41f, .026f, .012f, 1), size: new(.82f, 1.28f, .85f));
-                    for (int band = 0; band < 3; band++)
-                        Add(box, gate + new Vector3(side * 5, 1.41f + band * .104f, 0), Snow, size: new(.81f, .048f, .84f));
+                    var basePoint = gate + new Vector3(side * 5, 0, 0);
+                    Add(box, basePoint + new Vector3(0, .45f, 0), Coal, size: new(.84f, .94f, .85f));
+                    Add(box, basePoint + new Vector3(0, .91f, 0), Ember, size: new(.85f, .14f, .86f));
+                    for (int corner = 0; corner < 4; corner++)
+                    {
+                        var postAt = basePoint + new Vector3(corner is 0 or 3 ? -.26f : .26f, 0, corner < 2 ? .26f : -.26f);
+                        var next = basePoint + new Vector3(corner < 2 ? .26f : -.26f, 0, corner is 0 or 3 ? .26f : -.26f);
+                        Add(truss, postAt + Vector3.UnitY * 2.43f, Vector4.One, size: new(1, 3.12f, 1));
+                        for (int rung = 0; rung < 6; rung++)
+                        {
+                            var lower = (rung % 2 == 0 ? postAt : next) + Vector3.UnitY * (.94f + rung * .5f);
+                            var upper = (rung % 2 == 0 ? next : postAt) + Vector3.UnitY * (1.44f + rung * .5f);
+                            Beam(lower, upper, box, .038f, .038f, new(.31f, .34f, .38f, 1));
+                        }
+                    }
                 }
                 Add(board, gate + new Vector3(0, 4.62f, 0), Coal);
                 string title = start == 0 ? "REDLINE" : start == Length ? "FINISH" : $"SPLIT   0{start / 600}";
@@ -491,7 +508,7 @@ public sealed partial class ProjectGame
             {
                 int kind = Array.IndexOf(trees, mesh);
                 bool canopy = kind >= 0;
-                bool small = mesh == grass || mesh == bolt || mesh == fern || mesh == stump || mesh == stone || mesh == rock || mesh == cutEnd;
+                bool small = mesh == grass || mesh == bolt || mesh == fern || mesh == stump || mesh == stone || mesh == boulder || mesh == rock || mesh == cutEnd;
                 if (!canopy && !small)
                 {
                     fixedParts.Add(new Batch(mesh, [.. instances]) { StaticTransforms = true });
@@ -509,10 +526,12 @@ public sealed partial class ProjectGame
                         ShadowCascades = mesh == bolt || mesh == grass ? 1 : mesh == fern ? 3 : Batch.AllCascades
                     };
                     float centre = 25 * part.Key + 12.5f;
-                    section.roadside.Add((centre, Group(mesh), distant == null ? null : Group(distant), radius));
+                    section.roadside.Add((centre, Group(mesh), kind == 1 ? Group(mediumPine) : null,
+                        distant == null ? null : Group(distant), radius));
                 }
             }
             section.fixedParts = [.. fixedParts];
+            section.visible = new StaticGeometry(fixedParts);
             return section;
         };
     }

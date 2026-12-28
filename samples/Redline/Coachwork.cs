@@ -22,11 +22,21 @@ public sealed partial class ProjectGame
     Mesh[]? panels;
     Mesh? deposit;
     TextureMap? silt;
-    static TextureMap SprayMask()
+    static readonly Lazy<Dictionary<string, string>> surfaceFiles = new(() =>
     {
-        using var input = Assets.Open(typeof(ProjectGame).Assembly, "spray.png")!;
-        return new(Assets.ReadPng(input), Anisotropy: 4);
-    }
+        using var file = Assets.Open(typeof(ProjectGame).Assembly, "surfaces.txt")!;
+        using var reader = new StreamReader(file);
+        Dictionary<string, string> paths = [];
+        while (reader.ReadLine() is { } line)
+        {
+            int at = line.IndexOf(' ');
+            paths.Add(line[..at], "Surfaces/" + line[(at + 1)..] + ".mtex");
+        }
+        return paths;
+    });
+
+    static TextureMap SprayMask() =>
+        new(Assets.StreamedImage(typeof(ProjectGame).Assembly, surfaceFiles.Value["spray"], 2.4f, 256), Anisotropy: 4);
 
     // Use the original panel layout for texture projection, then move each
     // speck with its underlying vertex after the structure deforms.
@@ -195,6 +205,11 @@ public sealed partial class ProjectGame
     TextureMap? ocean, scarlet;
     static TextureMap Film(string name)
     {
+        if (name is "forest-track" or "forest-normal" or "ocean" or "scarlet")
+        {
+            float span = name is "ocean" or "scarlet" ? 4.6f : 9.1f;
+            return new(Assets.StreamedImage(typeof(ProjectGame).Assembly, surfaceFiles.Value[name], span, 256), Anisotropy: 8);
+        }
         using var file = Assets.Open(typeof(ProjectGame).Assembly, name + ".jpg")!;
         return new(Assets.ReadJpeg(file), Anisotropy: 8);
     }

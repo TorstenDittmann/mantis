@@ -12,16 +12,23 @@
 <main>
 <canvas tabindex="0" data-pointer="free" aria-label="Redline Rally"></canvas>
 <div id="notice" role="status">
+<div class="event">SPECIAL STAGE &nbsp; / &nbsp; 01 — 03</div>
 <div class="title">REDLINE<span> / RALLY</span></div>
 <div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
 <div id="loaded" data-preparing="Preparing stage">Loading</div>
-<small>WebGPU required · Use a current browser with graphics acceleration</small>
+<div class="tips">
+<span><b>W</b> Start</span><span><b>A D</b> Stage</span><span><b>V</b> Car</span><span><b>F</b> Camera</span><span><b>G</b> Graphics</span>
+</div>
+<small>WebGPU required · Enable graphics acceleration for best results</small>
 </div>
 <nav>
 <button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
 <button id="mute" hidden title="Mute" aria-label="Mute"><svg viewBox="0 0 24 24"><use href="#speaker"/></svg></button>
 </nav>
 <button id="again" hidden>Stage select</button>
+<div class="touch options">
+<button data-command="Use">STAGE</button><button data-command="Inventory">GRAPHICS</button><button data-command="Prone">ASSIST</button><button data-command="Aim">BLUR</button>
+</div>
 <div class="touch">
 <button data-input="west">◀</button><button data-input="east">▶</button>
 <button data-command="Vault">CAR</button><button data-command="Interact">CAM</button><button data-command="Reload">RESET</button>
