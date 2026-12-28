@@ -57,6 +57,8 @@ return await Check.Run(() =>
     string csproj = Path.Combine(project, "Game.csproj");
     File.WriteAllText(csproj, File.ReadAllText(csproj).Replace("</PropertyGroup>", """
             <Product>Lantern Run</Product>
+            <!-- This fixture checks archive contents. The standalone player job covers default ReadyToRun publishing. -->
+            <PublishReadyToRun>false</PublishReadyToRun>
             <Version>1.2.3-beta</Version>
             <MantisDirectXCompiler>true</MantisDirectXCompiler>
             <MantisBundleId>dev.example.lantern</MantisBundleId>

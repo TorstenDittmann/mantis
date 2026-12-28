@@ -15,6 +15,8 @@ using static Mantis.Tests.WebRoomTests;
 
 namespace Mantis.Tests;
 
+// The listener and client must both get scheduled within each one-second handshake window.
+[Collection(nameof(NetworkSoakTests))]
 public sealed class WebRoomRetryTests
 {
     [Fact]
