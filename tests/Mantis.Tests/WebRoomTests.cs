@@ -58,7 +58,7 @@ public sealed class WebRoomPaceTests
         using var east = table.Join(1, bad.Port);
         int west1 = 0, ahead = 0;
         bool cut = false;
-        await Play(() => west.Confirmed.End == end && west.ConfirmedTick >= end && east.ConfirmedTick >= end, at =>
+        int late = await Play(() => west.Confirmed.End == end && west.ConfirmedTick >= end && east.ConfirmedTick >= end, at =>
         {
             west.Step(new(MoveX: at / 40 % 2 == 0 ? 1 : -1, Pressed: at % 97 == 0 ? PlayerButtons.Jump : 0));
             east.Step(new(MoveX: at / 25 % 3 - 1));
@@ -82,7 +82,9 @@ public sealed class WebRoomPaceTests
         Assert.Equal(2, east.Joins);
         // The short line plays nearly every tick. The rest covers the first round trip and the broken line.
         Assert.True(stats.Inputs.Accepted > 700, stats.ToString());
-        Assert.True(ahead > 300 && west1 < 30, $"{ahead} {west1}");
+        // While the computer holds up the room or the players, the others go on, so that time adds to their distance.
+        late += table.Late;
+        Assert.True(ahead > 300 && west1 < 30 + late, $"{ahead} {west1}, held up for {late} ticks");
         Assert.Equal(0, stats.Inputs.Invalid + stats.Inputs.WrongPeer + stats.ProtocolRejected + stats.RequestLimited);
     }
 
@@ -93,11 +95,11 @@ public sealed class WebRoomPaceTests
         await using var line = new SlowLink(table.Room.EndPoint, 40);
         using var player = table.Join(0, line.Port);
         await Play(() => table.Room.Tick > 200, _ => player.Step(new(MoveX: 1)), "warm up");
-        long missing = table.Room.Stats.Inputs.Missing;
-        await Play(() => table.Room.Tick > 400, _ => player.Step(new(MoveX: 1)), "steady play");
+        long missing = table.Room.Stats.Inputs.Missing, late = -table.Late;
+        late += await Play(() => table.Room.Tick > 400, _ => player.Step(new(MoveX: 1)), "steady play") + table.Late;
         // Neither late nor far ahead: 80 ms of round trip is 5 ticks, plus the lead and the time between snapshots.
-        Assert.InRange(table.Room.Stats.Inputs.Missing - missing, 0, 10);
-        Assert.InRange(player.Stats.Pending, 5, 25);
+        Assert.InRange(table.Room.Stats.Inputs.Missing - missing, 0, 10 + late);
+        Assert.InRange(player.Stats.Pending, 5, 25 + late);
     }
 
     [Fact]
@@ -196,6 +198,9 @@ public sealed class WebRoomTests
         public readonly string[] Tickets = [Invitation.NewTicket(), Invitation.NewTicket()];
         public readonly List<PlayerCommand[]> Accepted = [];
         public readonly WebAuthority<Sled> Room;
+        /// <summary>Ticks that came late because the computer held up the room.</summary>
+        public int Late => _hold.Late;
+        private readonly Holdup _hold = new();
         private readonly CancellationTokenSource _stop = new();
         private readonly Task _run;
 
@@ -204,7 +209,11 @@ public sealed class WebRoomTests
             Room = new(new(IPAddress.Loopback, 0), policy ?? Policy, null, ["https://play.example"],
                 [new(Tickets[0], 0), new(Tickets[1], 1)], new Sled(End: end), 2, Pull, new SledCodec())
             {
-                Stepped = (int tick, in Sled state, ReadOnlySpan<PlayerCommand> inputs) => Accepted.Add(inputs.ToArray())
+                Stepped = (int tick, in Sled state, ReadOnlySpan<PlayerCommand> inputs) =>
+                {
+                    _hold.Turn();
+                    Accepted.Add(inputs.ToArray());
+                }
             };
             _run = run ? Room.RunAsync(_stop.Token) : Task.CompletedTask;
         }
@@ -229,17 +238,37 @@ public sealed class WebRoomTests
             Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
     }
 
-    /// <summary>Tick the clients in real time. Like the hosts, drop time after a stall of more than a quarter second.</summary>
-    internal static async Task Play(Func<bool> done, Action<int> tick, string what, int seconds = 30)
+    /// <summary>Counts the ticks that passed beyond two between one turn of a loop and the next.</summary>
+    internal sealed class Holdup
     {
+        private long _last;
+        public int Late { get; private set; }
+
+        public void Turn()
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (_last != 0) Late += Math.Max(0, (int)(Stopwatch.GetElapsedTime(_last, now).TotalSeconds * 60) - 2);
+            _last = now;
+        }
+    }
+
+    /// <summary>
+    /// Tick the clients in real time. Like the hosts, drop time after a stall of more than a quarter second.
+    /// Returns the ticks for which the computer held up this loop.
+    /// </summary>
+    internal static async Task<int> Play(Func<bool> done, Action<int> tick, string what, int seconds = 30)
+    {
+        var hold = new Holdup();
         var clock = Stopwatch.StartNew();
         for (int at = 0, dropped = 0; !done(); await Task.Delay(4))
         {
+            hold.Turn();
             Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
             int due = (int)(clock.Elapsed.TotalSeconds * 60);
             dropped = Math.Max(dropped, due - at - 15);
             for (; at < due - dropped; at++) tick(at);
         }
+        return hold.Late;
     }
 
     [Fact]
