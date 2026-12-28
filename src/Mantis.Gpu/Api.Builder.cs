@@ -16,6 +16,7 @@ public static unsafe partial class Api
     {
         public ShaderSource(byte[] code, string? hash) : this(() => code, hash) { }
 
+        private Func<byte[]>? _code = code;
         private int _owners = 1;
         private nint _module;
         // Leave it out of the module counts.
@@ -34,8 +35,13 @@ public static unsafe partial class Api
             ms = 0;
             lock (this)
             {
-                if (_module == 0) _module = Module(device, code(), hash, out ms, Recorded);
-                if (_module != 0) W.ShaderModuleAddRef(_module);
+                if (_module == 0) _module = Module(device, _code!(), hash, out ms, Recorded);
+                if (_module != 0)
+                {
+                    // Nothing reads the text again, and that of a large game takes tens of megabytes.
+                    _code = null;
+                    W.ShaderModuleAddRef(_module);
+                }
                 return _module;
             }
         }

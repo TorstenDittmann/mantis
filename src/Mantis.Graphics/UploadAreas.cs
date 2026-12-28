@@ -332,6 +332,7 @@ public partial class GpuHost
                 if (item.Image != null)
                 {
                     work.Images[item.Image] = item.Mips;
+                    if (((ImageKey)item.Image).Image is { Releasable: true } image) _droppingImages.Add(image);
                     continue;
                 }
                 work.Held.Add(item.Source!);
@@ -423,7 +424,7 @@ public partial class GpuHost
             item.Row += count;
             if (item.Row != rows) return false;
         }
-        long total = chain?.Data.Length ?? 0;
+        long total = chain?.Bytes ?? 0;
         for (int level = 0; chain == null && level < levels; level++)
             total += 4L * Math.Max(1, width >> level) * Math.Max(1, height >> level);
         if (item.Chain != null)

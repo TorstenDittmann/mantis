@@ -67,7 +67,7 @@ public sealed partial class Assets
         bool streams = span > 0 && stream is not AssetStream { Preview: true };
         var texture = PreparedTexture.Load(stream, streams ? 2L << 30 : budget.TextureBytes);
         var atlas = streams ? texture.Stream(budget.Part!(uri), span, name: uri) : new Atlas(texture);
-        budget.TextureBytes -= atlas.Prepared!.Chains.Sum(c => (long)c.Data.Length);
+        budget.TextureBytes -= atlas.Prepared!.Chains.Sum(c => (long)c.Bytes);
         budget.Textures.Add((uri, span), (atlas, TextureInfo.From(uri, texture)));
         AssetStream.Loaded(stream, atlas);
         return atlas;

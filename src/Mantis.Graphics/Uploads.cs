@@ -663,6 +663,7 @@ public partial class GpuHost
             if (closing || !Pin(key, buffer)) ReleaseGPUBuffer(_device, buffer.Handle);
         if (closing) ReleasePinned();
         _dropping.Clear();
+        _droppingImages.Clear();
         _buffers.Clear();
         _visible.Clear();
         _pending.Clear();
@@ -731,6 +732,8 @@ public partial class GpuHost
             CacheOrdered.Remove(store);
         }
         _dropping.Clear();
+        foreach (var image in _droppingImages) image.Release();
+        _droppingImages.Clear();
         _packed.Clear();
         foreach (var area in _areas) area.Submitted();
     }

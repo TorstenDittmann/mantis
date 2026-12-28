@@ -67,7 +67,7 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
                 || map.MinFilter is not (9728 or 9729 or >= 9984 and <= 9987) || map.Anisotropy is < 1 or > 16)
                 throw new ArgumentException($"Unsupported texture coordinate or sampler on map {i}.");
             if (map.Image is not { Width: > 0 and <= 8192, Height: > 0 and <= 8192 } image
-                || image.Prepared == null && image.Pixels?.LongLength != image.Width * image.Height * 4L)
+                || !image.Complete)
                 throw new ArgumentException($"Expected a complete RGBA8 image on map {i}.");
             if (image.Prepared is { Role: TextureRole.Normal } && i != 1)
                 throw new ArgumentException($"A prepared normal map can only be bound to the normal slot, not map {i}.");

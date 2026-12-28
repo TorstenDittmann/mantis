@@ -20,7 +20,7 @@ public sealed record TextureInfo(string Path, string Role, int Width, int Height
 {
     internal static TextureInfo From(string path, PreparedTexture texture) => new(path, texture.Role.ToString().ToLowerInvariant(),
         texture.Width, texture.Height, texture.Levels, texture.Anisotropy,
-        texture.Chains.ToDictionary(c => c.Format.ToString().ToLowerInvariant(), c => (long)c.Data.Length),
+        texture.Chains.ToDictionary(c => c.Format.ToString().ToLowerInvariant(), c => (long)c.Bytes),
         PreparedTexture.ChainBytes(TextureFormat.Rgba8, texture.Width, texture.Height));
 }
 

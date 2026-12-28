@@ -666,7 +666,7 @@ public sealed class TerrainGeometry : IDisposable
             }
             if (priority < 2)
             {
-                int cost = entry.Prefetched.Image.Prepared!.Fallback.Data.Length;
+                int cost = entry.Prefetched.Image.Prepared!.Fallback.Bytes;
                 if (bytes < cost && bytes != stream.TerrainUploadBytes) break;
                 bytes -= cost;
                 Shade(tile, entry);
