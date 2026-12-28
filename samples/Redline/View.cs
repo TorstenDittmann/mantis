@@ -20,12 +20,18 @@ public sealed partial class ProjectGame
     // depth binding layout. This removes the second set of lit and fog programs
     // and the shader transition when all static cascades are invalidated.
     static readonly bool Layered = !OperatingSystem.IsBrowser();
+    // Blend beyond the previous sun cutoff. On High the last 32 m fade
+    // through the trees, with the same three depth tiles as before.
     static readonly SunShadows[] Sun =
     [
-        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 48, CasterReach = 42, Resolution = 512, ContactLength = 0 },
-        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 64, CasterReach = 48, Resolution = 1024, ContactLength = .18f },
-        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 3, Distance = 78, CasterReach = 58, Resolution = 1024, Softness = .067f, CacheMargin = .16f, SplitBlend = .52f },
-        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 4, Distance = 96, CasterReach = 72, Resolution = 2048, Softness = .067f }
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 76, CasterReach = 42,
+            Resolution = 512, ContactLength = 0, SplitBlend = .68f, Transition = .40f },
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 2, Distance = 94, CasterReach = 48,
+            Resolution = 1024, ContactLength = .18f, SplitBlend = .68f, Transition = .43f },
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 3, Distance = 116, CasterReach = 58,
+            Resolution = 1024, Softness = .067f, CacheMargin = .16f, SplitBlend = .50f, Transition = .43f },
+        new() { ReuseTiles = true, LayeredDepth = Layered, Cascades = 4, Distance = 148, CasterReach = 72,
+            Resolution = 2048, Softness = .067f, SplitBlend = .63f, Transition = .44f }
     ];
     static readonly TemporalAntialiasing temporal = new(.84f) { ShareDepth = true };
     static readonly AmbientOcclusion contact = new(.55f, 1.35f, 10) { HalfResolution = true }, fullOcclusion = new(.55f, 1.35f, 16);
@@ -274,8 +280,8 @@ public sealed partial class ProjectGame
             scene.Batches[i] = scene.Batches[i] with
             {
                 Layers = 2,
-                // High's first split is 12.7 m deep. The car stays inside
-                // its unblended 10.8 m region in the close driving views.
+                // High's first blend starts at 11.2 m, beyond the car in
+                // the close driving views. Keep the next tile static.
                 ShadowCascades = _detail == Detail.High && !car.Tumbling && !showroom && car.Camera is 0 or 2 or 3 or 4 or 5
                     ? 1 : car.Camera == 1 ? Batch.AllCascades : 3
             };

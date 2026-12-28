@@ -37,6 +37,7 @@ return await Check.Run(() =>
 
             var scene = Draw();
             Check.That(scene.SunShadows is { Cascades: 3 } && scene.Temporal != null, label);
+            CheckShadowFade(scene);
             Check.That(stage switch
             {
                 1 => scene.Weather is { Snow: > 0 },
@@ -104,6 +105,7 @@ return await Check.Run(() =>
                 _ => scene.SunShadows is { Cascades: 3 } && scene.AmbientOcclusion is { HalfResolution: true }
             }, tick);
             Check.Equal(tick is not (344 or 350), scene.MotionBlur != null);
+            CheckShadowFade(scene);
         }
         Check.That(JsonNode.DeepEquals(control.State, game.State), tick);
     }
@@ -162,6 +164,23 @@ return await Check.Run(() =>
 
 static bool Ultra(Scene scene) => scene.SunShadows is { Cascades: 4 } &&
     scene.AmbientOcclusion is { HalfResolution: false } && scene.Reflections != null;
+
+static void CheckShadowFade(Scene scene)
+{
+    var settings = scene.SunShadows!;
+    var light = scene.Lighting!.Value;
+    static Vector3 Xyz(Vector4 v) => new(v.X, v.Y, v.Z);
+    Span<ShadowCascade> slices = stackalloc ShadowCascade[SunShadows.MaxCascades];
+    int n = SunCascades.Fit(scene.ViewProjection, Xyz(light.EyeTime), Xyz(light.SunExposure), settings, slices);
+    // The shader measures the last transition between split ends, excluding overlap.
+    float fade = (slices[n - 1].Far - slices[n - 2].Far) * settings.Transition;
+    Check.That(fade >= (n == 2 ? 24 : 30), $"Only {fade:F1} m of sun fade");
+    if (n == 3)
+    {
+        Check.That(slices[1].Near >= 10.8f, "Close car must stay in the first shadow tile");
+        Check.That(slices[2].Far - fade >= 78, "High must keep full shade through the old cutoff");
+    }
+}
 
 static Batch[] Rain(Scene scene) => [.. scene.Batches.Where(b => b.Passes == RenderPass.Transparent &&
     b.Mesh.Maps is { Normal: not null, Emissive: not null })];
