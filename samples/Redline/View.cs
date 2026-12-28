@@ -34,10 +34,14 @@ public sealed partial class ProjectGame
     static readonly Bloom glow = new(Threshold: 1.6f, Intensity: .11f);
     static readonly DepthOfField focus = new(8.1f, 4.3f, .005f);
     readonly DetailStream surfaces = new() { Ahead = 28 };
+    static readonly ColorGrading NormalGrade = new(Temperature: .035f, Contrast: 1.055f, Saturation: .89f)
+        { Lift = new(.004f, .006f, .009f) };
+    static readonly ColorGrading RainGrade = new(Temperature: .065f, Contrast: 1.13f, Saturation: 1.2f)
+        { Lift = new(.002f, .003f, .006f) };
     readonly Scene world = new()
     {
         Lens = new Lens(Vignette: .18f),
-        Grading = new ColorGrading(Temperature: .035f, Contrast: 1.055f, Saturation: .89f) { Lift = new(.004f, .006f, .009f) },
+        Grading = NormalGrade,
         LiveReflectionBudget = 1
     };
 
@@ -103,7 +107,8 @@ public sealed partial class ProjectGame
 
     static readonly Weather Rainfall = new()
     {
-        Rain = .32f, Wetness = .76f, Puddles = .26f, PuddleSize = 1.63f,
+        // Keep standing water distinct from the thinner film on foliage and gravel.
+        Rain = .32f, Wetness = .48f, Puddles = .26f, PuddleSize = 1.63f,
         StreakWeight = .31f, Wind = new(-1, 1)
     };
 
@@ -214,11 +219,12 @@ public sealed partial class ProjectGame
             2 => Rainfall,
             _ => null
         };
+        scene.Grading = car.Stage == 2 ? RainGrade : NormalGrade;
         scene.Temporal = temporal;
         scene.MotionBlur = blur && _detail != Detail.Low && Abs(car.Speed) > 14 ? new MotionBlur(.155f) : null;
         scene.Atmosphere = new Atmosphere
         {
-            Density = car.Stage switch { 1 => .007f, 2 => .0074f, _ => .0051f },
+            Density = car.Stage switch { 1 => .007f, 2 => .0023f, _ => .0051f },
             Falloff = .034f, Distance = 360, Height = Height(s), SunIntensity = 1.14f,
             Anisotropy = .48f, HalfResolution = true, Steps = FogSteps[(int)_detail]
         };
@@ -237,7 +243,7 @@ public sealed partial class ProjectGame
         scene.DepthOfField = showroom && _detail >= Detail.High ? focus : null;
         var light = SkyFor(car.Stage);
         scene.Lighting = new(Lighting.DirectionalShadow(pos, light.LightDirection, 56), new(eye, Tick / 60f), new(Vector3.UnitY, 1), default, default);
-        light.Apply(scene, car.Stage == 1 ? .22f : .55f);
+        light.Apply(scene, car.Stage switch { 1 => .22f, 2 => .27f, _ => .55f });
         if (showroom && _detail != Detail.Low) scene.LiveReflections.Add(garage);
         else if (_detail >= Detail.High && car.Camera is 0 or 1 or 2 or 3 or 6)
         {

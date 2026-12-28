@@ -92,9 +92,14 @@ public sealed partial class ProjectGame
             for (int i = 0; i < 26; i++) car.Drive(new(i < ticks ? 1 : 0, 1));
             return (car.Course - .1f) * 180 / MathF.PI;
         }
-        float tap = Turn(4), turn = Turn(12);
-        if (!(tap is > 0 and < 1 && turn is > 5 and < 8))
+        // Previous full-input ramp turned 0.44, 2.11 and 5.72 degrees.
+        float tap = Turn(4), correction = Turn(8), turn = Turn(12);
+        if (!(tap is > 0 and < .30f && correction is > 1 and < 1.8f && turn is > 5 and < 8))
             throw new InvalidOperationException("Steering lost its fine control or full-speed lock.");
+        Car reversal = new() { Casual = true, Speed = 34, Heading = .1f };
+        for (int i = 0; i < 12; i++) reversal.Drive(new(1, 1));
+        for (int i = 0; i < 7; i++) reversal.Drive(new(-1, 1));
+        if (reversal.Steer >= 0) throw new InvalidOperationException("Slow steering reversal.");
 
         // Repeat the same partial-stick entry in both cars. Lifting should
         // settle the rear sooner than keeping power on through the exit.
@@ -136,7 +141,7 @@ public sealed partial class ProjectGame
             for (int i = 0; i < 60; i++) car.Drive(default);
             if (car.Speed != 0) throw new InvalidOperationException("Still coasting in reverse.");
         }
-        Console.WriteLine($"Casual steering {tap:F2} / {turn:F2} degrees, slide peaks {lynx:F2} / {kestrel:F2} degrees, brakes and reverse passed.");
+        Console.WriteLine($"Casual steering {tap:F2} / {correction:F2} / {turn:F2} degrees, slide peaks {lynx:F2} / {kestrel:F2} degrees, brakes and reverse passed.");
     }
 
     // Model a keyboard driver holding W, choosing left, straight or right only
@@ -146,6 +151,7 @@ public sealed partial class ProjectGame
         Car car = new() { Casual = true, Stage = stage, Coupe = coupe };
         car.Heading = car.Course = MathF.Atan(car.Slope(0));
         var replay = car;
+        float peakSpeed = 0;
         PlayerCommand keys = default;
         while (!car.Done && car.Clock < 60 * 90)
         {
@@ -158,12 +164,16 @@ public sealed partial class ProjectGame
             }
             car.Drive(keys);
             replay.Drive(keys);
+            peakSpeed = MathF.Max(peakSpeed, car.Speed);
             if (car.Clock == 60 && car.Speed < 8) throw new InvalidOperationException("Slow Casual launch.");
         }
         string vehicle = coupe ? "Kestrel GT" : "Lynx RS";
+        // Former stage peaks were below 36 m/s for Lynx and 37 for GT.
+        if (peakSpeed < (coupe ? 40 : 38))
+            throw new InvalidOperationException($"{vehicle} peaked at only {peakSpeed:F2} m/s on {Names[stage]}.");
         if (!car.Done || car.Crashes != 0 || car.Hits != 0 || !car.Equals(replay))
             throw new InvalidOperationException($"Casual {Names[stage]} {vehicle} at {car.S} m, {car.Crashes} hits.");
-        Console.WriteLine($"Casual {Names[stage]} {vehicle} finished in {car.Clock} ticks from GO.");
+        Console.WriteLine($"Casual {Names[stage]} {vehicle} finished in {car.Clock} ticks from GO, peak {peakSpeed:F2} m/s.");
     }
 
     static void CasualManeuvers()

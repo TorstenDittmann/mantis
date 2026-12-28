@@ -42,7 +42,8 @@ public sealed partial class ProjectGame
     // once, retaining that event's irradiance tables and environment map.
     readonly DaySky.Frame?[] daylight = new DaySky.Frame?[3];
     DaySky.Frame SkyFor(int stage) => daylight[stage] ??= new DaySky(SunPath).At(
-        stage switch { 1 => 15, 2 => 16, _ => 15.42 }, new SkyWeather(stage == 0 ? .13f : .6f, .23f));
+        stage switch { 1 => 15, 2 => 16, _ => 15.42 },
+        stage == 2 ? new SkyWeather(.32f, .12f) : new SkyWeather(stage == 0 ? .13f : .6f, .23f));
     readonly Hud hud = new(640, 360);
     Typeface face = null!;
     ModelScene body = null!, coupe = null!, wheel = null!;
