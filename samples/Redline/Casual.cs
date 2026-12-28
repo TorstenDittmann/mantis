@@ -22,8 +22,11 @@ public sealed partial class ProjectGame
             float closing = -(Speed * nf + Lateral * nx);
             if (closing <= 0) return;
             float impulse = closing * 1.28f;
-            Speed += nf * impulse;
-            Lateral += nx * impulse;
+            // A sliding contact also opposes motion along the barrier. Bound
+            // friction by the normal impulse and never reverse the tangent.
+            float friction = Math.Clamp(Speed * nx - Lateral * nf, -.25f * impulse, .25f * impulse);
+            Speed += nf * impulse - nx * friction;
+            Lateral += nx * impulse + nf * friction;
             YawRate = Math.Clamp(YawRate - (point.Z * nx + point.X * nf) * impulse * .072f, -1.6f, 1.6f);
             RollRate = Math.Clamp(RollRate - (point.Y - .077f) * nx * impulse * .31f, -2.5f, 2.5f);
             ImpactAt(node, Vector3.TransformNormal(new(nx, 0, -nf), Matrix4x4.Transpose(Attitude)), closing, impulse);
@@ -65,7 +68,7 @@ public sealed partial class ProjectGame
             // At speed the tyres share grip between drive and cornering.
             // The hatch runs a little wider under power than the GT.
             float push = Max(0, 2 * throttle - 1) * Abs(steer) * (1 - EBrake)
-                * Math.Clamp((Speed - 13) / 11, 0, 1) * (Coupe ? .07f : .10f);
+                * Math.Clamp((Speed - 13) / 11, 0, 1) * (Coupe ? .15f : .18f);
             // Trail braking brings the nose into the bend. A moderate squeeze
             // leaves more cornering grip than standing on the pedal.
             float braking = Min(1, brake * 2.5f) * (1 - EBrake) * Math.Clamp((Speed - 5) / 10, 0, 1);
@@ -98,9 +101,9 @@ public sealed partial class ProjectGame
                 float speed = Abs(Speed), direction = Math.Clamp(Speed, -1, 1);
                 float resistance = .23f + .0036f * speed * speed + (Abs(gas) < .05f ? .95f : 0);
                 if (Speed < 0 && !reversing) resistance += 5 * contact;
-                // The same tyres slow us through cornering and braking.
-                // Avoid adding all of the cornering drag to a hard stop.
-                float scrub = speed * ((.40f - .10f * drift) * steer * steer * (1 - .65f * brake) + .21f * shoulder);
+                // Rolling tyres scrub much less speed than sliding ones.
+                // Turning alone should not slow the car like a hard stop.
+                float scrub = speed * ((.08f + .22f * drift) * steer * steer * (1 - .65f * brake) + .21f * shoulder);
                 float pull = drive * (1 - EBrake * .50f);
                 float stopping = (15.5f * brake + 8.2f * EBrake + scrub) * traction;
                 Accel = pull * traction - 6 * grade - direction * (resistance + stopping);
@@ -111,6 +114,7 @@ public sealed partial class ProjectGame
                 Lateral *= 1 - dt * contact * Max(0, 10 - speed);
 
                 float slip = Atan2(-Lateral * direction, Max(speed, 2));
+                // Unloaded steering response. The tyres limit the actual arc below.
                 float lockRate = Min((Coupe ? .215f : .26f) * speed, Min(Coupe ? 1.36f : 1.49f, 28 / Max(speed, 1)));
                 float turnRate = direction * lockRate;
                 // Let the driver pivot out of a jam even if the front bumper
@@ -121,7 +125,12 @@ public sealed partial class ProjectGame
                 // rotates farther on power and holds a slide until the driver
                 // lifts or countersteers. Never add yaw from throttle alone.
                 float bite = trail * Min(1, (Loads.X + Loads.Y) * 1.7f);
-                float arc = steer * turnRate * traction * (1 - push + .19f * drift + .47f * bite);
+                // A larger steering angle still turns the tyres, but a loaded
+                // contact patch saturates. At full lock the 28 m/s² demand
+                // yields about 14.5 m/s² before surface and pedal effects.
+                float demand = steer * turnRate * speed / 17;
+                float gripRate = steer * turnRate / Sqrt(1 + demand * demand);
+                float arc = gripRate * traction * (1 - push + .19f * drift + .26f * bite);
                 float lead = steer * direction * (.057f * Min(1, speed / 16)
                     + .33f * push + .05f * bite + (.50f + throttle * (Coupe ? .21f : .08f)) * drift);
                 float error = lead - slip;

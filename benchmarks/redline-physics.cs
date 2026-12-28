@@ -110,7 +110,9 @@ public sealed partial class ProjectGame
             return (car.Course - .1f) * 180 / MathF.PI;
         }
         float tap = Turn(4), correction = Turn(8), turn = Turn(12);
-        if (!(tap is > .35f and < .6f && correction is > 1.8f and < 2.5f && turn is > 5 and < 8))
+        // Short taps retain the old response. A longer hold now loads the
+        // tyres and saturates before the car can turn through five degrees.
+        if (!(tap is > .35f and < .6f && correction is > 1.5f and < 2 && turn is > 3 and < 4))
             throw new InvalidOperationException("Steering lost its fine control or full-speed lock.");
         Car reversal = new() { Casual = true, Speed = 34, Heading = .1f };
         for (int i = 0; i < 12; i++) reversal.Drive(new(1, 1));
@@ -160,33 +162,73 @@ public sealed partial class ProjectGame
         Console.WriteLine($"Casual steering {tap:F2} / {correction:F2} / {turn:F2} degrees, slide peaks {lynx:F2} / {kestrel:F2} degrees, brakes and reverse passed.");
     }
 
-    // Model a keyboard driver holding W, choosing left, straight or right only
-    // every 150 ms. Replay the same commands on an independent copy.
-    static void CasualRoute(int stage, bool coupe)
+    // Only the benchmark driver looks down the road. Estimate each bend's
+    // speed from curvature, then work back using 11 m/s² of deceleration
+    // and a three-metre reaction allowance.
+    static float ApproachSpeed(in Car car)
+    {
+        float grip = car.Stage == 1 ? .85f : car.Stage == 2 ? .94f : 1;
+        float speedSquared = float.PositiveInfinity;
+        for (int d = 0; d <= 70 && car.S + d < Length; d += 5)
+        {
+            float curve = MathF.Abs(car.Bend(car.S + d)) / 20;
+            if (curve > 0)
+                speedSquared = MathF.Min(speedSquared, 15 * grip / curve + 22 * MathF.Max(d - 3, 0));
+        }
+        return MathF.Sqrt(speedSquared);
+    }
+
+    enum Pedals { FullThrottle, LiftOnly, Brake }
+
+    // All three runs use the same steering rule every 150 ms. Only the
+    // driver's options for controlling entry speed differ.
+    static (Car Car, int Braking, float Offset, float Peak) KeyboardRun(int stage, bool coupe, Pedals pedals)
     {
         Car car = new() { Casual = true, Stage = stage, Coupe = coupe };
         car.Heading = car.Course = MathF.Atan(car.Slope(0));
         var replay = car;
-        float peakSpeed = 0;
+        float peakSpeed = 0, edge = 0;
+        int braking = 0;
         PlayerCommand keys = default;
-        while (!car.Done && car.Clock < 60 * 90)
+        while (!car.Done && car.Clock < 60 * 120)
         {
             if (car.Clock % 9 == 0)
             {
                 float ahead = 6 + car.Speed * .44f;
                 float aim = MathF.Atan((car.Road(car.S + ahead) - car.X) / ahead);
                 float steer = (aim - car.Course - .03f * car.YawRate) * (1.4f + .0036f * car.Speed * car.Speed);
-                keys = new(MathF.Abs(steer) > .27f ? MathF.Sign(steer) : 0, 1);
+                float margin = ApproachSpeed(car) - car.Speed;
+                int pedal = pedals == Pedals.FullThrottle || margin >= 1 ? 1
+                    : pedals == Pedals.Brake && margin < 0 ? -1 : 0;
+                keys = new(MathF.Abs(steer) > .27f ? MathF.Sign(steer) : 0, pedal);
             }
             car.Drive(keys);
-            replay.Drive(keys);
+            if (pedals == Pedals.Brake) replay.Drive(keys);
+            if (keys.MoveY < 0) braking++;
+            edge = MathF.Max(edge, MathF.Abs(car.Offset));
             peakSpeed = MathF.Max(peakSpeed, car.Speed);
             if (car.Clock == 60 && car.Speed < 8) throw new InvalidOperationException("Slow Casual launch.");
         }
+        if (pedals == Pedals.Brake && !car.Equals(replay))
+            throw new InvalidOperationException("Casual braking run changed on replay.");
+        return (car, braking, edge, peakSpeed);
+    }
+
+    static void CasualRoute(int stage, bool coupe)
+    {
         string vehicle = coupe ? "Kestrel GT" : "Lynx RS";
-        if (!car.Done || car.Crashes != 0 || car.Hits != 0 || !car.Equals(replay))
-            throw new InvalidOperationException($"Casual {Names[stage]} {vehicle} at {car.S} m, {car.Crashes} hits.");
-        Console.WriteLine($"Casual {Names[stage]} {vehicle} finished in {car.Clock} ticks from GO, peak {peakSpeed:F2} m/s.");
+        var flat = KeyboardRun(stage, coupe, Pedals.FullThrottle);
+        var lift = KeyboardRun(stage, coupe, Pedals.LiftOnly);
+        var clean = KeyboardRun(stage, coupe, Pedals.Brake);
+        Console.WriteLine($"Casual {Names[stage]} {vehicle}, W / lift / brake crashes {flat.Car.Crashes} / {lift.Car.Crashes} / {clean.Car.Crashes}, " +
+            $"ticks from GO {flat.Car.Clock} / {lift.Car.Clock} / {clean.Car.Clock}. " +
+            $"S held {clean.Braking / 60f:F2} s, peak {clean.Peak:F2} m/s, max offset {clean.Offset:F2} m.");
+        if (!clean.Car.Done || clean.Car.Clock > 60 * 90 || clean.Car.Crashes != 0 || clean.Car.Hits != 0 || clean.Offset > 4.1f)
+            throw new InvalidOperationException("Braking driver failed to stay on the road.");
+        if (flat.Car.Crashes == 0 || clean.Braking < 60 || clean.Car.Clock >= flat.Car.Clock)
+            throw new InvalidOperationException("Braking ahead of bends should beat holding W.");
+        if (lift.Car.Crashes == 0 && lift.Car.Clock <= clean.Car.Clock)
+            throw new InvalidOperationException("The lift-only driver matched the clean braking run.");
     }
 
     static void CasualManeuvers()
