@@ -4,7 +4,7 @@ Three point-to-point rally time trials. Timber Pass runs on gravel, Frost Lake h
 
 ## Play
 
-Use a WebGPU-capable browser with hardware acceleration. Serve the extracted player over HTTPS or localhost with `.wasm` mapped to `application/wasm`. One local option is `python -m http.server 8437 --bind 127.0.0.1` in the extracted directory, then open [the player](http://127.0.0.1:8437/). The complete player occupies about 51 MB. You may see the low-resolution road or livery briefly while the browser streams the sharper levels. Use landscape orientation for touch controls.
+Use a WebGPU-capable browser with hardware acceleration. Serve the extracted player over HTTPS or localhost with `.wasm` mapped to `application/wasm`. One local option is `python -m http.server 8437 --bind 127.0.0.1` in the extracted directory, then open [the player](http://127.0.0.1:8437/). The complete player occupies about 41 MB. You may see the low-resolution road or livery briefly while the browser streams the sharper levels. Use landscape orientation for touch controls.
 
 | Keyboard | Standard gamepad | Action |
 | --- | --- | --- |
@@ -83,11 +83,11 @@ High is the default. Press G twice from High to reach Low. This keeps the weathe
 
 ## Reflections and weather
 
-On High and Ultra, chase, wide chase, roof, bonnet and orbit use 64-pixel cube faces along the road at 32 m intervals, with a fade toward the cell boundary. The stage selector uses a 128-pixel probe on Medium and above. The left cockpit mirror crops the rear-view feed. Exterior mirror glass uses material reflections. Close vegetation and vehicle geometry are excluded from these captures. Shadow tiles and static strip transforms are reused as the car moves.
+On High and Ultra, chase, wide chase, roof, bonnet and orbit use 64-pixel cube faces along the road at 32 m intervals, with a fade toward the cell boundary. The stage selector uses a 128-pixel probe on Medium and above. The left cockpit mirror crops the rear-view feed. On the web both panes share the most recent picture between updates, up to 30 Hz on Low through High and every draw on Ultra. Exterior mirror glass uses material reflections. Close vegetation and vehicle geometry are excluded from these captures. Shadow tiles and static strip transforms are reused as the car moves.
 
 Wheel slip, shoulder travel, stage surface and grounded distance affect the `soiling` value in the replay state. This controls a transparent layer on the body that follows the deforming panels. Snow and gravel use different pigments. The pattern is a precomputed mask. Individual stones do not deposit paint-sized marks.
 
-Choose Copper Ridge with A from the opening screen, then press C for the rain view. Each droplet has a deterministic arrival and a blade crossing time for its place on the windscreen. The included `samples/Redline/Replays/rain-inputs.json` demonstrates the wipers while stationary. Use tick 297 for a capture. For the forest bend, use the standard demo at tick 3550.
+Choose Copper Ridge with A from the opening screen, then press C for the rain view. Press W to drive. Watch water gather around the outer reaches of the blades, fresh beads appear in the cleared arcs and trails drift rearward on the side glass as speed builds. Two transparent instanced batches use normal maps and highlights to approximate the effect of refraction without a screen copy. The included `samples/Redline/Replays/rain-inputs.json` demonstrates the wipers while stationary. Use tick 297 for a capture. For the forest bend, use the standard demo at tick 3550.
 
 ## Check the driving and cameras
 
@@ -99,6 +99,13 @@ dotnet run -c Release tests/redline-rendering.cs
 dotnet run -c Release benchmarks/redline-physics.cs
 ```
 
-The [smoke test](../../tests/Examples/Redline.cs) checks the Timber Pass finish, independent braking, a handbrake slide, both guardrails, a rollover and recovery. The [CPU audit](../../tests/redline-rendering.cs) inspects all 42 car, stage and camera combinations at 1080p on High, checks both cockpit mirror panes and compares 360 driving states while graphics settings change. The [physics benchmark](../../benchmarks/redline-physics.cs) drives all six routes and times the Lynx on Timber Pass and in the rollover replay. It excludes rendering and replay generation. Set `DOTNET_TieredCompilation=0` for paired measurements.
+The [smoke test](../../tests/Examples/Redline.cs) checks the Timber Pass finish, independent braking, a handbrake slide, both guardrails, a rollover and recovery. The [CPU audit](../../tests/redline-rendering.cs) inspects all 42 car, stage and camera combinations at 1080p on High, checks both cockpit mirror panes, animated rain and the orientation of dust and skid marks and compares 360 driving states while graphics settings change. The [physics benchmark](../../benchmarks/redline-physics.cs) drives all six routes and times the Lynx on Timber Pass and in the rollover replay. It excludes rendering and replay generation. Set `DOTNET_TieredCompilation=0` for paired measurements.
 
-For a repeatable loading and frame pacing check, run `dotnet run benchmarks/redline-web.cs -- artifacts/redline-web` on the exported directory. It uses installed Edge or the Chromium executable in `CHROMIUM_PATH`. Check the adapter and software flag before comparing results. See the [performance handoff](../../docs/progress/2026-12-28-redline-performance.md) for local measurements and limits.
+For a repeatable loading and frame pacing check, run `dotnet run benchmarks/redline-web.cs -- artifacts/redline-web` on the exported directory. It uses installed Edge or the Chromium executable in `CHROMIUM_PATH`. Check the adapter and software flag before comparing results. Use the stage benchmark for sustained runs.
+
+```sh
+dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web --fixed --discrete
+dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web --fixed --discrete --rain
+```
+
+This driver steers from the current vehicle state using a virtual gamepad. `--rain` selects Copper Ridge and the cockpit. Add `--short` for a 22 second run including countdown. `--fixed` overrides the player’s resolution option in memory for a full 1920 × 1080 scene. Omit it to test the shipped adaptive player. `--discrete` requests the high performance GPU for this browser process. Check the actual adapter in the report. Observations measure renderer progress sampled by browser callbacks. Check the slowest gaps as well as the average. See the [rain and performance handoff](../../docs/progress/2026-12-28-redline-rain.md) for local measurements and limits.
