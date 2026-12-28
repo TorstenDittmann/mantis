@@ -131,6 +131,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             Brake = Slide || braking || !reversing && BrakePressure > 0;
             float request = (float)input.MoveX;
             float rate = request * Steer < 0 || Abs(request) < Abs(Steer) ? .14f : .096f / (1 + .018f * v);
+            // Reversing a held key should unwind the steering without jumping
+            // through centre at the fast return rate. Keep slide catches direct.
+            if (request * Steer < 0 && Abs(request) == 1 && !Slide && EBrake == 0)
+                rate = Min(.10f, Abs(Steer) + .048f / (1 + .018f * v));
             Steer += Math.Clamp(request - Steer, -rate, rate);
             Pedal += Math.Clamp(gas - Pedal, -.23f, .118f);
             EBrake += Math.Clamp((Slide ? 1 : 0) - EBrake, -.09f, .19f);
@@ -249,6 +253,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     protected override void OnReset()
     {
         car = last = new() { Casual = true };
+        previousWheelTurn = wheelTurn = 0;
         ResetAudio();
         drift = bestDrift = lastDrift = 0;
         straightTicks = showDrift = 0;
@@ -340,6 +345,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         else if (countdown == 0)
         {
             car.Drive(input);
+            TrackWheel();
             if (car.Casual && !last.Done) TrackDrift();
             if (!last.Done && car.Grounded > 0)
             {

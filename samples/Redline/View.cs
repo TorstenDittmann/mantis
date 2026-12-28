@@ -156,7 +156,7 @@ public sealed partial class ProjectGame
             Vector3 along = new(Sin(follow), 0, -Cos(follow));
             Vector3 right = new(-along.Z, 0, along.X);
             float bend = Sin(Atan(Slope(s + 8 + 7 * pace)) - follow);
-            float lead = Math.Clamp(2.6f * bend + .66f * slip + .52f * pace * Mix(last.Steer, car.Steer), -1.6f, 1.6f);
+            float lead = Math.Clamp(2.6f * bend + .66f * slip + .52f * pace * Mix(previousWheelTurn, wheelTurn), -1.6f, 1.6f);
             back = 6.31f + .42f * pace;
             eye = pos - along * back + Vector3.UnitY * (2.53f - slope * back);
             target = pos + along * 8 + right * lead + Vector3.UnitY * (.82f + 8 * slope);

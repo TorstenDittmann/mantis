@@ -38,10 +38,6 @@ public sealed partial class ProjectGame
             // Build lock faster once committed, with a quicker return to centre.
             float request = (float)input.MoveX, pace = Min(1, v / 34);
             float turnIn = .13f / (1 + .019f * v) * (1 + pace * (Abs(Steer) - .28f) * .48f);
-            // A key jumps straight to full lock. Ease into that request and
-            // keep partial stick inputs, unwinding and drift catches direct.
-            if (Abs(request) == 1 && !Slide && EBrake == 0)
-                turnIn *= .48f + .89f * Min(1, Abs(Steer) * 2.2f);
             float rate = request * Steer < 0 || Abs(request) < Abs(Steer) ? .165f : turnIn;
             Steer += Math.Clamp(request - Steer, -rate, rate);
             float steer = Steer * (1 - (.29f + .12f * pace) * (1 - Abs(Steer)));
@@ -62,15 +58,14 @@ public sealed partial class ProjectGame
 
             float grip = Stage == 1 ? .85f : Stage == 2 ? .94f : 1;
             float power = Coupe ? Min(10.9f, 259 / Max(v, 1)) : Min(11.8f, 228 / Max(v, 1));
-            // Keep first gear tractable and pull harder through the upper gears.
-            float high = Math.Clamp((v - 24) / 10, 0, 1);
-            power *= 1 + high * (Coupe ? .33f : .30f);
-            // Raise the lateral limit only in the faster part of the range.
-            float cornering = 28 + 10 * high;
             power *= (Shift > 0 ? .71f : 1) * (1 - Damage * .0015f);
             float throttle = Max(0, Pedal) * (1 - brake);
             float drive = reversing ? Max(8 * Pedal, -9 * back - Speed) : throttle * power;
             float drift = EBrake * Math.Clamp((v - 3) / 8, 0, 1);
+            // At speed the tyres share grip between drive and cornering.
+            // The hatch runs a little wider under power than the GT.
+            float push = Max(0, 2 * throttle - 1) * Abs(steer) * (1 - EBrake)
+                * Math.Clamp((Speed - 13) / 11, 0, 1) * (Coupe ? .07f : .10f);
             // Trail braking brings the nose into the bend. A moderate squeeze
             // leaves more cornering grip than standing on the pedal.
             float braking = Min(1, brake * 2.5f) * (1 - EBrake) * Math.Clamp((Speed - 5) / 10, 0, 1);
@@ -101,7 +96,7 @@ public sealed partial class ProjectGame
                 float shoulder = Math.Clamp((Abs(Offset) - 3.9f) * .6f, 0, 1);
                 float traction = contact * grip * (1 - .18f * shoulder);
                 float speed = Abs(Speed), direction = Math.Clamp(Speed, -1, 1);
-                float resistance = .23f + (.0036f - .00055f * high) * speed * speed + (Abs(gas) < .05f ? .95f : 0);
+                float resistance = .23f + .0036f * speed * speed + (Abs(gas) < .05f ? .95f : 0);
                 if (Speed < 0 && !reversing) resistance += 5 * contact;
                 // The same tyres slow us through cornering and braking.
                 // Avoid adding all of the cornering drag to a hard stop.
@@ -116,7 +111,7 @@ public sealed partial class ProjectGame
                 Lateral *= 1 - dt * contact * Max(0, 10 - speed);
 
                 float slip = Atan2(-Lateral * direction, Max(speed, 2));
-                float lockRate = Min((Coupe ? .215f : .26f) * speed, Min(Coupe ? 1.36f : 1.49f, cornering / Max(speed, 1)));
+                float lockRate = Min((Coupe ? .215f : .26f) * speed, Min(Coupe ? 1.36f : 1.49f, 28 / Max(speed, 1)));
                 float turnRate = direction * lockRate;
                 // Let the driver pivot out of a jam even if the front bumper
                 // is pressed against a post and the driven wheels are spinning.
@@ -126,9 +121,9 @@ public sealed partial class ProjectGame
                 // rotates farther on power and holds a slide until the driver
                 // lifts or countersteers. Never add yaw from throttle alone.
                 float bite = trail * Min(1, (Loads.X + Loads.Y) * 1.7f);
-                float arc = steer * turnRate * traction * (1 + .19f * drift + .47f * bite);
+                float arc = steer * turnRate * traction * (1 - push + .19f * drift + .47f * bite);
                 float lead = steer * direction * (.057f * Min(1, speed / 16)
-                    + .05f * bite + (.50f + throttle * (Coupe ? .21f : .08f)) * drift);
+                    + .33f * push + .05f * bite + (.50f + throttle * (Coupe ? .21f : .08f)) * drift);
                 float error = lead - slip;
                 float hold = steer * slip < 0 ? 0 : throttle * Math.Clamp((Abs(slip) - .1f) * 6, 0, 1) * (1 - drift);
                 float catchRate = (4.5f + 2.6f * assist) * (1 - hold * (Coupe ? .56f : .28f));

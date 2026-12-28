@@ -29,6 +29,8 @@ public sealed partial class ProjectGame
             string vehicle = coupe ? "Kestrel GT" : "Lynx RS";
             if (!car.Done || car.Crashes != 0 || car.Hits != 0 || car.Clock != inputs.Length)
                 throw new InvalidOperationException($"{Names[stage]} {vehicle} at {car.S} m, {car.Crashes} hits.");
+            if (!car.Equals(DriveRoute(inputs, stage, coupe)))
+                throw new InvalidOperationException($"{Names[stage]} {vehicle} changed on replay.");
             Console.WriteLine($"{Names[stage]} {vehicle} finished at tick {Start + car.Clock}.");
             if (stage == 0 && !coupe) Measure("Timber Pass", inputs);
         }
@@ -80,6 +82,21 @@ public sealed partial class ProjectGame
             if (!(stick > 1.15f * Turn(.75f, 12, 0) && keys > 1.12f * Turn(1, 8, 0) && Turn(0, 8, 1) == 0))
                 throw new InvalidOperationException("Brake should tighten a turn only while steering.");
             Console.WriteLine($"{(coupe ? "Kestrel GT" : "Lynx RS")} trail braking, stick {stick:F2}°, keys {keys:F2}°.");
+
+            // Repeat the same turn from the same entry speed and steering.
+            // Backing off mid-corner should tighten the line without braking.
+            Car entry = new() { Casual = true, Speed = 27, Heading = .05f, Coupe = coupe };
+            for (int i = 0; i < 18; i++) entry.Drive(new(.72f, 1));
+            float Exit(float throttle)
+            {
+                Car car = entry;
+                for (int i = 0; i < 16; i++) car.Drive(new(.72f, throttle));
+                return (car.Course - entry.Course) * 180 / MathF.PI;
+            }
+            float power = Exit(1), half = Exit(.5f), lift = Exit(0);
+            if (!(power > 0 && half > 1.04f * power && lift > 1.04f * power))
+                throw new InvalidOperationException("Backing off should tighten the line.");
+            Console.WriteLine($"Corner exit, full throttle {power:F2}°, half {half:F2}°, lift {lift:F2}°.");
         }
     }
 
@@ -92,9 +109,8 @@ public sealed partial class ProjectGame
             for (int i = 0; i < 26; i++) car.Drive(new(i < ticks ? 1 : 0, 1));
             return (car.Course - .1f) * 180 / MathF.PI;
         }
-        // Previous full-input ramp turned 0.44, 2.11 and 5.72 degrees.
         float tap = Turn(4), correction = Turn(8), turn = Turn(12);
-        if (!(tap is > 0 and < .30f && correction is > 1 and < 1.8f && turn is > 5 and < 8))
+        if (!(tap is > .35f and < .6f && correction is > 1.8f and < 2.5f && turn is > 5 and < 8))
             throw new InvalidOperationException("Steering lost its fine control or full-speed lock.");
         Car reversal = new() { Casual = true, Speed = 34, Heading = .1f };
         for (int i = 0; i < 12; i++) reversal.Drive(new(1, 1));
@@ -168,9 +184,6 @@ public sealed partial class ProjectGame
             if (car.Clock == 60 && car.Speed < 8) throw new InvalidOperationException("Slow Casual launch.");
         }
         string vehicle = coupe ? "Kestrel GT" : "Lynx RS";
-        // Former stage peaks were below 36 m/s for Lynx and 37 for GT.
-        if (peakSpeed < (coupe ? 40 : 38))
-            throw new InvalidOperationException($"{vehicle} peaked at only {peakSpeed:F2} m/s on {Names[stage]}.");
         if (!car.Done || car.Crashes != 0 || car.Hits != 0 || !car.Equals(replay))
             throw new InvalidOperationException($"Casual {Names[stage]} {vehicle} at {car.S} m, {car.Crashes} hits.");
         Console.WriteLine($"Casual {Names[stage]} {vehicle} finished in {car.Clock} ticks from GO, peak {peakSpeed:F2} m/s.");

@@ -24,6 +24,24 @@ public sealed partial class ProjectGame
     readonly RenderTexture mirror = new(512, 128);
     Batch[]? interior;
     Batch[] controls = [];
+    float wheelTurn, previousWheelTurn;
+
+    // The gloves follow the driver's input. Stability assistance at the
+    // front tyres should not wrench the driver's hands from side to side.
+    // Move at most 3.2 degrees per tick, even when changing direction.
+    void TrackWheel()
+    {
+        if (car.Hits != last.Hits)
+        {
+            previousWheelTurn = wheelTurn = 0;
+            return;
+        }
+        previousWheelTurn = wheelTurn;
+        float lockAngle = 1.12f / (1 + .0011f * car.Speed * car.Speed);
+        float target = car.Steer * lockAngle;
+        wheelTurn += Math.Clamp((target - wheelTurn) * .28f, -.055f, .055f);
+        if (target == 0 && Abs(wheelTurn) < .0005f) wheelTurn = 0;
+    }
 
     // Called after the opening pass has loaded the font and the cloth maps.
     // The same meshes and water masks serve every stage and both cars.
@@ -516,7 +534,7 @@ public sealed partial class ProjectGame
             * CreateTranslation(x, 1.012f, active ? -.39f : -.409f) * frame, Ember, RenderPass.Color);
         Warning(.124f, car.Slide);
         Warning(.157f, car.Damage > 0);
-        var steering = CreateScale(.958f) * CreateRotationZ(-float.Lerp(last.WheelAngle, car.WheelAngle, blend) * 5.4f)
+        var steering = CreateScale(.958f) * CreateRotationZ(-float.Lerp(previousWheelTurn, wheelTurn, blend))
             * CreateRotationX(-.27f) * CreateTranslation(-.334f, 1.014f, -.253f) * frame;
         Place(controls, steering);
         pieces.Add(car.Coupe ? gt : badge, CreateTranslation(0, -.009f, .028f) * steering, Amber, RenderPass.Color);
