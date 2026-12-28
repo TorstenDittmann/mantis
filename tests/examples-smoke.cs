@@ -1,7 +1,7 @@
 // Check the authored games using their real C# projects, with no graphics device. The check of each sample is a file of
 // its own in tests/Examples. A new sample adds a file there and changes nothing here.
 // Usage: dotnet run tests/examples-smoke.cs [-- Sample ...]
-// CI headless: Verify all showcase replays
+// CI showcases: Verify all showcase replays
 #:project Support/Mantis.TestSupport.csproj
 #:project Examples/Mantis.Examples.csproj
 #:property PublishAot=false

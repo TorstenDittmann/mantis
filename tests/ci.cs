@@ -1,10 +1,11 @@
+#!/usr/bin/env dotnet
 // Run every check that belongs to one CI job. A check names its job in the comment at the top of its own file, so a new
 // check never edits a list that other branches edit too:
 //
 //   // CI motion: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
 //   // CI headless -c Release -- --headless: Sail The Storm and repeat its lightning strike headless
 //
-// The word after CI is a shard of .github/workflows/visuals.yml, or "headless" for the job of that name in headless.yml. Options
+// The word after CI is a shard of .github/workflows/visuals.yml, or "headless" or "showcases" in headless.yml. Options
 // for `dotnet run` come next, and the check's own arguments follow "--". A file may have several such lines.
 //
 //   // CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
@@ -14,7 +15,9 @@
 // --plan writes the same choice for whole jobs to the outputs of a workflow step. Without --since everything runs, as on main.
 // When it cannot tell what a file is for, it runs everything.
 // Usage: dotnet run tests/ci.cs -- JOB [--since REVISION] | --plan [--since REVISION] | --list
-#:project Support/Mantis.TestSupport.csproj
+#:include Support/Check.cs
+#:include Support/Command.cs
+#:include Support/Repo.cs
 #:property PublishAot=false
 using System.Diagnostics;
 using System.Text.Json;
@@ -23,8 +26,10 @@ using Mantis.TestSupport;
 
 return await Check.Run(() =>
 {
-    // "headless" is the job of that name in headless.yml. The others are the shards of visuals.yml, where a comment describes each.
-    string[] jobs = ["headless", "input", "export", "web", "motion", "games", "physics", "geometry", "materials", "post", "scenes", "lighting", "weather"];
+    string[] cpu = ["headless", "showcases"];
+    // Put the longest jobs first so they can start while runners are available.
+    string[] visuals = ["games", "post", "geometry", "weather", "scenes", "input", "export", "web", "materials", "motion", "lighting", "physics"];
+    string[] jobs = [.. cpu, .. visuals];
 
     var checks = new List<(string Job, string? Sample, string File, string[] Options, string[] Arguments, string Title)>();
     var unused = new List<string>();
@@ -41,7 +46,7 @@ return await Check.Run(() =>
             Check.That(jobs.Contains(match.Groups[1].Value), $"{file}: no job is called {match.Groups[1].Value}. Use one of {string.Join(", ", jobs)}");
             var sample = match.Groups[2].Success ? match.Groups[2].Value : null;
             Check.That(sample is null || Directory.Exists(Path.Combine(Repo.Root, "samples", sample)), $"{file}: no sample is called {sample}");
-            Check.That(sample is null || match.Groups[1].Value != "headless", $"{file}: the headless job runs every check, so leave ({sample}) out");
+            Check.That(sample is null || !cpu.Contains(match.Groups[1].Value), $"{file}: both CPU jobs run every check, so leave ({sample}) out");
             var words = match.Groups[3].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             int split = Array.IndexOf(words, "--");
             checks.Add((match.Groups[1].Value, sample, file, split < 0 ? words : words[..split], split < 0 ? [] : words[(split + 1)..], match.Groups[4].Value));
@@ -63,8 +68,8 @@ return await Check.Run(() =>
     Check.That(rest.Length == 1 && (rest[0] == "--plan" || jobs.Contains(rest[0])),
         $"usage: dotnet run tests/ci.cs -- {string.Join(" | ", jobs)} | --plan [--since REVISION] | --list");
     var change = Change.Since(revision);
-    // The headless checks are quick and look at every sample, so that job always runs all of them.
-    var chosen = checks.Where(c => c.Job == "headless" || change.Affects(c.File, c.Sample)).ToArray();
+    // The CPU jobs cover all samples, even on pull requests.
+    var chosen = checks.Where(c => cpu.Contains(c.Job) || change.Affects(c.File, c.Sample)).ToArray();
 
     if (rest[0] == "--plan")
     {
@@ -83,7 +88,7 @@ return await Check.Run(() =>
                 }
         }
         // The export shard has steps of its own besides its checks.
-        var shards = jobs.Skip(1).Where(job => job == "export" && steps || chosen.Any(c => c.Job == job));
+        var shards = visuals.Where(job => job == "export" && steps || chosen.Any(c => c.Job == job));
         lines.Add($"shards={JsonSerializer.Serialize(shards)}");
         Console.WriteLine($"{change.Reason}\n{string.Join('\n', lines)}");
         if (Environment.GetEnvironmentVariable("GITHUB_OUTPUT") is { Length: > 0 } outputs) File.AppendAllLines(outputs, lines);
@@ -169,7 +174,7 @@ sealed class Change
             _models |= parts[2] is "Art" or "Assets";
         }
         else if (path.StartsWith("tests/Mantis.Tests/")) _unitTests = true;
-        // The headless job always runs these.
+        // The showcases job always runs these.
         else if (path.StartsWith("tests/Examples/")) _files.Add("examples-smoke.cs");
         else if (parts[0] is "tests" or "tools" && parts.Length > 1 && parts[1] != "Support" && path != "tests/ci.cs")
             // A folder of fixtures or of a tool counts as one name.
