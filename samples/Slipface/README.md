@@ -63,4 +63,5 @@ A gamepad works too.
 
 - [Game.cs](Game.cs) holds the rules, the camera, the state and the checkpoints. [Drive.cs](Drive.cs) is the recorded drive.
 - [View.cs](View.cs) draws the scene and [Instruments.cs](Instruments.cs) the display. [Scenes.cs](Scenes.cs) loads the models.
+- [Film.cs](Film.cs) puts the camera beside the truck for pictures and films, with `SLIP_EYE`.
 - [Art](Art) holds the shaders and the scripts that make the models, the pictures and the sounds.

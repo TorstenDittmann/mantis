@@ -161,7 +161,7 @@ internal sealed class View : IDisposable
 
     public Scene Draw(ProjectGame game, float blend, float aspect, double tick, bool wait)
     {
-        var camera = game.Camera(blend);
+        var camera = Film.On ? Film.Camera(game, blend, tick) : game.Camera(blend);
         float progress = game.Progress, seconds = (float)(tick / 60), cold = Land.Smooth((camera.Eye.Z - 400) / 60);
         var sky = Sky.At(Hour(progress), new SkyWeather(Haze: .10f));
         int width = (int)(1080 * aspect);
@@ -188,7 +188,7 @@ internal sealed class View : IDisposable
         Truck(game, blend, sky);
         Prints(game);
         Air(game, camera.Eye, seconds, tick, cold);
-        _instruments.Draw(_scene, game, aspect, tick);
+        if (!Film.On) _instruments.Draw(_scene, game, aspect, tick);
         return _scene;
     }
 

@@ -2,7 +2,7 @@
 
 Mantis is an open-source **C# game engine for 2D and 3D games**. You write a game as ordinary C# code, and the same code runs on Windows, macOS, Linux and in the browser. There is no editor to install. Everything works from the command line, for you and for coding agents.
 
-![An armored knight in a red cape looks out over a misty, forested gorge](docs/hero.webp)
+![A climber with a red scarf walks across snow toward a cliff that glows in the first sunlight](docs/hero.webp)
 
 *Rendered in real time by Mantis.*
 
@@ -111,7 +111,7 @@ Hosts drive that class. The desktop and browser players feed it live input, and 
 
 ## Test and debug by tick
 
-Record a run, change the code and record it again. `compare` finds the first tick where the two differ and exits with code 1. For example, change `RescueRange` from 1 to 2 in the starter game between these two runs.
+Record a run, change the code and record it again. `compare` finds the first tick where the two differ and exits with code 1. In [Oathbreaker](samples/Oathbreaker), for example, `ParryFor` is the number of ticks in which a raised shield turns a blow away.
 
 ```sh
 mantis run --project MyGame --verify --save before.json
@@ -119,11 +119,9 @@ mantis run --project MyGame --verify --save after.json
 mantis compare before.json after.json
 ```
 
-`mantis review` puts both runs side by side on one timeline.
+![The same duel in Oathbreaker with two values of ParryFor. The knight parries with 11 ticks and only blocks with 5, and mantis compare names tick 263](docs/tick-review.webp)
 
-![Two runs of the starter game at tick 15. The first misses the duck and the second rescues it](docs/tick-review.webp)
-
-`mantis inspect after.json duck-1 --tick 15` shows that object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/install.md#connect-an-agent) to try it.
+`mantis review` puts both runs side by side on one timeline. `mantis inspect after.json OBJECT --tick 263` shows an object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/install.md#connect-an-agent) to try it.
 
 ## Use the CLI
 
