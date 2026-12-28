@@ -42,6 +42,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+          # The planner reads script headers and project references. Git can diff names without asset blobs.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/workflows/
+            /tests/*.cs
+            /tests/Support/*.cs
+            /tools/*.cs
+            /samples/*/*.csproj
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet
@@ -51,7 +61,7 @@ jobs:
 
   software-rendering:
     # Every render check also runs its browser half since the WebGPU move, and one runner took
-    # about 40 minutes for all of them. Eleven shards run side by side;
+    # about 40 minutes for all of them. Twelve shards run side by side;
     # each spends about a minute on setup and a build, then runs the checks that name it at the top of their files.
     # The same shard can take half as long again on a slower runner. Rebalance with the times in the summary of a
     # recent run when a shard grows past about 25 minutes.
@@ -70,15 +80,15 @@ jobs:
         # export: cross-platform export, world budgets, the standalone desktop player, route regression checks and
         #   Spanbreaker's race.
         # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
-        # motion: fire and smoke, poses, skinning, animation, hair, cloth and games replayed in WebAssembly.
+        # motion: fire and smoke, poses, skinning, animation, hair, cloth, WebAssembly replays and Oathbreaker.
         # games: whole games that make their own assets first and are then played from start to end on the CPU.
         # physics: rigid and soft bodies, solids, cuts, wall impacts and Deepglow's digs in WebAssembly.
         # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
-        # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
+        # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles, Picket,
         #   hot reload, samplers, glass, decals and soft edges.
-        # post: HDR, bloom, TAA, reflections, grading, fonts, dynamic resolution and live light that changes.
+        # post: HDR, bloom, TAA, reflections, grading, fonts and dynamic resolution.
         # scenes: the routes of The Courtyard, After the Rain and Gaslight, a forest, impostors, visibility, debug passes and audits.
-        # lighting: the pipeline cache, local and clustered lights, the shadow pool and IBL.
+        # lighting: the pipeline cache, local and clustered lights, the shadow pool, live light changes and IBL.
         # weather: fog, boxes of dust, rain, snow, day and night, rivers and sea, sun shadows, baked light and shader stalls.
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:

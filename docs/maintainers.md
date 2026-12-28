@@ -68,9 +68,11 @@ CI finds its checks by itself. A line at the top of a test script names the job 
 // CI headless -- --headless: Walk the Wilderness' route to the ridge and back headless
 ```
 
-The job is `headless` or a shard of the [visual workflow](../.github/workflows/visuals.yml), where a comment says what each shard is for. `dotnet run tests/ci.cs -- --list` prints every check with its job, then the smoke tests without such a line. `dotnet run tests/ci.cs -- motion` runs one job. A misspelled line fails the run. Only a check that needs an environment or several commands of its own is a step in a workflow.
+The job is `headless`, `showcases` or a shard of the [visual workflow](../.github/workflows/visuals.yml), where a comment says what each shard is for. `dotnet run tests/ci.cs -- --list` prints every check with its job, then the smoke tests without such a line. `dotnet run tests/ci.cs -- motion` runs one job. A misspelled line fails the run. Only a check that needs an environment or several commands of its own is a step in a workflow.
 
 ### What a pull request runs
+
+The two CPU suites run in parallel. Use `dotnet run tests/ci.cs -- headless` for the general checks and `dotnet run tests/ci.cs -- showcases` for the replay and motion sweeps, example games and Kerfuffle. Both suites run in full whenever the Linux build runs.
 
 A pull request runs only what its files can affect. Main and releases run everything. Main runs one commit at a time: a run that has started always finishes, and only the newest merge waits behind it. Merging a pull request cancels the runs that it still has.
 
