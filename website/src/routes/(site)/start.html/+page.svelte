@@ -25,7 +25,7 @@
   </section>
   <div class="w st">
     <ol class="steps">
-      {#each install as step, i (step.t)}
+      {#each install as step (step.t)}
         <li>
           <h3>{step.t}</h3>
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -36,20 +36,6 @@
             <p>{@html part.p}</p>
             {#if part.code}<Code text={part.code} />{/if}
           {/each}
-          {#if i === 2}
-            <figure class="demo">
-              <img
-                src="images/site/third-person.webp"
-                alt="A blue capsule in the air above a grid floor, with wooden blocks, stairs and a ramp around it"
-                width="1920"
-                height="1080"
-                loading="lazy"
-              />
-              <figcaption>
-                The third-person base. Swap the plain shapes for your own models.
-              </figcaption>
-            </figure>
-          {/if}
         </li>
       {/each}
     </ol>

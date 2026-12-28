@@ -604,26 +604,6 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .demo {
-    grid-column: 2;
-    margin-top: 6px;
-    border-radius: var(--r, 0);
-    overflow: hidden;
-    background: #0b3a4a;
-    border: 1px solid var(--line);
-  }
-  .demo img {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16/9;
-    height: auto;
-  }
-  .demo figcaption {
-    padding: 10px 14px;
-    font-size: 14px;
-    background: var(--card);
-    color: var(--soft);
-  }
   .rp ol > li {
     grid-template-columns: minmax(0, 2.4fr) minmax(0, 2.6fr) minmax(0, 7fr);
     align-items: start;
@@ -640,9 +620,6 @@
     object-fit: cover;
   }
   @media (max-width: 960px) {
-    .demo {
-      grid-column: 1;
-    }
     .rp ol > li {
       grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     }

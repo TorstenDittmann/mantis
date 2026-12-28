@@ -109,10 +109,6 @@ return await Check.Run(async () =>
 
     await page.SetViewportSizeAsync(390, 844);
     await page.GotoAsync(site.Url + "start.html");
-    await page.Locator(".demo img").ScrollIntoViewIfNeededAsync();
-    await page.WaitForFunctionAsync("document.querySelector('.demo img').naturalWidth > 0");
-    Check.That(await page.Locator(".demo figcaption").EvaluateAsync<bool>("e => e.scrollWidth <= e.clientWidth"),
-        "The caption of the first game is clipped");
     await InspectLayout();
 
     // Keep a stalled game launch escapable. The curtain stands in for the large game download.
@@ -231,5 +227,5 @@ return await Check.Run(async () =>
         Check.Equal(0, await page.Locator("iframe").CountAsync());
         await InspectLayout();
     }
-    Console.WriteLine("Reel, reduced motion, filters, card playback, first game and fallbacks passed.");
+    Console.WriteLine("Reel, reduced motion, filters, card playback and fallbacks passed.");
 });
