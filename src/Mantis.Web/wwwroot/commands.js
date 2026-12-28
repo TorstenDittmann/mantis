@@ -28,6 +28,7 @@ export function bindCommands(canvas, game, host) {
     let held = 0, pressed = 0, released = 0;
     let mouseX = 0, mouseY = 0, drag = null;
     let x = 0, y = 0, yaw = 0, pitch = 0;
+    let leftPressure = 0, rightPressure = 0;
     // A page with these elements gets the stick and the buttons of the game. Another one has its own.
     const stick = document.querySelector('[data-stick]'), buttonArea = document.querySelector('[data-buttons]');
     const fingers = new Map();
@@ -90,6 +91,7 @@ export function bindCommands(canvas, game, host) {
         drag = null;
         padDown.clear();
         mouseX = mouseY = x = y = yaw = pitch = 0;
+        leftPressure = rightPressure = 0;
         if (party) {
             // A button that is still down counts again only after its release.
             game.PartyRelease(restart);
@@ -165,21 +167,33 @@ export function bindCommands(canvas, game, host) {
             try { pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard'); }
             catch { gamepads = false; }
         }
-        if (!pad && !(padDown.size || x || y || yaw || pitch)) return;
+        if (!pad && !(padDown.size || x || y || yaw || pitch || leftPressure || rightPressure)) return;
         const axis = i => padStick(pad?.axes[i] ?? 0);
         const active = i => (pad?.buttons[i]?.value ?? 0) >= .5;
         x = axis(0);
         y = -axis(1);
         yaw = .05 * axis(2);
         pitch = -.05 * axis(3);
+        // As in LiveControls, keep fractional pressure only for triggers
+        // bound to a direction. A button still crosses its threshold at .5.
+        const pressure = i => {
+            const action = current[padKeys[i]];
+            if (!action || buttons[action]) return 0;
+            return Math.min(1, Math.max(0, ((pad?.buttons[i]?.value ?? 0) - .05) / .95));
+        };
+        leftPressure = pressure(6);
+        rightPressure = pressure(7);
         padDown.clear();
-        for (let i = 0; i < padKeys.length; i++)
+        for (let i = 0; i < padKeys.length; i++) {
+            if (i === 6 && leftPressure || i === 7 && rightPressure) continue;
             if (active(i) && current[padKeys[i]]) padDown.add(padKeys[i]);
-        if (padDown.size || x || y || yaw || pitch) use(true);
+        }
+        if (padDown.size || x || y || yaw || pitch || leftPressure || rightPressure) use(true);
         merge();
     }
 
-    const key = action => Number(down.has(action));
+    const key = action => down.has(action) ? 1 : Math.max(
+        action === current.PadLeftTrigger ? leftPressure : 0, action === current.PadRightTrigger ? rightPressure : 0);
     function advance(ticks) {
         if (party) {
             const tick = game.AdvanceParty(ticks);

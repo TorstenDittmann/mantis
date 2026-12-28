@@ -278,6 +278,8 @@ async Task CheckPages(string url, JsonArray frames, string report)
     await page.Locator("#controller-tab").ClickAsync();
     await page.Locator("[data-control=PadSouth]").SelectOptionAsync("PadWest");
     await page.Locator("#swap").ClickAsync();
+    await page.Locator("[data-control=PadLeftTrigger]").SelectOptionAsync("PadLeftShoulder");
+    await page.Locator("#swap").ClickAsync();
     await Expect(page.Locator("#binding-message")).ToContainTextAsync("Saved");
     await page.Locator("#bindings form button").ClickAsync();
 
@@ -302,13 +304,23 @@ async Task CheckPages(string url, JsonArray frames, string report)
     await page.Keyboard.DownAsync("j");
     await Input(17, """{"moveY": 1, "held": ["reload"], "pressed": ["reload"]}""");
     await page.EvaluateAsync("""
-        Object.defineProperty(navigator, 'getGamepads', {value: () =>
-            [{connected: true, mapping: 'standard', axes: [], buttons: [{value: 1}]}]})
+        Object.defineProperty(navigator, 'getGamepads', {value: () => window.pads})
+        window.pads = [{connected: true, mapping: 'standard', axes: [], buttons: [{value: 1}]}]
         """);
     await page.Keyboard.UpAsync("i");
     await Snapshot(17);
     await page.Keyboard.UpAsync("j");
     await Input(17, """{"held": ["reload"]}""");
+    // The trigger swapped with LeanLeft keeps travel either side of the .5 button threshold.
+    foreach (double pressure in new[] { .2, .8 })
+    {
+        await page.EvaluateAsync("p => window.pads[0].buttons[6] = {value: .05 + .95 * p}", pressure);
+        var sample = (await Snapshot(17))["input"]!;
+        Check.That(Math.Abs((double)sample["lean"]! + pressure) < .00001, sample);
+        Same(new JsonArray("reload"), sample["held"]);
+    }
+    await page.EvaluateAsync("window.pads = []");
+    await Input(17, """{"released": ["reload"]}""");
     await page.Locator("#keys").ClickAsync();
     await page.Locator("#reset-bindings").ClickAsync();
     await Expect(page.Locator("[data-control=KeyW]")).ToBeVisibleAsync();

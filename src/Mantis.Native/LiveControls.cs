@@ -53,6 +53,8 @@ public sealed class LiveControls : ILiveControls
     private readonly TextInputQueue _text = new();
     private PlayerButtons _held, _pressed, _released;
     private double _mouseX, _mouseY, _leftX, _leftY, _rightX, _rightY, _touchX, _touchY;
+    private double _leftPressure, _rightPressure;
+    private readonly string? _leftAxis, _rightAxis;
 
     private bool _onController;
 
@@ -63,6 +65,11 @@ public sealed class LiveControls : ILiveControls
     {
         _controls = bindings.Map.ToDictionary(entry => KeyName(entry.Key), entry =>
             (entry.Value, Enum.TryParse<PlayerButtons>(entry.Value, out var button) ? button : PlayerButtons.None));
+        // A trigger assigned to a directional axis can report its travel.
+        // Button assignments keep their existing threshold and edge semantics.
+        string? Direction(string key) => _controls.TryGetValue(key, out var control) && control.Button == 0 ? control.Action : null;
+        _leftAxis = Direction("pad.LeftTrigger");
+        _rightAxis = Direction("pad.RightTrigger");
         if (escapePauses) _controls["escape"] = ("Pause", PlayerButtons.Pause);
         // Enter confirms a menu, as Space does.
         _controls.TryAdd("return", ("Jump", PlayerButtons.Jump));
@@ -92,6 +99,7 @@ public sealed class LiveControls : ILiveControls
         _directions.Clear();
         _held = _pressed = _released = 0;
         _mouseX = _mouseY = _leftX = _leftY = _rightX = _rightY = _touchX = _touchY = 0;
+        _leftPressure = _rightPressure = 0;
     }
 
     // Only intentional input takes over a replay. Releases, focus changes,
@@ -117,6 +125,7 @@ public sealed class LiveControls : ILiveControls
             case "disconnected":
                 _down.RemoveWhere(k => k.StartsWith("pad.", StringComparison.Ordinal));
                 _leftX = _leftY = _rightX = _rightY = 0;
+                _leftPressure = _rightPressure = 0;
                 ButtonsChanged();
                 return false;
             // The thumb on a phone's screen has its own dead zone.
@@ -130,6 +139,14 @@ public sealed class LiveControls : ILiveControls
             case "pad.LeftY": return (_leftY = Stick(value)) != 0;
             case "pad.RightX": return (_rightX = Stick(value)) != 0;
             case "pad.RightY": return (_rightY = Stick(value)) != 0;
+            case "pad.LeftTrigger" when _leftAxis != null:
+                _leftPressure = Math.Clamp((value - .05) / .95, 0, 1);
+                if (_leftPressure > 0) _onController = true;
+                return _leftPressure > 0;
+            case "pad.RightTrigger" when _rightAxis != null:
+                _rightPressure = Math.Clamp((value - .05) / .95, 0, 1);
+                if (_rightPressure > 0) _onController = true;
+                return _rightPressure > 0;
         }
         if (!_controls.ContainsKey(key)) return false;
         bool down = value >= .5;
@@ -155,7 +172,8 @@ public sealed class LiveControls : ILiveControls
         _held = next;
     }
 
-    private int Axis(string action) => _directions.Contains(action) ? 1 : 0;
+    private double Axis(string action) => _directions.Contains(action) ? 1
+        : Math.Max(action == _leftAxis ? _leftPressure : 0, action == _rightAxis ? _rightPressure : 0);
 
     public bool Step(GameSession session, bool editing)
     {

@@ -10,6 +10,46 @@ namespace Mantis.Tests;
 public class ControllerHintTests
 {
     [Fact]
+    public void DirectionalTriggersReportIndependentPressureAndClearWhenReleased()
+    {
+        var bindings = CommandBindings.Create(new Dictionary<string, string>(CommandBindings.Default.Map)
+        {
+            ["PadRightTrigger"] = "Forward",
+            ["PadLeftTrigger"] = "LeanLeft"
+        });
+        var game = new Walk();
+        var session = new GameSession(game);
+        var live = new LiveControls(bindings);
+        PlayerCommand Sample()
+        {
+            live.Step(session, false);
+            return session.LastCommand;
+        }
+
+        Assert.False(live.Handle(new("pad.RightTrigger", .04)));
+        Assert.Equal(default, Sample());
+        Assert.False(game.OnController);
+        Assert.True(live.Handle(new("pad.RightTrigger", .24)));
+        Assert.Equal(.2, Sample().MoveY, 6);
+        Assert.True(game.OnController);
+        Assert.True(live.Handle(new("pad.LeftTrigger", .81)));
+        var pedals = Sample();
+        Assert.Equal(.2, pedals.MoveY, 6);
+        Assert.Equal(-.8, pedals.Lean, 6);
+        Assert.Equal(PlayerButtons.None, pedals.Held);
+        Assert.Equal(pedals, Sample());
+        live.Handle(new("w"));
+        Assert.Equal(1, Sample().MoveY);
+        live.Handle(new("w", 0));
+        Assert.Equal(pedals, Sample());
+        live.Handle(new("disconnected"));
+        Assert.Equal(default, Sample());
+        live.Handle(new("pad.LeftTrigger", 1));
+        live.Handle(new("blur"));
+        Assert.Equal(default, Sample());
+    }
+
+    [Fact]
     public void TheGameKnowsWhatTheLastInputCameFrom()
     {
         var game = new Walk();
