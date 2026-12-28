@@ -11,18 +11,23 @@ public sealed partial class ProjectGame
 {
     static readonly Vector4 Snow = new(.95f, .91f, .78f, 1), Ember = new(1, .09f, .015f, 1),
         Coal = new(.024f, .031f, .038f, 1), Pine = new(.042f, .136f, .091f, 1);
-    readonly List<(int At, Batch[] Batches)> sections = [];
-    readonly List<(int At, Batch[] Batches)> closeScenery = [];
-    // Each strip owns fixed instance buffers so changing distance does not
-    // rewrite transforms or invalidate motion vectors in neighbouring strips.
-    readonly List<(float At, Batch Near, Batch? Far, float Radius)> roadside = [];
+    // Build on approach. The section seed and draw order are identical on a seek.
+    sealed class RoadSection
+    {
+        public readonly List<(int At, Batch[] Batches)> closeScenery = [];
+        public readonly List<(float At, Batch Near, Batch? Far, float Radius)> roadside = [];
+        public Batch[] fixedParts = [];
+    }
+    readonly RoadSection?[] sections = new RoadSection?[Length / 100 + 3];
+    Func<int, RoadSection> prepareSection = null!;
+    readonly Dictionary<string, Mesh> scans = [];
     readonly List<LiveReflection> routeLight = [];
     const int LightSpacing = 32;
     readonly DaySky sky = new(new DaySkySettings { Ground = new(.125f, .111f, .083f), Latitude = 44, DayOfYear = 256, North = .38f });
     readonly Hud hud = new(640, 360);
     Typeface face = null!;
     ModelScene body = null!, coupe = null!, wheel = null!;
-    Mesh lamp = null!, dust = null!;
+    Mesh dust = null!;
 
     static Mesh Paint(Solid solid) => solid.With(new(Vector4.One, 0, .79f));
     Vector3 At(float s, float x, float y) => new(Road(s) + x, Height(s) + y, -s);
@@ -84,6 +89,12 @@ public sealed partial class ProjectGame
                 Vector3 tint = side == 0 ? new Vector3(1.17f, 1.07f, .96f) * track : new Vector3(.62f, .77f, .54f) * (.87f + .20f * Sin(x * .79f + s * .37f) * Cos(s * .15f));
                 if (car.Stage == 1) tint = new Vector3(2.14f, 2.42f, 2.72f) * (side == 0 ? track * .84f : 1);
                 if (car.Stage == 2) tint *= new Vector3(1.47f, .86f, .58f);
+                if (side != 0 && car.Stage != 1)
+                {
+                    float stratum = .5f + .24f * Sin(.17f * s + .83f * x) + .26f * Cos(.36f * s - .54f * x);
+                    float soil = Math.Clamp(.34f + .28f * (d - 6) + (stratum - .5f) * 1.6f, 0, 1);
+                    tint *= Vector3.Lerp(new(1.15f, .81f, .67f), new(.73f, .86f, .77f), soil);
+                }
                 float shade = .94f - .24f * Exp(-3 * (d - 4.56f) * (d - 4.56f)) + .06f * Sin(s * .31f + x) + .04f * Sin(s * 1.17f + 3 * x);
                 uint k = (uint)vertices.Count;
                 Vector2 uv = side == 0 ? new(x / 3.7f + .063f * Sin(.29f * s), s / 3.7f + .048f * Sin(1.33f * x + .2f * s)) : new((Road(s) + x) / 5, s / 5f);
@@ -160,9 +171,10 @@ public sealed partial class ProjectGame
     void BuildPass()
     {
         built = car.Stage;
-        sections.Clear(); closeScenery.Clear(); roadside.Clear(); routeLight.Clear();
+        Array.Clear(sections);
+        routeLight.Clear();
         for (int s = 0; s <= Length + LightSpacing; s += LightSpacing)
-            routeLight.Add(new LiveReflection(At(s, 0, 1.38f), new(18, 8, 16), 4, 64) { Layers = 1, Intensity = 1.1f });
+            routeLight.Add(new LiveReflection(At(s, 0, 1.38f), new(6, 3, 16), 1.8f, 64) { Layers = 1, Intensity = 1.1f });
         var assembly = typeof(ProjectGame).Assembly;
         var assets = library ??= Assets.Load(assembly);
         roadMap ??= new SurfaceMaps(Film("forest-track"), Film("forest-normal"));
@@ -178,6 +190,7 @@ public sealed partial class ProjectGame
         var forest = assets.Scene("forest");
         Mesh Scan(string id)
         {
+            if (scans.TryGetValue(id, out var loaded)) return loaded;
             var mesh = forest.Primitives.First(p => p.MeshName == id).Mesh;
             bool fir = id.StartsWith("fir-", StringComparison.Ordinal);
             if (!fir && !id.StartsWith("fern-", StringComparison.Ordinal)) return mesh;
@@ -196,7 +209,7 @@ public sealed partial class ProjectGame
                 verts[i] = v with { Color = new(shade * .94f, shade, shade * .87f, v.Color.W) };
             }
             // Preserve thin needle clusters when the GPU samples smaller mip levels.
-            return new Mesh(verts, mesh.Indices)
+            return scans[id] = new Mesh(verts, mesh.Indices)
             {
                 Material = leaf,
                 Uv1 = mesh.Uv1,
@@ -209,29 +222,28 @@ public sealed partial class ProjectGame
         var stone = Scan("mossy-0-1");
         var stump = Scan("stump-1");
         var font = assets.Font("race");
-        plate = Paint(Solid.Text("RX  07", font, .108f, .006f, true));
-        logo = Paint(Solid.Text("REDLINE", font, .127f, .008f, true));
+        plate ??= Paint(Solid.Text("RX  07", font, .108f, .006f, true));
+        logo ??= Paint(Solid.Text("REDLINE", font, .127f, .008f, true));
         mist ??= DustCard();
-        face = new(new FontFamily(font));
+        face ??= new(new FontFamily(font));
         var shale = Finishes.Find(assembly, "shale");
         var alloy = Finishes.Find(assembly, "alloy");
         var rubber = Finishes.Find(assembly, "rubber");
-        enamel ??= Detail("flake");
-        weave ??= Detail("twill");
+        enamel ??= FabricMap("flake");
+        weave ??= FabricMap("twill");
         var finish = new SurfaceMaps(enamel, alloy?.Normal);
         var twill = new SurfaceMaps(weave, rubber?.Normal);
-        Instruments(assets, twill);
+        if (body == null) Instruments(assets, twill);
         (SurfaceMaps?, float) Coat(ModelPrimitive p) => p.MaterialName switch
         {
             "Smoke" or "Ruby" or "Lens" => (null, 1),
-            "Graphite" => (twill, .97f),
-            _ => (finish, 1.95f)
+            "Graphite" => (twill, .2425f),
+            _ => (finish, .4875f)
         };
-        body = assets.Scene("lynx").WithFinish(Coat);
-        coupe = assets.Scene("kestrel").WithFinish(Coat);
-        wheel = assets.Scene("wheel").WithFinish(p => (p.MaterialName == "Rubber" ? rubber : alloy, .46f));
-        lamp = Solid.Box(new(.495f, .031f, .011f)).With(new(Ember, 0, .24f, Emissive: new(4, .03f, .005f)));
-        dust = Paint(Solid.Icosphere(1, 1));
+        body ??= assets.Scene("lynx").WithFinish(Coat);
+        coupe ??= assets.Scene("kestrel").WithFinish(Coat);
+        wheel ??= assets.Scene("wheel").WithFinish(p => (p.MaterialName == "Rubber" ? rubber : alloy, .46f));
+        dust ??= Paint(Solid.Icosphere(1, 1));
         var box = Paint(Solid.Box(Vector3.One));
         var trunk = Paint(Solid.Cylinder(.19f, 5, 8));
         var post = Paint(Solid.Capsule(.068f, 1.1f, 8, 3));
@@ -254,7 +266,7 @@ public sealed partial class ProjectGame
 
         var sapling = Scan("fir-young-3");
         var hoop = Paint(Solid.Torus(1.7f, .085f));
-        var grass = Paint(Solid.Cone(.026f, .44f, 3));
+        var grass = Sedge();
         // W-beam with two folded crests and returned edges.
         var railSteel = Solid.Extrude(Outline.Polygon([
             new(-.044f,-.159f),new(.044f,-.115f),new(.044f,-.079f),new(-.023f,-.019f),
@@ -265,9 +277,11 @@ public sealed partial class ProjectGame
         var wood = Solid.Cylinder(.22f, 5, 12).With(new(new(.19f, .082f, .029f, 1), 0, .96f));
         var cutEnd = Paint(Solid.Cylinder(.197f, .012f, 12));
         var ridge = Finishes.Apply(Paint(Solid.Sculpted(Sculpture.Sphere(1).Join(Sculpture.Sphere(.64f).Move(new(.62f, .51f, .14f)), .13f).Join(Sculpture.Sphere(.83f).Move(new(-.59f, -.26f, .187f)), .11f), 20)), granite with { BaseColor = granite.BaseColor! with { TexCoord = 1 }, Normal = granite.Normal! with { TexCoord = 1 } }, .31f);
-        var rng = new Random(142 + car.Stage);
-        for (int start = -100; start <= Length + 100; start += 100)
+        prepareSection = start =>
         {
+            RoadSection section = new();
+            var rng = new Random(142 + car.Stage + (start + 100) * 117);
+            var cover = new Random(3669 + start);
             Dictionary<Mesh, List<Instance>> groups = new();
             void Place(ModelScene model, Vector3 point, float scale, float yaw, Vector4 tint, Dictionary<Mesh, List<Instance>> target)
             {
@@ -285,7 +299,7 @@ public sealed partial class ProjectGame
                 for (int j = 0; j < 20; j++)
                 {
                     float s = strip + j;
-                    foreach (int side in new[] { -1, 1 })
+                    for (int side = -1; side <= 1; side += 2)
                     {
                         float d = side * (4.31f + seed.NextSingle() * 1.45f);
                         Vector4 tint = car.Stage switch { 1 => new(1.4f, 1.46f, 1.65f, 1), 2 => new(.89f, .58f, .27f, 1), _ => new(.56f, .69f, .37f, 1) };
@@ -300,7 +314,7 @@ public sealed partial class ProjectGame
                         }
                     }
                 }
-                closeScenery.Add((strip + 10, [.. near.Select(g => new Batch(g.Key, [.. g.Value]) { StaticTransforms = true, Layers = 4 })]));
+                section.closeScenery.Add((strip + 10, [.. near.Select(g => new Batch(g.Key, [.. g.Value]) { StaticTransforms = true, Layers = 4 })]));
             }
             void Add(Mesh mesh, Vector3 pos, Vector4 color, float scale = 1, float yaw = 0, Vector3? size = null)
             {
@@ -325,9 +339,9 @@ public sealed partial class ProjectGame
                 list.Add(new(CreateRotationX(PI / 2) * CreateRotationY(angle) * CreateTranslation(at), Vector4.One));
             }
             Add(Ground(start, roadSurface, 0), default, Vector4.One);
-            foreach (int side in new[] { -1, 1 }) Add(Ground(start, verge, side), default, Vector4.One);
+            for (int side = -1; side <= 1; side += 2) Add(Ground(start, verge, side), default, Vector4.One);
             for (int s = start; s < start + 100; s++)
-                foreach (int side in new[] { -1, 1 })
+                for (int side = -1; side <= 1; side += 2)
                 {
                     float edge = Barrier(s, side), next = Barrier(s + 1, side);
                     Vector3 a = At(s, edge, Rise(s, edge)), b = At(s + 1, next, Rise(s + 1, next));
@@ -398,13 +412,31 @@ public sealed partial class ProjectGame
                         Add(fern, Plant(standAt + 1.28f, -.09f), tint, k * 1.78f, s * .62f);
                     }
                     if (s % 2 == 0) Add(fern, Plant(5.3f + rng.NextSingle() * 1.25f), tint, k * 1.5f, s);
-                    for (int i = 0; i < 6; i++) Add(grass, Plant(4.97f + rng.NextSingle(), .08f) + new Vector3(0, 0, rng.NextSingle()), new(.26f, .25f, .068f, 1), k * rng.NextSingle(), s);
+                    float patch = .5f + .26f * Sin(.69f * s + side) + .24f * Sin(.17f * s - side);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float off = 4.83f + 2.3f * cover.NextSingle();
+                        var blade = Plant(off, -.02f) + new Vector3(0, 0, cover.NextSingle());
+                        var tone = car.Stage switch
+                        {
+                            1 => new Vector4(.54f, .46f, .32f, 1),
+                            2 => new Vector4(.41f, .22f, .064f, 1),
+                            _ => new Vector4(.205f, .26f, .073f, 1)
+                        };
+                        Add(grass, blade, tone, (.48f + patch) * (.47f + cover.NextSingle()), s + i * 2.1f);
+                    }
+                    if (s % 5 == 0)
+                    {
+                        float off = 8 + 8 * cover.NextSingle();
+                        Add(fern, Plant(off, -.18f), tint, 2.4f * k, s * .113f);
+                        Add(stone, Plant(off + 2, -.46f), tint, yaw: s * .79f, size: new(1.9f * k, .92f * k, 1.37f * k));
+                    }
                 }
             if (start >= 0 && start <= Length && start % 600 == 0)
             {
                 var gate = At(start, 0, 0);
                 Add(arch, gate, new(.061f, .067f, .074f, 1));
-                foreach (int side in new[] { -1, 1 })
+                for (int side = -1; side <= 1; side += 2)
                 {
                     Add(box, gate + new Vector3(side * 5, .64f, 0), new(.41f, .026f, .012f, 1), size: new(.82f, 1.28f, .85f));
                     for (int band = 0; band < 3; band++)
@@ -439,7 +471,7 @@ public sealed partial class ProjectGame
                 Add(tower, basePos, Coal);
                 Add(trunk, basePos + new Vector3(0, 2.6f, 0), Coal, 1.1f);
                 Add(roof, basePos + new Vector3(0, 5.2f, 0), Coal);
-                foreach (int side in new[] { -1, 1 })
+                for (int side = -1; side <= 1; side += 2)
                     foreach (int end in new[] { -1, 1 })
                     {
                         var corner = basePos + new Vector3(1.55f * side, 0, 1.55f * end);
@@ -466,16 +498,22 @@ public sealed partial class ProjectGame
                     continue;
                 }
                 Mesh? distant = kind switch { 0 => far[0], 1 => far[1], 2 or 3 => sapling, _ => null };
-                float radius = canopy ? 54 : mesh == bolt ? 25 : mesh == grass ? 35 : mesh == fern ? 52 : 74;
+                float radius = canopy ? 54 : mesh == bolt ? 25 : mesh == grass ? 39 : mesh == fern ? 46 : 65;
                 foreach (var part in instances.GroupBy(i => (int)Floor(-i.Model.M43 / 25)))
                 {
                     var buffer = part.ToArray();
-                    Batch Group(Mesh source) => new(source, buffer) { StaticTransforms = true, Layers = canopy ? 1 : 4 };
+                    Batch Group(Mesh source) => new(source, buffer)
+                    {
+                        StaticTransforms = true, Layers = canopy ? 1 : 4,
+                        // Distant shadow texels are wider than these details.
+                        ShadowCascades = mesh == bolt || mesh == grass ? 1 : mesh == fern ? 3 : Batch.AllCascades
+                    };
                     float centre = 25 * part.Key + 12.5f;
-                    roadside.Add((centre, Group(mesh), distant == null ? null : Group(distant), radius));
+                    section.roadside.Add((centre, Group(mesh), distant == null ? null : Group(distant), radius));
                 }
             }
-            sections.Add((start, [.. fixedParts]));
-        }
+            section.fixedParts = [.. fixedParts];
+            return section;
+        };
     }
 }

@@ -10,11 +10,11 @@ public sealed partial class ProjectGame
 {
     readonly LiveReflection garage = new(new(0, 1.31f, 0), new(3.6f, 2.4f, 4), .65f, 128) { Layers = 1 };
     TextureMap? enamel, weave;
-    static TextureMap Detail(string file)
+    static TextureMap FabricMap(string file)
     {
         using var stream = Assets.Open(typeof(ProjectGame).Assembly, file + ".jpg")!;
         var atlas = Assets.ReadJpeg(stream);
-        if (atlas.Width != 4096 || atlas.Height != 4096) throw new InvalidDataException(file);
+        if (atlas.Width != 1024 || atlas.Height != 1024) throw new InvalidDataException(file);
         return new(atlas, TexCoord: 1, Anisotropy: 8);
     }
 
@@ -56,45 +56,142 @@ public sealed partial class ProjectGame
             Uv1 = new Vector2[vertices.Count]
         };
     }
+    // Sculta writes every named part at the vehicle origin. Keep its authoring
+    // hierarchy in the GLB, but submit one mesh for each material and finish.
+    static Mesh[] Assemble(IEnumerable<Mesh> parts)
+    {
+        return [.. parts.GroupBy(m => (m.Material, m.Maps, m.Surface)).Select(group =>
+        {
+            var pieces = group.ToArray();
+            if (pieces.Length == 1) return pieces[0];
+            var vertices = new Vertex[pieces.Sum(p => p.VertexCount)];
+            var indices = new uint[pieces.Sum(p => p.IndexCount)];
+            var detail = new Vector2[vertices.Length];
+            int offset = 0, at = 0;
+            foreach (var piece in pieces)
+            {
+                piece.Vertices.CopyTo(vertices, offset);
+                piece.Uv1?.CopyTo(detail, offset);
+                foreach (uint index in piece.Indices) indices[at++] = index + (uint)offset;
+                offset += piece.VertexCount;
+            }
+            return new Mesh(vertices, indices) { Material = group.Key.Material, Maps = group.Key.Maps,
+                Surface = group.Key.Surface, Uv1 = detail };
+        })];
+    }
+
+    readonly DynamicInstances bodyPose = new(1), dirtPose = new(1), wheelPoses = new(4), carriers = new(4);
+    Mesh[]? rims, wheelDetail;
+    Mesh caliper = null!, lettering = null!;
+    ModelScene? wheelSource;
+
+    Mesh Sidewall()
+    {
+        var letters = Paint(Solid.Text("NORTHLINE", library!.Font("race"), .045f, .002f, true));
+        var points = letters.Vertices;
+        List<uint> front = [];
+        for (int i = 0; i < letters.IndexCount; i += 3)
+        {
+            uint a = letters.Indices[i], b = letters.Indices[i + 1], c = letters.Indices[i + 2];
+            if (points[a].Normal.Z > .99f) { front.Add(a); front.Add(b); front.Add(c); }
+        }
+        // Make the printed face follow the rolling radius. Local +Y faces
+        // out of the rim after Sculta's Z-up to Y-up conversion.
+        for (int i = 0; i < points.Length; i++)
+        {
+            var p = points[i].Position;
+            float a = p.X / .282f, r = p.Y + .266f;
+            points[i] = new(new(r * Sin(a), .135f + p.Z, -r * Cos(a)), Vector3.UnitY, Vector4.One, default);
+        }
+        return new(points, [.. front]) { Material = new PbrMaterial(new(.71f, .591f, .326f, 1), 0, .72f) };
+    }
+
+    void Wheels(Scene scene, Matrix4x4 frame, Matrix4x4 chassis, in Car before, in Car current, float blend)
+    {
+        if (wheelSource != wheel)
+        {
+            wheelSource = wheel;
+            static bool Basic(ModelPrimitive part) => part.MeshName is "Tyre" or "Rim" or "Spokes" or "Boss" or "Disc";
+            rims = Assemble(wheel.Primitives.Where(Basic).Select(p => p.Mesh));
+            wheelDetail = Assemble(wheel.Primitives.Where(p => !Basic(p) && p.MeshName != "Caliper").Select(p => p.Mesh));
+            caliper = wheel.Primitives.Single(p => p.MeshName == "Caliper").Mesh;
+            lettering = Sidewall();
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            int side = (i & 1) == 0 ? -1 : 1;
+            float hub = current.Tumbling ? 0 : float.Lerp(before.Hubs[i], current.Hubs[i], blend);
+            float yaw = (i < 2 ? -current.WheelAngle : 0) - current.Toe[i];
+            var mount = CreateRotationY(yaw) * CreateTranslation(side * .861f, .36f + hub, i < 2 ? -1.26f : 1.26f)
+                * (current.Tumbling ? frame : chassis);
+            var axis = CreateRotationZ(-side * PI / 2);
+            carriers[i] = new(axis * mount, Vector4.One);
+            wheelPoses[i] = new(axis * CreateRotationX(-float.Lerp(before.WheelSpin[i], current.WheelSpin[i], blend))
+                * mount, Vector4.One);
+        }
+        foreach (var part in rims!) scene.Batches.Add(wheelPoses.Bind(part));
+        bool close = countdown < 0 && !cameraChosen || car.Camera == 6 || car.Tumbling;
+        if (!close && (_detail == Detail.Low || car.Camera is 1 or 2 or 3 or 4)) return;
+        scene.Batches.Add(carriers.Bind(caliper));
+        foreach (var part in wheelDetail!) scene.Batches.Add(wheelPoses.Bind(part));
+        if (close || _detail == Detail.Ultra) scene.Batches.Add(wheelPoses.Bind(lettering, RenderPass.Color));
+    }
+
+    static readonly Vector3 RunningLight = new(.36f, .0015f, .0006f);
+    Mesh? stop, brightStop;
     Vertex[]? cleanDeposit;
     Vertex[][]? originals;
     int revision;
     Structure? panelCage;
     ModelScene? panelSource;
+
     void Shell(Scene scene, Matrix4x4 frame)
     {
         var source = car.Coupe ? coupe : body;
         var cage = car.Cage is { Peak: > .001f } ? car.Cage : null;
-        if (panels == null || panelCage != cage || panelSource != source)
+        if (panels == null || panelSource != source)
         {
             panelSource = source;
-            panelCage = cage;
-            var parts = source.Primitives.Where(p => p.MeshName is not ("Flash" or "Pinstripe" or "RacePlate" or "Lower" or "SpeedLine" or "Roundel")).ToArray();
-            panels = [.. parts.Select(p => Panel(p, cage != null))];
-            deposit = Deposit([..panels.Where((_,i)=>parts[i].MeshName is
-                "Body" or "Hull" or "Flares" or "Fenders" or "Liners" or "Sill" or "Sills" or "Flaps" or
-                "Diffuser" or "RearLip" or "BackRubber" or "Buffer" or "Tail" or "Panel" or "Plate" or "Intake" or "Grille")]);
-            cleanDeposit = cage == null ? null : deposit.Vertices.ToArray();
-            originals = cage == null ? null : [.. panels.Select(p => p.Vertices.ToArray())];
+            // Prepare long edges once on selection. A first contact can now
+            // update the same vertex buffers without rebuilding any topology.
+            var parts = source.Primitives.Select(part => (part.MeshName, Mesh: Panel(part))).ToArray();
+            deposit = Deposit([.. parts.Where(p => p.MeshName is
+                "Body" or "Hull" or "Flares" or "Fenders" or "Liners" or "Sill" or "Sills" or "Flaps" or "FlareFoot" or
+                "Diffuser" or "RearLip" or "BackRubber" or "Buffer" or "Tail" or "Panel" or "Plate" or "Intake" or "Grille")
+                .Select(p => p.Mesh)]);
+            panels = Assemble(parts.Select(p => p.Mesh));
+            stop = panels.Single(p => p.Material!.Value.Emissive == RunningLight);
+            brightStop = new(stop.Vertices, stop.Indices)
+            {
+                Material = stop.Material!.Value with { Emissive = new(4.8f, .034f, .006f) },
+                Maps = stop.Maps, Uv1 = stop.Uv1
+            };
+            cleanDeposit = [.. deposit.Vertices];
+            originals = [.. panels.Select(p => p.Vertices.ToArray())];
+            panelCage = null;
             revision = -1;
         }
-        if (cage != null && revision != cage.Revision)
+        if (panelCage != cage || revision != (cage?.Revision ?? -1))
         {
-            revision = cage.Revision;
+            panelCage = cage;
+            revision = cage?.Revision ?? -1;
             BendPanel(deposit!, cleanDeposit!, cage);
             for (int i = 0; i < panels.Length; i++) BendPanel(panels[i], originals![i], cage);
         }
         if (car.Soiling > .005f)
         {
             Vector3 pigment = car.Stage switch { 1 => new(1.58f, 1.81f, 2.24f), 2 => new(.41f, .21f, .095f), _ => new(.93f, .77f, .60f) };
-            float opacity = .89f * Sqrt(car.Soiling);
-            scene.Batches.Add(new Batch(deposit!, [new(frame, new Vector4(pigment, opacity))]) { Layers = 2, Passes = RenderPass.Transparent });
+            dirtPose[0] = new(frame, new Vector4(pigment, .89f * Sqrt(car.Soiling)));
+            scene.Batches.Add(dirtPose.Bind(deposit!, RenderPass.Transparent));
         }
-        foreach (var panel in panels) scene.Batches.Add(new Batch(panel, [new(frame, Vector4.One)]) { Layers = 2, Passes = panel.Maps?.Alpha == AlphaMode.Blend ? RenderPass.Transparent : RenderPass.Both });
+        bodyPose[0] = new(frame, Vector4.One);
+        foreach (var panel in panels)
+        {
+            var mesh = car.Brake && panel == stop ? brightStop! : panel;
+            scene.Batches.Add(bodyPose.Bind(mesh, mesh.Maps?.Translucent == true ? RenderPass.Transparent : RenderPass.Both));
+        }
     }
 
-    // Sculta exports these parts at a shared origin. Split long edges of
-    // the flat panels before bending them. Reuse buffers between impacts.
     TextureMap? ocean, scarlet;
     static TextureMap Film(string name)
     {
@@ -112,8 +209,13 @@ public sealed partial class ProjectGame
         uint[] triangles = new uint[m.Indices.Length];
         for (int i = 0; i < triangles.Length; i += 3)
         {
-            float X(int j) => m.Vertices[m.Indices[i + j]].Position.X;
-            int side = X(0) + X(1) + X(2) > 0 ? 1 : 0;
+            var a = m.Vertices[m.Indices[i]];
+            var b = m.Vertices[m.Indices[i + 1]];
+            var c = m.Vertices[m.Indices[i + 2]];
+            // Side sponsors cannot run across the horizontal bonnet.
+            // Pick a plain patch of the very same vinyl for the top faces.
+            bool top = a.Normal.Y + b.Normal.Y + c.Normal.Y > 2 && a.Position.Z + b.Position.Z + c.Position.Z < -1.5f;
+            int side = top ? 2 : a.Position.X + b.Position.X + c.Position.X > 0 ? 1 : 0;
             for (int j = i; j < i + 3; j++)
             {
                 uint index = m.Indices[j];
@@ -123,7 +225,7 @@ public sealed partial class ProjectGame
                     var v = m.Vertices[index];
                     var p = v.Position;
                     float y = Math.Clamp((1.12f - p.Y) / 1.15f, .01f, .99f);
-                    points.Add(v with { Color = Vector4.One, UV = new(.5f + p.Z / 4.6f, .5f * (y + side)) });
+                    points.Add(v with { Color = Vector4.One, UV = top ? new(.04f, .025f) : new(.5f + p.Z / 4.6f, .5f * (y + side)) });
                     detail.Add(m.Uv1?[index] ?? default);
                 }
                 triangles[j] = id;
@@ -132,18 +234,21 @@ public sealed partial class ProjectGame
         return new([.. points], triangles) { Maps = new SurfaceMaps(film, m.Maps?.Normal), Uv1 = [.. detail], Surface = m.Surface };
     }
 
-    Mesh Panel(ModelPrimitive part, bool flexible)
+    Mesh Panel(ModelPrimitive part)
     {
         var mesh = Geometry.RemoveDegenerateTriangles(part.Mesh);
         var mat = mesh.Material!.Value;
         mat = part.MaterialName switch
         {
-            "Smoke" => mat with { BaseColor = new(.025f, .063f, .081f, .703f), Metallic = .46f, Roughness = .109f },
-            "Lens" => mat with { Emissive = new(.63f, .76f, 1) },
+            "Smoke" => mat with { BaseColor = new(.022f, .049f, .063f, .814f), Metallic = .26f, Roughness = .088f },
+            "Lens" => mat with { Emissive = new(.83f, .94f, 1.1f), Roughness = .088f },
             "Graphite" => mat with { Roughness = .49f, NormalScale = .28f },
-            "Ruby" => mat with { Emissive = new(.49f, .008f, .003f) },
-            "Atlantic" or "Rosso" => mat with { Metallic = .37f, Roughness = .195f, NormalScale = .18f },
-            "Pearl" => mat with { NormalScale = .24f },
+            "Signal" => mat with { Emissive = RunningLight },
+            "Silvered" => mat with { NormalScale = 0 },
+            "Garnet" => mat with { NormalScale = .025f },
+            "Ruby" => mat with { Roughness = .31f },
+            "Atlantic" or "Rosso" => mat with { Metallic = .31f, Roughness = .166f, NormalScale = .058f },
+            "Pearl" => mat with { NormalScale = .075f },
             _ => mat
         };
         if (part.MaterialName == "Smoke")
@@ -151,9 +256,8 @@ public sealed partial class ProjectGame
         if (part.MeshName is "Body" or "Hull" or "Flares" or "Fenders")
         {
             mesh = Wrap(mesh, car.Coupe ? scarlet ??= Film("scarlet") : ocean ??= Film("ocean"));
-            mat = mat with { BaseColor = Vector4.One, Roughness = .225f, Metallic = .25f };
+            mat = mat with { BaseColor = Vector4.One, Roughness = .18f, Metallic = .31f, NormalScale = .057f };
         }
-        if (!flexible) return new(mesh.Vertices, mesh.Indices) { Material = mat, Maps = mesh.Maps, Uv1 = mesh.Uv1, Surface = mesh.Surface };
         List<Vertex> verts = [.. mesh.Vertices];
         List<Vector2> uv = mesh.Uv1 == null ? new(new Vector2[verts.Count]) : [.. mesh.Uv1];
         List<uint> indices = [];
@@ -162,7 +266,7 @@ public sealed partial class ProjectGame
         void Split(int a, int b, int c, int level)
         {
             float ab = Distance(a, b), bc = Distance(b, c), ca = Distance(c, a);
-            if (level >= 7 || Max(ab, Max(bc, ca)) < .038f)
+            if (level >= 6 || Max(ab, Max(bc, ca)) < .095f)
             { indices.Add((uint)a); indices.Add((uint)b); indices.Add((uint)c); return; }
             if (bc > ab && bc >= ca) (a, b, c) = (b, c, a);
             else if (ca > ab) (a, b, c) = (c, a, b);
@@ -172,7 +276,7 @@ public sealed partial class ProjectGame
                 m = verts.Count;
                 middle[key] = m;
                 var x = verts[a]; var y = verts[b];
-                verts.Add(new((x.Position + y.Position) * .5f, Vector3.Normalize(x.Normal + y.Normal), (x.Color + y.Color) * .5f, (x.UV + y.UV) * .5f));
+                verts.Add(new((x.Position + y.Position) * .5f, x.Normal == -y.Normal ? x.Normal : Vector3.Normalize(x.Normal + y.Normal), (x.Color + y.Color) * .5f, (x.UV + y.UV) * .5f));
                 uv.Add((uv[a] + uv[b]) * .5f);
             }
             Split(a, m, c, level + 1); Split(m, b, c, level + 1);
@@ -180,20 +284,51 @@ public sealed partial class ProjectGame
         for (int j = 0; j < mesh.Indices.Length; j += 3) Split((int)mesh.Indices[j], (int)mesh.Indices[j + 1], (int)mesh.Indices[j + 2], 0);
         return new([.. verts], [.. indices]) { Material = mat, Maps = mesh.Maps, Uv1 = [.. uv], Surface = mesh.Surface };
     }
-    static void BendPanel(Mesh panel, Vertex[] rest, Structure dents)
+    sealed partial class Structure
+    {
+        // Evaluate the same trilinear cage and crease as Skin, with their
+        // spatial derivatives. One lookup per vertex replaces three finite
+        // difference samples and keeps the pressed flanks smooth after impact.
+        public Vertex Bend(in Vertex vertex)
+        {
+            var p = vertex.Position;
+            float u = Math.Clamp(1 + p.X / .76f, 0, 2);
+            float v = Math.Clamp(2 + 2 * p.Z / half, 0, 4);
+            float w = Math.Clamp((p.Y - .31f) / .48f, 0, 2);
+            int x = Math.Min(1, (int)u), z = Math.Min(3, (int)v), y = Math.Min(1, (int)w);
+            int i = x + 3 * z + y * 15;
+            float a = u - x, b = v - z, c = w - y;
+            Vector3 Row(int k) => Vector3.Lerp(Offset[k], Offset[k + 1], a);
+            Vector3 SpanX(int k) => Offset[k + 1] - Offset[k];
+            var r0 = Row(i); var r1 = Row(i + 3); var r2 = Row(i + 15); var r3 = Row(i + 18);
+            var low = Vector3.Lerp(r0, r1, b);
+            var high = Vector3.Lerp(r2, r3, b);
+            var d = Vector3.Lerp(low, high, c);
+            Vector3 dx = u is > 0 and < 2 ? Vector3.Lerp(Vector3.Lerp(SpanX(i), SpanX(i + 3), b),
+                Vector3.Lerp(SpanX(i + 15), SpanX(i + 18), b), c) / .76f : default;
+            Vector3 dy = w is > 0 and < 2 ? (high - low) / .48f : default;
+            Vector3 dz = v is > 0 and < 4 ? Vector3.Lerp(r1 - r0, r3 - r2, c) * (2 / half) : default;
+            var (sa, ca) = SinCos(20 * p.Z + 12 * p.X);
+            var (sb, cb) = SinCos(17 * p.Y);
+            float e = d.LengthSquared(), crease = e * sa * cb;
+            var fold = new Vector3(.13f * p.X, .32f, -.09f * p.Z);
+            var q = p + d + fold * crease;
+            dx += Vector3.UnitX * (1 + .13f * crease) + fold * (2 * Vector3.Dot(d, dx) * sa * cb + e * 12 * ca * cb);
+            dy += Vector3.UnitY + fold * (2 * Vector3.Dot(d, dy) * sa * cb - e * 17 * sa * sb);
+            dz += Vector3.UnitZ * (1 - .09f * crease) + fold * (2 * Vector3.Dot(d, dz) * sa * cb + e * 20 * ca * cb);
+            var n = vertex.Normal;
+            var normal = n.X * Vector3.Cross(dy, dz) + n.Y * Vector3.Cross(dz, dx) + n.Z * Vector3.Cross(dx, dy);
+            float shade = 1 - Math.Clamp((Vector3.Distance(p, q) - .05f) * 3, 0, .72f);
+            return vertex with { Position = q, Normal = normal.LengthSquared() > 1e-12f ? Vector3.Normalize(normal) : n,
+                Color = vertex.Color * new Vector4(shade, shade, shade, 1) };
+        }
+    }
+
+    static void BendPanel(Mesh panel, Vertex[] rest, Structure? dents)
     {
         var verts = panel.Vertices;
-        for (int i = 0; i < verts.Length; i++)
-        {
-            var vertex = rest[i]; var p = vertex.Position;
-            var q = Crumple(p, dents);
-            var n = vertex.Normal;
-            var t = Vector3.Normalize(Vector3.Cross(n, Abs(n.Y) < .94f ? Vector3.UnitY : Vector3.UnitX));
-            var b = Vector3.Cross(n, t);
-            var normal = Vector3.Normalize(Vector3.Cross(Crumple(p + .002f * t, dents) - q, Crumple(p + .002f * b, dents) - q));
-            float scuff = Math.Clamp((Vector3.Distance(p, q) - .05f) * 3, 0, .72f);
-            verts[i] = vertex with { Position = q, Normal = normal, Color = vertex.Color * new Vector4(1 - scuff, 1 - scuff, 1 - scuff, 1) };
-        }
+        if (dents == null) rest.CopyTo(verts, 0);
+        else for (int i = 0; i < verts.Length; i++) verts[i] = dents.Bend(rest[i]);
         panel.MarkVerticesChanged();
     }
 

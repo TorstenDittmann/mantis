@@ -1,10 +1,25 @@
 using System.Numerics;
+using Mantis.Game;
 using static System.MathF;
 
 namespace MantisProject;
 
 public sealed partial class ProjectGame
 {
+    public override CommandBindings Bindings { get; } = RacingControls();
+
+    static CommandBindings RacingControls()
+    {
+        // Record two independent pedals through existing continuous command axes.
+        // Keep the original stick, WASD and arrow inputs for one-pedal driving.
+        Dictionary<string, string> map = new(CommandBindings.Default.Map)
+        {
+            ["PadRightTrigger"] = "Forward",
+            ["PadLeftTrigger"] = "LeanLeft"
+        };
+        return CommandBindings.Create(map).Remap("Tab", "KeyG").Remap("Mouse2", "KeyB");
+    }
+
     // Deterministic stage furniture shared by the renderer and the contact solver.
     static bool Guard(int s, int side) => s >= 0 && (s % 600 < 28 || ((s / 36 + side + 3) % 5 == 0));
     static float Barrier(int s, int side)
@@ -18,21 +33,44 @@ public sealed partial class ProjectGame
 
     partial struct Car
     {
+        // Tread speed in m/s. A rolling tyre relaxes towards the slip needed
+        // to carry its share of the drive force. Excess torque spins it up, or
+        // locks it under the handbrake. A lifted wheel keeps its momentum.
+        float RotateTyre(int i, float dt, float demand, float traction, float grip, float response)
+        {
+            float rolling = Speed - (i % 2 == 0 ? -TrackHalf : TrackHalf) * YawRate;
+            float tread = treadSpeed[i];
+            bool locking = i >= 2 && EBrake > 0;
+            if (grip > .001f)
+            {
+                float slip = .105f * traction / grip;
+                float relaxation = locking ? response * (1 - EBrake) : response;
+                tread = float.Lerp(tread, rolling + Abs(rolling) * slip, relaxation);
+            }
+            // Wheel inertia 1.36 kg m², 0.36 m radius, forces per 1220 kg.
+            tread += (demand - traction) * (1220 * .36f * .36f / 1.36f) * dt;
+            if ((locking || BrakePressure > 0) && tread * rolling < 0) tread = 0;
+            treadSpeed[i] = Math.Clamp(tread, -65, 65);
+            WheelSpin[i] += treadSpeed[i] * (dt / .36f);
+            return locking ? Math.Clamp(1 - Abs(tread) / Max(.5f, Abs(rolling)), 0, 1) : 0;
+        }
+
         const float TrackHalf = .861f, WheelbaseHalf = 1.26f;
         public static int Corner(int side, int end) => (side > 0 ? 1 : 0) + (end > 0 ? 2 : 0);
 
-        readonly float Foot(int i)
+        readonly float Foot(int i, float sn, float cs)
         {
             float x = (i % 2 == 0 ? -1 : 1) * TrackHalf, z = (i < 2 ? 1 : -1) * WheelbaseHalf;
-            float station = S + Cos(Heading) * z - Sin(Heading) * x;
-            float lateral = X + Sin(Heading) * z + Cos(Heading) * x - Road(station);
+            float station = S + cs * z - sn * x;
+            float lateral = X + sn * z + cs * x - Road(station);
             return Height(station) + Rise(station, lateral);
         }
 
         public void Settle()
         {
             Hubs = default;
-            for (int i = 0; i < 4; i++) Hubs[i] = Foot(i);
+            float sn = Sin(Heading), cs = Cos(Heading);
+            for (int i = 0; i < 4; i++) Hubs[i] = Foot(i, sn, cs);
             BodyY = (Hubs.X + Hubs.Y + Hubs.Z + Hubs.W) * .25f;
             Pitch = (Hubs.X + Hubs.Y - Hubs.Z - Hubs.W) / (4 * WheelbaseHalf);
             Roll = (Hubs.Y + Hubs.W - Hubs.X - Hubs.Z) / (4 * TrackHalf);
@@ -44,7 +82,7 @@ public sealed partial class ProjectGame
 
         // 1220 kg sprung mass, 200 mm travel. A corner at full droop
         // carries no load until its tyre reaches the surface again.
-        void Springs(float dt, float lateral)
+        void Springs(float dt, float lateral, float sn, float cs)
         {
             const float mass = 1220, gravity = 9.81f;
             float lift = 0, rollMoment = 0, pitchMoment = 0;
@@ -54,7 +92,7 @@ public sealed partial class ProjectGame
             {
                 float arm = (i % 2 == 0 ? -1 : 1) * TrackHalf;
                 float rest = BodyY + arm * Roll + (i < 2 ? 1 : -1) * WheelbaseHalf * Pitch;
-                float ground = Foot(i);
+                float ground = Foot(i, sn, cs);
                 Hubs[i] = Max(ground, rest - .085f);
                 travel[i] = .085f + ground - rest;
                 if (travel[i] > 0) Grounded++;
@@ -119,55 +157,92 @@ public sealed partial class ProjectGame
             RollRate = Math.Clamp(RollRate + torque * impulse / .47f, -10, 10);
             PitchRate = Math.Clamp(PitchRate - height * nf * impulse / 1.44f, -2.6f, 2.6f);
             ImpactAt(node, Vector3.TransformNormal(new(nx, 0, -nf), Matrix4x4.Transpose(Attitude)), closing, impulse);
-            if (!Tumbling && Abs(RollRate) > 3.45f)
-            {
-                Tumbling = true;
-                HeaveRate = Max(HeaveRate, Min(3.8f, .43f * Abs(RollRate)));
-            }
+            // Switch to full ground contacts without injecting an upward launch.
+            // Any lift must come from the suspension or the next wheel impulse.
+            if (Abs(RollRate) > 3.45f) Tumbling = true;
         }
+
+        readonly record struct ContactPatch(int Node, Vector3 Arm, Vector2 Normal, float Depth);
 
         void Collide()
         {
-            if (Abs(Offset) < 1.8f) return;
-            Cage ??= new(Coupe);
+            float offset = Offset;
+            // The closest obstacle centre is 5.2 m off the centreline. The
+            // maximum road slope is 1.05, and the outermost node is within
+            // 2.28 m of the mass centre plus up to .49 m of deformation.
+            if (Abs(offset) < (Cage == null ? 1.1f : .35f)) return;
             float sn = Sin(Heading), cs = Cos(Heading);
             var rotation = Attitude;
-            float deepest = 0;
-            int hit = -1;
-            Vector2 normal = default;
-            Vector3 arm = default;
+            // Project the rotated body box onto the local road normal. The
+            // allowance covers curvature over the car and both contact radii.
+            float slope = Slope(S);
+            var axis = Vector3.TransformNormal(new(cs + slope * sn, 0, slope * cs - sn), Matrix4x4.Transpose(rotation));
+            float reach = Abs(axis.X) * .786f + Abs(axis.Y) * .806f + Abs(axis.Z) * Structure.Half(Coupe)
+                + axis.Length() * (.205f + .33f + (Cage?.Peak ?? 0)) + .34f;
+            if (Abs(offset) + reach < 5.2f) return;
+
+            // All 45 nodes can only reach ten neighbouring station samples.
+            int origin = (int)Floor(S) - 4, side = offset > 0 ? 1 : -1;
+            Span<Vector2> rail = stackalloc Vector2[10];
+            Span<float> road = stackalloc float[10];
+            for (int j = 0; j < rail.Length; j++)
+            {
+                int s = origin + j;
+                road[j] = Road(s);
+                rail[j] = new(road[j] + Barrier(s, side), s);
+            }
+            Span<ContactPatch> rows = stackalloc ContactPatch[5];
+            rows.Clear();
+            ContactPatch first = default;
+            var rest = Structure.Shape(Coupe);
             for (int i = 0; i < Structure.Count; i++)
             {
-                var r = Vector3.TransformNormal(Cage.At(i) - Vector3.UnitY * Center, rotation);
+                var r = Vector3.TransformNormal((Cage?.At(i) ?? rest[i]) - Vector3.UnitY * Center, rotation);
                 Vector2 p = new(X + cs * r.X - sn * r.Z, S - sn * r.X - cs * r.Z);
                 float off = p.X - Road(p.Y);
-                int side = off > 0 ? 1 : -1;
+                if (side * off < 4) continue;
                 float h = BodyY + Center + r.Y - Height(p.Y) - Rise(p.Y, off);
                 int near = (int)Floor(p.Y);
+                int row = i / 3 % 5;
+                var best = rows[row];
                 for (int s = near - 1; s <= near + 1; s++)
                 {
-                    Vector2 a = new(Road(s) + Barrier(s, side), s);
-                    Vector2 b = new(Road(s + 1) + Barrier(s + 1, side), s + 1);
-                    var ab = b - a;
+                    int k = s - origin;
+                    Vector2 a = rail[k], ab = rail[k + 1] - a;
                     if (h < 1.13f || Abs(off) > 8.8f) Test(a + ab * Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1), .115f);
-                    if (s % 11 == 0 && h < 1) Test(new(Road(s) + side * 6.7f, s), .52f);
-                    if (s % 19 == 0 && h < 1) Test(new(Road(s) + side * 7, s), .36f);
-                    if (s % 2 == 0) Test(new(Road(s) + side * Tree(s, side), s), .27f);
-                    if (s % 600 == 0) Test(new(Road(s) + side * 5.2f, s), .33f);
+                    if (s % 11 == 0 && h < 1) Test(new(road[k] + side * 6.7f, s), .52f);
+                    if (s % 19 == 0 && h < 1) Test(new(road[k] + side * 7, s), .36f);
+                    if (s % 2 == 0) Test(new(road[k] + side * Tree(s, side), s), .27f);
+                    if (s % 600 == 0) Test(new(road[k] + side * 5.2f, s), .33f);
                 }
+                rows[row] = best;
+                if (best.Depth > first.Depth) first = best;
                 void Test(Vector2 center, float radius)
                 {
                     Vector2 delta = p - center;
                     float length = delta.Length();
                     float depth = radius + Structure.Radius(i) - length;
-                    if (depth <= deepest || length < .00001f) return;
-                    deepest = depth;
-                    normal = delta / length;
-                    hit = i;
-                    arm = r;
+                    if (depth > best.Depth && length >= .00001f)
+                        best = new(i, r, delta / length, depth);
                 }
             }
-            if (hit >= 0) Contact(hit, arm, normal, deepest);
+            if (first.Depth <= 0) return;
+            Cage ??= new(Coupe);
+            Contact(first.Node, first.Arm, first.Normal, first.Depth);
+            // Resolve a second separated contact against the updated velocity.
+            // Subtract the first positional correction to avoid double ejection.
+            ContactPatch second = default;
+            foreach (var other in rows)
+            {
+                if (other.Depth <= second.Depth || Vector3.DistanceSquared(first.Arm, other.Arm) < 1.44f) continue;
+                float remaining = other.Depth - first.Depth * Vector2.Dot(other.Normal, first.Normal);
+                if (remaining >= -.004f) second = other;
+            }
+            if (second.Depth > 0)
+            {
+                float depth = second.Depth - first.Depth * Vector2.Dot(second.Normal, first.Normal);
+                Contact(second.Node, second.Arm, second.Normal, Max(0, depth));
+            }
             S = Math.Clamp(S, -4, Length);
         }
 

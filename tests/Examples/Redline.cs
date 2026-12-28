@@ -17,6 +17,7 @@ sealed class Redline : Example
         Check.That(early > 0 && late > early && late <= 1, "Road spray accumulates during the stage");
         var corners = State(frames, 342)["vehicle"]!["compression"]!.AsArray().Select(v => (double)v!).ToArray();
         Check.That(corners.Length == 4 && corners.Max() - corners.Min() > .002, "Independent spring travel");
+        VerifyPedals(frames);
         // Depart under power, coast into the shoulder, settle on the roof, recover.
         var inputs = new System.Text.Json.Nodes.JsonArray();
         for (int i = 1; i <= 611; i++)
@@ -35,6 +36,8 @@ sealed class Redline : Example
         var upright = Run(0, "--no-build", "--replay", roll, "--until", 611)["state"]!["vehicle"]!;
         Check.That(!(bool)upright["tumbling"]! && (int)upright["recoveries"]! == 1 &&
             Same(roof["damage"], upright["damage"]), "Recover without repairing");
+        Check.That(roof["toe"]!.AsArray().Any(t => Math.Abs((double)t!) > .005) && Same(roof["toe"], upright["toe"]),
+            "Plastic suspension damage survives recovery");
 
         // Strike each guardrail, then request a recovery. A hit itself must not teleport the car.
         foreach (int side in new[] { -1, 1 })
@@ -58,5 +61,44 @@ sealed class Redline : Example
                 (int)recovered["timeTicks"]! == 420, "Manual recovery");
             Check.That(JsonSerializer.Serialize(recovered["crush"]) == JsonSerializer.Serialize(hit["crush"]), "Dents survive recovery");
         }
+    }
+
+    void VerifyPedals(System.Text.Json.Nodes.JsonArray frames)
+    {
+        // Use the same approach and steering. Hold a quarter throttle while
+        // varying only the other pedal, then compare a rear-wheel lockup.
+        double Speed(double pressure, bool handbrake = false)
+        {
+            var tape = new System.Text.Json.Nodes.JsonArray();
+            for (int tick = 1; tick <= 400; tick++)
+            {
+                var input = tick <= 340 ? frames[tick]!["input"]!.DeepClone() :
+                    JsonSerializer.SerializeToNode(new
+                    {
+                        moveX = tick <= 365 ? .3 : 0, moveY = .25, lean = -pressure,
+                        held = handbrake ? new[] { "jump" } : [],
+                        pressed = handbrake && tick is 390 or 400 ? new[] { "prone" } : []
+                    });
+                tape.Add(new System.Text.Json.Nodes.JsonObject { ["tick"] = tick, ["input"] = input });
+            }
+            string file = Path.Combine(Scratch, "pedals.json"), trace = Path.Combine(Scratch, $"lock-{pressure}.json");
+            File.WriteAllText(file, tape.ToJsonString());
+            var end = Run(0, "--no-build", "--replay", file, "--until", 400, "--verify", "--save", trace)["state"]!["vehicle"]!;
+            Check.That(Math.Abs((double)end["brakePressure"]! - pressure) < .0001 && (int)end["impacts"]! == 0,
+                "Independent brake pressure");
+            if (handbrake)
+            {
+                var before = State(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray(), 380)["vehicle"]!;
+                for (int i = 0; i < 4; i++)
+                {
+                    double spin = (double)end["wheelSpin"]![i]! - (double)before["wheelSpin"]![i]!;
+                    Check.That(i < 2 ? spin > 1 : Math.Abs(spin) < .01, "Rear lock with rolling fronts");
+                }
+                Check.That((int)end["assist"]! == 2 && (double)end["slip"]! > .1, "Adjustable assist during slide");
+            }
+            return (double)end["speed"]!;
+        }
+        double light = Speed(.3), full = Speed(1), slide = Speed(0, true);
+        Check.That(full + 2 < slide && slide < light, "Progressive left-foot braking");
     }
 }

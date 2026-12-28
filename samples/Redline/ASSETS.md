@@ -2,7 +2,11 @@ The forest models and ground textures are CC0 assets by Poly Haven, packaged by 
 
 Snow, wet soil and rock surface pairs are CC0 Poly Haven scans (snow_02, brown_mud_03, rock_face_03) from samples/Slipface. See samples/Slipface/ASSETS.md.
 
-The 4096 × 4096 flake.jpg and twill.jpg albedo maps are original MIT assets generated with Art/textures.py.
+The 1024 × 1024 flake.jpg and twill.jpg detail maps are original MIT assets generated with Art/textures.py. These seamless finishes tile independently of the livery.
+
+Edit the pressed panels, lamp housings and lenses in `Art/lynx.sculta` and `Art/kestrel.sculta`. The `Signal` material identifies the stop lamps. The swept spokes, gravel tread and fixed `Caliper` are in `Art/wheel.sculta`. Keep the parts at a shared origin so the game can group them by finish before deformation. Mantis bends the included Chakra Petch lettering around the sidewall at load time.
+
+Follow the [Sculta setup](../../docs/sculta.md#install-the-optional-compiler) for the locked compiler. Run `dotnet run tools/sample_models.cs -- --project Redline --write` at the repository root to update the three matching GLBs, then `dotnet run tools/sample_models.cs -- --check` to compare every sample against its source.
 
 The meadow grass patch, grass clump, sugar maple, plane tree and hay barn are CC0 models from Tevy, packaged by the Mantis Touchdown sample. See https://tevy.dev/models/meadow-grass-patch, https://tevy.dev/models/grass-clump, https://tevy.dev/models/sugar-maple, https://tevy.dev/models/plane-tree and https://tevy.dev/models/hay-barn.
 

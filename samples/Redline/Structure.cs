@@ -7,32 +7,49 @@ public sealed partial class ProjectGame
 {
     // A floating-frame mass-spring lattice. The chassis carries the bulk
     // momentum. Node motion is relative to it, in metres and seconds.
-    sealed class Structure
+    sealed partial class Structure
     {
         public const int Count = 45;
-        public readonly Vector3[] Rest = new Vector3[Count], Offset = new Vector3[Count];
+        public readonly Vector3[] Rest, Offset = new Vector3[Count];
         readonly Vector3[] velocity = new Vector3[Count], forces = new Vector3[Count], mounts = new Vector3[Count];
         struct Beam(int a, int b, float length, float stiffness)
         {
             public int A = a, B = b;
             public float Original = length, Length = length, K = stiffness;
+            public bool Plastic;
         }
         readonly Beam[] beams;
         public int Revision, Yielded;
         public float Peak;
         int awake;
         readonly float half;
-        public Structure(bool coupe)
+        // Share the neutral cage across runs. Elastic and plastic state belongs
+        // exclusively to the struck vehicle and is allocated on first contact.
+        static readonly Vector3[] Hatch = Layout(false), Coupe = Layout(true);
+        public static float Half(bool coupe) => coupe ? 1.975f : 1.84f;
+        public static ReadOnlySpan<Vector3> Shape(bool coupe) => coupe ? Coupe : Hatch;
+        static Vector3[] Layout(bool coupe)
         {
-            half = coupe ? 1.975f : 1.84f;
-            List<Beam> links = [];
+            Vector3[] nodes = new Vector3[Count];
             // Rows from nose to tail, three across, three layers. The top
             // follows the hood, pillars and crown. Brace faces diagonally.
             for (int i = 0; i < Count; i++)
             {
                 int x = i % 3 - 1, z = i / 3 % 5 - 2, layer = i / 15;
                 float y = layer switch { 0 => .311f, 1 => .722f, _ => Abs(z) == 2 ? .824f : z == -1 ? 1.00f : coupe ? 1.304f : 1.416f };
-                Rest[i] = new(x * (layer == 2 ? .636f : Abs(z) == 2 ? .688f : .786f), y, z * half * .5f);
+                nodes[i] = new(x * (layer == 2 ? .636f : Abs(z) == 2 ? .688f : .786f), y, z * Half(coupe) * .5f);
+            }
+            return nodes;
+        }
+
+        public Structure(bool coupe)
+        {
+            half = Half(coupe);
+            Rest = coupe ? Coupe : Hatch;
+            List<Beam> links = new(232);
+            for (int i = 0; i < Count; i++)
+            {
+                int z = i / 3 % 5 - 2, layer = i / 15;
                 for (int j = 0; j < i; j++)
                 {
                     int dx = Math.Abs(j % 3 - i % 3), dz = Math.Abs(j / 3 % 5 - i / 3 % 5), dy = Math.Abs(j / 15 - layer);
@@ -74,7 +91,7 @@ public sealed partial class ProjectGame
                     float yield = b.Original * (b.K < 10000 ? .042f : .072f);
                     if (Abs(e) > yield)
                     {
-                        if (b.Original == b.Length) Yielded++;
+                        if (!b.Plastic) { b.Plastic = true; Yielded++; }
                         b.Length = Math.Clamp(b.Length + .24f * (e - CopySign(yield, e)), b.Original * .46f, b.Original * 1.23f);
                     }
                     var f = axis * (b.K * (l - b.Length) + 84 * Vector3.Dot(axis, velocity[b.B] - velocity[b.A]));
@@ -100,6 +117,22 @@ public sealed partial class ProjectGame
                 }
             }
             if (awake > 89 || awake % 6 == 0) Revision++;
+        }
+        // The lower suspension pickup relative to the centre of its crossmember.
+        // Use plastic mount displacement, never the peak transient skin deflection.
+        public Vector4 Alignment()
+        {
+            Vector4 toe = default;
+            for (int i = 0; i < 4; i++)
+            {
+                int side = i % 2 == 0 ? -1 : 1;
+                int middle = i < 2 ? 4 : 10;
+                var shift = mounts[middle + side] - mounts[middle];
+                float deflection = side * shift.Z + .35f * shift.X;
+                // 2 mm of bushing compliance before the tie rod pulls the wheel.
+                toe[i] = CopySign(Min(.14f, Max(0, Abs(deflection) - .002f) / .49f), deflection);
+            }
+            return toe;
         }
         public Vector4 Crush()
         {

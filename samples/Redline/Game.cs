@@ -14,7 +14,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     public override bool SupportsViewSwitch => false;
     public override string BindingId => "mantis.redline";
     public override bool IsComplete => car.Done;
-    public override Replay<PlayerCommand> CommandReplay { get; } = Demo();
+    Replay<PlayerCommand>? demo;
+    public override Replay<PlayerCommand> CommandReplay => demo ??= Demo();
     Car car = new(), last = new();
     static readonly string[] Names = ["TIMBER PASS", "FROST LAKE", "COPPER RIDGE"];
     public GameProfile Profile { get; } = new("mantis-redline", 1);
@@ -28,6 +29,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
 
     partial struct Car
     {
+        public int Assist;
+        public float BrakePressure;
+        public Vector4 Toe, WheelSpin;
+        Vector4 treadSpeed;
         public int Stage;
         public Structure? Cage;
         public bool Tumbling, Inverted;
@@ -48,7 +53,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         };
         public readonly float Slope(float s) => Road(s + .5f) - Road(s - .5f);
         public readonly float Bend(float s) => Atan(Slope(s + 10)) - Atan(Slope(s - 10));
-        public float X, S, Speed, Heading, Course, Steer, Spin;
+        public float X, S, Speed, Heading, Course, Steer;
         public int Clock, Penalty, Hits, Split, SplitAt;
         public bool Slide, Brake, Coupe;
         public int Camera, ReverseDelay, Shift, Damage;
@@ -67,8 +72,13 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             if (ContactDelay > 0) ContactDelay--;
             Slide = input.Held.HasFlag(PlayerButtons.Jump);
             float gas = (float)input.MoveY, v = Abs(Speed);
-            ReverseDelay = gas < 0 && Speed < .25f ? ReverseDelay + 1 : 0;
-            Brake = Slide || gas * Speed < 0;
+            float service = Max(0, -(float)input.Lean);
+            BrakePressure += Math.Clamp(service - BrakePressure, -.17f, .125f);
+            ReverseDelay = (gas < 0 || gas == 0 && service > .2f) && Speed < .25f ? ReverseDelay + 1 : 0;
+            bool reversing = ReverseDelay > 18;
+            if (reversing && gas == 0) gas = -service;
+            bool braking = gas * Speed < 0;
+            Brake = Slide || braking || !reversing && BrakePressure > 0;
             float request = (float)input.MoveX;
             float rate = request * Steer < 0 || Abs(request) < Abs(Steer) ? .14f : .096f / (1 + .018f * v);
             Steer += Math.Clamp(request - Steer, -rate, rate);
@@ -77,7 +87,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             gas = Pedal;
             float lockAngle = .55f / (1 + .0046f * v * v);
             float catchSlide = Math.Clamp(Lateral / Max(4, v), -.33f, .33f);
-            WheelAngle = Steer * lockAngle + .26f * catchSlide * Math.Clamp(v / 8, 0, 1) * (1 - EBrake);
+            float assist = Assist switch { 1 => .13f, 2 => 0, _ => .26f };
+            WheelAngle = Steer * lockAngle + assist * catchSlide * Math.Clamp(v / 8, 0, 1) * (1 - EBrake);
             if (Gear < 1) Gear = 1;
             // Ratios include the final drive. Wheel radius is 0.36 m.
             ReadOnlySpan<float> ratios = [0, 17.2f, 12.8f, 9.7f, 7.6f, 6.1f, 5];
@@ -86,18 +97,32 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             else if (Rpm > 7350 && Gear < 6) { Gear++; Shift = 8; }
             else if (Rpm < 4250 && Gear > 1) { Gear--; Shift = 5; }
             float power = (Coupe ? Min(7.1f, 195 / Max(v, 1)) : Min(7.9f, 174 / Max(v, 1))) * (Shift > 0 ? .18f : 1) * (1 - Damage * .005f);
-            float drive = gas >= 0 ? gas * (Speed < 0 ? 10 : power) : ReverseDelay > 18 ? Max(-4, -7 - Speed) : -11 * Min(1, Speed * 6);
+            float drive = gas >= 0 ? gas * (Speed < 0 ? 10 : power) : reversing ? Max(-4, -7 - Speed) : -11 * Min(1, Speed * 6);
+            // LT and Q operate the service brake separately from engine torque.
+            // Don't add it a second time to a signed stick or keyboard brake.
+            float pedalBrake = reversing || gas < 0 ? 0 : 11 * BrakePressure;
+            float bias = braking && !Slide ? .64f : Coupe ? .41f : .51f;
             float mu = (Stage == 1 ? .67f : Stage == 2 ? .92f : 1.02f);
             float grade = (Height(S + .5f) - Height(S - .5f)) * Cos(Heading);
             float old = S;
             // Four tire contacts, forces per unit mass. Slip and load transfer are
             // resolved at 180 Hz to keep the tyre response stable near standstill.
             const float dt = 1f / 180;
+            float frontResponse = 1 - Exp(-dt * Max(v, 8) / .29f);
+            float rearResponse = 1 - Exp(-dt * Max(v, 8) / .34f);
+            float steerSin = Sin(WheelAngle), steerCos = Cos(WheelAngle);
             for (int sub = 0; sub < 3; sub++)
             {
                 Cage?.Advance(dt);
-                if (Tumbling) { Tumble(dt); continue; }
-                Springs(dt, SideForce);
+                if (Tumbling)
+                {
+                    treadSpeed *= 1 - dt * (.65f + BrakePressure * 10);
+                    WheelSpin += treadSpeed * (dt / .36f);
+                    Tumble(dt);
+                    continue;
+                }
+                float sn = Sin(Heading), cs = Cos(Heading), offset = Offset, slope = Slope(S);
+                Springs(dt, SideForce, sn, cs);
                 float front = 0, rear = 0, longitudinal = 0, yaw = 0;
                 float peak = 0;
                 float steering = WheelAngle * Math.Clamp(Speed / 3, -1, 1);
@@ -107,18 +132,20 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                     float side = (i % 2 == 0 ? -1 : 1) * TrackHalf;
                     float arm = nose ? 1.16f : -1.36f;
                     float load = Math.Clamp(Loads[i], 0, .48f);
-                    float edge = Abs(Offset + side * Cos(Heading) + arm * Sin(Heading) - Slope(S) * (arm * Cos(Heading) - side * Sin(Heading)));
+                    float edge = Abs(offset + side * cs + arm * sn - slope * (arm * cs - side * sn));
                     float shoulder = Math.Clamp((edge - 3.85f) * 1.8f, 0, 1);
                     float grip = 9.81f * mu * (1 - .44f * shoulder) * load * (1.09f - .36f * load);
-                    float angle = Atan2(Lateral + arm * YawRate, Max(Abs(Speed - side * YawRate), 3)) - (nose ? steering : 0);
+                    float angle = Atan2(Lateral + arm * YawRate, Max(Abs(Speed - side * YawRate), 3)) - (nose ? steering : 0)
+                        - Toe[i] * Math.Clamp(Speed / 3, -1, 1);
                     // Relaxation length determines how quickly a tire builds side force.
-                    float response = 1 - Exp(-dt * Max(v, 8) / (nose ? .29f : .34f));
+                    float response = nose ? frontResponse : rearResponse;
                     TireSlip = TireSlip.WithElement(i, float.Lerp(TireSlip[i], angle, response));
                     angle = TireSlip[i];
-                    float bias = Brake && !Slide ? .64f : Coupe ? .41f : .51f;
                     float want = drive * (nose ? bias : 1 - bias) * .5f;
                     if (!nose) want = want * (1 - EBrake) - EBrake * 4.5f * Math.Clamp(Speed, -1, 1);
+                    want -= pedalBrake * (nose ? .32f : .18f) * Math.Clamp(Speed * 6, -1, 1);
                     float fx = Math.Clamp(want, -grip * .96f, grip * .9f);
+                    float locked = RotateTyre(i, dt, want, fx, grip, response);
                     // Preserve some cornering grip under full throttle on loose surfaces.
                     if (!Brake && fx > 0) fx *= 1 - .23f * Math.Clamp(Abs(angle) * 4, 0, 1);
                     float fraction = fx / Max(.001f, grip);
@@ -128,17 +155,16 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                     float fy = -grip * reserve * Tanh(angle * (nose ? 12 : 14)) * falloff;
                     if (nose)
                     {
-                        float delta = WheelAngle;
-                        (fx, fy) = (fx * Cos(delta) - fy * Sin(delta), fy * Cos(delta) + fx * Sin(delta));
+                        (fx, fy) = (fx * steerCos - fy * steerSin, fy * steerCos + fx * steerSin);
                         front += fy;
                     }
-                    else rear += fy * (1 - .46f * EBrake);
+                    else rear += fy * (1 - .46f * locked);
                     longitudinal += fx;
                     yaw -= side * fx;
                     peak = Max(peak, slip);
                 }
                 Skid = peak;
-                float resistance = (.28f + .0026f * v * v + (Loose ? .24f * v : 0) + (Abs(gas) < .05f ? .64f : 0)) * Math.Clamp(Speed * 4, -1, 1);
+                float resistance = (.28f + .0026f * v * v + (Abs(offset) > 4.1f ? .24f * v : 0) + (Abs(gas) < .05f ? .64f : 0)) * Math.Clamp(Speed * 4, -1, 1);
                 SideForce = front + rear;
                 Accel = longitudinal - resistance - 9.81f * grade;
                 Speed += (Accel + YawRate * Lateral) * dt;
@@ -150,9 +176,12 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 S = Math.Clamp(S + (Cos(Heading) * Speed - Sin(Heading) * Lateral) * dt, -4, Length);
                 Collide();
             }
-            if (Cage != null) Dents = Vector4.Max(Dents, Cage.Crush());
+            if (Cage != null)
+            {
+                Dents = Vector4.Max(Dents, Cage.Crush());
+                Toe = Cage.Alignment();
+            }
             Course = Heading + Atan2(Lateral, Max(v, 2));
-            Spin += Speed / 21.6f;
             if (S <= -4 && Speed < 0) Speed = 0;
             if (input.Pressed.HasFlag(PlayerButtons.Reload))
             {
@@ -161,7 +190,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 X = Road(S);
                 Course = Heading = Atan(Slope(S));
                 Speed = Max(0, Speed * .18f);
-                Lateral = YawRate = Steer = SideForce = Accel = Pedal = EBrake = 0;
+                Lateral = YawRate = Steer = SideForce = Accel = Pedal = EBrake = BrakePressure = 0;
+                treadSpeed = new(Speed);
                 TireSlip = default;
                 Inverted = Tumbling = false;
                 Settle();
@@ -203,6 +233,9 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         countdown = -1;
         chosen = 0; cameraChosen = false; cameraChanged = -300;
         selecting = false;
+        _detail = Detail.High;
+        blur = true;
+        preferenceAt = -300;
         SetMarkers();
     }
     bool selecting;
@@ -211,7 +244,20 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     protected override void OnCommand(PlayerCommand input)
     {
         last = car;
-        if (input.Pressed.HasFlag(PlayerButtons.Use)) { OnReset(); return; }
+        if (input.Pressed.HasFlag(PlayerButtons.Use))
+        {
+            var options = (_detail, blur, car.Assist);
+            OnReset();
+            (_detail, blur, car.Assist) = options;
+            return;
+        }
+        if (input.Pressed.HasFlag(PlayerButtons.Inventory))
+        {
+            _detail = (Detail)(((int)_detail + 1) % 4);
+            preferenceAt = Tick;
+        }
+        if (input.Pressed.HasFlag(PlayerButtons.Aim)) { blur = !blur; preferenceAt = Tick; }
+        if (input.Pressed.HasFlag(PlayerButtons.Prone)) { car.Assist = (car.Assist + 1) % 3; preferenceAt = Tick; }
         if (input.Pressed.HasFlag(PlayerButtons.Crouch)) { car.Camera = car.Camera == 5 ? 0 : 5; cameraChanged = Tick; cameraChosen = true; }
         if (input.Pressed.HasFlag(PlayerButtons.Interact)) { car.Camera = (car.Camera + 1) % 7; cameraChanged = Tick; cameraChosen = true; }
         if (countdown < 0)
@@ -273,6 +319,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         ["yieldedBeams"] = car.Cage?.Yielded ?? 0,
         ["peakFlex"] = car.Cage?.Peak ?? 0,
         ["crush"] = new JsonArray(car.Dents.X, car.Dents.Y, car.Dents.Z, car.Dents.W),
+        ["assist"] = car.Assist,
+        ["brakePressure"] = car.BrakePressure,
+        ["toe"] = new JsonArray(car.Toe.X, car.Toe.Y, car.Toe.Z, car.Toe.W),
+        ["wheelSpin"] = new JsonArray(car.WheelSpin.X, car.WheelSpin.Y, car.WheelSpin.Z, car.WheelSpin.W),
         ["slip"] = car.Skid,
         ["grounded"] = car.Grounded,
         ["bodyY"] = car.BodyY,

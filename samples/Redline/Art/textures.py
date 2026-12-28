@@ -1,10 +1,15 @@
 """Generate tileable vehicle albedo maps. Run with numpy and Pillow."""
+import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-out = Path(__file__).resolve().parents[1] / "Assets"
+# Source masters are optional. Runtime textures repeat over one quarter
+# the distance. The twill and peel periods divide both sizes exactly.
+master = "--masters" in sys.argv
+out = Path(__file__).resolve().parents[1] / ("Art/Masters" if master else "Assets")
+out.mkdir(exist_ok=True)
 rng = np.random.default_rng(71)
-n = 4096
+n = 4096 if master else 1024
 x = np.arange(n)[None,:]
 img = np.empty((n,n,3),np.uint8)
 for start in range(0,n,128):

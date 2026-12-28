@@ -9,6 +9,7 @@ public sealed partial class ProjectGame
     readonly record struct Drop(float X, float Y, float Radius, float Fall, float Phase, float Wipe);
     Drop[]? drops;
     Mesh? bead;
+    DynamicInstances? beadPool;
     static Drop[] WetGlass()
     {
         // Store the sweep phase at which the blade crosses each point. This
@@ -20,9 +21,9 @@ public sealed partial class ProjectGame
             float x = random.NextSingle() * 1.53f - .765f;
             float y = random.NextSingle() * .767f + .02f;
             float wipe = -1;
-            foreach (float centre in new[] { -.595f, .025f })
+            for (int side = -1; side <= 1; side += 2)
             {
-                float dx = x - centre;
+                float dx = x - (side * .31f - .285f);
                 float r = Sqrt(dx * dx + y * y);
                 float theta = Atan2(y, dx) - .046f;
                 if (r > .079f && r < .596f && theta > 0 && theta < 1.36f)
@@ -61,9 +62,11 @@ public sealed partial class ProjectGame
 
     void RainOnGlass(Scene scene, Matrix4x4 glass, float t)
     {
-        var beads = new List<Instance>(1500);
+        drops ??= WetGlass();
+        var beads = beadPool ??= new DynamicInstances(drops.Length);
+        int count = 0;
         float phase = t * 4.1f % Tau;
-        foreach (var drop in drops ??= WetGlass())
+        foreach (ref readonly var drop in drops.AsSpan())
         {
             float age = (t * .36f + drop.Phase) % 1;
             float y = drop.Y;
@@ -81,9 +84,13 @@ public sealed partial class ProjectGame
             }
             if (y < .025f) continue;
             float size = drop.Radius * (.8f + .2f * amount);
-            beads.Add(new(CreateScale(size, size * (1.09f + .62f * drop.Fall), 1) * CreateTranslation(drop.X, y, -.004f) * glass,
-                new Vector4(1, 1, 1, amount * .82f)));
+            beads[count++] = new(CreateScale(size, size * (1.09f + .62f * drop.Fall), 1) * CreateTranslation(drop.X, y, -.004f) * glass,
+                new Vector4(1, 1, 1, amount * .82f));
         }
-        scene.Batches.Add(new Batch(bead ??= Bead(), [.. beads]) { Passes = RenderPass.Transparent });
+        // Keep the upload buffer across draws, including the wiped slots.
+        // The hidden tail sits under the dash at zero alpha.
+        var hidden = new Instance(CreateScale(.001f) * CreateTranslation(0, -.2f, 0) * glass, Vector4.Zero);
+        for (int i = count; i < beads.Count; i++) beads[i] = hidden;
+        scene.Batches.Add(beads.Bind(bead ??= Bead(), RenderPass.Transparent));
     }
 }

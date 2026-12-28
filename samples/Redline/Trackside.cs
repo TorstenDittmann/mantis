@@ -18,7 +18,61 @@ public sealed partial class ProjectGame
     int markerStage = -1, knocked;
     readonly Mesh cone = Paint(Solid.Turned([new(0, 0), new(.24f, 0), new(.24f, .06f), new(.17f, .07f), new(.04f, .68f), new(0, .68f)], 12));
     readonly Mesh sleeve = Paint(Solid.Cone(.13f, .089f, .19f, 12));
-    readonly Mesh rubberMark = Solid.Box(new(.193f, .003f, .43f)).With(new(new(.021f, .013f, .008f, .34f), 0, 1));
+    // Use the same mapped transparent pipeline as the dust. The former plain
+    // PBR box compiled a new shader on the first lock-up of the stage.
+    readonly Mesh rubberMark = Tread();
+    static Mesh Tread()
+    {
+        var plane = Solid.Plane(.193f, .43f).With(new(new(.021f, .013f, .008f, .34f), 0, 1));
+        return new(plane.Vertices, plane.Indices)
+        {
+            Material = plane.Material,
+            Maps = new SurfaceMaps(new TextureMap(new Atlas(1, 1, [255, 255, 255, 255])), Alpha: AlphaMode.Blend, DoubleSided: true),
+            Uv1 = new Vector2[plane.Vertices.Length]
+        };
+    }
+
+    readonly DynamicInstances[] clouds = [new(16), new(24), new(32), new(44)];
+    readonly DynamicInstances chips = new(8);
+    readonly (float Depth, Instance Card)[] sortedCloud = new (float, Instance)[44];
+
+    void Spray(Scene scene, float blend, Vector3 pos, Vector3 axis, Vector3 eye, Vector3 up, float slope)
+    {
+        var cloud = clouds[(int)_detail];
+        float strength = Math.Clamp(.23f + car.Skid * 1.2f + (car.Loose || car.Slide ? .42f : 0), .23f, 1);
+        float density = (.12f + .35f * strength) * Math.Clamp((car.Speed - 8) * .17f, 0, 1);
+        Vector3 tint = car.Stage switch { 1 => new(.89f, .94f, 1), 2 => new(.27f, .13f, .068f), _ => new(.76f, .563f, .392f) };
+        for (int i = 0; i < cloud.Count; i++)
+        {
+            int side = i % 2 == 0 ? -1 : 1;
+            float t = ((Tick + blend + i * 17) % 38) / 38;
+            float trail = 1.72f + t * Min(11, car.Speed * .49f);
+            float spread = .85f + t * (1.1f + .66f * Sin(7 * i));
+            Vector3 p = pos - axis * trail + new Vector3(side * spread + .13f * Sin(i * 13),
+                .12f + .94f * t * t + (.11f + .34f * t) * Cos(11 * i) - slope * trail, 0);
+            if (i < chips.Count)
+            {
+                float age = t * .36f;
+                var stone = pos - axis * (1.55f + age * car.Speed * .79f)
+                    + new Vector3(side * (.87f + 1.13f * age), .045f + age * (1.82f - 4.905f * age) - slope * trail, 0);
+                chips[i] = new(CreateScale(.012f + .009f * Sin(i)) * CreateTranslation(stone), new(.22f, .16f, .092f, 1));
+            }
+            float d2 = Vector3.DistanceSquared(eye, p);
+            float radius = (.36f + 2.26f * t) * (.7f + .55f * strength);
+            float opacity = density * (1 - t) * Math.Clamp((d2 - 1) * .13f, 0, 1) * (44f / cloud.Count);
+            var transform = CreateScale(radius, radius * .79f, 1) * CreateRotationZ(i * 1.86f + side * t) * CreateBillboard(p, eye, up, axis);
+            int j = i;
+            while (j > 0 && sortedCloud[j - 1].Depth < d2)
+            {
+                sortedCloud[j] = sortedCloud[j - 1];
+                j--;
+            }
+            sortedCloud[j] = (d2, new(transform, new Vector4(tint, opacity)));
+        }
+        for (int i = 0; i < cloud.Count; i++) cloud[i] = sortedCloud[i].Card;
+        scene.Batches.Add(chips.Bind(dust, RenderPass.Color));
+        scene.Batches.Add(cloud.Bind(mist, RenderPass.Transparent) with { SoftDistance = .28f });
+    }
     readonly Matrix4x4[] tracks = new Matrix4x4[240];
     int marks;
     void SetMarkers()
