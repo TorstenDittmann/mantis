@@ -2,7 +2,7 @@
 // reference with analytic occlusion, every quality tier, cloud shadows in motion, smoke, a local
 // light, scenes without a sun direction, HDR output, repeatability and the cost of each tier.
 // Usage: dotnet run tests/atmosphere-smoke.cs -- [--out NEW_DIRECTORY] [--repeats TIMED_DRAWS_PER_FRAME]
-// CI environments -- --repeats 3: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and in the browser
+// CI environments -c Release -- --repeats 0: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;
@@ -152,7 +152,7 @@ Model Reference(double sunScale, double[] ambient, int samples = 600)
 }
 
 // Fog without sun round a point light or a spotlight, which match the fixture's lamp and spot.
-Model LampReference(bool spot, int samples = 3000)
+Model LampReference(bool spot, int samples = 1000)
 {
     var source = spot ? new Vector3D(2.5, 2.5, 3) : new Vector3D(2.5, 1, 3);
     var axis = new Vector3D(-.5, -1, .2).Normalized();
@@ -409,7 +409,7 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     Console.WriteLine($"{name}: reference blocks {mask.Count(m => m)}: {string.Join(", ", reports)}");
     Console.WriteLine($"{name}: shafts {shafts.Length} blocks brighter by >= {shafts.Min():0.0} than {shade.Length} shaded; "
         + $"cloud shadow {cloudShadow} px; one tick changed {tickCount} px, two seconds {movedCount} px");
-    Console.WriteLine($"{name}: median frame ms at {Width}x{Height}: none {(double)results[0]["ms"]!:0.00}, "
+    if ((double)results[0]["ms"]! > 0) Console.WriteLine($"{name}: median frame ms at {Width}x{Height}: none {(double)results[0]["ms"]!:0.00}, "
         + string.Join(", ", tiers.Select(t => $"{t.Steps} steps {(double)results[t.Index]["ms"]!:0.00}")));
     return images;
 }

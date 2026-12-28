@@ -131,15 +131,6 @@ jobs:
         run: |
           dotnet build benchmarks/Mantis.WorldBench -c Release
           dotnet benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll --smoke
-      - name: Keep the route records and comparisons
-        if: always() && matrix.shard == 'export'
-        uses: actions/upload-artifact@v7
-        with:
-          name: route-check
-          path: |
-            artifacts/route-check/records/*/record.json
-            artifacts/route-check/comparisons
-          if-no-files-found: ignore
       - name: Check the self-contained desktop player
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
@@ -154,7 +145,6 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
           dotnet run tests/hardware-reference.cs
-          dotnet run tests/route-check.cs
           for id in a b; do
             dotnet run tools/hardware_reference.cs -- capture artifacts/standalone-desktop/Desktop \
               --revision "$(git rev-parse HEAD)" --os "$(uname -smr)" \

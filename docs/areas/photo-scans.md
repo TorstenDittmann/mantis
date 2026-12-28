@@ -4,4 +4,4 @@
 
 **Read first:** [Recipe](../../src/Mantis.Cli/Projects/AssetPrep.Scans.cs), [parts](../../src/Mantis.Cli/Projects/ScanBuilder.cs), [reduction](../../src/Mantis.Cli/Projects/ScanReducer.cs), [file](../../src/Mantis.Rendering/ScanGeometry.cs), [runtime](../../src/Mantis.Game/Assets.Scans.cs).
 
-**Checks:** Run `ScanTests` and `dotnet run tests/scan-smoke.cs`, with `-- --native`, `-- --web` or `-- --export` for one part of it. `-- --measure` and `-- --measure-cliff` print memory and times.
+**Checks:** Run `ScanTests` and `dotnet run tests/scan-smoke.cs`, with `-- --native` or `-- --web` for one part of it. `-- --measure` and `-- --measure-cliff` print memory and times.
