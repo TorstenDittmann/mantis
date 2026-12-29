@@ -80,6 +80,11 @@ internal sealed class FirstTimer
     private GameInput _asked;
     private Vector2 _askedAt;
 
+    // Something that is steered goes where its bow points, and not where the player pushes.
+    private Vector2 _bow, _pushed, _turnedAt;
+    private int _apart, _steerUntil, _steerSince, _helm = 1, _wrongWay, _aground;
+    private bool _asksRight, _boat;
+
     private FirstTimer(Game.Game game, int number, int most, TimeSpan patience)
     {
         (_game, _number, _most, _patience) = (game, number, most, patience);
@@ -401,10 +406,61 @@ internal sealed class FirstTimer
         Turn(way);
         var stick = way.LengthSquared() < 1e-10f ? default : _view.Stick(_view.Flat ? new(way, 0) : new(way.X, 0, way.Y), MathF.Max(1e-6f, way.Length()));
         var command = new PlayerCommand(stick.X, stick.Y, Math.Round(_yaw, 5), Math.Round(_pitch, 5), 0, down, down & ~_held, _held & ~down);
+        if (Steering(way) is { } helm) command = command with { MoveX = helm.X, MoveY = helm.Y, LookX = 0, LookY = 0 };
         _held = down;
         bool went = _session.StepCommand(command);
         if (went) _inputs.Add(command.ToJson());
         return went;
+    }
+
+    // Whoever pushes a boat to where they want to go only turns it. After a while people try it as a boat: ahead, and
+    // to the side that the bow has to go. It lasts while it brings them closer, and otherwise they walk again.
+    private Vector2? Steering(Vector2 way)
+    {
+        int tick = _game.Tick;
+        if (_view.Flat || !_placed || _cell == 0 || _goal?.At is not { } place || Arrived) { if (_steerUntil > tick) (_steerUntil, _boat) = (tick, _nearSince > _steerSince); return null; }
+        if (tick % Second == 0)
+        {
+            int back = _trail.FindLastIndex(t => t.Tick <= tick - Second);
+            var moved = back < 0 ? default : Ground(_at) - _trail[back].At;
+            bool goes = moved.Length() > .3f * _cell;
+            if (goes)
+            {
+                moved = Vector2.Normalize(moved);
+                // Around a corner everybody changes direction. Only a second of the same push counts.
+                if (_pushed != default && way != default && Vector2.Dot(Vector2.Normalize(way), _pushed) > .8f)
+                    _apart = Vector2.Dot(moved, _pushed) < .5f ? _apart + 1 : Math.Max(0, _apart - 2);
+                // The tiller of a real boat turns it the other way.
+                if (tick < _steerUntil && _turnedAt != default)
+                {
+                    float turned = Cross(_turnedAt, moved);
+                    if (MathF.Abs(turned) > .05f) _wrongWay = turned > 0 == _asksRight ? 0 : _wrongWay + 1;
+                    if (_wrongWay == 2) (_helm, _wrongWay) = (-_helm, 0);
+                }
+                _bow = moved;
+            }
+            _aground = goes || tick >= _steerUntil || _aground < 0 ? Math.Min(0, _aground + 1) : _aground + 1;
+            // Nothing moves any more: back off for three seconds.
+            if (_aground > 4) _aground = -3;
+            _pushed = way == default ? default : Vector2.Normalize(way);
+            if (tick >= _steerUntil && _apart >= 8 && tick - Math.Max(_nearSince, _steerUntil) > 12 * Second) (_steerSince, _steerUntil, _apart) = (tick, tick + 20 * Second, 0);
+        }
+        // The next goal begins in the same boat. On foot again it shows soon.
+        if (_boat) (_boat, _steerSince, _steerUntil) = (false, tick, tick + 10 * Second);
+        if (tick >= _steerUntil) return null;
+        if (_nearSince > _steerSince) _steerUntil = Math.Max(_steerUntil, _nearSince + 20 * Second);
+        if (_aground < 0) return new(0, -1);
+        if (_bow == default) return new(0, 1);
+        var want = Ground(place) - Ground(_at);
+        // The path is as wide as a walker, so only a wall that has been met bends the course.
+        if (_walls.Count > 0 && _path.Count > 0) want = Middle(_path[Math.Min(3, _path.Count - 1)]) - Ground(_at);
+        float off = MathF.Atan2(Cross(_bow, want), Vector2.Dot(_bow, want));
+        // Straight behind, either side is right. Keep to the one that was begun.
+        if (MathF.Abs(off) > 2.5f && _turnedAt != default) off = _asksRight ? MathF.Abs(off) : -MathF.Abs(off);
+        (_turnedAt, _asksRight) = MathF.Abs(off) > .3f ? (_bow, off > 0) : default;
+        return new(Math.Clamp(1.5f * off, -1, 1) * _helm, 1);
+
+        static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
     }
 
     // Which way to push the stick, on the ground of the world.
@@ -438,7 +494,7 @@ internal sealed class FirstTimer
         if (stay > 25)
         {
             // Something is in the way: jump, then try the button for doors, then look for another way.
-            _hereSince = tick;
+            (_hereSince, _apart) = (tick, 0);
             // The same wall again, one step further along.
             if (tick - _bumped < 3 * Second) _tries = 2;
             switch (_tries++)
