@@ -1772,14 +1772,10 @@ fn blur_u0028_vi2_u003b(p_4: ptr<function, vec2<i32>>) -> f32 {
         let _e911 = weight_1;
         local_22 = (_e910 / _e911);
     } else {
-        let _e913 = (*p_4);
-        let _e914 = stride_u0028_();
-        let _e917 = last;
-        let _e919 = textureLoad(rawOcclusionTexture, min((_e913 / vec2(_e914)), _e917), 0i);
-        local_22 = _e919.x;
+        local_22 = 1f;
     }
-    let _e921 = local_22;
-    return _e921;
+    let _e913 = local_22;
+    return _e913;
 }
 
 fn main_1() {
