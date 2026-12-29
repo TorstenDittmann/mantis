@@ -226,11 +226,13 @@ public sealed partial class ProjectGame : CommandGame
         {
             case Reach.Case:
                 now.Carrying = true;
+                now.CaseAt = now.Clock;
                 Emit(new("take", "medicine"));
                 Say(Line.Deck);
                 break;
             case Reach.Bottle:
                 now.Armed = true;
+                now.BottleAt = now.Clock;
                 Emit(new("take", "extinguisher"));
                 break;
             case Reach.GoOut: (now.To, now.Cut) = (Stage.Cold, 60); break;

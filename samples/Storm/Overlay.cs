@@ -12,7 +12,9 @@ internal sealed class Overlay
     private const string Mate = "FIRST MATE", Haven = "NORTH HAVEN", Guard = "COAST GUARD";
     /// <summary>The places on the way, and where each one begins along the ship.</summary>
     private static readonly (string Name, float From)[] Places = [("THE BRIDGE", -68), ("THE LONG WALK", -58), ("FALLEN STACKS", -26), ("BURNING OIL", 0), ("THE FLOODED HOLD", 27), ("OPEN HATCHES", 45), ("THE BOW", 77)];
-    private readonly Hud _hud = new(1280, 720);
+    // Keep the same 720-unit height in landscape and let tall screens use the
+    // available width for the radio and controls.
+    private readonly Hud _hud = new(740, 720);
     private readonly Typeface _title = new(new FontFamily(Models.Assets.Font("title"))), _text = new(new FontFamily(Models.Assets.Font("text")));
     private readonly Dictionary<(string, float, bool, float), TextLayout> _layouts = [];
 
@@ -104,11 +106,12 @@ internal sealed class Overlay
         float t = (clock - now.SaidAt) / 60, lasts = 1.8f + text.Length * .056f, a = In(t, .1f, lasts, .25f);
         if (a <= 0 || text.Length == 0) return;
         // A short caption sits between the grips, clear of the torch and case handle.
-        if (!_captions.TryGetValue((now.Said, shade), out var caption))
+        int width = shade ? 520 : w < 820 ? 680 : 780;
+        if (!_captions.TryGetValue((now.Said, width), out var caption))
         {
             float size = shade ? 22 : 25;
             var style = new TextStyle(_text, size) { LetterSpacing = size * .012f, LineHeight = 1.16f, Align = TextAlign.Center };
-            _captions[(now.Said, shade)] = caption = TextLayout.Create(text, style, shade ? 520 : 780);
+            _captions[(now.Said, width)] = caption = TextLayout.Create(text, style, width);
         }
         float x = (w - caption.BoxWidth) / 2, y = h - (shade ? 46 : 88) - caption.Height;
         if (shade)
@@ -121,7 +124,7 @@ internal sealed class Overlay
         _hud.Text(caption, x, y + 22, White with { W = a });
     }
 
-    private readonly Dictionary<(Line, bool), TextLayout> _captions = [];
+    private readonly Dictionary<(Line, int), TextLayout> _captions = [];
 
     private void Work(Scene scene, ProjectGame game, float clock, float w, float h)
     {
@@ -168,7 +171,7 @@ internal sealed class Overlay
         if (a <= 0 || warned || now.Stage == Stage.Bow && now.CalmAt > 0) return;
         bool first = now.Stage == Stage.Bridge;
         Say(w / 2, h * .22f, first ? "YOUR JOB" : $"{here} OF {Places.Length - 1}", 17, Amber with { W = a }, .5f, true);
-        Say(w / 2, h * .22f + 22, first ? "BRING THE MEDICINE TO THE BOW" : Places[here].Name, first ? 46 : 52, White with { W = a }, .5f, true);
+        Say(w / 2, h * .22f + 22, first ? "BRING THE MEDICINE TO THE BOW" : Places[here].Name, first ? (w < 840 ? 38 : 46) : 52, White with { W = a }, .5f, true);
     }
 
     /// <summary>Where to go next, marked in the picture. There is always just one mark.</summary>

@@ -2,7 +2,7 @@
 
 Every imported model, texture and recording is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so the sample can be redistributed without conditions. The credits are a courtesy.
 
-The ship, the containers, the bridge, the hold, the helicopter, the case, the captain's hands, the tanker, the harbour, the town and the cranes are built by the scripts in [Art/](Art). The parts below come from [Poly Haven](https://polyhaven.com/license).
+The ship, the containers, the bridge, the hold, the helicopter, the case, the tanker, the harbour, the town and the cranes are built by the scripts in [Art/](Art). [Oilskins.cs](Oilskins.cs) builds the captain's gloves and sleeves using the grain of the leather in the ship's set. [Tools.cs](Tools.cs) builds the hand torch and safety grip and poses the extinguisher lever. The parts below come from [Poly Haven](https://polyhaven.com/license).
 
 | Use | Models |
 | --- | --- |

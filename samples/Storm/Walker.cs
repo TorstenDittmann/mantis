@@ -21,6 +21,8 @@ public struct Walker
     public float Down;
     public Area Area;
     public bool Holding;
+    /// <summary>How far the knees have bent to brace against a wave.</summary>
+    public float Brace;
 
     public readonly bool OnDeck => Area == Area.Deck;
     public readonly Vector2 Ahead => new(Sea.Cos(Yaw), Sea.Sin(Yaw));
@@ -34,6 +36,7 @@ public struct Walker
     public void Walk(Vector2 move, bool run, bool hold, Vector2 slope, float water, ReadOnlySpan<Block> moving)
     {
         Holding = hold && Down <= 0 && Route.Grip(this) is not null;
+        Brace = Math.Clamp(Brace + (Holding ? 4 : -3) * Step, 0, 1);
         Down = MathF.Max(0, Down - Step);
         if (move.LengthSquared() > 1) move = Vector2.Normalize(move);
         if (Down > .25f || Holding) move = default;
@@ -63,7 +66,7 @@ public struct Walker
     /// <summary>Puts the captain behind a door.</summary>
     public void Enter(Area area, Vector3 feet, float yaw)
     {
-        (Area, Feet, Speed, Down, Rise) = (area, feet, default, 0, 0);
+        (Area, Feet, Speed, Down, Rise, Brace, Holding) = (area, feet, default, 0, 0, 0, false);
         (Yaw, Pitch) = (yaw, 0);
     }
 }
