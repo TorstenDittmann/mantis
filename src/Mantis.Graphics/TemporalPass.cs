@@ -502,6 +502,7 @@ public partial class GpuHost
             bool firstPerson = false;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[5];
             var replaced = _temporal.ReplacedInstances;
+            var clip = new Geometry.ClipVolume(scene.ViewProjection);
             for (int i = 0; i < scene.Batches.Count; i++)
             {
                 ref readonly var batch = ref CollectionsMarshal.AsSpan(scene.Batches)[i];
@@ -514,7 +515,9 @@ public partial class GpuHost
                 instances = DataInstances.Of(batch);
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
-                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, CullInstances) : indirect.Empty && !_preparing ? 0 : 1;
+                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0
+                    : indirect == null ? VisibleRuns(batch, scene.ViewProjection, clip, scene, CullInstances, cameraIndex: i)
+                    : indirect.Empty && !_preparing ? 0 : 1;
                 if (runs == 0)
                 {
                     CulledInstances += instances.Length;

@@ -89,6 +89,7 @@ public sealed partial class ProjectGame
     // each visible count, allocating only when the car first reaches that count.
     readonly DynamicInstances?[] trails = new DynamicInstances?[TreadLimit + 1];
     readonly DynamicInstances coneBases = new(12), coneBands = new(12);
+    readonly (Batch Bases, Batch Bands, bool Struck)[] gates = new (Batch, Batch, bool)[4];
     int marks;
     void SetMarkers()
     {
@@ -100,6 +101,20 @@ public sealed partial class ProjectGame
             float side = (i / 6 % 2 == 0 ? -1 : 1) * 4.35f;
             cones[i] = new Marker { Position = At(station, side, Rise(station, side)) };
         }
+        // Intact gates can stay in the cached sun tiles. Never edit a
+        // published transform array when a cone moves or the race resets.
+        for (int gate = 0; gate < gates.Length; gate++)
+        {
+            var bases = new Instance[12];
+            var bands = new Instance[12];
+            for (int i = 0; i < 12; i++)
+            {
+                var frame = CreateTranslation(cones[gate * 12 + i].Position);
+                bases[i] = new(frame, Ember);
+                bands[i] = new(CreateTranslation(0, .37f, 0) * frame, Snow);
+            }
+            gates[gate] = (new(cone, bases) { StaticTransforms = true }, new(sleeve, bands) { StaticTransforms = true }, false);
+        }
     }
 
     void TracksideTick()
@@ -108,12 +123,14 @@ public sealed partial class ProjectGame
         var forward = new Vector3(Sin(car.Heading), 0, -Cos(car.Heading));
         var right = new Vector3(-forward.Z, 0, forward.X);
         var position = new Vector3(car.X, car.BodyY, -car.S);
-        foreach (ref Marker m in cones.AsSpan())
+        for (int i = 0; i < cones.Length; i++)
         {
+            ref var m = ref cones[i];
             var offset = m.Position - position;
             if (!m.Struck && Abs(Vector3.Dot(offset, right)) < 1.132f && Abs(Vector3.Dot(offset, forward)) < 2.14f)
             {
                 m.Struck = true;
+                gates[i / 12].Struck = true;
                 knocked++;
                 m.Direction = car.Heading + CopySign(.86f, Vector3.Dot(offset, right));
                 m.Velocity = forward * car.Speed * .42f + right * CopySign(2.1f, Vector3.Dot(offset, right)) + Vector3.UnitY * Min(4, .6f + Abs(car.Speed) * .15f);
@@ -152,6 +169,13 @@ public sealed partial class ProjectGame
         {
             float ahead = gate / 12 * 600 - car.S;
             if (ahead < -95 || ahead > 215) continue;
+            ref readonly var intact = ref gates[gate / 12];
+            if (!intact.Struck)
+            {
+                scene.Batches.Add(intact.Bases);
+                scene.Batches.Add(intact.Bands);
+                break;
+            }
             for (int i = 0; i < 12; i++)
             {
                 ref var marker = ref cones[gate + i];

@@ -285,11 +285,14 @@ public sealed class InstanceBlocks
     /// instance and instance count, and return how many runs there are. Depth spans 0 to w.
     /// runs must hold at least (Count + 1) / 2 entries.
     /// </summary>
-    public int Visible(in Matrix4x4 viewProjection, int instances, Span<(int First, int Count)> runs)
+    public int Visible(in Matrix4x4 viewProjection, int instances, Span<(int First, int Count)> runs) =>
+        VisibleIn(new Geometry.ClipVolume(viewProjection), instances, runs);
+
+    // A render pass can share the six planes across all its batches.
+    internal int VisibleIn(in Geometry.ClipVolume volume, int instances, Span<(int First, int Count)> runs)
     {
         int written = 0, start = -1, next = 0;
         var groups = CollectionsMarshal.AsSpan(_groups);
-        var volume = new Geometry.ClipVolume(viewProjection);
         for (int block = 0; block < Count;)
         {
             bool seen;

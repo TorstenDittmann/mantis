@@ -193,14 +193,15 @@ public partial class GpuHost
     private bool ListTileCasters(Scene scene, LocalTile tile, bool same, in Matrix4x4 projection, Vector3 eye)
     {
         _localScratch.Clear();
+        var clip = new Geometry.ClipVolume(projection);
         var batches = CollectionsMarshal.AsSpan(scene.Batches);
         foreach (ref readonly var caster in CollectionsMarshal.AsSpan(_localReach))
         {
-            if (!Geometry.Visible(caster.Bounds.Min, caster.Bounds.Max, projection)) continue;
+            if (!clip.Visible(caster.Bounds.Min, caster.Bounds.Max)) continue;
             ref readonly var batch = ref batches[caster.Batch];
             if (batch.Resident is not { } page)
             {
-                if (VisibleRuns(batch, projection, scene, true) == 0) continue;
+                if (VisibleRuns(batch, projection, clip, scene, true) == 0) continue;
                 if (!HoldsStill(batch)) return false;
                 _localScratch.Add(new(KeyOf(scene, batch, eye), null, default, []));
                 continue;

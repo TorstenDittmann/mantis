@@ -185,13 +185,20 @@ public partial class GpuHost
         {
             for (int i = 0; i < _cascades.Count; i++)
             {
+                // The static tile has already been restored. A close vehicle
+                // may be the only moving caster and reach just the first tile.
+                var redrawn = (_staticRedraws & (1 << i)) != 0 ? _staticStats[i] : default;
+                if (cached && !_preparing && (_movingTiles & (1 << i)) == 0)
+                {
+                    _cascadeStats[i] = redrawn;
+                    continue;
+                }
                 int calls = DrawCalls;
                 long triangles = Triangles;
                 BindGPUGraphicsPipeline(moving, _shadowPipeline);
                 SetGPUViewport(moving, new GPUViewport { X = i * size, Y = 0, W = size, H = size, MinDepth = 0, MaxDepth = 1 });
                 DrawBatches(commands, moving, scene, RenderPass.Shadow, _shadowPipeline, _cascades.Matrix(i),
                     casters: cached ? Casters.Moving : Casters.All, cascade: i);
-                var redrawn = (_staticRedraws & (1 << i)) != 0 ? _staticStats[i] : default;
                 _cascadeStats[i] = new(DrawCalls - calls + redrawn.DrawCalls, Triangles - triangles + redrawn.Triangles);
             }
         }
@@ -279,6 +286,7 @@ public partial class GpuHost
     private float _cachedTexelError;
     private bool _allChangedLastFrame;
     private bool _sampledStatic, _movingCasters, _countedStatic, _culledStatic;
+    private int _movingTiles;
     private Vector3 _lastShadowEye;
     private int? _lastShadowShot;
     private bool _eyeWasMoving;
@@ -352,7 +360,7 @@ public partial class GpuHost
         _eyeWasMoving = moving;
         _lastShadowShot = tiles ? scene.CameraShot : null;
         _lastShadowEye = eye;
-        _movingCasters = false;
+        _movingTiles = 0;
         int next = 0;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
@@ -376,10 +384,11 @@ public partial class GpuHost
                 }
             }
             // A caster outside every cascade draws nothing, whatever it does there.
-            if (casts && !cached && !arrives && _sunReach[_batchCached.Count] != 0) _movingCasters = true;
+            if (casts && !cached && !arrives) _movingTiles |= _sunReach[_batchCached.Count];
             _batchCached.Add(cached);
         }
         ReplaceCasters();
+        _movingCasters = _movingTiles != 0;
         (_seenCasters, _nextCasters) = (_nextCasters, _seenCasters);
         EndCasterEntries();
         if (_keptCasters.Count == 0)
@@ -465,7 +474,7 @@ public partial class GpuHost
                 _batchCached[batch] = true;
                 _keptCasters.Add(entry);
             }
-            else if (_sunReach[batch] != 0) _movingCasters = true;
+            else _movingTiles |= _sunReach[batch];
         _arrivalsWait = left != 0 && _replacedLastFrame;
         _replacedLastFrame = left != 0;
     }

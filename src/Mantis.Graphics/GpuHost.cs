@@ -57,6 +57,7 @@ public partial class GpuHost : IDisposable
     /// <summary>Instances culled across passes. Indirect work requires CaptureResidentCounts.</summary>
     public long CulledInstances { get; private set; }
     private (int First, int Count)[] _runs = new (int, int)[64];
+    private (int First, int Count)[] _cameraRuns = [];
 
     public readonly record struct StageStats(int DrawCalls, long Triangles);
     private readonly StageStats[] _stats = new StageStats[(int)RenderGraph.LastStage + 1];
@@ -312,6 +313,9 @@ public partial class GpuHost : IDisposable
             _sunLods[i] = LodProjection.Create(_cascades.Matrix(i), _cascades.Resolution, _cascades.Resolution,
                 scene.SunShadows!.LodTexelError);
         ReachCascades(scene);
+        if (_cameraRuns.Length < scene.Batches.Count)
+            _cameraRuns = new (int, int)[Math.Max(scene.Batches.Count, 2 * _cameraRuns.Length)];
+        else Array.Clear(_cameraRuns, 0, scene.Batches.Count);
         _wantLayers = _cascades.Count != 0 && scene.SunShadows is { CacheStatic: true, ReuseTiles: true, LayeredDepth: true };
         MovingSunDepth = false;
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
@@ -778,6 +782,8 @@ public partial class GpuHost : IDisposable
             : active?.ViewProjection ?? scene.ViewProjection;
         int residentView = !shadow || camera ? MainView :
             localTile >= 0 ? SunShadows.MaxCascades + localTile : Math.Max(0, cascade);
+        var clip = new Geometry.ClipVolume(volume);
+        bool mainCamera = cull && residentView == MainView && active == null && _liveBit == 0;
         uniforms.Material.Y = _worldFormat == FloatColor ? 1 : 0;
         if (!lit) Push(commands, overlay ? ReversedDepth.Of(Matrix4x4.Identity) : uniforms.Camera);
         Surface? previous = null;
@@ -816,6 +822,7 @@ public partial class GpuHost : IDisposable
         for (int at = 0; at < listed; at++)
         {
             int index = chosen == null ? at : chosen[at];
+            if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static)) continue;
             ref readonly var batch = ref batches[index];
             if ((camera || cut == CutDraw.Depth || cut == CutDraw.BesideMotion && MotionInDepthPass) && HierarchicalDepthActive
                 && (batch.Resident is { Occluder: false }) != late) continue;
@@ -854,8 +861,6 @@ public partial class GpuHost : IDisposable
                 Push(commands, ReversedDepth.Of(Matrix4x4.Identity));
                 boundUi = null;
             }
-            if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
-                continue;
             // So does a local light with a caster mask.
             if (localTile >= 0 && (batch.Layers & castLayers) == 0) continue;
             if (shadow && !camera && cascade < 0 && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
@@ -879,7 +884,8 @@ public partial class GpuHost : IDisposable
             var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters,
                 active != null || residentView >= SunShadows.MaxCascades || shadow && !camera && cascade < 0 ? ElsewhereView : residentView);
             int runs = batch.Clusters != null ? clusters is { Indices: > 0 } ? 1 : 0
-                : indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : indirect.Empty ? 0 : 1;
+                : indirect == null ? VisibleRuns(batch, volume, clip, scene, cull, active, residentView, mainCamera ? index : -1)
+                : indirect.Empty ? 0 : 1;
             if (runs == 0 && _preparing)
             {
                 // Detail for another distance, or a page this view does not see. The program is what counts.
@@ -1051,8 +1057,8 @@ public partial class GpuHost : IDisposable
         SetDepthRange(pass, false, ref firstPerson);
     }
 
-    private int VisibleRuns(in Batch batch, in Matrix4x4 volume, Scene scene, bool cull, CameraView? view = null,
-        int residentView = MainView)
+    private int VisibleRuns(in Batch batch, in Matrix4x4 volume, in Geometry.ClipVolume clip, Scene scene, bool cull,
+        CameraView? view = null, int residentView = MainView, int cameraIndex = -1)
     {
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
@@ -1064,11 +1070,23 @@ public partial class GpuHost : IDisposable
         }
         if (!cull) return 1;
         // Only the explicit box holds instances displaced by a vertex function.
-        if (batch.Bounds is { } bounds) return Geometry.Visible(bounds.Min, bounds.Max, volume) ? 1 : 0;
+        if (batch.Bounds is { } bounds) return clip.Visible(bounds.Min, bounds.Max) ? 1 : 0;
         if (batch.Mesh.Surface == Surface.Sky) return 1;
+        // Motion, depth and colour use the same jittered main camera within a
+        // draw. Keep a single run (or an empty result) in the common case.
+        // Separate views, shadows and multi-run batches still cull independently.
+        if (cameraIndex >= 0 && _cameraRuns[cameraIndex].Count != 0)
+        {
+            var run = _cameraRuns[cameraIndex];
+            if (run.Count < 0) return 0;
+            _runs[0] = run;
+            return 1;
+        }
         var blocks = InstanceBlocks.Of(batch);
         if (_runs.Length < (blocks.Count + 1) / 2) _runs = new (int, int)[blocks.Count];
-        return blocks.Visible(volume, count, _runs);
+        int visible = blocks.VisibleIn(clip, count, _runs);
+        if (cameraIndex >= 0 && visible <= 1) _cameraRuns[cameraIndex] = visible == 1 ? _runs[0] : (0, -1);
+        return visible;
     }
 
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
