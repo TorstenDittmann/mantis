@@ -273,6 +273,7 @@ public static unsafe partial class Api
 
     private sealed class CommandBuffer(Device device)
     {
+        public GPUTransfers Transfers;
         public bool WindowFrame;
         public readonly Device Device = device;
         public nint Encoder;

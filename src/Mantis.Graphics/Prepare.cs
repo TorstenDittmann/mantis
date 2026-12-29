@@ -41,6 +41,7 @@ public partial class GpuHost
             BeginDetails(scene);
             for (int frame = 0; frame < (known ? 1 : PlannedFrames); frame++)
             {
+                ClearCounts();
                 _planMovers = frame >= 2;
                 if (frame == 3) ResetHistory();
                 DrawScene(scene, null, 0);

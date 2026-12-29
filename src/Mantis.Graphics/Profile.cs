@@ -49,6 +49,9 @@ public partial class GpuHost
             json.WriteNumber("waitMs", t.WaitMs);
             json.WriteNumber("uploadMs", t.UploadMs);
             json.WriteNumber("uploadedBytes", UploadedBytes);
+            Transfers.Write(json);
+            json.WriteNumber("paletteUploadBytes", PaletteUploadBytes);
+            json.WriteNumber("instanceUploadBytes", InstanceUploadBytes);
             json.WriteNumber("geometryBytes", GeometryBytes);
             var shared = SharedBuffers;
             json.WriteNumber("sharedBuffers", shared.Parts);
@@ -121,6 +124,8 @@ public partial class GpuHost
             Pass(json, "splats", FrameStage.Splats, t.SplatsMs);
             Pass(json, "transparent", FrameStage.Transparent, t.TransparentMs);
             Pass(json, "accumulation", FrameStage.Accumulate, t.AccumulationMs);
+            Pass(json, "resolve", FrameStage.Resolve, t.ResolveMs);
+            Pass(json, "occlusion", FrameStage.Occlusion, t.OcclusionMs);
             Pass(json, "atmosphere", FrameStage.Atmosphere, t.AtmosphereMs);
             Pass(json, "postProcess", FrameStage.PostProcess, t.PostProcessMs);
             Pass(json, "overlay", FrameStage.Hud, t.OverlayMs);
@@ -205,6 +210,16 @@ public partial class GpuHost
                 if (_localLights.FogSelection > 1) json.WriteNumber("fogCandidates", _localLights.FogCandidates);
             }
             json.WriteNumber("bytes", LocalLightBytes);
+            json.WriteNumber("mainBytes", MainLightBytes);
+            json.WriteStartArray("viewBytes");
+            foreach (int bytes in ViewLightBytes) json.WriteNumberValue(bytes);
+            json.WriteEndArray();
+            json.WriteStartArray("reflectionBytes");
+            foreach (int bytes in ReflectionLightBytes) json.WriteNumberValue(bytes);
+            json.WriteEndArray();
+            json.WriteStartArray("paneBytes");
+            foreach (int bytes in PaneLightBytes) json.WriteNumberValue(bytes);
+            json.WriteEndArray();
             json.WriteNumber("buildMs", LocalLightBuildMs);
             json.WriteEndObject();
             if (_panes.Count > 0)
@@ -343,7 +358,7 @@ public partial class GpuHost
         if (ms is double cpu) json.WriteNumber("cpuMs", cpu); else json.WriteNull("cpuMs");
         // The accumulation entry covers the layer and the resolve function, as its CPU time does.
         double? gpu = GpuStageMs(stage);
-        if (stage == FrameStage.Accumulate && GpuStageMs(FrameStage.Resolve) is double resolve) gpu = (gpu ?? 0) + resolve;
+        if (stage == FrameStage.Accumulate) gpu += GpuStageMs(FrameStage.Resolve);
         if (gpu is double g) json.WriteNumber("gpuMs", g); else json.WriteNull("gpuMs");
         json.WriteNumber("drawCalls", counts.DrawCalls);
         json.WriteNumber("triangles", counts.Triangles);

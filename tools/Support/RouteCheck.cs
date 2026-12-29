@@ -392,6 +392,7 @@ public static class RouteCheck
             ["p99Ms"] = m["p99Ms"]?.DeepClone(), ["worstTick"] = m["worstTick"]?.DeepClone(),
             ["submissionMs"] = m["submissionMs"]?.DeepClone(), ["gpuStageSamples"] = m["gpuStageSamples"]?.DeepClone(),
             ["totalUploadBytes"] = m["totalUploadBytes"]?.DeepClone(), ["totalLocalLightBytes"] = m["totalLocalLightBytes"]?.DeepClone(),
+            ["totalTransfers"] = m["totalTransfers"]?.DeepClone(),
             ["rendererModules"] = benchmark["rendererModules"]?.DeepClone(),
             ["firstFrameMs"] = m["firstFrameMs"]?.DeepClone(), ["peakWorkingSetBytes"] = m["peakWorkingSetBytes"]?.DeepClone(),
             ["stages"] = stages, ["work"] = work, ["stageOrder"] = benchmark["stages"]?.DeepClone(), ["state"] = benchmark["state"]?.DeepClone(),

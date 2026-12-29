@@ -107,6 +107,16 @@ return await Check.Run(() =>
                 && D(timing, "cpuMs") <= D(m, "submissionMs"), (name, timing));
         }
         var frame = m["lastFrame"]!;
+        var total = m["totalTransfers"]!;
+        foreach (var transfers in new[] { total, frame["transfers"]! })
+        {
+            // Native staging is mapped. Only uniform uploads use queue.writeBuffer.
+            Check.Equal((long)transfers["uniformBytes"]!, (long)transfers["queueWriteBytes"]!);
+            Check.Equal((long)transfers["uniformWrites"]!, (long)transfers["queueWrites"]!);
+            Check.That((long)transfers["uniformBytes"]! > 0 && (long)transfers["stagingBytes"]! >= (long)transfers["uploadCopyBytes"]!, transfers);
+            foreach (var (key, value) in transfers.AsObject())
+                Check.That((long)value! >= 0 && (long)value! <= (long)total[key]!, transfers);
+        }
         Check.That((int)frame["tick"]! == (int)profile["tick"]! && (string?)frame["view"] == "3d"
             && frame["viewProjection"]!.AsArray().Count == 16, frame);
         Check.That(Names(frame["stages"]).SequenceEqual(["shadow", "opaque", "hud"]) && Same(frame["stages"], profile["stages"]), frame);
