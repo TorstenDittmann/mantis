@@ -58,6 +58,7 @@ var points = carry.Batches.Where(b => b.Id == "pick").SelectMany(b => b.Mesh.Ver
 var tip = points.MaxBy(p => p.X);
 float butt = points.Min(p => p.Y);
 var fixedGrip = Vector3.Zero;
+float[] folded = [1, 1, 1, 1];
 for (int tick = 0; tick < ProjectGame.SwingTicks; tick++)
 {
     game.StepCommand(new(Held: PlayerButtons.Fire));
@@ -70,6 +71,7 @@ for (int tick = 0; tick < ProjectGame.SwingTicks; tick++)
         if (!Matrix4x4.Invert(pick, out var inverse)) throw new InvalidOperationException("Missing pick transform.");
         var hands = frame.Batches.Where(b => b.Id == "hands").Select(b => b.Instances[0].Model).ToArray();
         var sleeves = frame.Batches.Single(b => b.Id == "sleeves").Instances;
+        var arms = frame.Batches.Where(b => b.Id == "canvas" && b.FirstPerson).ToArray();
         var upper = hands[0] * inverse;
         var lower = hands[1] * inverse;
         float span = upper.Translation.Y - lower.Translation.Y;
@@ -95,6 +97,19 @@ for (int tick = 0; tick < ProjectGame.SwingTicks; tick++)
             var palm = Vector3.Normalize(wrist - hands[i].Translation);
             if (Vector3.Distance(wrist, sleeves[i].Model.Translation) > .001f || Vector3.Dot(palm, forearm) < .80f)
                 throw new InvalidOperationException($"Wrist {i} bends away from the sleeve at {tick} / {blend} ({Vector3.Dot(palm, forearm)}).");
+
+            // The last ring of cloth surrounds the shoulder. In cuff space
+            // the elbow is on +Y, so its angle opens as upperArm.Y rises.
+            var shoulder = Vector3.Zero;
+            foreach (var v in arms[i].Mesh.Vertices.AsSpan(^Glove.Around))
+                shoulder += v.Position / Glove.Around;
+            var upperArm = shoulder - Glove.Forearm * Vector3.UnitY;
+            if (arms[i].Instances[0].Model != sleeves[i].Model || MathF.Abs(upperArm.Length() - Glove.UpperArm) > .001f)
+                throw new InvalidOperationException($"Sleeve {i} stretched or separated at tick {tick}.");
+            int arm = i + (aspect < 1 ? 2 : 0);
+            if (tick < ProjectGame.BlowAt) folded[arm] = MathF.Min(folded[arm], upperArm.Y);
+            if (impact && upperArm.Y - folded[arm] < .08f)
+                throw new InvalidOperationException($"Elbow {i} stayed rigid through the strike.");
         }
         if (impact)
         {

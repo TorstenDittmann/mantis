@@ -9,7 +9,9 @@ namespace MantisProject;
 /// <summary>The grip stays on the shaft. The sleeve pivots at the wrist as the head of the pick comes down.</summary>
 internal static class Glove
 {
-    public static readonly Vector3 Wrist = new(.042f, -.038f, .079f);
+    // The heel of a closed hand sits below the knuckles, toward the butt of the pick.
+    public static readonly Vector3 Wrist = new(.042f, -.054f, .079f);
+    public const float Forearm = .31f, UpperArm = .35f;
     private static readonly Vector3 Hide = new(.255f, .112f, .042f), Binding = new(.071f, .030f, .014f);
 
     public static Mesh Hand()
@@ -104,8 +106,8 @@ internal static class Glove
         }
     }
 
-    /// <summary>Rolled canvas, a cinched leather strap and a double welt. Local +Y runs to the elbow.</summary>
-    public static Mesh Sleeve()
+    /// <summary>A cinched leather strap and a double welt. Local +Y runs to the elbow.</summary>
+    public static Mesh Cuff()
     {
         var b = new Shapes.Builder();
         var cuff = Solid.Turned([new(0, -.017f), new(.032f, -.017f), new(.039f, -.010f), new(.040f, .016f),
@@ -120,40 +122,78 @@ internal static class Glove
             for (int i = 0; i < 36; i++)
                 b.Add(thread, CreateRotationZ(PI / 2) * CreateTranslation(0, y, rim + .001f) * CreateRotationY(i * Tau / 36), _ => new(Hide * 1.9f, 1));
         }
-        b.Add(Canvas(), Identity);
         return b.Build(new PbrMaterial(Vector4.One, 0, .78f));
+    }
+
+    // Round the elbow over several rings of cloth. The tangent follows a
+    // quadratic bend so there is no hinge seam or hole when the arm folds.
+    public sealed class Sleeve
+    {
+        private static readonly Mesh Straight = Canvas();
+        private readonly Mesh _cloth = new(Straight.Vertices.ToArray(), Straight.Indices) { Material = new(Vector4.One, 0, .78f) };
+        private readonly DynamicInstances _place = new(1);
+
+        public Batch Bend(Matrix4x4 cuff, Vector3 upper, Matrix4x4 world)
+        {
+            var direction = Vector3.TransformNormal(upper, Matrix4x4.Transpose(cuff));
+            var source = Straight.Vertices;
+            var posed = _cloth.Vertices;
+            const float half = .18f;
+            for (int ring = 0; ring < source.Length; ring += Around)
+            {
+                float y = source[ring].Position.Y, d = y - Forearm;
+                float t = Math.Clamp(.5f + d / (2 * half), 0, 1);
+                var tangent = Vector3.Normalize(Vector3.Lerp(Vector3.UnitY, direction, t));
+                var turn = ProjectGame.Between(Vector3.UnitY, tangent);
+                var center = Vector3.UnitY * y + (direction - Vector3.UnitY) * (d > half ? d : half * t * t);
+                for (int i = ring; i < ring + Around; i++)
+                {
+                    var v = source[i];
+                    posed[i] = v with
+                    {
+                        Position = center + Vector3.Transform(v.Position with { Y = 0 }, turn),
+                        Normal = Vector3.Transform(v.Normal, turn)
+                    };
+                }
+            }
+            _cloth.MarkVerticesChanged();
+            _place[0] = new(cuff * world, Vector4.One);
+            return _place.Bind(_cloth, RenderPass.Color);
+        }
     }
 
     // The cuff gathers the canvas into short folds. They open into longer
     // creases along the forearm. Take normals from the rumpled surface.
+    internal const int Around = 32;
     private static Mesh Canvas()
     {
-        const int around = 32, length = 56;
-        var vertices = new Vertex[around * (length + 1)];
-        var indices = new uint[around * length * 6];
+        const int length = 64;
+        var vertices = new Vertex[Around * (length + 1)];
+        var indices = new uint[Around * length * 6];
         static Vector3 Cloth(float a, float y)
         {
             float along = Sin(a * 5 + y * 13) + .55f * Sin(a * 8 - y * 9);
             float gather = Sin(y * 106 + 2 * Sin(a * 2 + y * 10)) + .7f * Sin(y * 168 + a * 3);
             float rise = Easing.Smooth((y - .068f) / .048f);
-            float radius = .037f + .019f * rise + .012f * Easing.Smooth((y - .11f) / .22f);
-            radius += rise * (.0035f * along + .004f * gather * Exp(-6 * (y - .11f)));
+            float elbow = Exp(-240 * (y - Forearm) * (y - Forearm));
+            float radius = .037f + .018f * rise + .019f * Easing.Smooth((y - .11f) / .31f);
+            radius += rise * (.0035f * along + .0045f * gather * (Exp(-7 * (y - .11f)) + .65f * elbow));
             return new(radius * Cos(a), y, radius * Sin(a));
         }
         int index = 0;
         for (int j = 0; j <= length; j++)
-        for (int i = 0; i < around; i++)
+        for (int i = 0; i < Around; i++)
         {
-            float a = Tau * i / around, t = j / (float)length, y = .067f + t * (.27f + .50f * t);
+            float a = Tau * i / Around, t = j / (float)length, y = float.Lerp(.067f, Forearm + UpperArm, t);
             var at = Cloth(a, y);
             var n = Vector3.Normalize(Vector3.Cross(Cloth(a, y + .003f) - Cloth(a, y - .003f), Cloth(a + .07f, y) - Cloth(a - .07f, y)));
             float light = .89f - .22f * n.Y + .08f * Sin(a * 3 + y * 31) + .04f * Sin(i * 53 + j * 17);
-            int k = j * around + i;
+            int k = j * Around + i;
             vertices[k] = new(at, n, new(new Vector3(.049f, .078f, .087f) * light, 1), default);
             if (j == length) continue;
-            uint u = (uint)k, v = (uint)(j * around + (i + 1) % around);
-            indices[index++] = u; indices[index++] = u + around; indices[index++] = v;
-            indices[index++] = v; indices[index++] = u + around; indices[index++] = v + around;
+            uint u = (uint)k, v = (uint)(j * Around + (i + 1) % Around);
+            indices[index++] = u; indices[index++] = u + Around; indices[index++] = v;
+            indices[index++] = v; indices[index++] = u + Around; indices[index++] = v + Around;
         }
         return new(vertices, indices);
     }
