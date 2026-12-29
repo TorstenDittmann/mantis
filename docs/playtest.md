@@ -7,14 +7,15 @@ mantis playtest --project MyGame
 mantis playtest --project MyGame --web
 ```
 
-It plays the replay that is built into the game. `--from run.json` plays a [saved run](replay.md) instead, and `--seed N` changes the seed. A fault can only be found where the replay goes, so record one that visits every place.
+It plays the replay that is built into the game, and then lets [three players](#players-who-see-the-game-for-the-first-time) try the game who have never seen it. `--from run.json` plays a [saved run](replay.md) instead, and `--seed N` changes the seed. Most faults can only be found where the replay goes, so record one that visits every place.
 
-The report goes to standard output as JSON. The folder `artifacts/playtest/001`, or the new one named with `--out`, gets `report.json` and `sheet.png`: pictures spread over the run, each with its number, time and tick. A red frame marks an area that flickers. The exit code is 0 without a fault, 1 with at least one, and 2 when the game cannot be played at all.
+The report goes to standard output as JSON. The folder `artifacts/playtest/001`, or the new one named with `--out`, gets `report.json`, the inputs of the first-time players and `sheet.png`: pictures spread over the run, each with its number, time and tick. A red frame marks an area that flickers. The exit code is 0 without a fault, 1 with at least one, and 2 when the game cannot be played at all.
 
 | Option | Effect |
 | --- | --- |
 | `--from FILE`, `--seed N` | Play a saved run, or the built-in replay with another seed. |
-| `--until N` | Stop at this tick. |
+| `--until N` | Stop at this tick, the first-time players too. |
+| `--players N` | How many players try the game for the first time, 0 to 8. The default is 3. |
 | `--pictures N` | Pictures on the sheet, 2 to 48. The default is 12. More pictures also find more flicker. |
 | `--width`, `--height`, `--quality` | Size and [preset](projects.md) of the pictures. The default is 640 by 360 and `auto`. |
 | `--budget SECONDS` | Time to look for flicker, 240 by default. After it, the sheet is still completed with single pictures. |
@@ -42,6 +43,10 @@ A `fault` is something a player will notice. A `warning` is likely wrong but may
 | `replayDiffers`, `drawChangesState` | The same inputs gave two results, or drawing changed the game. |
 | `playerStuck` | The player stays in one place for four seconds or more while the inputs keep moving it. |
 | `nothingHappens` | No event for 20 seconds or more. |
+| `firstTimeLost`, `firstTimeCannotLeave` | A first-time player came no closer to the goal for 90 seconds, or could not get out of one place. |
+| `firstTimeNoGoalShown` | The game showed no goal for 30 seconds after it had shown one. |
+| `firstTimeThrownBack` | One failure cost a minute of play or more. |
+| `firstTimeKeepsFailing`, `firstTimeFellOut` | Eight failures at one goal, or a fall out of the level that does not end. |
 | `soundRestarts` | A sound starts again on every tick or two, so it buzzes. |
 | `soundClips`, `soundFails` | The mix is too loud and gets cut off, or a sound cannot be played. |
 | `silence`, `noSound` | Nothing sounds for 20 seconds, or at all. |
@@ -55,6 +60,31 @@ A `fault` is something a player will notice. A `warning` is likely wrong but may
 
 Some findings can be meant. Lightning flickers, a story can be quiet, and a camera can be inside a building with one-sided walls. Read `message` and look at the picture before you change anything.
 
+## Players who see the game for the first time
+
+The replay knows the way, so it never gets lost. You know the way too. So a playtest also sends players through the game who know only what the picture shows. They notice a new goal a moment late, walk there, bump into things, look for a way around, try the buttons when nobody names one and fail in fights. If they get lost, a person probably does as well.
+
+They need two things from the game. `State` has the player as an object with a position, and `CurrentGoal` returns what the picture tells the player to do:
+
+```csharp
+public override PlayerGoal? CurrentGoal => _lit < 5
+    ? new($"Light the lamps: {_lit} of 5", _lamps[_lit].At, PlayerButtons.Interact)
+    : new("Go home before the tide", Home);
+```
+
+Be honest in it. Give the place only if a marker, a light or something else that nobody misses shows it, and the button only if the picture names it. A place that only the code knows makes the test pass and leaves your players lost. Draw the line and the marker from the same property, as the [recipe](recipes.md#say-what-to-do-now) does. A game that returns nothing is not tested, and `skipped` says so.
+
+The ticks in `evidence` belong to that player and not to the replay, so these faults have no `tick`. `evidence.file` has the player's inputs. Play them and look at the moment where it went wrong:
+
+```sh
+mantis play --steps artifacts/playtest/001/first-time-player-2.json --save lost.json
+mantis capture --from lost.json --tick 3100 --out lost.png
+```
+
+A finding of all three players is a `fault`, and of one or two a `warning`. `measurements.firstTime` says how each run ended: `finished`, `defeated`, `lost`, `stuck`, `fell`, `gave up`, `crash`, `time` after ten minutes of play, or `slow` when a run took 40 seconds of real time. The last two are no fault, but the rest of the game is untested.
+
+These players are simple. They see walls, steps and edges in the picture, but no enemy's plan, no puzzle and no hint in a drawing. They fight badly, and in a flat game they learn of a gap by falling into it. So `firstTimeKeepsFailing` is only a warning. When they finish, the way is clear. That does not make the game fun: for that, let a person play.
+
 ## What each part needs
 
 The first part needs only the .NET SDK. It runs `Loading` as the hosts do, plays the replay twice, listens to it through the game's own mixer and looks at the surfaces on the processor.
@@ -65,4 +95,4 @@ The pictures need a graphics device. In a container without a graphics card, Mes
 
 ## Use it from an agent
 
-The [MCP server](agents.md) has the tool `playtest`. Its arguments are `runId`, `seed`, `until`, `pictures`, `quality`, `web` and `noBuild`, all optional. The result holds the same report, and the sheet comes back as an image that the agent sees directly. A playtest that finds faults is a successful call. Only a game that cannot be built or played is an error.
+The [MCP server](agents.md) has the tool `playtest`. Its arguments are `runId`, `seed`, `until`, `pictures`, `players`, `quality`, `web` and `noBuild`, all optional. The result holds the same report, and the sheet comes back as an image that the agent sees directly. A playtest that finds faults is a successful call. Only a game that cannot be built or played is an error.

@@ -48,6 +48,10 @@ public sealed class ProjectGame : Game
         new(165, GameInput.South), new(180, GameInput.East), new(195, GameInput.South), new(210, GameInput.Use)
     ]);
 
+    // What the picture shows to do next. The players of mantis playtest know only this.
+    public override PlayerGoal? CurrentGoal => Array.IndexOf(_saved, false) is >= 0 and var next
+        ? new($"Rescue the ducklings: {_rescued} of {Ducks.Length}", new(Ducks[next].X, 0, Ducks[next].Y), PlayerButtons.Use, RescueRange) : null;
+
     public override bool IsComplete => _rescued == Ducks.Length;
 
     protected override void OnReset()

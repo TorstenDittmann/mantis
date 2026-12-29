@@ -7,6 +7,7 @@ Some things that almost every game needs are not systems of the engine, because 
 | Shots, bullets, projectiles | [Shoot a bullet](#shoot-a-bullet) |
 | Health, damage, a health bar | [Health and damage](#health-and-damage), [Show a health bar and points](#show-a-health-bar-and-points) |
 | Game over and another try | [Restart after death](#restart-after-death) |
+| Tell the player what to do | [Say what to do now](#say-what-to-do-now) |
 | A win screen | [Show that the player has won](#show-that-the-player-has-won) |
 | Items, coins, an inventory | [Pick up items and keep an inventory](#pick-up-items-and-keep-an-inventory) |
 | Doors that need a key | [A locked door and a key](#a-locked-door-and-a-key) |
@@ -122,6 +123,26 @@ public override bool IsComplete => _phase == Phase.Won && _phaseTicks == 60;
 ```
 
 For a screen that stays until the player chooses, let only the choice to quit complete the game, and say with `Succeeded` whether the player had won.
+
+## Say what to do now
+
+Return the goal of the moment from `CurrentGoal`, and draw the line and the marker from it. Then there is one place that knows it, and the picture and the rules cannot disagree. A place is only right if the picture shows it, and a button only if the player can read it. Count in the line, so that progress shows.
+
+```csharp
+public override PlayerGoal? CurrentGoal => _phase switch
+{
+    Phase.Won => null,
+    Phase.Dead => new("Jump to try again", Press: Jump),
+    _ when _door < 0 => new("Leave through the door", DoorAt with { Y = 0, Z = DoorAt.Z - 2 }, Reach: .5f),
+    _ when _bag.ContainsKey("key") => new("Open the door", DoorAt with { Y = 0 }, Interact, 1.8f),
+    _ when _items.Find(i => i.Kind == "key") is { } key => new("Take the key", key.At, Reach: .5f),
+    _ when _monsters.MinBy(m => Vector3.DistanceSquared(m.Body.Feet, _hero.Feet)) is { } near =>
+        new($"Shoot them, wave {_wave} of {LastWave}: {_monsters.Count} left", near.Body.Feet, Fire, 6),
+    _ => null
+};
+```
+
+`mantis playtest` sends [players who know nothing else](playtest.md#players-who-see-the-game-for-the-first-time) through the game and tells you where they get lost. The menu of the templates has `Goal` for the same purpose.
 
 ## Pick up items and keep an inventory
 

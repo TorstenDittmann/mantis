@@ -43,4 +43,16 @@ public static partial class ScenePicker
             return new PickFacing(Describe(scene, null, f.Key, s.Instance, WorldStage, objects), s.Seen, s.Through, s.Averted, (int)(x / count), (int)(y / count));
         })];
     }
+
+    /// <summary>
+    /// Where the solid surfaces of a small picture are, and whether one could stand on them. Null shows the sky or nothing.
+    /// It is what somebody who looks at the picture knows about the way ahead.
+    /// </summary>
+    internal static (Vector3 At, bool Level)?[] Seen(Scene scene, int width, int height)
+    {
+        Validate(scene, width, height);
+        var walk = new Walk(scene, width, height, 0, 0, width, height, solid: true);
+        walk.Run();
+        return [.. Enumerable.Range(0, width * height).Select(walk.Standing)];
+    }
 }

@@ -92,7 +92,8 @@ public static class Command
         --force            Trace everything again, without the cache in obj/.
         playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
                            facing the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
-                           pictures over time. --web also loads the exported page. Returns 1 when it finds a fault.
+                           pictures over time. Three players who know only the goal that the game shows also try it,
+                           or as many as --players says. --web also loads the exported page. Returns 1 when it finds a fault.
         prepare            Pack assets for universal (default), web, desktop or phone. --check returns 1 for stale outputs.
                            --rebuild replaces generated files that no longer match their receipt.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
