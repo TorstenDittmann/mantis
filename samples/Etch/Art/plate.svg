@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1100" viewBox="0 0 1600 1100">
+  <rect width="1600" height="1100" fill="white"/>
+  <defs>
+    <g id="cross" stroke-width="2" stroke="#644833" fill="none"><circle r="7"/><path d="M-20 0H20M0 -20V20"/></g>
+    <g id="cog" stroke="#715342" stroke-width="2" fill="none">
+      <circle r="100" stroke-dasharray="3 12.71" stroke-width="23"/><circle r="89"/><circle r="79"/><circle r="20"/>
+      <path d="M-91 0H91M0 -91V91M-68 -68L68 68M-68 68L68 -68"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#a47f59">
+    <rect x="60" y="66" width="1480" height="968" stroke-width="2"/>
+    <path stroke-width="2" d="M60 126H1540M60 964H1540M104 152H1496M104 944H1496"/>
+    <g stroke-width="10" stroke-dasharray="2 22"><path d="M104 158H1496M104 938H1496"/></g>
+    <g stroke-width="2">
+      <circle cx="800" cy="533" r="359"/><circle cx="800" cy="533" r="371" stroke-dasharray="2 9"/>
+      <circle cx="800" cy="533" r="255" stroke-dasharray="15 6 3 6"/>
+      <path stroke-dasharray="19 7 3 7" d="M800 151V943M103 534H1496M173 188L1427 873M173 873L1427 188"/>
+    </g>
+  </g>
+  <use xlink:href="#cross" x="60" y="66"/><use xlink:href="#cross" x="1540" y="66"/>
+  <use xlink:href="#cross" x="60" y="1034"/><use xlink:href="#cross" x="1540" y="1034"/>
+  <use xlink:href="#cross" x="440" y="534"/><use xlink:href="#cross" x="1160" y="534"/>
+  <g stroke="#864633" fill="none" stroke-width="2.5">
+    <path d="M158 236H311L393 297M1481 226H1261L1208 286M182 840H327L404 721M1265 846H1089L883 623"/>
+    <circle cx="400" cy="303" r="9"/><circle cx="1202" cy="293" r="9"/>
+    <circle cx="409" cy="713" r="9"/><circle cx="878" cy="616" r="9"/>
+  </g>
+  <g fill="#35261e" font-family="C059" font-size="30" letter-spacing="5">
+    <text x="96" y="107">FIG. 01</text><text x="800" y="107" text-anchor="middle">ODONATA</text>
+    <text x="1492" y="107" text-anchor="end">PLATE I</text>
+    <text x="800" y="1012" text-anchor="middle" font-size="34" letter-spacing="9">THE ORNITHOPTER</text>
+    <text x="96" y="1010" font-size="22">M. I</text><text x="1492" y="1010" text-anchor="end" font-size="22">1 : 1</text>
+  </g>
+  <g font-family="Z003" font-size="45" font-style="italic" fill="#723623">
+    <text x="134" y="224">Forewing</text><text x="1260" y="212">Enamel cell</text>
+    <text x="150" y="825">Hindwing</text><text x="1070" y="834">Crank pin</text>
+  </g>
+  <use xlink:href="#cog" transform="translate(1387 822) scale(.72)"/>
+  <use xlink:href="#cog" transform="translate(1462 751) scale(.36)"/>
+  <g stroke="#613520" stroke-width="3"><path d="M150 886H410M150 877V895M410 877V895"/><path d="M150 886H410" stroke-width="12" stroke-dasharray="26 26"/></g>
+</svg>

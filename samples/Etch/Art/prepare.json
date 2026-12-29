@@ -1,0 +1,8 @@
+{
+  "surfaces": {
+    "specimen": { "source": "specimen.glsl", "lighting": "unlit", "textures": { "fineInk": "2d", "crossInk": "2d" } },
+    "binding": { "source": "binding.glsl", "textures": { "tooling": "2d", "plate": "color" } }
+  },
+  "globals": { "flight": [0, 0, 0, 0] },
+  "license": "Original Mantis art, MIT. Mechanism from Ornithopter. Shader primitives adapted from vgpu.sh (MIT)."
+}

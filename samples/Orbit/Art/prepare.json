@@ -1,0 +1,4 @@
+{
+  "surfaces": { "orbit": { "source": "orbit.glsl", "lighting": "unlit" } },
+  "license": "Original Mantis demonstration, MIT. Shader primitives adapted from vgpu.sh (MIT)."
+}

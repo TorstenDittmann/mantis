@@ -1,4 +1,4 @@
-// Check automatic exposure, color grading, depth of field and motion blur on the desktop and in the browser.
+// Check automatic exposure, color grading, depth of field, motion blur and ink on the desktop and in the browser.
 //
 // The fixture draws emissive quads facing the camera at known view depths, so the HDR world, its
 // depth and its coverage are known for every pixel. The test recomputes each effect on the CPU:
@@ -9,7 +9,7 @@
 // - a focus pull from a near card to a box to the far wall, and a focus band;
 // - motion blur of a moving card and of a camera pan, recomputed from the host's motion vectors.
 //
-// It also runs every effect together with TAA and bloom, then turns them off again, and with
+// It checks ink edges and target lifetimes, combines the photographic effects with TAA and bloom, and with
 // --timings records per-effect frame times at 640 x 360.
 // Usage: dotnet run tests/effects-smoke.cs -- [--out NEW_DIRECTORY] [--timings]
 // CI post: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and in the browser
@@ -37,6 +37,10 @@ static Focus FocusAt(double distance, double band = 0, double radius = .08) => n
 Shot[] shots =
 [
     new("base"),
+    new("ink-paper", Ink: false),
+    new("zero-ink", Ink: false, InkStrength: 0),
+    new("ink-color", Ink: true),
+    new("no-ink"),
     new("grade-warm", Grade: warm),
     new("grade-faded", Grade: faded),
     new("grade-night", Stops: -3, Grade: night),
@@ -71,6 +75,7 @@ Shot[] shots =
 [
     ("base", new("")), ("autoExposure", new("", Auto: auto, Time: 1)), ("grading", new("", Grade: warm)),
     ("depthOfField", new("", Focus: FocusAt(8))), ("motionBlur", new("", Shutter: .5)),
+    ("flowXdog", new("", Ink: true)),
     ("all", new("", Auto: auto, Time: 1, Grade: warm, Focus: FocusAt(8), Shutter: .5, Temporal: true, Bloom: true)),
 ];
 Shot[] timingShots = [.. effectSets.Select(e => e.Shot with { Name = $"time-{e.Name}", Repeat = 12, Width = 640, Height = 360 })];
@@ -157,6 +162,7 @@ static string[] ExpectedEffects(string name)
     [
         ("grade", ["grading"]), ("outside", ["autoExposure"]), ("compensated", ["autoExposure"]),
         ("focus", ["depthOfField"]), ("blur", ["motionBlur"]),
+        ("ink-", ["flowXdog"]),
         ("combined", ["temporal", "depthOfField", "motionBlur", "autoExposure", "bloom", "grading"]),
         ("inside", ["autoExposure"]), ("cut", ["autoExposure"]),
     ];
@@ -181,6 +187,15 @@ void Verify(JsonNode[] frames, string name, string? output, string? native)
         Check.That(effects.SequenceEqual(ExpectedEffects(s.Name)), (label, string.Join(",", effects)));
         var actual = RenderProbe.Frame(data, native is null, native is null ? "" : Path.Combine(native, $"{i}.png"), output, label);
         images[s.Name] = actual;
+        if (s.Ink.HasValue || s.Name == "no-ink")
+        {
+            // Two scratch textures and a graded picture. Both ways of disabling ink must release them.
+            int targets = s.Ink.HasValue && s.InkStrength > 0 ? 3 : 0;
+            Check.Equal((int)frames[0]["Count"]! + targets, (int)data["Count"]!);
+            Check.Equal((long)frames[0]["Bytes"]! + targets * 8L * s.Width * s.Height, (long)data["Bytes"]!);
+            if (targets > 0) continue;
+            Check.That(actual.Pixels.SequenceEqual(images["base"].Pixels), label);
+        }
         float[]? motion = null;
         if (s.Motion)
         {
@@ -242,6 +257,24 @@ void Verify(JsonNode[] frames, string name, string? output, string? native)
         var (r, g, b) = images[image].Pixel(x, y);
         return (r + g + b) / 3.0;
     }
+    // The bright panel starts at (130, 10). Follow both straight edges away from its corners.
+    // The surrounding grey wall is above threshold and stays white except at the ink outlines.
+    var paper = images["ink-paper"];
+    Check.That(paper.Pixels.Chunk(3).All(p => p[0] == p[1] && p[1] == p[2]), name);
+    Check.Equal(255d, Mean("ink-paper", 118, 30));
+    Check.That(Mean("ink-paper", 128, 30) < 20 && Mean("ink-paper", 156, 8) < 20, name);
+    Check.That(Mean("ink-color", 128, 30) < 20 && Mean("ink-color", 156, 8) < 20, name);
+    // Ink stores the graded picture in RGBA16F before display. Rounding there can move
+    // a flat color by one 8-bit step compared with the direct path.
+    void CheckPreservedColor(int left, int top, int right, int bottom)
+    {
+        var original = images["base"].Crop(left, top, right, bottom);
+        var inked = images["ink-color"].Crop(left, top, right, bottom);
+        int peak = inked.MaxChannelDifference(original);
+        Check.That(peak <= 1, (name, left, top, peak));
+    }
+    CheckPreservedColor(10, 10, 35, 30); // grey wall
+    CheckPreservedColor(75, 65, 95, 85); // red card
     // The room brightens as the exposure rises, and the cut jumps straight to the target.
     double[] room = [.. Enumerable.Range(0, 4).Select(i => Mean($"inside-{i}", 30, 80))];
     Check.That(room.SequenceEqual(room.Order()) && room[^1] - room[0] > 40, (name, string.Join(",", room)));
@@ -552,7 +585,7 @@ record Focus(double FocusDistance, double FocusRange, double Radius);
 
 record Shot(string Name, double Stops = 0, double Light = 1, double Time = 0, int Cut = 0, double Camera = 0, double Mover = 0,
     AutoExposure? Auto = null, Grade? Grade = null, Focus? Focus = null, double? Shutter = null, bool Temporal = false,
-    bool Bloom = false, bool Motion = false, int Repeat = 1, int Width = 200, int Height = 120)
+    bool Bloom = false, bool Motion = false, int Repeat = 1, int Width = 200, int Height = 120, bool? Ink = null, float InkStrength = 1)
 {
     static JsonArray Array(double[] values) => new([.. values.Select(v => (JsonNode)v)]);
 
@@ -574,6 +607,7 @@ record Shot(string Name, double Stops = 0, double Light = 1, double Time = 0, in
         {
             ["FocusDistance"] = Focus.FocusDistance, ["FocusRange"] = Focus.FocusRange, ["Radius"] = Focus.Radius,
         },
+        ["Ink"] = Ink, ["InkStrength"] = InkStrength,
         ["Shutter"] = Shutter, ["Temporal"] = Temporal, ["Bloom"] = Bloom, ["Motion"] = Motion, ["Repeat"] = Repeat,
     };
 }

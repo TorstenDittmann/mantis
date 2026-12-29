@@ -1,0 +1,13 @@
+{
+  "surfaces": {
+    "road": { "source": "road.glsl", "textures": { "asphalt": "color", "relief": "2d" } },
+    "glass": { "source": "glass.glsl", "textures": { "rooms": "color" } },
+    "front": { "source": "front.glsl", "parameters": { "finish": [0, 0, 0, 0] } },
+    "poster": { "source": "poster.glsl", "textures": { "sheet": "color" } },
+    "taxi": "taxi.glsl",
+    "steam": { "source": "steam.glsl", "lighting": "unlit" },
+    "rain": { "source": "rain.glsl", "lighting": "unlit", "vertex": "fall.glsl" }
+  },
+  "globals": { "exposure": [1, 0, 0, 0] },
+  "license": "Original Mantis scene, MIT. Shader primitives adapted from vgpu.sh (MIT). Shared images and taxi from The Metropolis, CC0."
+}

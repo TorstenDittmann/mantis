@@ -497,7 +497,7 @@ public partial class GpuHost : IDisposable
                             // Grade every pixel once. The screen function then reads finished colors, however many neighbors it wants.
                             DrawPost(commands, world, _gradedColor, _gradePipeline, uniforms with { Lens = new Lens().Uniforms }, glow, exposure: ExposureMap);
                             uniforms = new(new(1, 1, 1, 0), uniforms.Lens, new(0, 0, _headroom, 0));
-                            (world, glow) = (_gradedColor, 0);
+                            (world, glow) = (DrawFlowXdog(commands, scene, _gradedColor), 0);
                         }
                         DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, uniforms, glow, scene.Lens, exposure: ExposureMap);
                         if (!upscaled) SmoothPicture(commands);

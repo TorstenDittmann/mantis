@@ -12,8 +12,9 @@ public partial class GpuHost
     private readonly ExposureHistory _exposureHistory = new();
     private readonly List<string> _activeEffects = [];
     private nint _effectsPipeline, _meterBlocks, _focusColor, _blurRows, _blurTiles, _blurColor;
-    // The graded picture for a screen function that reads its neighbors. See ScreenShader.ReadsPicture.
+    // The graded picture for Flow XDoG or a screen function that reads its neighbors. See ScreenShader.ReadsPicture.
     private nint _gradedColor, _gradePipeline;
+    private nint _inkPipeline, _inkA, _inkB;
     // One RGBA32F row, aligned for a buffer-to-texture copy. Each workgroup writes one weighted mean.
     private const int MeterGroups = 16, MeterBytes = MeterGroups * 16;
     private nint _meterKernel, _meterBuffer, _meterMeans;
@@ -25,7 +26,7 @@ public partial class GpuHost
 
     /// <summary>
     /// Effects the main camera ran in the last frame, in the order they ran: temporal,
-    /// depthOfField, motionBlur, autoExposure, bloom and grading. Empty without post-processing.
+    /// depthOfField, motionBlur, autoExposure, bloom, grading and flowXdog. Empty without post-processing.
     /// </summary>
     public IReadOnlyList<string> ActiveEffects => _activeEffects;
 
@@ -44,16 +45,19 @@ public partial class GpuHost
         + (_meterMeans != 0 ? 2 * MeterBytes : 0)
         + (_focusColor != 0 ? 8L * RenderWidth * RenderHeight : 0)
         + (_gradedColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height : 0)
+        + (_inkA != 0 ? 2 * 8L * _effectsSize.Width * _effectsSize.Height : 0)
         + (_blurColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * (RenderHeight + Blocks(RenderHeight, MotionBlur.MaxPixels)) : 0);
 
-    // The effects read exposed linear light, so like bloom they run only on an RGBA16F world.
+    // Like bloom these require an RGBA16F world. Ink reads the graded result.
     private void PrepareEffects(RenderPlan plan, Scene scene)
     {
         bool active = plan.Has(FrameStage.PostProcess) && _worldFormat == FloatColor && _postColor != 0;
         bool auto = active && scene.AutoExposure.HasValue;
         bool focus = active && scene.DepthOfField.HasValue && _sceneDepth != 0;
         bool blur = active && scene.MotionBlur.HasValue && plan.Has(FrameStage.Motion);
-        bool grade = active && Exposure(scene) > 0 && scene.Lens?.Screen is { Shader.ReadsPicture: true };
+        bool gradedPicture = active && Exposure(scene) > 0;
+        bool ink = gradedPicture && scene.FlowXdog is { Strength: > 0 };
+        bool grade = gradedPicture && (ink || scene.Lens?.Screen is { Shader.ReadsPicture: true });
         // Motion blur runs on the picture that temporal anti-aliasing drew larger.
         (int w, int h) = _reconstruct ? (Width, Height) : (RenderWidth, RenderHeight);
         if (_effectsSize != (w, h) || _blurColor != 0 && _blurTileShape != (RenderWidth, RenderHeight)) ReleaseEffects(keepExposure: true);
@@ -84,14 +88,22 @@ public partial class GpuHost
             ReleaseTarget(_gradedColor);
             _gradedColor = 0;
         }
-        if (grade && _gradedColor == 0)
-        {
-            if (_gradePipeline == 0) _gradePipeline = CreatePipeline("post", PostSamplers, post: true, format: FloatColor);
-            _gradedColor = Target(w, h, FloatColor, SampledColor);
-        }
-        if (!auto && !focus && !blur) return;
+        if (!ink && _inkA != 0) ReleaseInk();
         try
         {
+            if (grade && _gradedColor == 0)
+            {
+                if (_gradePipeline == 0) _gradePipeline = CreatePipeline("post", PostSamplers, post: true, format: FloatColor);
+                _gradedColor = Target(w, h, FloatColor, SampledColor);
+            }
+            if (ink && _inkA == 0)
+            {
+                if (_inkPipeline == 0) _inkPipeline = CreatePipeline("flowxdog", 2, post: true, format: FloatColor);
+                if (_linearSampler == 0) _linearSampler = LinearSampler();
+                _inkA = Target(w, h, FloatColor, SampledColor);
+                _inkB = Target(w, h, FloatColor, SampledColor);
+            }
+            if (!auto && !focus && !blur) return;
             _effectsPipeline = _effectsPipeline != 0 ? _effectsPipeline
                 : CreatePipeline("effects", 3, post: true, format: FloatColor);
             if (auto && _meterBlocks == 0)
@@ -152,6 +164,7 @@ public partial class GpuHost
     private void ReleaseEffects(bool pipeline = false, bool keepExposure = false)
     {
         ReleaseMeter();
+        ReleaseInk();
         foreach (var target in new[] { _focusColor, _blurRows, _blurTiles, _blurColor, _gradedColor })
             ReleaseTarget(target);
         _focusColor = _blurRows = _blurTiles = _blurColor = _gradedColor = 0;
@@ -167,7 +180,8 @@ public partial class GpuHost
         ReleaseGPUComputePipeline(_device, _meterKernel);
         if (_effectsPipeline != 0) ReleasePipeline(_effectsPipeline);
         if (_gradePipeline != 0) ReleasePipeline(_gradePipeline);
-        _meterKernel = _effectsPipeline = _gradePipeline = 0;
+        if (_inkPipeline != 0) ReleasePipeline(_inkPipeline);
+        _meterKernel = _effectsPipeline = _gradePipeline = _inkPipeline = 0;
     }
 
     // Depth of field, then motion blur, then metering. Returns the image that bloom and the
@@ -225,6 +239,35 @@ public partial class GpuHost
 
     private nint ExposureMap => _autoActive ? _exposure[_exposureIndex] : 0;
 
+    private void ReleaseInk()
+    {
+        ReleaseTarget(_inkA);
+        ReleaseTarget(_inkB);
+        _inkA = _inkB = 0;
+    }
+
+    private nint DrawFlowXdog(nint commands, Scene scene, nint graded)
+    {
+        if (_inkA == 0 || scene.FlowXdog is not { } ink) return graded;
+        void Step(int step, nint source, nint destination, nint aux = 0)
+        {
+            var uniforms = new EffectUniforms
+            {
+                Mode = new(step, 0, 0, 0),
+                Data0 = new(ink.Sigma, ink.Ratio, ink.Sharpen, ink.FlowSigma),
+                Data1 = new(ink.Threshold, ink.Sharpness, ink.Strength, ink.PreserveColor ? 1 : 0)
+            };
+            EffectStep(commands, destination, uniforms, source, aux == 0 ? graded : aux, extra: 0, ink: true);
+        }
+        Step(0, graded, _inkA);         // RGB structure tensor
+        Step(1, _inkA, _inkB);          // horizontal blur
+        Step(2, _inkB, _inkA);          // vertical blur and minor eigenvector
+        Step(3, graded, _inkB, _inkA);  // store the signed response and tangent together
+        Step(4, _inkB, _inkA);          // follow the edge, threshold and composite over graded
+        _activeEffects.Add("flowXdog");
+        return _inkA;
+    }
+
     private void ReduceMeter(nint commands)
     {
         var pass = Require(BeginGPUComputePass(commands, _gpuTiming && !_preparing ? (int)FrameStage.PostProcess : -1));
@@ -240,7 +283,7 @@ public partial class GpuHost
         finally { EndGPUCopyPass(copy); }
     }
 
-    private void EffectStep(nint commands, nint destination, in EffectUniforms uniforms, nint source, nint aux, nint extra)
+    private void EffectStep(nint commands, nint destination, in EffectUniforms uniforms, nint source, nint aux, nint extra, bool ink = false)
     {
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
@@ -249,14 +292,14 @@ public partial class GpuHost
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
         {
-            BindGPUGraphicsPipeline(pass, _effectsPipeline);
+            BindGPUGraphicsPipeline(pass, ink ? _inkPipeline : _effectsPipeline);
             ReadOnlySpan<GPUTextureSamplerBinding> textures =
             [
-                new() { Texture = source, Sampler = _sampler },
+                new() { Texture = source, Sampler = ink ? _linearSampler : _sampler },
                 new() { Texture = aux, Sampler = _sampler },
                 new() { Texture = extra, Sampler = _sampler }
             ];
-            BindGPUFragmentSamplers(pass, 0, textures, 3);
+            BindGPUFragmentSamplers(pass, 0, textures, ink ? 2u : 3u);
             Push(commands, new PostUniforms(default, default));
             var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(in uniforms, 1));
             PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
