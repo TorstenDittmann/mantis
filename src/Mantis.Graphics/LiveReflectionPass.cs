@@ -375,7 +375,9 @@ public partial class GpuHost
             target.Lights.Update(scene, camera, view.Eye);
             var sun = scene.Lighting.GetValueOrDefault().EyeTime;
             _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye, camera);
-            LocalLightBytes += UploadLights(commands, target.Lights, target.LightData);
+            int bytes = UploadLights(commands, target.Lights, target.LightData);
+            _reflectionLightBytes.Add(bytes);
+            LocalLightBytes += bytes;
         }
     }
 

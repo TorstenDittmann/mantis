@@ -23,7 +23,7 @@ internal static partial class Program
 #if WEB
     // The page checks the frame's pixels, live buffers and copied bytes independently of the host's counters.
     [JSImport("check", "probe")]
-    private static partial void Check(int frame, int buffers, int uploaded, int left, int right);
+    private static partial void CheckPage(int frame, int buffers, int uploaded, int left, int right, int chunks, int staging);
 
     [JSExport]
 #endif
@@ -326,6 +326,9 @@ internal static partial class Program
 #if WEB
         // Parts of a shared buffer are one live buffer for the page. A part that stays behind makes the counts differ.
         int Live(int buffers) => buffers - renderer.Host.SharedBuffers.Parts + renderer.Host.SharedBuffers.Chunks;
+        void Check(int tick, int buffers, int uploaded, int left, int right) =>
+            CheckPage(tick, buffers, uploaded, left, right, checked((int)renderer.Host.Transfers.StagingChunks),
+                checked((int)renderer.Host.Transfers.StagingBytes));
 #endif
 
         Mesh Pose(float x, Vector4 color) => new([
@@ -370,6 +373,13 @@ internal static partial class Program
 #else
             host.Draw(scene, left < 0 ? null : $"{frame}-{left:x6}-{right:x6}.png");
 #endif
+            var copies = host.Transfers;
+            if (frame == 0 && (copies.StagingChunks < 2 || copies.StagingBytes < uploaded + 252 ||
+                copies.TextureBytes != 4 || copies.BufferBytes != uploaded - 4 || copies.UploadCopyBytes != uploaded))
+                throw new Exception("Expected a padded white texel followed by the checkerboard buffers in several chunks.");
+            if (frame == 1 && (copies.StagingBytes != 0 || copies.StagingChunks != 0 || copies.UploadCopies != 0 ||
+                copies.BufferBytes != 0 || copies.TextureBytes != 0 || copies.QueueWriteBytes != copies.UniformBytes))
+                throw new Exception("An unchanged scene must not resubmit the first frame's uploads.");
             if (host.GeometryBuffers != current.Count || host.GeometryBytes != bytes || host.UploadedBytes != uploaded ||
                 host.StagingBytes > Math.Max(4 * 1024 * 1024, uploaded * 2))
                 throw new Exception($"Frame {frame}, {host.GeometryBuffers} buffers, {host.GeometryBytes} bytes, " +

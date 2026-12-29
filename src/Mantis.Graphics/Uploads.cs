@@ -46,6 +46,8 @@ public partial class GpuHost
     public int InstanceUploadCopies { get; private set; }
     /// <summary>Bytes copied to instance buffers in this upload, including full replacements.</summary>
     public long InstanceUploadBytes { get; private set; }
+    /// <summary>Joint palettes queued for transfer, counting a shared palette only once.</summary>
+    public long PaletteUploadBytes { get; private set; }
     /// <summary>
     /// How many of the host's vertex, index and instance buffers are parts of larger GPU buffers, how many larger ones
     /// hold them, and the bytes of those with their free room.
@@ -90,8 +92,6 @@ public partial class GpuHost
         int mapBytes = uploadMap ? checked(map!.Pixels.Length * sizeof(ushort)) : 0;
         size = checked(size + mapBytes);
         _direct = 0;
-        InstanceUploadBytes = 0;
-        InstanceUploadCopies = 0;
         ContinueOrdering();
 
         UploadCacheHits = 0;
@@ -153,7 +153,9 @@ public partial class GpuHost
             {
                 // The bind vertices above are the input. The palette and the shape weights are all that change per pose.
                 QueueStore(skin.WeightStore, 0);
+                int beforePalette = _direct;
                 Queue(skin.Palette, skin.Revision);
+                PaletteUploadBytes += _direct - beforePalette;
                 QueueStore(skin.MorphStore, 0);
                 Queue(skin.MorphWeights, skin.Morphs ? skin.Revision : 0);
                 QueueSkin(skin);

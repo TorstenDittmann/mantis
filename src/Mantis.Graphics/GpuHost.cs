@@ -148,6 +148,8 @@ public partial class GpuHost : IDisposable
 
     /// <summary>Measure command recording and submission on the CPU, separate from the idle wait.</summary>
     public bool ProfileFrames { get; init; }
+    /// <summary>Transfers in the last submission, including all panes. Zero when a draw skipped submission.</summary>
+    public GPUTransfers Transfers { get; private set; }
     /// <summary>CPU time selecting resident pages and runs for secondary cameras when profiling, in milliseconds.</summary>
     public double ViewCullingMs { get; private set; }
     public FrameTimings LastTimings { get; private set; }
@@ -167,6 +169,8 @@ public partial class GpuHost : IDisposable
         public double? OcclusionMs { get; init; }
         /// <summary>The accumulation layer and the resolve function, null when absent.</summary>
         public double? AccumulationMs { get; init; }
+        /// <summary>The resolve function alone, already included in AccumulationMs.</summary>
+        public double? ResolveMs { get; init; }
         /// <summary>Sorting and drawing captured scenes, null when absent.</summary>
         public double? SplatsMs { get; init; }
 
@@ -180,7 +184,7 @@ public partial class GpuHost : IDisposable
                 DepthMs = Sum(DepthMs, pane.DepthMs), ViewsMs = Sum(ViewsMs, pane.ViewsMs),
                 AtmosphereMs = Sum(AtmosphereMs, pane.AtmosphereMs), MotionMs = Sum(MotionMs, pane.MotionMs),
                 OcclusionMs = Sum(OcclusionMs, pane.OcclusionMs), AccumulationMs = Sum(AccumulationMs, pane.AccumulationMs),
-                SplatsMs = Sum(SplatsMs, pane.SplatsMs)
+                ResolveMs = Sum(ResolveMs, pane.ResolveMs), SplatsMs = Sum(SplatsMs, pane.SplatsMs)
             };
 
             static double? Sum(double? a, double? b) => a is null ? b : a + (b ?? 0);
@@ -229,6 +233,13 @@ public partial class GpuHost : IDisposable
 
     private void ClearCounts()
     {
+        Transfers = default;
+        PaletteUploadBytes = InstanceUploadBytes = 0;
+        InstanceUploadCopies = 0;
+        MainLightBytes = LocalLightBytes = 0;
+        _viewLightBytes.Clear();
+        _reflectionLightBytes.Clear();
+        _paneLightBytes.Clear();
         ViewCullingMs = 0;
         UploadedBytes = DrawCalls = 0;
         Triangles = CulledInstances = 0;
@@ -312,7 +323,7 @@ public partial class GpuHost : IDisposable
         _sceneLit = scene.Lighting.HasValue;
         double upload = 0, color = 0;
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
-            atmosphere = null, motion = null, occlusion = null, accumulation = null, splats = null;
+            atmosphere = null, motion = null, occlusion = null, accumulation = null, resolve = null, splats = null;
         _cascades.Update(scene, fitCamera);
         for (int i = 0; i < _cascades.Count; i++)
             _sunLods[i] = LodProjection.Create(_cascades.Matrix(i), _cascades.Resolution, _cascades.Resolution,
@@ -389,6 +400,7 @@ public partial class GpuHost : IDisposable
             DrawCloudMap(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
+            MainLightBytes = LocalLightBytes;
             UploadViewLights(commands, scene);
             UploadLiveReflectionLights(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
@@ -441,7 +453,8 @@ public partial class GpuHost : IDisposable
                         break;
                     case FrameStage.Resolve:
                         DrawResolve(commands, scene);
-                        accumulation += Elapsed(begin);
+                        resolve = Elapsed(begin);
+                        accumulation += resolve;
                         break;
                     case FrameStage.Atmosphere:
                         DrawAtmosphere(commands);
@@ -550,7 +563,8 @@ public partial class GpuHost : IDisposable
         long presentTicks = 0;
         try
         {
-            Check(SubmitGPUCommandBuffer(commands, out presentTicks));
+            Check(SubmitGPUCommandBuffer(commands, out presentTicks, out var transfers));
+            Transfers = transfers;
             EndUploads();
             foreach (var pane in _panes) pane.EndUploads();
         }
@@ -617,7 +631,7 @@ public partial class GpuHost : IDisposable
         {
             TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
             AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation,
-            SplatsMs = splats
+            ResolveMs = resolve, SplatsMs = splats
         };
     }
 

@@ -39,12 +39,12 @@ The native benchmark reports the first frame separately, draws five more warmup 
 | `sceneMs` | Game draw code constructing the scene on the CPU |
 | `submissionMs` | CPU resource management, uploads, command recording and submission |
 | `uploadMs` | CPU preparation and recording of uploads within submission |
-| `passes.shadow`, `passes.color`, `passes.transparent`, `passes.postProcess`, `passes.overlay` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. |
+| `passes.*` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. This includes depth, camera views, motion, occlusion, splats, accumulation, resolve and atmosphere when active. Accumulation includes resolve. |
 | `waitMs` | Time blocked waiting for the offscreen queue to become idle |
 | `worstTick` | Simulation tick of the first occurrence of the longest measured frame |
 | `gpuStageSamples` | Distinct measured source frames per stage. Repeated polls and warmup draws are excluded. A short run can end before the last results arrive. |
 | `totalLocalLightBytes` | Logical bytes of light records and cluster lists. Separate from the existing geometry counter `totalUploadBytes`. Neither measures physical queue traffic. |
-| `gpuStages` | GPU milliseconds of every planned stage's render passes, averaged over the frames that reported them, including stages with no entry under `passes` such as `occlusion`, `motion` and `resolve`. `compute` is what runs outside render passes: culling, the depth pyramid and skinning. A pass counts only its time after the previous pass ended, so the stages and `gpuBetweenMs` add up to the frame's GPU span |
+| `gpuStages` | GPU milliseconds of each stage's render passes, averaged over the frames that reported them. `compute` covers work outside render passes such as culling, the depth pyramid and skinning. A pass counts only its time after the previous pass ended, so the stages and `gpuBetweenMs` add up to the frame's GPU span |
 | `gpuBetweenMs` | GPU milliseconds between the first and the last timed pass in which none ran: copies outside passes, barriers and waits. Null until a frame had every timestamp |
 | `gpuOverlaps` | GPU milliseconds of each stage's passes that ran before the previous pass ended. `gpuStages` leaves them out. If a stage grows after an earlier one got cheaper and its overlap shrinks by as much, its own work did not change. A stage of many small passes adds the wait of each, so its overlap can exceed the frame |
 | `gpuLoss` | Share of the timed frames, from 0 to 1, in which a pass of the stage lacked a GPU timestamp. The stage's time comes from the other frames, and is null when there were none. Do not add up `gpuStages` when a stage is null |
@@ -111,6 +111,21 @@ Read `localShadowFaces` for the additional [point and spot light projections](lo
 Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual [HDR path](hdr.md). A fallback frame uses RGBA8 and ignores the exposure request.
 
 These sizes describe engine-owned resources. Physical residency and device-wide memory pressure require vendor tools. To inspect the initial plan without a graphics device, run `mantis check --project samples/Glasshouse` or call MCP `check` and read `renderGraph`.
+
+### Follow an upload
+
+Read `measurements.lastFrame.transfers` in CLI and MCP reports or `window.mantisProfile.transfers` in the browser. The native benchmark adds the same counters across measured frames in `measurements.totalTransfers`. These counters describe different steps for the same data. Adding the rows would count some bytes several times.
+
+| Counter | What it measures |
+| --- | --- |
+| `bufferBytes`, `textureBytes` | CPU payloads before padding. Texture sizes count texels or compressed blocks. Uniforms have their own counter. |
+| `stagingBytes`, `stagingChunks` | Used portions of staging buffers, including alignment gaps, padded rows and readback markers. |
+| `uniformBytes`, `uniformWrites` | Bytes and calls for uniform buffers, including alignment and zero-filled slots. |
+| `queueWriteBytes`, `queueWrites` | WebGPU `writeBuffer` bytes and calls. Native staging uses mapped memory, so only uniforms count here. The browser also writes staging chunks through the queue. |
+| `uploadCopyBytes`, `uploadCopies` | Copies from staging to device resources. Buffer copies round up to whole words. Texture copies exclude row padding. A readback completion marker adds four bytes. |
+| `deviceCopyBytes`, `readbackBytes` | Separate counts for copies between GPU resources and payloads read back to the CPU. Timing queries use private buffers outside these counts. |
+
+To find the source of a change, check `instanceUploadBytes` and `paletteUploadBytes` within the logical upload total. Light data is separate. `localLights.mainBytes` covers the main camera, `viewBytes` follows scene camera order and `reflectionBytes` follows updated reflection faces. Each entry in `paneBytes` includes all cameras in that pane. Even a frame with unchanged geometry can write uniforms or update light clusters.
 
 ## Resident draws
 

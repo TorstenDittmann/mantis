@@ -39,7 +39,7 @@ export async function run() {
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', capture: true });
     const frames = [];
     runtime.setModuleImports('probe', {
-        check(frame, count, uploaded, left, right) {
+        check(frame, count, uploaded, left, right, chunks, staging) {
             const buffers = renderer.live().buffers.filter(b => b.usage & geometry).length;
             // The first frame also uploads the white atlas texel.
             if (buffers !== count || transferred !== uploaded - (frame === 0 ? 4 : 0))
@@ -47,6 +47,9 @@ export async function run() {
             if (frame === 0 && ends.size < 2) throw Error('Missing staging rollover');
             if (writes.size !== ends.size || (uploaded === 0 && writes.size !== 0))
                 throw Error(JSON.stringify({ frame, chunks: ends.size, writes: writes.size, uploaded }));
+            const written = [...writes.values()].reduce((sum, bytes) => sum + bytes, 0);
+            if (chunks !== writes.size || staging !== written)
+                throw Error(JSON.stringify({ frame, chunks, writes: writes.size, staging, written }));
             for (const [buffer, end] of ends)
                 if (writes.get(buffer) !== end)
                     throw Error(JSON.stringify({ frame, end, written: writes.get(buffer), capacity: buffer.size }));

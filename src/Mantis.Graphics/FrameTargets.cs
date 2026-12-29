@@ -27,6 +27,13 @@ public partial class GpuHost
     public int LocalLightCount => _localLights.Lights;
     /// <summary>Light records and cluster lists copied this frame. Not part of <see cref="UploadedBytes"/>.</summary>
     public int LocalLightBytes { get; private set; }
+    public int MainLightBytes { get; private set; }
+    private readonly List<int> _viewLightBytes = [], _reflectionLightBytes = [], _paneLightBytes = [];
+    /// <summary>Light payloads in camera order and updated reflection face order.</summary>
+    public IReadOnlyList<int> ViewLightBytes => _viewLightBytes;
+    public IReadOnlyList<int> ReflectionLightBytes => _reflectionLightBytes;
+    /// <summary>Each split-screen pane's total, including its views and reflections.</summary>
+    public IReadOnlyList<int> PaneLightBytes => _paneLightBytes;
     /// <summary>Point lights use six shadow faces, spotlights one, disabled sources none.</summary>
     public int LocalShadowFaces => _localLights.ShadowFaces;
 
