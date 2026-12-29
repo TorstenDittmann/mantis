@@ -7,8 +7,10 @@
 #:property PublishAot=false
 #:include ../samples/Redline/*.cs
 using System.Diagnostics;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Mantis.Game;
+using Mantis.Rendering;
 
 namespace MantisProject;
 
@@ -48,6 +50,7 @@ public sealed partial class ProjectGame
         Measure("Rollover", roll);
 
 #if !SIMULATION_ONLY
+        StagedDamage();
         TrailBrake();
         CasualInputs();
         for (int stage = 0; stage < 3; stage++)
@@ -58,6 +61,48 @@ public sealed partial class ProjectGame
     }
 
 #if !SIMULATION_ONLY
+    static void StagedDamage()
+    {
+        // Put panel seams inside scratch blocks and run one panel across two
+        // boundaries. All meshes should change together, including the dirt.
+        static Mesh Part(int count, float y) => new([.. Enumerable.Range(0, count).Select(i =>
+            new Vertex(new(.7f, y, i * .001f - 1.1f), Vector3.UnitX, Vector4.One, new(i, y)))], []);
+        foreach (bool coupe in new[] { false, true })
+        {
+            var lamp = Part(15, .6f);
+            var skin = new Skin([Part(2081, .5f), lamp], Part(519, .4f), lamp, lamp);
+            var staged = new DamageBuffer(coupe);
+            var cage = new Structure(coupe);
+            staged.Start(cage);
+            staged.Advance(skin);
+            staged.Cancel();
+            if (staged.Pending || skin.Deposit.VertexRevision != 0)
+                throw new InvalidOperationException("A cancelled snapshot changed the car.");
+
+            foreach (int node in new[] { 8, 11 })
+            {
+                cage.Strike(node, new(-9, 2, 1));
+                cage.Advance(1 / 180f);
+                Mesh[] parts = [skin.Deposit, .. skin.Panels];
+                Vertex[][] original = [skin.Clean, .. skin.Rest];
+                var expected = original.Select(p => p.Select(v => cage.Bend(v)).ToArray()).ToArray();
+                var revision = lamp.VertexRevision;
+                staged.Start(cage);
+                cage.Advance(1 / 180f); // Later flex must not leak into this snapshot.
+                while (staged.Pending)
+                {
+                    if (parts.Any(p => p.VertexRevision != revision))
+                        throw new InvalidOperationException("Partially published impact.");
+                    staged.Advance(skin);
+                }
+                for (int i = 0; i < parts.Length; i++)
+                    if (parts[i].VertexRevision != revision + 1 || !parts[i].Vertices.SequenceEqual(expected[i]))
+                        throw new InvalidOperationException("Staged deformation differs from the frozen cage.");
+            }
+        }
+        Console.WriteLine("Staged impact, cancellation and repeat deformation passed on both cars.");
+    }
+
     static void TrailBrake()
     {
         foreach (bool coupe in new[] { false, true })

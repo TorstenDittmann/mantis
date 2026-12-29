@@ -179,7 +179,7 @@ public sealed partial class ProjectGame
             Revision = revision;
             if (OperatingSystem.IsBrowser() && cage != null)
             {
-                damage ??= new DamageBuffer(this, coupe);
+                damage ??= new DamageBuffer(coupe);
                 damage.Start(cage);
                 damage.Advance(this);
                 return;
@@ -193,40 +193,64 @@ public sealed partial class ProjectGame
     // vertex on impact can starve the mixer for hundreds of milliseconds.
     // Freeze the 45 offsets and stage complete panels off-screen so body,
     // lamps and dirt all receive the same deformation on the same frame.
-    sealed class DamageBuffer(Skin skin, bool coupe)
+    sealed class DamageBuffer(bool coupe)
     {
-        readonly Structure frozen = new(coupe);
-        readonly Vertex[] next = new Vertex[skin.Clean.Length + skin.Rest.Sum(p => p.Length)];
+        // Grow the scratch space inside the draw budget. One contiguous
+        // allocation would clear about 4 MiB on the first hit. Retain these
+        // blocks for later impacts without allocating them at startup.
+        const int Block = 1024;
+        readonly List<Vertex[]> next = [];
+        readonly Vector3[] frozen = new Vector3[Structure.Count];
+        readonly float half = Structure.Half(coupe);
         int part, vertex, written;
         public bool Pending { get; private set; }
         public void Cancel() => Pending = false;
         public void Start(Structure cage)
         {
-            cage.Offset.CopyTo(frozen.Offset, 0);
+            cage.Offset.CopyTo(frozen, 0);
             part = vertex = written = 0;
             Pending = true;
         }
 
         public void Advance(Skin target)
         {
-            long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            while (part <= target.Rest.Length)
+            if (part <= target.Rest.Length)
             {
-                var rest = part == 0 ? target.Clean : target.Rest[part - 1];
-                while (vertex < rest.Length)
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                while (part <= target.Rest.Length)
                 {
-                    next[written++] = frozen.Bend(rest[vertex++]);
-                    if ((written & 255) == 0 && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 10)
-                        return;
+                    var rest = part == 0 ? target.Clean : target.Rest[part - 1];
+                    while (vertex < rest.Length)
+                    {
+                        int block = written / Block, index = written % Block;
+                        if (block == next.Count) next.Add(new Vertex[Block]);
+                        var output = next[block];
+                        int count = Math.Min(rest.Length - vertex, 128 - written % 128);
+                        for (int i = 0; i < count; i++)
+                            output[index + i] = Structure.Bend(rest[vertex + i], frozen, half);
+                        vertex += count;
+                        written += count;
+                        if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 4)
+                            return;
+                    }
+                    vertex = 0;
+                    part++;
                 }
-                vertex = 0;
-                part++;
+                // Updating all bounds and uploading the mesh consumes its
+                // own draw. Keep the last vertex slice off that frame.
+                return;
             }
             int offset = 0;
             void Publish(Mesh mesh)
             {
-                Array.Copy(next, offset, mesh.Vertices, 0, mesh.VertexCount);
-                offset += mesh.VertexCount;
+                var vertices = mesh.Vertices;
+                for (int at = 0; at < vertices.Length;)
+                {
+                    int count = Math.Min(vertices.Length - at, Block - offset % Block);
+                    Array.Copy(next[offset / Block], offset % Block, vertices, at, count);
+                    offset += count;
+                    at += count;
+                }
                 mesh.MarkVerticesChanged();
             }
             Publish(target.Deposit);
@@ -391,7 +415,9 @@ public sealed partial class ProjectGame
         // Evaluate the same trilinear cage and crease as Skin, with their
         // spatial derivatives. One lookup per vertex replaces three finite
         // difference samples and keeps the pressed flanks smooth after impact.
-        public Vertex Bend(in Vertex vertex)
+        public Vertex Bend(in Vertex vertex) => Bend(vertex, Offset, half);
+
+        public static Vertex Bend(in Vertex vertex, Vector3[] offsets, float half)
         {
             var p = vertex.Position;
             float u = Math.Clamp(1 + p.X / .76f, 0, 2);
@@ -400,8 +426,8 @@ public sealed partial class ProjectGame
             int x = Math.Min(1, (int)u), z = Math.Min(3, (int)v), y = Math.Min(1, (int)w);
             int i = x + 3 * z + y * 15;
             float a = u - x, b = v - z, c = w - y;
-            Vector3 Row(int k) => Vector3.Lerp(Offset[k], Offset[k + 1], a);
-            Vector3 SpanX(int k) => Offset[k + 1] - Offset[k];
+            Vector3 Row(int k) => Vector3.Lerp(offsets[k], offsets[k + 1], a);
+            Vector3 SpanX(int k) => offsets[k + 1] - offsets[k];
             var r0 = Row(i); var r1 = Row(i + 3); var r2 = Row(i + 15); var r3 = Row(i + 18);
             var low = Vector3.Lerp(r0, r1, b);
             var high = Vector3.Lerp(r2, r3, b);
