@@ -138,7 +138,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // Matches BakedLight.Write: origin and size of the lightmap in the environment atlas, probe grid corner and
     // first probe row, probe spacing and chart table row, then probe counts and the environment's tile pitch.
     vec4 bakedLight[4];
-    // Scene.SunLight and Scene.BakedLightTint.
+    // Scene.SunLight with the specular antialiasing switch, then Scene.BakedLightTint.
     vec4 skyLight[2];
     // Scene.HazeAway, with what EnvironmentLighting.Reflections takes away, and Scene.HazeGlow.
     vec4 hazeColors[2];
@@ -268,6 +268,7 @@ FEATURE(9, NO_DEBUG_VIEWS)
 FEATURE(10, NO_BAKED_LIGHT)
 FEATURE(13, NO_SMOKE_SHADOWS)
 FEATURE(14, NO_LIVE_REFLECTIONS)
+FEATURE(15, NO_SPECULAR_ANTIALIASING)
 // These two follow the material instead of the pass.
 FEATURE(11, NO_SCATTER)
 FEATURE(12, NO_FIBER)
@@ -1103,18 +1104,16 @@ vec3 strandAxis(vec3 dpdx, vec3 dpdy) {
     return unitOr((dpdy * uvX.x - dpdx * uvY.x) * (det < 0. ? -1. : 1.), vec3(0., 1., 0.));
 }
 
-// Metallic-roughness BRDF from the glTF Sample Viewer model. Perceptual roughness
-// maps to GGX alpha. The height-correlated Smith term already includes 1/(4 NoL NoV).
+// Metallic-roughness BRDF from the glTF Sample Viewer model. a2 is the squared GGX alpha
+// shared by all direct lights. The height-correlated Smith term already includes 1/(4 NoL NoV).
 // Highlight scales the specular lobe alone. The sun uses one, a local light its own scale.
-vec3 directBrdf(vec3 base, float metallic, float roughness, float highlight, vec3 n, vec3 v, vec3 l) {
+vec3 directBrdf(vec3 base, float metallic, float a2, float highlight, vec3 n, vec3 v, vec3 l) {
     const float pi = 3.141592653589793;
     vec3 h = unitOr(v + l, n);
     float nl = clamp(dot(n, l), 0., 1.);
     float nv = clamp(dot(n, v), 0., 1.);
     float nh = clamp(dot(n, h), 0., 1.);
     float vh = clamp(dot(v, h), 0., 1.);
-    float alpha = roughness * roughness;
-    float a2 = alpha * alpha;
     float f = (1. - nh * nh) + a2 * nh * nh;
     float distribution = a2 / (pi * f * f);
     float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
@@ -1127,13 +1126,13 @@ vec3 directBrdf(vec3 base, float metallic, float roughness, float highlight, vec
 
 // Light on skin. A share of each color comes back out some way from where it entered, so it wraps around the edge of
 // the lit side and follows the smooth shape below the pores. Returns no more than arrives. The rest is directBrdf's.
-vec3 skinLight(vec3 base, float roughness, float highlight, vec3 scatter, vec3 n, vec3 smoothNormal, vec3 v, vec3 l) {
+vec3 skinLight(vec3 base, float a2, float highlight, vec3 scatter, vec3 n, vec3 smoothNormal, vec3 v, vec3 l) {
     vec3 h = unitOr(v + l, n);
     vec3 facing = mix(vec3(dot(n, l)), vec3(dot(smoothNormal, l)), min(2. * scatter, vec3(1.)));
     vec3 wrapLight = clamp((facing + scatter) / (1. + scatter), 0., 1.);
     vec3 wrapDiffuse = pow(max(wrapLight, vec3(1e-5)), 1. + scatter) * (2. + scatter) / (2. + 2. * scatter);
     float fresnel = keptSpecular * (.04 + .96 * pow(1. - clamp(dot(v, h), 0., 1.), 5.));
-    return base * (1. - fresnel) * wrapDiffuse + directBrdf(vec3(0.), 0., roughness, highlight, n, v, l);
+    return base * (1. - fresnel) * wrapDiffuse + directBrdf(vec3(0.), 0., a2, highlight, n, v, l);
 }
 
 // Shadows on skin turn red at the edge, because red light travels furthest below it.
@@ -1767,8 +1766,6 @@ vec4 physicalColor() {
     if (hasMap(METAL_ROUGH)) orm.gb = texture(metalRoughMap, mapUV(METAL_ROUGH)).gb;
     if (hasMap(OCCLUSION)) orm.r = texture(occlusionMap, mapUV(OCCLUSION)).r;
     if (hasMap(EMISSIVE)) emission *= texture(emissiveMap, mapUV(EMISSIVE)).rgb;
-    vec4 base = mappedBase();
-    if (backFace()) n = -n;
 #else
     if (metalRoughOcclusion.w > .5) {
         // One atlas region with four equal quadrants. Stay inside the edge texel centers.
@@ -1784,6 +1781,20 @@ vec4 physicalColor() {
 #endif
 #ifdef IMPOSTOR
     orm = bakedMaterial.rgb;
+#else
+    // Before the alpha test, estimate how far the normal turns over half a pixel (RMS of both axes).
+    // Cap the minimum GGX alpha at .2 so a sharp normal discontinuity cannot erase the highlight.
+    bool filterGloss = skyLight[0].w > .5;
+    if (NO_SPECULAR_ANTIALIASING) filterGloss = false;
+    float minAlphaSquared = 0.;
+    if (filterGloss) {
+        vec3 dx = dFdx(n), dy = dFdy(n);
+        minAlphaSquared = min(.04, .125 * (dot(dx, dx) + dot(dy, dy)));
+    }
+#endif
+#ifdef MAPPED
+    vec4 base = mappedBase();
+    if (backFace()) n = -n;
 #endif
     // Strands run along V, or stand up along the normal of a fur shell.
     vec3 strand = vec3(0.);
@@ -1833,6 +1844,11 @@ vec4 physicalColor() {
         applyWeather(b, metallic, roughness, ao, n, unitOr(surfaceNormal, vec3(0., 1., 0.)));
         base.rgb = b;
     }
+    float alpha = roughness * roughness;
+    float a2 = alpha * alpha;
+#ifndef IMPOSTOR
+    if (filterGloss) a2 = max(a2, minAlphaSquared);
+#endif
 #ifdef MAPPED
     // Transmission replaces the dielectric diffuse term. The host flags frames with an opaque copy.
     float transmittedFraction = localLights[2].w > .5 ? clamp(metalRoughOcclusion.w, 0., 1.) * (1. - metallic) : 0.;
@@ -1887,9 +1903,9 @@ vec4 physicalColor() {
         shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope, translucent && dot(n, l) < 0. ? drawThin.w : 0.);
         if (shadow > 0.) {
             if (isStrand) direct = strandLight(shadedBase, roughness, 1., strand, v, l, shadow);
-            else if (isSoft) direct = skinLight(shadedBase, roughness, 1., scatter, n, smoothNormal, v, l)
+            else if (isSoft) direct = skinLight(shadedBase, a2, 1., scatter, n, smoothNormal, v, l)
                 * (skinShadow(shadow, scatter) / shadow);
-            else direct = directBrdf(shadedBase, metallic, roughness, 1., n, v, l);
+            else direct = directBrdf(shadedBase, metallic, a2, 1., n, v, l);
             if (translucent) direct += farBase * (.96 * max(-dot(n, l), 0.));
             direct *= skyLight[0].rgb * shadow;
         }
@@ -1985,9 +2001,9 @@ vec4 physicalColor() {
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
         vec3 reflected;
         if (isStrand) reflected = strandLight(shadedBase, roughness, settings.w, strand, v, toward, seen);
-        else if (isSoft) reflected = skinLight(shadedBase, roughness, settings.w, scatter, n, smoothNormal, v, toward)
+        else if (isSoft) reflected = skinLight(shadedBase, a2, settings.w, scatter, n, smoothNormal, v, toward)
             * (skinShadow(seen, scatter) / max(seen, 1e-5));
-        else reflected = directBrdf(shadedBase, metallic, roughness, settings.w, n, v, toward);
+        else reflected = directBrdf(shadedBase, metallic, a2, settings.w, n, v, toward);
         reflected += lampHighlight;
         if (translucent) reflected += farBase * (.96 * max(-dot(n, toward), 0.));
         direct += reflected * intensity.rgb * (attenuation / 3.141592653589793);

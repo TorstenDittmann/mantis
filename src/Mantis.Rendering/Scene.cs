@@ -618,6 +618,11 @@ public sealed class Scene
     /// </summary>
     public Vector3 SunLight { get; set; } = Vector3.One;
     /// <summary>
+    /// Broaden subpixel highlights from the sun and local lights on glossy physical materials.
+    /// Uses the variation of the interpolated or mapped normal across a pixel. Off by default.
+    /// </summary>
+    public bool SpecularAntialiasing { get; set; }
+    /// <summary>
     /// Display color of the haze away from the sun, a pale blue by default. The haze shades from the color in
     /// <see cref="Lighting.Haze"/> toward the sun to 74% of this one. Set it to that color for the same haze all round.
     /// Without a sun direction it has no effect.
