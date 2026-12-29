@@ -51,6 +51,7 @@ public sealed partial class ProjectGame
 
 #if !SIMULATION_ONLY
         StagedDamage();
+        Handbrake();
         TrailBrake();
         CasualInputs();
         for (int stage = 0; stage < 3; stage++)
@@ -61,6 +62,44 @@ public sealed partial class ProjectGame
     }
 
 #if !SIMULATION_ONLY
+    static void Handbrake()
+    {
+        // Use the same 400 ms steering input on entry. Change only how
+        // long the lever stays on. Capture peak slip through the release.
+        static (float Degrees, float Speed) Pull(bool coupe, int speed, int duration, int steer = 1)
+        {
+            Car car = new() { Casual = true, Speed = speed, Heading = .1f, Coupe = coupe };
+            float peak = 0, exitSpeed = 0;
+            for (int i = 1; i <= 54; i++)
+            {
+                car.Drive(new(i <= 24 ? steer : 0, 0, Held: i <= duration ? PlayerButtons.Jump : 0));
+                peak = MathF.Max(peak, MathF.Abs(car.Heading - car.Course));
+                if (i == 24) exitSpeed = car.Speed;
+            }
+            if (car.Crashes != 0 || car.EBrake != 0 || MathF.Abs(car.Heading - car.Course) > .06f)
+                throw new InvalidOperationException("Handbrake release did not settle.");
+            return (peak * 180 / MathF.PI, exitSpeed);
+        }
+        foreach (bool coupe in new[] { false, true })
+        {
+            var coast = Pull(coupe, 23, 0);
+            var tap = Pull(coupe, 23, 6);
+            var pull = Pull(coupe, 23, 13);
+            var held = Pull(coupe, 23, 24);
+            var fast = Pull(coupe, 34, 24);
+            if (tap.Degrees >= 6 || pull.Degrees <= tap.Degrees + 2 ||
+                held.Degrees <= pull.Degrees + 3 || held.Degrees > 18 ||
+                !(coast.Speed > tap.Speed && tap.Speed > pull.Speed && pull.Speed > held.Speed))
+                throw new InvalidOperationException("Rear lock should build progressively and scrub speed.");
+            if (Pull(coupe, 6, 24).Degrees > 4 || fast.Degrees >= held.Degrees ||
+                Pull(coupe, 23, 24, 0).Degrees > .1f)
+                throw new InvalidOperationException("Excess handbrake rotation at speed or without steering.");
+            Console.WriteLine($"{(coupe ? "Kestrel GT" : "Lynx RS")} at 23 m/s, 100 / 217 / 400 ms handbrake " +
+                $"{tap.Degrees:F2}° / {pull.Degrees:F2}° / {held.Degrees:F2}°, speed after hold {held.Speed:F2} m/s. " +
+                $"At 34 m/s, 400 ms reached {fast.Degrees:F2}°.");
+        }
+    }
+
     static void StagedDamage()
     {
         // Put panel seams inside scratch blocks and run one panel across two
@@ -169,16 +208,16 @@ public sealed partial class ProjectGame
         static float Slide(bool coupe)
         {
             Car power = new() { Casual = true, Coupe = coupe, Speed = 23, Heading = .1f };
-            for (int i = 0; i < 13; i++) power.Drive(new(.65f, .8f, Held: PlayerButtons.Jump));
+            for (int i = 0; i < 22; i++) power.Drive(new(.8f, .8f, Held: PlayerButtons.Jump));
             var lift = power;
             float peak = 0;
-            for (int i = 13; i < 42; i++)
+            for (int i = 22; i < 51; i++)
             {
                 power.Drive(new(0, .8f));
                 lift.Drive(default);
                 float slip = power.Heading - power.Course;
                 peak = MathF.Max(peak, slip);
-                if (i == 26 && slip <= lift.Heading - lift.Course)
+                if (i == 35 && slip <= lift.Heading - lift.Course)
                     throw new InvalidOperationException("Lifting did not help catch a slide.");
             }
             if (power.Crashes != 0 || MathF.Abs(power.Heading - power.Course) > .05f || power.Speed < 20)
@@ -186,7 +225,7 @@ public sealed partial class ProjectGame
             return peak * 180 / MathF.PI;
         }
         float lynx = Slide(false), kestrel = Slide(true);
-        if (!(lynx > 10 && kestrel > lynx + 1))
+        if (!(lynx > 8 && kestrel > lynx + 1 && kestrel < 16))
             throw new InvalidOperationException("GT should rotate farther under power.");
 
         // A light trigger squeeze holds the stopped car. A sustained firm
@@ -284,8 +323,8 @@ public sealed partial class ProjectGame
         {
             float steer = i <= 14 ? 1 : i <= 21 ? -.5f : 0;
             car.Drive(new(steer, .8f, Held: i <= 13 ? PlayerButtons.Jump : 0));
-            if (i == 20 && !(car.Heading - car.Course > .24f && car.Speed > 16))
-                throw new InvalidOperationException("Handbrake failed to rotate the car at speed.");
+            if (i == 20 && !(car.Heading - car.Course is > .09f and < .18f && car.Speed > 16))
+                throw new InvalidOperationException("Expected a controlled handbrake turn at speed.");
         }
         if (MathF.Abs(car.Heading - car.Course) > .05f || car.Speed < 19 || car.Crashes != 0)
             throw new InvalidOperationException("Failed to catch the slide.");

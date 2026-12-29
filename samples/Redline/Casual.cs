@@ -56,7 +56,9 @@ public sealed partial class ProjectGame
             if (reversing) gas = -back;
             else if (gas < 0) gas = 0;
             Pedal += Math.Clamp(gas - Pedal, -.34f, .23f);
-            EBrake += Math.Clamp((Slide ? 1 : 0) - EBrake, -.085f, .21f);
+            // Take up rear brake pressure over ten ticks. Releasing the
+            // lever frees the wheels faster than pulling it locks them.
+            EBrake += Math.Clamp((Slide ? 1 : 0) - EBrake, -.15f, .10f);
             Brake = Slide || brake > 0 || Speed < 0 && gas > 0;
 
             float grip = Stage == 1 ? .85f : Stage == 2 ? .94f : 1;
@@ -64,7 +66,9 @@ public sealed partial class ProjectGame
             power *= (Shift > 0 ? .71f : 1) * (1 - Damage * .0015f);
             float throttle = Max(0, Pedal) * (1 - brake);
             float drive = reversing ? Max(8 * Pedal, -9 * back - Speed) : throttle * power;
-            float drift = EBrake * Math.Clamp((v - 3) / 8, 0, 1);
+            // The rear can step out once its wheels start to lock. At low
+            // speed just slow down. At high speed limit lateral velocity.
+            float slideGain = Math.Clamp((Speed - 4) / 9, 0, 1) * Min(1, 19 / Max(1, v));
             // At speed the tyres share grip between drive and cornering.
             // The hatch runs a little wider under power than the GT.
             float push = Max(0, 2 * throttle - 1) * Abs(steer) * (1 - EBrake)
@@ -103,9 +107,16 @@ public sealed partial class ProjectGame
                 if (Speed < 0 && !reversing) resistance += 5 * contact;
                 // Rolling tyres scrub much less speed than sliding ones.
                 // Turning alone should not slow the car like a hard stop.
-                float scrub = speed * ((.08f + .22f * drift) * steer * steer * (1 - .65f * brake) + .21f * shoulder);
-                float pull = drive * (1 - EBrake * .50f);
-                float stopping = (15.5f * brake + 8.2f * EBrake + scrub) * traction;
+                float drift = 0;
+                if (EBrake > 0)
+                {
+                    float rearSpeed = .5f * (Abs(treadSpeed.Z) + Abs(treadSpeed.W));
+                    float locked = Math.Clamp(1 - rearSpeed / Max(speed, 1), 0, 1);
+                    drift = slideGain * EBrake * (.4f + .6f * locked);
+                }
+                float scrub = speed * ((.08f + .14f * drift) * steer * steer * (1 - .65f * brake) + .21f * shoulder);
+                float pull = drive * (1 - EBrake * .67f);
+                float stopping = (15.5f * brake + 8.7f * EBrake * (1 - brake) + scrub) * traction;
                 Accel = pull * traction - 6 * grade - direction * (resistance + stopping);
                 float next = Speed + dt * Accel;
                 if (!reversing && gas <= 0 && next < 0 && Speed >= 0) next = 0;
@@ -130,12 +141,12 @@ public sealed partial class ProjectGame
                 // yields about 14.5 m/s² before surface and pedal effects.
                 float demand = steer * turnRate * speed / 17;
                 float gripRate = steer * turnRate / Sqrt(1 + demand * demand);
-                float arc = gripRate * traction * (1 - push + .19f * drift + .26f * bite);
+                float arc = gripRate * traction * (1 - push - .09f * drift + .26f * bite);
                 float lead = steer * direction * (.057f * Min(1, speed / 16)
-                    + .33f * push + .05f * bite + (.50f + throttle * (Coupe ? .21f : .08f)) * drift);
+                    + .33f * push + .05f * bite + (.24f + throttle * (Coupe ? .08f : .025f)) * drift);
                 float error = lead - slip;
                 float hold = steer * slip < 0 ? 0 : throttle * Math.Clamp((Abs(slip) - .1f) * 6, 0, 1) * (1 - drift);
-                float catchRate = (4.5f + 2.6f * assist) * (1 - hold * (Coupe ? .56f : .28f));
+                float catchRate = (4.5f + 2.6f * assist) * (1 - hold * (Coupe ? .56f : .28f)) * (1 - .4f * drift);
                 float turn = arc + Math.Clamp(error * catchRate, -2, 2);
                 YawRate += (turn - YawRate) * (dt * 15 * contact);
                 Heading += YawRate * dt;
