@@ -676,12 +676,15 @@ public static unsafe partial class Api
             var description = pipeline.Buffers.FirstOrDefault(b => b.Slot == slot);
             bool compact = vertexLayout != GPUVertexLayout.Full && HoldsVertices(description);
             bool indexed = instances != GPUInstanceLayout.Full && HoldsInstances(description);
+            // Every buffer keeps an attribute, even the previous transforms that no indexed shader reads. wgpu leaves out
+            // a layout without attributes and moves the later ones down, so a draw would read them from the wrong buffer.
+            uint kept = indexed ? FirstLocation(pipeline.Attributes, description.Slot) : 0;
             foreach (var attribute in pipeline.Attributes)
             {
                 if (attribute.BufferSlot != slot) continue;
                 if (indexed)
                 {
-                    if (attribute.Location == IndexLocation(pipeline.Attributes, pipeline.Buffers))
+                    if (attribute.Location == kept)
                         attributes[written++] = new N.VertexAttribute
                         {
                             Format = instances == GPUInstanceLayout.Index ? N.VertexFormat.Uint32 : N.VertexFormat.Uint32x4,

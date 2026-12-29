@@ -62,8 +62,14 @@ public static unsafe partial class Api
     // stand still, so the entry point reads it no more.
     private static uint IndexLocation(ReadOnlySpan<GPUVertexAttribute> attributes, ReadOnlySpan<GPUVertexBufferDescription> buffers)
     {
-        uint slot = uint.MaxValue, location = uint.MaxValue;
+        uint slot = uint.MaxValue;
         foreach (var buffer in buffers) if (HoldsInstances(buffer)) slot = Math.Min(slot, buffer.Slot);
+        return FirstLocation(attributes, slot);
+    }
+
+    private static uint FirstLocation(ReadOnlySpan<GPUVertexAttribute> attributes, uint slot)
+    {
+        uint location = uint.MaxValue;
         foreach (var attribute in attributes) if (attribute.BufferSlot == slot) location = Math.Min(location, attribute.Location);
         return location;
     }
