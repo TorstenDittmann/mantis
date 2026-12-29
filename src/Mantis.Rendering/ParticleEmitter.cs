@@ -49,6 +49,16 @@ public sealed class ParticleEmitter
     private float _boundsExpire = float.NegativeInfinity;
     private Vector3 _boundsMin, _boundsMax;
     private int _alive;
+    // Large pools change a few neighboring slots at a time. Cache each block until a slot
+    // is overwritten or its first live particle expires. Small emitters keep the direct scan.
+    private const int BlockSize = 256;
+    private readonly BoundsBlock[]? _blocks;
+    private struct BoundsBlock
+    {
+        public Vector3 Min, Max;
+        public float Expires;
+        public int Alive;
+    }
 
     // Second vec4 per instance of puffs and haze: spawn seconds, lifetime, seed and packed heat or bend.
     private readonly Vector4[]? _data;
@@ -109,6 +119,7 @@ public sealed class ParticleEmitter
         _deaths.AsSpan().Fill(float.NegativeInfinity);
         _min = new Vector3[capacity];
         _max = new Vector3[capacity];
+        if (capacity >= 4 * BlockSize) _blocks = new BoundsBlock[(capacity + BlockSize - 1) / BlockSize];
         var c = effect.Collision;
         bool gas = effect.Look is ParticleLook.Puff or ParticleLook.Haze;
         var material = (effect.Look switch
@@ -153,6 +164,8 @@ public sealed class ParticleEmitter
     public float Time => _time;
     /// <summary>Particles written into the pool, after thinning.</summary>
     public int Spawned => _written;
+    /// <summary>Slots visited by the most recent bounds check. Zero when the cached bounds were still valid.</summary>
+    public int BoundsSlotsVisited { get; private set; }
     /// <summary>Live particles that a newer one replaced because the pool was full.</summary>
     public int Overwritten { get; private set; }
     /// <summary>When continuous spawning stopped early, or null.</summary>
@@ -462,6 +475,7 @@ public sealed class ParticleEmitter
     {
         for (int i = 0; i < UsedSlots; i++) _pool[i] = default;
         _deaths.AsSpan(0, UsedSlots).Fill(float.NegativeInfinity);
+        if (_blocks != null) Array.Clear(_blocks);
         _index = _continuous = 0;
         _burst = _written = 0;
         Overwritten = 0;
@@ -519,6 +533,7 @@ public sealed class ParticleEmitter
         var (min, max) = Extent(origin, velocity, accel, contact, bounce, life, size * e.SizeCurve.Max);
         _min[slot] = min;
         _max[slot] = max;
+        if (_blocks != null) _blocks[slot / BlockSize].Expires = float.NegativeInfinity;
         _boundsDirty = true;
     }
 
@@ -671,12 +686,36 @@ public sealed class ParticleEmitter
 
     private void RefreshBounds()
     {
+        BoundsSlotsVisited = 0;
         if (!_boundsDirty && _time < _boundsExpire) return;
+        int slots = UsedSlots;
+        var bounds = new BoundsBlock { Expires = float.PositiveInfinity };
+        if (_blocks == null)
+            bounds = ScanBounds(0, slots);
+        else
+        {
+            for (int start = 0; start < slots; start += BlockSize)
+            {
+                ref var block = ref _blocks[start / BlockSize];
+                if (_time >= block.Expires) block = ScanBounds(start, Math.Min(start + BlockSize, slots));
+                if (block.Alive == 0) continue;
+                bounds.Min = bounds.Alive == 0 ? block.Min : Vector3.Min(bounds.Min, block.Min);
+                bounds.Max = bounds.Alive == 0 ? block.Max : Vector3.Max(bounds.Max, block.Max);
+                bounds.Alive += block.Alive;
+                bounds.Expires = MathF.Min(bounds.Expires, block.Expires);
+            }
+        }
+        (_boundsMin, _boundsMax, _boundsExpire, _alive, _boundsDirty) = (bounds.Min, bounds.Max, bounds.Expires, bounds.Alive, false);
+    }
+
+    private BoundsBlock ScanBounds(int start, int end)
+    {
+        BoundsSlotsVisited += end - start;
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
         float expire = float.PositiveInfinity;
         int alive = 0;
-        for (int i = 0; i < UsedSlots; i++)
+        for (int i = start; i < end; i++)
         {
             if (_deaths[i] <= _time) continue;
             alive++;
@@ -684,7 +723,7 @@ public sealed class ParticleEmitter
             max = Vector3.Max(max, _max[i]);
             expire = MathF.Min(expire, _deaths[i]);
         }
-        (_boundsMin, _boundsMax, _boundsExpire, _alive, _boundsDirty) = (min, max, expire, alive, false);
+        return new BoundsBlock { Min = min, Max = max, Expires = expire, Alive = alive };
     }
 
     // Four heats of six bits each, exact in a float.
