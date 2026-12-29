@@ -19,7 +19,7 @@ public sealed partial class ProjectGame
             Small($"SS 0{car.Stage + 1}   /   {Names[car.Stage]}", 21, 15, 7.2f, Paper);
             TitleText(Time(car.Clock + car.Penalty), 21, 23, 18, Paper);
             hud.Meter(new(13, 51, 115, 2), progress, Muted with { W = .58f }, Signal);
-            for (int i = 1; i < 3; i++) Box(13 + 115 * i / 3f, 50, 1, 4, White);
+            for (int i = 1; i < 3; i++) Box(13 + 115f * GateAt(car.Stage, i) / Length, 50, 1, 4, White);
             if (car.Penalty > 0 || car.Damage > 0)
             {
                 Box(13, 57, 115, 15, shade);
@@ -99,7 +99,18 @@ public sealed partial class ProjectGame
     void RoadBook(float h, bool cabin)
     {
         float y = h - 44, scale = cabin ? .29f : .48f;
-        Vector2 Map(float s) => new(52 + (Road(s) - car.X) * scale, y - (s - car.S) * scale);
+        bool mountain = car.Stage >= 3;
+        // Rotate the world around the current tangent. On the long routes the
+        // car's heading and lateral offset are already relative to this frame.
+        var here = mountain ? Traverse(car.Stage, car.S) : default;
+        var (east, north) = SinCos(here.W);
+        Vector2 Map(float s)
+        {
+            if (!mountain) return new(52 + (Road(s) - car.X) * scale, y - (s - car.S) * scale);
+            var delta = Traverse(car.Stage, s) - here;
+            return new(52 + (delta.X * north + delta.Y * east - car.X) * scale,
+                y + (delta.Y * north - delta.X * east) * scale);
+        }
         Span<Vector2> path = stackalloc Vector2[46];
         int n = 0;
         for (int i = -5; i <= 40; i++)
@@ -108,15 +119,17 @@ public sealed partial class ProjectGame
             path[n++] = Map(station);
             if (station >= Length) break;
         }
+        if (mountain) hud.PushClip(new(5, h - 130, 103, 106));
         hud.Polyline(path[..n], 4.5f, Ink);
         hud.Polyline(path[..n], 2, White);
+        if (mountain) hud.PopClip();
         var (sin, cos) = SinCos(car.Heading);
         Vector2 center = new(52, y), direction = new(sin, -cos), right = new(cos, sin);
         hud.Ring(center, 3.8f, 7.6f, Ink);
         hud.Polygon([center + direction * 6, center - direction * 4 + right * 4,
             center - direction * 2, center - direction * 4 - right * 4], Gold);
         Box(18, h - 24, 68, 14, Ink);
-        Label($"{Max(0, Length - car.S) / 1000:0.00} KM", 52, h - 23, 9, White, TextAlign.Center);
+        Label(Kilometres(Max(0, DisplayDistance(car.Stage) - car.S)), 52, h - 23, 9, White, TextAlign.Center);
     }
 
     void PaceNote(float x)

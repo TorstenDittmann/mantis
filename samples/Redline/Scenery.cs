@@ -94,23 +94,35 @@ public sealed partial class ProjectGame
         return new(min - margin, max + margin);
     }
 
+    int retainedFrom = 1, retainedTo;
     void AppendRoad(Scene scene, float s, bool reverseView)
     {
         if (car.Stage == 1) AltaHorizon(scene, s);
-        float ahead = _detail switch { Detail.Low => 144, Detail.Medium => 166, Detail.Ultra => 242, _ => 190 };
+        float ahead = _detail switch { Detail.Low => 184, Detail.Medium => 218, Detail.Ultra => 335, _ => 266 };
         float behind = reverseView ? 150 : 65;
         float detail = _detail switch { Detail.Low => .72f, Detail.Medium => .85f, Detail.Ultra => 1.32f, _ => 1 };
         // Stable world strips. Keep the rear light casters and extra camera coverage
         // for the mirror and orbit. Only the active sections are traversed.
         int first = Math.Max(-1, (int)Floor((s - behind) / 100));
         int last = Math.Min(Length / 100 + 1, (int)Floor((s + ahead) / 100));
+        int distanceLimit = _detail switch { Detail.Low => 430, Detail.Medium => 575, Detail.Ultra => 920, _ => 745 };
+        int skylineEnd = Math.Min(Length / 100 + 1, (int)Floor((s + distanceLimit) / 100));
+        DistantPass(scene, Math.Max(-1, first - 1), skylineEnd, first, last);
+
+        // Bound the working set even on a 26 km run or after a replay seek.
+        // Keep the first four slots hot for immediate retry and stage select.
+        for (int i = retainedFrom; i <= retainedTo; i++)
+            if (i >= 3 && i < sections.Length - 1 && (i < first - 1 || i > last + 1))
+                sections[i + 1] = null;
+        retainedFrom = Math.Max(-1, first - 1);
+        retainedTo = Math.Min(last + 1, sections.Length - 2);
         // Use the fixed cell centre for probe coverage so a moving car doesn't
         // invalidate its reflection faces between cells. The showroom retains
         // its larger, full-range probe.
         var probe = scene.LiveReflections.Count != 0 && scene.LiveReflections[0].Size == 64 ? scene.LiveReflections[0] : null;
         // Use spare frames on approach. Only the next section can be in
         // progress, and no partial geometry enters a camera or reflection.
-        if (s > 0 && last < Length / 100 + 1 && (last + 1) * 100 - s - ahead < 80)
+        if (s > 0 && last < Length / 100 + 1 && (last + 1) * 100 - s - ahead < 98)
         {
             var next = sections[last + 2] ??= prepareSection((last + 1) * 100);
             next.Advance(finish: false);
@@ -129,7 +141,8 @@ public sealed partial class ProjectGame
                 if (mesh == null) continue;
                 if (!reverseView && strip.DetailBounds is { } box &&
                     !Geometry.Visible(box.Min, box.Max, scene.ViewProjection)) continue;
-                int layers = probe != null && Abs(strip.At + probe.Center.Z) > 76 + strip.Margin ? 4 : strip.Near.Layers;
+                float probeStation = car.Stage >= 3 ? Round(s / LightSpacing) * LightSpacing : -(probe?.Center.Z ?? 0);
+                int layers = probe != null && Abs(strip.At - probeStation) > 76 + strip.Margin ? 4 : strip.Near.Layers;
                 // Passes and caster masks are fixed for each strip. Only
                 // changing LOD or entering a probe requires another lookup.
                 var group = strip.LastGroup;
@@ -142,10 +155,10 @@ public sealed partial class ProjectGame
             for (int j = 0; j < section.closeScenery.Length * 2; j++)
             {
                 float distance = 100 * i + j * 10 + 5 - s;
-                if (distance < -(reverseView ? 28 : 16) || distance >= 58 * detail) continue;
+                if (distance < -(reverseView ? 28 : 16) || distance >= 80 * detail) continue;
                 var pair = section.closeScenery[j / 2] ??= prepareVerge(100 * i + j / 2 * 20);
                 var batches = pair[j % 2];
-                if (Abs(distance) < Max(26, 31 * detail))
+                if (Abs(distance) < Max(31, 39 * detail))
                 {
                     foreach (ref readonly var batch in batches.AsSpan()) IncludeScenery(batch);
                 }

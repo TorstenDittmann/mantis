@@ -99,7 +99,7 @@ public sealed partial class ProjectGame
         knocked = marks = 0;
         for (int i = 0; i < cones.Length; i++)
         {
-            float station = (i / 12) * 600 + (i % 6 + 1) * 2;
+            float station = GateAt(car.Stage, i / 12) + (i % 6 + 1) * 2;
             float side = (i / 6 % 2 == 0 ? -1 : 1) * 4.35f;
             cones[i] = new Marker { Position = At(station, side, Rise(station, side)) };
         }
@@ -111,7 +111,7 @@ public sealed partial class ProjectGame
             var bands = new Instance[12];
             for (int i = 0; i < 12; i++)
             {
-                var frame = CreateTranslation(cones[gate * 12 + i].Position);
+                var frame = MapPose(CreateTranslation(cones[gate * 12 + i].Position));
                 bases[i] = new(frame, Ember);
                 bands[i] = new(CreateTranslation(0, .37f, 0) * frame, Snow);
             }
@@ -169,7 +169,7 @@ public sealed partial class ProjectGame
         // knocked-over one and its band never disappear independently.
         for (int gate = 0; gate < cones.Length; gate += 12)
         {
-            float ahead = gate / 12 * 600 - car.S;
+            float ahead = GateAt(car.Stage, gate / 12) - car.S;
             if (ahead < -95 || ahead > 215) continue;
             ref readonly var intact = ref gates[gate / 12];
             if (!intact.Struck)
@@ -181,7 +181,7 @@ public sealed partial class ProjectGame
             for (int i = 0; i < 12; i++)
             {
                 ref var marker = ref cones[gate + i];
-                var frame = CreateRotationX(-marker.Tilt) * CreateRotationY(-marker.Direction) * CreateTranslation(marker.Position);
+                var frame = MapPose(CreateRotationX(-marker.Tilt) * CreateRotationY(-marker.Direction) * CreateTranslation(marker.Position));
                 coneBases[i] = new(frame, Ember);
                 coneBands[i] = new(CreateTranslation(0, .37f, 0) * frame, Snow);
             }
@@ -196,7 +196,7 @@ public sealed partial class ProjectGame
             if (Abs(tracks[i].M43 + car.S) < 55) visible[count++] = i;
         if (count == 0) return;
         var treads = trails[count] ??= new DynamicInstances(count);
-        for (int i = 0; i < count; i++) treads[i] = new(tracks[visible[i]], Vector4.One);
+        for (int i = 0; i < count; i++) treads[i] = new(MapPose(tracks[visible[i]]), Vector4.One);
         scene.Batches.Add(treads.Bind(rubberMark, RenderPass.Transparent));
     }
 }

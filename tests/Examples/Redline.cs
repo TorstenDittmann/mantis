@@ -86,10 +86,16 @@ sealed class Redline : Example
               {"tick":91,"input":{"pressed":["reload"]}},
               {"tick":92,"input":{"pressed":["use"]}},
               {"tick":93,"input":{"moveX":-1}},
-              {"tick":94,"input":{"moveY":1}}
+              {"tick":94,"input":{"moveY":1}},
+              {"tick":95,"input":{"pressed":["use"]}},
+              {"tick":96,"input":{"lean":-1}},
+              {"tick":97,"input":{"moveY":1}},
+              {"tick":98,"input":{"pressed":["use"]}},
+              {"tick":99,"input":{"pressed":["jump"]}},
+              {"tick":100,"input":{"moveY":1}}
             ]
             """);
-        var end = Run(0, "--no-build", "--replay", file, "--until", 94, "--verify", "--save", trace);
+        var end = Run(0, "--no-build", "--replay", file, "--until", 100, "--verify", "--save", trace);
         Check.That((bool)end["verified"]!);
         var frames = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray();
         string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
@@ -104,8 +110,14 @@ sealed class Redline : Example
             (int)initial["countdown"]! == 71 && (string)initial["car"]! == cars[^1], "Launch from garage");
         Check.That((bool)State(frames, 90)["vehicle"]!["paused"]! && Same(initial, State(frames, 91)["vehicle"]),
             "A retry should restore the selected car and stage at the countdown");
-        var hood = State(frames, 94)["vehicle"]!;
-        Check.That((int)hood["stage"]! == 3 && (int)hood["countdown"]! == 71, "Select Mount Hood, then launch");
+        foreach (var (tick, stage) in new[] { (94, 5), (97, 4), (100, 3) })
+        {
+            var menu = State(frames, tick - 1)["vehicle"]!;
+            var hood = State(frames, tick)["vehicle"]!;
+            Check.That((int)menu["stage"]! == stage && (int)menu["countdown"]! == -1, $"Select route {stage}");
+            Check.That((int)hood["stage"]! == stage && (int)hood["countdown"]! == 71 &&
+                (int)hood["camera"]! == 5, $"Launch route {stage} in cockpit");
+        }
 
         // These replay commands predate the fourth stage. Combined left
         // and throttle on the first tick must still select Copper Ridge.

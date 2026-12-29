@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Refresh the nine menu tiles from the actual stages and garage, without overlays.
+// Refresh the four location covers and five cars from the actual scenes, without overlays.
 // dotnet run -c Release tools/redline-tiles.cs
 #:project ../samples/Redline/Game.csproj
 #:project ../src/Mantis.Graphics/Mantis.Graphics.csproj
@@ -33,7 +33,8 @@ try
         }
         else
         {
-            if (i == 3) game.StepCommand(new(MoveX: -1));
+            // The three Mount Hood routes share the South Traverse cover.
+            if (i == 3) game.StepCommand(new(Pressed: Jump));
             game.StepCommand(new(MoveX: i == 2 ? -1 : i == 1 ? 1 : 0, MoveY: 1, Pressed: Reload));
             for (int j = 0; j < 3; j++) game.StepCommand(new(Pressed: Interact));
             while (game.Tick < (i == 3 ? 104 : 210)) game.StepCommand(new(MoveY: 1));
@@ -62,7 +63,9 @@ try
             z.ReadExactly(line);
             images.Write(line);
         }
-        Console.WriteLine($"Tile {i} from {game.VehicleState["car"]}, stage {game.VehicleState["stage"]}.");
+        int stage = (int)game.VehicleState["stage"]!;
+        if (!vehicle && i != stage) throw new InvalidOperationException($"Wrong stage {stage} for tile {i}.");
+        Console.WriteLine($"Tile {i} from {game.VehicleState["car"]}, stage {stage}.");
     }
     using var file = File.Create(output);
     using var compressed = new ZLibStream(file, CompressionLevel.SmallestSize);

@@ -26,6 +26,9 @@ public sealed partial class ProjectGame
         const int models = 2;
 #else
         int models = Garage.Length;
+#if !SIMULATION_ONLY
+        CourseChecks();
+#endif
 #endif
         for (int stage = 0; stage < Names.Length; stage++)
         for (int model = 0; model < models; model++)
@@ -59,6 +62,10 @@ public sealed partial class ProjectGame
             var car = DriveRoute(inputs, initial);
             if (!car.Done || car.Crashes != 0 || car.Hits != 0 || car.Clock != inputs.Length)
                 throw new InvalidOperationException($"{Names[stage]} {vehicle} at {car.S} m, {car.Crashes} hits.");
+#if !SIMULATION_ONLY
+            if (car.S != StageLength(stage) || car.Split != car.Clock || car.SplitAt != car.Clock)
+                throw new InvalidOperationException($"Wrong finish gate at {car.S} m on {Names[stage]}.");
+#endif
             if (!car.Equals(DriveRoute(inputs, initial)))
                 throw new InvalidOperationException($"{Names[stage]} {vehicle} changed on replay.");
             Console.WriteLine($"{Names[stage]} {vehicle} finished at tick {go + car.Clock}.");
@@ -91,6 +98,36 @@ public sealed partial class ProjectGame
     }
 
 #if !SIMULATION_ONLY
+    static void CourseChecks()
+    {
+        // Independent samples from the study. Allow the curve fitter to cut
+        // raster corners, but not to substitute a shorter or unrelated road.
+        (int Length, Vector2 Start, Vector2 Middle, Vector2 End)[] hood =
+        [
+            (21142, new(65, 378), new(193.5f, 323.5f), new(340, 301)),
+            (26072, new(380, 28), new(360, 152), new(325, 332)),
+            (13635, new(85, 475), new(132, 376), new(227, 351))
+        ];
+        for (int i = 0; i < hood.Length; i++)
+        {
+            int stage = i + 3;
+            var route = hood[i];
+            if (StageLength(stage) != route.Length || Vector2.Distance(HoodGrid(stage, 0), route.Start) > 1 ||
+                Vector2.Distance(HoodGrid(stage, .5f * route.Length), route.Middle) > 1 ||
+                Vector2.Distance(HoodGrid(stage, route.Length), route.End) > 1)
+                throw new InvalidOperationException($"Lost the study alignment on {Names[stage]}.");
+            float yaw = HoodYaw(stage, 0);
+            for (int s = 1; s <= route.Length; s++)
+            {
+                float next = HoodYaw(stage, s);
+                if (!float.IsFinite(next) || !float.IsFinite(Elevation(stage, s)) || MathF.Abs(next - yaw) > .15f)
+                    throw new InvalidOperationException($"Discontinuous tangent or height on {Names[stage]} at {s} m.");
+                yaw = next;
+            }
+        }
+        Console.WriteLine("Verified three Mount Hood profiles and 60,849 metres of road.");
+    }
+
     static void GarageChecks()
     {
         var game = new ProjectGame();
@@ -312,25 +349,31 @@ public sealed partial class ProjectGame
     }
 
     // Only the benchmark driver looks down the road. Estimate each bend's
-    // speed from curvature, then work back using 11 m/s² of deceleration
-    // and a three-metre reaction allowance.
-    static float ApproachSpeed(in Car car)
+    // speed from curvature. Leave more cornering margin for the heavy wagon.
+    // In the mountains a driver relying on engine braking lifts earlier,
+    // estimating 5 m/s² coast deceleration against 10 m/s² under braking.
+    static float ApproachSpeed(in Car car, bool lifting)
     {
         float grip = car.CasualGrip;
+        bool mountain = car.Stage >= 3;
+        float cornering = (mountain ? car.Spec.Mass > 1400 ? 12.8f : 13.75f : 15) * grip;
         float speedSquared = float.PositiveInfinity;
-        for (int d = 0; d <= 70 && car.S + d < Length; d += 5)
+        for (int d = 0; d <= (mountain ? 95 : 70) && car.S + d < car.Length; d += 5)
         {
             float curve = MathF.Abs(car.Bend(car.S + d)) / 20;
             if (curve > 0)
-                speedSquared = MathF.Min(speedSquared, 15 * grip / curve + 22 * MathF.Max(d - 3, 0));
+            {
+                float braking = mountain ? (lifting ? 10 : 20) * MathF.Max(d - 4, 0) : 22 * MathF.Max(d - 3, 0);
+                speedSquared = MathF.Min(speedSquared, cornering / curve + braking);
+            }
         }
         return MathF.Sqrt(speedSquared);
     }
 
     enum Pedals { FullThrottle, LiftOnly, Brake }
 
-    // All three runs use the same steering rule every 150 ms. Only the
-    // driver's options for controlling entry speed differ.
+    // Use the same steering rule in all three runs on each stage. Keep the
+    // original 150 ms cadence on the sprints and update every 100 ms on Hood.
     static (Car Car, int Braking, float Offset, float Peak) KeyboardRun(int stage, int model, Pedals pedals)
     {
         Car car = new() { Casual = true, Stage = stage, Model = model };
@@ -339,27 +382,40 @@ public sealed partial class ProjectGame
         float peakSpeed = 0, edge = 0;
         int braking = 0;
         PlayerCommand keys = default;
-        while (!car.Done && car.Clock < 60 * 120)
+        int limit = stage < 3 ? 60 * 120 : car.Length * 6;
+        int interval = stage < 3 ? 9 : 6;
+        float throttleMargin = stage < 3 ? 1 : .5f;
+        int gate = 1;
+        while (!car.Done && car.Clock < limit)
         {
-            if (car.Clock % 9 == 0)
+            if (car.Clock % interval == 0)
             {
                 float ahead = 6 + car.Speed * .44f;
-                float aim = MathF.Atan((car.Road(car.S + ahead) - car.X) / ahead);
+                float aim = car.Aim(ahead);
                 float steer = (aim - car.Course - .03f * car.YawRate) * (1.4f + .0036f * car.Speed * car.Speed);
-                float margin = ApproachSpeed(car) - car.Speed;
-                int pedal = pedals == Pedals.FullThrottle || margin >= 1 ? 1
+                float margin = ApproachSpeed(car, pedals == Pedals.LiftOnly) - car.Speed;
+                int pedal = pedals == Pedals.FullThrottle || margin >= throttleMargin ? 1
                     : pedals == Pedals.Brake && margin < 0 ? -1 : 0;
                 keys = new(MathF.Abs(steer) > .27f ? MathF.Sign(steer) : 0, pedal);
             }
             car.Drive(keys);
-            if (pedals == Pedals.Brake) replay.Drive(keys);
+            if (pedals == Pedals.Brake)
+            {
+                replay.Drive(keys);
+                if (car.SplitAt == car.Clock)
+                {
+                    int line = GateAt(stage, gate++);
+                    if (car.S < line || car.S > line + 1 || car.Split != car.Clock)
+                        throw new InvalidOperationException($"Incorrect sector timing at {car.S} m on {Names[stage]}.");
+                }
+            }
             if (keys.MoveY < 0) braking++;
             edge = MathF.Max(edge, MathF.Abs(car.Offset));
             peakSpeed = MathF.Max(peakSpeed, car.Speed);
             if (car.Clock == 60 && car.Speed < 8) throw new InvalidOperationException("Slow Casual launch.");
         }
-        if (pedals == Pedals.Brake && !car.Equals(replay))
-            throw new InvalidOperationException("Casual braking run changed on replay.");
+        if (pedals == Pedals.Brake && (!car.Equals(replay) || gate != 4))
+            throw new InvalidOperationException($"Braking replay changed or missed a gate on {Names[stage]} at {car.S} m.");
         return (car, braking, edge, peakSpeed);
     }
 
@@ -372,7 +428,8 @@ public sealed partial class ProjectGame
         Console.WriteLine($"Casual {Names[stage]} {vehicle}, W / lift / brake crashes {flat.Car.Crashes} / {lift.Car.Crashes} / {clean.Car.Crashes}, " +
             $"ticks from GO {flat.Car.Clock} / {lift.Car.Clock} / {clean.Car.Clock}. " +
             $"S held {clean.Braking / 60f:F2} s, peak {clean.Peak:F2} m/s, max offset {clean.Offset:F2} m.");
-        if (!clean.Car.Done || clean.Car.Clock > 60 * 90 || clean.Car.Crashes != 0 || clean.Car.Hits != 0 || clean.Offset > 4.1f)
+        if (!clean.Car.Done || clean.Car.Clock > (stage < 3 ? 60 * 90 : clean.Car.Length * 4) ||
+            clean.Car.Crashes != 0 || clean.Car.Hits != 0 || clean.Offset > 4.1f)
             throw new InvalidOperationException("Braking driver failed to stay on the road.");
         if (flat.Car.Crashes == 0 || clean.Braking < 60 || clean.Car.Clock >= flat.Car.Clock)
             throw new InvalidOperationException("Braking ahead of bends should beat holding W.");

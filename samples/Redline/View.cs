@@ -39,7 +39,7 @@ public sealed partial class ProjectGame
         fineRays = new(.66f, 30, 28, MaxRoughness: .43f) { VarySteps = true };
     static readonly Bloom glow = new(Threshold: 1.6f, Intensity: .11f);
     static readonly DepthOfField focus = new(8.1f, 4.3f, .003f);
-    readonly DetailStream surfaces = new() { Ahead = 28 };
+    readonly DetailStream surfaces = new() { Ahead = 110, Loads = 4 };
     static readonly ColorGrading NormalGrade = new(Temperature: .035f, Contrast: 1.055f, Saturation: .89f)
         { Lift = new(.004f, .006f, .009f) };
     static readonly ColorGrading RainGrade = new(Temperature: .065f, Contrast: 1.13f, Saturation: 1.2f)
@@ -100,7 +100,7 @@ public sealed partial class ProjectGame
                 {
                     world.Batches.Add(SkyFor(stage).Dome());
                     AppendRoad(world, 0, true);
-                    if (stage == 3) HoodHorizon(world);
+                    if (stage >= 3) HoodHorizon(world);
                 }
             }
             mirrorTick = -2;
@@ -129,12 +129,14 @@ public sealed partial class ProjectGame
         }
         float Mix(float a, float b) => a + (b - a) * blend;
         float s = Mix(last.S, car.S), x = Mix(last.X, car.X), heading = Mix(last.Heading, car.Heading);
-        Vector3 pos = new(x, Height(s) + .025f, -s);
+        bool mountain = car.Stage >= 3 && !inGarage;
+        float yawAtCar = mountain ? HoodYaw(car.Stage, s) : 0;
+        Vector3 pos = MapPoint(new(x, Height(s) + .025f, -s));
         float slope = Atan((Height(s + 1) - Height(s - 1)) * .5f);
         var current = car;
         if (!current.Settled) current.Settle();
         var before = last.Settled && car.Hits == last.Hits ? last : current;
-        var chassis = CreateRotationY(-heading) * CreateTranslation(x, 0, -s);
+        var chassis = MapPose(CreateRotationY(-heading) * CreateTranslation(x, 0, -s));
         float rollAngle = Mix(before.Roll, current.Roll), pitch = Mix(before.Pitch, current.Pitch);
         if (current.Tumbling != before.Tumbling) rollAngle = current.Roll;
         var frame = CreateTranslation(0, -.61f, 0) * CreateRotationZ(rollAngle) * CreateRotationX(pitch) * CreateTranslation(0, Mix(before.BodyY, current.BodyY) + .61f, 0) * chassis;
@@ -146,7 +148,7 @@ public sealed partial class ProjectGame
             frame = CreateTranslation(0, -.013f, 0);
             chassis = Identity;
         }
-        float angle = car.Course + .23f * Sin(Atan(Slope(s)) - car.Course);
+        float angle = yawAtCar + car.Course + .23f * Sin(Atan(Slope(s)) - car.Course);
         Vector3 axis = new(Sin(angle), 0, -Cos(angle));
         bool showroom = countdown < 0 && (!cameraChosen || inGarage);
         bool wide = car.Camera == 1;
@@ -158,6 +160,12 @@ public sealed partial class ProjectGame
         if (showroom)
         {
             PreviewCamera(aspect, blend, out eye, out target, out fov);
+            if (mountain)
+            {
+                var origin = CreateRotationY(-yawAtCar) * CreateTranslation(pos);
+                eye = Vector3.Transform(eye, origin);
+                target = Vector3.Transform(target, origin);
+            }
         }
         else if (casualChase && !car.Tumbling)
         {
@@ -167,9 +175,9 @@ public sealed partial class ProjectGame
             float course = Mix(last.Course, car.Course);
             float slip = Sin(heading - course);
             float follow = course + .15f * slip + .2f * Sin(Atan(Slope(s)) - course);
-            Vector3 along = new(Sin(follow), 0, -Cos(follow));
+            Vector3 along = new(Sin(follow + yawAtCar), 0, -Cos(follow + yawAtCar));
             Vector3 right = new(-along.Z, 0, along.X);
-            float bend = Sin(Atan(Slope(s + 8 + 7 * pace)) - follow);
+            float bend = Sin((mountain ? HoodYaw(car.Stage, s + 8 + 7 * pace) - yawAtCar : Atan(Slope(s + 8 + 7 * pace))) - follow);
             float lead = Math.Clamp(2.6f * bend + .66f * slip + .52f * pace * Mix(previousWheelTurn, wheelTurn), -1.6f, 1.6f);
             back = 6.31f + .42f * pace;
             eye = pos - along * back + Vector3.UnitY * (2.53f - slope * back);
@@ -199,7 +207,7 @@ public sealed partial class ProjectGame
         if (car.Tumbling && car.Camera is 0 or 1 or 6)
         {
             var center = Vector3.Transform(new(0, .61f, 0), frame);
-            float a = Atan(Slope(s));
+            float a = yawAtCar + Atan(Slope(s));
             eye = center + new Vector3(-6 * Sin(a), 2.6f, 6 * Cos(a));
             target = center;
         }
@@ -220,7 +228,7 @@ public sealed partial class ProjectGame
         scene.Details = surfaces;
         scene.Views.Clear();
         scene.LiveReflections.Clear();
-        scene.ViewProjection = CreateLookAt(eye, target, up) * CreatePerspectiveFieldOfView(fov, aspect, .035f, car.Stage == 3 && !inGarage ? 22000 : 550);
+        scene.ViewProjection = CreateLookAt(eye, target, up) * CreatePerspectiveFieldOfView(fov, aspect, .035f, car.Stage >= 3 && !inGarage ? 34500 : 960);
         scene.CameraShot = (inGarage ? 1600 + inspection : showroom ? 8 : car.Camera) + 10 * car.Stage + 10 * Names.Length * (car.Model + Garage.Length * (int)_detail);
         scene.SunShadows = Sun[(int)_detail];
         scene.Weather = car.Stage switch
@@ -237,9 +245,9 @@ public sealed partial class ProjectGame
         scene.MotionBlur = blur && _detail != Detail.Low && Abs(car.Speed) > 14 ? new MotionBlur(.155f) : null;
         scene.Atmosphere = new Atmosphere
         {
-            Density = car.Stage switch { 1 => .0019f, 2 => .0023f, 3 => .00115f, _ => .0051f },
-            Falloff = .034f, Distance = 360, Height = Height(s), SunIntensity = 1.14f,
-            Anisotropy = .48f, HalfResolution = true, Steps = FogSteps[(int)_detail]
+            Density = car.Stage switch { 1 => .0019f, 2 => .0023f, >= 3 => .00166f, _ => .0051f },
+            Falloff = car.Stage >= 3 ? .0095f : .028f, Distance = 670, Height = Height(s), SunIntensity = car.Stage switch { 4 => .46f, 5 => .72f, _ => 1.14f },
+            Anisotropy = car.Stage >= 4 ? .30f : .48f, HalfResolution = true, Steps = FogSteps[(int)_detail]
         };
         scene.Reflections = _detail switch
         {
@@ -256,22 +264,22 @@ public sealed partial class ProjectGame
         scene.DepthOfField = showroom && _detail >= Detail.High ? focus : null;
         var light = SkyFor(car.Stage);
         scene.Lighting = new(Lighting.DirectionalShadow(pos, light.LightDirection, 56), new(eye, Tick / 60f), new(Vector3.UnitY, 1), default, default);
-        light.Apply(scene, car.Stage switch { 1 => .49f, 2 => .27f, 3 => .54f, _ => .55f });
+        light.Apply(scene, car.Stage switch { 1 => .49f, 2 => .27f, >= 3 => .54f, _ => .55f });
         scene.LocalLights = [];
         if (inGarage) BayLighting(scene, eye);
-        else if (showroom && _detail != Detail.Low) scene.LiveReflections.Add(garage);
+        else if (showroom && _detail != Detail.Low) scene.LiveReflections.Add(mountain ? routeLight[0] : garage);
         else if (_detail >= Detail.High && car.Camera is 0 or 1 or 2 or 3 or 6)
         {
             // Fade to the sky and screen-space reflection at a cell boundary.
             // Capture scenery only. The moving car would occlude its own probe.
-            var cell = Math.Clamp((int)Round(s / LightSpacing), 0, routeLight.Count - 1);
-            scene.LiveReflections.Add(routeLight[cell]);
+            var cell = Math.Max((int)Round(s / LightSpacing), 0);
+            scene.LiveReflections.Add(Probe(cell));
         }
         bool reverseView = car.Tumbling || car.Camera is 5 or 6 || showroom;
         if (!inGarage)
         {
             AppendRoad(scene, s, reverseView);
-            if (car.Stage == 3) HoodHorizon(scene);
+            if (car.Stage >= 3) HoodHorizon(scene);
         }
         int vehicleStart = scene.Batches.Count;
         if (car.Camera == 5 && !showroom)

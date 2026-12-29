@@ -143,7 +143,7 @@ public sealed partial class ProjectGame
     {
         Span<Vector2> path = stackalloc Vector2[121];
         for (int i = 0; i < path.Length; i++)
-            path[i] = new(x + 4 + (width - 8) * i / 120, y - Road(i * 15) * .36f);
+            path[i] = new(x + 4 + (width - 8) * i / 120, y - Road(i * Length / 120f) * .36f);
         hud.Polyline(path, 1.18f, Paper);
         for (int i = 0; i < path.Length; i += 40)
         {
@@ -152,6 +152,123 @@ public sealed partial class ProjectGame
         }
         hud.Ring(path[0], 1.5f, 3, Signal);
         Flag(path[^1].X - 4, path[^1].Y - 4, 2);
+    }
+
+    // The selector and pause map share a shaded relief of the playable grid.
+    // Compute it once, independently of the streamed terrain and foliage.
+    static readonly Lazy<UiTexture> HoodRelief = new(() =>
+    {
+        const int size = 256;
+        byte[] data = new byte[size * size * 4];
+        for (int j = 0; j < size; j++)
+        for (int i = 0; i < size; i++)
+        {
+            int x = i * 2, y = j * 2;
+            float a = HeightAt(x, y), b = HeightAt(x + 1, y);
+            float c = HeightAt(x, y + 1), d = HeightAt(x + 1, y + 1);
+            float h = (a + b + c + d) * .25f;
+            float dx = (b - a + d - c) / (2 * HoodStep), dy = (c - a + d - b) / (2 * HoodStep);
+            float light = Math.Clamp((.87f + 1.84f * dx + 1.35f * dy) / Sqrt(1 + dx * dx + dy * dy), .39f, 1.28f);
+            float contour = Abs(h - 200 * Round(h / 200));
+            float line = Math.Clamp(1 - contour / (3 + HoodStep * (Abs(dx) + Abs(dy))), 0, 1);
+            Vector3 ground = Vector3.Lerp(new(15, 50, 57), new(70, 107, 91), Math.Clamp((h - 660) / 960, 0, 1));
+            ground = Vector3.Lerp(ground, new(175, 163, 133), Math.Clamp((h - 1450) / 820, 0, 1));
+            ground = Vector3.Lerp(ground, new(222, 234, 239), Math.Clamp((h - 2110) / 660, 0, 1));
+            ground = Vector3.Min(new(255), ground * light * (1 - .37f * line));
+            int at = 4 * (j * size + i);
+            data[at] = (byte)ground.X;
+            data[at + 1] = (byte)ground.Y;
+            data[at + 2] = (byte)ground.Z;
+            data[at + 3] = 255;
+        }
+        return new(size, size, UiTextureFormat.Rgba, data);
+    });
+
+    sealed class RoutePlot
+    {
+        public readonly Vector2[] Line = new Vector2[241];
+        public readonly float[] Profile = new float[61];
+
+        public RoutePlot(int stage)
+        {
+            int length = StageLength(stage);
+            for (int i = 0; i < Line.Length; i++)
+                Line[i] = (HoodGrid(stage, i * length / 240f) + new Vector2(.5f)) / 512;
+            for (int i = 0; i < Profile.Length; i++)
+                Profile[i] = Elevation(stage, i * length / 60f);
+            float high = Profile.Max(), range = Max(1, high - Profile.Min());
+            for (int i = 0; i < Profile.Length; i++) Profile[i] = (high - Profile[i]) / range;
+        }
+    }
+
+    static readonly Lazy<RoutePlot[]> HoodPlots = new(() => [new(3), new(4), new(5)]);
+
+    void ElevationLine(int stage, float x, float y, float width, float height, Vector4 color)
+    {
+        var profile = HoodPlots.Value[stage - 3].Profile;
+        Span<Vector2> path = stackalloc Vector2[profile.Length];
+        for (int i = 0; i < profile.Length; i++)
+            path[i] = new(x + width * i / (profile.Length - 1), y + height * profile[i]);
+        hud.Polyline(path, 1, color);
+    }
+
+    void HoodMap(float x, float y, float side, bool expanded)
+    {
+        hud.Image(new(x, y, side, side), HoodRelief.Value);
+        Vector2 origin = new(x, y);
+        Vector2 Project(Vector2 grid) => origin + (grid + new Vector2(.5f)) * (side / 512);
+        Vector2 Position(float s) => Project(HoodGrid(car.Stage, s));
+        var plots = HoodPlots.Value;
+        Span<Vector2> path = stackalloc Vector2[plots[0].Line.Length];
+        for (int n = 1; n <= plots.Length; n++)
+        {
+            // The two western routes share part of the approach. Paint the
+            // selected one last and outline it over the other road.
+            var line = plots[(car.Stage - 3 + n) % plots.Length].Line;
+            int count = 0;
+            for (int i = 0; i < line.Length; i += expanded ? 1 : 2)
+                path[count++] = origin + line[i] * side;
+            if (n == plots.Length)
+            {
+                hud.Polyline(path[..count], expanded ? 4 : 2.6f, Ink);
+                hud.Polyline(path[..count], expanded ? 2.1f : 1.3f, Gold);
+            }
+            else hud.Polyline(path[..count], expanded ? 1.4f : .85f, Paper with { W = .57f });
+        }
+        Vector2 start = Position(0), finish = Position(Length);
+        hud.Ring(start, expanded ? 2.2f : 1.45f, expanded ? 4.4f : 2.9f, Signal);
+        if (!expanded)
+        {
+            hud.Ring(finish, 1.45f, 2.9f, Paper);
+            return;
+        }
+        Flag(finish.X - 4, finish.Y - 4, 2);
+        for (int i = 1; i <= 2; i++)
+        {
+            Vector2 gate = Position(GateAt(car.Stage, i));
+            hud.Ring(gate, 2.3f, 4.6f, Ink);
+            hud.Ring(gate, 2.3f, 1.45f, Gold);
+        }
+        if (countdown >= 0)
+        {
+            Vector2 marker = Position(car.S);
+            hud.Ring(marker, 4.5f, 9, Ink);
+            hud.Ring(marker, 4.5f, 1.6f, Paper);
+            hud.Ring(marker, 1.85f, 3.7f, Mint);
+        }
+
+        Vector2 peak = Project(new(175, 180));
+        hud.Polygon([peak + new Vector2(0, -5), peak + new Vector2(5, 4), peak + new Vector2(-5, 4)], Ink);
+        Box(peak.X + 8, peak.Y - 7, 62, 14, Ink);
+        Small("MOUNT HOOD", peak.X + 39, peak.Y - 5, 6.9f, Paper, TextAlign.Center);
+        Small("N", x + 14, y + 6, 7.5f, Paper, TextAlign.Center);
+        hud.Polygon([new(x + 14, y + 17), new(x + 18, y + 29), new(x + 14, y + 26), new(x + 10, y + 29)], Paper);
+        float extent = 5000 * side / (512 * HoodStep);
+        float end = x + side - 10, bottom = y + side - 10;
+        Box(end - extent, bottom, extent, 1.5f, Paper);
+        Box(end - extent, bottom - 3, 1.5f, 3, Paper);
+        Box(end - 1.5f, bottom - 3, 1.5f, 3, Paper);
+        Small("5 KM", end - extent / 2, bottom - 12, 7, Paper, TextAlign.Center);
     }
 
     void Flag(float x, float y, float size)
@@ -187,6 +304,18 @@ public sealed partial class ProjectGame
         }
         Primary(x - 2, y + 260, width + 4, "Pause", Key("ESC", "START"), paused ? "RESUME" : inGarage ? "GARAGE" : "BACK TO STAGE");
         Link(x, y + 310, 139, "Fire", Key("H", "RIGHT"), "CONTROLS");
+        if (car.Stage >= 3)
+        {
+            float map = hud.Width * .5f - 7;
+            Box(map - 8, y + 12, 274, 319, Night with { W = .93f });
+            TitleText("MOUNT HOOD", map, y + 15, 13, Paper);
+            Small(Names[car.Stage], map + 258, y + 19, 8, Gold, TextAlign.Right);
+            HoodMap(map, y + 38, 258, true);
+            float s = Math.Clamp(car.S, 0, Length);
+            int sector = s < GateAt(car.Stage, 1) ? 1 : s < GateAt(car.Stage, 2) ? 2 : 3;
+            Small($"SECTOR 0{sector} / 03", map, y + 305, 8, Muted);
+            Small($"{Kilometres(Max(0, DisplayDistance(car.Stage) - s))} TO FINISH", map + 258, y + 305, 8, Paper, TextAlign.Right);
+        }
     }
 
     void Controls(float y)

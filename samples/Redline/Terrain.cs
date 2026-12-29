@@ -1,47 +1,110 @@
+using System.Numerics;
 using static System.MathF;
 
 namespace MantisProject;
 
 public sealed partial class ProjectGame
 {
-    // Northbound traverse in the Mount Hood terrain grid. Sample 182,364
-    // is the reference point. Keep the short survey in code as the CLI,
-    // physics and replay readers must work without loading any graphics.
     const float HoodStep = 53.8f;
-    static readonly short[] Spine = [1163, 1159, 1154, 1154, 1157, 1158, 1161, 1161, 1165, 1177, 1185, 1191, 1194, 1203, 1203, 1202, 1214, 1222, 1225, 1229, 1233, 1241, 1251, 1257, 1263, 1271, 1281, 1295, 1308, 1318, 1324, 1328, 1333, 1340, 1350, 1359, 1361];
-    // East minus west across four cells controls the slope of the verge.
-    static readonly short[] Crossfall = [35, 42, 36, 22, 15, 12, 15, 18, 11, 7, 9, 10, 10, 10, 10, 4, -12, -16, -17, -19, -17, -17, -16, -11, -6, -3, 1, 5, 14, 19, 22, 27, 35, 39, 41, 41, 43];
-    // Compress the South Traverse's east-west excursions to the stage corridor.
-    // Short chicanes and the start/finish approaches are hand-shaped.
-    static readonly short[] HoodLine =
-    [
-        0, -17, -24, -8, -17, -6, -13, 7, 3, 17, 24, 9, 16, 2, -7, 10, 17, 0, 9,
-        -9, -15, 3, -6, -18, -9, -24, -18, 0, -13, -21, -4, -11, -22, -6, 0, 9, 7
-    ];
+    const int SampleStep = 4, Runout = 320;
+    static readonly Vector2 HoodOrigin = new(240, 255);
+    static int StageLength(int stage) => stage switch { 3 => 21142, 4 => 26072, 5 => 13635, _ => 1800 };
+    static int GateAt(int stage, int index) => (StageLength(stage) * index + 1) / 3;
+    int Length => StageLength(car.Stage);
 
-    static float SampleSurvey(short[] data, float station, bool smooth)
+    // World X and Z, road altitude relative to 1100 m, continuous clockwise
+    // heading. Physics integrates position relative to this moving frame.
+    static readonly Lazy<Vector4[]>[] Courses = [new(() => BuildCourse(3)), new(() => BuildCourse(4)), new(() => BuildCourse(5))];
+
+    static Vector4[] BuildCourse(int stage)
     {
-        float t = station / HoodStep;
-        int k = (int)Floor(t);
-        t -= k;
-        float AtIndex(int i) => data[Math.Clamp(i, 0, data.Length - 1)];
-        float Point(int i) => smooth ? (AtIndex(i - 1) + 2 * AtIndex(i) + AtIndex(i + 1)) * .25f : AtIndex(i);
-        float a = Point(k - 1), b = Point(k), c = Point(k + 1), d = Point(k + 2);
-        return b + .5f * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*(b - c) + d - a)));
+        ReadOnlySpan<int> points = Survey(stage);
+        int length = StageLength(stage);
+        const int radius = 25;
+        var route = new Vector4[(length + 2 * Runout) / SampleStep + 3];
+        var path = new Vector3[route.Length + 2 * radius];
+        static Vector3 Sample(ReadOnlySpan<int> a, int k)
+            => new((a[k + 1] * .01f - HoodOrigin.X) * HoodStep,
+                (a[k + 2] * .01f - HoodOrigin.Y) * HoodStep, a[k + 3] * .1f - 1100);
+        int from = 0, to = 4;
+        for (int i = 0; i < path.Length; i++)
+        {
+            int cm = ((i - radius) * SampleStep - Runout) * 100;
+            while (to + 4 < points.Length && points[to] < cm)
+            {
+                from = to;
+                to += 4;
+                // The study doubles back within one grid cell here. Cut the
+                // inside of that 23 m spur to avoid a self-intersecting verge.
+                if (stage == 4 && points[to] is > 1156200 and < 1169500) to += 8;
+            }
+            float t = (cm - points[from]) / (float)(points[to] - points[from]);
+            path[i] = Vector3.Lerp(Sample(points, from), Sample(points, to), t);
+        }
+
+        // Round the eight-way raster turns with a 36 m Gaussian. Average small
+        // differences to keep sub-metre precision on the far side of the map.
+        Span<float> weights = stackalloc float[radius + 1];
+        float sum = 0;
+        for (int j = 1; j <= radius; j++)
+        {
+            weights[j] = Exp(-.5f * j * j / 81);
+            sum += weights[j] * 2;
+        }
+        for (int i = 0; i < route.Length; i++)
+        {
+            int k = i + radius;
+            Vector3 center = path[k], total = default;
+            for (int j = 1; j <= radius; j++)
+                total += (path[k + j] - center + (path[k - j] - center)) * weights[j];
+            var p = center + total / (sum + 1);
+            float s = i * SampleStep - Runout;
+            // Local changes in line avoid kilometre-long raster straights.
+            Vector3 dir = path[k + 13] - path[k - 13];
+            float amplitude = Math.Clamp((new Vector2(dir.X, dir.Y).Length() - 85) / 19, 0, 1)
+                * Math.Clamp(Min(s, length - s) / 130, 0, 1);
+            float wander = (3.8f * Sin(s * .026f) + 2.45f * Sin(s * .048f) + 1.13f * Sin(s * .072f)) * amplitude;
+            p += new Vector3(-dir.Y, dir.X, 0) * (wander / 104);
+            route[i] = new(p, 0);
+        }
+        float previous = 0;
+        for (int i = 0; i < route.Length; i++)
+        {
+            Vector4 d = route[Math.Min(route.Length - 1, i + 2)] - route[Math.Max(0, i - 2)];
+            float yaw = Atan2(d.X, -d.Y);
+            route[i].W = previous += IEEERemainder(yaw - previous, Tau);
+        }
+        return route;
     }
 
-    static float HoodRoad(float s) => SampleSurvey(HoodLine, s, false) + 3.5f * Sin(s / 14.8f) - 2.55f * Sin(s / 10.1f);
-    static float HoodRise(float s, float x)
+    static Vector4 Traverse(int stage, float s)
     {
-        float slope = SampleSurvey(Crossfall, s, true) / (4 * HoodStep);
+        var route = Courses[stage - 3].Value;
+        float t = Math.Clamp((s + Runout) / SampleStep, 0, route.Length - 1);
+        int i = Math.Min((int)t, route.Length - 2);
+        return Vector4.Lerp(route[i], route[i + 1], t - i);
+    }
+
+    static float HoodYaw(int stage, float s) => Traverse(stage, s).W;
+    static Vector2 HoodGrid(int stage, float s)
+    {
+        var p = Traverse(stage, s);
+        return HoodOrigin + new Vector2(p.X, p.Y) / HoodStep;
+    }
+
+    static float HoodRise(int stage, float s, float x)
+    {
         float d = Abs(x);
-        return x * slope * .74f + (.013f * d + .5f) * Sin(.041f * x + .029f * s) + .045f * d * Sin(.079f * x - .009f * s);
+        float cut = Min(1, Max(0, (d - 7) / 19));
+        float shoulder = .13f + .23f * Sin(.009f * s + stage) * Sign(x);
+        return (d - 6) * shoulder * (.85f - .35f * cut)
+            + (.013f * d + .43f) * Sin(.041f * x + .029f * s) + .037f * d * Sin(.079f * x - .009f * s);
     }
 
     static float Elevation(int stage, float s) => stage switch
     {
         1 => .038f * s + 3.8f * Sin(s / 88) - .94f * Sin(s / 31) + 1.75f * Sin(s / 157),
-        3 => .76f * (SampleSurvey(Spine, s, true) - 1162) + .39f * Sin(s / 27),
+        >= 3 => Traverse(stage, s).Z,
         _ => 4 * Sin(s / 76) + 1.3f * Sin(s / 29)
     };
 
@@ -49,6 +112,7 @@ public sealed partial class ProjectGame
 
     partial struct Car
     {
+        public readonly int Length => StageLength(Stage);
         readonly float Height(float s) => Elevation(Stage, s);
         readonly float Rise(float s, float x) => ProjectGame.Rise(s, x, Stage);
     }

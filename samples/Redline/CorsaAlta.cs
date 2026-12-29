@@ -18,7 +18,7 @@ public sealed partial class ProjectGame
     static bool RoadTree(int stage, int s, int side) => stage switch
     {
         1 => s % 2 == 0 && (s + side * 2) % 10 == 0 && (side * AltaBank(s) > -.31f || s % 6 == 0),
-        3 => HoodGrove(s, side) && (s % 6 == 0 || s % 14 == 0),
+        >= 3 => HoodGrove(s, side) && (s % 6 == 0 || s % 14 == 0),
         _ => true
     };
 

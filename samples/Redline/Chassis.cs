@@ -22,15 +22,23 @@ public sealed partial class ProjectGame
     }
 
     // Deterministic stage furniture shared by the renderer and the contact solver.
-    static bool Guard(int s, int side) => s >= 0 && (s % 600 < 28 || ((s / 36 + side + 3) % 5 == 0));
-    static float Barrier(int s, int side)
+    static int FromGate(int s, int stage)
+    {
+        if (stage < 3) return s % 600;
+        int gate = s >= StageLength(stage) ? 3 : s >= GateAt(stage, 2) ? 2 : s >= GateAt(stage, 1) ? 1 : 0;
+        return s - GateAt(stage, gate);
+    }
+    static bool Guard(int s, int side, int stage = 0)
+        => s >= 0 && (FromGate(s, stage) < 28 || (s / 36 + side + 3) % 5 == 0);
+    static float Barrier(int s, int side, int stage = 0)
     {
         // Ramp out at the end of a protected section instead of leaving a square end.
         for (int d = 0; d < 8; d++)
-            if (Guard(s - d, side) || Guard(s + d, side)) return side * (5.65f + .5f * d);
+            if (Guard(s - d, side, stage) || Guard(s + d, side, stage)) return side * (5.65f + .5f * d);
         return side * 9.65f;
     }
-    static float Tree(int s, int side) => 7.8f + 14 * Abs(Sin(17.22f * s + side * 2.47f)) + (s >= 0 && s % 600 < 26 ? 8 : 0);
+    static float Tree(int s, int side, int stage = 0)
+        => 7.8f + 14 * Abs(Sin(17.22f * s + side * 2.47f)) + (s >= 0 && FromGate(s, stage) < 26 ? 8 : 0);
 
     partial struct Car
     {
@@ -143,6 +151,16 @@ public sealed partial class ProjectGame
             Crashes++;
         }
 
+        void Displace(Vector2 normal, float depth)
+        {
+            if (Stage >= 3) Advance(normal.X * depth, normal.Y * depth);
+            else
+            {
+                X += normal.X * depth;
+                S += normal.Y * depth;
+            }
+        }
+
         // Apply the normal impulse at the actual deformed contact point. In
         // the horizontal plane, X is across the stage and Y is station.
         void Contact(int node, Vector3 point, Vector2 normal, float depth)
@@ -158,8 +176,7 @@ public sealed partial class ProjectGame
             float height = point.Y - .077f;
             float torque = -height * nx;
             float closing = -(Speed * nf + Lateral * nx + YawRate * lever + RollRate * torque);
-            X += normal.X * depth;
-            S += normal.Y * depth;
+            Displace(normal, depth);
             if (closing <= 0) return;
             float impulse = (1.09f + .16f * Exp(-closing * .23f)) * closing / (1 + lever * lever / 1.42f + torque * torque / .47f);
             float tangentArm = point.Z * nf - point.X * nx;
@@ -202,7 +219,7 @@ public sealed partial class ProjectGame
             {
                 int s = origin + j;
                 road[j] = Road(s);
-                rail[j] = new(road[j] + Barrier(s, side), s);
+                rail[j] = new(road[j] + Barrier(s, side, Stage), s);
             }
             Span<ContactPatch> rows = stackalloc ContactPatch[5];
             rows.Clear();
@@ -225,8 +242,8 @@ public sealed partial class ProjectGame
                     if (h < 1.13f || Abs(off) > 8.8f) Test(a + ab * Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1), .115f);
                     if (s % 11 == 0 && h < 1) Test(new(road[k] + side * 6.7f, s), .52f);
                     if (s % 19 == 0 && h < 1) Test(new(road[k] + side * 7, s), .36f);
-                    if (s % 2 == 0 && RoadTree(Stage, s, side)) Test(new(road[k] + side * Tree(s, side), s), .27f);
-                    if (s % 600 == 0) Test(new(road[k] + side * 5.2f, s), .33f);
+                    if (s % 2 == 0 && RoadTree(Stage, s, side)) Test(new(road[k] + side * Tree(s, side, Stage), s), .27f);
+                    if (FromGate(s, Stage) == 0) Test(new(road[k] + side * 5.2f, s), .33f);
                 }
                 rows[row] = best;
                 if (best.Depth > first.Depth) first = best;
@@ -275,8 +292,7 @@ public sealed partial class ProjectGame
             Pitch = Math.Clamp(Pitch + PitchRate * dt, -.72f, .72f);
             BodyY += HeaveRate * dt;
             float sn = Sin(Heading), cs = Cos(Heading);
-            X += (sn * Speed + cs * Lateral) * dt;
-            S = Math.Clamp(S + (cs * Speed - sn * Lateral) * dt, -4, Length);
+            Advance((sn * Speed + cs * Lateral) * dt, (cs * Speed - sn * Lateral) * dt);
             float turn = YawRate * dt;
             Heading += turn;
             (Lateral, Speed) = (Lateral * Cos(turn) - Speed * Sin(turn), Speed * Cos(turn) + Lateral * Sin(turn));

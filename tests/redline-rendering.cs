@@ -19,7 +19,7 @@ return await Check.Run(() =>
     Scene Draw(float blend = 1) => game.DrawFrame(true, (float)Width / Height, 0, blend);
     string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
     var shots = new HashSet<int>();
-    for (int stage = 0; stage < 4; stage++)
+    for (int stage = 0; stage < 6; stage++)
     for (int model = 0; model < cars.Length; model++)
     {
         game.Reset();
@@ -30,6 +30,8 @@ return await Check.Run(() =>
         {
             1 => new(MoveX: 1),
             2 => new(Lean: 1),
+            3 => new(Pressed: Jump),
+            4 => new(Lean: -1),
             _ => new(MoveX: -1)
         });
         game.StepCommand(new(MoveY: 1, Pressed: Sprint | Reload));
@@ -82,6 +84,56 @@ return await Check.Run(() =>
         Check.Equal(0, (int)game.VehicleState["camera"]!);
     }
     Console.WriteLine($"Audited {shots.Count} High views at {Width}x{Height}, including {shots.Count / 7} cockpits with live mirrors.");
+
+    // Advance by ordinary controls without a render every tick. This also
+    // exercises first use after jumping over a number of unbuilt sections.
+    foreach (var (stage, length) in new[] { (3, 21142), (4, 26072), (5, 13635) })
+    {
+        game.Reset();
+        var run = ProjectGame.Demo(stage, 0);
+        int index = 0;
+        float boundary = length / 200 * 100;
+        Mesh[]? previous = null;
+        foreach (float mark in new[] { 98f, 102f, length / 3f - 20, boundary - 2, boundary + 2,
+            2 * length / 3f - 20, length - 50, length })
+        {
+            while (game.Tick < run.LastTick)
+            {
+                int tick = game.Tick + 1;
+                var input = index < run.Inputs.Length && run.Inputs[index].Tick == tick ? run.Inputs[index++].Input : default;
+                // Include the mirror frustum for both sides of every seam.
+                if (tick == 180) input = input with { Pressed = input.Pressed | Crouch };
+                game.StepCommand(input);
+                if (tick % 3 == 0 && (float)game.VehicleState["station"]! >= mark) break;
+            }
+            var state = game.VehicleState;
+            float station = (float)state["station"]!;
+            Check.That(station >= mark && station <= mark + 2, $"SS {stage + 1}, wanted {mark} m, reached {station} m.");
+            Check.Equal(stage, (int)state["stage"]!);
+            Check.Equal(5, (int)state["camera"]!);
+            Check.Equal(0, (int)state["impacts"]!);
+            Check.Equal(mark == length, (bool)state["finished"]!);
+            var scene = Draw();
+            var audit = GeometryAudit.Inspect(scene, Width, Height);
+            Check.That(!audit.Incomplete && audit.Errors == 0 && audit.Warnings == 0 && audit.FullyVisibleTriangles > 0,
+                $"SS {stage + 1} at {station} m, {string.Join(", ", audit.Issues.Select(i => i.Code))}");
+            Check.That(JsonNode.DeepEquals(state, game.VehicleState));
+            // A 100 m section uses a 15-point cross-section and 101 rows.
+            // Its textured geometry should persist across the boundary.
+            var strips = scene.Batches.Select(b => b.Mesh).Where(m => m.VertexCount == 101 * 15 &&
+                m.Maps is { BaseColor: not null, Normal: not null }).ToArray();
+            Check.That(strips.Length is >= 2 and <= 12, $"SS {stage + 1} at {station} m, {strips.Length} textured strips.");
+            // Ahead of the detailed corridor the coarse road must already
+            // reference the same maps, including the normal map.
+            if (mark < length - 700)
+                Check.That(scene.Batches.Count(b => b.Mesh.VertexCount < strips[0].VertexCount &&
+                    b.Mesh.Maps == strips[0].Maps) >= 2, $"Missing advance road textures at {station} m.");
+            if (mark == 102 || mark == boundary + 2)
+                Check.That(strips.Intersect(previous!).Count() >= 2, $"Lost the road at {station} m.");
+            previous = strips;
+        }
+        Console.WriteLine($"SS {stage + 1}, verified section changes, timing gates, midpoint and finish at {length} m.");
+    }
 
     // Replay identical driving commands with and without changing quality.
     // Deliberately leave the comparison game undrawn throughout the run.
@@ -156,7 +208,30 @@ return await Check.Run(() =>
     string? Hit(int x, int y) => game.PointerAction(x / 640f, y / 360f);
     Check.That(Hit(320, 180) == null);
     Check.That(Hit(73, 292) == null && Hit(183, 292) == "Right" &&
-        Hit(294, 292) == "LeanRight" && Hit(405, 292) == "Left");
+        Hit(294, 292) == "LeanRight" && Hit(405, 292) == "Jump");
+    game.StepCommand(new(Pressed: Jump));
+    game.StepCommand(default);
+    Draw();
+    Check.Equal(3, (int)game.VehicleState["stage"]!);
+    Check.That(Hit(65, 140) == "Pause" && Hit(185, 118) == null &&
+        Hit(185, 150) == "Right" && Hit(185, 182) == "LeanRight");
+    game.StepCommand(new(Lean: 1));
+    game.StepCommand(default);
+    Draw();
+    Check.Equal(5, (int)game.VehicleState["stage"]!);
+    Check.That(Hit(185, 118) == "LeanLeft" && Hit(185, 150) == "Left" && Hit(185, 182) == null);
+    game.StepCommand(new(MoveX: -1));
+    game.StepCommand(default);
+    Draw();
+    Check.Equal(4, (int)game.VehicleState["stage"]!);
+    Check.That(Hit(185, 118) == "Left" && Hit(185, 150) == null && Hit(185, 182) == "Right");
+    game.StepCommand(new(Pressed: Pause));
+    Draw();
+    Check.Equal("setup", (string)game.VehicleState["menu"]!);
+    game.StepCommand(new(Pressed: Pause));
+    Check.Equal(4, (int)game.VehicleState["stage"]!);
+    game.Reset();
+    Draw();
     Check.That(Hit(205, 22) == "Backward" && Hit(76, 216) == "Sprint");
     Check.That(Hit(183, 216) == "Interact" && Hit(552, 292) == "Forward");
     Check.That(Hit(290, 22) == "Pause" && Hit(367, 22) == "Fire");

@@ -421,7 +421,7 @@ public sealed partial class ProjectGame
         }
         Part(radio, CreateTranslation(.062f, .934f, -.476f), Carbon);
         Screen(-.079f, .203f, .939f, 1.02f, -.393f);
-        Legend("TRIP   /   KM", .014f, new(.02f, 1.005f, -.39f), Snow);
+        Legend("TRIP   /   KM", .014f, new(.035f, 1.005f, -.39f), Snow);
         Strip(.104f, .944f, -.392f, .0016f, .071f, 5);
         Legend("HB", .011f, new(.129f, .958f, -.39f), Silver);
         Legend("DMG", .011f, new(.173f, .958f, -.39f), Silver);
@@ -633,9 +633,9 @@ public sealed partial class ProjectGame
             Numeral(readout, speed % 10, -.333f - i * .024f, 1.045f, -.495f, .0186f, frame);
         Numeral(gear, car.Speed < -.1f ? 10 : car.Gear == 0 ? 11 : car.Gear, -.293f, 1.045f, -.495f, .021f, frame);
         var counter = car.Model switch { 2 => gear, 4 => readout, _ => trip };
-        for (int i = 0; i < 4; i++, metres /= 10)
-            Numeral(counter, metres % 10, .069f - .034f * i, .971f, -.39f, .0215f, frame);
-        pieces.Add(counter, CreateScale(.006f, .006f, 1) * CreateTranslation(-.016f, .949f, -.39f) * frame, Carbon, RenderPass.Color);
+        for (int i = 0; i < 5; i++, metres /= 10)
+            Numeral(counter, metres % 10, .083f - .023f * i - (i >= 3 ? .004f : 0), .971f, -.39f, .0155f, frame);
+        pieces.Add(counter, CreateScale(.004f, .004f, 1) * CreateTranslation(.0235f, .955f, -.39f) * frame, Carbon, RenderPass.Color);
         for (int i = 0; i < 15; i++)
         {
             float x = -.334f + (i - 7) * .008f;

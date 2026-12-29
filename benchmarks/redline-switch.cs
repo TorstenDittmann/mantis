@@ -72,7 +72,8 @@ var actions = new List<JsonElement>();
 // three additional cars and wrap around to the Lynx.
 string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
 List<string> steps = ["c5", "c0", "f1", "f2", "f3", "f4", "f5", "f6", "f0", "c5", "c0",
-    "a3", "c5", "c0", "a2", "c5", "c0", "v1", "c5", "c0", "d3", "d0", "d1", "c5", "c0"];
+    "a5", "c5", "c0", "a4", "c5", "c0", "a3", "c5", "c0", "a2", "c5", "c0",
+    "v1", "c5", "c0", "d3", "d4", "d5", "d0", "d1", "c5", "c0"];
 if (args.Contains("--garage"))
     steps.AddRange(["v2", "c5", "c0", "v3", "c5", "c0", "v4", "c5", "c0", "v0", "c5", "c0"]);
 foreach (var step in steps)

@@ -17,8 +17,7 @@ public sealed partial class ProjectGame
         {
             var inward = Vector2.Normalize(new Vector2(-1, Slope(S))) * CopySign(1, Offset);
             normal = Vector2.Normalize(normal + 1.35f * inward);
-            X += normal.X * depth;
-            S += normal.Y * depth;
+            Displace(normal, depth);
             Vector2 forward = new(Sin(Heading), Cos(Heading)), right = new(forward.Y, -forward.X);
             float nx = Vector2.Dot(right, normal), nf = Vector2.Dot(forward, normal);
             float closing = -(Speed * nf + Lateral * nx);
@@ -174,8 +173,8 @@ public sealed partial class ProjectGame
                     if (i >= 2) force -= EBrake * 10 * direction;
                     RotateTyre(i, dt, force, Math.Clamp(force, -available, available), available, .19f);
                 }
-                X += (Sin(Heading) * Speed + Cos(Heading) * Lateral) * dt;
-                S = Math.Clamp(S + (Cos(Heading) * Speed - Sin(Heading) * Lateral) * dt, -4, Length);
+                Advance((Sin(Heading) * Speed + Cos(Heading) * Lateral) * dt,
+                    (Cos(Heading) * Speed - Sin(Heading) * Lateral) * dt);
                 Collide();
             }
         }

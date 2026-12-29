@@ -9,7 +9,7 @@ namespace MantisProject;
 
 public sealed partial class ProjectGame : CommandGame, IProfileGame
 {
-    const int Start = 180, QuickStart = 72, Length = 1800;
+    const int Start = 180, QuickStart = 72;
     public override string Title => "Redline Rally";
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
@@ -19,7 +19,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     Replay<PlayerCommand>? demo;
     public override Replay<PlayerCommand> CommandReplay => demo ??= Demo();
     Car car = new() { Casual = true }, last = new() { Casual = true };
-    static readonly string[] Names = ["TIMBER PASS", "CORSA ALTA", "COPPER RIDGE", "MOUNT HOOD"];
+    static readonly string[] Names = ["TIMBER PASS", "CORSA ALTA", "COPPER RIDGE", "SOUTH TRAVERSE", "EAST DIVIDE", "WEST ASCENT"];
     public GameProfile Profile { get; } = new("mantis-redline", 1);
     // Keep the two original cars' saved times under their existing keys.
     string RecordKey => Names[car.Stage] + car.Spec.RecordSuffix + (car.Casual ? " Casual" : "");
@@ -58,7 +58,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 0, -30, 16, -30, 2, 4, -9, 11, -24, 12, 16, 6,
                 -11, 28, -14, 12, 2, 29, -3, 23, 12, -14, 28, 11, 11
             ];
-            float station = Math.Clamp(s, 0, Length) / 50;
+            float station = Math.Clamp(s, 0, StageLength(1)) / 50;
             int i = Math.Min((int)station, bends.Length - 3);
             float t = station - i, a = bends[i + 1] - bends[i], b = bends[i + 2] - bends[i + 1];
             return bends[i] + .5f * a + t * (a + (b - a) * t * t * (1 - .5f * t));
@@ -68,11 +68,48 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         {
             1 => CorsaRoad(s),
             2 => 16 * Sin(s / 38) - 7 * Sin(s / 18) + 2.8f * Sin(s / 12),
-            3 => HoodRoad(s),
+            >= 3 => 0,
             _ => 22 * Sin(s / 59) - 10 * Sin(s / 27) + 3 * Sin(s / 14)
         };
-        public readonly float Slope(float s) => Road(s + .5f) - Road(s - .5f);
-        public readonly float Bend(float s) => Atan(Slope(s + 10)) - Atan(Slope(s - 10));
+        public readonly float Slope(float s) => Stage >= 3 ? 0 : Road(s + .5f) - Road(s - .5f);
+        public readonly float Bend(float s) => Stage >= 3
+            ? HoodYaw(Stage, s + 10) - HoodYaw(Stage, s - 10)
+            : Atan(Slope(s + 10)) - Atan(Slope(s - 10));
+
+        // Replay drivers steer towards a point on the road ahead. Integrate
+        // the tangent in the current frame so even a hairpin has a defined aim.
+        public readonly float Aim(float ahead)
+        {
+            if (Stage < 3) return Atan((Road(S + ahead) - X) / ahead);
+            float here = HoodYaw(Stage, S);
+            float mid = HoodYaw(Stage, S + ahead * .5f) - here;
+            float end = HoodYaw(Stage, S + ahead) - here;
+            return Atan2((4 * Sin(mid) + Sin(end)) * ahead / 6 - X, (1 + 4 * Cos(mid) + Cos(end)) * ahead / 6);
+        }
+
+        // Mount Hood follows a grid path with turns through every compass
+        // direction. X and Heading are measured in the local road frame. Keep
+        // the car's world yaw unchanged as that frame turns beneath it. An
+        // inside line covers more centreline metres per metre travelled.
+        float stationRemainder;
+        void Advance(float across, float along)
+        {
+            if (Stage < 3)
+            {
+                X += across;
+                S = Math.Clamp(S + along, -4, Length);
+                return;
+            }
+            float curvature = .5f * (HoodYaw(Stage, S + 1) - HoodYaw(Stage, S - 1));
+            float ds = along / Max(.5f, 1 - X * curvature) + stationRemainder;
+            float next = Math.Clamp(S + ds, -4, Length);
+            // At 26 km, float station resolution exceeds a slow 180 Hz step.
+            stationRemainder = next <= -4 || next >= Length ? 0 : ds - (next - S);
+            float turn = HoodYaw(Stage, next) - HoodYaw(Stage, S);
+            X += across - .5f * turn * along;
+            Heading -= turn;
+            S = next;
+        }
         public float X, S, Speed, Heading, Course, Steer;
         public int Clock, Penalty, Hits, Split, SplitAt;
         public bool Slide, Brake;
@@ -83,7 +120,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         public float Lateral, YawRate, Roll, Pitch, WheelAngle, Rpm, Accel, SideForce;
         public int Gear;
         public readonly bool Done => S >= Length;
-        public readonly float Offset => X - Road(S);
+        public readonly float Offset => Stage >= 3 ? X : X - Road(S);
         public readonly bool Loose => Abs(Offset) > 4.1f;
 
         public void Drive(PlayerCommand input)
@@ -110,6 +147,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 Hits++;
                 Penalty += Casual ? 60 : 180;
                 X = Road(S);
+                stationRemainder = 0;
                 Course = Heading = Atan(Slope(S));
                 Speed = Casual ? Math.Clamp(Speed * .58f, 0, 14) : Max(0, Speed * .18f);
                 Lateral = YawRate = Steer = SideForce = Accel = Pedal = EBrake = BrakePressure = 0;
@@ -123,12 +161,14 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 }
                 Settle();
             }
-            if ((int)(old / 600) != (int)(S / 600))
+            if (Sector(old) != Sector(S))
             {
                 Split = Clock + Penalty;
                 SplitAt = Clock;
             }
         }
+
+        readonly int Sector(float s) => s >= Length ? 3 : s >= GateAt(Stage, 2) ? 2 : s >= GateAt(Stage, 1) ? 1 : 0;
 
         void ShiftGears(float v)
         {
@@ -241,8 +281,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                 Lateral += (front + rear - Speed * YawRate) * dt;
                 YawRate += ((1.16f * front - 1.36f * rear + yaw) / 1.42f - YawRate * (v < 3 ? 5 : 1.32f)) * dt;
                 Heading += YawRate * dt;
-                X += (Sin(Heading) * Speed + Cos(Heading) * Lateral) * dt;
-                S = Math.Clamp(S + (Cos(Heading) * Speed - Sin(Heading) * Lateral) * dt, -4, Length);
+                Advance((Sin(Heading) * Speed + Cos(Heading) * Lateral) * dt,
+                    (Cos(Heading) * Speed - Sin(Heading) * Lateral) * dt);
                 Collide();
             }
         }
@@ -251,32 +291,44 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     // Produce ordinary scheduled controls so verification exercises the live driving path.
     internal static Replay<PlayerCommand> Demo(int stage = 0, bool coupe = false) => Demo(stage, coupe ? 1 : 0);
 
-    internal static Replay<PlayerCommand> Demo(int stage, int model)
+    public static Replay<PlayerCommand> Demo(int stage, int model)
     {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)stage, (uint)Names.Length);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)model, (uint)Garage.Length);
         Car test = new() { Stage = stage, Model = model };
         // Keep the reference run on the simulation model through the same selector as live play.
         var mode = PlayerButtons.Sprint | PlayerButtons.Reload | (model > 0 ? PlayerButtons.Vault : 0);
-        int launch = Math.Max(stage == 3 ? 2 : 1, model);
+        int launch = Math.Max(stage >= 3 ? 2 : 1, model);
         List<ScheduledInput<PlayerCommand>> tape = [];
         // Select Hood before the launch. Left and throttle together on the
         // opening tick must keep selecting Copper Ridge for older input tapes.
         for (int tick = 1; tick < launch; tick++)
-            tape.Add(new(tick, new(stage == 3 && tick == 1 ? -1 : 0, Pressed: tick < model ? PlayerButtons.Vault : 0)));
+            tape.Add(new(tick, new(stage == 5 && tick == 1 ? -1 : 0,
+                Lean: stage == 4 && tick == 1 ? -1 : 0,
+                Pressed: (tick < model ? PlayerButtons.Vault : 0) | (stage == 3 && tick == 1 ? PlayerButtons.Jump : 0))));
         tape.Add(new(launch, new(stage == 1 ? 1 : stage == 2 && launch == 1 ? -1 : 0, 1,
             Lean: stage == 2 && launch > 1 ? 1 : 0, Pressed: mode)));
-        while (!test.Done && test.Clock < 12000)
+        // The mountain replay driver leaves more braking room on descents.
+        // Roll into the Strada's rear-wheel drive without spinning the tyres.
+        bool mountain = stage >= 3;
+        float cornering = stage switch { 1 => 6.4f, 2 => 4.4f, >= 3 => 4.9f, _ => 6 };
+        float throttle = mountain && test.Spec.Front == 0 ? .5f : 1;
+        int limit = Math.Max(12000, 8 * test.Length);
+        while (!test.Done && test.Clock < limit)
         {
-            float ahead = 6 + test.Speed * .44f;
-            float aim = Atan((test.Road(test.S + ahead) - test.X) / ahead);
-            float target = 34;
+            float ahead = mountain ? 5.5f + test.Speed * .43f : 6 + test.Speed * .44f;
+            float aim = test.Aim(ahead);
+            float target = mountain ? 31 : 34;
             for (int i = 0; i < 95; i += 4)
             {
                 float curvature = Abs(test.Bend(test.S + i)) / 20;
-                target = Min(target, Sqrt((stage == 1 ? 6.4f : stage == 2 ? 4.4f : 6f) / Max(.002f, curvature) + Max(0, i - 9) * 8));
+                float braking = mountain ? Max(0, i - 10) * 7 : Max(0, i - 9) * 8;
+                target = Min(target, Sqrt(cornering / Max(.002f, curvature) + braking));
             }
-            float control = (aim - test.Heading - .05f * test.YawRate) * (.86f + .004f * test.Speed * test.Speed);
-            PlayerCommand command = new(Math.Clamp(control, -1, 1), Math.Clamp((target - test.Speed) * .72f, -1, 1));
+            float control = mountain
+                ? (aim - test.Heading - .06f * test.YawRate) * (.96f + .0044f * test.Speed * test.Speed)
+                : (aim - test.Heading - .05f * test.YawRate) * (.86f + .004f * test.Speed * test.Speed);
+            PlayerCommand command = new(Math.Clamp(control, -1, 1), Math.Clamp((target - test.Speed) * .72f, -1, throttle));
             tape.Add(new(Start + test.Clock + launch, command));
             test.Drive(command);
         }
@@ -420,6 +472,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             guideOpen = !guideOpen;
             return;
         }
+        bool fromGarage = inGarage;
         if (guideOpen || Browse(input)) return;
         if (input.Pressed.HasFlag(PlayerButtons.Inventory))
         {
@@ -444,19 +497,21 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             if (input.Pressed.HasFlag(PlayerButtons.Reload)) { car.Camera = 0; cameraChosen = true; }
             if (input.Pressed.HasFlag(PlayerButtons.Sprint)) car.Casual = !car.Casual;
             if (input.Pressed.HasFlag(PlayerButtons.Vault)) car.Model = (car.Model + 1) % Garage.Length;
-            if (!selecting)
+            bool jump = input.Pressed.HasFlag(PlayerButtons.Jump);
+            if (jump && !fromGarage) chosen = (chosen + 3) % Names.Length;
+            else if (!selecting && !fromGarage)
             {
                 // Earlier wet replays select left and start on the very same tick.
-                if (input.Lean > .55) chosen = (chosen + 2) % Names.Length;
+                if (Math.Abs(input.Lean) > .55) chosen = (chosen + 2 * Math.Sign(input.Lean) + Names.Length) % Names.Length;
                 else if (input.MoveX < -.55 && input.MoveY > 0 && chosen == 0) chosen = 2;
                 else if (Math.Abs(input.MoveX) > .55)
                     chosen = (chosen + (input.MoveX > 0 ? 1 : Names.Length - 1)) % Names.Length;
             }
-            selecting = Math.Abs(input.MoveX) > .4 || input.Lean > .4;
+            selecting = Math.Abs(input.MoveX) > .4 || Math.Abs(input.Lean) > .4;
             car.Stage = chosen;
             if (car.Stage != last.Stage || car.Model != last.Model) previewChanged = Tick;
             if (markerStage != chosen) SetMarkers();
-            if (input.MoveY > 0 || input.Pressed.HasFlag(PlayerButtons.Jump))
+            if (input.MoveY > 0 || fromGarage && jump)
             {
                 if (!cameraChosen) car.Camera = 5;
                 countdown = car.Casual ? QuickStart : Start;
@@ -475,8 +530,9 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         else if (countdown == 0)
         {
             car.Drive(input);
-            if (last.S < 600 && car.S >= 600 && firstSplit == 0) firstSplit = car.Split;
-            if (last.S < 1200 && car.S >= 1200 && secondSplit == 0) secondSplit = car.Split;
+            int first = GateAt(car.Stage, 1), second = GateAt(car.Stage, 2);
+            if (last.S < first && car.S >= first && firstSplit == 0) firstSplit = car.Split;
+            if (last.S < second && car.S >= second && secondSplit == 0) secondSplit = car.Split;
             TrackWheel();
             if (car.Casual && !last.Done) TrackDrift();
             if (!last.Done && car.Grounded > 0)
