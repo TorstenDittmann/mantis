@@ -50,6 +50,10 @@ The light follows game time in `Lighting.EyeTime.W`, so it does not depend on th
 
 Clouds do not dim the sun that the probes see, and reflections stay with the environment and its [probes](reflections.md).
 
+Each lit pixel can blend eight probes. The shader reads the distance and three color coefficients per probe. It checks the separate validity flag only for a zero mean distance, because every probe inside a wall has a cleared distance tile. This saves up to eight texture reads per pixel for both live and baked light.
+
+Run `dotnet run -c Release benchmarks/shading-scaling.cs -- 1920 1080 150` to compare the same camera path without probes, with open probes and with some probes inside walls. The benchmark uses a bake to isolate the cost of reading the probes. It also measures screen reflections, half-resolution ambient occlusion and temporal anti-aliasing separately. Compare each stage across builds on the same device.
+
 ## Look at the probes
 
 ```sh
