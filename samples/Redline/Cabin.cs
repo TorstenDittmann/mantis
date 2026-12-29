@@ -20,7 +20,7 @@ public sealed partial class ProjectGame
         surround = Paint(Solid.RoundedBox(new(.365f, .143f, .123f), .029f)),
         radio = Paint(Solid.RoundedBox(new(.325f, .207f, .154f), .014f));
     readonly InstanceBatcher pieces = new();
-    Mesh driverSleeve = null!, suit = null!, gt = null!, badge = null!;
+    Mesh driverSleeve = null!, suit = null!, gt = null!, badge = null!, cuff = null!;
     readonly RenderTexture mirror = new(512, 128);
     Batch[]? interior;
     Batch[] controls = [];
@@ -155,6 +155,21 @@ public sealed partial class ProjectGame
                 band is > .037f and < .039f ? new(161, 161, 155) : new(37, 44, 57);
             if (Abs(panel - .024f) < .00065f && band > 0 && band < .036f)
                 fabric = band % .004f < .0026f ? new(164, 151, 123) : new(23, 27, 34);
+            // Bias-cut reinforcement and two embroidered chevrons follow
+            // the knuckles on the back of each glove.
+            if (panel < .021f && band is > .006f and < .031f)
+            {
+                float seam = band - .52f * Abs(x);
+                if (seam is > .01f and < .014f or > .017f and < .021f)
+                    fabric = new(45, 54, 67);
+                else if (seam is > .022f and < .024f)
+                    fabric = new(240, 159, 43);
+            }
+            if (Abs(x) > .028f && band > .015f)
+            {
+                float rib = Abs((band + .24f * Abs(x)) % .006f - .003f);
+                fabric *= rib < .0009f ? .48f : 1.07f;
+            }
             float thread = 1 + .075f * Sin(2 * (i % n - i / n));
             pixels[4 * i] = (byte)Min(255, fabric.X * thread);
             pixels[4 * i + 1] = (byte)(fabric.Y * thread);
@@ -207,6 +222,7 @@ public sealed partial class ProjectGame
         var dash = Finishes.Apply(Solid.RoundedBox(new(1.8f, .347f, .542f), .076f, 5)
             .With(new(Vector4.One, .08f, .76f, NormalScale: .18f)), twill, .18f);
         suit = Sleeve(twill);
+        cuff = Gauntlet(twill);
         driverSleeve = Finishes.Apply(Paint(Solid.Cylinder(1, 1, 24)), twill, .195f);
         Mesh Label(string text, float size) => Solid.Text(text, font, size, .001f, true, 2).With(
             new(Vector4.One, 0, .68f, Emissive: new(.095f, .098f, .09f)));
@@ -220,8 +236,8 @@ public sealed partial class ProjectGame
         // give the LCD backing a cool falloff under the lip of its visor.
         var phosphors = new Atlas(8, 1,
         [
-            6, 11, 15, 255,   15, 27, 31, 255,   84, 86, 81, 255,    106, 19, 9, 255,
-            234, 64, 26, 255, 38, 65, 76, 255,   80, 122, 138, 255,  188, 218, 229, 255
+            3, 7, 12, 255,    12, 23, 29, 255,  115, 122, 126, 255, 106, 19, 9, 255,
+            245, 76, 25, 255, 34, 54, 62, 255,  87, 135, 149, 255,  203, 222, 229, 255
         ]);
         static Vector2 Light(int swatch) => new((swatch + .5f) / 8, .5f);
         void Print(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int bottom, int top)
@@ -239,6 +255,10 @@ public sealed partial class ProjectGame
             Vector3 a = new(left, mid - .006f, z), b = new(right, mid + .006f, z);
             Print(new(left, bottom, z), new(right, bottom, z), b, a, 1, 0);
             Print(a, b, new(right, top, z), new(left, top, z), 1, 0);
+        }
+        void Strip(float x, float y, float z, float w, float h, int tone)
+        {
+            Print(new(x, y, z), new(x + w, y, z), new(x + w, y + h, z), new(x, y + h, z), tone, tone);
         }
         void Legend(string text, float size, Vector3 position, Vector4 color)
         {
@@ -279,12 +299,18 @@ public sealed partial class ProjectGame
         foreach (int side in new[] { -1, 1 })
         {
             var cage = CreateRotationX(.695f) * CreateTranslation(.686f * side, 1.172f, -.54f);
-            Part(pad, CreateTranslation(0, .15f, 0) * cage, new(.085f, .093f, .115f, 1));
+            Part(pad, CreateTranslation(0, .15f, 0) * cage, new(.137f, .15f, .174f, 1));
+            // Overlapping foam wrap with a stitched edge and retaining bands.
+            Part(trim, CreateScale(.004f, .245f, .002f) * CreateTranslation(.017f, .15f, .0304f) * cage, Carbon);
+            Part(trim, CreateScale(.001f, .246f, .002f) * CreateTranslation(.015f, .15f, .0315f) * cage, Silver);
             for (int i = 0; i < 2; i++)
             {
                 var clamp = CreateTranslation(0, .025f + i * .25f, 0) * cage;
                 Part(boss, CreateScale(.036f, .016f, .036f) * clamp, Carbon);
                 Part(boss, CreateScale(.0365f, .0035f, .0365f) * clamp, Amber);
+                Part(trim, CreateScale(.022f, .024f, .007f) * CreateTranslation(0, 0, .036f) * clamp, Carbon);
+                Part(trim, CreateScale(.013f, .014f, .002f) * CreateTranslation(0, 0, .040f) * clamp, Silver);
+                Part(trim, CreateScale(.009f, .007f, .003f) * CreateTranslation(0, 0, .041f) * clamp, Coal);
             }
             for (int i = 0; i < 9; i++)
                 Box(side * .617f, .991f, -.554f - i * .021f, .252f, .013f, .012f, Carbon);
@@ -301,9 +327,7 @@ public sealed partial class ProjectGame
         Part(Finishes.Apply(Paint(Solid.Extrude(visor, .156f)), twill, .13f), CreateTranslation(-.334f, 1.044f, -.551f), Coal);
         Part(Finishes.Apply(Paint(Solid.Tube(brow, .011f, sides: 12)), rubber, .81f), Identity, Carbon);
         Part(Paint(Solid.Tube(brow, .0014f, sides: 6)), CreateTranslation(0, .003f, .0105f), Silver);
-        var seam = Paint(Solid.Capsule(.00095f, .006f, 5, 1));
-        for (int i = 0; i < 132; i++)
-            Part(seam, CreateRotationZ(1.54f) * CreateTranslation(-.66f + i * .01f, .965f, -.426f), Amber);
+        parts.Add(Stitching(false), Identity, Vector4.One, RenderPass.Color);
         for (int i = 0; i < 2; i++)
         {
             var x = .299f + .131f * i;
@@ -324,6 +348,8 @@ public sealed partial class ProjectGame
         Part(Paint(Solid.RoundedBox(new(.293f, .082f, .042f), .016f)), inside, Coal);
         Part(MirrorPane(.272f, .064f, .011f, 1, 1), CreateTranslation(0, 0, .0215f) * inside, Vector4.One);
         Part(boss, CreateScale(.012f, .12f, .012f) * CreateTranslation(0, 1.49f, -.368f), Carbon);
+        Part(boss, CreateScale(.017f, .013f, .017f) * CreateTranslation(0, 1.474f, -.368f), Silver);
+        Part(trim, CreateScale(.031f, .008f, .022f) * CreateTranslation(0, -.044f, .005f) * inside, Carbon);
         var left = CreateRotationX(-.086f) * CreateRotationY(.57f) * CreateTranslation(-.939f, 1.073f, -.45f);
         Part(Paint(Solid.RoundedBox(new(.204f, .118f, .087f), .042f)), left, Cobalt);
         Part(Paint(Solid.RoundedBox(new(.19f, .102f, .034f), .017f)), CreateTranslation(0, 0, .032f) * left, Carbon);
@@ -354,8 +380,13 @@ public sealed partial class ProjectGame
         // indicates estimated boost from engine speed and throttle load.
         Part(surround, CreateTranslation(-.334f, 1.043f, -.572f), Coal);
         Box(-.334f, 1.045f, -.507f, .348f, .118f, .008f, Carbon);
-        Screen(-.398f, -.27f, 1.003f, 1.085f, -.4975f);
-        Legend("KM/H         GEAR", .011f, new(-.334f, 1.014f, -.495f), Snow);
+        Screen(-.398f, -.27f, 1.001f, 1.089f, -.4975f);
+        Strip(-.316f, 1.006f, -.497f, .0014f, .061f, 5);
+        Strip(-.393f, 1.069f, -.497f, .118f, .001f, 5);
+        Legend("KM/H", .012f, new(-.357f, 1.01f, -.495f), Snow);
+        Legend("GEAR", .011f, new(-.293f, 1.01f, -.495f), Snow);
+        for (int i = 0; i < 15; i++)
+            Strip(-.3375f + (i - 7) * .008f, 1.074f, -.496f, .007f, .006f, 5);
         foreach (float x in new[] { -.449f, -.219f })
         {
             bool revs = x < -.334f;
@@ -366,7 +397,7 @@ public sealed partial class ProjectGame
             {
                 float a = -2.37f + 4.74f * i / (revs ? 8.5f : 8);
                 string number = revs ? i.ToString() : (i / 4f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-                Legend(number, .011f, new(x + .027f * Sin(a), 1.041f + .027f * Cos(a), -.492f), i > 6 ? Ember : Snow);
+                Legend(number, .012f, new(x + .026f * Sin(a), 1.041f + .026f * Cos(a), -.492f), i > 6 ? Ember : Snow);
             }
             // Print the graduations and the red sector on the fixed dial.
             // Only the needle needs a separate moving part.
@@ -377,22 +408,28 @@ public sealed partial class ProjectGame
             {
                 float angle = -2.37f + step * j;
                 bool major = j % 4 == 0, red = j >= 28;
-                float half = major ? .033f : .017f, inner = major ? .032f : .0365f;
+                float half = major ? .041f : .02f, inner = major ? .032f : .0365f;
                 Print(Mark(angle - half, inner), Mark(angle + half, inner),
                     Mark(angle + half, .0405f), Mark(angle - half, .0405f), red ? 3 : 6, red ? 4 : major ? 7 : 6);
                 if (j < divisions)
                     Print(Mark(angle, .041f), Mark(angle + step, .041f),
                         Mark(angle + step, .043f), Mark(angle, .043f), red ? 4 : 6, red ? 3 : 5);
             }
-            Legend(revs ? "x1000" : "BAR", .008f, new(x, 1.025f, -.492f), Silver);
+            Legend(revs ? "x1000" : "BAR", .009f, new(x, 1.025f, -.492f), Silver);
             Disc(x, 1.045f, -.481f, .005f, .006f, Silver);
             Disc(x, 1.045f, -.477f, .0028f, .005f, Carbon);
         }
         Part(radio, CreateTranslation(.062f, .934f, -.476f), Carbon);
         Screen(-.079f, .203f, .939f, 1.02f, -.393f);
-        Legend("TRIP   /   KM", .016f, new(.002f, 1.006f, -.39f), Snow);
-        Legend("HB", .01f, new(.124f, 1.001f, -.39f), Silver);
-        Legend("DMG", .01f, new(.157f, 1.001f, -.39f), Silver);
+        Legend("TRIP   /   KM", .014f, new(.02f, 1.005f, -.39f), Snow);
+        Strip(.104f, .944f, -.392f, .0016f, .071f, 5);
+        Legend("HB", .011f, new(.129f, .958f, -.39f), Silver);
+        Legend("DMG", .011f, new(.173f, .958f, -.39f), Silver);
+        Legend("THROTTLE", .011f, new(.15f, 1.001f, -.39f), Snow);
+        for (int i = 0; i < 10; i++)
+            Strip(.113f + .0076f * i, .98f, -.392f, .006f, .014f, 5);
+        Strip(.114f, .946f, -.392f, .03f, .007f, 5);
+        Strip(.158f, .946f, -.392f, .03f, .007f, 5);
         var knob = Solid.Turned([new(.0125f,0),new(.0125f,.009f),new(.0105f,.011f),new(.01f,.021f),
             new(.008f,.022f)], 20).With(new(Vector4.One, .27f, .48f));
         var pivotNut = Solid.Cylinder(.008f, .005f, 6).With(new(Vector4.One, .76f, .39f));
@@ -430,26 +467,29 @@ public sealed partial class ProjectGame
         var arm = Outline.Polygon([new(-.034f,-.033f), new(-.019f,-.083f), new(-.025f,-.162f),
             new(.025f,-.162f), new(.019f,-.083f), new(.034f,-.033f)])
             .WithHole(Outline.Rectangle(.016f, .063f, .007f).Moved(0, -.094f));
-        var spoke = Solid.Extrude(arm, .009f).With(new(Vector4.One, .73f, .38f));
-        for (int i = -1; i <= 1; i++) Part(spoke, CreateRotationZ(i * 1.49f), Silver);
-        Part(SteeringRim(rubber), Identity, Vector4.One);
-        for (int i = 0; i < 120; i++)
+        // A thin bright edge catches the light around the pierced face of
+        // the darker anodized spokes, including at the bottom of the wheel.
+        var spoke = Solid.Extrude(arm, .009f).With(new(Vector4.One, .69f, .4f));
+        for (int i = -1; i <= 1; i++)
         {
-            float a = i * Tau / 120;
-            float swell = Exp(-18 * Pow(Cos(a) - .32f, 2));
-            float grip = .0184f + .007f * swell + .003f * Pow(Abs(Sin(a)), 8);
-            float radius = .164f - grip * .46f - .003f * swell;
-            var stitch = CreateRotationZ(i % 2 == 0 ? 1.13f : 2.01f) * CreateRotationZ(-a) *
-                CreateTranslation(radius * Sin(a), radius * Cos(a) + .012f * Pow(Max(0, -Cos(a)), 12), grip * .89f);
-            Part(seam, stitch, Amber);
+            var position = CreateRotationZ(i * 1.49f);
+            Part(spoke, position, Silver);
+            Part(spoke, CreateScale(.89f, .985f, .32f) * CreateTranslation(0, 0, .0036f) * position,
+                new(.073f, .088f, .105f, 1));
         }
+        Part(SteeringRim(rubber), Identity, Vector4.One);
+        parts.Add(Stitching(true), Identity, Vector4.One, RenderPass.Color);
         var hub = Solid.Turned([new(.045f,-.037f),new(.056f,-.009f),new(.056f,.012f),
             new(.051f,.018f),new(.034f,.018f),new(.033f,.024f),new(.029f,.027f)], 48).With(new(Vector4.One, .45f, .37f));
         Part(hub, CreateRotationX(PI / 2), Coal);
         Part(machined, CreateScale(.69f) * CreateRotationX(PI / 2) * CreateTranslation(0, 0, .026f), Silver);
+        Part(machined, CreateScale(1.124f) * CreateRotationX(PI / 2) * CreateTranslation(0, 0, .015f), Silver);
+        Box(-.011f, -.0155f, .0276f, .015f, .002f, .0008f, Amber);
+        Box(.006f, -.0155f, .0276f, .016f, .002f, .0008f, Cobalt);
         for (int i = 0; i < 6; i++)
         {
             var bolt = CreateTranslation(.043f * Sin(i * PI / 3), .043f * Cos(i * PI / 3), .019f);
+            Part(pivotNut, CreateScale(.91f, .42f, .91f) * CreateRotationX(PI / 2) * bolt, Carbon);
             Part(pivotNut, CreateScale(.7f) * CreateRotationX(PI / 2) * bolt, Silver);
             Part(pivotNut, CreateScale(.31f) * CreateRotationX(PI / 2) * CreateTranslation(0, 0, .002f) * bolt, Carbon);
         }
@@ -458,11 +498,15 @@ public sealed partial class ProjectGame
         foreach (int side in new[] { -1, 1 })
         {
             Part(pod, CreateTranslation(side * .115f, .01f, .005f), Coal);
+            Box(side * .115f, -.014f, .022f, .018f, .0017f, .002f, Silver);
+            Box(side * .115f, -.020f, .021f, .011f, .0017f, .002f, Silver);
             for (int i = 0; i < 2; i++)
             {
                 var cap = CreateTranslation(side * .115f, .032f - .029f * i, .022f);
-                Part(machined, CreateScale(.239f) * CreateRotationX(PI / 2) * cap, Silver);
-                Part(button, CreateScale(.009f, .009f, .006f) * cap, i == 1 ? Amber : side < 0 ? Ember : Green);
+                Part(pivotNut, CreateScale(1.54f, .68f, 1.54f) * CreateRotationX(PI / 2) * cap, Silver);
+                Part(boss, CreateScale(.0103f, .005f, .0103f) * CreateRotationX(PI / 2) * cap, Carbon);
+                Part(button, CreateScale(.0083f, .0083f, .005f) * CreateTranslation(0, 0, .002f) * cap,
+                    i == 1 ? Amber : side < 0 ? Ember : Green);
             }
         }
         controls = parts.Build();
@@ -470,8 +514,9 @@ public sealed partial class ProjectGame
 
     // Each display keeps seven fixed segments per digit. Recess an
     // inactive segment behind the face, keeping instance order stable.
-    static Mesh Segment(Vector3 glow) => Solid.Extrude(Outline.Polygon([new(-.5f,0),new(-.38f,-.5f),
-        new(.38f,-.5f),new(.5f,0),new(.38f,.5f),new(-.38f,.5f)]), .001f).With(new(Vector4.One, 0, .52f, glow));
+    static Mesh Segment(Vector3 glow) => new([Glass(-.5f, 0, 0, 0), Glass(-.38f, -.5f, 0, 0),
+        Glass(.38f, -.5f, 0, 0), Glass(.5f, 0, 0, 0), Glass(.38f, .5f, 0, 0), Glass(-.38f, .5f, 0, 0)],
+        [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]) { Material = new PbrMaterial(Vector4.One, 0, .52f, glow) };
     readonly Mesh readout = Segment(new(.78f, .88f, .96f)), trip = Segment(new(.12f, .78f, .5f)),
         gear = Segment(new(1.21f, .5f, .05f)), redLed = Segment(new(1.28f, .064f, .004f));
 
@@ -483,7 +528,7 @@ public sealed partial class ProjectGame
             int dx = i is 1 or 2 ? 1 : i is 4 or 5 ? -1 : 0;
             int dy = i switch { 0 => 2, 1 or 5 => 1, 2 or 4 => -1, 3 => -2, _ => 0 };
             bool lit = (masks[digit] & (1 << i)) != 0;
-            var bar = CreateScale(length * .95f, length * .213f, 1) * CreateRotationZ(dx == 0 ? 0 : PI / 2)
+            var bar = CreateScale(length * .94f, length * .236f, 1) * CreateRotationZ(dx == 0 ? 0 : PI / 2)
                 * CreateTranslation(x + dx * length * .5f, y + dy * length * .5f, lit ? z : z - .016f);
             pieces.Add(mesh, bar * frame, Carbon, RenderPass.Color);
         }
@@ -512,28 +557,33 @@ public sealed partial class ProjectGame
         }
         Place(interior!, frame);
         void Needle(float x, float level) => pieces.Add(redLed,
-            CreateScale(.036f, .0024f, 1) * CreateRotationZ(PI / 2) * CreateTranslation(0, .016f, 0) *
+            CreateScale(.039f, .003f, 1) * CreateRotationZ(PI / 2) * CreateTranslation(0, .016f, 0) *
             CreateRotationZ(2.37f - 4.74f * Math.Clamp(level, 0, 1)) * CreateTranslation(x, 1.045f, -.485f) * frame, Ember, RenderPass.Color);
         // Follow the clutch, free revs and gear changes heard by the driver.
         Needle(-.449f, engineRpm / 8500);
         Needle(-.219f, load * Math.Clamp((engineRpm - 1100) / 3500, 0, 1) * .91f);
         int speed = (int)Round(Abs(car.Speed) * 3.6f), metres = (int)Max(car.S, 0);
         for (int i = 0; i < 3; i++, speed /= 10)
-            Numeral(readout, speed % 10, -.334f - i * .023f, 1.046f, -.495f, .016f, frame);
-        Numeral(gear, car.Speed < -.1f ? 10 : car.Gear == 0 ? 11 : car.Gear, -.297f, 1.046f, -.495f, .0195f, frame);
+            Numeral(readout, speed % 10, -.333f - i * .024f, 1.045f, -.495f, .0186f, frame);
+        Numeral(gear, car.Speed < -.1f ? 10 : car.Gear == 0 ? 11 : car.Gear, -.293f, 1.045f, -.495f, .021f, frame);
         for (int i = 0; i < 4; i++, metres /= 10)
-            Numeral(trip, metres % 10, .121f - .042f * i, .971f, -.39f, .022f, frame);
-        pieces.Add(trip, CreateScale(.006f, .006f, 1) * CreateTranslation(.015f, .949f, -.39f) * frame, Carbon, RenderPass.Color);
+            Numeral(trip, metres % 10, .069f - .034f * i, .971f, -.39f, .0215f, frame);
+        pieces.Add(trip, CreateScale(.006f, .006f, 1) * CreateTranslation(-.016f, .949f, -.39f) * frame, Carbon, RenderPass.Color);
         for (int i = 0; i < 15; i++)
         {
             float x = -.334f + (i - 7) * .008f;
-            pieces.Add(i < 9 ? trip : i < 12 ? gear : redLed, CreateScale(.007f, .004f, 1)
+            pieces.Add(i < 9 ? trip : i < 12 ? gear : redLed, CreateScale(.007f, .006f, 1)
                 * CreateTranslation(x, 1.077f, engineRpm > (i + 1) * 490 ? -.495f : -.51f) * frame, Carbon, RenderPass.Color);
         }
-        void Warning(float x, bool active) => pieces.Add(redLed, CreateScale(.024f, .007f, 1)
-            * CreateTranslation(x, 1.012f, active ? -.39f : -.409f) * frame, Ember, RenderPass.Color);
-        Warning(.124f, car.Slide);
-        Warning(.157f, car.Damage > 0);
+        float pedal = Abs(float.Lerp(last.Pedal, car.Pedal, blend));
+        for (int i = 0; i < 10; i++)
+            pieces.Add(i < 8 ? trip : gear, CreateScale(.0058f, .014f, 1)
+                * CreateTranslation(.116f + .0076f * i, .987f, pedal > (i + .5f) / 10 ? -.39f : -.409f) * frame,
+                Carbon, RenderPass.Color);
+        void Warning(float x, bool active) => pieces.Add(redLed, CreateScale(.03f, .007f, 1)
+            * CreateTranslation(x, .9495f, active ? -.39f : -.409f) * frame, Carbon, RenderPass.Color);
+        Warning(.129f, car.Slide);
+        Warning(.173f, car.Damage > 0);
         var steering = CreateScale(.958f) * CreateRotationZ(-float.Lerp(previousWheelTurn, wheelTurn, blend))
             * CreateRotationX(-.27f) * CreateTranslation(-.334f, 1.014f, -.253f) * frame;
         Place(controls, steering);
@@ -550,10 +600,11 @@ public sealed partial class ProjectGame
             void Cuff(float r, float offset, float width, Vector4 color) =>
                 pieces.Add(driverSleeve, CreateScale(r, width, r) * axis * CreateTranslation(wrist + offset * dir), color);
             pieces.Add(suit, CreateScale(.061f, length - .055f, .061f) * axis * CreateTranslation(wrist + dir * (length * .5f + .0275f)), new(.042f, .047f, .057f, 1));
-            Cuff(.041f, .034f, .081f, car.Coupe ? new(.36f, .022f, .009f, 1) : Cobalt);
-            Cuff(.042f, .015f, .004f, Snow);
-            Cuff(.043f, .07f, .017f, Coal);
-            Cuff(.0435f, .057f, .004f, Amber);
+            pieces.Add(cuff, axis * CreateTranslation(wrist), car.Coupe ? new(.47f, .022f, .009f, 1) : Cobalt);
+            Cuff(.041f, .007f, .006f, Snow);
+            Cuff(.041f, .014f, .002f, Amber);
+            Cuff(.043f, .043f, .015f, Carbon);
+            Cuff(.044f, .043f, .002f, Amber);
         }
         pieces.AppendTo(scene);
     }

@@ -118,7 +118,17 @@ public sealed partial class ProjectGame
             float a = p.X / .282f, r = p.Y + .266f;
             points[i] = new(new(r * Sin(a), .135f + p.Z, -r * Cos(a)), Vector3.UnitY, Vector4.One, default);
         }
-        return new(points, [.. front]) { Material = new PbrMaterial(new(.71f, .591f, .326f, 1), 0, .72f) };
+        // Opposing prints with the same curvature and rolling axis.
+        var both = new Vertex[2 * points.Length];
+        points.CopyTo(both, 0);
+        for (int i = 0; i < points.Length; i++)
+        {
+            var p = points[i].Position;
+            both[points.Length + i] = points[i] with { Position = new(-p.X, p.Y, -p.Z) };
+        }
+        int n = front.Count;
+        for (int i = 0; i < n; i++) front.Add(front[i] + (uint)points.Length);
+        return new(both, [.. front]) { Material = new PbrMaterial(new(.76f, .636f, .39f, 1), 0, .72f) };
     }
 
     void Wheels(Scene scene, Matrix4x4 frame, Matrix4x4 chassis, in Car before, in Car current, float blend)
@@ -127,8 +137,8 @@ public sealed partial class ProjectGame
         {
             wheelSource = wheel;
             static bool Basic(ModelPrimitive part) => part.MeshName is "Tyre" or "Rim" or "Spokes" or "Boss" or "Disc";
-            rims = Assemble(wheel.Primitives.Where(Basic).Select(p => p.Mesh));
-            wheelDetail = Assemble(wheel.Primitives.Where(p => !Basic(p) && p.MeshName != "Caliper").Select(p => p.Mesh));
+            rims = Assemble(wheel.Primitives.Where(Basic).Select(WheelFinish));
+            wheelDetail = Assemble(wheel.Primitives.Where(p => !Basic(p) && p.MeshName != "Caliper").Select(WheelFinish));
             caliper = wheel.Primitives.Single(p => p.MeshName == "Caliper").Mesh;
             lettering = Sidewall();
         }
@@ -155,7 +165,7 @@ public sealed partial class ProjectGame
         if (close || _detail == Detail.Ultra) scene.Batches.Add(wheelPoses.Bind(lettering, RenderPass.Color));
     }
 
-    static readonly Vector3 RunningLight = new(.36f, .0015f, .0006f);
+    static readonly Vector3 RunningLight = new(.55f, .003f, .0008f);
     sealed record Skin(Mesh[] Panels, Mesh Deposit, Mesh Stop, Mesh BrightStop)
     {
         public readonly Vertex[] Clean = [.. Deposit.Vertices];
@@ -366,12 +376,12 @@ public sealed partial class ProjectGame
         var mat = mesh.Material!.Value;
         mat = part.MaterialName switch
         {
-            "Smoke" => mat with { BaseColor = new(.022f, .049f, .063f, .814f), Metallic = .26f, Roughness = .088f },
-            "Lens" => mat with { Emissive = new(.83f, .94f, 1.1f), Roughness = .088f },
-            "Graphite" => mat with { Roughness = .49f, NormalScale = .28f },
+            "Smoke" => mat with { BaseColor = new(.017f, .036f, .047f, .63f), Metallic = .36f, Roughness = .073f },
+            "Lens" => mat with { Emissive = new(.62f, .76f, .97f), Roughness = .075f, NormalScale = .014f },
+            "Graphite" => mat with { Roughness = .395f, NormalScale = .18f },
             "Signal" => mat with { Emissive = RunningLight },
             "Silvered" => mat with { NormalScale = 0 },
-            "Garnet" => mat with { NormalScale = .025f },
+            "Garnet" => mat with { BaseColor = new(.098f, .0014f, .0026f, 1), Metallic = .39f, Roughness = .13f, NormalScale = .013f },
             "Ruby" => mat with { Roughness = .31f },
             "Atlantic" or "Rosso" => mat with { Metallic = .31f, Roughness = .166f, NormalScale = .058f },
             "Pearl" => mat with { NormalScale = .075f },
@@ -382,7 +392,7 @@ public sealed partial class ProjectGame
         if (part.MeshName is "Body" or "Hull" or "Flares" or "Fenders")
         {
             mesh = Wrap(mesh, gt ? scarlet ??= Film("scarlet") : ocean ??= Film("ocean"));
-            mat = mat with { BaseColor = Vector4.One, Roughness = .18f, Metallic = .31f, NormalScale = .057f };
+            mat = mat with { BaseColor = Vector4.One, Roughness = .205f, Metallic = .39f, NormalScale = .032f };
         }
         List<Vertex> verts = [.. mesh.Vertices];
         List<Vector2> uv = mesh.Uv1 == null ? new(new Vector2[verts.Count]) : [.. mesh.Uv1];
@@ -408,6 +418,7 @@ public sealed partial class ProjectGame
             Split(a, m, c, level + 1); Split(m, b, c, level + 1);
         }
         for (int j = 0; j < mesh.Indices.Length; j += 3) Split((int)mesh.Indices[j], (int)mesh.Indices[j + 1], (int)mesh.Indices[j + 2], 0);
+        FinishPanel(part, gt, verts, indices, uv);
         return new([.. verts], [.. indices]) { Material = mat, Maps = mesh.Maps, Uv1 = [.. uv], Surface = mesh.Surface };
     }
     sealed partial class Structure
