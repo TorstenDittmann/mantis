@@ -145,12 +145,16 @@ internal static partial class Program
         return new SkinnedModel([bodyPart, armPart, hat], bones, [clip]);
     }
 
+    // Both deform on the GPU. "streamed" sends the rig ahead as a game does while a character is far off, in compact form
+    // and without a CPU copy, so what arrives must do for the compute pass.
+    private static bool Posed(string mode) => mode is "gpu" or "streamed";
+
     private static Vector4 Tint(int i) => new(.8f + .2f * (i % 3) / 2, .85f + .15f * (i % 2), .8f + .2f * (i % 4) / 3, 1);
 
     private static void Populate(string mode, int count, int columns, float spacing)
     {
         if (Characters.Count != 0) return;
-        var skinning = mode == "gpu" ? SkinningMode.Gpu : SkinningMode.Cpu;
+        var skinning = Posed(mode) ? SkinningMode.Gpu : SkinningMode.Cpu;
         for (int i = 0; i < count; i++)
         {
             float x = (i % columns - (columns - 1) / 2f) * spacing, z = -(i / columns) * spacing;
@@ -167,7 +171,7 @@ internal static partial class Program
         if (check && Characters.Count == 9)
         {
             // Far outside the camera and every cascade. It must never be deformed on the GPU after its first frame.
-            var far = Rig.CreatePose(mode == "gpu" ? SkinningMode.Gpu : SkinningMode.Cpu);
+            var far = Rig.CreatePose(Posed(mode) ? SkinningMode.Gpu : SkinningMode.Cpu);
             Characters.Add((far, [new(Matrix4x4.CreateTranslation(400, 0, 400), Vector4.One)], 0));
         }
         var eye = check ? new Vector3(.4f, 2.2f, 4.2f) : new Vector3(0, 9, 12);
@@ -198,7 +202,7 @@ internal static partial class Program
     private static double PoseMs;
 
     // CPU memory a pose holds beyond the shared rig: per-vertex arrays on the CPU, palettes on the GPU.
-    private static long PoseBytes(string mode) => mode == "gpu"
+    private static long PoseBytes(string mode) => Posed(mode)
         ? Rig.Parts.Sum(p => p.Palette.Count * 64L)
         : Rig.VertexCount * 48L + Rig.Parts.Sum(p => p.Palette.Count * 64L);
 
@@ -254,6 +258,20 @@ internal static partial class Program
             Clip = Rig.Clips[0].Name;
         }
         using var host = new NativeHost(width, height, true, "Skinning", "review") { CaptureMotion = scenario == "check", ProfileFrames = true };
+        if (_mode == "streamed")
+        {
+            host.CompactGeometry = true;
+            Rig.DropCpuCopy();
+            using var area = host.Stream(Rig.Parts.Select(p => new Batch(p.Mesh, GroundInstance)));
+            for (int i = 0; i < 100 && !area.Ready; i++)
+            {
+                var empty = new Scene { ViewProjection = Matrix4x4.Identity, Lighting = new Lighting(Matrix4x4.Identity, default, default, default, default) };
+                empty.Batches.Add(new(Ground, GroundInstance));
+                host.Draw(empty, null);
+                Thread.Sleep(5);
+            }
+            if (!area.Ready) throw new InvalidOperationException("The rig did not arrive.");
+        }
         for (int i = 0; i < frames; i++)
         {
             host.Draw(Frame(_mode, scenario, i, crowd), $"{_mode}-{i}.png");

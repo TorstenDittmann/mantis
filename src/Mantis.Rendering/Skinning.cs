@@ -81,7 +81,7 @@ public sealed class SkinPart
 
         Name = name;
         Mesh = mesh;
-        mesh.VertexStore.Computed = true;
+        mesh.VertexStore.Bind();
         var used = new HashSet<int>();
         InverseBind = inverseBind.ToArray();
         for (int i = 0; i < joints.Length; i++)
@@ -158,7 +158,7 @@ public sealed class SkinPart
         foreach (ref readonly var v in mesh.Vertices.AsSpan())
             if (!SkinnedModel.Finite(v.Position) || !SkinnedModel.Finite(v.Normal) || !Finite(v.Color) || !float.IsFinite(v.UV.X) || !float.IsFinite(v.UV.Y))
                 throw new ArgumentException("Expected finite vertex data.", nameof(mesh));
-        mesh.VertexStore.Computed = true;
+        mesh.VertexStore.Bind();
         var (min, max) = Boxes(mesh.Vertices, Weights, Joints.Length);
         return new(this, mesh) { Name = name ?? Name, JointMin = min, JointMax = max };
     }
