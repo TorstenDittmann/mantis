@@ -88,6 +88,8 @@ return await Check.Run(() =>
         Check.That(m["gpuStageSamples"]!.AsObject().All(pair => (double)pair.Value! is >= 0 and <= 3), m);
         Check.That(profile["rendererModules"]?["native"]?.ToString() == profile["rendererBuild"]?.ToString()
             && profile["rendererModules"]?["graphics"] != null && profile["rendererModules"]?["gpu"] != null, profile);
+        Check.That(profile.AsObject().ContainsKey("sourceRevision") && (profile["sourceRevision"] is null ||
+            (string)profile["sourceRevision"]! is { Length: 40 or 64 } revision && revision.All(char.IsAsciiHexDigit)), profile);
         double D(JsonNode node, string key) => (double)node[key]!;
         string[] costs = ["simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs"];
         // Timestamp queries calibrate over half a second of frames, so a short profile may have no GPU times yet.
@@ -96,8 +98,10 @@ return await Check.Run(() =>
             && gpuStatus is "unsupported" or "calibrating" or "timestamps", m);
         bool timed = gpuStatus == "timestamps";
         Check.That(string.IsNullOrEmpty((string?)m["gpuReason"]) == timed, m);
-        Check.That(0 <= D(m, "medianMs") && D(m, "medianMs") <= D(m, "p95Ms") && D(m, "p95Ms") <= D(m, "worstMs")
-            && D(m, "peakWorkingSetBytes") > 0, m);
+        Check.That(0 <= D(m, "medianMs") && D(m, "medianMs") <= D(m, "p95Ms") && D(m, "p95Ms") <= D(m, "worstMs"), m);
+        Check.That(m.AsObject().ContainsKey("peakWorkingSetBytes") && (m["peakWorkingSetBytes"] is null
+            ? !string.IsNullOrWhiteSpace((string?)m["peakWorkingSetReason"])
+            : D(m, "peakWorkingSetBytes") > 0 && m["peakWorkingSetReason"] is null), m);
         Check.That(costs.All(k => D(m, k) >= 0), m);
         Check.That(D(m, "simulationMs") + D(m, "sceneMs") + D(m, "submissionMs") + D(m, "waitMs") <= D(m, "worstMs") + 1e-5, m);
         foreach (var name in new[] { "shadow", "color", "overlay" })

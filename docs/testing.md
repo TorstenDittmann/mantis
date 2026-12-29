@@ -152,6 +152,8 @@ dotnet run -c Release --project benchmarks/Mantis.Benchmarks -- --actors 1000
 
 The benchmark seeds 10,000 solid tiles across 16 × 16 chunks and moves point actors against the grid. Actors wrap at world edges and ignore each other. A separate 3,600-tick pass checks the ordered collision counts and final positions and headings against known hashes. Quick mode warms up for 0.1 seconds and measures three 0.1-second runs. It is useful for checking that the benchmark works. Shared machines can easily show more than 5% run-to-run variance.
 
+This CPU benchmark identifies the benchmark and core assemblies with `buildId` and `coreBuildId`. It reports the source commit in `sourceRevision` when known. The throughput comparison permits different builds. Process memory is informational. An unavailable `peakWorkingSetBytes` is null with a `peakWorkingSetReason`. For renderer modules and GPU transfers use a [project benchmark](render-profiling.md).
+
 Use a dedicated runner with fixed affinity, power settings and runtime for performance decisions. On Linux, replace CPU 0 in these examples with an available core. Each full run warms up for ten seconds and measures five one-minute trials.
 
 ```sh

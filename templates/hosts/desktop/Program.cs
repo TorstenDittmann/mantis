@@ -507,7 +507,7 @@ try
         ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
         ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
-        ["rendererModules"] = NativeHost.RendererModules(),
+        ["rendererModules"] = NativeHost.RendererModules(), ["sourceRevision"] = NativeHost.SourceRevision,
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
         ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
@@ -826,7 +826,6 @@ try
             if (host.LocalLightOverflow > 0) overflowFrames++;
         }
         double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
-        using var process = Process.GetCurrentProcess();
         Array.Sort(ms);
         // Count only frames that submitted each pass. Keep absence distinct from zero cost.
         double? GpuAverage(params FrameStage[] stages)
@@ -935,14 +934,11 @@ try
                 ["atmosphere"] = Stage(FrameStage.Atmosphere, last.AtmosphereMs)
             }
         };
-        long peak = PeakMemory.Bytes(process);
-        return new JsonObject
+        var result = new JsonObject
         {
             ["lastFrame"] = lastFrame, ["frames"] = frames, ["litFrames"] = litFrames,
             ["framesPerSecond"] = frames / seconds, ["firstFrameMs"] = firstFrameMs,
             ["medianMs"] = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
-            ["peakWorkingSetBytes"] = peak > 0 ? peak : null,
-            ["peakWorkingSetReason"] = peak > 0 ? null : "The operating system supplied no process peak.",
             ["p95Ms"] = ms[(int)Math.Ceiling(frames * .95) - 1],
             ["p99Ms"] = ms[(int)Math.Ceiling(frames * .99) - 1],
             ["worstMs"] = ms[^1], ["drawCalls"] = host.DrawCalls, ["totalUploadBytes"] = totalUploadBytes,
@@ -973,6 +969,8 @@ try
                 ["occlusion"] = Pass(FrameStage.Occlusion)
             }
         };
+        PeakMemory.Record(result);
+        return result;
     }
 }
 catch (Exception ex)
@@ -1019,21 +1017,4 @@ internal static class Json
     public static JsonArray List(IEnumerable<int> items) => new([.. items.Select(item => (JsonNode?)item)]);
     public static JsonArray List(IEnumerable<float> items) => new([.. items.Select(item => (JsonNode?)item)]);
     public static JsonArray List(IEnumerable<JsonNode> items) => new([.. items]);
-}
-
-internal static class PeakMemory
-{
-    /// <summary>The process's peak resident memory. .NET reports no peak working set on macOS, where getrusage gives it in bytes.</summary>
-    public static long Bytes(Process process)
-    {
-        long peak = process.PeakWorkingSet64;
-        if (peak > 0 || !OperatingSystem.IsMacOS())
-            return peak;
-        // struct rusage: two 16-byte timevals, then ru_maxrss and thirteen more longs.
-        var usage = new long[18];
-        return GetResourceUsage(0, usage) == 0 ? usage[4] : 0;
-    }
-
-    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "getrusage")]
-    private static extern int GetResourceUsage(int who, [System.Runtime.InteropServices.Out] long[] usage);
 }

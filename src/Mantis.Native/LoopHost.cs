@@ -428,7 +428,7 @@ public sealed class LoopHost : IDisposable
             {
                 ["path"] = png, ["frame"] = Frame, ["ticks"] = Ticks, ["width"] = Renderer.Width, ["height"] = Renderer.Height,
                 ["driver"] = Renderer.Driver, ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId.ToString(),
-                ["rendererModules"] = NativeHost.RendererModules()
+                ["rendererModules"] = NativeHost.RendererModules(), ["sourceRevision"] = NativeHost.SourceRevision
             }.ToJsonString() + Environment.NewLine);
         }
         if (Options.Profile)

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Mantis.Graphics;
 using static Mantis.Gpu.Api;
 using PlatformWindow = Mantis.Platform.Window;
@@ -7,6 +8,10 @@ namespace Mantis.Native;
 /// <summary>A <see cref="GpuHost"/> that opens a desktop window for presentation and input. Use it on one thread.</summary>
 public sealed partial class NativeHost : GpuHost
 {
+    /// <summary>The engine source commit when known. Module IDs distinguish local changes at the same commit.</summary>
+    public static string? SourceRevision { get; } = BuildRevision.Parse(
+        typeof(NativeHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+
     /// <summary>Identify each renderer assembly independently, including local rebuilds.</summary>
     public static System.Text.Json.Nodes.JsonObject RendererModules() => new()
     {

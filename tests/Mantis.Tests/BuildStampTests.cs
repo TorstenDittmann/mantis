@@ -64,6 +64,8 @@ public sealed class BuildStampTests : IDisposable
         Stale(_game, "New.cs", "class New;", true);
         Stale(_game, "Assets/manifest.json", "{ }", true);
         Stale(_root, "src/Mantis.Core/Clock.cs", "class Clock { }", true);
+        Stale(_root, "VERSION", "0.4.0", true);
+        Stale(_root, "REVISION", new string('a', 40), true);
         Stale(_host, "bin/Release/net11.0/Game.dll", "damaged", true);
         Stale(_root, "src/Mantis.Core/Mantis.Core.csproj", "<Project></Project>", false);
         Stale(_work.FullName, "Directory.Build.props", "<Project />", false);

@@ -194,7 +194,9 @@ In a desktop benchmark, read `lastFrame.gpuSourceFrame` and `gpuSourceTick` befo
 
 On the Gaslight route, the check saves the browser measurements under `gpuStatus` and `gpuMs` and the matching native measurements under `desktopGpu`. The latter records the frame on which the result was read. The report counts frames with usable samples independently for each host. Pending and uncalibrated frames have no measured time.
 
-A desktop receipt keeps the native assembly ID in `rendererBuild`. Compare `rendererModules` for individual Native, Graphics and Gpu module IDs. The hardware reference tool accepts two legacy records without this field and rejects mixed records. An unavailable process peak gives a null `peakWorkingSetBytes` and an explanation in `peakWorkingSetReason`.
+A desktop receipt keeps the native assembly ID in `rendererBuild`. Compare `rendererModules` for individual Native, Graphics and Gpu module IDs, including rebuilds at the same commit. `sourceRevision` identifies the engine commit when known, including the revision supplied by a packaged SDK. Otherwise it is null. The [hardware reference tool](hardware-references.md) accepts matching legacy records and rejects mixed formats.
+
+`peakWorkingSetBytes` measures peak resident process memory. On macOS a missing .NET measurement falls back to the operating system's `getrusage`. If neither sampler returns a positive value, the report gives null and an explanation in `peakWorkingSetReason`. Keep this metric separate from resource sizes and GPU residency.
 
 ### Comparing browser queue limits
 

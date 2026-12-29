@@ -32,10 +32,13 @@
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
   <!-- The packaged SDK has no CLI project to read its version from. -->
-  <Target Name="WriteSdkVersion" BeforeTargets="GenerateNuspec;_GetPackageFiles">
+  <Target Name="WriteSdkVersion" BeforeTargets="GenerateNuspec;_GetPackageFiles" DependsOnTargets="InitializeSourceControlInformation">
     <WriteLinesToFile File="$(IntermediateOutputPath)VERSION" Lines="$(Version)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)REVISION" Lines="$(SourceRevisionId)" Overwrite="true"
+                      WriteOnlyWhenDifferent="true" Condition="'$(SourceRevisionId)' != ''" />
     <ItemGroup>
       <None Include="$(IntermediateOutputPath)VERSION" Pack="true" PackagePath="$(SdkFolder)/" />
+      <None Include="$(IntermediateOutputPath)REVISION" Pack="true" PackagePath="$(SdkFolder)/" Condition="'$(SourceRevisionId)' != ''" />
     </ItemGroup>
   </Target>
   <!-- Ship the project runtime and host templates without a source checkout,
