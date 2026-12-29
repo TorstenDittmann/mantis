@@ -72,6 +72,8 @@ Where nothing moves, that search would never stop early. A small step before the
 
 Transparent batches have no motion of their own. They use the motion of the surface behind them, so fast glass or particles can smear. Water and surface functions that move vertices in the shader are not tracked.
 
+For a scene with bright particles or flashes, try `scene.Temporal = new TemporalAntialiasing { Reactive = true };`. At native resolution the resolve tightens history clipping when the old color falls well outside the colors in the current 3 × 3 neighborhood. It uses the samples already in hand. This can clear a flash in one frame, but may increase shimmer on details thinner than a pixel. Leave it off for scenes where those details matter more. Reconstruction at a larger output size already responds to changes in brightness and ignores this switch.
+
 ## Share camera depth
 
 Set `ShareDepth` on the scene's settings, `scene.Temporal = new(.9f) { ShareDepth = true }`, to write velocity in an existing full, single-sample camera depth prepass. Code that owns the host can set `GpuHost.FuseMotion = true` for every scene instead. A lit scene using ambient occlusion or hierarchical depth is a good candidate. The shader uses the jittered camera matrix for coverage and the two unjittered cameras for velocity. With hierarchical depth the late draws load both depth and motion from the occluders. This can change rounding at moving edges.
@@ -100,6 +102,7 @@ The [temporal test](../tests/temporal-smoke.cs) draws a [fixture](../tests/tempo
 - Railing and foliage error against a 4 × 4 supersampled reference after 24 still frames, and frame-to-frame flicker against plain jitter.
 - The empty background around a tower while the camera turns slowly, turns fast and stops, against the same frames without TAA, and its motion vectors against distant points.
 - The wall exposed by a moving box against the plain wall, including a fast sweep and sudden stop.
+- The first frame after a transparent flash over a still wall, with and without `Reactive`.
 - Camera cuts, replay seeks, resizes and turning TAA off and on: the reset frame must equal the same frame drawn without TAA, and the reported reason must match. A camera jump without a new shot must differ.
 
 [`TemporalTests`](../tests/Mantis.Tests/TemporalTests.cs) cover jitter, history resets, replaced arrays and render graph plans. The desktop renderer uses WGSL through WebGPU on Metal.

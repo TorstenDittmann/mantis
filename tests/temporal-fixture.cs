@@ -15,7 +15,8 @@ namespace Mantis.Probe;
 // One frame of the study. A null feedback draws without temporal anti-aliasing. A yaw draws the tower instead, and with
 // a sky, that stands in a box of sky with a crowd behind the camera.
 internal sealed record Shot(string Name, float? Feedback, float CameraX, float CameraY, float BoxX, float LeafX,
-    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw, bool Sky, int Edits);
+    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw, bool Sky, int Edits,
+    bool Flash, bool Reactive);
 internal sealed record Study(Shot[] Shots);
 internal sealed record Probe(string Kind, int X, int Y, float[] Expected);
 internal sealed record Report(string Name, int Frame, int Resets, string? Reason, string Status, Probe[] Probes,
@@ -45,6 +46,8 @@ internal static partial class Program
     // then check that the renderer preserved its previous pose through buffer swaps.
     private static readonly DynamicInstances Box = new(Enumerable.Repeat(
         new Instance(Matrix4x4.CreateTranslation(0, 0, 10), Vector4.One), 8192).ToArray());
+    private static readonly Mesh Flash = Quad(-.5f, .5f, -.4f, .4f,
+        new PbrMaterial(new(0, 0, 0, .65f), 0, 1, new Vector3(3, 1, .1f)));
     private static Mesh _wavy = null!;
     private static Vertex[] _wavyRest = null!;
     private static int _leafBatch, _coarseBatch;
@@ -148,7 +151,10 @@ internal static partial class Program
             scene.Lighting = scene.Lighting!.Value with { EyeTime = new(Eye(s), 0) };
             return scene;
         }
-        World.Temporal = s.Feedback is { } feedback ? new TemporalAntialiasing(feedback) : null;
+        World.Temporal = s.Feedback is { } feedback ? new TemporalAntialiasing(feedback) { Reactive = s.Reactive } : null;
+        if (World.Batches[^1].Mesh == Flash) World.Batches.RemoveAt(World.Batches.Count - 1);
+        if (s.Flash)
+            World.Batches.Add(new(Flash, [new(Matrix4x4.CreateTranslation(0, 0, 1), Vector4.One)]) { Passes = RenderPass.Transparent });
         World.CameraShot = s.CameraShot;
         World.ViewProjection = Camera(s);
         World.Lighting = World.Lighting!.Value with { EyeTime = new(Eye(s), 0) };

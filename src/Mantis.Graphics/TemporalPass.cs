@@ -616,10 +616,10 @@ public partial class GpuHost
             if (TemporalAntialiasing.CameraMoves(_temporal.Current, _temporal.Previous, RenderWidth, RenderHeight)) FillMotionTiles(commands);
             else TemporalStep(commands, _motionTiles, _postColor, _postColor, new(new(0, 1, 0, 2), Vector4.Zero));
         }
-        var feedback = scene.Temporal.GetValueOrDefault().Feedback;
+        var temporal = scene.Temporal.GetValueOrDefault();
         var jitter = _temporal.Jitter;
-        TemporalStep(commands, next, previous, _motionTiles, new(new(feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
-            new(jitter.X, -jitter.Y, 0, 0)));
+        TemporalStep(commands, next, previous, _motionTiles, new(new(temporal.Feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
+            new(jitter.X, -jitter.Y, temporal.Reactive ? 1 : 0, 0)));
         return next;
     }
 
