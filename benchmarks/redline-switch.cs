@@ -123,22 +123,24 @@ if (args.Contains("--impacts"))
         await page.Keyboard.DownAsync("d");
         await page.Keyboard.DownAsync("Space");
         await page.WaitForFunctionAsync("() => vehicle().impacts > 0", null, new() { Timeout = 9000 });
+        var hit = await Health();
         await page.Keyboard.UpAsync("Space");
         await page.Keyboard.UpAsync("d");
         await page.Keyboard.UpAsync("w");
         await page.WaitForTimeoutAsync(1950);
         impacts.Add(await page.EvaluateAsync<JsonElement>("""
-            status => {
-                const before = JSON.parse(status), now = mantisAudio();
+            ({status, hit}) => {
+                const before = JSON.parse(status), now = mantisAudio(), during = JSON.parse(hit);
                 const {stage, car, impacts, peakFlex} = vehicle();
                 return {stage, car, impacts, peakFlex,
+                    reserves: now.reserves - before.reserves, hitLead: during.lead, settledLead: now.lead,
                     worstDrawMs: +Math.max(...draws.map(d => d.ms)).toFixed(2),
                     held: draws.filter(d => d.held).length,
                     underruns: now.underruns - before.underruns,
                     missingFrames: now.starvedFrames - before.starvedFrames,
                     coveredFrames: now.coveredFrames - before.coveredFrames};
             }
-            """, before.GetRawText()));
+            """, new { status = before.GetRawText(), hit = hit.GetRawText() }));
     }
 }
 if (errors.Count != 0) throw new InvalidOperationException(string.Join("\n", errors));

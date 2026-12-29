@@ -410,15 +410,29 @@ registerProcessor('mantis-mix', MantisMix);
 
 function setupAudio(runtime, game, external = false) {
     const button = $('#mute');
-    // Mix about 80 ms ahead of the audio clock, in at most 8192 frames per call. Each underrun the worklet
+    // Mix in at most 8192 frames per call. Each underrun the worklet
     // reports adds 40 ms of lead, up to 240 ms, so a page that keeps stalling trades latency for continuity.
     const tail = !external && !!document.querySelector('canvas[data-audio-tail]');
-    const trace = params.has('audiotrace'), lead = { min: .08, max: .24, step: .04 };
+    // Opt in only for games whose rumble events announce expensive collisions.
+    // Cover ordinary frame jitter separately from the brief panel rebuild.
+    const impacts = tail && !!document.querySelector('canvas[data-impact-audio]');
+    const trace = params.has('audiotrace'), lead = { min: impacts ? .108 : .08, max: .24, step: .04 };
     let context, node, open = false, muted = false, resuming = false, sent = 0, pump = 0, ahead = lead.min;
+    let reserveUntil = 0, reserves = 0;
     const health = { underruns: 0, starvedFrames: 0, coveredFrames: 0, resyncs: 0 };
 
     function audible() {
         return open && context.state === 'running' && !muted && !document.hidden;
+    }
+    function targetLead() {
+        return reserveUntil && context.currentTime < reserveUntil ? Math.max(ahead, .168) : ahead;
+    }
+    function impact() {
+        // Called from Advance after the mixer receives the hit. Wait until
+        // Advance returns to mix it, even for keyboard players with no pad.
+        if (!audible()) return;
+        reserveUntil = context.currentTime + .85;
+        reserves++;
     }
     function sync() {
         if (!open) return;
@@ -426,14 +440,14 @@ function setupAudio(runtime, game, external = false) {
         game.AudioEnable(on);
         if (!on) {
             node.port.postMessage('flush');
-            sent = 0;
+            sent = reserveUntil = 0;
         }
     }
     function stop() {
         if (!open) return;
         game.AudioStop();
         node.port.postMessage('flush');
-        sent = 0;
+        sent = reserveUntil = 0;
     }
     function disable() {
         button.hidden = true;
@@ -456,7 +470,7 @@ function setupAudio(runtime, game, external = false) {
             if (sent > 0) health.resyncs++;
             sent = now;
         }
-        let wanted = Math.floor(now + ahead * rate - sent);
+        let wanted = Math.floor(now + targetLead() * rate - sent);
         while (wanted >= 128) {
             const frames = Math.min(wanted, 8192), at = game.AudioMix(frames) >>> 2;
             const block = runtime.localHeapViewF32().slice(at, at + 2 * frames);
@@ -467,13 +481,14 @@ function setupAudio(runtime, game, external = false) {
     }
     // A timer that becomes due inside a long draw cannot feed the worklet.
     // After advancing the game, top up an aging queue before encoding GPU
-    // commands. Keep the same target lead and avoid tiny duplicate mixes.
+    // commands. Let the temporary reserve drain without dropping samples.
     function beforeDraw() {
-        if (audible() && sent / context.sampleRate - context.currentTime < ahead - .012) mix();
+        if (audible() && sent / context.sampleRate - context.currentTime < targetLead() - .012) mix();
     }
     async function connect(next) {
         open = false;
         context = next;
+        sent = reserveUntil = 0;
         context.addEventListener('statechange', sync);
         const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
         try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
@@ -515,7 +530,8 @@ function setupAudio(runtime, game, external = false) {
     }
     // Tests read the mixer's counters and, with ?audiotrace, its commands.
     // Underruns count the times the worklet ran dry while playing, and lead is the current mix-ahead in seconds.
-    window.mantisAudio = () => open ? { ...JSON.parse(game.AudioStatus()), ...health, lead: ahead } : null;
+    window.mantisAudio = () => open ? { ...JSON.parse(game.AudioStatus()), ...health, lead: targetLead(),
+        ...(impacts ? { reserves } : {}) } : null;
     if (typeof AudioContext !== 'function' || typeof AudioWorkletNode !== 'function') return null;
 
     if (external) {
@@ -556,7 +572,8 @@ function setupAudio(runtime, game, external = false) {
     });
     document.addEventListener('visibilitychange', sync);
     // Loops follow the ticks. Silence them while playback holds, and the next tick restarts them.
-    return { stop, beforeDraw: tail ? beforeDraw : null, hold: () => { if (open) game.AudioHold(); } };
+    return { stop, beforeDraw: tail ? beforeDraw : null, impact: impacts ? impact : null,
+        hold: () => { if (open) game.AudioHold(); } };
 }
 
 // Safari stops a page that changes its address more than 100 times in 30 seconds, as while someone drags the seek bar.
@@ -834,8 +851,10 @@ async function start() {
     const standalone = !live && !trace && !params.has('tick') && params.get('replay') !== '1';
     if (invitation && (!standalone || !game.Room)) throw new Error('An invitation opens a live game. Remove the replay from the address.');
     // Rumble a player's controller, counted from 1, where the Gamepad API offers dual-rumble. 0 is the one the commands follow.
+    let onImpact;
     runtime.setModuleImports('gamepad', {
         rumble(index, strong, weak, duration) {
+            onImpact?.();
             if (!navigator.getGamepads || document.hidden) return;
             try {
                 const pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard' && (!index || p.index === index - 1));
@@ -924,14 +943,14 @@ async function start() {
     else if (film) await cinematic(game, anchor, paused, yaw, stats);
     else {
         const controls = commands ? await import('./commands.js') : null;
-        await play(game, runtime, trace, anchor, last, yaw, title, controls, stats, resume);
+        await play(game, runtime, trace, anchor, last, yaw, title, controls, stats, resume, hook => { onImpact = hook; });
     }
     document.body.dataset.ready = 'true';
     performance.mark('mantis-ready');
     if (!player) console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
 }
 
-async function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer, resume) {
+async function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer, resume, listenForImpact) {
     const action = game.ActionLabel();
     const switchable = game.SupportsViewSwitch?.() ?? true;
     $('.views').hidden = !switchable;
@@ -939,7 +958,9 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     $('#action').textContent = action;
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
-    const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null, keepScreen = screenKeeper();
+    const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null;
+    listenForImpact(sounds?.impact);
+    const keepScreen = screenKeeper();
     let end = Math.max(last, anchor);
     let is3D = resume ? !resume.flat : params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();
@@ -1120,6 +1141,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         const moving = playing && !completed && (live || tick < end);
         if (moving) dirty = true;
         // Skip a draw while the device is behind. The simulation keeps its pace.
+        if (dirty) sounds?.beforeDraw?.();
         if (dirty && !compiling) {
             if (!renderer.behind) draw(moving);
             else game.TraceSkippedDraw?.();
@@ -1139,7 +1161,6 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     }
 
     function draw(moving = false) {
-        sounds?.beforeDraw?.();
         game.Draw(is3D, resize(), yaw, moving ? remainder : 1);
         renderer.drawn();
         // A held frame showed nothing. Draw it again once its shaders have compiled.
