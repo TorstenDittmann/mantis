@@ -835,6 +835,8 @@ public sealed class Scene
     public AutoExposure? AutoExposure { get; set; }
     /// <summary>Optional white balance, contrast, saturation, lift, gamma and gain. Requires HdrExposure.</summary>
     public ColorGrading? Grading { get; set; }
+    /// <summary>Optional flow-guided ink lines after grading. Requires HdrExposure.</summary>
+    public FlowXdog? FlowXdog { get; set; }
     /// <summary>Optional focus blur by view depth. Requires HdrExposure. See docs/post-effects.md#depth-of-field.</summary>
     public DepthOfField? DepthOfField { get; set; }
     /// <summary>Optional blur along screen motion. Requires HdrExposure. See docs/post-effects.md#motion-blur.</summary>

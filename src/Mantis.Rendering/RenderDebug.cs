@@ -145,6 +145,7 @@ public static class RenderDebug
         {
             AutoExposure = scene.AutoExposure,
             Grading = scene.Grading,
+            FlowXdog = scene.FlowXdog,
             DepthOfField = scene.DepthOfField,
             MotionBlur = scene.MotionBlur,
             Resolve = scene.Resolve,
@@ -154,6 +155,7 @@ public static class RenderDebug
         scene.Bloom = null;
         scene.AutoExposure = null;
         scene.Grading = null;
+        scene.FlowXdog = null;
         scene.DepthOfField = null;
         scene.MotionBlur = null;
         scene.HdrExposure = null;
@@ -172,6 +174,7 @@ public static class RenderDebug
     {
         public AutoExposure? AutoExposure { get; init; }
         public ColorGrading? Grading { get; init; }
+        public FlowXdog? FlowXdog { get; init; }
         public DepthOfField? DepthOfField { get; init; }
         public MotionBlur? MotionBlur { get; init; }
         public ResolveEffect? Resolve { get; init; }
@@ -180,6 +183,7 @@ public static class RenderDebug
         {
             scene.AutoExposure = AutoExposure;
             scene.Grading = Grading;
+            scene.FlowXdog = FlowXdog;
             scene.DepthOfField = DepthOfField;
             scene.MotionBlur = MotionBlur;
             (scene.Resolve, scene.Debugged) = (Resolve, false);

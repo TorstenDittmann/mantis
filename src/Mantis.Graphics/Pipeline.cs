@@ -133,7 +133,7 @@ public partial class GpuHost
         bool shaded = surface != null && !depthOnly;
         // Prepared materials without their own vertex program need the matching engine
         // interface. Older fragments receive the draw constants through flat varyings.
-        string vertexName = program == "clouds" ? "fog" : program;
+        string vertexName = program switch { "clouds" => "fog", "flowxdog" => "post", _ => program };
         if (shaded && vertexCode == null)
         {
             bool mappedSurface = program == "mapped";
@@ -300,7 +300,7 @@ public partial class GpuHost
             "fog.frag" => 2,
             "clouds.frag" => 1,
             "ssao.frag" => 1,
-            "effects.frag" => 1,
+            "effects.frag" or "flowxdog.frag" => 1,
             "lit.frag" or "mapped.frag" or "impostor.frag" => 1,
             // The draw, an unused slot and the wind.
             "impostor.vert" or "impostordepth.vert" or "impostormotion.vert" => 3,

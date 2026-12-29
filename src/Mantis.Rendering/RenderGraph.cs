@@ -299,6 +299,11 @@ public static class RenderGraph
             if (!hdr) throw new ArgumentException("Automatic exposure requires Scene.HdrExposure.");
             auto.Validate();
         }
+        if (scene.FlowXdog is { } ink)
+        {
+            if (!hdr) throw new ArgumentException("Flow XDoG requires Scene.HdrExposure.");
+            ink.Validate();
+        }
         if (scene.Grading is { } grading)
         {
             if (!hdr) throw new ArgumentException("Color grading requires Scene.HdrExposure.");

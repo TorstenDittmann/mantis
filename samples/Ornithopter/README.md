@@ -24,14 +24,14 @@ The browser export accepts `?tick=480`. Headless replay tracks the crank, wing a
 ## How it works
 
 - The [automaton](Art/automaton.sculta) carries six jointed legs, nine tapered tail segments and two chrome eyes. The [openwork dial](Art/dial.sculta) sits behind it.
-- [Game.cs](Game.cs) solves the wing angles from the fixed length of the [connecting rods](Art/rod.sculta). A pair of [24-tooth gears](Art/wheel.sculta) makes one revolution every 120 ticks. The offset pins on the rear gear stagger the strokes.
+- [Drive.cs](Drive.cs) solves the wing angles from the fixed length of the [connecting rods](Art/rod.sculta). A pair of [24-tooth gears](Art/wheel.sculta) makes one revolution every 120 ticks. The offset pins on the rear gear stagger the strokes.
 - [Wings.cs](Wings.cs) builds the convex enamel panels and aligns each [wing jewel](Art/ocellus.sculta) with the middle rib. A thin-film approximation shifts the tint with viewing angle.
 - [Movement.cs](Movement.cs) binds the geometry once. Each frame updates the transforms of two gears, four rods and four wing ornaments in shared instance buffers.
 - [Softboxes.cs](Softboxes.cs) builds seven colored panels in a 256 × 128 linear HDR panorama. The game loads the [baked studio](Assets/studio.mibl) and rotates it each frame. After adjusting a panel, run `dotnet run -c Release --file samples/Ornithopter/Softboxes.cs` from the repository root to rebake the reflections.
 
 ## Change the models
 
-The original Sculta-Pipe programs and their GLBs are MIT-licensed. For a model edit, [install the pinned compiler](../../docs/sculta.md#install-the-optional-compiler) and run the following from the repository root. Change `part` to the filename stem of any model under [Art](Art). If you change the rod length, match the distance between its bearing centers to `Drive.RodLength` in [Game.cs](Game.cs).
+The original Sculta-Pipe programs and their GLBs are MIT-licensed. For a model edit, [install the pinned compiler](../../docs/sculta.md#install-the-optional-compiler) and run the following from the repository root. Change `part` to the filename stem of any model under [Art](Art). If you change the rod length, match the distance between its bearing centers to `Drive.RodLength` in [Drive.cs](Drive.cs).
 
 ```sh
 part=wheel
