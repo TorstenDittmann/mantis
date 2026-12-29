@@ -1,14 +1,37 @@
 # Redline Rally assets
 
+## Garage and time trial screens
+
+The Strada 400, Vortex RX and Atlas Raid use source geometry from [BodyPress.cs](BodyPress.cs). Original lofts, graphics, split lamps, grilles and roof equipment are generated in Mantis. They reuse the appropriate Sculta donor's crew, cage, underbody and running gear. [ServiceBay.cs](ServiceBay.cs) builds the floor, inspection lights and wall structure. These additions are MIT licensed along with the game.
+
+[Anton Regular](https://github.com/google/fonts/tree/main/ofl/anton) is by the Anton Project Authors. The Noto Sans Bold OTF subset comes from the [font fixtures](../../tests/fixtures/fonts/README.md). Both are bundled with the SIL Open Font License 1.1 in [Anton-OFL.txt](Assets/fonts/Anton-OFL.txt) and [NotoSans-OFL.txt](Assets/fonts/NotoSans-OFL.txt).
+
+Run `dotnet run -c Release tools/redline-tiles.cs` from the repository root after changing car panels or stage art. This uses native Mantis to render four unobstructed road views and the five cars in the garage. The thumbnails are a zlib-compressed RGBA strip in `Assets/programme.bin`, 384 × 168 pixels per tile. The game uses the strip for menu navigation only. The large previews render live. Regenerate from a checkout containing the existing strip and rebuild the player after updating it. The imagery incorporates the licensed scenery and vehicle assets credited below.
+
+## Mount Hood elevation and Corsa Alta
+
+United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. See [USGS 3DEP](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services), [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) and [the source attribution notes](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+
+The player includes one zlib-compressed grid of 512 × 512 unsigned 16-bit heights in whole metres. To rebuild it, save the four zoom 11 Terrarium tiles under the names shown here in one directory.
+
+- [331-733.png](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/331/733.png)
+- [332-733.png](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/332/733.png)
+- [331-734.png](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/331/734.png)
+- [332-734.png](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/332/734.png)
+
+Run `dotnet run -c Release tools/redline-hood.cs -- <directory>` from the repository root. The converter checks dimensions, height range and peak. The uncompressed grid SHA-256 is `449CFE51442B6250CA9D18436ECBA2C29983275D691605241211F49ACA1D7F27`. [MountHood.cs](MountHood.cs) samples the ridges at variable spacing. [Terrain.cs](Terrain.cs) keeps the 37 centre heights at column 182, rows 364 to 328, and east minus west differences two columns either side. The fictional race line and road cut are original gameplay work.
+
+Corsa Alta's pass, villages, signs, flags and surface pattern are original. Rebuild just the two 1024 × 1024 tarmac maps with `dotnet run -c Release tools/redline-textures.cs -- --tarmac`. To verify, append `--check`.
+
 ## Driving sounds
 
-The nine WAVs in `Assets/Audio/` are original Sound-generated effects made for this project. The engine uses separate idle, low-load exhaust and sustained high-load intake layers. Road, rain and tire scrub supply the running textures. The short shift, turbo and impact samples play as events. Neither car uses manufacturer recordings.
+The nine WAVs in `Assets/Audio/` are original Sound-generated effects made for this project. The engine uses separate idle, low-load exhaust and sustained high-load intake layers. Road, rain and tire scrub supply the running textures. The short shift, turbo and impact samples play as events. All five cars use the original recordings with individual pitch, exhaust and induction settings.
 
 The game files are 24 kHz 16-bit PCM. The impact, road and rain retain stereo. The source takes were trimmed, high-pass filtered, equalized and gain matched. Sustained sections use phase-matched overlapping ends. The baked loops include the crossfade, so use the entire file. Retune engine pitch and cockpit filtering in `Audio.cs` if replacing a layer. These WAVs are registered in the asset manifest. No separate runtime audio codec or network service is needed.
 
 ## Surface maps
 
-The loose source images live in `Art/Masters/` and `Art/Tiles/`. Their 19 runtime maps are in `Assets/Surfaces/`. The bake converts moss, snow and wet soil heights to normal maps and limits the six crowd atlases to 512 pixels on their longest side. Each file contains mip levels for BC7 colour or BC5 normals and a compressed representation for web streaming. Mantis uses the content hashes in `Assets/surfaces.txt` to separate small previews from the higher detail levels during export.
+The loose source images live in `Art/Masters/` and `Art/Tiles/`. Their 19 runtime maps are in `Assets/Surfaces/`. The bake converts moss, procedural asphalt and wet soil heights to normal maps and limits the six crowd atlases to 512 pixels on their longest side. Each file contains mip levels for BC7 colour or BC5 normals and a compressed representation for web streaming. Mantis uses the content hashes in `Assets/surfaces.txt` to separate small previews from the higher detail levels during export.
 
 From the repository root, run the generator for the image you have changed, then rebake and check the results. The wrap tool uses librsvg, Cairo, DejaVu Sans and ImageMagick on Linux. The road and spray tools require ImageMagick 7 and a full checkout.
 
@@ -37,7 +60,7 @@ dotnet run -c Release tools/redline-scans.cs -- --check
 
 The forest models and ground textures are CC0 assets by Poly Haven, packaged by the Mantis Wilderness sample. Sources include fir_tree_01, fir_sapling_medium, fern_02, dead_tree_trunk, tree_stump_01, rock_moss_set_01, rocky_trail and forrest_ground_01. See https://polyhaven.com/license and samples/Wilderness/ASSETS.md for source links and processing notes. The font is Chakra Petch Bold Italic under the SIL Open Font License. The Lynx RS, Kestrel GT and wheels are original Sculta models under MIT.
 
-Snow, wet soil and rock surface pairs are CC0 Poly Haven scans (snow_02, brown_mud_03, rock_face_03) from samples/Slipface. The rock pair remains in the masters for authoring. The roadside now uses the forest atlas for both boulders and exposed rock. See samples/Slipface/ASSETS.md.
+Snow, wet soil and rock surface pairs are CC0 Poly Haven scans (snow_02, brown_mud_03, rock_face_03) from samples/Slipface. Snow and rock remain as authoring sources only. The roadside now uses the forest atlas for both boulders and exposed rock. See samples/Slipface/ASSETS.md.
 
 The 1024 × 1024 flake.jpg and twill.jpg detail maps are original MIT assets generated with Art/textures.py. These seamless finishes tile independently of the livery.
 
