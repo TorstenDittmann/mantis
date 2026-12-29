@@ -28,6 +28,7 @@ internal enum UnusedFeatures
     BakedLight = 1 << 10,
     SmokeShadows = 1 << 13,
     LiveReflections = 1 << 14,
+    SpecularAntialiasing = 1 << 15,
     // These two depend on the material of a draw instead of the pass.
     Scatter = 1 << 11,
     Fiber = 1 << 12
@@ -158,6 +159,7 @@ public partial class GpuHost
         if (!Specialize) return UnusedFeatures.None;
         const int cascades = LocalLightBuffer.Floats, clouds = cascades + CascadeBuffer.Floats;
         const int weather = clouds + 8, reflections = weather + WeatherBuffer.Floats + 64;
+        const int baked = weather + WeatherBuffer.Floats + ReflectionBuffer.Floats, sky = baked + BakedLight.Floats;
         // Cascade splits, texels, depths, view and settings follow the matrices.
         const int view = cascades + 16 * SunShadows.MaxCascades + 32 + 12, settings = view + 4;
         var unused = UnusedFeatures.Scatter | UnusedFeatures.Fiber;
@@ -175,7 +177,8 @@ public partial class GpuHost
         if (data[reflections + 12] < .5f) unused |= UnusedFeatures.ScreenOcclusion;
         // A start or a cut has nothing to reflect for one frame. The programs of the next frame draw it too.
         if (data[reflections + 13] < .5f && !_awaitsHistory) unused |= UnusedFeatures.ScreenReflections;
-        if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        if (data[baked + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        if (data[sky + 3] < .5f) unused |= UnusedFeatures.SpecularAntialiasing;
         if (data[^LiveReflection.Floats] < .5f) unused |= UnusedFeatures.LiveReflections;
         // The setting decides, not the number of puffs, so a first puff needs no other program.
         if (!_localLights.Smoke.Active) unused |= UnusedFeatures.SmokeShadows;

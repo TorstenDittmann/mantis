@@ -92,10 +92,11 @@ public sealed class ShaderFeatureTests
     {
         byte[] code = Encoding.UTF8.GetBytes(Embedded("mapped.frag"));
         string text = Encoding.UTF8.GetString(
-            GpuHost.SpecializeShader(code, UnusedFeatures.Weather | UnusedFeatures.DebugViews));
+            GpuHost.SpecializeShader(code, UnusedFeatures.Weather | UnusedFeatures.DebugViews | UnusedFeatures.SpecularAntialiasing));
         Assert.DoesNotContain("override", text);
         Assert.Contains("const NO_WEATHER: bool = true;", text);
         Assert.Contains("const NO_DEBUG_VIEWS: bool = true;", text);
+        Assert.Contains("const NO_SPECULAR_ANTIALIASING: bool = true;", text);
         Assert.Contains("const NO_CASCADES: bool = false;", text);
         // Shaders without feature constants, such as older prepared surfaces, stay as they are.
         byte[] plain = Encoding.UTF8.GetBytes(Embedded("post.frag"));

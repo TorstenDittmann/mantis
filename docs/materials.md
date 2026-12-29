@@ -93,6 +93,18 @@ The [shader](../src/Mantis.Graphics/Shaders/lit.frag) uses a directional source 
 
 By default the shader multiplies linear lighting plus emission by `SunExposure.W`, clamps to [0, 1] and converts to sRGB for the RGBA8 target. The optional world tint acts on those encoded values. Set [`Scene.HdrExposure`](hdr.md) to preserve highlights, blend in linear space and apply a tone curve before display conversion. `Lighting.Haze` fades these materials with the same extinction and sun-facing in-scattering as legacy surfaces, so both kinds fade together. Away from the sun the haze turns toward a sky blue, and [the scene can change both that color and the glow around the sun](#set-the-haze-colors). A zero sun direction means no sun, and the haze then keeps its own color. The shader decodes the haze color from sRGB and blends it in linear light before exposure. Fog starts 3 units from the eye. A zero `Haze.W` leaves the output unchanged. This material path omits the legacy flash and vignette. An [HDR environment](environment-lighting.md) replaces the constant ambient term with diffuse and roughness-dependent specular light. The material maps still use nearest sampling. glTF map import and artist-authored tangent frames remain separate work. Foundry uses an emissive fill on the copper to keep dark regions visible.
 
+## Reduce shimmer on glossy surfaces
+
+Set `scene.SpecularAntialiasing = true` when glints on curved metal or a detailed normal map flicker as the camera moves. The shader estimates how far the normal turns across half a pixel and uses that angle as a minimum width for direct GGX highlights. It leaves flat normals and already broad highlights alone. Narrow glints can look softer and less bright at their peak.
+
+The estimate uses the interpolated or mapped normal before alpha testing, custom surface edits and weather. It applies to direct sunlight and local GGX lighting. Environment reflections, the separate area-light highlight, hair and impostors keep their usual shading. Run `mantis prepare` to update custom surface shaders.
+
+The setting defaults to off. Set it before warming the scene because switching it can compile a shader variant. With the filter enabled, each shaded pixel uses two normal derivatives and two dot products shared by all lights. It needs no extra texture samples, history or render targets. Compare the `glossy` and `glossy-aa` rows in both orders on the target GPU.
+
+```sh
+dotnet run -c Release benchmarks/shading-scaling.cs -- 1920 1080 150 glossy glossy-aa glossy-aa glossy
+```
+
 ## Dim the sun or moon
 
 `Scene.SunLight` and `Lighting.SunExposure.W` both change how bright a scene looks, but only the first one belongs to the sun.
