@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-switch.cs -- artifacts/redline-web [--fixed] [--discrete] [--impacts]
+// Usage: dotnet run benchmarks/redline-switch.cs -- artifacts/redline-web [--fixed] [--discrete] [--garage] [--impacts]
 // Measure main-thread draws and audio starvation during a repeated set of camera, car and stage changes.
 // The reported draw times do not include subsequent GPU execution or screen presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -8,8 +8,8 @@ using Mantis.TestSupport;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--discrete", "--fixed", "--impacts"]).Any())
-    throw new ArgumentException("Expected a player directory and optional --fixed --discrete --impacts.");
+if (args.Length < 1 || args.Skip(1).Except(["--discrete", "--fixed", "--garage", "--impacts"]).Any())
+    throw new ArgumentException("Expected a player directory and optional --fixed --discrete --garage --impacts.");
 bool locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
 var folder = Path.GetFullPath(args[0]);
 await using var server = await StaticSite.Start(folder);
@@ -68,13 +68,19 @@ await page.WaitForTimeoutAsync(2200);
 async Task<JsonElement> Health() => await page.EvaluateAsync<JsonElement>("() => mantisAudio()");
 var audioBefore = await Health();
 var actions = new List<JsonElement>();
-foreach (var step in new[] { "c5", "c0", "f1", "f2", "f3", "f4", "f5", "f6", "f0", "c5", "c0",
-    "a2", "c5", "c0", "v9", "c5", "c0", "d0", "d1", "c5", "c0" })
+// Preserve the original 21 changes for comparison with earlier two-car exports.
+// Optionally visit the three new cars and the wraparound back to the Lynx.
+string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
+List<string> steps = ["c5", "c0", "f1", "f2", "f3", "f4", "f5", "f6", "f0", "c5", "c0",
+    "a2", "c5", "c0", "v1", "c5", "c0", "d0", "d1", "c5", "c0"];
+if (args.Contains("--garage"))
+    steps.AddRange(["v2", "c5", "c0", "v3", "c5", "c0", "v4", "c5", "c0", "v0", "c5", "c0"]);
+foreach (var step in steps)
 {
     var target = step[0] switch
     {
         'a' or 'd' => "stage === " + step[1],
-        'v' => "car === 'Kestrel GT'",
+        'v' => "car === " + JsonSerializer.Serialize(cars[step[1] - '0']),
         _ => "camera === " + step[1]
     };
     var before = await Health();

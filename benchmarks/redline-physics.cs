@@ -1,11 +1,15 @@
 #!/usr/bin/env dotnet
 // From the repository root, set DOTNET_TieredCompilation=0 and run
 // dotnet run -c Release benchmarks/redline-physics.cs
-// To compare with a checkout before Casual, copy this file there and add
-// -p:DefineConstants=SIMULATION_ONLY to both runs. No renderer or asset loads.
+// To compare with a checkout before the garage, copy this file there and add
+// -p:DefineConstants=PRE_GARAGE to that run and SIMULATION_ONLY to this one.
+// No renderer or asset loads.
 #:project ../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
 #:include ../samples/Redline/*.cs
+#if PRE_GARAGE
+#define SIMULATION_ONLY
+#endif
 using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json.Nodes;
@@ -18,23 +22,38 @@ public sealed partial class ProjectGame
 {
     public static void Main()
     {
+#if PRE_GARAGE
+        const int models = 2;
+#else
+        int models = Garage.Length;
+#endif
         for (int stage = 0; stage < 3; stage++)
-        foreach (bool coupe in new[] { false, true })
+        for (int model = 0; model < models; model++)
         {
             // Skip the initial stage selection and the countdown. The driver
             // supplies one ordinary command per tick from GO to the finish.
-            var route = Demo(stage, coupe);
-            var inputs = new PlayerCommand[route.LastTick - Start];
+#if PRE_GARAGE
+            var route = Demo(stage, model == 1);
+            Car initial = new() { Stage = stage, Coupe = model == 1 };
+            string vehicle = model == 1 ? "Kestrel GT" : "Lynx RS";
+#else
+            var route = Demo(stage, model);
+            Car initial = new() { Stage = stage, Model = model };
+            string vehicle = Garage[model].Name;
+#endif
+            int launch = 0;
+            while (route.Inputs[launch].Input.MoveY <= 0) launch++;
+            int go = route.Inputs[launch].Tick + Start - 1;
+            var inputs = new PlayerCommand[route.LastTick - go];
             foreach (var entry in route.Inputs)
-                if (entry.Tick > Start) inputs[entry.Tick - Start - 1] = entry.Input;
-            var car = DriveRoute(inputs, stage, coupe);
-            string vehicle = coupe ? "Kestrel GT" : "Lynx RS";
+                if (entry.Tick > go) inputs[entry.Tick - go - 1] = entry.Input;
+            var car = DriveRoute(inputs, initial);
             if (!car.Done || car.Crashes != 0 || car.Hits != 0 || car.Clock != inputs.Length)
                 throw new InvalidOperationException($"{Names[stage]} {vehicle} at {car.S} m, {car.Crashes} hits.");
-            if (!car.Equals(DriveRoute(inputs, stage, coupe)))
+            if (!car.Equals(DriveRoute(inputs, initial)))
                 throw new InvalidOperationException($"{Names[stage]} {vehicle} changed on replay.");
-            Console.WriteLine($"{Names[stage]} {vehicle} finished at tick {Start + car.Clock}.");
-            if (stage == 0 && !coupe) Measure("Timber Pass", inputs);
+            Console.WriteLine($"{Names[stage]} {vehicle} finished at tick {go + car.Clock}.");
+            if (stage == 0 && model == 0) Measure("Timber Pass", inputs);
         }
 
         var roll = new PlayerCommand[610 - Start];
@@ -50,25 +69,62 @@ public sealed partial class ProjectGame
         Measure("Rollover", roll);
 
 #if !SIMULATION_ONLY
+        GarageChecks();
         StagedDamage();
         Handbrake();
         TrailBrake();
         CasualInputs();
         for (int stage = 0; stage < 3; stage++)
-        foreach (bool coupe in new[] { false, true })
-            CasualRoute(stage, coupe);
+        for (int model = 0; model < models; model++)
+            CasualRoute(stage, model);
         CasualManeuvers();
 #endif
     }
 
 #if !SIMULATION_ONLY
+    static void GarageChecks()
+    {
+        var game = new ProjectGame();
+        var records = new HashSet<string>();
+        foreach (bool casual in new[] { true, false })
+        {
+            var speeds = new HashSet<float>();
+            for (int model = 0; model < Garage.Length; model++)
+            {
+                game.Reset();
+                for (int i = 0; i < model; i++) game.StepCommand(new(Pressed: PlayerButtons.Vault));
+                if (!casual) game.StepCommand(new(Pressed: PlayerButtons.Sprint));
+                for (int stage = 0; stage < Names.Length; stage++)
+                {
+                    if (game.car.Model != model || game.car.Stage != stage || game.car.Casual != casual ||
+                        !records.Add(game.RecordKey))
+                        throw new InvalidOperationException($"Shared record or wrong selection for {Garage[model].Name} on {Names[stage]}.");
+                    if (model < 2 && game.RecordKey != Names[stage] + (model == 1 ? " GT" : "") + (casual ? " Casual" : ""))
+                        throw new InvalidOperationException("An existing personal best would be lost.");
+                    game.StepCommand(new(MoveX: 1));
+                    game.StepCommand(default);
+                }
+                // Compare the same straight standing start on Timber Pass.
+                int duration = (casual ? QuickStart : Start) + 90;
+                for (int i = 0; i < duration; i++) game.StepCommand(new(MoveY: 1));
+                if (game.car.Clock != 90 || game.car.Crashes != 0 || !speeds.Add(MathF.Round(game.car.Speed, 2)))
+                    throw new InvalidOperationException($"Invalid or duplicate launch for {Garage[model].Name} at {game.car.Speed:F2} m/s.");
+                game.StepCommand(new(Pressed: PlayerButtons.Pause));
+                game.StepCommand(new(Pressed: PlayerButtons.Reload));
+                if (game.car.Model != model || game.car.Casual != casual || game.car.Clock != 0 || game.car.Camera != 5)
+                    throw new InvalidOperationException($"Retry changed the selected setup for {Garage[model].Name}.");
+            }
+        }
+        Console.WriteLine($"Verified {records.Count} separate record keys, distinct launches and retry in both modes.");
+    }
+
     static void Handbrake()
     {
         // Use the same 400 ms steering input on entry. Change only how
         // long the lever stays on. Capture peak slip through the release.
-        static (float Degrees, float Speed) Pull(bool coupe, int speed, int duration, int steer = 1)
+        static (float Degrees, float Speed) Pull(int model, int speed, int duration, int steer = 1)
         {
-            Car car = new() { Casual = true, Speed = speed, Heading = .1f, Coupe = coupe };
+            Car car = new() { Casual = true, Speed = speed, Heading = .1f, Model = model };
             float peak = 0, exitSpeed = 0;
             for (int i = 1; i <= 54; i++)
             {
@@ -80,21 +136,21 @@ public sealed partial class ProjectGame
                 throw new InvalidOperationException("Handbrake release did not settle.");
             return (peak * 180 / MathF.PI, exitSpeed);
         }
-        foreach (bool coupe in new[] { false, true })
+        for (int model = 0; model < Garage.Length; model++)
         {
-            var coast = Pull(coupe, 23, 0);
-            var tap = Pull(coupe, 23, 6);
-            var pull = Pull(coupe, 23, 13);
-            var held = Pull(coupe, 23, 24);
-            var fast = Pull(coupe, 34, 24);
+            var coast = Pull(model, 23, 0);
+            var tap = Pull(model, 23, 6);
+            var pull = Pull(model, 23, 13);
+            var held = Pull(model, 23, 24);
+            var fast = Pull(model, 34, 24);
             if (tap.Degrees >= 6 || pull.Degrees <= tap.Degrees + 2 ||
                 held.Degrees <= pull.Degrees + 3 || held.Degrees > 18 ||
                 !(coast.Speed > tap.Speed && tap.Speed > pull.Speed && pull.Speed > held.Speed))
                 throw new InvalidOperationException("Rear lock should build progressively and scrub speed.");
-            if (Pull(coupe, 6, 24).Degrees > 4 || fast.Degrees >= held.Degrees ||
-                Pull(coupe, 23, 24, 0).Degrees > .1f)
+            if (Pull(model, 6, 24).Degrees > 4 || fast.Degrees >= held.Degrees ||
+                Pull(model, 23, 24, 0).Degrees > .1f)
                 throw new InvalidOperationException("Excess handbrake rotation at speed or without steering.");
-            Console.WriteLine($"{(coupe ? "Kestrel GT" : "Lynx RS")} at 23 m/s, 100 / 217 / 400 ms handbrake " +
+            Console.WriteLine($"{Garage[model].Name} at 23 m/s, 100 / 217 / 400 ms handbrake " +
                 $"{tap.Degrees:F2}° / {pull.Degrees:F2}° / {held.Degrees:F2}°, speed after hold {held.Speed:F2} m/s. " +
                 $"At 34 m/s, 400 ms reached {fast.Degrees:F2}°.");
         }
@@ -144,13 +200,13 @@ public sealed partial class ProjectGame
 
     static void TrailBrake()
     {
-        foreach (bool coupe in new[] { false, true })
+        for (int model = 0; model < Garage.Length; model++)
         {
             // Start turning at 90 km/h. Keep the throttle down, apply the
             // independent brake, then allow five ticks for pressure to fall.
             float Turn(float steer, int ticks, float pressure)
             {
-                Car car = new() { Casual = true, Speed = 25, Heading = .04f, Coupe = coupe };
+                Car car = new() { Casual = true, Speed = 25, Heading = .04f, Model = model };
                 for (int i = 0; i < 9; i++) car.Drive(new(steer, 1));
                 float entry = car.Course;
                 for (int i = 0; i < ticks + 5; i++)
@@ -165,11 +221,11 @@ public sealed partial class ProjectGame
             float stick = Turn(.75f, 12, .4f), keys = Turn(1, 8, 1);
             if (!(stick > 1.15f * Turn(.75f, 12, 0) && keys > 1.12f * Turn(1, 8, 0) && Turn(0, 8, 1) == 0))
                 throw new InvalidOperationException("Brake should tighten a turn only while steering.");
-            Console.WriteLine($"{(coupe ? "Kestrel GT" : "Lynx RS")} trail braking, stick {stick:F2}°, keys {keys:F2}°.");
+            Console.WriteLine($"{Garage[model].Name} trail braking, stick {stick:F2}°, keys {keys:F2}°.");
 
             // Repeat the same turn from the same entry speed and steering.
             // Backing off mid-corner should tighten the line without braking.
-            Car entry = new() { Casual = true, Speed = 27, Heading = .05f, Coupe = coupe };
+            Car entry = new() { Casual = true, Speed = 27, Heading = .05f, Model = model };
             for (int i = 0; i < 18; i++) entry.Drive(new(.72f, 1));
             float Exit(float throttle)
             {
@@ -205,9 +261,9 @@ public sealed partial class ProjectGame
 
         // Repeat the same partial-stick entry in both cars. Lifting should
         // settle the rear sooner than keeping power on through the exit.
-        static float Slide(bool coupe)
+        static float Slide(int model)
         {
-            Car power = new() { Casual = true, Coupe = coupe, Speed = 23, Heading = .1f };
+            Car power = new() { Casual = true, Model = model, Speed = 23, Heading = .1f };
             for (int i = 0; i < 22; i++) power.Drive(new(.8f, .8f, Held: PlayerButtons.Jump));
             var lift = power;
             float peak = 0;
@@ -224,7 +280,7 @@ public sealed partial class ProjectGame
                 throw new InvalidOperationException("Slide failed to settle under power.");
             return peak * 180 / MathF.PI;
         }
-        float lynx = Slide(false), kestrel = Slide(true);
+        float lynx = Slide(0), kestrel = Slide(1);
         if (!(lynx > 8 && kestrel > lynx + 1 && kestrel < 16))
             throw new InvalidOperationException("GT should rotate farther under power.");
 
@@ -266,9 +322,9 @@ public sealed partial class ProjectGame
 
     // All three runs use the same steering rule every 150 ms. Only the
     // driver's options for controlling entry speed differ.
-    static (Car Car, int Braking, float Offset, float Peak) KeyboardRun(int stage, bool coupe, Pedals pedals)
+    static (Car Car, int Braking, float Offset, float Peak) KeyboardRun(int stage, int model, Pedals pedals)
     {
-        Car car = new() { Casual = true, Stage = stage, Coupe = coupe };
+        Car car = new() { Casual = true, Stage = stage, Model = model };
         car.Heading = car.Course = MathF.Atan(car.Slope(0));
         var replay = car;
         float peakSpeed = 0, edge = 0;
@@ -298,12 +354,12 @@ public sealed partial class ProjectGame
         return (car, braking, edge, peakSpeed);
     }
 
-    static void CasualRoute(int stage, bool coupe)
+    static void CasualRoute(int stage, int model)
     {
-        string vehicle = coupe ? "Kestrel GT" : "Lynx RS";
-        var flat = KeyboardRun(stage, coupe, Pedals.FullThrottle);
-        var lift = KeyboardRun(stage, coupe, Pedals.LiftOnly);
-        var clean = KeyboardRun(stage, coupe, Pedals.Brake);
+        string vehicle = Garage[model].Name;
+        var flat = KeyboardRun(stage, model, Pedals.FullThrottle);
+        var lift = KeyboardRun(stage, model, Pedals.LiftOnly);
+        var clean = KeyboardRun(stage, model, Pedals.Brake);
         Console.WriteLine($"Casual {Names[stage]} {vehicle}, W / lift / brake crashes {flat.Car.Crashes} / {lift.Car.Crashes} / {clean.Car.Crashes}, " +
             $"ticks from GO {flat.Car.Clock} / {lift.Car.Clock} / {clean.Car.Clock}. " +
             $"S held {clean.Braking / 60f:F2} s, peak {clean.Peak:F2} m/s, max offset {clean.Offset:F2} m.");
@@ -343,9 +399,8 @@ public sealed partial class ProjectGame
     }
 #endif
 
-    static Car DriveRoute(PlayerCommand[] commands, int stage = 0, bool coupe = false)
+    static Car DriveRoute(PlayerCommand[] commands, Car car = default)
     {
-        Car car = new() { Stage = stage, Coupe = coupe };
         foreach (var command in commands) car.Drive(command);
         return car;
     }

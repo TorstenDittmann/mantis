@@ -21,6 +21,7 @@ sealed class Redline : Example
         var corners = State(frames, 342)["vehicle"]!["compression"]!.AsArray().Select(v => (double)v!).ToArray();
         Check.That(corners.Length == 4 && corners.Max() - corners.Min() > .002, "Independent spring travel");
         VerifyPedals(frames);
+        VerifyGarage();
         // Depart under power, coast into the shoulder, settle on the roof, recover.
         var inputs = new System.Text.Json.Nodes.JsonArray();
         for (int i = 1; i <= 611; i++)
@@ -64,6 +65,42 @@ sealed class Redline : Example
                 (int)recovered["timeTicks"]! == 420, "Manual recovery");
             Check.That(JsonSerializer.Serialize(recovered["crush"]) == JsonSerializer.Serialize(hit["crush"]), "Dents survive recovery");
         }
+    }
+
+    void VerifyGarage()
+    {
+        // Hold S across two ticks on snow, browse all cars, launch directly
+        // from the garage and retry without changing the chosen setup.
+        string file = Path.Combine(Scratch, "garage.json"), trace = Path.Combine(Scratch, "garage-run.json");
+        File.WriteAllText(file, """
+            [
+              {"tick":1, "input":{"moveX":1}},
+              {"tick":2, "input":{"moveY":-1}},
+              {"tick":3, "input":{"moveY":-1}},
+              {"tick":4, "input":{"pressed":["vault"]}},
+              {"tick":5, "input":{"pressed":["vault"]}},
+              {"tick":6, "input":{"pressed":["vault"]}},
+              {"tick":7, "input":{"pressed":["vault"]}},
+              {"tick":8, "input":{"moveY":1}},
+              {"tick":90,"input":{"pressed":["pause"]}},
+              {"tick":91,"input":{"pressed":["reload"]}}
+            ]
+            """);
+        var end = Run(0, "--no-build", "--replay", file, "--until", 91, "--verify", "--save", trace);
+        Check.That((bool)end["verified"]!);
+        var frames = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray();
+        string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
+        for (int i = 0; i < cars.Length; i++)
+        {
+            var selected = State(frames, 3 + i)["vehicle"]!;
+            Check.Equal("garage", (string)selected["menu"]!);
+            Check.Equal(cars[i], (string)selected["car"]!);
+        }
+        var initial = State(frames, 8)["vehicle"]!;
+        Check.That((int)initial["camera"]! == 5 && (int)initial["stage"]! == 1 &&
+            (int)initial["countdown"]! == 71 && (string)initial["car"]! == cars[^1], "Launch from garage");
+        Check.That((bool)State(frames, 90)["vehicle"]!["paused"]! && Same(initial, State(frames, 91)["vehicle"]),
+            "A retry should restore the selected car and stage at the countdown");
     }
 
     void VerifyPedals(System.Text.Json.Nodes.JsonArray frames)

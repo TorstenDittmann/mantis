@@ -20,6 +20,26 @@ return await Check.Run(() =>
     var loops = new AudioLoops();
     game.Reset();
 
+    // Switching the garage selection must keep the same live loop key
+    // while changing its tuning. Leave the optional drive recording alone.
+    var pitches = new HashSet<float>();
+    game.StepCommand(new(MoveY: -1));
+    for (int model = 0; model < 5; model++)
+    {
+        loops.Clear();
+        game.Loops(loops);
+        Check.That(loops.Contains("idle") && !loops.Contains("tyres"));
+        for (int i = 0; i < loops.Count; i++)
+        {
+            var (key, sound) = loops[i];
+            if (key == "idle")
+                Check.That(sound.Volume > 0 && sound.Pitch is > 0 and < 2 && pitches.Add(sound.Pitch), model);
+        }
+        game.StepCommand(new(Pressed: Vault));
+    }
+    Check.Equal("Lynx RS", (string)game.VehicleState["car"]!);
+    game.Reset();
+
     double idle = 0, drive = 0, stereo = 0;
     float left = 0, right = 0, peak = 0, boundary = 0;
     bool upshift = false, slide = false, cockpit = false;

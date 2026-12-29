@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// CPU audit of both Redline cars, every stage and camera, and the graphics controls.
+// CPU audit of all Redline cars, every stage and camera, and the graphics controls.
 // Usage: dotnet run -c Release tests/redline-rendering.cs
 #:project ../samples/Redline/Game.csproj
 #:include Support/Check.cs
@@ -17,18 +17,20 @@ return await Check.Run(() =>
 {
     var game = new ProjectGame { Output = new(Width, Height) };
     Scene Draw(float blend = 1) => game.DrawFrame(true, (float)Width / Height, 0, blend);
+    string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
     int count = 0;
     for (int stage = 0; stage < 3; stage++)
-    foreach (bool coupe in new[] { false, true })
+    for (int model = 0; model < cars.Length; model++)
     {
         game.Reset();
-        game.StepCommand(new(MoveX: stage == 2 ? -1 : stage, MoveY: 1, Pressed: Sprint | Reload | (coupe ? Vault : None)));
-        while (game.Tick < 260) game.StepCommand(new(MoveY: 1));
+        for (int i = 0; i < model; i++) game.StepCommand(new(Pressed: Vault));
+        game.StepCommand(new(MoveX: stage == 2 ? -1 : stage, MoveY: 1, Pressed: Sprint | Reload));
+        for (int i = 1; i < 260; i++) game.StepCommand(new(MoveY: 1));
         for (int camera = 0; camera < 7; camera++)
         {
             if (camera > 0) game.StepCommand(new(MoveY: 1, Pressed: Interact));
             var state = game.VehicleState;
-            string name = coupe ? "Kestrel GT" : "Lynx RS";
+            string name = cars[model];
             string label = $"{name}, stage {stage}, camera {camera}";
             Check.Equal(name, (string)state["car"]!);
             Check.Equal(stage, (int)state["stage"]!);
@@ -76,7 +78,7 @@ return await Check.Run(() =>
         game.StepCommand(new(Pressed: Interact));
         Check.Equal(0, (int)game.VehicleState["camera"]!);
     }
-    Console.WriteLine($"Audited {count} High views at {Width}x{Height}, including six cockpits with live mirrors.");
+    Console.WriteLine($"Audited {count} High views at {Width}x{Height}, including {count / 7} cockpits with live mirrors.");
 
     // Replay identical driving commands with and without changing quality.
     // Deliberately leave the comparison game undrawn throughout the run.
@@ -150,14 +152,65 @@ return await Check.Run(() =>
     // A hit on the panel resolves to the command the keyboard would have sent.
     string? Hit(int x, int y) => game.PointerAction(x / 640f, y / 360f);
     Check.That(Hit(320, 180) == null);
-    Check.That(Hit(204, 88) == "Left" && Hit(234, 88) == "Right");
-    Check.That(Hit(128, 183) == "Vault" && Hit(128, 207) == "Sprint");
-    Check.That(Hit(585, 320) == "Reload" && Hit(128, 280) == "Forward");
-    Check.That(Hit(82, 320) == "Pause" && Hit(182, 320) == "Fire");
+    Check.That(Hit(44, 292) == null && Hit(190, 292) == "Right" && Hit(341, 292) == "Left");
+    Check.That(Hit(205, 22) == "Backward" && Hit(76, 216) == "Sprint");
+    Check.That(Hit(183, 216) == "Interact" && Hit(552, 292) == "Forward");
+    Check.That(Hit(290, 22) == "Pause" && Hit(367, 22) == "Fire");
     var beforeHover = game.State;
-    game.PointerHover(204 / 640f, 88 / 360f);
+    game.PointerHover(205 / 640f, 22 / 360f);
     Draw();
     Check.That(JsonNode.DeepEquals(beforeHover, game.State));
+    game.StepCommand(new(MoveY: -1));
+    game.StepCommand(default);
+    Check.Equal("garage", (string)game.VehicleState["menu"]!);
+    // These bindings usually control graphics, assists and handling.
+    // In the garage each must select exactly one car, in any order.
+    PlayerButtons[] shortcuts = [Inventory, Aim, Prone, Sprint, Reload];
+    var sizes = new HashSet<(float Length, float Height)>();
+    Draw();
+    foreach (int model in new[] { 4, 2, 3, 1, 0 })
+    {
+        Check.That(Hit(143, 22) == "Backward" && Hit(290, 22) == "Pause");
+        Check.Equal(shortcuts[model].ToString(), Hit(75 + 120 * model, 292));
+        game.StepCommand(new(Pressed: shortcuts[model]));
+        Check.Equal(cars[model], (string)game.VehicleState["car"]!);
+        Check.Equal("casual", (string)game.VehicleState["handling"]!);
+        Check.Equal(0, (int)game.VehicleState["assist"]!);
+        Check.Equal(-1, (int)game.VehicleState["countdown"]!);
+        var garage = Draw();
+        Check.That(garage.LocalLights.Length > 0 && garage.Weather == null);
+        var audit = GeometryAudit.Inspect(garage, Width, Height);
+        Check.That(!audit.Incomplete && audit.Errors == 0 && audit.Warnings == 0,
+            $"{cars[model]} garage {string.Join(", ", audit.Issues.Select(i => i.Code))}");
+        // Measure the vehicle layer only. A paint swap cannot change these dimensions.
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        foreach (var batch in garage.Batches.Where(b => b.Layers == 2))
+        foreach (var instance in batch.Instances)
+        foreach (var vertex in batch.Mesh.Vertices)
+        {
+            var point = Vector3.Transform(vertex.Position, instance.Model);
+            min = Vector3.Min(min, point);
+            max = Vector3.Max(max, point);
+        }
+        var size = max - min;
+        Check.That(size.Z > 3 && size.Y > 1 && sizes.Add((MathF.Round(size.Z, 2), MathF.Round(size.Y, 2))),
+            $"{cars[model]} missing or duplicate body dimensions {size}");
+        Console.WriteLine($"{cars[model]} garage dimensions {size.Z:F2} x {size.X:F2} x {size.Y:F2} m.");
+    }
+    var angles = new HashSet<int>();
+    for (int i = 0; i < 4; i++)
+    {
+        Check.That(angles.Add(Draw().CameraShot));
+        game.StepCommand(new(Pressed: Interact));
+    }
+    game.StepCommand(new(MoveX: -1));
+    Check.Equal(cars[^1], (string)game.VehicleState["car"]!);
+    game.StepCommand(new(Pressed: Vault));
+    Check.Equal(cars[0], (string)game.VehicleState["car"]!);
+    game.StepCommand(new(MoveY: -1));
+    game.StepCommand(default);
+    Check.Equal("stage", (string)game.VehicleState["menu"]!);
     game.StepCommand(new(Pressed: Pause));
     Draw();
     Check.That(Hit(128, 88) == "Inventory" && Hit(128, 145) == "Prone");
@@ -168,11 +221,12 @@ return await Check.Run(() =>
     game.StepCommand(new(Pressed: Pause));
     game.StepCommand(new(Pressed: Reload));
     Draw();
-    Check.That(Hit(585, 320) == "Crouch" && Hit(128, 280) == "Forward");
+    Check.Equal(0, (int)game.VehicleState["camera"]!);
+    Check.Equal("Forward", Hit(552, 292));
     game.StepCommand(new(Pressed: Use));
     game.StepCommand(new(MoveY: 1));
     Draw();
-    Check.That(Hit(128, 280) == null && Hit(542, 24) == "Pause");
+    Check.That(Hit(552, 292) == null && Hit(542, 24) == "Pause");
     for (int i = 1; i < 72; i++) game.StepCommand(default);
     Check.Equal(0, (int)game.VehicleState["countdown"]!);
     Check.Equal(5, (int)game.VehicleState["camera"]!);
