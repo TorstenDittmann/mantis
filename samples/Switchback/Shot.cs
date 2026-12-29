@@ -18,7 +18,7 @@ internal readonly record struct Shot(Vector3 Eye, Vector3 Target, Vector3 Up, fl
         var look = Unit(from.Target - from.Eye);
         var lean = Unit(from.Up + (up - from.Up) * .11f);
         var way = Unit(look + (Unit(ahead - lean * .12f) - look) * .13f);
-        float field = from.Field + (.9f + .006f * speed + (boosting ? .16f : 0) - from.Field) * .06f;
+        float field = from.Field + (.9f + .005f * MathF.Min(52, speed) + (boosting ? .10f : 0) - from.Field) * .06f;
         // Watch a fall from where it began.
         if (lost) return new(from.Eye + (car + new Vector3(0, 4, 0) - way * 9 - from.Eye) * .03f, from.Target + (car - from.Target) * .12f, lean, field);
         var back = Unit(way - lean * Dot(way, lean));

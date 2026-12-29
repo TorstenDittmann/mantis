@@ -251,7 +251,15 @@ public sealed class ProjectGame : CommandGame, IRewindableGame, IProfileGame
         float speed = MathF.Sqrt(Dot(body.Velocity, body.Velocity));
         var place = Track.At(_along);
         bool lost = _lost > 0;
-        var ahead = speed > 4 ? Unit(Forward + Unit(body.Velocity) * 1.2f) : Forward;
+        // Keep looking over the rear wing while reversing. Blending opposite vectors
+        // here used to send the camera around the car as it crossed 4 m/s.
+        var ahead = Forward;
+        if (speed > 2)
+        {
+            var travel = Unit(body.Velocity);
+            float influence = Easing.Smooth((speed - 2) / 5) * Easing.Smooth(Dot(ahead, travel) * 2);
+            ahead = Unit(ahead + travel * (1.2f * influence));
+        }
         if (lost) ahead = Unit(_shot.Target - _shot.Eye);
         _shot = Shot.Follow(_shot, body.Position, ahead, lost ? Vector3.UnitY : place.Up, speed, _boosting, lost);
     }

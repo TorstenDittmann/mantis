@@ -495,6 +495,10 @@ internal sealed partial class Stage
         float travelX = p.Rear.X;
         p = p with { Rear = p.Rear - X*origin };
         var cam = Camera.For(p);
+        // Widen vertical coverage on narrow screens before projecting the
+        // implosion and the rider's foreground mask through the same lens.
+        if (aspect < 1.55f)
+            cam = cam with { Degrees = Min(102, 360 / PI * Atan(Tan(cam.Degrees * PI / 360) * 1.55f / aspect)) };
         scene.Batches.Clear();
         scene.CameraShot = cam.Cut;
         float t = p.T;

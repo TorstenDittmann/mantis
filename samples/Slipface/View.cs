@@ -29,7 +29,7 @@ internal sealed class View : IDisposable
     private readonly List<Batch> _still = [];
     private readonly Stones[] _stones;
     private readonly (string Id, Mesh Mesh, RenderPass Passes)[] _body, _wheel, _axle;
-    private readonly Mesh _lampOn, _puff, _flakes;
+    private readonly Mesh _lampOn, _tailOn, _puff, _flakes;
     private readonly ShaderMaterial _tread;
     private readonly Instruments _instruments = new();
     // The prints in pieces, by their first step, how many they have and whether they fade at their beginning.
@@ -81,6 +81,7 @@ internal sealed class View : IDisposable
         _wheel = Dress("truck", "wheel");
         _axle = Dress("truck", "axle");
         _lampOn = Shade(Scenes.Part("truck", "body-lamp"), Lamp(9));
+        _tailOn = Shade(Scenes.Part("truck", "body-tail"), Lamp(3.5f));
 
         float camp = Land.Height(Ger.X, Ger.Y);
         var here = CreateRotationY(.42f) * CreateTranslation(Ger.X, camp + .1f, Ger.Y);
@@ -223,7 +224,11 @@ internal sealed class View : IDisposable
         _globals["soil"] = new(.35f + .45f * Land.Smooth(z / 220), .9f * Land.Smooth((z - 285) / 70) * (1 - .35f * Land.Smooth((z - 480) / 100)), .85f * Land.Smooth((z - 440) / 130), 0);
         bool lit = game.Progress > .52f;
         Instance[] here = [new(frame, new(1, .93f, .78f, 1))];
-        foreach (var (id, mesh, passes) in _body) _scene.Batches.Add(new(lit && id == "body lamp" ? _lampOn : mesh, here) { Passes = passes, Id = id });
+        foreach (var (id, mesh, passes) in _body)
+        {
+            var part = lit ? id switch { "body lamp" => _lampOn, "body tail" => _tailOn, _ => mesh } : mesh;
+            _scene.Batches.Add(new(part, here) { Passes = passes, Id = id });
+        }
         var wheels = new Matrix4x4[game.Vehicle.WheelCount];
         for (int i = 0; i < wheels.Length; i++) wheels[i] = Frame(game.Pose(1 + i, blend));
         foreach (var (id, mesh, passes) in _wheel)
@@ -242,7 +247,12 @@ internal sealed class View : IDisposable
         {
             float power = Land.Smooth((game.Progress - .52f) / .2f);
             foreach (float side in (ReadOnlySpan<float>)[-.73f, .73f])
+            {
                 lights.Add(LocalLight.Spot(Vector3.Transform(new(side, .47f, 2.75f), frame), new Vector3(1, .84f, .60f) * (6 + 60 * power), 60, Vector3.TransformNormal(new(side * .06f, -.085f, 1), frame), .16f, .44f, shadows: side > 0));
+                // A little of the rear lamps' red light catches in the ruts at dusk.
+                lights.Add(LocalLight.Point(Vector3.Transform(new(CopySign(.87f, side), .15f, -2.89f), frame),
+                    new Vector3(.34f, .016f, .006f) * power, 2.2f) with { Specular = 0 });
+            }
         }
         float camp = Land.Height(Ger.X, Ger.Y);
         if (Vector3.Distance(pose.Position, new(Ger.X, camp, Ger.Y)) < 160)

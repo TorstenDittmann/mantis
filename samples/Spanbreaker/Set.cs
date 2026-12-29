@@ -10,6 +10,7 @@ internal struct Frame
     public float Ticks, Clock, Time, Film, Chase, ChaseHeight, Surge, Shake;
     public int View, Cuts;
     public bool LookBack;
+    public readonly bool Inside => View == 2 && Phase == Phase.Race && !LookBack && Riders[Race.Player].Down <= 0;
 }
 
 // The race on the film's set. The bridge, the city and the machine are drawn by the film's own code at the story's
@@ -23,6 +24,8 @@ internal sealed partial class Stage
     private LocalLight[] raceLights = [];
     private Rig[] pack = [];
     private Rig packShade = null!, cellCore = null!, cellHalo = null!, burner = null!;
+    private Rig dashboard = null!, needles = null!;
+    private Mesh sleeves = null!;
     private ParticleEmitter[] tires = [];
     private readonly List<(int Id, ParticleEmitter Burst)> bursts = [];
     private ParticleEmitter[]? raceEffects;
@@ -46,6 +49,7 @@ internal sealed partial class Stage
         // The leathers are fitted to the player's arms on every frame. Rivals wear a copy in the riding position.
         var still = new Mesh([.. leathers.Mesh.Vertices], leathers.Mesh.Indices)
             { Maps = leathers.Mesh.Maps, Uv1 = leathers.Mesh.Uv1, Shading = leathers.Mesh.Shading, Material = leathers.Mesh.Material };
+        sleeves = Sleeves(leathers.Mesh);
         const int n = Race.Rivals;
         pack =
         [
@@ -67,7 +71,73 @@ internal sealed partial class Stage
         flame.Oval(Ice, Ivory, V(-.36f, 0, 0), V(.42f, .028f, .028f), 14);
         flame.Oval(Plasma, Blue, V(-.62f, 0, 0), V(.72f, .05f, .05f), 14);
         burner = new("boostFlame", flame.Build([]), 2 * Race.Field);
+        EquipDashboard();
         tires = [Spray(3, 0, 0), Spray(4, 0, 0)];
+    }
+
+    // The helmet camera is behind the rider's collar. Keep the moving sleeves without
+    // drawing the inside of the chest across the gauges. UV1 holds the standing suit's XY.
+    private static Mesh Sleeves(Mesh suit)
+    {
+        var keep = new List<uint>();
+        var flat = suit.Uv1!;
+        var indices = suit.Indices;
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            uint a = indices[i], b = indices[i + 1], c = indices[i + 2];
+            var p = (flat[a] + flat[b] + flat[c]) / 3;
+            if (Abs(p.X) > .2f && p.Y is > -.18f and < .4f) keep.AddRange([a, b, c]);
+        }
+        // Sharing the vertex buffer also shares every update from Leathers.Flex.
+        return new(suit.Vertices, [.. keep]) { Maps = suit.Maps, Uv1 = flat, Shading = suit.Shading, Material = suit.Material };
+    }
+
+    // Both dials tilt toward the rider under the lip of the fairing.
+    private static readonly Vector3 DialCenter = V(1.098f, .731f, 0), DialNormal = Unit(V(-1, .54f, 0));
+    private static readonly Vector3 DialUp = Vector3.Cross(DialNormal, Z);
+    private const float Sweep = 2.32f;
+
+    private void EquipDashboard()
+    {
+        var m = new Model();
+        var n = DialNormal;
+        m.Loft(Alloy, Gun, DialUp, 48, (DialCenter - n * .104f, .035f, .122f),
+            (DialCenter - n * .014f, .057f, .126f), (DialCenter, .052f, .118f));
+        foreach (int side in Sides)
+        {
+            var p = DialCenter + Z * (.048f * side);
+            m.Tube(Steel, Edge, p, p + n * .004f, .041f, 40);
+            m.Tube(Rubber, Dark, p + n * .004f, p + n * .005f, .038f, 40);
+            m.Tube(Alloy, Edge, p + n * .005f, p + n * .010f, .005f, 12);
+            for (int tick = 0; tick <= 12; tick++)
+            {
+                float angle = Sweep * (tick / 6f - 1);
+                var radial = DialUp * Cos(angle) + Z * Sin(angle);
+                var tangent = Z * Cos(angle) - DialUp * Sin(angle);
+                bool warning = side < 0 ? tick >= 10 : tick <= 2;
+                m.Panel(warning ? Amber : Teal, warning ? Brass : Blue, p + radial * .031f + n * .006f,
+                    tangent * -.003f, radial * (tick % 3 == 0 ? .009f : .005f));
+            }
+        }
+        // A matte housing keeps the blue headlight reflections off the dial faces.
+        dashboard = new("instruments", m.Build([], (finish, mesh) => finish is Rubber or Alloy or Steel
+            ? new Mesh(mesh.Vertices, mesh.Indices) { Material = new PbrMaterial(Vector4.One, .05f, .91f) } : mesh));
+        var pointer = new Model();
+        pointer.Panel(Ice, Ivory, DialUp * .012f, Z * -.003f, DialUp * .032f);
+        needles = new("needles", pointer.Build([]), 2);
+    }
+
+    private void Instruments(in Ride bike, in Rider me)
+    {
+        dashboard.Put(bike.Chassis);
+        dashboard.Draw(scene, RenderPass.Color);
+        for (int i = 0; i < 2; i++)
+        {
+            float fraction = Math.Clamp(i == 0 ? me.Speed / Rider.BoostTop : me.Charge, 0, 1);
+            var pivot = DialCenter + Z * (.048f * Sides[i]) + DialNormal * .008f;
+            needles.Put(CreateFromAxisAngle(DialNormal, Sweep * (1 - 2 * fraction)) * CreateTranslation(pivot) * bike.Chassis, i);
+        }
+        needles.Draw(scene, RenderPass.Color);
     }
 
     /// <summary>A rider's place and lean in the terms of the film's bike.</summary>
@@ -120,9 +190,16 @@ internal sealed partial class Stage
         bike = bike with { Rear = bike.Rear - X * origin };
         var actor = bike with { T = film, Fold = S(24.94f, 30, film) };
         var cam = View(f, bike);
+        if (f.Inside && aspect < 1.25f)
+        {
+            // Preserve the span of the handlebars on a square display.
+            float field = 2 * Atan(Tan(cam.FieldOfView * .5f) * Min(1.4f, 1.25f / aspect));
+            cam = cam with { FieldOfView = field };
+        }
         scene.Batches.Clear();
-        scene.CameraShot = shotBase + 1000 * f.Cuts;
-        scene.ViewProjection = new CameraPose(cam.Eye, cam.Target, cam.FieldOfView, cam.Roll).ViewProjection(aspect, .103f, 930);
+        // A crash takes the viewer out of the helmet, even without a view button press.
+        scene.CameraShot = shotBase + 1000 * f.Cuts + (f.Inside ? 1 : 0);
+        scene.ViewProjection = new CameraPose(cam.Eye, cam.Target, cam.FieldOfView, cam.Roll).ViewProjection(aspect, f.Inside ? .18f : .103f, 930);
         // The film's helpers ask which shot they are in. Shot 3 is the ride behind the bike.
         var camera = new Camera(cam.Eye, cam.Target, cam.FieldOfView * 180 / PI, 3);
         var forward = Unit(cam.Target - cam.Eye);
@@ -132,7 +209,7 @@ internal sealed partial class Stage
         Vector3 hero = bike.World(V(.72f, .51f, 0));
         float speed = me.Down > 0 ? me.Speed * .4f : me.Speed;
         scene.Temporal = temporal ? new TemporalAntialiasing(.86f) { JitterScale = 0, ShareDepth = true } : null;
-        scene.MotionBlur = fast ? null : new MotionBlur(.2f);
+        scene.MotionBlur = fast ? null : new MotionBlur(f.Inside ? .11f : .2f);
         scene.Lighting = new(CreateTranslation(-hero) * Lighting.DirectionalShadow(Vector3.Zero, sun, 14), new(cam.Eye, seconds),
             new(sun, .546f), default, new(.067f, .11f, .184f, .0021f));
         scene.HdrExposure = -.7f;
@@ -150,13 +227,18 @@ internal sealed partial class Stage
         dome[0] = new(CreateScale(810) * CreateTranslation(cam.Eye), Vector4.One);
         var clouds = lightning < .001f ? sky : new Mesh(sky.Vertices, sky.Indices) { Shading = squall.With("strike", lightning) };
 
-        bool inside = f.View == 2 && f.Phase == Phase.Race && !f.LookBack && me.Down <= 0;
         frame.Put(bike.Chassis); fork.Put(bike.Axles);
         var spin = CreateRotationZ(-(x + 6000) / Radius);
         wheels.Put(spin * bike.Axles);
         front.Put(spin * CreateTranslation(Wheelbase, 0, 0) * bike.Axles);
         wheels.Draw(scene); front.Draw(scene); frame.Draw(scene); fork.Draw(scene);
-        if (!inside) PoseRider(bike);
+        PoseRider(bike, f.Inside);
+        if (f.Inside)
+        {
+            int suit = scene.Batches.FindIndex(b => b.Mesh == leathers.Mesh);
+            scene.Batches[suit] = scene.Batches[suit] with { Mesh = sleeves };
+            Instruments(bike, me);
+        }
         Heat(bike);
         DrawPack(f, bike);
         traffic.DrawQueue(scene, race, f.Time, me.S, lights, origin);
@@ -249,10 +331,13 @@ internal sealed partial class Stage
         if (f.LookBack)
             return new(V(p.Rear.X + 3.6f, ground.Y + 1.95f, f.Chase) + jolt, V(p.Rear.X - 9, ground.Y + 1.2f, f.Chase * .9f), 1.12f);
         // The road stays level while the bike leans. A little of the lean and of the line leaks into the camera.
-        if (f.View == 2 && f.Phase == Phase.Race && me.Down <= 0)
+        if (f.Inside)
         {
-            var head = p.World(V(.98f, .97f, 0));
-            return new(head + jolt * .5f, head + V(10, -1.15f + 6 * Sin(p.Pitch) + me.Fork * 4, -3 * Sin(p.Yaw)), 1.24f + .04f * boost, .5f * p.Bank);
+            // Set back from the visor to see both grips. Dampen the roll and suspension kick
+            // so the rider can still read the road through corners and on landing.
+            var head = p.World(V(.661f + .024f * boost, .957f - .032f * boost, 0));
+            var gaze = V(10, -1.8f + 7 * Sin(p.Pitch) + me.Fork * 2, -4 * Sin(p.Yaw));
+            return new(head + jolt * .28f, head + gaze, 1.24f + .04f * boost, .43f * p.Bank);
         }
         // High enough to see the traffic over the rider's head.
         bool far = f.View == 1;

@@ -313,14 +313,28 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
         ahead = new(ahead.X * cos - ahead.Z * sin, 0, ahead.X * sin + ahead.Z * cos);
         float lift = .24f - _pitch * .8f, reach = 9.4f;
         var target = body.Position + new Vector3(0, 1.15f, 0) + ahead * 1.4f;
-        var eye = body.Position + new Vector3(0, .9f, 0) - ahead * (reach * Cos(lift)) + new Vector3(0, reach * Sin(lift), 0);
-        eye.Y = MathF.Max(eye.Y, _loose.Surface.Height(eye.X, eye.Z) + .7f);
-        if (follow >= 1) return new(eye, target, .92f);
-        // The mouse answers at once. The rest follows softly.
-        float quick = _idle < 20 ? .3f : follow;
-        eye = PortableMath.Lerp(_camera.Eye, eye, quick);
-        eye.Y = MathF.Max(eye.Y, _loose.Surface.Height(eye.X, eye.Z) + .55f);
-        return new(eye, PortableMath.Lerp(_camera.Target, target, .28f), .92f);
+        float radius = reach * Cos(lift), height = body.Position.Y + .9f + reach * Sin(lift);
+        if (follow < 1)
+        {
+            // Follow the shorter arc around the cab. A quick turn shouldn't cut across the bed.
+            var offset = _before[0].Position - _camera.Eye;
+            float old = Atan2(offset.X, offset.Z), delta = Atan2(ahead.X, ahead.Z) - old;
+            float quick = _idle < 20 ? .3f : follow;
+            (sin, cos) = SinCos(old + IEEERemainder(delta, Tau) * quick);
+            ahead = new(sin, 0, cos);
+            height = PortableMath.Lerp(_camera.Eye.Y, height, quick);
+            target = PortableMath.Lerp(_camera.Target, target, .28f);
+        }
+        var eye = (body.Position - ahead * radius) with { Y = height };
+        // A dune between the eye and the truck can hide the wheels even if the eye is above ground.
+        var center = body.Position + Vector3.UnitY * .3f;
+        for (int i = 1; i <= 8; i++)
+        {
+            float t = i / 8f;
+            var point = PortableMath.Lerp(center, eye, t);
+            eye.Y += Max(0, _loose.Surface.Height(point.X, point.Z) + .65f - point.Y) / t;
+        }
+        return new(eye, target, .92f);
     }
 
     private JointPose Now(int body)
