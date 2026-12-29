@@ -316,6 +316,19 @@ export function bindCommands(canvas, game, host) {
             look(e.movementX, e.movementY);
     });
 
+    // Hit testing is independent of held buttons and never adds input to the recording.
+    if (!party && canvas.dataset.pointer === 'free' && game.PointerHover) {
+        function hover(x, y) {
+            canvas.style.cursor = game.PointerHover(x, y) ? 'pointer' : '';
+        }
+        canvas.addEventListener('pointermove', e => {
+            if (e.pointerType === 'touch' || !editor.hidden) return;
+            const box = canvas.getBoundingClientRect();
+            if (box.width && box.height) hover((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+        });
+        canvas.addEventListener('pointerleave', () => hover(-1, -1));
+    }
+
     // Touch look is independent of the held movement pad and action buttons.
     canvas.onpointerdown = e => {
         const box = canvas.getBoundingClientRect();

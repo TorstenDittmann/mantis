@@ -159,6 +159,8 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// mouse and touch input. The host records the action in the next command. Do not change game state here.
     /// </summary>
     public virtual string? PointerAction(float x, float y) => null;
+    /// <summary>Update browser hover feedback only. Never use the pointer position for simulation or command playback.</summary>
+    public virtual void PointerHover(float x, float y) { }
     /// <summary>
     /// Whether the player's last input came from a controller, so that hints can show its buttons. The live hosts set it.
     /// It isn't part of a recording, so use it only for what is drawn, never for what happens.

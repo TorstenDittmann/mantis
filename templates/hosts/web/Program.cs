@@ -325,6 +325,14 @@ internal static partial class Program
         _session.Game is CommandGame { IsComplete: false, WantsTextInput: false } game
             ? game.PointerAction((float)x, (float)y) : null;
 
+    [JSExport]
+    public static bool PointerHover(double x, double y)
+    {
+        if (_session.Game is not CommandGame { IsComplete: false, WantsTextInput: false } game) return false;
+        game.PointerHover((float)x, (float)y);
+        return game.PointerAction((float)x, (float)y) != null;
+    }
+
     private static IReadOnlyList<TouchButton>? _touchButtons;
 
     /// <summary>The buttons for a touch screen as [action, label] pairs in JSON, or null while the game keeps its list.</summary>
