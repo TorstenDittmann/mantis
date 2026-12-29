@@ -10,16 +10,8 @@ namespace MantisProject;
 internal static class Oilskins
 {
     // Work in millimetres until the mesh is cut. The wrist is the pivot shared by the glove and coat.
-    public static Vector3 Wrist(bool overhand) => Bend(new(-6, 32, 81), overhand) * .001f;
-
-    // An overhand torch grip deviates towards the thumb. Keep the contact patch on
-    // the cylinder fixed while turning the heel and the wrist towards the elbow.
-    private static Vector3 Bend(Vector3 p, bool overhand)
-    {
-        if (!overhand) return p;
-        float angle = .73f * Sea.Smooth(27, 98, p.Z);
-        return Transform(p, Quaternion.CreateFromAxisAngle(UnitY, angle));
-    }
+    public static readonly Vector3 Wrist = new(-.006f, .032f, .081f);
+    public static readonly Vector3 TorchWrist = new(-.059f, -.034f, .058f);
 
     private static readonly Vector3 Hide = new(.149f, .077f, .037f), Edge = new(.065f, .032f, .017f),
         Rubber = new(.022f, .027f, .033f), Canvas = new(.046f, .063f, .078f),
@@ -39,9 +31,81 @@ internal static class Oilskins
         return new(new(new Atlas(image.Width, image.Height, pixels)), maps.Normal);
     }
 
-    public static Mesh Glove(SurfaceMaps leather, float radius, bool overhand = false)
+    // Right hand cradling a torch. X points to the lens, Y to the switch and
+    // Z out through the back of the hand. The heel drops below the tail cap.
+    public static Mesh TorchGrip(SurfaceMaps leather)
     {
-        var glove = new Pattern(248, overhand);
+        var glove = new Pattern(248);
+        glove.Loft(UnitY, 40, .77f, null,
+            new(new(-74, -45, 72), 22, 20, Edge), new(new(-60, -35, 59), 31, 26, Hide),
+            new(new(-52, -29, 52), 32, 25, Edge), new(new(-47, -25, 48), 34, 26, Hide),
+            new(new(-42, -20, 44), 34, 24, Hide), new(new(-31, -13, 39), 35, 23, Hide),
+            new(new(-14, -6, 36), 33, 21, Hide), new(new(2, -2, 35), 30, 20, Hide),
+            new(new(18, 1, 34), 26, 18, Hide), new(new(31, 2, 33), 22, 15, Hide),
+            new(new(40, 2, 32), 16, 11, Hide), new(new(44, 1, 32), 7, 5, Edge));
+
+        // Reinforced saddle between the thumb and index finger. The thumb lies
+        // along the top of the barrel and the pad reaches the switch.
+        glove.Loft(UnitZ, 32, .85f, (p, a) =>
+        {
+            // A darker patch follows the inside of the thumb web. Pucker the
+            // bound edge where the suede meets the outer hide.
+            float border = a - 4.12f - .24f * Sin(p.X * .07f);
+            float patch = Sea.Smooth(-.13f, .13f, -border) * Sea.Smooth(2.7f, 3.1f, a)
+                * (1 - Sea.Smooth(10, 15, p.X));
+            float seam = Exp(-Pow(border * 7, 2)) * (1 - Sea.Smooth(9, 18, p.X));
+            p.Y += seam * 1.2f;
+            return (p, 1 - .5f * patch + .32f * seam);
+        },
+            new(new(-48, -7, 42), 14, 12, Edge), new(new(-39, 3, 34), 21, 19, Hide),
+            new(new(-28, 13, 28), 19, 19, Hide), new(new(-19, 20, 21), 19, 18, Hide),
+            new(new(-9, 27, 14), 17, 16, Hide), new(new(0, 31, 7), 16, 16, Hide),
+            new(new(9, 33, 0), 15, 15, Hide), new(new(15, 33, -5), 14, 14, Hide * .72f),
+            new(new(17, 33, -7), 15, 14, Hide), new(new(22, 33, -11), 14, 14, Hide),
+            new(new(25, 33, -12), 13, 13, Hide * .68f), new(new(28, 33, -13), 13, 13, Hide),
+            new(new(36, 31, -16), 12, 12, Hide), new(new(42, 29, -17), 11, 11, Hide),
+            new(new(46, 28, -17), 9, 9, Hide), new(new(49, 27, -17), 6, 6, Hide),
+            new(new(51, 26, -17), 1, 1, Edge));
+
+        Finger(32, 11.7f, 2, 4);
+        Finger(9, 12, 1, 10);
+        Finger(-14, 11.4f, 2, 5);
+        Finger(-35, 10, 3, -6);
+        void Finger(float x, float width, float drift, float reach)
+        {
+            // The proximal joints descend in an arc towards the little finger.
+            // The tips curl back up the inside, out of line with the knuckles.
+            Section At(float y, float z, float w, Vector3 dye)
+            {
+                float curl = Sea.Smooth(18, 56, 32 - z);
+                return new(new(x + drift * curl, y + reach * curl + Min(0, (x - 24) * .15f) * (1 - curl), z),
+                    width * w, width * w * .96f, dye);
+            }
+            glove.Loft(UnitX, 20, .82f, (p, a) => (p, .6f + .4f * Abs(Sin(a))),
+                At(10, 32, 1.08f, Edge), At(-3, 34, 1.13f, Hide), At(-13, 31, 1.02f, Hide),
+                At(-20, 23, 1, Hide), At(-24, 17, 1, Hide), At(-26, 13, .96f, Edge),
+                At(-27, 9, 1, Hide), At(-28, -6, 1, Hide), At(-25, -14, .98f, Hide),
+                At(-21, -20, .93f, Hide * .72f), At(-16, -23, .9f, Edge), At(-11, -26, .97f, Hide),
+                At(-5, -27, .96f, Hide), At(2, -26, .92f, Hide * .9f), At(6, -25, .78f, Hide),
+                At(9, -24, .51f, Hide), At(10, -24, .08f, Hide));
+        }
+        return glove.Cut(leather, .89f);
+    }
+
+    public static SkinPose RailGrip(SurfaceMaps leather)
+    {
+        var closed = Glove(leather, 25);
+        var open = Glove(leather, 25, reaching: true);
+        var release = new MorphTarget("release",
+            [.. open.Vertices.Zip(closed.Vertices, (a, b) => a.Position - b.Position)],
+            [.. open.Vertices.Zip(closed.Vertices, (a, b) => a.Normal - b.Normal)]);
+        return new SkinnedModel([SkinPart.Rigid("rail", closed, 0, release)],
+            [new("palm", -1, Zero, Quaternion.Identity, One)], []).CreatePose();
+    }
+
+    public static Mesh Glove(SurfaceMaps leather, float radius, bool lever = false, bool reaching = false)
+    {
+        var glove = new Pattern(248);
         // From the heel to the knuckles. Flatten the underside over the handle, fan out
         // the metacarpals, and let the little finger fall behind the other three.
         float extra = radius - 17;
@@ -92,9 +156,22 @@ internal static class Oilskins
             // distal pad turns in below the bar and flattens against the underside.
             Section At(float y, float z, float w, float d, Vector3 dye)
             {
+                if (reaching)
+                {
+                    // Unroll each digit from the knuckle over the far side of
+                    // the rail. The little finger stays slightly more curled.
+                    float arc = Atan2(-z, y);
+                    if (arc < -1) arc += MathF.Tau;
+                    float curl = Max(0, arc / 3.55f);
+                    float lift = 42 + height - (29 - reach) * curl * curl;
+                    float tip = (24 + reach * .48f) * arc;
+                    return new(new(x * (1 + .14f * curl), lift, -tip), w * width, d * width, dye);
+                }
                 float bend = Math.Clamp((18 - y) / 44, 0, 1);
-                return new(new(x + tuck * bend, y + height * (1 - bend) + extra * Math.Clamp(y / 22, -1, 1),
-                    z + reach * bend * bend - extra * Math.Clamp(-z / 24, 0, 1)), w * width, d * width, dye);
+                // A flat pair of levers is taller and narrower than the round rail.
+                float drop = lever ? 8 * Sea.Smooth(0, 25, -y) : 0;
+                return new(new(x + tuck * bend, y - drop + height * (1 - bend) + extra * Math.Clamp(y / 22, -1, 1),
+                    z + reach * bend * bend - extra * Math.Clamp(-z / 24, 0, 1) + (lever ? 3 * bend + 11 * Sea.Smooth(16, 25, -y) : 0)), w * width, d * width, dye);
             }
             glove.Loft(UnitX, 16, .85f, (p, a) => (p, .64f + .36f * Abs(Sin(a))),
                 At(33, 14, 1.15f, 1, Edge), At(35, 1, 1.07f, 1.22f, Hide), At(33, -11, 1.02f, 1.18f, Hide),
@@ -107,7 +184,11 @@ internal static class Oilskins
         }
 
         // Sweep the thumb from the fleshy base on the palm side to oppose the index.
-        glove.Loft(UnitX, 20, .84f, null,
+        glove.Loft(UnitX, 20, .84f, (p, _) =>
+        {
+            float open = reaching ? 1 - Sea.Smooth(-24, 19, p.Y) : 0;
+            return (p + new Vector3(12, 4, 27) * open, 1);
+        },
             new(new(17, 28, 60), 14, 13, Edge), new(new(25, 23, 50), 20, 19, Hide),
             new(new(31, 19, 42), 19, 18, Hide), new(new(38, 14, 34 + extra), 16, 17, Hide),
             new(new(43, 9, 30 + extra), 15, 14, Hide), new(new(45, 3, 28 + extra), 14, 13, Hide),
@@ -117,7 +198,9 @@ internal static class Oilskins
         return glove.Cut(leather, .89f);
     }
 
-    public static Mesh Sleeve(SurfaceMaps coat)
+    public const float Forearm = .285f, UpperArm = .32f;
+
+    public static SkinPose Sleeve(SurfaceMaps coat)
     {
         var sleeve = new Pattern(390);
         // A low neoprene seal goes under the cuff. Keep its inside closed as the wrist pivots.
@@ -154,18 +237,30 @@ internal static class Oilskins
             At(135, 63, Canvas), At(140, 62, Canvas), At(141, 61, Rubber), At(143, 60, Shell * .55f),
             At(149, 59, Shell * .72f), At(163, 65, Shell), At(177, 67, Shell), At(186, 66, Shell),
             At(206, 60, Shell * .69f), At(217, 63, Shell), At(236, 72, Shell), At(245, 72, Shell),
-            At(261, 67, Shell * .8f), At(287, 73, Shell), At(305, 70, Shell * .8f),
-            At(315, 67, Edge), At(320, 72, Canvas), At(345, 78, Canvas), At(367, 76, Canvas),
-            At(371, 74, Rubber), At(374, 74, Shell * .65f), At(390, 78, Shell), At(432, 82, Shell),
-            // Continue the upper sleeve behind the near plane when looking straight down
-            // at a world-space grip. The wrist and forearm keep their original scale.
-            At(480, 78, Shell * .82f), At(510, 83, Shell), At(620, 86, Shell), At(1190, 87, Shell));
-        return sleeve.Cut(coat, .87f);
+            At(251, 70, Shell * .86f), At(262, 69, Shell * .74f), At(272, 76, Shell),
+            At(280, 78, Shell), At(288, 80, Shell * .86f), At(296, 78, Shell * .71f),
+            At(305, 76, Shell * .8f), At(315, 73, Edge), At(320, 78, Canvas), At(345, 81, Canvas),
+            At(367, 76, Canvas), At(371, 74, Rubber), At(374, 74, Shell * .65f), At(390, 78, Shell),
+            At(432, 82, Shell), At(480, 78, Shell * .82f), At(510, 83, Shell), At(615, 87, Shell));
+
+        // Keep the seal fitted to the wrist. Let fabric on both sides of the elbow
+        // share the bend before the sleeve turns back towards the shoulder.
+        var cut = sleeve.Cut(coat, .87f);
+        var elbow = UnitZ * Forearm;
+        var arm = new SkinnedModel(cut,
+            [new("forearm", -1, Zero, Quaternion.Identity, One), new("elbow", 0, elbow, Quaternion.Identity, One)],
+            [0, 1], [Matrix4x4.Identity, Matrix4x4.CreateTranslation(-elbow)],
+            [.. cut.Vertices.Select(v =>
+            {
+                float weight = Sea.Smooth(Forearm - .088f, Forearm + .088f, v.Position.Z);
+                return new SkinWeights(0, 1, 0, 0, new(1 - weight, weight, 0, 0));
+            })], []);
+        return arm.CreatePose();
     }
 
     private readonly record struct Section(Vector3 Center, float Width, float Depth, Vector3 Dye);
 
-    private sealed class Pattern(float tile, bool overhand = false)
+    private sealed class Pattern(float tile)
     {
         private readonly List<Vertex> _points = [];
         private readonly List<uint> _faces = [];
@@ -190,7 +285,7 @@ internal static class Oilskins
                     float a = MathF.Tau * i / sides;
                     var p = r.Center + right * (r.Width * Curve(Cos(a))) + up * (r.Depth * Curve(Sin(a)));
                     var (at, tone) = shape?.Invoke(p, a) ?? (p, 1);
-                    points[row, i] = (Bend(at, overhand), tone);
+                    points[row, i] = (at, tone);
                 }
             }
             float along = 0;
@@ -211,6 +306,9 @@ internal static class Oilskins
                     _faces.AddRange([a, a + 1, b, b, a + 1, b + 1]);
                 }
             }
+            uint last = first + (uint)((rings.Length - 1) * (sides + 1));
+            for (uint i = 1; i + 1 < sides; i++)
+                _faces.AddRange([first, first + i + 1, first + i, last, last + i, last + i + 1]);
         }
 
         public Mesh Cut(SurfaceMaps fabric, float roughness) => new([.. _points], [.. _faces])

@@ -58,8 +58,11 @@ public struct Crossing
     /// <summary>The captain has the case, and this many doses in it are whole. The last fall broke Dropped of them.</summary>
     public bool Carrying;
     public int Doses, Dropped, DroppedAt, Falls;
-    /// <summary>Pickup times so the hands lift from the same place after a seek or restart.</summary>
-    public int CaseAt, BottleAt;
+    /// <summary>Pickup time so the extinguisher lifts from the same place after a seek or restart.</summary>
+    public int BottleAt;
+    /// <summary>Follow-through of the tool arm as the captain turns and squeezes the lever.</summary>
+    public Vector2 LookLag;
+    public float Press;
     /// <summary>The captain has the extinguisher, and empties it right now.</summary>
     public bool Armed, Spraying;
     public Fires Fires;

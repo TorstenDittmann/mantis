@@ -308,6 +308,16 @@ return await Check.Run(async () =>
                 if (game.SpatialSoundFor(e) != null) heard++;
             }
             if (game.Tick % Every == 0) Check.Equal(states[game.Tick / Every], Text(game));
+            if (game.Tick == 680)
+            {
+                Check.That(game.Now.Carrying && !game.Draw(true, 16f / 9, 0, .5f).Batches.Any(b => b.FirstPerson),
+                    "the medicine rides below view on the open deck");
+            }
+            if (game.Tick is >= 4008 and <= 4014)
+            {
+                var reach = game.Draw(true, 16f / 9, 0, .5f);
+                Check.That(!reach.Batches.Any(b => b.Id == "line-grip"), "reach for the mast without switching grips");
+            }
             if (game.Tick is 895 or 1920 or 1950 or 2500 or 4130)
             {
                 // A safety line, carrying and spraying foam, the torch and the foremast.
@@ -329,40 +339,43 @@ return await Check.Run(async () =>
     static void CheckHands(Scene scene, int tick)
     {
         Matrix4x4 Pose(string id) => scene.Batches.Single(b => b.Id == id).Instances[0].Model;
-        foreach (string side in new[] { "left", "right" })
+        Check.That(!scene.Batches.Any(b => b.Id is "left-glove" or "left-sleeve"), "case stays out of view");
+        Check.That(scene.Batches.Any(b => b.Id == "line-grip") == (tick == 895), (tick, "safety line"));
+        var hand = Pose("right-glove");
+        var sleeve = Pose("right-sleeve");
+        var wrist = sleeve.Translation - hand.Translation;
+        var along = Vector3.Dot(Vector3.Normalize(wrist), Vector3.TransformNormal(Vector3.UnitX, hand));
+        Check.That(wrist.Length() is > .07f and < .11f && MathF.Abs(along) < .72f, (tick, wrist, along));
+        var grip = Vector4.Transform(new Vector4(hand.Translation, 1), scene.ViewProjection);
+        Check.That(MathF.Abs(grip.X) < grip.W && MathF.Abs(grip.Y) < grip.W, (tick, grip));
+
+        // The last row of the fabric is the shoulder. Its position along the
+        // forearm axis changes with the bend, but its texture coordinate does not.
+        var vertices = scene.Batches.Single(b => b.Id == "right-sleeve").Mesh.Vertices;
+        var project = sleeve * scene.ViewProjection;
+        foreach (var v in vertices.Where(v => v.UV.Y == vertices[^1].UV.Y))
         {
-            // The glove origin is on the bar. Its wrist must sit behind the knuckles,
-            // clear of the bar's axis, and the sleeve must run on towards the elbow.
-            var hand = Pose(side + "-glove");
-            var sleeve = Pose(side + "-sleeve");
-            var wrist = sleeve.Translation - hand.Translation;
-            var along = Vector3.Dot(Vector3.Normalize(wrist), Vector3.TransformNormal(Vector3.UnitX, hand));
-            Check.That(wrist.Length() is > .07f and < .11f && MathF.Abs(along) < .72f, (tick, side, wrist, along));
-            var grip = Vector4.Transform(new Vector4(hand.Translation, 1), scene.ViewProjection);
-            Check.That(MathF.Abs(grip.X) < grip.W && MathF.Abs(grip.Y) < grip.W, (tick, side, grip));
-            if (tick is 895 or 4130 && side == "right")
-            {
-                // A world-space arm can point across the screen as the player looks away.
-                // Its upper end still has to extend beyond the frame.
-                var vertices = scene.Batches.Single(b => b.Id == "right-sleeve").Mesh.Vertices;
-                var end = vertices.Max(v => v.Position.Z);
-                var project = sleeve * scene.ViewProjection;
-                foreach (var v in vertices.Where(v => v.Position.Z > end - .04f))
-                {
-                    var p = Vector4.Transform(new Vector4(v.Position, 1), project);
-                    Check.That(p.Z < 0 || MathF.Abs(p.X) > p.W || MathF.Abs(p.Y) > p.W, (tick, p));
-                }
-                continue;
-            }
-            var bend = Vector3.Dot(Vector3.Normalize(wrist), Vector3.TransformNormal(Vector3.UnitZ, sleeve));
-            Check.That(bend > .58f, (tick, side, bend));
+            var p = Vector4.Transform(new Vector4(v.Position, 1), project);
+            Check.That(p.Z < 0 || MathF.Abs(p.X) > p.W || MathF.Abs(p.Y) > p.W, (tick, p));
         }
+        if (tick is 895 or 4130) return; // The player can look away from a fixed rail.
+        var bend = Vector3.Dot(Vector3.Normalize(wrist), Vector3.TransformNormal(Vector3.UnitZ, sleeve));
+        Check.That(bend > .58f, (tick, bend));
+
         if (tick != 2500) return;
         var torch = Pose("torch");
         var lens = Vector3.Transform(new Vector3(0, .158f, 0), torch);
         var axis = Vector3.TransformNormal(Vector3.UnitY, torch);
         Check.That(scene.LocalLights.Any(l => l.IsSpot && Vector3.Distance(lens, l.Position) < .001f &&
             Vector3.Dot(axis, l.Direction) > .999f), "torchlight must leave the lens");
+        // The wrist is below and behind the barrel. The thumb reaches the
+        // switch on top, towards the lens. An overhand grip fails both checks.
+        Check.That(Vector3.Dot(wrist, axis) < -.045f &&
+            Vector3.Dot(wrist, Vector3.TransformNormal(-Vector3.UnitX, torch)) < -.02f, (tick, wrist));
+        var button = Vector3.Transform(new Vector3(-.022f, .045f, -.009f), Pose("switch"));
+        var glove = scene.Batches.Single(b => b.Id == "right-glove").Mesh;
+        Check.That(glove.Vertices.Any(v => Vector3.Distance(Vector3.Transform(v.Position, hand), button) < .005f),
+            "the thumb must touch the switch");
     }
     if (args.Contains("--headless")) return;
 

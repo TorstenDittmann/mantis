@@ -23,6 +23,8 @@ public struct Walker
     public bool Holding;
     /// <summary>How far the knees have bent to brace against a wave.</summary>
     public float Brace;
+    /// <summary>Where the captain expects to stop when reaching for a handhold.</summary>
+    public Vector3? Stance;
 
     public readonly bool OnDeck => Area == Area.Deck;
     public readonly Vector2 Ahead => new(Sea.Cos(Yaw), Sea.Sin(Yaw));
@@ -45,10 +47,15 @@ public struct Walker
         // Wet steel gives way when the deck leans. Down on the deck a person slides.
         var slip = new Vector2(Slide(slope.X), Slide(slope.Y));
         if (!Holding) want += slip * (Down > 0 ? 9 : Area == Area.Deck ? 4 : 2);
-        Speed += (want - Speed) * (Down > 0 ? 2.2f : 9) * Step;
+        const float braking = 9;
+        Speed += (want - Speed) * (Down > 0 ? 2.2f : braking) * Step;
         var from = Feet;
         Feet = Route.Move(Area, Feet, new Vector2(Feet.X, Feet.Z) + Speed * Step, moving);
         Speed = new Vector2(Feet.X - from.X, Feet.Z - from.Z) / Step;
+        // With movement released the remaining steps form a geometric series.
+        // Pick one handhold before the hand enters view, even on a running stop.
+        if (Brace < .4f)
+            Stance = Holding ? Feet + new Vector3(Speed.X, 0, Speed.Y) * (1 / braking - Step) : null;
         if (Down <= 0) Stride += Route.Far(Feet, from);
         Rise = (Rise - (Feet.Y - from.Y)) * .86f;
 
@@ -67,6 +74,7 @@ public struct Walker
     public void Enter(Area area, Vector3 feet, float yaw)
     {
         (Area, Feet, Speed, Down, Rise, Brace, Holding) = (area, feet, default, 0, 0, 0, false);
+        Stance = null;
         (Yaw, Pitch) = (yaw, 0);
     }
 }

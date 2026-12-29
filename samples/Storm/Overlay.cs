@@ -105,7 +105,7 @@ internal sealed class Overlay
         var (who, text) = Words(now.Said);
         float t = (clock - now.SaidAt) / 60, lasts = 1.8f + text.Length * .056f, a = In(t, .1f, lasts, .25f);
         if (a <= 0 || text.Length == 0) return;
-        // A short caption sits between the grips, clear of the torch and case handle.
+        // Leave room on the right for the tool in hand.
         int width = shade ? 520 : w < 820 ? 680 : 780;
         if (!_captions.TryGetValue((now.Said, width), out var caption))
         {
@@ -113,13 +113,14 @@ internal sealed class Overlay
             var style = new TextStyle(_text, size) { LetterSpacing = size * .012f, LineHeight = 1.16f, Align = TextAlign.Center };
             _captions[(now.Said, width)] = caption = TextLayout.Create(text, style, width);
         }
-        float x = (w - caption.BoxWidth) / 2, y = h - (shade ? 46 : 88) - caption.Height;
+        float center = shade ? Math.Clamp(w * .32f, width / 2 + 44, w / 2) : w / 2;
+        float x = center - caption.BoxWidth / 2, y = h - (shade ? 46 : 88) - caption.Height;
         if (shade)
         {
             float across = caption.Width + 44;
-            _hud.Panel(new((w - across) / 2, y - 7, across, 37 + caption.Height), new(new(0, .01f, .015f, .68f * a), Radius: 8));
+            _hud.Panel(new(center - across / 2, y - 7, across, 37 + caption.Height), new(new(0, .01f, .015f, .68f * a), Radius: 8));
         }
-        Say(w / 2, y, who, 16, Amber with { W = a }, .5f, true);
+        Say(center, y, who, 16, Amber with { W = a }, .5f, true);
         _hud.Text(caption, x + .6f, y + 23, new Vector4(0, .01f, .02f, .8f * a));
         _hud.Text(caption, x, y + 22, White with { W = a });
     }

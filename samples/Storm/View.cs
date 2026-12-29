@@ -81,7 +81,7 @@ internal sealed class View
         if (now.Second.Height > 0) sea = sea with { Second = now.Second.After((blend - 1) / 60) };
         bool film = Film(now), below = now.Walker.Area == Area.Hold && !film;
         var camera = Look(game, pose, at, t, blend, sea);
-        // Keep both hands visible as the viewport narrows.
+        // Keep the tool in view as the viewport narrows.
         if (!film && aspect < 1.35f)
             camera = camera with { FieldOfView = 2 * Atan(Tan(camera.FieldOfView / 2) * Min(1.45f, 1.35f / aspect)) };
         Camera = camera;
@@ -275,7 +275,11 @@ internal sealed class View
         bool jumped = before.Area != walker.Area;
         var eye = jumped ? walker.Eye : Vector3.Lerp(before.Eye, walker.Eye, blend);
         float brace = jumped ? walker.Brace : float.Lerp(before.Brace, walker.Brace, blend);
-        eye.Y -= .195f * Sea.Smooth(0, 1, brace);
+        if (brace > 0)
+        {
+            var lean = jumped ? Hands.Lean(walker) : Vector3.Lerp(Hands.Lean(before), Hands.Lean(walker), blend);
+            eye += (lean - Vector3.UnitY * .195f) * Sea.Smooth(0, 1, brace);
+        }
         float yaw = walker.Yaw, pitch = walker.Pitch, stride = walker.Stride, down = walker.Down;
         if (!jumped)
         {

@@ -7,15 +7,14 @@ using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
 
-/// <summary>What the captain carries: the case in the left hand, and a torch or the extinguisher in the right one.</summary>
+/// <summary>The captain raises a torch, the extinguisher or a hand to brace. The case hangs below view.</summary>
 internal sealed class Hands
 {
-    private readonly Mesh[] _case = Models.Part("way", "case"), _torch = [Tools.Torch()];
-    private readonly Mesh[] _bottle = Tools.Extinguisher(false), _spraying = Tools.Extinguisher(true);
-    private readonly Mesh _glove, _overhand, _brace, _sleeve;
+    private readonly Mesh[] _torch = Tools.Torch();
+    private readonly SkinPose _bottle;
+    private readonly Mesh _glove, _torchGrip;
+    private readonly SkinPose _sleeve, _brace;
     private readonly Mesh _handle = Tools.Grip(), _line = Solid.Cylinder(.006f, 1, 12).Mesh.WithLinearVertexColors(new(Vector4.One, 0, .86f));
-    private readonly Mesh _stop = Solid.Cylinder(.0185f, .019f, 24).Mesh.WithLinearVertexColors(new(new(.02f, .024f, .026f, 1), 0, .68f));
-    private readonly Mesh[] _lamp = [.. Models.Part("way", "case-lamp").Select(m => Models.With(m, Models.Shader("glow")))];
     private static readonly Matrix4x4 Right = CreateScale(-1, 1, 1);
 
     public Hands()
@@ -23,8 +22,9 @@ internal sealed class Hands
         var hand = Models.Split("way", "hand");
         var leather = Oilskins.Grain(hand.First(p => p.Material == "glove").Mesh, 142);
         _glove = Oilskins.Glove(leather, 17);
-        _overhand = Oilskins.Glove(leather, 17, true);
-        _brace = Oilskins.Glove(leather, 25);
+        _bottle = Tools.Extinguisher(Oilskins.Glove(leather, 17, lever: true));
+        _torchGrip = Oilskins.TorchGrip(leather);
+        _brace = Oilskins.RailGrip(leather);
         _sleeve = Oilskins.Sleeve(Oilskins.Grain(hand.First(p => p.Material == "coat").Mesh, 192));
     }
 
@@ -54,47 +54,63 @@ internal sealed class Hands
         {
             foreach (var mesh in meshes) scene.Batches.Add(new(mesh, [new(m, tint ?? Vector4.One)]) { Passes = RenderPass.Color, FirstPerson = carried, Layers = 2, Id = id });
         }
-        void Glove(Mesh mesh, Matrix4x4 pose, int side, bool carried = true)
+        float step = Sin(stride) * speed;
+        var lag = jumped ? Vector2.Zero : Vector2.Lerp(before.LookLag, now.LookLag, blend);
+        void Glove(Mesh mesh, Matrix4x4 pose, bool carried = true, float press = 0)
         {
-            var pivot = Vector3.Transform(Oilskins.Wrist(mesh == _overhand), pose);
-            var elbow = new Vector3(side * .423f, -.51f, -.125f);
+            var wrist = mesh == _torchGrip ? Oilskins.TorchWrist : Oilskins.Wrist + new Vector3(0, -.011f, .003f) * press;
+            var pivot = Vector3.Transform(wrist, pose);
+            // Solve from the wrist so contact survives a reach. The elbow tucks
+            // in on a lift and moves out to take the strain when bracing.
+            var shoulder = new Vector3(.205f, -.215f, carried ? .035f : -.042f);
+            var pole = new Vector3((carried ? .65f : 1.15f) + .19f * step + lag.X, -1, .10f);
+            var elbow = TwoBonePose.Solve(pivot, shoulder, pole, Oilskins.Forearm, Oilskins.UpperArm).Joint;
             var z = Vector3.Normalize(elbow - pivot);
             var x = Vector3.Normalize(Vector3.Cross(Vector3.TransformNormal(Vector3.UnitY, pose), z));
             var y = Vector3.Cross(z, x);
             var arm = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, pivot.X, pivot.Y, pivot.Z, 1);
-            Put([mesh], pose * frame, carried: carried, id: side < 0 ? "left-glove" : "right-glove");
-            Put([_sleeve], arm * frame, carried: carried, id: side < 0 ? "left-sleeve" : "right-sleeve");
+            var upper = shoulder - elbow;
+            var local = Vector3.Normalize(Vector3.TransformNormal(upper, Transpose(arm)));
+            var bend = Quaternion.Normalize(new(Vector3.Cross(Vector3.UnitZ, local), 1 + local.Z));
+            _sleeve.SetLocal([
+                new("forearm", -1, Vector3.Zero, Quaternion.Identity, Vector3.One),
+                new("elbow", 0, Vector3.UnitZ * Oilskins.Forearm, bend, new(1, 1, upper.Length() / Oilskins.UpperArm))
+            ]);
+            Put([mesh], pose * frame, carried: carried, id: "right-glove");
+            Put([_sleeve.Mesh], arm * frame, carried: carried, id: "right-sleeve");
         }
         float narrow = Math.Clamp((camera.FieldOfView - 1.2f) / .37f, 0, 1);
-        float step = Sin(stride) * speed;
         float clock = now.Clock - 1 + blend;
         float brace = jumped ? now.Walker.Brace : float.Lerp(before.Walker.Brace, now.Walker.Brace, blend);
         float lower = Sea.Smooth(0, .4f, brace);
-        var lightGrip = CreateRotationY(PI / 2 + .085f) * CreateRotationX(.085f + .019f * step)
-            * CreateTranslation(new Vector3(.24f - narrow * .115f, -.196f - narrow * .105f - .39f * lower, -.515f) - bob * .52f);
+        float liftStep = Cos(stride - .7f) * speed;
+        float breath = Sin(t * 2.3f);
+        var lightGrip = CreateRotationX(-.12f + .09f * step + .04f * breath)
+            * CreateRotationY(PI / 2 + .115f - .035f * narrow + .031f * liftStep + lag.X * .31f)
+            * CreateRotationX(.081f + .024f * step - .29f * lag.Y + .014f * breath)
+            * CreateTranslation(new Vector3(.23f - narrow * .127f - .08f * lag.X,
+                -.182f - narrow * .097f - .39f * lower - .07f * lag.Y, -.412f + .026f * liftStep) - bob * .72f);
         beam = CreateRotationZ(-PI / 2) * lightGrip * frame;
-        if (now.Carrying)
-        {
-            float taken = Sea.Smooth(0, 26, clock - now.CaseAt);
-            var grip = CreateRotationY(.22f + .055f * step) * CreateRotationZ(.17f + sway.Z * .4f)
-                * CreateTranslation(new Vector3(-.373f + narrow * .20f - .045f * brace, -.236f - narrow * .157f - .5f * (1 - taken) - .065f * brace, -.66f) + bob);
-            var hold = CreateRotationX(.215f + .11f * Sin(stride - .7f) * speed) * grip;
-            Put(_case, hold * frame);
-            for (int i = -1; i <= 1; i += 2)
-                Put([_stop], CreateRotationZ(PI / 2) * CreateTranslation(i * .061f, -.003f, 0) * hold * frame);
-            Glove(_glove, CreateRotationX(.47f) * grip, -1);
-            Put(_lamp, hold * frame, new(.2f, 3.2f, .8f, 1));
-        }
         if (brace >= .4f)
         {
             if (Reach(now.Walker, ship, frame, out var anchor) is { } grip)
             {
                 float reach = Sea.Smooth(.4f, 1, brace);
-                grip.Translation += new Vector3(.12f, -.52f, .20f) * (1 - reach);
+                if (anchor.HasValue) grip.Translation += new Vector3(.12f, -.52f, .20f) * (1 - reach);
+                else
+                {
+                    // Approach from above with open fingers, then settle the
+                    // palm onto the steel before closing the last two joints.
+                    float lift = Sea.Smooth(.38f, .74f, brace);
+                    float plant = Sea.Smooth(.66f, .94f, brace);
+                    grip.Translation += new Vector3(.14f * (1 - lift), .073f * (1 - plant) - .61f * (1 - lift),
+                        .21f * (1 - plant));
+                    _brace.SetMorphs([1 - Sea.Smooth(.79f, 1, brace)]);
+                }
                 // These share depth with the ship so the steel goes between thumb and fingers.
                 if (anchor is { } end)
                 {
-                    Put([_handle], CreateRotationZ(-PI / 2) * grip * frame, carried: false);
+                    Put([_handle], CreateRotationZ(-PI / 2) * grip * frame, carried: false, id: "line-grip");
                     for (int i = -1; i <= 1; i += 2)
                     {
                         var start = Vector3.Transform(new Vector3(i * .065f, 0, 0), grip);
@@ -105,35 +121,50 @@ internal sealed class Hands
                         Put([_line], line * frame, new(.79f, .37f, .042f, 1), false);
                     }
                 }
-                Glove(anchor.HasValue ? _glove : _brace, Right * CreateRotationX(.42f * reach) * grip, 1, false);
+                // The wrist can roll around the bar while the fingers stay planted.
+                float strain = Math.Clamp(sway.Z * .73f + .056f * breath, -.18f, .18f);
+                Glove(anchor.HasValue ? _glove : _brace.Mesh, Right * CreateRotationX((.51f + strain) * reach) * grip, false);
             }
         }
         else if (now.Stage == Stage.Fire && now.Armed)
         {
-            float kick = now.Spraying ? .004f * Sin(t * 61) : 0;
+            float press = Sea.Smooth(0, 1, float.Lerp(before.Press, now.Press, blend));
+            float kick = press * .003f * Sin(t * 32);
             float lift = Sea.Smooth(0, 15, clock - now.BottleAt);
-            var grip = CreateRotationY(.15f) * CreateRotationZ(-.19f - step * .04f)
-                * CreateTranslation(new Vector3(.33f - narrow * .146f, -.224f - narrow * .14f + kick - .43f * (1 - lift + lower), -.586f) - bob * .65f);
-            var bottle = CreateTranslation(-.073f, now.Spraying ? -.587f : -.592f, -.03f)
+            var grip = CreateRotationY(-.35f + .24f * press + lag.X * .21f)
+                * CreateRotationZ(-.26f + .18f * press - step * .067f)
+                * CreateTranslation(new Vector3(.327f - narrow * .177f - .064f * press - .08f * lag.X,
+                    -.258f - narrow * .116f + .092f * press + kick - .43f * (1 - lift + lower) - .07f * lag.Y,
+                    -.493f - .095f * press + .034f * liftStep) - bob * .84f);
+            var bottle = CreateTranslation(-.073f, -.592f, -.03f)
                 * CreateRotationZ(.14f) * CreateRotationX(-.13f) * grip;
-            Put(now.Spraying ? _spraying : _bottle, bottle * frame);
-            Glove(_glove, Right * CreateRotationX(.46f) * grip, 1);
+            _bottle.SetMorphs([press]);
+            for (int i = 0; i + 1 < _bottle.Meshes.Count; i++) Put([_bottle.Meshes[i]], bottle * frame);
+            Glove(_bottle.Meshes[^1], Right * CreateRotationX(.29f) * grip, press: press);
             if (now.Spraying) return Vector3.Transform(new Vector3(-.116f, .577f, .03f), bottle * frame);
         }
         else if (lit)
         {
-            Put(_torch, beam, id: "torch");
-            Glove(_overhand, Right * CreateRotationX(.97f) * lightGrip, 1);
+            Put([_torch[0]], beam, id: "torch");
+            Put([_torch[1]], beam, id: "switch");
+            Glove(_torchGrip, lightGrip);
         }
         return null;
     }
 
-    /// <summary>The place of the right hand before the camera, or nothing when it is out of the picture.</summary>
-    private static Matrix4x4? Reach(in Walker walker, Matrix4x4 ship, Matrix4x4 frame, out Vector3? anchor)
+    /// <summary>The captain leans the torso towards a distant grip as the knees bend.</summary>
+    public static Vector3 Lean(in Walker walker)
     {
-        anchor = null;
+        if (Bar(walker) is not { } bar) return default;
+        var to = (bar.At - walker.Feet) with { Y = 0 };
+        float length = to.Length();
+        return length > .56f ? to * (Min(.24f, length - .56f) / length) : default;
+    }
+
+    private static (Vector3 At, Vector3 Tangent)? Bar(in Walker walker)
+    {
         if (Route.Grip(walker) is not { } grip) return null;
-        var feet = walker.Feet;
+        var feet = walker.Stance ?? walker.Feet;
         Vector3 at;
         var tangent = Vector3.UnitX;
         if (walker.OnDeck && feet.Y < Plan.Deck + .2f)
@@ -153,6 +184,16 @@ internal sealed class Hands
             tangent = new(to.Y, 0, -to.X);
             at = new(grip.X + to.X * ring, grip.Y + high, grip.Z + to.Y * ring);
         }
+        return (at, tangent);
+    }
+
+    /// <summary>The place of the right hand before the camera, or nothing when it is out of the picture.</summary>
+    private static Matrix4x4? Reach(in Walker walker, Matrix4x4 ship, Matrix4x4 frame, out Vector3? anchor)
+    {
+        anchor = null;
+        if (Bar(walker) is not { } bar) return null;
+        var (at, tangent) = bar;
+        var feet = walker.Stance ?? walker.Feet;
         Invert(frame, out var back);
         var local = ship * back;
         // The playable strip extends over two metres inboard of the rail. Take
@@ -161,7 +202,7 @@ internal sealed class Hands
         if (across.Length() > .95f)
         {
             anchor = Vector3.Transform(at, local);
-            at = feet + Vector3.Normalize(across) * .63f - tangent * .04f + Vector3.UnitY * 1.39f;
+            at = feet + Vector3.Normalize(across) * .79f - tangent * .04f + Vector3.UnitY * 1.39f;
         }
         at = Vector3.Transform(at, local);
         if (at.Z >= -.3f || at.X < at.Z * .67f || at.X > -at.Z * 1.4f) return null;

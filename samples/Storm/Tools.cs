@@ -23,39 +23,52 @@ internal static class Tools
         })], grip.Indices) { Material = new PbrMaterial(Vector4.One, .1f, .65f) };
     }
 
-    // The scan is displayed with the lever fully open in the rack. Pivot only the
-    // upper pressing plate when picked up. Leave the fixed lower handle under the fingers.
-    public static Mesh[] Extinguisher(bool spraying)
+    // The upper plate rotates around its hinge. The fingers hook underneath
+    // the fixed lower handle, so only the heel of the hand follows the squeeze.
+    public static SkinPose Extinguisher(Mesh glove)
     {
-        var meshes = Models.Part("way", "bottle");
+        var parts = new List<SkinPart>();
         var pivot = new Vector3(-.008f, .623f, .03f);
-        var press = CreateRotationZ(spraying ? -.64f : -.51f, pivot);
-        Vertex Close(Vertex v)
+        foreach (var mesh in Models.Part("way", "bottle"))
         {
-            var p = v.Position;
-            if (p.Y < .627f || p.X < 0) return v;
-            return v with { Position = Vector3.Transform(p, press), Normal = Vector3.TransformNormal(v.Normal, press) };
-        }
-        for (int i = 0; i < meshes.Length; ++i)
-        {
-            var mesh = meshes[i];
-            meshes[i] = new([.. mesh.Vertices.Select(Close)], mesh.Indices)
+            var ready = CreateRotationZ(-.51f, pivot);
+            var pressed = CreateRotationZ(-.64f, pivot);
+            Vertex Lever(Vertex v)
+            {
+                var p = v.Position;
+                if (p.Y < .627f || p.X < 0) return v;
+                return v with { Position = Vector3.Transform(p, ready), Normal = Vector3.TransformNormal(v.Normal, ready) };
+            }
+            Vector3 Travel(Vertex v) => v.Position.Y < .627f || v.Position.X < 0 ? Vector3.Zero
+                : Vector3.Transform(v.Position, pressed) - Vector3.Transform(v.Position, ready);
+            var held = new Mesh([.. mesh.Vertices.Select(Lever)], mesh.Indices)
             {
                 Material = mesh.Material, Maps = mesh.Maps, Uv1 = mesh.Uv1
             };
+            parts.Add(SkinPart.Rigid("bottle", held, 0, new MorphTarget("press", [.. mesh.Vertices.Select(Travel)])));
         }
-        return meshes;
+
+        Vector3 Squeeze(Vertex v)
+        {
+            // Both meshes share the same pressure curve. The little finger
+            // end of the lever travels farther than the end near the valve.
+            var p = v.Position;
+            float travel = (.010f - .115f * p.X) * Sea.Smooth(-.014f, .019f, p.Y);
+            return new(0, -travel, travel * .28f);
+        }
+        parts.Add(SkinPart.Rigid("grip", glove, 0, new MorphTarget("press", [.. glove.Vertices.Select(Squeeze)])));
+        return new SkinnedModel([.. parts], [new("handle", -1, Vector3.Zero, Quaternion.Identity, Vector3.One)], []).CreatePose();
     }
 
-    // Turn the torch around its beam. The hand closes on the 34 mm barrel between
-    // the tail switch and the flared, ribbed rubber guard around the lens.
+    // Turn the torch around its beam. The thumb switch sits just behind the
+    // flared, ribbed rubber guard around the lens, on the side facing the hand.
     public const float Lens = .158f;
 
-    public static Mesh Torch()
+    public static Mesh[] Torch()
     {
         var profile = Solid.Turned([
-            new(0, -79), new(10, -79), new(12, -76), new(13, -75), new(14, -80), new(19, -80), new(22, -77),
-            new(22, -62), new(20, -60), new(19, -59), new(19, -56), new(19, -54), new(17, -53), new(17, 54),
+            new(0, -66), new(13, -66), new(14, -68), new(18, -68), new(21, -65),
+            new(21, -56), new(20, -54), new(19, -53), new(19, -51), new(17, -50), new(17, 54),
             new(21, 56), new(21, 60), new(20, 61), new(20, 64), new(23, 65), new(24, 69), new(24, 78),
             new(27, 84), new(27, 86), new(29, 87), new(32, 95), new(38, 100), new(38, 112), new(37, 114), new(37, 118), new(39, 119), new(41, 121),
             new(41, 125), new(40, 127), new(40, 130), new(42, 132), new(42, 149), new(43, 150),
@@ -65,12 +78,12 @@ internal static class Tools
         {
             var p = v.Position;
             float r = new Vector2(p.X, p.Z).Length();
-            bool tread = p.Y is >= 132 and <= 149 || p.Y is >= -77 and <= -62;
+            bool tread = p.Y is >= 132 and <= 149 || p.Y is >= -65 and <= -56;
             float ridge = tread ? MathF.Cos(MathF.Atan2(p.Z, p.X) * 26) : 0;
             Vector3 dye = p.Y switch
             {
-                < -74 when r < 13 => new(.44f, .056f, .009f),
-                -59 or -56 or >= 65 and <= 78 or >= 87 and <= 112 => new(.66f, .346f, .026f),
+                -66 when r < 14 => new(.054f, .062f, .069f),
+                -53 or -51 or >= 65 and <= 78 or >= 87 and <= 112 => new(.66f, .346f, .026f),
                 84 or 86 => new(.168f, .072f, .008f),
                 114 or 118 => new(.20f, .23f, .22f),
                 154 => new(.70f, .79f, .80f),
@@ -80,6 +93,17 @@ internal static class Tools
             if (tread) p += Vector3.Normalize(q) * ridge * 1.5f;
             return v with { Position = p * .001f, Color = new(dye * (1 + ridge * .45f), 1) };
         }
-        return new([.. profile.Vertices.Select(Finish)], profile.Indices) { Material = new PbrMaterial(Vector4.One, .12f, .57f) };
+        var button = Solid.Turned([new(0, 12), new(12, 12), new(12, 18), new(10, 21), new(8, 21),
+            new(8, 23), new(6, 24), new(0, 24)], 24).Mesh;
+        var seat = CreateRotationZ(MathF.PI / 2) * CreateRotationY(-.39f) * CreateTranslation(0, .045f, 0);
+        Vertex Switch(Vertex v) => v with
+        {
+            Position = Vector3.Transform(v.Position * .001f, seat), Normal = Vector3.TransformNormal(v.Normal, seat),
+            Color = v.Position.Y > 21 ? new(.64f, .077f, .012f, 1) : new(.016f, .021f, .022f, 1)
+        };
+        return [
+            new([.. profile.Vertices.Select(Finish)], profile.Indices) { Material = new PbrMaterial(Vector4.One, .12f, .57f) },
+            new([.. button.Vertices.Select(Switch)], button.Indices) { Material = new PbrMaterial(Vector4.One, 0, .81f) }
+        ];
     }
 }
