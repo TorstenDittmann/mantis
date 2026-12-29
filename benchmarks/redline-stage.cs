@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed] [--discrete] [--rain] [--chase] [--short] [--simulation] [--audio]
+// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed [--profile]] [--discrete] [--rain] [--chase] [--short] [--simulation] [--audio]
 // Steer through a stage in real time. Measure new rendered frames observed by requestAnimationFrame,
 // including stalls after the countdown. These timings do not measure display presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -8,9 +8,11 @@ using Mantis.TestSupport;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--rain", "--chase", "--fixed", "--discrete", "--short", "--simulation", "--audio"]).Any())
-    throw new ArgumentException("Expected an exported player directory and optional --rain --chase --fixed --discrete --short --simulation --audio.");
+if (args.Length < 1 || args.Skip(1).Except(["--rain", "--chase", "--fixed", "--profile", "--discrete", "--short", "--simulation", "--audio"]).Any())
+    throw new ArgumentException("Expected an exported player directory and optional --rain --chase --fixed --profile --discrete --short --simulation --audio.");
 bool rain = args.Contains("--rain"), locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
+bool profile = args.Contains("--profile");
+if (profile && !locked) throw new ArgumentException("Use --fixed to compare CPU profiles at the same resolution.");
 string folder = Path.GetFullPath(args[0]);
 await using var site = await StaticSite.Start(folder);
 using var pw = await Playwright.CreateAsync();
@@ -36,6 +38,8 @@ if (locked)
     string source = File.ReadAllText(Path.Combine(folder, "main.js"));
     if (!source.Contains(match)) throw new InvalidOperationException("Cannot fix the internal scale on this player.");
     string script = source.Replace(match, "resolution: 'off|1', playback:");
+    // Collect CPU samples separately from ordinary pacing runs. Profiling itself costs frame time.
+    if (profile) script = script.Replace("const profile = params.get('profile') === '1';", "const profile = true;");
     await page.RouteAsync("**/main.js", r => r.FulfillAsync(new() { Body = script, ContentType = "text/javascript" }));
 }
 await page.GotoAsync(site.Url);
@@ -89,7 +93,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
             : s => 22*Math.sin(s/59) - 10*Math.sin(s/27) + 3*Math.sin(s/14);
         const angle = s => Math.atan(road(s+.5) - road(s-.5));
         const stick = x => Math.sign(x) * (.18 + .82 * Math.min(1, Math.abs(x)));
-        const begin = performance.now(), samples = [], slow = [];
+        const begin = performance.now(), samples = [], slow = [], cpu = [];
         let last = mantisRenderer.frames, firstDraw, heading, ticks, held = false;
         function drive() {
             const now = performance.now() - begin;
@@ -116,6 +120,14 @@ var result = await page.EvaluateAsync<JsonElement>("""
                 pad.axes[1] = -stick((goal - u) * .65);
                 if (ticks > 0) {
                     firstDraw ??= last;
+                    if (samples.length % 10 === 0 && window.mantisProfile) {
+                        const {frame, submissionMs, uploadMs, drawCalls, passes} = window.mantisProfile;
+                        if (passes && frame !== cpu.at(-1)?.frame)
+                            cpu.push({frame, station:s, submissionMs, uploadMs, drawCalls,
+                                shadow:passes.shadow?.cpuMs, views:passes.views?.cpuMs,
+                                depth:passes.depth?.cpuMs, color:passes.color?.cpuMs,
+                                postProcess:passes.postProcess?.cpuMs});
+                    }
                     if (samples.length && now - samples.at(-1) > 50)
                         slow.push({ms: +(now - samples.at(-1)).toFixed(2), station: +s.toFixed(2), held});
                     samples.push(+now.toFixed(2));
@@ -125,7 +137,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
                     clearTimeout(timeout);
                     // A callback can miss a counter change. Report submissions
                     // over the same interval separately from callback timing.
-                    resolve({samples, slow, vehicle: v, submissions: last - firstDraw});
+                    resolve({samples, slow, cpu, vehicle: v, submissions: last - firstDraw});
                     return;
                 }
             }
@@ -136,6 +148,8 @@ var result = await page.EvaluateAsync<JsonElement>("""
     })
     """, args.Contains("--short") ? 22000 : 155000);
 var audioAfter = await AudioHealth();
+var cpu = result.GetProperty("cpu");
+if (profile && cpu.GetArrayLength() == 0) throw new InvalidOperationException("No CPU samples recorded.");
 if (result.GetProperty("vehicle").GetProperty("camera").GetInt32() != (chase ? 0 : 5))
     throw new InvalidOperationException("Unexpected driving camera.");
 if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors));
@@ -152,5 +166,5 @@ Console.WriteLine(JsonSerializer.Serialize(new
     submissions, submissionsPerSecond = Math.Round(1000 * submissions / elapsed, 2),
     medianMs = Percentile(.5), p95Ms = Percentile(.95), p99Ms = Percentile(.99), longestMs = Percentile(1),
     over33ms = gaps.Count(x => x > 1000d/30), over100ms = gaps.Count(x => x > 100),
-    vehicle = result.GetProperty("vehicle"), slow = result.GetProperty("slow"), samplesMs = samples
+    vehicle = result.GetProperty("vehicle"), slow = result.GetProperty("slow"), samplesMs = samples, cpu
 }));

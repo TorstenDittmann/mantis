@@ -25,7 +25,7 @@ return await Check.Run(() =>
     bool upshift = false, slide = false, cockpit = false;
     for (int tick = 1; tick <= ticks; tick++)
     {
-        // Listen at rest, start Copper Ridge, accelerate, enter the cockpit and slide.
+        // Start Copper Ridge in the default cabin, then switch to chase and slide.
         bool drift = tick is >= 300 and < 342;
         game.StepCommand(new(MoveX: tick == 61 ? -1 : drift ? .55f : 0,
             MoveY: tick < 61 || tick >= 470 ? 0 : 1, Held: drift ? Jump : None, Pressed: tick == 255 ? Crouch : None));
@@ -39,8 +39,8 @@ return await Check.Run(() =>
             var (key, sound) = loops[i];
             if (key == "rain") Check.That(sound.Volume > 0 && sound.Group == AudioGroup.Ambience);
             if (key != "intake") continue;
-            Check.Equal(tick >= 255, sound.LowPass > 0);
-            cockpit |= tick >= 255;
+            Check.Equal(tick is >= 61 and < 255, sound.LowPass > 0);
+            cockpit |= sound.LowPass > 0;
         }
         foreach (var e in game.Events)
             if (e.Kind == "shift" && e.ObjectId == "up" && game.SpatialSoundFor(e) != null) upshift = true;

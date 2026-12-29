@@ -146,7 +146,19 @@ return await Check.Run(() =>
         b.Instances.Length is > 10 and <= 60), "Fractures share the mapped glass pipeline");
     game.Reset();
     Check.Equal("casual", (string)game.VehicleState["handling"]!);
+    Draw();
+    // A hit on the panel resolves to the command the keyboard would have sent.
+    string? Hit(int x, int y) => game.PointerAction(x / 640f, y / 360f);
+    Check.That(Hit(320, 180) == null);
+    Check.That(Hit(44, 95) == "Left" && Hit(214, 95) == "Right");
+    Check.That(Hit(128, 165) == "Vault" && Hit(128, 194) == "Sprint");
+    Check.That(Hit(190, 223) == "Reload" && Hit(128, 265) == "Forward");
+    game.StepCommand(new(Pressed: Reload));
+    Draw();
+    Check.That(Hit(190, 223) == "Crouch" && Hit(128, 265) == "Forward");
+    game.StepCommand(new(Pressed: Use));
     game.StepCommand(new(MoveY: 1));
+    Check.That(Hit(128, 265) == null);
     for (int i = 1; i < 72; i++) game.StepCommand(default);
     Check.Equal(0, (int)game.VehicleState["countdown"]!);
     Check.Equal(5, (int)game.VehicleState["camera"]!);
