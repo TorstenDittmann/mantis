@@ -15,37 +15,88 @@ internal static class Glove
     public static Mesh Hand()
     {
         var b = new Shapes.Builder();
-        var palm = Sculpture.Box(new(.034f, .084f, .066f), .016f).Move(new(.034f, 0, .010f))
-            .Join(Sculpture.Capsule(new(.034f, -.006f, .031f), Wrist, .039f, .032f), .012f)
-            .Join(Sculpture.Capsule(new(.035f, -.011f, .052f), new(.015f, .018f, .044f), .030f, .022f), .009f);
-        // The knuckle line slopes down to a shorter little finger. Leave the valleys
-        // between the fingers sharp, including where the fingertips touch the palm.
+        var palm = Sculpture.Box(new(.033f, .081f, .062f), .016f).Move(new(.035f, .001f, .010f))
+            .Join(Sculpture.Capsule(new(.036f, -.008f, .032f), Wrist, .035f, .032f), .014f);
+        // Shape each knuckle separately. The middle finger reaches farthest
+        // around the wood and the little finger tucks inside the others.
         for (int i = 0; i < 4; i++)
         {
-            float y = .033f - .022f * i, r = i switch { 1 => .0125f, 2 => .012f, 3 => .0103f, _ => .0117f };
-            float tip = i switch { 1 => .027f, 2 => .023f, 3 => .013f, _ => .021f };
-            float rise = (1.5f - i) * .0015f;
-            var joint = new Vector3(.033f, y, -.020f + .002f * i);
-            palm = palm.Join(Sculpture.Capsule(joint, new(.044f, y * .78f, .026f), r * 1.34f, r), .006f);
-            var finger = Sculpture.Path([joint, new(.016f, y + rise, -.033f), new(-.012f, y + rise, -.035f),
-                new(-.030f, y, -.020f), new(-.033f, y - .003f, .005f), new(-.023f, y - .005f, tip)],
-                [r * 1.12f, r, r * 1.04f, r, r, r * .9f], .003f);
-            Sew(finger, 34, Hide, .5f);
+            var (y, r, reach, tip) = i switch
+            {
+                0 => (.033f, .0114f, .019f, .020f),
+                1 => (.010f, .0121f, .023f, .026f),
+                2 => (-.012f, .0113f, .018f, .021f),
+                _ => (-.032f, .0096f, .010f, .011f)
+            };
+            var joint = new Vector3(.035f, y, -reach);
+            palm = palm.Join(Sculpture.Capsule(joint, new(.044f, y * .68f - .005f, .031f), r * 1.38f, r), .005f);
+            float curl = .002f * (i - 1);
+            var end = new Vector3(-.033f + tip * .48f, y - .005f + curl, tip);
+            var finger = Sculpture.Path([joint, new(.019f, y, -.032f), new(-.010f, y + curl, -.034f),
+                new(-.028f, y + curl, -.022f), new(-.032f, y + curl - .002f, -.006f), end],
+                [r * 1.22f, r, r * 1.12f, r * .93f, r * 1.05f, r * .78f], .003f);
+            // Flatten the pad against the haft and broaden it at the nail.
+            var pad = Sculpture.Sphere(r).Stretch(new(.77f, .94f, 1.15f))
+                .Turn(Quaternion.CreateFromAxisAngle(Vector3.UnitY, .49f)).Move(end);
+            Sew(finger.Join(pad, .004f), 40, true);
         }
-        Sew(palm, 48, Hide, .16f);
-        // The thumb crosses the top two fingertips on the near side of the haft.
-        var thumb = Sculpture.Path([new(.028f, .009f, .046f), new(.013f, .021f, .042f), new(-.010f, .026f, .039f),
-            new(-.034f, .017f, .030f), new(-.044f, .001f, .008f)], [.022f, .019f, .015f, .0145f, .0125f], .005f);
-        Sew(thumb, 42, Hide * 1.09f, .10f);
+        // Carry the heel of the thumb into the wrist. The last joint lies
+        // diagonally over the pads of the first two fingers.
+        var thumb = Sculpture.Path([new(.032f, -.012f, .055f), new(.017f, .016f, .045f), new(-.012f, .028f, .040f),
+            new(-.035f, .018f, .030f), new(-.043f, -.003f, .012f)], [.028f, .022f, .016f, .015f, .0115f], .006f);
+        palm = palm.Join(thumb, .008f);
+        Sew(palm, 62, false);
+        // Follow the two reinforcements over the knuckles and thumb.
+        static float Guard(float y) => .004f + 12 * (y - .008f) * (y - .008f);
+        static float Saddle(float x) => .62f * x - .012f + 5 * (x - .024f) * (x - .024f);
+        var thread = Solid.Cylinder(.0008f, .0045f, 6).Mesh;
+        Stitch(-.031f, 11, Vector3.UnitX, y => new(.068f, y, Guard(y) - .0025f));
+        Stitch(.007f, 6, Vector3.UnitZ, x => new(x, Saddle(x) + .0025f, .089f));
         return b.Build(new PbrMaterial(Vector4.One, 0, .54f));
 
-        void Sew(Sculpture shape, int cells, Vector3 dye, float crease)
+        void Stitch(float start, int count, Vector3 normal, Func<float, Vector3> edge)
+        {
+            Vector3 Surface(float u)
+            {
+                var p = edge(u);
+                for (int i = 0; i < 8; i++) p -= normal * palm.Distance(p);
+                return p;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                float u = start + i * .006f;
+                var a = Surface(u);
+                var c = Surface(u + .0045f);
+                var turn = ProjectGame.Between(Vector3.UnitY, Vector3.Normalize(c - a));
+                b.Add(thread, CreateFromQuaternion(turn) * CreateTranslation((a + c) / 2), _ => new(Hide * 1.9f, 1));
+            }
+        }
+
+        void Sew(Sculpture shape, int cells, bool finger)
         {
             b.Add(Solid.Sculpted(shape, cells, parts: 1).Mesh, Identity, v =>
             {
                 var p = v.Position;
                 float grain = Sin(p.X * 1640 + p.Z * 717) * Sin(p.Y * 1220 - p.Z * 560);
-                float wear = .92f + .10f * grain + .14f * v.Normal.Y - crease * Pow(Abs(v.Normal.Y), 3);
+                float edge = Abs(v.Normal.Y);
+                float wear = .94f + .13f * grain + .12f * v.Normal.Y;
+                Vector3 dye;
+                if (finger)
+                {
+                    // Dark gussets between the fingers and a crease at the end joint.
+                    float fold = (p.Z + .008f - .19f * p.Y) * 480;
+                    wear *= 1 - .48f * edge * edge * edge - .25f * Exp(-fold * fold);
+                    dye = Vector3.Lerp(Hide, Binding, .46f * Easing.Smooth((p.Z + .011f) / .007f));
+                }
+                else
+                {
+                    // A curved saddle of tougher leather protects the web of the thumb.
+                    float seam = p.Y - Saddle(p.X);
+                    float patch = Easing.Smooth((p.Z - .015f) * 100) * Easing.Smooth((.054f - p.X) * 100);
+                    dye = Vector3.Lerp(Hide, Binding, .67f * patch * Easing.Smooth(.5f + 350 * seam));
+                    float guard = Easing.Smooth((p.X - .026f) * 80) * Easing.Smooth(.5f + (Guard(p.Y) - p.Z) * 380);
+                    dye = Vector3.Lerp(dye, Binding, .79f * guard);
+                }
                 // Darken the inside of the grip where light cannot reach the leather.
                 float contact = Math.Clamp((new Vector2(p.X, p.Z).Length() - .023f) * 60, 0, 1);
                 return new(dye * (wear * (.55f + .45f * contact)), 1);

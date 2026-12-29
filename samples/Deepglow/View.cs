@@ -547,7 +547,7 @@ internal sealed class View
         {
             var centre = new Vector3(-.0036f * height, height, .0165f * height);
             var local = Vector3.Transform(elbow - hold.At, Quaternion.Conjugate(hold.Rotation));
-            float angle = side < 0 ? -1.02f : Math.Clamp(Atan2(local.Z, -local.X) - Atan2(Glove.Wrist.X, Glove.Wrist.Z), -.34f, .83f);
+            float angle = side < 0 ? -.47f : Math.Clamp(Atan2(local.Z, -local.X) - Atan2(Glove.Wrist.X, Glove.Wrist.Z), -.34f, .83f);
             var hand = CreateScale(1.06f) * CreateRotationY(angle - PI / 2) * CreateTranslation(centre) * pose;
             var wrist = Vector3.Transform(Glove.Wrist with { X = side * Glove.Wrist.X }, hand);
             // Let the elbow follow the fist when the fixed grip would force

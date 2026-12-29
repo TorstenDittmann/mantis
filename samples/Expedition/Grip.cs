@@ -265,7 +265,7 @@ internal sealed class Grip
         var elbow = new Vector3(side, -1.25f * (1 - height), .4f);
         var turn = Quaternion.CreateFromYawPitchRoll(.62f * height * side, .16f * (2 * height - 1), 0);
         // Center the rope inside the fist. Swing the returning glove around the loaded one.
-        var knuckle = line + Vector3.Transform(new Vector3(side * .008f, 0, -.022f), turn);
+        var knuckle = line + Vector3.Transform(new Vector3(side * .012f, 0, -.020f), turn);
         knuckle += new Vector3(side * .082f, 0, .070f) * release;
         return new(hand, knuckle) { Rotation = turn * LineWrists[hand], Pole = elbow, Weight = weight };
     }
@@ -284,15 +284,27 @@ internal sealed class Grip
             foreach (int j in Fingers[f])
             {
                 var curl = Quaternion.Slerp(bones[j].Rotation, Closed[j], digit == 4 ? .24f : .4f);
-                var grip = Quaternion.Slerp(curl, Rest[j].Rotation, open * open * .86f);
+                var grip = Quaternion.Slerp(curl, Rest[j].Rotation, open * open * .53f);
                 bones[j] = bones[j] with { Rotation = Quaternion.Normalize(Quaternion.Slerp(bones[j].Rotation, grip, weight)) };
             }
+            float turn = (1 - open) * weight * (f < 5 ? 1 : -1);
             if (digit == 4)
             {
                 // Bring the thumb across the index finger on the near side of the line.
-                float turn = (pulling == f / 5 ? 1 : 1 - open) * weight * (f < 5 ? 1 : -1);
-                Turn(bones, Fingers[f][0], Quaternion.CreateFromYawPitchRoll(.61f * turn, 0, .18f * turn));
-                Turn(bones, Fingers[f][1], Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .36f * turn));
+                Turn(bones, Fingers[f][0], Quaternion.CreateFromYawPitchRoll(.43f * turn, 0, .20f * turn));
+                Turn(bones, Fingers[f][1], Quaternion.CreateFromYawPitchRoll(.02f * turn, 0, .71f * turn));
+                Turn(bones, Fingers[f][2], Quaternion.CreateFromYawPitchRoll(.47f * turn, 0, .35f * turn));
+            }
+            else
+            {
+                // Reach around the line from the first knuckle and fold the pads back onto it.
+                // Tuck the little finger less deeply, its shorter arc is already close to the rope.
+                float bend = turn * (digit switch { 0 => .26f, 1 => .33f, 2 => .23f, _ => .05f });
+                float gather = turn * (digit switch { 0 => .21f, 1 => -.20f, 2 => -.39f, _ => -.45f });
+                Turn(bones, Fingers[f][0], Quaternion.CreateFromYawPitchRoll(-bend, 0, gather));
+                float fold = turn * (digit switch { 0 => -.11f, 1 => .44f, 2 => .61f, _ => .66f });
+                Turn(bones, Fingers[f][1], Quaternion.CreateFromAxisAngle(Vector3.UnitZ, fold));
+                Turn(bones, Fingers[f][2], Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.62f * bend));
             }
         }
     }

@@ -251,48 +251,93 @@ internal sealed partial class Stage
         return m;
     }
 
+    // Palm, thumb and all four digits wrap the same 38 mm rubber grip. The pattern
+    // runs from the forearm along X with the index finger on the inside of the bar.
+    private static void RidingGlove(Model m, int side)
+    {
+        var grip = Mirror(Grip, side);
+        var leather = V(.21f, .23f, .27f);
+        var oxblood = V(.65f, .036f, .02f);
+        Vector3 P(float x, float y, float z) => grip + .001f * V(x, y, z * side);
+        void Piece(Finish material, Vector3 color, int sides,
+            params (float X, float Y, float Z, float HalfWidth, float Depth, float Shade)[] rings) =>
+            m.BentLoft(material, color, Z, sides, [.. rings.Select(r =>
+                (P(r.X, r.Y, r.Z), r.HalfWidth * .001f, r.Depth * .001f, r.Shade))]);
+
+        // The palm rests on top of the throttle. A reinforced heel fills the web by the thumb.
+        Piece(Hide, leather, 24,
+            (-117, 4, 0, 53, 50, .6f), (-95, 5, 0, 49, 46, .8f), (-73, 5, 0, 42, 38, 1),
+            (-62, 7, 0, 41, 35, .75f), (-54, 10, 0, 46, 35, 1), (-40, 18, -2, 50, 33, 1),
+            (-28, 27, -3, 52, 25, 1), (-15, 34, -3, 51, 17, 1), (3, 35, -3, 48, 14, .9f),
+            (14, 33, -5, 42, 10, .8f), (19, 29, -6, 33, 3, .55f));
+        Piece(Hide, leather, 16,
+            (-66, 10, -21, 18, 22, .9f), (-53, 9, -31, 23, 23, 1), (-41, 5, -39, 20, 21, 1),
+            (-34, -4, -44, 17, 17, 1), (-31, -13, -45, 15, 15, .8f), (-26, -22, -47, 15, 14, 1),
+            (-17, -28, -47, 14, 13, 1), (-8, -31, -46, 13, 12, 1), (-2, -31, -45, 9, 8, 1),
+            (1, -30, -44, .5f, .5f, .7f));
+
+        // A glove finger has continuous sidewalls. Let the leather gather on the
+        // outside of the two joints and darken where the stitched panels flex.
+        Finger(-36, 11.7f, 1.01f, 1, 0);
+        Finger(-11, 12.4f, 1.07f, 2, 2);
+        Finger(13, 11.5f, .99f, 0, 3);
+        Finger(35, 10.1f, .87f, -4, 6);
+        void Finger(float z, float radius, float length, float lift, float tuck)
+        {
+            (float, float, float, float, float, float) Section(float bend, float offset, float width, float shade = 1)
+            {
+                var (sin, cos) = SinCos(bend * length);
+                float r = 19 + radius + offset;
+                return (r * sin, r * cos + lift * Max(0, 1 - bend), z - tuck * bend / 3.5f,
+                    radius * width, (radius + 1.3f) * width, shade);
+            }
+            Piece(Hide, leather, 14,
+                (-15, 34 + lift, z, radius * .96f, 15, .9f),
+                Section(.05f, 7, 1.08f), Section(.39f, 6, 1.13f), Section(.62f, 4, 1),
+                Section(.84f, 2, .96f), Section(1.07f, 1, .98f), Section(1.24f, 2, 1.06f),
+                Section(1.38f, 2, 1.03f), Section(1.5f, 1, .96f, .61f), Section(1.69f, .5f, .98f),
+                Section(1.95f, .5f, .91f), Section(2.13f, 1, .96f), Section(2.29f, 1, .98f),
+                Section(2.44f, 0, .89f, .62f), Section(2.69f, -.5f, .9f), Section(3.04f, -1, .89f),
+                Section(3.26f, -1, .74f), Section(3.4f, -1, .47f), Section(3.46f, -1, .05f, .7f));
+
+            // Low guard over each knuckle, with a short red leather insert on its outer face.
+            Piece(Rubber, Gun * 1.7f, 12,
+                (-26, 47 + lift, z, 7, 3, .65f), (-12, 51 + lift, z, radius, 6, .9f),
+                (1, 52 + lift, z, radius, 7, 1), (12, 48 + lift, z, radius * .83f, 5, 1),
+                (20, 41 + lift, z, radius * .6f, 2, .65f));
+            Piece(Hide, oxblood, 10,
+                (13, 46 + lift, z, 6, 2, .83f), (22, 41 + lift, z, radius * .72f, 3.4f, 1),
+                (31, 32 + lift, z, radius * .69f, 3, 1), (36, 24 + lift, z, 5, 1, .65f));
+        }
+
+        // Stagger the folded gauntlet over the moving jacket. A raised leather tab
+        // secures the cuff, with a double welt running up the back of the hand.
+        Piece(Hide, Gun, 24,
+            (-126, 3, 0, 55, 51, .73f), (-120, 3, 0, 60, 55, 1), (-108, 4, 0, 57, 54, 1),
+            (-103, 5, 0, 52, 48, .58f), (-97, 5, 0, 54, 50, 1), (-82, 6, 0, 49, 44, .9f),
+            (-74, 6, 0, 42, 38, .7f));
+        Piece(Hide, oxblood, 20, (-108, 4, 0, 56, 53, .7f), (-102, 5, 0, 57, 53, 1),
+            (-86, 6, 0, 53, 48, 1), (-81, 6, 0, 49, 44, .6f));
+        Piece(Rubber, Dark, 12, (-106, 53, 4, 18, 4, .8f), (-94, 55, 6, 20, 5, 1), (-81, 48, 7, 17, 3, 1));
+        foreach (int edge in Sides)
+        {
+            float z = 23 * edge;
+            Piece(Hide, oxblood, 10, (-86, 44, z * .74f, 4, 2, .6f), (-67, 42, z * .84f, 6, 3, 1),
+                (-46, 47, z, 7, 3, 1), (-28, 50, z, 9, 3, 1), (-11, 51, z, 6, 2, .68f));
+            for (int j = 0; j < 6; j++)
+            {
+                float x = -62 + 6 * j, y = 46 + j * 1.08f;
+                m.Beam(Hide, Ivory * .6f, P(x, y, z * .9f), P(x + 3.5f, y + .52f, z * .91f), .0014f, .0012f);
+            }
+        }
+    }
+
     private static Model GlovesAndBoots()
     {
         var m = new Model();
         foreach (int k in Sides)
         {
-            var a = Mirror(Grip,k);
-            Vector3 P(float x,float y,float z) => a+V(x,y,z*k);
-            // Narrow at the wrist, then spread over the bar. Leave room for the rubber grip below the palm.
-            m.Loft(Hide, Gun,Y,20,(P(-.119f,.006f,0),.056f,.059f),(P(-.068f,.004f,0),.038f,.042f),
-                (P(-.041f,.017f,0),.034f,.047f),(P(-.018f,.032f,0),.023f,.052f),
-                (P(.009f,.036f,-.003f),.017f,.052f),(P(.025f,.033f,-.006f),.012f,.041f));
-            m.Tube(Rubber, Dark,P(-.103f,0,0),P(-.089f,0,0),.063f,24);
-            m.Tube(Enamel, Fire,P(-.089f,0,0),P(-.083f,0,0),.062f,24);
-            m.Beam(Brushed,Gun,P(-.09f,.045f,.047f),P(-.033f,.04f,.046f),.016f,.026f);
-            for(int j=0;j<4;j++)
-            {
-                float x = -.081f+.012f*j;
-                m.Beam(j==3 ? Pink : Alloy,Dark,P(x,.053f,.041f),P(x+.005f,.044f,.06f),.004f,.005f);
-            }
-            // The index finger is inboard. The little finger starts further back and wraps less far.
-            foreach (var (z, reach, radius) in (ReadOnlySpan<(float, float, float)>)
-                [(-.036f, .018f, .012f), (-.011f, .022f, .0125f), (.013f, .014f, .0115f), (.035f, .003f, .010f)])
-            {
-                float height = .031f + .43f * reach;
-                var root = P(reach, height, z);
-                var first = P(.033f + reach * .3f, .005f, z);
-                var second = P(.025f, -.023f, z);
-                var tip = P(.012f - reach, -.03f, z);
-                m.Loft(Hide, Gun, Z, 12, (root, radius, radius * 1.2f), (first, radius, radius));
-                m.Loft(Hide, Gun, Z, 12, (first, radius, radius), (second, .92f * radius, .9f * radius));
-                m.Loft(Hide, Gun, Z, 12, (second, .92f * radius, .9f * radius), (tip, .8f * radius, .8f * radius));
-                m.Oval(Hide, Gun, second, new(.92f * radius), 10);
-                m.Oval(Hide, Gun, tip, new(.8f * radius), 10);
-                m.Oval(Enamel, Fire, first, new(radius * 1.05f), 12);
-                m.Oval(Rubber, Dark, root, V(.023f,.016f,radius), 14);
-                m.Oval(Brushed, Edge * .68f, root + .009f * Y, V(.018f,.01f,.85f * radius), 14);
-                m.Loft(Enamel, Fire, Y, 10, (P(-.067f,.041f,.76f*z),.004f,.003f),
-                    (P(-.031f,.052f,.88f*z),.004f,.006f),(root + .01f*Y,.003f,.004f));
-            }
-            m.Loft(Hide, Gun, Z, 16, (P(-.054f,.015f,-.028f),.018f,.025f),
-                (P(-.035f,-.008f,-.049f),.016f,.018f), (P(-.013f,-.025f,-.048f),.014f,.014f));
-            m.Oval(Hide, Gun, P(-.01f,-.027f,-.045f), V(.017f,.013f,.014f), 16);
+            RidingGlove(m, k);
             var d = Mirror(Knee,k);
             m.Oval(Hide, Gun,d,V(.082f,.081f,.072f),24);
             m.Tube(Brushed, Edge,d+Z*(.061f*k),d+Z*(.081f*k),.06f,12);

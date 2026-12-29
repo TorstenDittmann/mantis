@@ -17,10 +17,10 @@ internal sealed class View
 
     private readonly Garden _garden;
     private readonly Mesh _petals = Garden.Petals(), _tomato, _pea, _shell, _peas, _wing, _spark;
-    private readonly (Mesh Shell, Mesh Trim, Mesh Metal, Mesh Driver, Mesh Wheel)[] _karts = [.. Enumerable.Range(0, ProjectGame.Field).Select(i =>
+    private readonly (Mesh Shell, Mesh Trim, Mesh Metal, Mesh Driver, Mesh Wheel, Racers.Steering Steering)[] _karts = [.. Enumerable.Range(0, ProjectGame.Field).Select(i =>
     {
-        var (shell, trim, metal, driver) = Racers.Build(i);
-        return (shell, trim, metal, driver, Racers.Wheel(i));
+        var (shell, trim, metal, driver, steering) = Racers.Build(i);
+        return (shell, trim, metal, driver, Racers.Wheel(i), steering);
     })];
     private readonly DynamicInstances[] _bodies = [.. Enumerable.Range(0, ProjectGame.Field).Select(_ => new DynamicInstances(1))],
         _drivers = [.. Enumerable.Range(0, ProjectGame.Field).Select(_ => new DynamicInstances(1))], _wheels = [.. Enumerable.Range(0, ProjectGame.Field).Select(_ => new DynamicInstances(4))];
@@ -104,15 +104,16 @@ internal sealed class View
             float lean = kart.Steer;
             float bob = MathF.Sin(seconds * 23 + i) * .007f;
             float tuck = .11f * Easing.Smooth(kart.Push / 18f);
-            var upper = CreateRotationX(tuck) * CreateRotationZ(lean * .2f) * CreateRotationY(-lean * .24f);
-            _drivers[i][0] = new(upper * CreateTranslation(Racers.Hips + new Vector3(0, bob, 0)) * frame, Vector4.One);
+            var upper = CreateRotationX(tuck) * CreateRotationZ(lean * .2f) * CreateRotationY(-lean * .24f) * CreateTranslation(0, bob, 0);
+            _drivers[i][0] = new(upper * CreateTranslation(Racers.Hips) * frame, Vector4.One);
             for (int w = 0; w < 4; w++)
                 _wheels[i][w] = new((KartDesign.Design.Wheels[w].Position.X < 0 ? CreateRotationY(MathF.PI) : Identity) * Frame(game.Pose(i * 5 + 1 + w, blend)) * still * frame, Vector4.One);
-            var (shell, trim, metal, driver, wheel) = _karts[i];
+            var (shell, trim, metal, driver, wheel, steering) = _karts[i];
             _moving.Add(_bodies[i].Bind(shell));
             _moving.Add(_bodies[i].Bind(trim));
             _moving.Add(_bodies[i].Bind(metal));
             _moving.Add(_drivers[i].Bind(driver));
+            steering.Append(_moving, _bodies[i], frame, upper, lean);
             _moving.Add(_wheels[i].Bind(wheel));
             if (kart.Push > 0)
                 foreach (int side in (ReadOnlySpan<int>)[-1, 1])

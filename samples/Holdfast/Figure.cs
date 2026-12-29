@@ -13,7 +13,16 @@ internal sealed class Figure
 {
     private const int Hips = 1, Spine = 2, Chest = 3, Head = 4, ThighL = 5, ThighR = 8, ArmL = 11, ArmR = 14;
     private const float Dt = Physics3D.TickSeconds, Thigh = .42f, Shin = .4f, Ankle = .06f, UpperArm = .3f, Forearm = .28f;
-    private const int FingersL = 17, FingersR = 18;
+    private const int FingersL = 17, FingersR = FingersL + 10;
+    // The knuckles sit on a shallow arc. Finger lengths exclude the rounded leather at the tips.
+    private static readonly (string Name, float Root, float Across, float Length, float Radius)[] Digits =
+    [
+        ("index",  .083f,  .031f, .066f, .0117f),
+        ("middle", .086f,  .010f, .074f, .0122f),
+        ("ring",   .082f, -.011f, .069f, .0114f),
+        ("little", .074f, -.030f, .054f, .0100f),
+        ("thumb",  .031f,  .025f, .065f, .0145f)
+    ];
 
     private static readonly Bone[] Skeleton =
     [
@@ -22,8 +31,18 @@ internal sealed class Figure
         B("thigh.R", Hips, -.1f, -.04f), B("shin.R", 8, 0, -Thigh), B("foot.R", 9, 0, -Shin),
         B("arm.L", Chest, .19f, .18f), B("forearm.L", 11, 0, -UpperArm), B("hand.L", 12, 0, -Forearm),
         B("arm.R", Chest, -.19f, .18f), B("forearm.R", 14, 0, -UpperArm), B("hand.R", 15, 0, -Forearm),
-        B("fingers.L", ArmL + 2, 0, -.082f), B("fingers.R", ArmR + 2, 0, -.082f)
+        .. Hand(ArmL + 2, FingersL, "L"), .. Hand(ArmR + 2, FingersR, "R")
     ];
+
+    private static IEnumerable<Bone> Hand(int wrist, int first, string suffix)
+    {
+        for (int i = 0; i < Digits.Length; i++)
+        {
+            var d = Digits[i];
+            yield return new($"{d.Name}.{suffix}", wrist, new(0, -d.Root, d.Across), Quaternion.Identity, Vector3.One);
+            yield return B($"{d.Name}.tip.{suffix}", first + i * 2, 0, -.55f * d.Length);
+        }
+    }
 
     public static SkinnedModel Rig { get; } = Dress();
 
@@ -215,8 +234,23 @@ internal sealed class Figure
             _now[arm + 1] = _now[arm + 1] with { Rotation = Pitch(-bend - .5f * _flying) };
             // Curl on the run, extend for a catch. IK takes over the wrist when attached.
             int fingers = arm == ArmL ? FingersL : FingersR;
-            float curl = (.24f + .48f * run * go) * (1 - _flying) * (1 - _holding);
-            _now[fingers] = _now[fingers] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -side * curl) };
+            float fist = (1 - _flying) * (1 - _holding);
+            for (int i = 0; i < 4; i++)
+            {
+                float curl = fist * (.21f + .092f * i + .48f * run * go);
+                float spread = (i - 1.5f) * (.025f + .07f * (1 - fist));
+                Bend(i, spread, .14f + curl, 0, .088f + curl * 1.34f);
+            }
+            // Oppose the thumb over a loose fist. Open the web on a catch and
+            // plant its pad alongside the index finger on the stone.
+            Bend(4, -.81f + .33f * fist, .17f + .48f * fist, .32f + .36f * fist, -.05f + .23f * fist);
+
+            void Bend(int digit, float spread, float baseCurl, float inward, float tipCurl)
+            {
+                int joint = fingers + digit * 2;
+                _now[joint] = _now[joint] with { Rotation = Quaternion.CreateFromYawPitchRoll(0, spread, -side * baseCurl) };
+                _now[joint + 1] = _now[joint + 1] with { Rotation = Quaternion.CreateFromYawPitchRoll(0, inward, -side * tipCurl) };
+            }
         }
     }
 
@@ -296,33 +330,68 @@ internal sealed class Figure
         }
         foreach (int arm in (ReadOnlySpan<int>)[ArmL, ArmR])
         {
-            On(arm, o => shape.Limb(o, o - Vector3.UnitY * UpperArm, .068f, .052f, coat));
+            int side = arm == ArmL ? 1 : -1;
+            var piping = Shape.Rgb(.42f, .205f, .078f);
+            var shade = Shape.Rgb(.31f, .099f, .029f);
+            var hide = Shape.Rgb(.115f, .051f, .025f);
+            // Cut a single sleeve from wrist to shoulder. The gathered cloth over the
+            // elbow shares both bones so the outer seam stays smooth when the arm bends.
+            var sleeve = new (float Radius, float Along)[]
+            {
+                (.036f, -.246f), (.044f, -.206f), (.047f, -.197f), (.051f, -.191f),
+                (.05f, -.178f), (.046f, -.17f), (.05f, -.158f), (.058f, -.095f),
+                (.059f, -.065f), (.057f, -.049f), (.054f, -.031f), (.057f, -.014f),
+                (.058f, 0), (.056f, .018f), (.053f, .035f), (.058f, .047f), (.06f, .061f),
+                (.055f, .072f), (.062f, .093f), (.068f, .17f), (.068f, .222f), (.066f, .234f),
+                (.074f, .239f), (.076f, .278f), (.07f, .317f), (.046f, .352f), (0, .362f)
+            };
+            const int sides = 16;
+            shape.Lathe(bind[arm + 1], Vector3.UnitY, sides, p => p is 2 or 5 or 10 or 14 or 17 or 21 ? shade : coat, 1.075f, sleeve);
+            foreach (var ring in sleeve)
+            {
+                float lower = Smooth(.5f - ring.Along / .13f);
+                for (int i = 0; i <= sides; i++) weights.Add(new(arm, arm + 1, 0, 0, new(1 - lower, lower, 0, 0)));
+            }
             On(arm + 1, o =>
             {
-                shape.Limb(o, o - Vector3.UnitY * (Forearm - .05f), .052f, .042f, coat);
-                shape.Lathe(o - Vector3.UnitY * (Forearm - .01f), Vector3.UnitY, 12, _ => leather, 1, (.036f, 0), (.045f, .01f), (.049f, .07f), (.04f, .08f));
+                var cuff = o - Vector3.UnitY * Forearm;
+                shape.Lathe(cuff, Vector3.UnitY, 16, p => p is 4 or 9 ? piping : leather, 1.05f,
+                    (.018f, -.013f), (.035f, -.011f), (.043f, -.005f), (.044f, .001f),
+                    (.043f, .005f), (.043f, .01f), (.042f, .03f), (.047f, .056f),
+                    (.052f, .07f), (.052f, .075f), (.048f, .079f), (.039f, .078f));
+                shape.Lathe(cuff, Vector3.UnitY, 16, _ => hide, 1.05f,
+                    (.041f, .017f), (.046f, .019f), (.048f, .04f), (.042f, .043f));
+                shape.Block(cuff + new Vector3(.045f * side, .03f, 0), new(.009f, .025f, .023f), .003f, 0, brass, 5);
+                shape.Box(cuff + new Vector3(.05f * side, .03f, 0), new(.002f, .015f, .012f), hide);
             });
-            int side = arm == ArmL ? 1 : -1;
             On(arm + 2, o =>
             {
-                // A glove narrowing into the cuff, with the ball of the thumb on the palm side.
-                shape.Lathe(o, Vector3.UnitY, 16, _ => leather, 1.68f, (0, -.095f), (.023f, -.084f), (.027f, -.061f), (.025f, -.033f), (.021f, .02f));
-                var thumb = o + new Vector3(-.017f * side, -.057f, .043f);
-                shape.Limb(o + new Vector3(0, -.024f, .018f), thumb, .022f, .014f, leather);
-                shape.Limb(thumb, o + new Vector3(-.023f * side, -.089f, .048f), .014f, .012f, leather);
+                // A padded heel under the cuff, the thenar pad and a reinforcement across
+                // the back of the knuckles. Both ends of the wrist overlap under the strap.
+                shape.Lathe(o, Vector3.UnitY, 16, p => p < 2 ? hide : leather, 1.72f,
+                    (0, -.093f), (.017f, -.089f), (.024f, -.078f), (.0265f, -.061f),
+                    (.024f, -.039f), (.020f, -.011f), (.021f, .015f), (.015f, .027f), (0, .029f));
+                shape.Lathe(o, Vector3.UnitY, 16, _ => leather, 1.19f,
+                    (0, -.047f), (.022f, -.03f), (.026f, -.011f), (.028f, .011f), (0, .031f));
+                shape.Limb(o + new Vector3(-.008f * side, -.024f, .012f),
+                    o + new Vector3(-.012f * side, -.052f, .026f), .016f, .015f, leather);
+                shape.Lathe(o + new Vector3(.011f * side, 0, 0), Vector3.UnitY, 16,
+                    p => p is 1 or 4 ? piping : hide, 2.08f,
+                    (0, -.083f), (.014f, -.078f), (.017f, -.073f), (.018f, -.059f), (.017f, -.052f), (0, -.042f));
             });
-            On(arm == ArmL ? FingersL : FingersR, o =>
+            for (int i = 0; i < Digits.Length; i++)
             {
-                ReadOnlySpan<float> lengths = [.068f, .076f, .069f, .052f];
-                for (int i = 0; i < lengths.Length; i++)
-                {
-                    var baseAt = o + new Vector3(0, i == 3 ? .006f : 0, (.0315f - i * .021f));
-                    var joint = baseAt - Vector3.UnitY * (lengths[i] * .54f);
-                    var tip = baseAt + new Vector3(-.012f * side, -lengths[i], (.0015f - i * .001f));
-                    shape.Limb(baseAt, joint, .012f, .0105f, leather);
-                    shape.Limb(joint, tip, .0105f, .009f, leather);
-                }
-            });
+                int bone = (arm == ArmL ? FingersL : FingersR) + i * 2;
+                float r = Digits[i].Radius, upper = Digits[i].Length * .55f, lower = Digits[i].Length - upper;
+                On(bone, o => shape.Lathe(o, Vector3.UnitY, 10, p => p is 3 or 7 ? hide : leather, .94f,
+                    (0, -upper - .9f * r), (.78f * r, -upper - .55f * r), (.97f * r, -upper),
+                    (.9f * r, -upper + .62f * r), (.95f * r, -.5f * upper), (1.1f * r, 0),
+                    (1.22f * r, r), (.92f * r, 1.57f * r), (0, 2 * r)));
+                On(bone + 1, o => shape.Lathe(o, Vector3.UnitY, 10, p => p < 3 ? piping : leather, .94f,
+                    (0, -lower - .78f * r), (.6f * r, -lower - .6f * r), (.84f * r, -lower),
+                    (.88f * r, -.64f * lower), (.84f * r, -.52f * lower), (.96f * r, 0),
+                    (.74f * r, .62f * r), (0, .93f * r)));
+            }
         }
         return new(shape.Mesh(new(Vector4.One, 0, .78f)), Skeleton, [.. Enumerable.Range(0, Skeleton.Length)], [.. bind.Select(p => Matrix4x4.CreateTranslation(-p))], [.. weights], []);
     }
