@@ -22,6 +22,7 @@ internal sealed class Grip
     private static readonly Bone[] Rest = [.. Climber.Model.Bones];
 
     private static int Find(string name) => Climber.Model.FindBone(name);
+    public static Vector3 Knuckle(int hand) => Rest[Fingers[5 * hand + 1][0]].Translation * .95f;
 
     private readonly float[] _swing = new float[4], _curl = new float[10], _tilt = new float[4];
     private readonly Vector3[] _over = new Vector3[4];
@@ -178,16 +179,22 @@ internal sealed class Grip
         {
             var c = Chains[i];
             Matrix4x4 upper = Dress.World(bones, c.Upper) * place, lower = Dress.World(bones, c.Lower) * place, end = Dress.World(bones, c.End) * place;
-            Vector3 a = upper.Translation, b = lower.Translation, e = end.Translation, axis = Vector3.Normalize(e - a);
+            Vector3 a = upper.Translation, b = lower.Translation, e = end.Translation;
+            // Swing the arm around the loaded knuckle. Pivoting at the wrist while
+            // holding the palm fixed folds the hand back on a deeply bent elbow.
+            var pivot = i < 2 ? Vector3.Transform(Knuckle(i), end) : e;
+            var axis = Vector3.Normalize(pivot - a);
             float Worst(float angle)
             {
-                var at = a + Vector3.Transform(b - a, Quaternion.CreateFromAxisAngle(axis, angle));
+                var swing = Quaternion.CreateFromAxisAngle(axis, angle);
+                var at = a + Vector3.Transform(b - a, swing);
+                var tip = i < 2 ? a + Vector3.Transform(e - a, swing) : e;
                 float most = Deep(at, c.Joint);
                 for (int k = 1; k < 4; k++)
                 {
                     if (k > 1) most = Max(most, Deep(Vector3.Lerp(a, at, k * .25f), c.Shaft));
                     // The wrist and the ankle lie close to the rock.
-                    most = Max(most, Deep(Vector3.Lerp(at, e, k * .25f), c.Shaft * (1 - .07f * k)));
+                    most = Max(most, Deep(Vector3.Lerp(at, tip, k * .25f), c.Shaft * (1 - .07f * k)));
                 }
                 return most;
             }
@@ -209,7 +216,7 @@ internal sealed class Grip
             turn = Quaternion.Inverse(hold) * turn * hold;
             var foot = Spun(bones, c.End);
             bones[c.Upper] = bones[c.Upper] with { Rotation = Quaternion.Normalize(Quaternion.Inverse(Spun(bones, bones[c.Upper].Parent)) * turn * Spun(bones, c.Upper)) };
-            bones[c.End] = bones[c.End] with { Rotation = Quaternion.Normalize(Quaternion.Inverse(Spun(bones, bones[c.End].Parent)) * foot) };
+            if (i >= 2) bones[c.End] = bones[c.End] with { Rotation = Quaternion.Normalize(Quaternion.Inverse(Spun(bones, bones[c.End].Parent)) * foot) };
         }
 
         for (int f = 0; f < Fingers.Length; f++)
@@ -247,14 +254,66 @@ internal sealed class Grip
 
     // Build each wrist frame from its own knuckles. Index high, little finger low and
     // palms facing each other. The negative Z axis points toward the pole in the world.
-    private static readonly Quaternion[] LineWrists = [LineWrist(0), LineWrist(1)];
+    private static readonly Quaternion[] LineWrists = [Wrist(0, false), Wrist(1, false)];
+    private static readonly Quaternion[] LipWrists = [Wrist(0, true), Wrist(1, true)];
 
-    private static Quaternion LineWrist(int hand)
+    private static Quaternion Wrist(int hand, bool flat)
     {
         Vector3 Knuckle(int digit) => Rest[Fingers[hand * 5 + digit][0]].Translation;
         var local = Matrix4x4.CreateWorld(default, Knuckle(1), Knuckle(0) - Knuckle(3));
-        var desired = Matrix4x4.CreateWorld(default, new(hand == 0 ? .53f : -.53f, 0, -.85f), Vector3.UnitY);
+        float inward = hand == 0 ? 1 : -1;
+        var desired = flat
+            ? Matrix4x4.CreateWorld(default, new(.14f * inward, -.04f, -1), Vector3.UnitX * inward)
+            : Matrix4x4.CreateWorld(default, new(.53f * inward, 0, -.85f), Vector3.UnitY);
         return Quaternion.CreateFromRotationMatrix(Matrix4x4.Transpose(local) * desired);
+    }
+
+    // Turn the hands from a climbing grip to a palm-down press. The elbows lead
+    // out and back, making room for the lead knee as the shoulders pass the lip.
+    public static IkGoal PressOnLip(int hand, Vector3 at, Quaternion animated, float press) => new(hand, at)
+    {
+        Rotation = Quaternion.Slerp(animated, LipWrists[hand], press),
+        Pole = new(hand == 0 ? -.8f : .8f, -.22f, 1),
+        PoleWeight = .76f * press
+    };
+
+    // A low hold can leave the wrist folded back against the forearm. Correct the
+    // goal's orientation and solve again so the knuckles stay on the same rock.
+    public static bool EaseWrists(ReadOnlySpan<Bone> bones, in Matrix4x4 place, Span<IkGoal> goals)
+    {
+        bool changed = false;
+        for (int hand = 0; hand < 2; hand++)
+        {
+            var arm = Chains[hand];
+            var wrist = Dress.World(bones, arm.End) * place;
+            var forearm = Vector3.Normalize(wrist.Translation - (Dress.World(bones, arm.Lower) * place).Translation);
+            var palm = Vector3.Normalize(Vector3.TransformNormal(Knuckle(hand), wrist));
+            float angle = Acos(Math.Clamp(Vector3.Dot(palm, forearm), -1, 1));
+            var axis = Vector3.Cross(palm, forearm);
+            if (angle < 1.08f || axis.LengthSquared() < 1e-8f) continue;
+            var correction = Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle - 1.08f);
+            goals[hand] = goals[hand] with { Rotation = correction * Quaternion.CreateFromRotationMatrix(wrist) };
+            changed = true;
+        }
+        return changed;
+    }
+
+    // The body takes the load before the next glove reaches the top. Move the pelvis
+    // before solving the legs, so both soles stay planted while the knees give.
+    public static void TakeStrain(Bone[] bones, float stroke, float weight)
+    {
+        var (pull, reach) = SinCos(PI * stroke);
+        float load = pull * pull * weight;
+        float shift = (.024f * reach + .011f * pull) * weight;
+        var sink = new Vector3(shift, -.029f * load, -.014f * load);
+        bones[Pelvis] = bones[Pelvis] with
+        {
+            Translation = bones[Pelvis].Translation + Vector3.Transform(sink, Quaternion.Inverse(Spun(bones, Root)))
+        };
+        float twist = (.088f * pull - .07f * reach) * weight;
+        Turn(bones, Pelvis, Quaternion.CreateFromYawPitchRoll(-.3f * twist, 0, -.018f * reach * weight));
+        Turn(bones, Low, Quaternion.CreateFromYawPitchRoll(.6f * twist, -.047f * load, .028f * reach * weight));
+        Turn(bones, Middle, Quaternion.CreateFromYawPitchRoll(.7f * twist, -.023f * load, .045f * reach * weight));
     }
 
     public static IkGoal OnLine(int hand, Vector3 line, float height, float release, float weight)
@@ -262,11 +321,12 @@ internal sealed class Grip
         // The high elbow goes out to the side, the low elbow tucks against the ribs.
         // Turn the fist about the rope with it so the wrist stays in line with the forearm.
         float side = hand == 0 ? -1 : 1;
-        var elbow = new Vector3(side, -1.25f * (1 - height), .4f);
-        var turn = Quaternion.CreateFromYawPitchRoll(.62f * height * side, .16f * (2 * height - 1), 0);
+        var elbow = new Vector3(side, -.37f - .94f * (1 - height), .4f);
+        var turn = Quaternion.CreateFromYawPitchRoll((.62f * height - .11f * release) * side,
+            .25f * height - .14f + .08f * release, .11f * side * release);
         // Center the rope inside the fist. Swing the returning glove around the loaded one.
         var knuckle = line + Vector3.Transform(new Vector3(side * .012f, 0, -.020f), turn);
-        knuckle += new Vector3(side * .082f, 0, .070f) * release;
+        knuckle += new Vector3(side * .093f, 0, .051f) * release;
         return new(hand, knuckle) { Rotation = turn * LineWrists[hand], Pole = elbow, Weight = weight };
     }
 
@@ -279,8 +339,8 @@ internal sealed class Grip
         for (int f = 0; f < Fingers.Length; f++)
         {
             int digit = f % 5;
-            float delay = digit == 4 ? 0 : .045f + .026f * digit;
-            float open = f / 5 == pulling ? 0 : Sin(PI * Math.Clamp((phase - delay) / (.92f - delay), 0, 1));
+            float delay = digit == 4 ? 0 : .018f + .016f * digit;
+            float open = f / 5 == pulling ? 0 : Sin(PI * Math.Clamp((phase - delay) / (.96f - delay), 0, 1));
             foreach (int j in Fingers[f])
             {
                 var curl = Quaternion.Slerp(bones[j].Rotation, Closed[j], digit == 4 ? .24f : .4f);

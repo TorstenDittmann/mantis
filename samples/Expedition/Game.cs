@@ -130,7 +130,6 @@ public sealed class ProjectGame : CommandGame
     private static IkLimb[] MakeLimbs()
     {
         var bones = Climber.Model.Bones;
-        Vector3 Knuckle(string side) => bones[Climber.Model.FindBone("middle_01_" + side)].Translation * .95f;
         // Boots stand on the tips of their soles.
         Vector3 Toe(string side)
         {
@@ -140,8 +139,8 @@ public sealed class ProjectGame : CommandGame
         }
         return
         [
-            new("left hand", "upperarm_l", "lowerarm_l", "hand_l", new(.7f, -1, -.3f)) { Contact = Knuckle("l") },
-            new("right hand", "upperarm_r", "lowerarm_r", "hand_r", new(-.7f, -1, -.3f)) { Contact = Knuckle("r") },
+            new("left hand", "upperarm_l", "lowerarm_l", "hand_l", new(.7f, -1, -.3f)) { Contact = Grip.Knuckle(0) },
+            new("right hand", "upperarm_r", "lowerarm_r", "hand_r", new(-.7f, -1, -.3f)) { Contact = Grip.Knuckle(1) },
             new("left foot", "thigh_l", "calf_l", "foot_l", new(.6f, .2f, 1)) { Contact = Toe("l") },
             new("right foot", "thigh_r", "calf_r", "foot_r", new(-.6f, .2f, 1)) { Contact = Toe("r") },
         ];
@@ -567,6 +566,7 @@ public sealed class ProjectGame : CommandGame
         if (Tick == 0) at = _motor.Feet;
         _animator.Evaluate(_animated);
         Breathe(_animated);
+        if (_onLine > 0) Grip.TakeStrain(_animated, _hauled / Stroke, _onLine);
         _calm += ((_mode == Mode.Climb ? 1 : 0) - _calm) * (1 - Exp(-Dt / .25f));
         if (_mode is Mode.Climb or Mode.Mantle)
         {
@@ -597,10 +597,15 @@ public sealed class ProjectGame : CommandGame
                 {
                     var free = Vector3.Transform(Limbs[i].Contact, Dress.World(_bones, Ends[i]) * _place);
                     var hold = i < 2 ? Vector3.Lerp(Held(i), i == 0 ? _lipL : _lipR, reach) + Arc(reach) : Held(i);
-                    goals[count++] = new(i, _body.Over(i, Vector3.Lerp(free, hold, i < 2 ? hands : feet), Dt));
+                    var contact = _body.Over(i, Vector3.Lerp(free, hold, i < 2 ? hands : feet), Dt);
+                    goals[count++] = i < 2
+                        ? Grip.PressOnLip(i, contact, Quaternion.CreateFromRotationMatrix(Dress.World(_bones, Ends[i]) * _place), reach * hands)
+                        : new(i, contact);
                 }
             }
             _grip.Solve(_bones.AsSpan(), _place, goals[..count]);
+            for (int i = 0; i < 2 && Grip.EaseWrists(_bones, _place, goals); i++)
+                _grip.Solve(_bones.AsSpan(), _place, goals[..count]);
             _body.Settle(_bones, _place, holding, Dt);
             if (_mode == Mode.Climb && _fade == 0) _worstInside = Max(_worstInside, _body.Inside);
             if (_mode == Mode.Climb && _fade == 0)
@@ -637,9 +642,11 @@ public sealed class ProjectGame : CommandGame
                 bool left = (int)s % 2 == 0;
                 IkGoal Hand(int hand, bool pulling)
                 {
-                    float height = pulling ? 1 - f : f;
+                    // The working hand follows the rope. Let the other hand open at
+                    // the bottom, pass the fist, then settle onto the line above it.
+                    float height = pulling ? 1 - f : Ease(.055f, .95f, f);
                     var line = new Vector3(Pole.X, Stand.Y + 1.08f + Stroke * height, Pole.Z + .08f);
-                    return Grip.OnLine(hand, line, height, pulling ? 0 : Sin(PI * f), on);
+                    return Grip.OnLine(hand, line, height, pulling ? 0 : Sin(PI * Ease(0, 1, f)), on);
                 }
                 Span<IkGoal> hands = [Hand(0, left), Hand(1, !left)];
                 _grip.Solve(_bones.AsSpan(), _place, hands);
