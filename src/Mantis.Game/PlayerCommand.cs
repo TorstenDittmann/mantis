@@ -154,6 +154,12 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// </summary>
     public virtual IReadOnlyList<TouchButton> TouchButtons => TouchButton.Default;
     /// <summary>
+    /// Hit-test a primary press on a free-pointer browser canvas. Coordinates run from zero to one
+    /// from the top left. Return a logical action such as "Left" or "Jump", or null for normal
+    /// mouse and touch input. The host records the action in the next command. Do not change game state here.
+    /// </summary>
+    public virtual string? PointerAction(float x, float y) => null;
+    /// <summary>
     /// Whether the player's last input came from a controller, so that hints can show its buttons. The live hosts set it.
     /// It isn't part of a recording, so use it only for what is drawn, never for what happens.
     /// </summary>

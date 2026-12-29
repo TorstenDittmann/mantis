@@ -206,6 +206,9 @@ export function bindCommands(canvas, game, host) {
             key('LeanRight') - key('LeanLeft'),
             mouseX, mouseY, yaw, pitch, held, pressed, released);
         pressed = released = mouseX = mouseY = 0;
+        // Sample even a tap that ended between ticks. Directions like Forward
+        // have no pressed edge, so release the action only after sampling it.
+        if (touches.has('menu')) lift('menu');
         syncText();
         return tick;
     }
@@ -316,6 +319,15 @@ export function bindCommands(canvas, game, host) {
     // Touch look is independent of the held movement pad and action buttons.
     canvas.onpointerdown = e => {
         const box = canvas.getBoundingClientRect();
+        if (!party && canvas.dataset.pointer === 'free' && editor.hidden && e.isPrimary && e.button === 0 && box.width && box.height) {
+            const action = game.PointerAction?.((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+            if (action && host.activate()) {
+                e.preventDefault(); // Do not also send the compatibility mouse press.
+                use(false);
+                press('menu', action);
+                return;
+            }
+        }
         const left = stick && !thumb && e.clientX - box.left < box.width * .45;
         if (e.pointerType !== 'touch' || drag && !left || !host.activate()) return;
         if (!editor.hidden) return editor.focus({ preventScroll: true });

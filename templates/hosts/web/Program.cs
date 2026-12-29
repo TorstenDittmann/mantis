@@ -320,6 +320,11 @@ internal static partial class Program
     [JSExport]
     public static bool Commands() => _session.Game is CommandGame;
 
+    [JSExport]
+    public static string? PointerAction(double x, double y) =>
+        _session.Game is CommandGame { IsComplete: false, WantsTextInput: false } game
+            ? game.PointerAction((float)x, (float)y) : null;
+
     private static IReadOnlyList<TouchButton>? _touchButtons;
 
     /// <summary>The buttons for a touch screen as [action, label] pairs in JSON, or null while the game keeps its list.</summary>

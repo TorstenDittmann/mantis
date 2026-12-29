@@ -116,6 +116,8 @@ if (args.Contains("--impacts"))
     {
         await page.Keyboard.PressAsync("x");
         await page.WaitForFunctionAsync("() => vehicle().countdown < 0 && vehicle().impacts === 0");
+        // Include the deferred exterior deformation in one trial alongside the two default cockpit hits.
+        if (i == 1) await page.Keyboard.PressAsync("r");
         await page.WaitForTimeoutAsync(800);
         await page.Keyboard.DownAsync("w");
         await page.WaitForFunctionAsync("() => vehicle().speed > 18", null, new() { Timeout = 15000 });
@@ -131,8 +133,8 @@ if (args.Contains("--impacts"))
         impacts.Add(await page.EvaluateAsync<JsonElement>("""
             ({status, hit}) => {
                 const before = JSON.parse(status), now = mantisAudio(), during = JSON.parse(hit);
-                const {stage, car, impacts, peakFlex} = vehicle();
-                return {stage, car, impacts, peakFlex,
+                const {stage, car, camera, impacts, peakFlex} = vehicle();
+                return {stage, car, camera, impacts, peakFlex,
                     reserves: now.reserves - before.reserves, hitLead: during.lead, settledLead: now.lead,
                     worstDrawMs: +Math.max(...draws.map(d => d.ms)).toFixed(2),
                     held: draws.filter(d => d.held).length,

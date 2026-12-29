@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed] [--discrete] [--rain] [--short] [--simulation] [--audio]
+// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed] [--discrete] [--rain] [--chase] [--short] [--simulation] [--audio]
 // Steer through a stage in real time. Measure new rendered frames observed by requestAnimationFrame,
 // including stalls after the countdown. These timings do not measure display presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -8,8 +8,8 @@ using Mantis.TestSupport;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--rain", "--fixed", "--discrete", "--short", "--simulation", "--audio"]).Any())
-    throw new ArgumentException("Expected an exported player directory and optional --rain --fixed --discrete --short --simulation --audio.");
+if (args.Length < 1 || args.Skip(1).Except(["--rain", "--chase", "--fixed", "--discrete", "--short", "--simulation", "--audio"]).Any())
+    throw new ArgumentException("Expected an exported player directory and optional --rain --chase --fixed --discrete --short --simulation --audio.");
 bool rain = args.Contains("--rain"), locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
 string folder = Path.GetFullPath(args[0]);
 await using var site = await StaticSite.Start(folder);
@@ -71,6 +71,12 @@ if (rain)
     await page.Keyboard.PressAsync("c");
     await page.WaitForFunctionAsync("() => vehicle().camera === 5");
 }
+bool chase = args.Contains("--chase");
+if (chase)
+{
+    await page.Keyboard.PressAsync("r");
+    await page.WaitForFunctionAsync("() => vehicle().camera === 0");
+}
 await page.WaitForTimeoutAsync(4500);
 async Task<JsonElement?> AudioHealth() =>
     sound ? await page.EvaluateAsync<JsonElement>("() => mantisAudio()") : null;
@@ -130,6 +136,8 @@ var result = await page.EvaluateAsync<JsonElement>("""
     })
     """, args.Contains("--short") ? 22000 : 155000);
 var audioAfter = await AudioHealth();
+if (result.GetProperty("vehicle").GetProperty("camera").GetInt32() != (chase ? 0 : 5))
+    throw new InvalidOperationException("Unexpected driving camera.");
 if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors));
 var samples = result.GetProperty("samples").Deserialize<double[]>()!;
 if (samples.Length < 2) throw new InvalidOperationException("No driving intervals recorded.");

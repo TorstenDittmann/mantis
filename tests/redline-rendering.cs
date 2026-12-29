@@ -22,7 +22,7 @@ return await Check.Run(() =>
     foreach (bool coupe in new[] { false, true })
     {
         game.Reset();
-        game.StepCommand(new(MoveX: stage == 2 ? -1 : stage, MoveY: 1, Pressed: Sprint | (coupe ? Vault : None)));
+        game.StepCommand(new(MoveX: stage == 2 ? -1 : stage, MoveY: 1, Pressed: Sprint | Reload | (coupe ? Vault : None)));
         while (game.Tick < 260) game.StepCommand(new(MoveY: 1));
         for (int camera = 0; camera < 7; camera++)
         {
@@ -121,6 +121,7 @@ return await Check.Run(() =>
     Check.Equal(1, (int)game.VehicleState["assist"]!);
     Check.That(Ultra(Draw()));
     for (int i = 0; i < 340; i++) game.StepCommand(new(MoveY: 1));
+    Check.Equal(5, (int)game.VehicleState["camera"]!);
     Check.That((float)game.VehicleState["speed"]! > 14 && Draw().MotionBlur == null);
     game.StepCommand(new(MoveY: 1, Pressed: Aim | Prone));
     Check.That(Draw().MotionBlur != null);
@@ -148,6 +149,7 @@ return await Check.Run(() =>
     game.StepCommand(new(MoveY: 1));
     for (int i = 1; i < 72; i++) game.StepCommand(default);
     Check.Equal(0, (int)game.VehicleState["countdown"]!);
+    Check.Equal(5, (int)game.VehicleState["camera"]!);
     for (int i = 0; i < 60; i++) game.StepCommand(new(MoveY: 1));
     Check.That((float)game.VehicleState["speed"]! > 9);
     Check.Equal("casual", (string)game.VehicleState["handling"]!);

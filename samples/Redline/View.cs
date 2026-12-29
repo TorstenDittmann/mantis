@@ -38,7 +38,7 @@ public sealed partial class ProjectGame
     static readonly ScreenReflections rays = new(.6f, 21, 12, MaxRoughness: .34f) { VarySteps = true },
         fineRays = new(.66f, 30, 28, MaxRoughness: .43f) { VarySteps = true };
     static readonly Bloom glow = new(Threshold: 1.6f, Intensity: .11f);
-    static readonly DepthOfField focus = new(8.1f, 4.3f, .005f);
+    static readonly DepthOfField focus = new(8.1f, 4.3f, .003f);
     readonly DetailStream surfaces = new() { Ahead = 28 };
     static readonly ColorGrading NormalGrade = new(Temperature: .035f, Contrast: 1.055f, Saturation: .89f)
         { Lift = new(.004f, .006f, .009f) };
@@ -295,6 +295,16 @@ public sealed partial class ProjectGame
     // Keep one layout per label slot. The clock and changing readouts
     // replace their old layout rather than growing a cache for every value.
     readonly List<TextLayout> hudLines = [];
+    readonly List<(HudRect Rect, string Action)> menuTargets = [];
+    public override string? PointerAction(float x, float y)
+    {
+        if (countdown >= 0) return null;
+        var point = hud.Point(new(x, y));
+        foreach (var target in menuTargets)
+            if (target.Rect.Contains(point)) return target.Action;
+        return null;
+    }
+
     void Display(Scene scene, float aspect)
     {
         hud.Begin(aspect);
@@ -313,24 +323,64 @@ public sealed partial class ProjectGame
             slot++;
             hud.Text(line, x - (center ? line.Width / 2 : 0), y, color);
         }
-        if (countdown < 0 && !cameraChosen)
+        menuTargets.Clear();
+        if (countdown < 0)
         {
-            float left = w * .05f, y = h * .254f;
-            hud.Fill(new(left - 10, y - 18, 189, 201), Coal with { W = .86f });
-            hud.Fill(new(left - 10, y - 18, 3, 201), Ember);
-            Text("REDLINE", left, y - 13, 34, Snow);
-            Text($"RALLY    /    STAGE  0{car.Stage + 1}", left + 2, y + 26, 10, gold);
-            Text(Names[car.Stage], left, y + 46, 21, Snow);
-            Text(Best > 0 ? $"BEST    {Time(Best)}" : car.Stage switch { 1 => "SNOW    /    LOW GRIP", 2 => "CLAY    /    TECHNICAL", _ => "GRAVEL    /    FOREST" }, left + 2, y + 72, 10, Snow);
-            hud.Fill(new(left, y + 94, 160, 1), Snow with { W = .36f });
-            Text("A / D   STAGE       W   START", left + 2, y + 101, 11, gold);
-            Text("F   VIEW     C   COCKPIT     SPACE   SLIDE", left + 2, y + 118, 8, Snow);
-            Text(car.Coupe ? "V   /   KESTREL GT" : "V   /   LYNX RS", left + 2, y + 137, 11, gold);
-            hud.Fill(new(left, y + 155, 163, 22), gold);
-            Text(car.Casual ? "SHIFT    /    CASUAL" : "SHIFT    /    SIMULATION", left + 6, y + 158, 11, Coal);
-            float optionsY = h - 32;
-            hud.Fill(new(left - 10, optionsY - 4, 298, 21), dark);
-            Text($"G   {QualityNames[(int)_detail]}       B   BLUR  {(blur && _detail != Detail.Low ? "ON" : "OFF")}       Z   ASSIST  {AssistNames[car.Assist]}", left, optionsY, 10, Snow);
+            float left = 20, top = h * .5f - 154, x = left + 12, y = top;
+            var muted = new Vector4(.67f, .72f, .73f, 1);
+            var key = new Vector4(.17f, .20f, .21f, 1);
+            var rule = Snow with { W = .23f };
+            void Button(float bx, float by, float width, float height, string action, Vector4 tint)
+            {
+                HudRect rect = new(bx, by, width, height);
+                menuTargets.Add((rect, action));
+                hud.Fill(rect, tint);
+            }
+            hud.Fill(new(left, y, 218, 271), Coal with { W = .94f });
+            hud.Fill(new(left, y, 218, 2), Ember);
+            for (int stage = 0; stage < Names.Length; stage++)
+                hud.Fill(new(x + 66 * stage, y + 45, 62, 2), stage == car.Stage ? gold : rule);
+            Button(x, y + 57, 24, 24, "Left", key);
+            Button(x + 170, y + 57, 24, 24, "Right", key);
+            hud.Fill(new(x, y + 119, 194, 1), rule);
+            Button(x, y + 126, 194, 26, "Vault", key);
+            Button(x, y + 155, 194, 26, "Sprint", key);
+            bool cabin = !cameraChosen || car.Camera == 5;
+            Button(x, y + 184, 125, 26, "Interact", key);
+            Button(x + 128, y + 184, 66, 26, cabin ? "Reload" : "Crouch", key);
+            Button(x, y + 221, 194, 37, "Forward", gold);
+            hud.Fill(new(x + 7, y + 227, 25, 25), Coal);
+            float foot = top + 284;
+            Button(left, foot, 86, 26, "Inventory", dark);
+            Button(left + 88, foot, 92, 26, "Aim", dark);
+            Button(left + 182, foot, 138, 26, "Prone", dark);
+            hud.Fill(new(left + 322, foot, 278, 26), dark);
+
+            Text("REDLINE", x, y + 7, 26, Snow);
+            Text("RALLY", x + 114, y + 7, 26, Ember);
+            Text("A", x + 12, y + 60, 13, Snow, true);
+            Text($"STAGE   0{car.Stage + 1}   /   03", x + 97, y + 61, 11, gold, true);
+            Text("D", x + 182, y + 60, 13, Snow, true);
+            Text(Names[car.Stage], x + 97, y + 78, 20, Snow, true);
+            string surface = car.Stage switch { 1 => "SNOW", 2 => "WET CLAY", _ => "GRAVEL" };
+            string record = Best > 0 ? $"    /    BEST  {Time(Best)}" : "";
+            Text($"1.80 KM    /    {surface}{record}", x + 97, y + 103, 9, muted, true);
+            Text("V", x + 9, y + 132, 11, gold);
+            Text("CAR", x + 48, y + 133, 10, muted);
+            Text(car.Coupe ? "KESTREL GT" : "LYNX RS", x + 94, y + 131, 12, Snow);
+            Text("SHIFT", x + 9, y + 161, 11, gold);
+            Text("MODE", x + 48, y + 162, 10, muted);
+            Text(car.Casual ? "CASUAL" : "SIMULATION", x + 94, y + 160, 12, Snow);
+            Text("F", x + 9, y + 190, 11, gold);
+            Text(Cameras[cameraChosen ? car.Camera : 5], x + 48, y + 189, 12, Snow);
+            Text(cabin ? "R" : "C", x + 136, y + 190, 11, gold);
+            Text(cabin ? "CHASE" : "CABIN", x + 151, y + 191, 10, Snow);
+            Text("W", x + 19, y + 230, 14, gold, true);
+            Text("START STAGE", x + 112, y + 228, 17, Coal, true);
+            Text($"G    {QualityNames[(int)_detail]}", left + 43, foot + 6, 10, Snow, true);
+            Text($"B    BLUR  {(blur && _detail != Detail.Low ? "ON" : "OFF")}", left + 134, foot + 6, 10, Snow, true);
+            Text($"Z    ASSIST  {AssistNames[car.Assist]}", left + 251, foot + 6, 10, Snow, true);
+            Text("S   BRAKE      SPACE   HANDBRAKE      X   MENU", left + 461, foot + 6, 10, Snow, true);
             hud.AppendTo(scene);
             return;
         }
@@ -356,8 +406,8 @@ public sealed partial class ProjectGame
             hud.Fill(new(m - 148, panelY, 296, 43), dark);
             var mode = car.Casual ? "CASUAL" : "SIMULATION";
             int light = 1 + (countdown - 1) / (car.Casual ? QuickStart / 3 : 60);
-            Text(car.Done ? $"FINISH   /   {Time(car.Clock + car.Penalty)}" : countdown < 0 ? $"<   {Names[car.Stage]}   >" : $"{mode}    /    {light}", m, panelY + 1, 20, Snow, true);
-            Text(car.Done ? $"+{car.Penalty / 60}s  PENALTIES      X  /  STAGE SELECT" : countdown < 0 ? $"A / D   STAGE      SHIFT  {mode}      W   START" : "WASD   DRIVE     F   VIEW     R   RECOVER     X   RESTART", m, panelY + 26, 9, gold, true);
+            Text(car.Done ? $"FINISH   /   {Time(car.Clock + car.Penalty)}" : $"{mode}    /    {light}", m, panelY + 1, 20, Snow, true);
+            Text(car.Done ? $"+{car.Penalty / 60}s  PENALTIES      X  /  STAGE SELECT" : "WASD   DRIVE     F   VIEW     R   RECOVER     X   RESTART", m, panelY + 26, 9, gold, true);
             if (car.Done && bestDrift >= 3) Text($"BEST DRIFT    {bestDrift:0} M", m, panelY + 48, 13, gold, true);
         }
         else

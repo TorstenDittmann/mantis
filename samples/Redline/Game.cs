@@ -230,7 +230,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     {
         Car test = new() { Stage = stage, Coupe = coupe };
         // Keep the reference run on the simulation model through the same selector as live play.
-        var mode = PlayerButtons.Sprint | (coupe ? PlayerButtons.Vault : 0);
+        var mode = PlayerButtons.Sprint | PlayerButtons.Reload | (coupe ? PlayerButtons.Vault : 0);
         List<ScheduledInput<PlayerCommand>> tape = [new(1, new(stage == 1 ? 1 : stage == 2 ? -1 : 0, 1, Pressed: mode))];
         while (!test.Done && test.Clock < 12000)
         {
@@ -320,6 +320,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         if (input.Pressed.HasFlag(PlayerButtons.Interact)) { car.Camera = (car.Camera + 1) % 7; cameraChanged = Tick; cameraChosen = true; }
         if (countdown < 0)
         {
+            // Before the countdown R selects chase. It only recovers the car during driving.
+            if (input.Pressed.HasFlag(PlayerButtons.Reload)) { car.Camera = 0; cameraChosen = true; }
             if (input.Pressed.HasFlag(PlayerButtons.Sprint)) car.Casual = !car.Casual;
             if (input.Pressed.HasFlag(PlayerButtons.Vault)) car.Coupe = !car.Coupe;
             if (!selecting && Abs((float)input.MoveX) > .55f)
@@ -329,6 +331,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             if (markerStage != chosen) SetMarkers();
             if (input.MoveY > 0)
             {
+                if (!cameraChosen) car.Camera = 5;
                 countdown = car.Casual ? QuickStart : Start;
                 if (car.Casual)
                 {
