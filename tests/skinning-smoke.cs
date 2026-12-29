@@ -43,6 +43,10 @@ return await Check.Run(async () =>
         Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", outDir);
     Counters(reports, "desktop");
     CompareMotion(native);
+    // A rig that was sent ahead in compact form and gave up its CPU copy deforms the same.
+    RenderProbe.Native(native, TimeSpan.FromSeconds(240), $"{Width}", $"{Height}", "streamed", "check", $"{Frames}");
+    for (var i = 0; i < Frames; i++)
+        Agree([.. new[] { "streamed", "cpu", "bind" }.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"streamed {i}", null);
 
     RenderProbe.Build(browser, "skinning", web: true, game: true);
     var web = await RenderProbe.WebGpu(browser, "skinning",
