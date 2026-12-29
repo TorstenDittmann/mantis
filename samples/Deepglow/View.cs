@@ -73,7 +73,8 @@ internal sealed class View
     private readonly Mesh _flame = Solid.Sphere(1, 10, 8).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new Vector3(1, .60f, .24f) * 14));
     private readonly DynamicInstances _hearts = new(3), _sticks = new(8), _sparks = new(8), _flames = new(Works.Lanterns.Length + 1), _deck = new(1), _hands = new(1), _hands2 = new(1), _tool = new(1);
     private readonly Mesh _frames, _lift, _iron, _gloveRight, _gloveLeft;
-    private readonly Mesh _sleeve = Glove.Sleeve();
+    private readonly Mesh _cuff = Glove.Cuff();
+    private readonly Glove.Sleeve[] _arms = [new(), new()];
     private readonly DynamicInstances _sleeves = new(2);
     private readonly Mesh[] _pick = Shapes.Model("pick"), _lantern = Shapes.Model("lantern");
     private readonly List<(string Model, Mesh[] Parts, DynamicInstances Place)> _props = [];
@@ -490,36 +491,52 @@ internal sealed class View
         // Carry across the body. Lift the head with the right hand, then let
         // the haft run through it until the two fists meet at the bottom.
         float narrow = Math.Clamp((1.6f - aspect) / .7f, 0, 1);
-        Hold rest = new(new(-.075f, -.321f, -.65f), new(.705f - .39f * narrow, .565f, -.438f - .33f * narrow), new(-.725f, .535f, -.53f), .434f);
-        Hold back = new(new(.04f - .055f * narrow, -.222f, -.59f), new(.505f - .21f * narrow, .86f, -.04f), new(-.36f, .13f, -.93f), .502f);
+        Hold rest = new(new(-.119f - .013f * narrow, -.269f, -.61f), new(.795f - .295f * narrow, .482f + .10f * narrow, -.315f - .255f * narrow), new(-.725f, .535f, -.53f), .413f);
+        Hold back = new(new(-.012f - .012f * narrow, -.22f, -.48f), new(.36f - .077f * narrow, .93f, -.02f), new(-.22f, .09f, -.97f), .465f);
         Hold hit = new(new(0, 0, -.68f), new(-.09f, .615f, -.78f), new(.22f, -.78f, -.59f), .118f);
         var reach = Vector3.Transform(Point - LowerGrip, hit.Rotation);
         hit = hit with { At = new(-reach.X, -reach.Y, hit.At.Z) };
-        Hold rebound = new(hit.At + new Vector3(.008f, -.012f, .045f), new(-.04f, .71f, -.70f), new(.16f, -.70f, -.71f), .125f);
+        Hold rebound = new(hit.At + new Vector3(.014f, .018f, .033f), new(-.04f, .71f, -.70f), new(.16f, -.70f, -.71f), .125f);
         Hold away = rest with { At = new(.07f, -1.65f, -.55f) };
         float t = game.Swing < 0 ? -1 : game.Swing - (game.Clock.Ticks == 0 ? 0 : 1 - blend);
         var hold = rest;
-        float load = 0;
+        float lift = 0, load = 0;
         if (t >= 0)
         {
-            float blow = ProjectGame.BlowAt, end = ProjectGame.SwingTicks;
-            if (t < 5) hold = Hold.Mix(rest, back, Ease(t / 5));
-            else if (t < blow)
+            const float peak = 4.5f, blow = ProjectGame.BlowAt, end = ProjectGame.SwingTicks;
+            if (t < blow)
             {
-                float k = (t - 5) / (blow - 5);
-                load = k * k;
-                hold = Hold.Mix(back, hit, load) with { Span = float.Lerp(back.Span, hit.Span, Ease(k)) };
-            }
-            else if (t < blow + 4)
-            {
-                load = 1;
-                hold = Hold.Mix(hit, rebound, Ease((t - blow) / 4));
+                // Pull the butt in before the heavy head catches up. Drive
+                // the lower fist down first and let the steel accelerate.
+                float k = Max(0, (t - peak) / (blow - peak));
+                float pull = Ease(t / (peak - .5f));
+                load = Ease(k);
+                lift = pull * (1 - load);
+                var raised = Hold.Mix(rest, back, Ease((t - .45f) / (peak - .45f)));
+                var pivot = Vector3.Lerp(Vector3.Lerp(rest.At, back.At, pull), hit.At, load);
+                pivot += new Vector3(-.036f, -.012f, .032f) * Sin(PI * pull);
+                pivot += new Vector3(.038f, .009f, -.036f) * Sin(PI * load);
+                hold = Hold.Mix(raised, hit, k * k * (1.8f - .8f * k)) with
+                {
+                    At = pivot,
+                    Span = float.Lerp(raised.Span, hit.Span, Ease((k - .12f) / .88f))
+                };
             }
             else
             {
-                float k = (t - blow - 4) / (end - blow - 4);
-                load = 1 - Ease(k);
-                hold = Hold.Mix(rebound, rest, Ease(k)) with { Span = float.Lerp(rebound.Span, rest.Span, Ease(k * 1.25f)) };
+                // The elbows yield under the weight, then the upper hand
+                // works its way back up the shaft before the next stroke.
+                float recoil = Ease((t - blow) / 4);
+                float recover = Ease((t - blow - 3) / (end - blow - 3));
+                load = 1 - recover;
+                var caught = Hold.Mix(hit, rebound, recoil);
+                var returning = Hold.Mix(caught, rest, recover);
+                hold = returning with
+                {
+                    At = returning.At - new Vector3(.006f, .024f, .021f) * Sin(PI * recoil)
+                        + new Vector3(-.022f, -.014f, .021f) * Sin(PI * recover),
+                    Span = float.Lerp(caught.Span, rest.Span, Ease((t - blow - 4) / (end - blow - 5)))
+                };
             }
         }
         static float Ease(float t) => Easing.Smooth(t);
@@ -532,7 +549,10 @@ internal sealed class View
         var lag = game.Lag(blend);
         float bob = game.Bob(blend), breath = Sin((game.Tick + blend) * .028f);
         var sway = new Vector3(-lag.X * .28f + .009f * Sin(bob), .007f * Cos(bob * 2) - lag.Y * .2f + .003f * breath, 0);
-        var pose = CreateFromQuaternion(hold.Rotation) * CreateTranslation(hold.At + sway * (1 - load));
+        // The head rocks farther than the fist when breathing or walking.
+        float loose = 1 - load;
+        var rock = CreateFromYawPitchRoll(.017f * Sin(bob) * loose, .008f * breath * loose, -.012f * Sin(bob * 2) * loose);
+        var pose = CreateFromQuaternion(hold.Rotation) * rock * CreateTranslation(hold.At + sway * loose);
         var right = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY));
         var up = Vector3.Cross(right, way);
         // Keep the pick and both arms in the same first-person depth range.
@@ -541,29 +561,39 @@ internal sealed class View
         _tool[0] = new(CreateTranslation(-LowerGrip) * pose * world, Vector4.One);
         foreach (var part in _pick) batches.Add(_tool.Bind(part, RenderPass.Color) with { FirstPerson = true, Layers = Mine, Id = "pick" });
 
-        // The left fist holds the angle of the blade. The right palm rolls
-        // towards its elbow as the slightly bowed handle slides through it.
-        Instance Grip(int index, float side, float height, Vector3 elbow)
+        // The left fist holds the angle of the blade. The right forearm
+        // rolls as the hand lifts the head and slides down the bowed haft.
+        Instance Grip(int index, float side, float height)
         {
             var centre = new Vector3(-.0036f * height, height, .0165f * height);
-            var local = Vector3.Transform(elbow - hold.At, Quaternion.Conjugate(hold.Rotation));
-            float angle = side < 0 ? -1.02f : Math.Clamp(Atan2(local.Z, -local.X) - Atan2(Glove.Wrist.X, Glove.Wrist.Z), -.34f, .83f);
-            var hand = CreateScale(1.06f) * CreateRotationY(angle - PI / 2) * CreateTranslation(centre) * pose;
+            float angle = side < 0 ? -1.80f : -2.14f + .92f * lift + .98f * load;
+            var hand = CreateScale(1.06f) * CreateRotationY(angle) * CreateTranslation(centre) * pose;
             var wrist = Vector3.Transform(Glove.Wrist with { X = side * Glove.Wrist.X }, hand);
-            // Let the elbow follow the fist when the fixed grip would force
-            // the wrist to bend sharply, especially on a narrow display.
-            var forearm = Vector3.Normalize(elbow - wrist);
             var palm = Vector3.Normalize(wrist - hand.Translation);
-            float follow = Math.Clamp((.90f - Vector3.Dot(palm, forearm)) * 1.6f, 0, .55f);
-            var direction = Vector3.Normalize(Vector3.Lerp(forearm, palm, follow));
-            var arm = CreateFromQuaternion(ProjectGame.Between(Vector3.UnitY, direction));
-            _sleeves[index] = new(arm * CreateTranslation(wrist) * world, Vector4.One);
+            // Reach with the shoulder instead of straightening a locked elbow.
+            float forward = side > 0 ? .108f - .047f * lift + .017f * load : .025f + .09f * load;
+            var shoulder = new Vector3(side * (.224f + .025f * lift), -.174f + .044f * lift - .03f * load, -forward);
+            var reach = wrist - shoulder;
+            const float span = Glove.Forearm + Glove.UpperArm - .014f;
+            if (reach.LengthSquared() > span * span) shoulder = wrist - span * Vector3.Normalize(reach);
+            var pole = new Vector3(side * (.68f + .26f * lift), -.85f, .05f) + 2 * palm;
+            var elbow = TwoBonePose.Solve(shoulder, wrist, pole, Glove.UpperArm, Glove.Forearm).Joint;
+            var forearm = Vector3.Normalize(elbow - wrist);
+            // When the pick turns across the body, let the upper arm travel
+            // with the elbow instead of forcing a kink at the heel of the hand.
+            float follow = .36f * Ease((.92f - Vector3.Dot(forearm, palm)) / .22f);
+            forearm = Vector3.Normalize(Vector3.Lerp(forearm, palm, follow));
+            var across = Vector3.TransformNormal(Vector3.UnitX * side, hand);
+            var cuff = CreateWorld(wrist, Vector3.Cross(forearm, across), forearm);
+            _sleeves[index] = new(cuff * world, Vector4.One);
+            batches.Add(_arms[index].Bend(cuff, Vector3.Normalize(shoulder - elbow), world)
+                with { FirstPerson = true, Layers = Mine, Id = "canvas" });
             return new(hand * world, Vector4.One);
         }
-        _hands[0] = Grip(0, 1, hold.Span, new(.555f, -.51f, -.24f));
-        _hands2[0] = Grip(1, -1, 0, new(-.38f, -.47f, -.155f));
+        _hands[0] = Grip(0, 1, hold.Span);
+        _hands2[0] = Grip(1, -1, 0);
         batches.Add(_hands.Bind(_gloveRight, RenderPass.Color) with { FirstPerson = true, Layers = Mine, Id = "hands" });
         batches.Add(_hands2.Bind(_gloveLeft, RenderPass.Color) with { FirstPerson = true, Layers = Mine, Id = "hands" });
-        batches.Add(_sleeves.Bind(_sleeve, RenderPass.Color) with { FirstPerson = true, Layers = Mine, Id = "sleeves" });
+        batches.Add(_sleeves.Bind(_cuff, RenderPass.Color) with { FirstPerson = true, Layers = Mine, Id = "sleeves" });
     }
 }

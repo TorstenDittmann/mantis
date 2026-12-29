@@ -13,7 +13,16 @@ internal sealed class Figure
 {
     private const int Hips = 1, Spine = 2, Chest = 3, Head = 4, ThighL = 5, ThighR = 8, ArmL = 11, ArmR = 14;
     private const float Dt = Physics3D.TickSeconds, Thigh = .42f, Shin = .4f, Ankle = .06f, UpperArm = .3f, Forearm = .28f;
-    private const int FingersL = 17, FingersR = 18;
+    private const int FingersL = 17, FingersR = FingersL + 10;
+    // The knuckles sit on a shallow arc. Finger lengths exclude the rounded leather at the tips.
+    private static readonly (string Name, float Root, float Across, float Length, float Radius)[] Digits =
+    [
+        ("index",  .083f,  .031f, .066f, .0117f),
+        ("middle", .086f,  .010f, .074f, .0122f),
+        ("ring",   .082f, -.011f, .069f, .0114f),
+        ("little", .074f, -.030f, .054f, .0100f),
+        ("thumb",  .031f,  .025f, .065f, .0145f)
+    ];
 
     private static readonly Bone[] Skeleton =
     [
@@ -22,8 +31,18 @@ internal sealed class Figure
         B("thigh.R", Hips, -.1f, -.04f), B("shin.R", 8, 0, -Thigh), B("foot.R", 9, 0, -Shin),
         B("arm.L", Chest, .19f, .18f), B("forearm.L", 11, 0, -UpperArm), B("hand.L", 12, 0, -Forearm),
         B("arm.R", Chest, -.19f, .18f), B("forearm.R", 14, 0, -UpperArm), B("hand.R", 15, 0, -Forearm),
-        B("fingers.L", ArmL + 2, 0, -.082f), B("fingers.R", ArmR + 2, 0, -.082f)
+        .. Hand(ArmL + 2, FingersL, "L"), .. Hand(ArmR + 2, FingersR, "R")
     ];
+
+    private static IEnumerable<Bone> Hand(int wrist, int first, string suffix)
+    {
+        for (int i = 0; i < Digits.Length; i++)
+        {
+            var d = Digits[i];
+            yield return new($"{d.Name}.{suffix}", wrist, new(0, -d.Root, d.Across), Quaternion.Identity, Vector3.One);
+            yield return B($"{d.Name}.tip.{suffix}", first + i * 2, 0, -.55f * d.Length);
+        }
+    }
 
     public static SkinnedModel Rig { get; } = Dress();
 
@@ -41,6 +60,11 @@ internal sealed class Figure
     private Bone[] _before = new Bone[Skeleton.Length], _now = new Bone[Skeleton.Length];
     private Matrix4x4 _placedBefore = Matrix4x4.Identity;
     private float _phase, _pace, _air, _flying, _holding, _back, _dip, _dipSpeed, _lean, _facing, _breath;
+    private readonly float[] _plant = new float[2];
+    private Vector3 _rim;
+    private bool _onRim;
+    private int _reaching;
+    private float _from, _to, _transfer, _support, _sink, _pull;
 
     /// <summary>Where the rig stands, and its solved pose, for this tick and the one before.</summary>
     public Matrix4x4 Placement { get; private set; } = Matrix4x4.Identity;
@@ -60,6 +84,10 @@ internal sealed class Figure
     public void Reset(CharacterCapsule climber, float facing)
     {
         _phase = _pace = _air = _flying = _holding = _back = _dip = _dipSpeed = _lean = _breath = 0;
+        _onRim = false;
+        _sink = _pull = _support = 0;
+        _reaching = -1;
+        Array.Clear(_plant);
         _facing = facing;
         _feet.Reset();
         foreach (var r in _reach) r.Reset();
@@ -98,9 +126,10 @@ internal sealed class Figure
         _phase -= Floor(_phase / 1024) * 1024;
 
         _breath = (_breath + Dt * (1.7f + .4f * _pace)) % Tau;
+        Traverse(climber, step.Hands);
         Stride(_phase - Floor(_phase), run, cycle, climber.Velocity.Y);
         var root = Matrix4x4.CreateRotationY(facing);
-        var at = climber.Feet - Vector3.TransformNormal(Vector3.UnitZ, root) * _back;
+        var at = climber.Feet - Vector3.TransformNormal(Vector3.UnitZ, root) * _back - Vector3.UnitY * _sink;
         root.Translation = at;
         _feet.Update(_now, root, Ground, !attached && _air < .12f, Dt);
         Placement = _feet.Placement;
@@ -111,14 +140,67 @@ internal sealed class Figure
             if (attached && step.Hands.Holding)
             {
                 // Turn each palm down on the stone, with both thumbs facing in.
-                var hand = i == 0 ? step.Hands.Left : step.Hands.Right;
+                var wall = step.Hands.Normal;
+                var across = new Vector3(wall.Z, 0, -wall.X);
+                float clear = i == _reaching ? Sin(PI * _transfer) : 0;
+                var hand = (i == 0 ? step.Hands.Left : step.Hands.Right) + across * _plant[i];
+                hand += (Vector3.UnitY * .048f + wall * .026f) * clear;
                 var palm = Quaternion.CreateFromAxisAngle(Vector3.UnitY, i == 0 ? -PI / 2 : PI / 2);
-                var grip = Quaternion.CreateFromYawPitchRoll(facing, -PI / 2, 0) * palm;
+                float yaw = Atan2(-wall.X, -wall.Z) - Atan2(_plant[i], .41f);
+                var grip = Quaternion.CreateFromYawPitchRoll(yaw, -PI / 2 - .19f * clear, 0) * palm;
                 hold = new(hand, grip);
             }
             _goals[2 + i] = _reach[i].Update(hold, Dt);
         }
         _ik.Solve(_now.AsSpan(), Placement, _goals);
+    }
+
+    // A shimmy moves the capsule continuously. Keep one glove on the same spot on the
+    // stone while the other passes it, carrying both along as the wall tilts.
+    private void Traverse(CharacterCapsule climber, HandContacts hands)
+    {
+        bool hanging = climber.Mode == TraversalMode.Hanging && hands.Holding;
+        if (climber.Mode == TraversalMode.Mantling) _pull = Min(1, _pull + Dt / .62f);
+        else if (_holding == 0 || hanging) _pull = 0;
+        // Keep the shoulders close to the height of this low rim so the wrists can
+        // bear weight without folding the hands back against the forearms.
+        float depth = hanging ? Math.Clamp(1.435f - (hands.Left.Y - climber.Feet.Y), 0, .32f) : 0;
+        _sink += Math.Clamp((depth - _sink) * .19f, -.019f, .045f);
+        if (!hands.Holding || !_onRim)
+        {
+            _rim = hands.Left;
+            Array.Clear(_plant);
+            _reaching = -1;
+        }
+        _onRim = hands.Holding;
+        if (hanging)
+        {
+            var tangent = new Vector3(hands.Normal.Z, 0, -hands.Normal.X);
+            float advance = Vector3.Dot(hands.Left - _rim, tangent);
+            _rim = hands.Left;
+            for (int i = 0; i < 2; i++) _plant[i] = Math.Clamp(_plant[i] - advance, -.20f, .20f);
+            if (_reaching < 0 && Abs(advance) > .001f)
+            {
+                int lead = advance < 0 ? 0 : 1;
+                int next = (_plant[lead] - _plant[1 - lead]) * advance > 0 ? 1 - lead : lead;
+                if (Abs(_plant[next]) > .08f || Abs(_plant[0] - _plant[1]) < .01f)
+                {
+                    _reaching = next;
+                    _transfer = 0;
+                    _from = _plant[next];
+                    _to = Math.Clamp(advance * 9, -.14f, .14f);
+                }
+            }
+            if (_reaching >= 0)
+            {
+                _transfer = Min(1, _transfer + Dt / .17f);
+                _plant[_reaching] = Mix(_from, _to, Smooth(_transfer));
+                if (_transfer == 1) _reaching = -1;
+            }
+        }
+        else _reaching = -1;
+        float loaded = _reaching < 0 ? 0 : (_reaching == 0 ? -1 : 1) * Sin(PI * _transfer);
+        _support += (loaded - _support) * .31f;
     }
 
     private Vector3 Speed(int body, Vector3 at)
@@ -166,30 +248,36 @@ internal sealed class Figure
         }
         Vector3 left = Foot(1, u), right = Foot(-1, u + .5f);
         float hip = Mix(.9f, Mix(.875f, .84f, run) - Mix(.016f, .035f, run) * Cos(4 * PI * u + .5f), go) + _dip;
-        float sway = .018f * Sin(Tau * u) * go, lean = Mix(.03f, .2f, run) * go - _dip * 1.1f, swing = Mix(.4f, .85f, run) * Cos(Tau * u) * go;
-        float elbow = Mix(.18f, 1.25f, run * go), twist = .16f * Cos(Tau * u) * go * (.6f + run);
+        var (lag, drive) = SinCos(Tau * u);
+        float sway = .023f * lag * go, lean = Mix(.03f, .19f, run) * go - _dip * 1.1f;
+        float swing = Mix(.37f, .71f, run) * drive * go;
+        float elbow = Mix(.24f, 1.41f, run * go), twist = .13f * drive * go * (.6f + run);
 
         // In the air one knee comes up and the arms open. Going down, the legs reach for the ground.
         float down = Smooth(-rise / 5);
         left = Vector3.Lerp(left, new(.11f, Mix(.4f, .16f, down), Mix(.16f, .1f, down)), _flying);
         right = Vector3.Lerp(right, new(-.11f, Mix(.18f, .22f, down), Mix(-.26f, -.1f, down)), _flying);
         hip = Mix(hip, .9f, _flying);
-        // Hanging, the legs dangle, with a little life in them.
-        float dangle = .03f * Sin(_breath * 2 + _phase * 5);
-        left = Vector3.Lerp(left, new(.09f, .13f + dangle, .06f), _holding);
-        right = Vector3.Lerp(right, new(-.09f, .2f - dangle, .12f), _holding);
-        hip = Mix(hip, .93f, _holding);
+        // Brace with the opposite leg. Lead with one knee over the lip, then bring
+        // the other leg through as the torso comes upright.
+        float dangle = .03f * Sin(_breath * 2 + _phase * 5) + .061f * _support;
+        float push = Sin(PI * _pull), step = Sin(PI * Smooth((_pull - .35f) / .65f));
+        left = Vector3.Lerp(left, new(.09f, .16f + dangle + .30f * push, .018f + .17f * push), _holding);
+        right = Vector3.Lerp(right, new(-.09f, .21f - dangle + .17f * step, .066f - .15f * push), _holding);
+        hip = Mix(hip, .92f - .10f * push + .02f * Abs(_support), _holding);
+        sway = Mix(sway, .036f * _support, _holding);
+        twist = Mix(twist, .14f * _support + .15f * push, _holding);
         swing *= 1 - Max(_flying, _holding);
-        lean = Mix(Mix(lean, .1f, _flying), .02f, _holding);
+        lean = Mix(Mix(lean, .12f, _flying), .082f + .43f * push, _holding);
 
         Skeleton.CopyTo(_now, 0);
-        _now[Hips] = _now[Hips] with { Translation = new(sway, hip, 0), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -_lean) };
+        _now[Hips] = _now[Hips] with { Translation = new(sway, hip, 0), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -_lean + .067f * _support) };
         _now[Spine] = _now[Spine] with { Rotation = Quaternion.CreateFromYawPitchRoll(twist * .5f, lean * .6f, 0) };
-        float breath = Sin(_breath) * (1 - go) * (1 - Max(_holding, _flying));
+        float breath = Sin(_breath) * (1 - go * (1 - _holding)) * (1 - _flying);
         _now[Chest] = _now[Chest] with
         {
             Translation = Skeleton[Chest].Translation + Vector3.UnitY * (.006f * breath),
-            Rotation = Quaternion.CreateFromYawPitchRoll(twist * .5f, lean * .4f - .012f * breath, 0)
+            Rotation = Quaternion.CreateFromYawPitchRoll(twist * .5f, lean * .4f - .012f * breath, -.11f * _support)
         };
         _now[Head] = _now[Head] with { Rotation = Quaternion.CreateFromYawPitchRoll(-twist * .8f, -lean * .8f - .25f * _holding, 0) };
         Leg(ThighL, left, 1);
@@ -210,13 +298,45 @@ internal sealed class Figure
         }
         void Arm(int arm, float forward, float bend, float side)
         {
-            float open = Mix(.12f, .75f, _flying) * (1 - .5f * _holding);
-            _now[arm] = _now[arm] with { Rotation = Quaternion.CreateFromYawPitchRoll(0, -forward - Mix(.02f, .5f, _flying) + .25f * run * go, side * open) };
-            _now[arm + 1] = _now[arm + 1] with { Rotation = Pitch(-bend - .5f * _flying) };
+            // The upper arm leads. The elbow closes on the forward swing and the
+            // wrist follows a little later, instead of drawing a fixed arc.
+            float pump = -side * (.74f * drive + .67f * lag) * go;
+            float loose = 1 - Max(_flying, _holding);
+            float lift = .018f * pump * loose + .013f * _support * side + .004f * breath;
+            float open = Mix(.14f, .62f + .16f * side, _flying) * (1 - .5f * _holding);
+            float pitch = -forward - .04f + .15f * run * go;
+            pitch = Mix(pitch, -.45f + .37f * side, _flying);
+            pitch = Mix(pitch, -.14f - .33f * push * side, _holding);
+            bend += loose * (pump * Mix(.15f, .24f, run) + .048f * breath);
+            bend = Mix(bend, .72f - side * .24f, _flying);
+            bend = Mix(bend, .48f + .38f * push, _holding);
+            _now[arm] = _now[arm] with
+            {
+                Translation = Skeleton[arm].Translation + Vector3.UnitY * lift,
+                Rotation = Quaternion.CreateFromYawPitchRoll(-side * .10f * pump * loose, pitch, side * open)
+            };
+            _now[arm + 1] = _now[arm + 1] with { Rotation = Quaternion.CreateFromYawPitchRoll(-side * .12f * run * go, -bend, 0) };
+            float wrist = .13f * lag * side * go * loose + .16f * _flying - .046f * breath;
+            _now[arm + 2] = _now[arm + 2] with { Rotation = Quaternion.CreateFromYawPitchRoll(-.12f * side, wrist, -.055f * side) };
             // Curl on the run, extend for a catch. IK takes over the wrist when attached.
             int fingers = arm == ArmL ? FingersL : FingersR;
-            float curl = (.24f + .48f * run * go) * (1 - _flying) * (1 - _holding);
-            _now[fingers] = _now[fingers] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -side * curl) };
+            float fist = loose * (1 + .08f * pump);
+            for (int i = 0; i < 4; i++)
+            {
+                float curl = fist * (.21f + .092f * i + .48f * run * go);
+                float spread = (i - 1.5f) * (.025f + .07f * (1 - fist));
+                Bend(i, spread, .14f + curl, 0, .088f + curl * 1.34f);
+            }
+            // Oppose the thumb over a loose fist. Open the web on a catch and
+            // plant its pad alongside the index finger on the stone.
+            Bend(4, -.81f + .33f * fist, .17f + .48f * fist, .32f + .36f * fist, -.05f + .23f * fist);
+
+            void Bend(int digit, float spread, float baseCurl, float inward, float tipCurl)
+            {
+                int joint = fingers + digit * 2;
+                _now[joint] = _now[joint] with { Rotation = Quaternion.CreateFromYawPitchRoll(0, spread, -side * baseCurl) };
+                _now[joint + 1] = _now[joint + 1] with { Rotation = Quaternion.CreateFromYawPitchRoll(0, inward, -side * tipCurl) };
+            }
         }
     }
 
@@ -296,33 +416,68 @@ internal sealed class Figure
         }
         foreach (int arm in (ReadOnlySpan<int>)[ArmL, ArmR])
         {
-            On(arm, o => shape.Limb(o, o - Vector3.UnitY * UpperArm, .068f, .052f, coat));
+            int side = arm == ArmL ? 1 : -1;
+            var piping = Shape.Rgb(.42f, .205f, .078f);
+            var shade = Shape.Rgb(.31f, .099f, .029f);
+            var hide = Shape.Rgb(.115f, .051f, .025f);
+            // Cut a single sleeve from wrist to shoulder. The gathered cloth over the
+            // elbow shares both bones so the outer seam stays smooth when the arm bends.
+            var sleeve = new (float Radius, float Along)[]
+            {
+                (.036f, -.246f), (.044f, -.206f), (.047f, -.197f), (.051f, -.191f),
+                (.05f, -.178f), (.046f, -.17f), (.05f, -.158f), (.058f, -.095f),
+                (.059f, -.065f), (.057f, -.049f), (.054f, -.031f), (.057f, -.014f),
+                (.058f, 0), (.056f, .018f), (.053f, .035f), (.058f, .047f), (.06f, .061f),
+                (.055f, .072f), (.062f, .093f), (.068f, .17f), (.068f, .222f), (.066f, .234f),
+                (.074f, .239f), (.076f, .278f), (.07f, .317f), (.046f, .352f), (0, .362f)
+            };
+            const int sides = 16;
+            shape.Lathe(bind[arm + 1], Vector3.UnitY, sides, p => p is 2 or 5 or 10 or 14 or 17 or 21 ? shade : coat, 1.075f, sleeve);
+            foreach (var ring in sleeve)
+            {
+                float lower = Smooth(.5f - ring.Along / .13f);
+                for (int i = 0; i <= sides; i++) weights.Add(new(arm, arm + 1, 0, 0, new(1 - lower, lower, 0, 0)));
+            }
             On(arm + 1, o =>
             {
-                shape.Limb(o, o - Vector3.UnitY * (Forearm - .05f), .052f, .042f, coat);
-                shape.Lathe(o - Vector3.UnitY * (Forearm - .01f), Vector3.UnitY, 12, _ => leather, 1, (.036f, 0), (.045f, .01f), (.049f, .07f), (.04f, .08f));
+                var cuff = o - Vector3.UnitY * Forearm;
+                shape.Lathe(cuff, Vector3.UnitY, 16, p => p is 4 or 9 ? piping : leather, 1.05f,
+                    (.018f, -.013f), (.035f, -.011f), (.043f, -.005f), (.044f, .001f),
+                    (.043f, .005f), (.043f, .01f), (.042f, .03f), (.047f, .056f),
+                    (.052f, .07f), (.052f, .075f), (.048f, .079f), (.039f, .078f));
+                shape.Lathe(cuff, Vector3.UnitY, 16, _ => hide, 1.05f,
+                    (.041f, .017f), (.046f, .019f), (.048f, .04f), (.042f, .043f));
+                shape.Block(cuff + new Vector3(.045f * side, .03f, 0), new(.009f, .025f, .023f), .003f, 0, brass, 5);
+                shape.Box(cuff + new Vector3(.05f * side, .03f, 0), new(.002f, .015f, .012f), hide);
             });
-            int side = arm == ArmL ? 1 : -1;
             On(arm + 2, o =>
             {
-                // A glove narrowing into the cuff, with the ball of the thumb on the palm side.
-                shape.Lathe(o, Vector3.UnitY, 16, _ => leather, 1.68f, (0, -.095f), (.023f, -.084f), (.027f, -.061f), (.025f, -.033f), (.021f, .02f));
-                var thumb = o + new Vector3(-.017f * side, -.057f, .043f);
-                shape.Limb(o + new Vector3(0, -.024f, .018f), thumb, .022f, .014f, leather);
-                shape.Limb(thumb, o + new Vector3(-.023f * side, -.089f, .048f), .014f, .012f, leather);
+                // A padded heel under the cuff, the thenar pad and a reinforcement across
+                // the back of the knuckles. Both ends of the wrist overlap under the strap.
+                shape.Lathe(o, Vector3.UnitY, 16, p => p < 2 ? hide : leather, 1.72f,
+                    (0, -.093f), (.017f, -.089f), (.024f, -.078f), (.0265f, -.061f),
+                    (.024f, -.039f), (.020f, -.011f), (.021f, .015f), (.015f, .027f), (0, .029f));
+                shape.Lathe(o, Vector3.UnitY, 16, _ => leather, 1.19f,
+                    (0, -.047f), (.022f, -.03f), (.026f, -.011f), (.028f, .011f), (0, .031f));
+                shape.Limb(o + new Vector3(-.008f * side, -.024f, .012f),
+                    o + new Vector3(-.012f * side, -.052f, .026f), .016f, .015f, leather);
+                shape.Lathe(o + new Vector3(.011f * side, 0, 0), Vector3.UnitY, 16,
+                    p => p is 1 or 4 ? piping : hide, 2.08f,
+                    (0, -.083f), (.014f, -.078f), (.017f, -.073f), (.018f, -.059f), (.017f, -.052f), (0, -.042f));
             });
-            On(arm == ArmL ? FingersL : FingersR, o =>
+            for (int i = 0; i < Digits.Length; i++)
             {
-                ReadOnlySpan<float> lengths = [.068f, .076f, .069f, .052f];
-                for (int i = 0; i < lengths.Length; i++)
-                {
-                    var baseAt = o + new Vector3(0, i == 3 ? .006f : 0, (.0315f - i * .021f));
-                    var joint = baseAt - Vector3.UnitY * (lengths[i] * .54f);
-                    var tip = baseAt + new Vector3(-.012f * side, -lengths[i], (.0015f - i * .001f));
-                    shape.Limb(baseAt, joint, .012f, .0105f, leather);
-                    shape.Limb(joint, tip, .0105f, .009f, leather);
-                }
-            });
+                int bone = (arm == ArmL ? FingersL : FingersR) + i * 2;
+                float r = Digits[i].Radius, upper = Digits[i].Length * .55f, lower = Digits[i].Length - upper;
+                On(bone, o => shape.Lathe(o, Vector3.UnitY, 10, p => p is 3 or 7 ? hide : leather, .94f,
+                    (0, -upper - .9f * r), (.78f * r, -upper - .55f * r), (.97f * r, -upper),
+                    (.9f * r, -upper + .62f * r), (.95f * r, -.5f * upper), (1.1f * r, 0),
+                    (1.22f * r, r), (.92f * r, 1.57f * r), (0, 2 * r)));
+                On(bone + 1, o => shape.Lathe(o, Vector3.UnitY, 10, p => p < 3 ? piping : leather, .94f,
+                    (0, -lower - .78f * r), (.6f * r, -lower - .6f * r), (.84f * r, -lower),
+                    (.88f * r, -.64f * lower), (.84f * r, -.52f * lower), (.96f * r, 0),
+                    (.74f * r, .62f * r), (0, .93f * r)));
+            }
         }
         return new(shape.Mesh(new(Vector4.One, 0, .78f)), Skeleton, [.. Enumerable.Range(0, Skeleton.Length)], [.. bind.Select(p => Matrix4x4.CreateTranslation(-p))], [.. weights], []);
     }

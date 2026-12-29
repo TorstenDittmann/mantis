@@ -18,7 +18,7 @@ internal static class Climber
     /// <summary>How far the soles stand from the wall in the climbing poses.</summary>
     public const float Reach = .235f;
 
-    public static readonly SkinnedModel Model = Scenes.Rig("climber");
+    public static readonly SkinnedModel Model = Outfit(Scenes.Rig("climber"));
     public static readonly AnimatorGraph Graph = Behavior();
     public static readonly FaceRig Faces = new(Model, Expressions());
     public static readonly int Head = Model.FindBone("head"), Chest = Model.FindBone("spine_03"), Neck = Model.FindBone("neck_01"),
@@ -68,6 +68,50 @@ internal static class Climber
 
     // ---- What she wears
 
+    // Extend the short glove under the turned wool cuff and pad the leather over the knuckles.
+    // Work in the bind pose once so the lining follows the original weights as the wrist twists.
+    private static SkinnedModel Outfit(SkinnedModel rig)
+    {
+        var parts = rig.Parts.ToArray();
+        int index = Array.FindIndex(parts, p => p.Name == "gloves");
+        int leather = Array.FindIndex(parts, p => p.Name == "leather");
+        var glove = parts[index].Mesh;
+        var vertices = glove.Vertices.ToArray();
+        var straps = parts[leather].Mesh.Vertices.ToArray();
+        var rest = new SkinnedModel([.. rig.Bones]).CreatePose();
+        foreach (string side in (string[])["l", "r"])
+        {
+            Vector3 At(string bone) => rest.BoneWorld(rig.FindBone(bone + "_" + side)).Translation;
+            var wrist = At("hand");
+            var arm = Vector3.Normalize(wrist - At("lowerarm"));
+            // The raised edge of the strap needs clearance over the rolled cuff, including
+            // when the forearm turns and the wool bunches on the inside.
+            foreach (ref var v in straps.AsSpan())
+            {
+                var offset = v.Position - wrist;
+                if (offset.LengthSquared() > .1f * .1f) continue;
+                var radial = offset - arm * Vector3.Dot(offset, arm);
+                v = v with { Position = v.Position + radial * .06f };
+            }
+            foreach (ref var v in vertices.AsSpan())
+            {
+                if (v.Position.X * wrist.X < 0) continue;
+                float at = Vector3.Dot(v.Position - wrist, arm);
+                float lining = Math.Clamp((.044f - at) / .055f, 0, 1);
+                float pad = .0016f + .0011f * Math.Clamp(1 - Abs(at - .105f) / .04f, 0, 1);
+                var radial = v.Position - wrist - at * arm;
+                v = v with
+                {
+                    Position = v.Position + pad * v.Normal + lining * (.39f * radial - .026f * arm),
+                    Color = v.Color with { X = v.Color.X * (1 - .32f * lining) }
+                };
+            }
+        }
+        parts[index] = parts[index].With(new Mesh(vertices, glove.Indices));
+        parts[leather] = parts[leather].With(new Mesh(straps, parts[leather].Mesh.Indices));
+        return new(parts, [.. rig.Bones], [.. rig.Clips]);
+    }
+
     private readonly record struct Fabric(string Weave, float Tiles, float Relief, float Rough, Vector3 Tint, float Thread = 1, float Wear = .5f, float Fuzz = .6f, float Polish = .05f,
         float Mud = .6f, float Spread = 1, string? Paint = null);
 
@@ -85,7 +129,7 @@ internal static class Climber
         ["blanket"] = new("tweed", 3.2f, 1.1f, .95f, new(.30f, .25f, .20f), 1, .3f, 1, Mud: .35f),
         ["trousers"] = new("twill", 8, 1, .88f, new(.052f, .048f, .046f), .8f, .7f, .5f, Mud: .85f, Spread: 2),
         ["leather"] = new("leather", 3, 1.1f, .55f, new(.095f, .040f, .018f), .7f, 1.1f, 0, .2f, Mud: .3f, Spread: 3),
-        ["gloves"] = new("leather", 1.3f, 1.2f, .58f, new(.105f, .052f, .026f), .7f, 1, 0, .2f, Mud: .45f, Spread: .5f),
+        ["gloves"] = new("leather", 1.7f, .52f, .69f, new(.125f, .053f, .020f), .5f, .72f, .1f, .1f, Mud: .26f, Spread: .5f),
         ["rope"] = new("canvas", 6, 1.6f, .9f, new(.42f, .34f, .22f), .9f, .3f, .4f, Mud: .4f),
         ["boots"] = new("leather", 1.6f, 1.1f, .62f, new(.80f, .66f, .56f), .7f, 1.2f, 0, .2f, Mud: .95f, Spread: .6f, Paint: "boots.jpg"),
     };
