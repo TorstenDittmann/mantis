@@ -292,14 +292,25 @@ public sealed partial class ProjectGame
     }
 
     static string Time(int t) => $"{t / 3600:00}:{t / 60 % 60:00}.{t % 60 * 100 / 60:00}";
+    // Keep one layout per label slot. The clock and changing readouts
+    // replace their old layout rather than growing a cache for every value.
+    readonly List<TextLayout> hudLines = [];
     void Display(Scene scene, float aspect)
     {
         hud.Begin(aspect);
         float w = hud.Width, h = hud.Height, m = w / 2;
         Vector4 dark = Coal with { W = .91f }, gold = new(1, .72f, .053f, 1);
+        int slot = 0;
         void Text(string label, float x, float y, float size, Vector4 color, bool center = false)
         {
-            var line = TextLayout.Create(label, new TextStyle(face, size));
+            var line = slot < hudLines.Count ? hudLines[slot] : null;
+            if (line == null || line.Text != label || line.Style.Size != size || line.Style.Typeface != face)
+            {
+                line = TextLayout.Create(label, new TextStyle(face, size));
+                if (slot == hudLines.Count) hudLines.Add(line);
+                else hudLines[slot] = line;
+            }
+            slot++;
             hud.Text(line, x - (center ? line.Width / 2 : 0), y, color);
         }
         if (countdown < 0 && !cameraChosen)

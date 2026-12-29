@@ -14,6 +14,8 @@ public sealed partial class ProjectGame
         int used;
         bool changed;
 
+        public bool Matches(Mesh mesh, int layers) => batch.Mesh == mesh && batch.Layers == layers;
+
         public bool Include(Instance[] instances)
         {
             if (used == strips.Count)
@@ -62,12 +64,19 @@ public sealed partial class ProjectGame
     readonly Dictionary<(Mesh, int, RenderPass, int), SceneryGroup> sceneryGroups = [];
     readonly List<SceneryGroup> activeGroups = [];
 
-    void IncludeScenery(in Batch batch)
+    SceneryGroup GroupFor(in Batch batch)
     {
         var key = (batch.Mesh, batch.Layers, batch.Passes, batch.ShadowCascades);
         if (!sceneryGroups.TryGetValue(key, out var group)) sceneryGroups.Add(key, group = new(batch));
-        if (group.Include(batch.Instances)) activeGroups.Add(group);
+        return group;
     }
+
+    void IncludeScenery(SceneryGroup group, Instance[] instances)
+    {
+        if (group.Include(instances)) activeGroups.Add(group);
+    }
+
+    void IncludeScenery(in Batch batch) => IncludeScenery(GroupFor(batch), batch.Instances);
 
     static BatchBounds DetailBounds(in Batch batch)
     {
@@ -120,7 +129,12 @@ public sealed partial class ProjectGame
                 if (!reverseView && strip.DetailBounds is { } box &&
                     !Geometry.Visible(box.Min, box.Max, scene.ViewProjection)) continue;
                 int layers = probe != null && Abs(strip.At + probe.Center.Z) > 76 + strip.Margin ? 4 : strip.Near.Layers;
-                IncludeScenery(strip.Near with { Mesh = mesh, Layers = layers });
+                // Passes and caster masks are fixed for each strip. Only
+                // changing LOD or entering a probe requires another lookup.
+                var group = strip.LastGroup;
+                if (group == null || !group.Matches(mesh, layers))
+                    strip.LastGroup = group = GroupFor(strip.Near with { Mesh = mesh, Layers = layers });
+                IncludeScenery(group, strip.Near.Instances);
             }
             if (car.Camera == 5) scene.Batches.AddRange(section.fixedParts); // Mirror uses a second frustum.
             else section.visible.AppendVisible(scene);

@@ -13,7 +13,10 @@ public sealed partial class ProjectGame
         Coal = new(.024f, .031f, .038f, 1), Pine = new(.042f, .136f, .091f, 1);
     // Build on approach. The section seed and draw order are identical on a seek.
     sealed record RoadStrip(float At, Batch Near, Mesh? Middle, Mesh? Far, float Radius, float Margin,
-        BatchBounds? DetailBounds = null);
+        BatchBounds? DetailBounds = null)
+    {
+        public SceneryGroup? LastGroup;
+    }
     sealed class RoadSection
     {
         public readonly Batch[][]?[] closeScenery = new Batch[5][][];
@@ -239,6 +242,11 @@ public sealed partial class ProjectGame
         Func<int, RoadSection> Section, Func<int, Batch[][]> Verge);
     readonly PassStart?[] starts = new PassStart?[3];
 
+    // All three starts use the same immutable geometry. Only the section
+    // builders and the resulting instance transforms belong to a stage.
+    Mesh? box, trunk, post, truss, board, arrow, tower, seats, roof, rail, cable;
+    Mesh? beacon, bolt, chip, hoop, grass, railSteel, wood, cutEnd;
+
     void BuildPass()
     {
         if (built >= 0) Array.Clear(sections, 4, sections.Length - 4);
@@ -319,40 +327,40 @@ public sealed partial class ProjectGame
         coupe ??= assets.Scene("kestrel").WithFinish(Coat);
         wheel ??= assets.Scene("wheel").WithFinish(p => (p.MaterialName == "Rubber" ? rubber : alloy, .46f));
         dust ??= Paint(Solid.Icosphere(1, 1));
-        var box = Paint(Solid.Box(Vector3.One));
-        var trunk = Paint(Solid.Cylinder(.19f, 5, 8));
-        var post = Paint(Solid.Capsule(.068f, 1.1f, 8, 3));
+        box ??= Paint(Solid.Box(Vector3.One));
+        trunk ??= Paint(Solid.Cylinder(.19f, 5, 8));
+        post ??= Paint(Solid.Capsule(.068f, 1.1f, 8, 3));
         var rock = Scan("mossy-3-1");
         var boulder = Scan("mossy-2-1");
-        var truss = Solid.Cylinder(.039f, 1, 8).With(new(new(.45f, .46f, .48f, 1), .82f, .37f));
-        var board = Paint(Solid.RoundedBox(new(10.6f, 1.62f, .25f), .11f));
-        var arrow = Paint(Solid.Extrude(Outline.Polygon([new(-.36f,-.38f),new(.05f,-.38f),new(.37f,0),
+        truss ??= Solid.Cylinder(.039f, 1, 8).With(new(new(.45f, .46f, .48f, 1), .82f, .37f));
+        board ??= Paint(Solid.RoundedBox(new(10.6f, 1.62f, .25f), .11f));
+        arrow ??= Paint(Solid.Extrude(Outline.Polygon([new(-.36f,-.38f),new(.05f,-.38f),new(.37f,0),
             new(.05f,.38f),new(-.36f,.38f),new(-.04f,0)]), .04f));
-        var tower = Paint(Solid.SpiralStairs(27, .26f, 1, .19f, 450));
+        tower ??= Paint(Solid.SpiralStairs(27, .26f, 1, .19f, 450));
         var fans = spectators ??= ReadStand();
-        var seats = Paint(Solid.Stairs(6, 12, .39f, .7f));
-        var roof = Paint(Solid.Plane(4, 4));
-        var railPath = Curve.Through([new(-6, 0, 0), new(0, .12f, 0), new(6, 0, 0)]);
-        var rail = Paint(Solid.Sweep(Outline.Rectangle(.12f, .12f), railPath));
-        var cable = Paint(Solid.Tube(Curve.Through([new(-6, 0, 0), new(0, -.55f, 0), new(6, 0, 0)]), .04f));
-        var beacon = Paint(Solid.Sphere(.25f, 12, 8));
-        var bolt = Paint(Solid.Icosphere(1, 0));
-        var chip = Gravel();
+        seats ??= Paint(Solid.Stairs(6, 12, .39f, .7f));
+        roof ??= Paint(Solid.Plane(4, 4));
+        rail ??= Paint(Solid.Sweep(Outline.Rectangle(.12f, .12f),
+            Curve.Through([new(-6, 0, 0), new(0, .12f, 0), new(6, 0, 0)])));
+        cable ??= Paint(Solid.Tube(Curve.Through([new(-6, 0, 0), new(0, -.55f, 0), new(6, 0, 0)]), .04f));
+        beacon ??= Paint(Solid.Sphere(.25f, 12, 8));
+        bolt ??= Paint(Solid.Icosphere(1, 0));
+        chip ??= Gravel();
 
         var mediumPine = Scan("fir-wide-2");
         var mediumYoung = Scan("fir-young-2");
         var sapling = Scan("fir-young-3");
-        var hoop = Paint(Solid.Torus(1.7f, .085f));
-        var grass = Sedge();
+        hoop ??= Paint(Solid.Torus(1.7f, .085f));
+        grass ??= Sedge();
         // W-beam with two folded crests and returned edges.
-        var railSteel = Solid.Extrude(Outline.Polygon([
+        railSteel ??= Solid.Extrude(Outline.Polygon([
             new(-.044f,-.159f),new(.044f,-.115f),new(.044f,-.079f),new(-.023f,-.019f),
             new(-.023f,.019f),new(.044f,.079f),new(.044f,.115f),new(-.044f,.159f),
             new(-.05f,.148f),new(.032f,.109f),new(.032f,.084f),new(-.035f,.024f),
             new(-.035f,-.024f),new(.032f,-.084f),new(.032f,-.109f),new(-.05f,-.148f)]), 1)
             .With(new(new(.243f, .264f, .278f, 1), .64f, .41f));
-        var wood = Solid.Cylinder(.22f, 5, 12).With(new(new(.19f, .082f, .029f, 1), 0, .96f));
-        var cutEnd = Paint(Solid.Cylinder(.197f, .012f, 12));
+        wood ??= Solid.Cylinder(.22f, 5, 12).With(new(new(.19f, .082f, .029f, 1), 0, .96f));
+        cutEnd ??= Paint(Solid.Cylinder(.197f, .012f, 12));
         var ridge = Scan("mossy-4-1");
         void Place(ModelScene model, Vector3 point, float scale, float yaw, Vector4 tint, Dictionary<Mesh, List<Instance>> target)
         {
