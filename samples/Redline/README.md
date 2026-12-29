@@ -1,10 +1,10 @@
 # Redline Rally
 
-Three point-to-point rally time trials. Timber Pass runs on gravel, Frost Lake has lower grip, and Copper Ridge links tighter corners through autumn woods. The local profile stores the fastest finish for each car, stage and handling mode. The replay uses ordinary steering and throttle inputs on Timber Pass.
+Three point-to-point rally time trials. Timber Pass runs on gravel, Frost Lake has lower grip, and Copper Ridge links tighter corners through autumn woods. The local profile stores the fastest finish for each car, stage and handling mode. The replay uses ordinary steering and throttle inputs on Timber Pass. See the [interface and car update](../../docs/progress/2026-12-29-redline-tour.md) for the latest changes and timings.
 
 ## Play
 
-[Play the browser build](https://wise-storm-cf18.yeet.page/). Casual and cockpit view are selected at launch. Click or tap a row on the browser menu to change your setup. Press R at the menu for chase or F to preview other cameras. Select Start Stage or hold W to launch. After a click, hold W or use the throttle to accelerate. Before a tight bend, release W and tap S while the car is straight. Ease off the brake as you turn, then roll back onto the throttle on exit. Q or the left trigger lets you brake while holding the throttle. Space pulls the rear handbrake. A short tap tightens your line. Hold it while turning to lock the rears, then release and steer back to settle the car. Watch for the clean drift distance when you straighten up. Press Shift before starting for Simulation. For rain, press A at the start screen and W to drive.
+[Play the browser build](https://genius-cat-22fe.yeet.page/). Casual and cockpit view are selected at launch. Click or tap the stage arrows or rows on the browser menu. The trace follows the stage from the amber start to the chequered finish, with both timing gates marked. Press R at the menu for chase or F to preview other cameras. Select Start Stage or hold W to launch. After a click, hold W or use the throttle to accelerate. Before a tight bend, release W and tap S while the car is straight. Ease off the brake as you turn, then roll back onto the throttle on exit. Q or the left trigger lets you brake while holding the throttle. Space pulls the rear handbrake. A short tap tightens your line. Hold it while turning to lock the rears, then release and steer back to settle the car. Watch for the clean drift distance when you straighten up. Press Shift before starting for Simulation. For rain, press A at the start screen and W to drive.
 
 Use a WebGPU-capable browser with hardware acceleration. Serve the extracted player over HTTPS or localhost with `.wasm` mapped to `application/wasm`. One local option is `python -m http.server 8437 --bind 127.0.0.1` in the extracted directory, then open [the player](http://127.0.0.1:8437/). The complete player occupies about 42 MB. The browser prepares the cabin, cars and stage starts during loading. Keep `--no-aot` for this build. The experimental AOT export did not finish starting in Edge. Workers begin decoding the forest, road and car textures during loading. Large textures can still sharpen after the start on slower hardware or connections. High prepares the next stretch of scenery up to 190 m ahead. Use landscape orientation for touch controls.
 
@@ -14,6 +14,10 @@ Use a WebGPU-capable browser with hardware acceleration. Serve the extracted pla
 | V | D-pad up | Switch cars before the start |
 | Shift | Press the left stick | Switch between Casual and Simulation before the start. Touch players can tap MODE. |
 | W or up | Right trigger | Start the countdown, then accelerate |
+| Esc | Start | Open settings before launch. Pause and resume during the run. Back out of the controls guide. |
+| H | D-pad right | Show or hide the controls guide at stage selection or while paused |
+| V in settings | D-pad up | Toggle the full or compact HUD |
+| R while paused | West button | Restart in the same car, stage, camera and handling mode |
 | S or down | Left stick down | Brake, then hold at a stop to reverse |
 | Q | Left trigger or left bumper | Apply the service brake independently of the throttle |
 | Space | South button | Pull the handbrake |
@@ -27,7 +31,9 @@ Use a WebGPU-capable browser with hardware acceleration. Serve the extracted pla
 
 For left-foot braking, squeeze both triggers or hold W and tap Q. Each trigger has a 5% dead zone. The left bumper gives the same full brake request as Q. To reverse with the triggers, release the throttle and hold the left trigger firmly at a stop. The left stick also controls acceleration and braking vertically, so keep it level when steering with the triggers. Returning to selection keeps the handling, graphics, blur and steering assist settings for this session.
 
-Lower numbers in the pace notes indicate tighter turns. The clock starts on GO. Red and graphite arches mark the splits and finish. Use R to recover if you get stuck. The Kestrel has stiffer springs and a different power curve. From chase view, press C then F for an orbit around the car. In cockpit view the wheel follows steering input, the dashboard shows speed and gear, and the mirror renders the road behind you.
+Press Esc or use the pause icon to change graphics, blur, steering assistance, HUD and camera. Compact keeps the pace notes and warnings and hides the timer, speed panel and map. On a touch screen, use the separate pause button below the game. The keyboard and controller rows in the guide refer to the standard bindings.
+
+Lower numbers in the pace notes indicate tighter turns. The clock starts on GO. The finish screen shows the total, each 600 m sector time, penalties, contacts and best slide. Penalties are included in their sector. The browser's Stage select button takes you back to the menu. Red and graphite arches mark the splits and finish. Use R to recover if you get stuck. The Kestrel has stiffer springs and a different power curve. From chase view, press C then F for an orbit around the car. In cockpit view the wheel follows steering input, the dashboard shows speed and gear, and the mirror renders the road behind you.
 
 ## Handling
 
@@ -73,7 +79,7 @@ dotnet run tests/examples-smoke.cs -- Redline
 
 The optional [prewarm step](../../tools/redline-prewarm.cs) needs Playwright and a WebGPU browser. It opens a fresh Redline export and writes the two opening atmosphere pipeline recipes to `opening.bin` beside the player. Keep this file next to `index.html` when packaging. The player can also compile these during its usual preparation if the file is absent. Run the step only once per fresh export.
 
-The Lynx RS and Kestrel GT bodies and shared wheels are original Sculta models. Source and GLBs are included under the Mantis MIT license. The 4096 × 2048 wraps and 4096 × 4096 road retain their source dimensions. Clearcoat flake and cockpit twill repeat at the same physical pitch using 1024 × 1024 tiles. See [asset credits](ASSETS.md) for the CC0 forest and surface scans and the [SIL Open Font License](Assets/fonts/OFL.txt) for Chakra Petch Bold Italic.
+The Lynx RS and Kestrel GT bodies and shared wheels are original Sculta models. [Exterior](Exterior.cs) adds the glass, lamp, body and tyre details as the meshes are assembled, keeping them in the existing material groups. [Cabin trim](CabinTrim.cs) adds wheel and driver details. These changes use the same source models and wraps. Source and GLBs are included under the Mantis MIT license. The 4096 × 2048 wraps and 4096 × 4096 road retain their source dimensions. Clearcoat flake and cockpit twill repeat at the same physical pitch using 1024 × 1024 tiles. See [asset credits](ASSETS.md) for the CC0 forest and surface scans and the [SIL Open Font License](Assets/fonts/OFL.txt) for Chakra Petch Bold Italic.
 
 Follow the [Sculta setup](../../docs/sculta.md), then run `dotnet run tools/sample_models.cs -- --project Redline --write` from the repository root to rebuild the models.
 

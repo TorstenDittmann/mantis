@@ -77,6 +77,13 @@ nav {
     display: flex; gap: 5px; transition: opacity .24s ease;
 }
 nav button { width: 42px; height: 42px; }
+/* Leave the race HUD's pause target clear on short landscape screens. */
+@media (max-height: 520px), (max-width: 860px) {
+    nav { flex-direction: column; right: max(7px, env(safe-area-inset-right)); }
+}
+@media (max-width: 375px) {
+    nav button { width: 36px; height: 36px; }
+}
 #mute[aria-pressed=true] { color: var(--amber); }
 :fullscreen .expand { display: none; }
 :fullscreen .shrink { display: block !important; }
