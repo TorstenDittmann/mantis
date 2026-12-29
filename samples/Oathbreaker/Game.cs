@@ -153,6 +153,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);
         if (Studio.Eye != null || _photo.Open) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
+        else if (aspect < 1.5f && !_tale.Covered)
+            scene.ViewProjection = Eye.ForScreen(pose, aspect).ViewProjection(aspect, _camera.Rig.Near, _camera.Rig.Far);
         // Fine detail loads as the camera moves. A cut to another place waits for it, so that nothing pops up there.
         _details.Wait = drawn == 1 || Vector3.DistanceSquared(pose.Eye, _drawnFrom) > 9; _drawnFrom = pose.Eye; scene.Details = _details;
         _night.Light(scene, _world, sight);
@@ -160,7 +162,10 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
         // Fighters have a layer of their own, so that a lamp which is meant for them leaves the walls and the ground alone.
-        int solid = scene.Batches.Count; _bodies.Draw(scene, _world, blend, sight.Eye); for (int i = solid; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = 1 | Night.Fighters };
+        int solid = scene.Batches.Count;
+        bool playing = Studio.Eye == null && !_photo.Open && !_tale.Covered;
+        _bodies.Draw(scene, _world, blend, sight.Eye, playing);
+        for (int i = solid; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = 1 | Night.Fighters };
         Burning.Light(_world, sight); Moonlight.Fall(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
         _lights.AddRange(_tale.Lamps(blend)); _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn, _photo);

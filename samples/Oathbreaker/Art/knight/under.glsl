@@ -55,7 +55,13 @@ void surface(inout Surface s, SurfaceInput i) {
     float h = relief(q, fabric.x, tone), hx = relief(q + vec2(e, 0.), fabric.x, other), hy = relief(q + vec2(0., e), fabric.x, other);
     // Slopes along the pattern, laid into the posed surface through screen derivatives.
     vec3 wx = dFdx(i.position), wy = dFdy(i.position); vec2 qx = dFdx(q), qy = dFdy(q); float det = qx.x * qy.y - qx.y * qy.x;
-    float cell = fabric.x < .5 ? .0052 : .004, fade = 1. - smoothstep(.35, 1.1, length(fwidth(p)) / cell);
+    // A mail ring or a rib of twill that is smaller than a pixel must lose
+    // its contrast as well as its relief or it sparkles with every step.
+    float cell = fabric.x < .5 ? .0052 : fabric.x > 2.5 ? .0024 : .004;
+    float footprint = max(length(qx), length(qy));
+    float fade = 1. - smoothstep(.28, .92, footprint / cell);
+    float coarse = fabric.x < 1.5 ? .5 : smudge(q * 26.);
+    tone = mix(coarse, tone, fade);
     if (abs(det) > 1e-14) {
         vec3 tu = normalize((wx * qy.y - wy * qx.y) / det + 1e-9), tv = normalize((wy * qx.x - wx * qy.x) / det + 1e-9);
         n = normalize(n - (tu * (hx - h) + tv * (hy - h)) / e * fade * (fabric.x < .5 ? .8 : 1.));

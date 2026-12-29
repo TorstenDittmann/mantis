@@ -100,14 +100,24 @@ internal sealed class Interface
     private static readonly Vector4 Bone = new(.93f, .88f, .78f, 1), Dim = new(.62f, .58f, .5f, 1), Red = new(1, .13f, .07f, 1), Amber = new(1, .72f, .34f, 1);
     private readonly Hud _hud = new();
     private readonly Typeface _text = new(Assets.Load(typeof(ProjectGame).Assembly).Font("text")), _whisper = new(Assets.Load(typeof(ProjectGame).Assembly).Font("whisper"));
-    private readonly Dictionary<(string, float, bool), TextLayout> _words = [];
+    private readonly Dictionary<(string, float, bool, float), TextLayout> _words = [];
     private float _open, _ring, _time;
 
-    private TextLayout Words(string text, float size, bool whisper = false)
+    private TextLayout Words(string text, float size, bool whisper = false, float width = float.PositiveInfinity)
     {
-        if (_words.TryGetValue((text, size, whisper), out var ready)) return ready;
+        var key = (text, size, whisper, width);
+        if (_words.TryGetValue(key, out var ready)) return ready;
         if (_words.Count > 200) _words.Clear();
-        return _words[(text, size, whisper)] = TextLayout.Create(text, new(whisper ? _whisper : _text, size) { Color = Vector4.One });
+        var style = new TextStyle(whisper ? _whisper : _text, size) { Color = Vector4.One };
+        var layout = TextLayout.Create(text, style, width);
+        if (layout.Lines.Count == 2 && layout.Lines[1].Width < layout.Width * .55f)
+        {
+            // Avoid leaving the last word of a spoken line on its own.
+            float balanced = (layout.Lines[0].Width + layout.Lines[1].Width) * .58f;
+            var shorter = TextLayout.Create(text, style, balanced);
+            if (shorter.Lines.Count == 2) layout = shorter;
+        }
+        return _words[key] = layout;
     }
 
     private void Middle(string text, float y, float size, Vector4 color, bool whisper = false)
@@ -202,24 +212,33 @@ internal sealed class Interface
         var (said, who, own, clear) = game.Spoken;
         if (said != "" && clear > 0)
         {
-            var name = Words(who, 6.2f);
-            var text = Words(said, 8, true);
-            float x = w / 2 - (name.Width + 4 + text.Width) / 2, y = h * .80f;
-            _hud.Text(text, x + name.Width + 4.4f, y + .5f, new(0, 0, 0, .75f * clear));
-            _hud.Text(name, x, y + 1.7f, Fade(own ? Red : Amber, clear * .95f));
+            float scale = Math.Clamp(h / 240, 1, 1.45f);
+            var name = Words(who, 6.2f * scale);
+            var text = Words(said, 8 * scale, true, w - name.Width - 36);
+            float width = name.Width + 4 + text.Width;
+            float x = (w - width) / 2, y = h * .80f - (text.Height - 8 * scale) / 2;
+            // Dialogue can pass over the snow in the open door or over a lit chandelier.
+            _hud.Panel(new(x - 6, y - 2, width + 12, text.Height + 4), new(new(.012f, .010f, .009f, .67f * clear), Radius: 2.5f));
+            _hud.Text(name, x, y + 1.7f * scale, Fade(own ? Red : Amber, clear));
             _hud.Text(text, x + name.Width + 4, y, Fade(Bone, clear));
         }
         var (line, share) = game.Line;
         if (line != "" && game.Deed == Deed.None) Middle(line, h * .705f, 7.5f, Fade(Bone, share * .9f), true);
 
-        // Which visit it is, and who came.
+        // The hunter hangs from the ceiling in the middle of the opening shot.
+        // Keep the visit beside it, opposite the row of lights.
         float since = (game.WaveTicks + blend) / 60;
-        if (game.Rest == 0 && since < 5.2f)
+        if (game.Rest == 0 && since is > .6f and < 5f)
         {
-            float seen = MathF.Min((since - .6f) / .9f, (5 - since) / 1.2f);
-            Middle(game.Wave switch { 0 => "The first visit", 1 => "The second visit", _ => "The last visit" }, h * .09f, 13, Fade(Bone, seen));
+            float seen = Math.Clamp(MathF.Min((since - .6f) / .9f, (5 - since) / 1.2f), 0, 1);
+            void Caption(TextLayout words, float y, Vector4 color)
+            {
+                _hud.Text(words, 12.5f, y + .7f, new(0, 0, 0, .85f * seen));
+                _hud.Text(words, 12, y, Fade(color, seen));
+            }
+            Caption(Words(game.Wave switch { 0 => "The first visit", 1 => "The second visit", _ => "The last visit" }, 12), 7, Bone);
             string[] names = [.. game.Men.Where(m => m.Mode is not (Mode.Away or Mode.Dead or Mode.Gone)).Select(m => m.Who.Title)];
-            if (names.Length > 1) Middle($"{string.Join(", ", names[..^1])} and {names[^1]}", h * .185f, 7.5f, Fade(Dim, seen - .1f), true);
+            if (names.Length > 1) Caption(Words($"{string.Join(", ", names[..^1])} and {names[^1]}", 7.5f, true), 23, Amber);
         }
         // One light for each of the eight.
         for (int i = 0; i < game.Men.Length; i++)

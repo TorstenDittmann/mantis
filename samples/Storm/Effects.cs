@@ -135,7 +135,7 @@ internal sealed class Effects
     /// <summary>The next picture starts without any of these effects.</summary>
     public void Forget() => _take = -1;
 
-    public void Append(Scene scene, List<LocalLight> lamps, ProjectGame game, in Matrix4x4 ship, Vector3 eye, Vector3 look, bool inside, List<Bolt> bolts, in SeaState sea, float t, float blend)
+    public void Append(Scene scene, List<LocalLight> lamps, ProjectGame game, in Matrix4x4 ship, Vector3 eye, Vector3 look, bool inside, List<Bolt> bolts, in SeaState sea, float t, float blend, Vector3? nozzle)
     {
         foreach (var bolt in bolts)
         {
@@ -172,11 +172,11 @@ internal sealed class Effects
         lamps.AddRange(_impacts.Lights());
         _impacts.Draw(scene);
         Burn(scene, lamps, game, sea, wind, t, blend);
-        OnDeck(scene, lamps, game, ship, eye, look, wind, t);
+        OnDeck(scene, lamps, game, ship, nozzle, look, wind, t);
     }
 
     /// <summary>The oil that burns on the walk, the waves that beat it down, and the foam that puts it out.</summary>
-    private void OnDeck(Scene scene, List<LocalLight> lamps, ProjectGame game, in Matrix4x4 ship, Vector3 eye, Vector3 look, Vector3 wind, float t)
+    private void OnDeck(Scene scene, List<LocalLight> lamps, ProjectGame game, in Matrix4x4 ship, Vector3? nozzle, Vector3 look, Vector3 wind, float t)
     {
         ref readonly var now = ref game.Now;
         var going = new Vector3(now.Ship.Way.X, 0, now.Ship.Way.Y) * now.Ship.Ahead + new Vector3(0, (now.Ship.World(now.Walker.Feet).Y - game.Before.Ship.World(now.Walker.Feet).Y) * 60, 0);
@@ -210,19 +210,18 @@ internal sealed class Effects
             flames.Advance(t);
             flames.Draw(scene);
         }
-        if (now.Spraying && _jet is null) _jet = new(Jet, 77, eye, t);
-        if (_jet is null) return;
-        var right = Vector3.Normalize(Vector3.Cross(look, Vector3.UnitY));
-        if (now.Spraying)
+        if (nozzle is { } outlet)
         {
-            _jet.Position = eye + look * 1.1f + right * .30f - Vector3.UnitY * .55f + going * .1f;
+            if (_jet is null || _jet.Stopped is not null) _jet = new(Jet, 77, outlet, t);
+            _jet.Position = outlet;
             _jetEnds = t;
         }
+        else if (_jet is null) return;
         else if (_jet.Stopped is null) _jet.Stop(t);
         _jet.Wind = going + (look + new Vector3(0, .03f, 0)) * 11;
         _jet.Advance(t);
         _jet.Draw(scene);
-        if (!now.Spraying && t > _jetEnds + 1.2f || _jet.Stopped is not null && now.Spraying) _jet = null;
+        if (nozzle is null && t > _jetEnds + 1.2f) _jet = null;
     }
 
     /// <summary>Foam that covers the oil. There is more of it the longer one sprays.</summary>
