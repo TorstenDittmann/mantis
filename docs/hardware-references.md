@@ -50,6 +50,8 @@ The JSON report goes to stdout. Optional `--out DIR` writes `comparison.json` an
 
 The tool checks source revision, game and renderer builds, seed, recording ID, tick, complete serialized state, completion flags, view, yaw, dimensions, preset, actual samples, shadow resolution, stages, exposure, format and HDR mode. An exact reference benchmark also requires the same frame count and camera matrix. A changed build needs a new reference. OS, adapter and driver changes require an explicit `--cross-device` comparison. Both device records remain visible.
 
+The operator's `--revision` identifies the game source. The receipt's `sourceRevision` identifies the engine commit when known. Even at the same commit, a changed Native, Graphics or Gpu module ID in `rendererModules` requires a new reference. The Native ID must match `rendererBuild`. The capture and its benchmark, and both sides of a comparison, must agree on these fields even with `--cross-device`. Two legacy receipts can omit the same fields. A missing `sourceRevision` and an explicit null are distinct.
+
 ## Record a human decision
 
 After a person inspects the actual reference image, confirms the device and chooses tolerances, record that decision on the physical reference. Supply the real reviewer identity. Use the thresholds that person authorized.
@@ -66,6 +68,8 @@ Between the two commands, preserve the printed `reviewSha256` in an independentl
 ## Read memory and timing evidence
 
 A supplied benchmark populates `profile` on each side and `measurementDelta` gives candidate minus reference in bytes and milliseconds. A missing measurement set is null. Process peak working set includes CPU allocations. Geometry capacity, atlas bytes and estimated render attachment bytes describe engine resources. Summing them does not measure physical GPU residency. The first frame excludes process startup. Record startup, download size, physical memory pressure and any agreed budget results independently in the candidate record.
+
+The tool accepts a positive `peakWorkingSetBytes` or a null value with a nonempty `peakWorkingSetReason`. Recapture older benchmarks that reported zero. If both peaks are unavailable, their delta is null and each profile explains why. Comparing a measured peak with an unavailable one exits with code 2.
 
 To compare a whole showcase route rather than one frame, and to find the first frame or render stage a revision changed, use [route checks](route-checks.md).
 

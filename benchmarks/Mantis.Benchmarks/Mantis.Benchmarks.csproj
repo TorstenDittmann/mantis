@@ -4,5 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Mantis.Core/Mantis.Core.csproj" />
+    <Compile Include="../../templates/hosts/desktop/PeakMemory.cs" Link="PeakMemory.cs" />
+    <Compile Include="../../src/Mantis.Native/BuildRevision.cs" Link="BuildRevision.cs" />
   </ItemGroup>
 </Project>

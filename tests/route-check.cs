@@ -60,6 +60,8 @@ void Unchanged(string work)
     Check.Equal(10, (int)costs["worstTick"]!);
     Check.Equal(500, (int)costs["totalLocalLightBytes"]!);
     Check.Equal(1024, (int)costs["totalTransfers"]!["stagingBytes"]!);
+    Check.Equal(new string('a', 40), (string)costs["sourceRevision"]!);
+    Check.That(costs["peakWorkingSetBytes"] is null && (string?)costs["peakWorkingSetReason"] == "No process peak", costs);
     Check.That(costs["gpuStageSamples"] is null, costs);
     Check.That(segments.Select(s => s!["channels"]!["frame"]!["frames"]!.AsArray().Count).SequenceEqual([2, 3, 1]), segments);
     Check.That(segments.All(s => s!["channels"]!.AsObject().Select(p => p.Key).SequenceEqual(["frame", "shadows", "direct"])), segments);
@@ -336,12 +338,14 @@ static class Fake
         {
             ["scenario"] = "Fixture", ["tick"] = tick + frames, ["state"] = new JsonObject { ["tick"] = tick + frames }, ["driver"] = Driver,
             ["build"] = "b", ["stages"] = new JsonArray([.. stages.Select(s => (JsonNode)s.Key)]),
+            ["sourceRevision"] = new string('a', 40),
             ["measurements"] = new JsonObject
             {
                 ["frames"] = frames, ["gpuStatus"] = "timestamps", ["medianMs"] = 30, ["p95Ms"] = 32, ["worstMs"] = 40, ["firstFrameMs"] = 90,
                 ["p99Ms"] = 38, ["worstTick"] = tick + frames, ["totalLocalLightBytes"] = 500,
                 ["totalTransfers"] = new JsonObject { ["stagingBytes"] = 1024 },
-                ["peakWorkingSetBytes"] = 1 << 28, ["gpuStages"] = stages, ["lastFrame"] = new JsonObject { ["passes"] = passes },
+                ["peakWorkingSetBytes"] = null, ["peakWorkingSetReason"] = "No process peak",
+                ["gpuStages"] = stages, ["lastFrame"] = new JsonObject { ["passes"] = passes },
             },
         }.ToJsonString());
     }
