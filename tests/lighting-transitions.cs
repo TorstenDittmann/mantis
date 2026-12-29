@@ -95,6 +95,7 @@ Scene Shot(int shot, bool rich)
     {
         ViewProjection = scene.ViewProjection, Lighting = scene.Lighting, ClearColor = scene.ClearColor, HdrExposure = 1, CameraShot = shot,
         SunShadows = new() { Cascades = 2, Distance = 12, Resolution = 512, ContactLength = rich ? .3f : 0 },
+        AmbientOcclusion = rich ? new(.55f, 1.35f, 10) { HalfResolution = true } : null,
         Reflections = rich ? new ScreenReflections(1, 10) : null
     };
     next.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]));

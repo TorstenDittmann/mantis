@@ -223,12 +223,16 @@ public static unsafe partial class Api
     {
         public readonly UniformSlot[] Slots = new UniformSlot[4];
         public int Version;
+        public UniformChunkBuffer? LastChunk;
+        public nint LastLayout, LastGroup;
+        public int LastSize;
 
         public void Return(ref UniformStage? spare)
         {
             // Keep capacity only. Bindings, versions and lengths belong to the old encoder.
             foreach (ref var slot in Slots.AsSpan()) slot = new() { Data = slot.Data };
             Version = 0;
+            LastChunk = null;
             Interlocked.CompareExchange(ref spare, this, null);
         }
     }
@@ -330,7 +334,7 @@ public static unsafe partial class Api
         {
             var hash = new HashCode();
             hash.Add(key.Layout);
-            foreach (var item in key.Items) hash.Add(item);
+            hash.AddBytes(MemoryMarshal.AsBytes(key.Items));
             return hash.ToHashCode();
         }
     }

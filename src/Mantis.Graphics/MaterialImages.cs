@@ -341,25 +341,34 @@ public partial class GpuHost
 
     private void BindMaterial(nint pass, SurfaceMaps? maps, bool shadow)
     {
-        ReadOnlySpan<GPUTextureSamplerBinding> bindings =
-        [
-            Binding(maps?.BaseColor, true),
-            new() { Texture = _shadowMap, Sampler = _sampler },
-            new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
-            new() { Texture = _environment == 0 ? _atlas : _environment,
-                Sampler = _environment == 0 ? _sampler : _environmentSampler },
-            LightData,
-            Binding(maps?.Normal, false), Binding(maps?.MetallicRoughness, false),
-            Binding(maps?.Occlusion, false), Binding(maps?.Emissive, true), SceneDepthBinding,
-            // Camera views and opaque frames have no copy. The shader then ignores transmission.
-            new() { Texture = _sampleRefraction ? _refractionColor : _atlas, Sampler = _sampler },
-            OcclusionBinding, HistoryBinding, PreviousDepthBinding
-        ];
-        // The scene depth follows the material maps in the mapped program, and the light data otherwise.
-        if (!shadow && maps == null)
-            bindings = [bindings[0], bindings[1], bindings[2], bindings[3], bindings[4], bindings[9],
-                bindings[11], bindings[12], bindings[13]];
-        BindGPUFragmentSamplers(pass, 0, bindings, shadow ? 1u : maps == null ? LitSamplers : MappedSamplers);
+        var color = Binding(maps?.BaseColor, true);
+        if (shadow)
+        {
+            BindGPUFragmentSamplers(pass, 0, [color], 1);
+            return;
+        }
+        Span<GPUTextureSamplerBinding> bindings = stackalloc GPUTextureSamplerBinding[(int)MappedSamplers];
+        bindings[0] = color;
+        bindings[1] = new() { Texture = _shadowMap, Sampler = _sampler };
+        bindings[2] = new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler };
+        bindings[3] = new() { Texture = _environment == 0 ? _atlas : _environment,
+            Sampler = _environment == 0 ? _sampler : _environmentSampler };
+        bindings[4] = LightData;
+        int next = 5;
+        if (maps != null)
+        {
+            bindings[next++] = Binding(maps.Normal, false);
+            bindings[next++] = Binding(maps.MetallicRoughness, false);
+            bindings[next++] = Binding(maps.Occlusion, false);
+            bindings[next++] = Binding(maps.Emissive, true);
+        }
+        bindings[next++] = SceneDepthBinding;
+        if (maps != null)
+            bindings[next++] = new() { Texture = _sampleRefraction ? _refractionColor : _atlas, Sampler = _sampler };
+        bindings[next++] = OcclusionBinding;
+        bindings[next++] = HistoryBinding;
+        bindings[next++] = PreviousDepthBinding;
+        BindGPUFragmentSamplers(pass, 0, bindings[..next], (uint)next);
     }
 
     private void ReleaseMaterialImages()

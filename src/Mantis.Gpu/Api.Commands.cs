@@ -621,8 +621,10 @@ public static unsafe partial class Api
         }
         if (pass.TexturesDirty || pass.Variant == null)
         {
-            var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default))
+            Span<nint> fragment = stackalloc nint[(int)pipeline.Fragment.Samplers * 2];
+            Span<nint> vertex = stackalloc nint[(int)pipeline.Vertex.Samplers * 2];
+            var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures, fragment, device),
+                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures, vertex, device), pipeline.DrawsVertices ? pass.Layout : default))
                 ?? throw new InvalidOperationException($"Pipeline variant failed: {GetError()}");
             if (variant != pass.Variant)
             {
@@ -631,9 +633,9 @@ public static unsafe partial class Api
                 pass.VertexVersion = pass.FragmentVersion = -1;
             }
             SetGroup(pass, 0,
-                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex), 0, null);
+                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, vertex), 0, null);
             SetGroup(pass, 2,
-                TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, pipeline.Fragment), 0, null);
+                TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, fragment), 0, null);
             pass.TexturesDirty = false;
         }
         // Materials change the vertex block for most draws, while the much larger fragment block stays.
@@ -669,11 +671,17 @@ public static unsafe partial class Api
             return;
         }
         var offsets = stackalloc uint[(int)count];
-        Span<nint> key = stackalloc nint[(int)count];
         var slots = stage.Slots.AsSpan(0, (int)count);
-        for (int i = 0; i < count; i++) key[i] = slots[i].Size;
         PlaceUniforms(commands, slots, new Span<uint>(offsets, (int)count));
         var uniforms = commands.Uniforms!;
+        // Successive draws usually change only the dynamic offset of a single material block.
+        if (count == 1 && stage.LastChunk == uniforms && stage.LastLayout == layout && stage.LastSize == slots[0].Size)
+        {
+            SetGroup(pass, group, stage.LastGroup, count, offsets);
+            return;
+        }
+        Span<nint> key = stackalloc nint[(int)count];
+        for (int i = 0; i < count; i++) key[i] = slots[i].Size;
         var groups = uniforms.Groups.GetAlternateLookup<GroupItems>();
         var items = new GroupItems(layout, key);
         if (!groups.TryGetValue(items, out var bindGroup))
@@ -694,25 +702,16 @@ public static unsafe partial class Api
             bindGroup = W.DeviceCreateBindGroup(commands.Device.Handle, &descriptor);
             groups[items] = bindGroup;
         }
+        if (count == 1)
+            (stage.LastChunk, stage.LastLayout, stage.LastSize, stage.LastGroup) = (uniforms, layout, slots[0].Size, bindGroup);
         SetGroup(pass, group, bindGroup, count, offsets);
     }
 
-    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, Shader shader)
+    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, ReadOnlySpan<nint> items)
     {
-        uint count = shader.Samplers;
+        int count = items.Length / 2;
         var device = commands.Device;
         if (count == 0) return device.EmptyGroup;
-        Span<nint> items = stackalloc nint[(int)count * 2];
-        for (int i = 0; i < count; i++)
-        {
-            if (bindings[i].Texture == 0 || bindings[i].Sampler == 0)
-                throw new InvalidOperationException($"Sampler slot {i} is unbound.");
-            var texture = Get<Texture>(bindings[i].Texture);
-            var sampler = Get<Sampler>(bindings[i].Sampler);
-            items[2 * i] = (shader.DepthArrays & (1u << i)) == 0 ? texture.View : texture.ArrayView;
-            // An unfilterable texture takes a nearest sampler with the same wrapping.
-            items[2 * i + 1] = texture.Unfilterable && sampler.Filtering ? Unfiltered(device, sampler.Address) : sampler.Handle;
-        }
         lock (device.TextureGroups)
         {
             var groups = device.TextureGroups.GetAlternateLookup<GroupItems>();

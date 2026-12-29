@@ -478,12 +478,14 @@ public static unsafe partial class Api
         shader.Multisampled | shader.DepthArrays | ((ulong)shader.Multisampled << MultisampledBit)
         | ((ulong)shader.Volumes << VolumeBit) | ((ulong)shader.DepthArrays << DepthArrayBit);
 
-    private static ulong Signature(Shader shader, GPUTextureSamplerBinding[]? bindings)
+    private static ulong Signature(Shader shader, GPUTextureSamplerBinding[]? bindings, Span<nint> items = default, Device? device = null)
     {
         ulong signature = (ulong)shader.DepthArrays << DepthArrayBit;
         if (bindings == null) return signature;
         for (int i = 0; i < shader.Samplers; i++)
         {
+            if (!items.IsEmpty && (bindings[i].Texture == 0 || bindings[i].Sampler == 0))
+                throw new InvalidOperationException($"Sampler slot {i} is unbound.");
             if (bindings[i].Texture == 0) continue;
             var texture = Get<Texture>(bindings[i].Texture);
             if ((shader.DepthArrays & (1u << i)) != 0 && texture.ArrayView == 0)
@@ -491,6 +493,11 @@ public static unsafe partial class Api
             if (texture.Samples > 1) signature |= (1ul << i) | (1ul << (MultisampledBit + i));
             else if (texture.Unfilterable) signature |= 1ul << i;
             if (texture.Volume) signature |= 1ul << (VolumeBit + i);
+            // Planning only needs the layout. For a draw, resolve the group in this same pass over the handles.
+            if (items.IsEmpty) continue;
+            var sampler = Get<Sampler>(bindings[i].Sampler);
+            items[2 * i] = (shader.DepthArrays & (1u << i)) == 0 ? texture.View : texture.ArrayView;
+            items[2 * i + 1] = texture.Unfilterable && sampler.Filtering ? Unfiltered(device!, sampler.Address) : sampler.Handle;
         }
         return signature;
     }
