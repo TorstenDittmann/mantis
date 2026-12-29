@@ -33,7 +33,7 @@ public sealed partial class ProjectGame : CommandGame
     {
         race.Step(input);
         foreach (var signal in race.Signals) Emit(new(signal.Kind, signal.Id));
-        Remember();
+        Remember(input);
         Listen();
     }
 

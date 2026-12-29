@@ -12,6 +12,7 @@ internal sealed partial class Stage
     private readonly Scene scene = new() { Bloom = new(.73f, .45f, .74f, .5f), Lens = new(Vignette: .29f) };
     private readonly Dictionary<string, SurfaceMaps> maps;
     private readonly Rig wheels, front, frame, fork, rider, road, hinge, truss, blade, mask, eyes, struts;
+    private readonly Rig bars, clutch, throttle;
     private readonly Rig landing;
     private readonly Rig[] shoulders;
     private readonly Rig spine, helmet, upperArm, forearm, heat, plume, jaws;
@@ -100,7 +101,10 @@ internal sealed partial class Stage
         fork = Bike(parts, "fork", Controls());
         (heat, plume) = Exhaust(assets);
         leathers = new(assets, assets.Scene("suit").Primitives.Single().Mesh);
-        rider = new("rider", [leathers.Mesh, .. GlovesAndBoots().Build(maps)]);
+        rider = new("rider", [leathers.Mesh, .. Boots().Build(maps)]);
+        bars = Part("bars", Handlebars());
+        clutch = Part("clutch", RidingGlove(-1));
+        throttle = Part("throttle", RidingGlove(1));
         spine = Shape("spine", Jacket);
         helmet = new("helmet", [Visor(assets, assets.Scene("helmet").Primitives.Single().Mesh), .. HelmetTrim().Build(maps)]);
         upperArm = Shape("upperArm", Armor);

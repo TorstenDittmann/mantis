@@ -86,13 +86,20 @@ internal sealed partial class Stage
             return Skin(Blend(leg,chest,waist),0,1,waist);
         }
 
-        public void Flex(Matrix4x4 body, Matrix4x4 arm, Matrix4x4 sleeve)
+        public void Flex(Matrix4x4 body, Matrix4x4 arm, Matrix4x4 sleeve, Matrix4x4 left, Matrix4x4 right)
         {
             ReadOnlySpan<Matrix4x4> joints = [Identity, body, arm, sleeve];
             for (int i = 0; i < bind.Length; i++)
             {
                 var q = bind[i];
                 var m = q.Weight == 0 ? joints[q.A] : Matrix4x4.Lerp(joints[q.A],joints[q.B],q.Weight);
+                if (q.A == 3)
+                {
+                    // Fade the cuff into the forearm. Steering draws one wrist back
+                    // as the other extends, while the elbow stays in its armour.
+                    float follow = S(Elbow.X + .07f, Grip.X - .08f, q.P.X);
+                    m = Matrix4x4.Lerp(m, q.P.Z > 0 ? right : left, follow);
+                }
                 Mesh.Vertices[i] = Mesh.Vertices[i] with { Position = Vector3.Transform(q.P,m), Normal = Unit(Vector3.TransformNormal(q.N,m)) };
             }
             Mesh.MarkVerticesChanged();
@@ -253,8 +260,9 @@ internal sealed partial class Stage
 
     // Palm, thumb and all four digits wrap the same 38 mm rubber grip. The pattern
     // runs from the forearm along X with the index finger on the inside of the bar.
-    private static void RidingGlove(Model m, int side)
+    private static Model RidingGlove(int side)
     {
+        var m = new Model();
         var grip = Mirror(Grip, side);
         var leather = V(.21f, .23f, .27f);
         var oxblood = V(.65f, .036f, .02f);
@@ -330,14 +338,14 @@ internal sealed partial class Stage
                 m.Beam(Hide, Ivory * .6f, P(x, y, z * .9f), P(x + 3.5f, y + .52f, z * .91f), .0014f, .0012f);
             }
         }
+        return m;
     }
 
-    private static Model GlovesAndBoots()
+    private static Model Boots()
     {
         var m = new Model();
         foreach (int k in Sides)
         {
-            RidingGlove(m, k);
             var d = Mirror(Knee,k);
             m.Oval(Hide, Gun,d,V(.082f,.081f,.072f),24);
             m.Tube(Brushed, Edge,d+Z*(.061f*k),d+Z*(.081f*k),.06f,12);
@@ -385,7 +393,17 @@ internal sealed partial class Stage
         return Vector3.Transform(Skull, head * body * p.Chassis);
     }
 
-    private void PoseRider(Ride p, bool inside = false)
+    private void PoseRider(Ride p)
+    {
+        // The stunt rolls off for gear changes and the landing, then feeds
+        // power back in as the fork rebounds.
+        float gas = .82f - .56f * Pulse(48, 52, 54, 56, p.T) - .64f * Pulse(62, 64, 65.7f, 66.8f, p.T);
+        foreach (var shift in ProjectGame.Shifts)
+            gas *= 1 - .8f * Pulse(shift.At - .17f, shift.At, shift.At + .025f, shift.At + .27f, p.T);
+        PoseRider(p, false, -.055f * p.Bank + .082f * p.Yaw, gas);
+    }
+
+    private void PoseRider(Ride p, bool inside, float steer, float gas)
     {
         var (body, head) = RiderPose(p);
         static Vector2 Side(Vector3 v) => new(v.X, v.Y);
@@ -400,14 +418,26 @@ internal sealed partial class Stage
         static float Angle(Vector2 vec) => Atan2(vec.Y, vec.X);
         var arm = CreateTranslation(new Vector3(-s, 0)) * CreateRotationZ(Angle(b - a) - Angle(e - s))
             * CreateTranslation(new Vector3(a, 0));
-        var sleeve = CreateRotationZ(Angle(b - h) - Angle(e - h), Grip);
-        leathers.Flex(body, arm, sleeve);
+        float bend = Angle(h - b) - Angle(h - e);
+        var sleeve = CreateRotationZ(bend, Grip);
+        // The two hands steer together around the headstock. The right wrist
+        // additionally rolls the throttle about the bar's own axis.
+        var turn = CreateRotationY(steer, TopClamp(0));
+        var left = CreateRotationZ(.67f * bend, Grip) * turn;
+        var right = CreateRotationZ(.67f * bend + .32f * (gas - .4f), Grip) * turn;
+        leathers.Flex(body, arm, sleeve, left, right);
         rider.Put(p.Chassis);
+        bars.Put(turn * p.Chassis);
+        clutch.Put(left * p.Chassis);
+        throttle.Put(right * p.Chassis);
         spine.Put(body * p.Chassis);
         helmet.Put(head * body * p.Chassis);
         upperArm.Put(arm * p.Chassis);
         forearm.Put(sleeve * p.Chassis);
         rider.Draw(scene);
+        bars.Draw(scene);
+        clutch.Draw(scene);
+        throttle.Draw(scene);
         forearm.Draw(scene);
         if (inside) return;
         spine.Draw(scene);

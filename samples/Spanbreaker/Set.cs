@@ -7,7 +7,7 @@ internal struct Frame
 {
     public Rider[] Riders;
     public Phase Phase;
-    public float Ticks, Clock, Time, Film, Chase, ChaseHeight, Surge, Shake;
+    public float Ticks, Clock, Time, Film, Chase, ChaseHeight, Surge, Shake, Throttle;
     public int View, Cuts;
     public bool LookBack;
     public readonly bool Inside => View == 2 && Phase == Phase.Race && !LookBack && Riders[Race.Player].Down <= 0;
@@ -47,6 +47,7 @@ internal sealed partial class Stage
         }
         Mesh[] Dress(params Mesh[] meshes) => [.. meshes.Select(Repaint)];
         // The leathers are fitted to the player's arms on every frame. Rivals wear a copy in the riding position.
+        leathers.Flex(Identity, Identity, Identity, Identity, Identity);
         var still = new Mesh([.. leathers.Mesh.Vertices], leathers.Mesh.Indices)
             { Maps = leathers.Mesh.Maps, Uv1 = leathers.Mesh.Uv1, Shading = leathers.Mesh.Shading, Material = leathers.Mesh.Material };
         sleeves = Sleeves(leathers.Mesh);
@@ -54,7 +55,8 @@ internal sealed partial class Stage
         pack =
         [
             new("rivalFrame", Dress(frame.Meshes), n), new("rivalFork", Dress(fork.Meshes), n), new("rivalRear", wheels.Meshes, n), new("rivalFront", front.Meshes, n),
-            new("rivalSuit", Dress([still, .. rider.Meshes[1..], .. spine.Meshes, .. upperArm.Meshes, .. forearm.Meshes]), n),
+            new("rivalSuit", Dress([still, .. rider.Meshes[1..], .. spine.Meshes, .. upperArm.Meshes, .. forearm.Meshes,
+                .. bars.Meshes, .. clutch.Meshes, .. throttle.Meshes]), n),
             new("rivalHelmet", Dress(helmet.Meshes), n)
         ];
         packShade = traffic.Shadows(3 * Race.Field);
@@ -232,7 +234,10 @@ internal sealed partial class Stage
         wheels.Put(spin * bike.Axles);
         front.Put(spin * CreateTranslation(Wheelbase, 0, 0) * bike.Axles);
         wheels.Draw(scene); front.Draw(scene); frame.Draw(scene); fork.Draw(scene);
-        PoseRider(bike, f.Inside);
+        // At walking speed the bars turn well into a bend. At speed the
+        // rider steers mainly by leaning, with much smaller corrections.
+        float steer = -me.Bars * float.Lerp(.109f, .033f, S(3, 34, me.Speed));
+        PoseRider(bike, f.Inside, steer, f.Throttle);
         if (f.Inside)
         {
             int suit = scene.Batches.FindIndex(b => b.Mesh == leathers.Mesh);

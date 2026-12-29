@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 using static System.Numerics.Matrix4x4;
 using static MantisProject.Shape;
@@ -21,22 +22,50 @@ internal static class Racers
     private static readonly Vector3 RimUp = Vector3.Normalize(new(0, .13f, .14f));
     private static readonly Vector3 Column = Vector3.Cross(Vector3.UnitX, RimUp);
 
-    // Keep the grip and wheel a single rigid object. The shoulder leans with the
-    // driver, the wrist turns with the rim, and the elbow blends between them.
+    // Keep the grip and wheel a single rigid object. Solve each elbow separately
+    // as the shoulder leans with the driver and the wrist turns with the rim.
     public sealed class Steering(Mesh arms, Mesh controls)
     {
         private readonly Vertex[] _rest = [.. arms.Vertices];
         private readonly DynamicInstances _wheel = new(1);
 
+        private static (Matrix4x4 Upper, Matrix4x4 Lower) Bend(int side, Matrix4x4 torso, Matrix4x4 turn)
+        {
+            var shoulder = new Vector3(.245f * side, .32f, .043f);
+            var elbow = new Vector3(.353f * side, .192f, .22f);
+            var wrist = new Vector3(.245f * side, .203f, .405f);
+            var a = Vector3.Transform(shoulder, torso);
+            var b = Vector3.Transform(wrist, turn);
+            // Keep the elbows out of the driver's chest even through full lock.
+            var joint = TwoBonePose.Solve(a, b, elbow - shoulder,
+                Vector3.Distance(shoulder, elbow), Vector3.Distance(elbow, wrist)).Joint;
+            return (Swing(shoulder, a), Swing(wrist, b));
+
+            Matrix4x4 Swing(Vector3 rest, Vector3 target)
+            {
+                var from = Vector3.Normalize(elbow - rest);
+                var to = Vector3.Normalize(joint - target);
+                var q = Quaternion.Normalize(new(Vector3.Cross(from, to), 1 + Vector3.Dot(from, to)));
+                return CreateTranslation(-rest) * CreateFromQuaternion(q) * CreateTranslation(target);
+            }
+        }
+
         public void Append(List<Batch> batches, DynamicInstances body, Matrix4x4 frame, Matrix4x4 upper, float steer)
         {
             var turn = CreateTranslation(-Hub) * CreateFromAxisAngle(Column, steer * .38f) * CreateTranslation(Hub);
+            var left = Bend(-1, upper, turn);
+            var right = Bend(1, upper, turn);
             var vertices = arms.Vertices;
             for (int i = 0; i < vertices.Length; i++)
             {
                 var v = _rest[i];
-                float t = Math.Clamp((v.Position.Z - .08f) / .29f, 0, 1);
-                var joint = Matrix4x4.Lerp(upper, turn, t * t * (3 - 2 * t));
+                var arm = v.Position.X > 0 ? right : left;
+                // Weight each whole ring equally so the inside of the elbow
+                // cannot pinch as it sweeps past the shoulder.
+                float t = v.UV.X;
+                var joint = t < .25f ? Matrix4x4.Lerp(upper, arm.Upper, Easing.Smooth(t * 4))
+                    : t < .75f ? Matrix4x4.Lerp(arm.Upper, arm.Lower, Easing.Smooth((t - .25f) * 2))
+                    : Matrix4x4.Lerp(arm.Lower, turn, Easing.Smooth((t - .75f) * 4));
                 vertices[i] = v with
                 {
                     Position = Vector3.Transform(v.Position, joint) + Hips,
@@ -130,7 +159,7 @@ internal static class Racers
         switch (kart)
         {
             case 0: Ladybird(driver); Arms(arms, legs, Black, .045f, hand); break;
-            case 1: BlueTit(driver); Wings(arms, legs); break;
+            case 1: BlueTit(driver); Arms(arms, legs, hand, .055f, hand, bird: true); break;
             case 2: Frog(driver); Arms(arms, legs, Rgb(.13f, .5f, .04f), .06f, hand); break;
             default: Bee(driver); Arms(arms, legs, Rgb(.03f, .02f, .015f), .05f, hand); break;
         }
@@ -178,7 +207,8 @@ internal static class Racers
         var palm = Hub + .19f * outward;
         Vector3 P(float x, float y, float z) => palm + outward * x + RimUp * y + Column * z;
         Limb(s, RimUp, color, 14,
-            (P(.075f, -.018f, -.08f), .025f, .024f, .75f), (P(.055f, -.01f, -.055f), .037f, .035f, .92f),
+            (P(.081f, -.018f, -.084f), .028f, .025f, .75f), (P(.067f, -.014f, -.067f), .037f, .031f, .82f),
+            (P(.055f, -.01f, -.055f), .041f, .035f, .95f),
             (P(.026f, 0, -.044f), .06f, .034f, 1), (P(-.005f, 0, -.044f), .056f, .024f, 1),
             (P(-.026f, .005f, -.04f), .044f, .017f, 1), (P(-.038f, .012f, -.037f), 0, 0, .78f));
         Limb(s, RimUp, Tone(color, 1.05f), 12,
@@ -205,7 +235,7 @@ internal static class Racers
         }
     }
 
-    private static void Arms(Shape s, Shape legs, Vector4 color, float width, Vector4 hand)
+    private static void Arms(Shape s, Shape legs, Vector4 color, float width, Vector4 hand, bool bird = false)
     {
         foreach (int side in (ReadOnlySpan<int>)[-1, 1])
         {
@@ -216,6 +246,11 @@ internal static class Racers
                 At(.345f, .217f, .174f, .94f), At(.354f, .196f, .206f, .93f, .91f), At(.35f, .187f, .24f, 1),
                 At(.329f, .193f, .289f, 1.11f), At(.296f, .204f, .334f, .94f),
                 At(.26f, .21f, .378f, .69f, .86f), At(.233f, .201f, .408f, .49f, .8f));
+            if (bird)
+            {
+                legs.Rod([new(side * .13f, 0, .1f), new(side * .18f, .02f, .45f), new(side * .18f, -.12f, .72f)], .035f, .03f, Rgb(.15f, .17f, .25f));
+                continue;
+            }
             Limb(legs, Vector3.UnitX, color, 12, At(.14f, 0, .1f, 1.32f), At(.18f, .038f, .32f, 1.25f),
                 At(.2f, .04f, .4f, 1.1f), At(.2f, .009f, .485f, .96f), At(.18f, -.12f, .7f, .72f));
             legs.Ball(new(side * .18f, -.1f, .76f), new(width * 1.2f, width * 1.2f, width * 2), hand, 12);
@@ -255,19 +290,8 @@ internal static class Racers
         // A crest, wings for arms and a long tail over the seat.
         s.Rod([new(0, .96f, .02f), new(0, 1.05f, -.1f), new(0, 1.06f, -.22f)], .07f, .02f, blue);
         s.Rod([new(0, .3f, -.24f), new(0, .5f, -.5f), new(0, .85f, -.78f)], .1f, .06f, blue);
-    }
-
-    private static void Wings(Shape s, Shape legs)
-    {
-        var blue = Rgb(.04f, .22f, .62f);
         foreach (int side in (ReadOnlySpan<int>)[-1, 1])
-        {
-            s.Ball(new(side * .3f, .3f, .12f), new(.07f, .2f, .27f), blue, 20, null, d => d.Y < -.3f ? White : blue, CreateRotationX(.7f) * CreateRotationY(side * -.3f));
-            Limb(s, Vector3.UnitY, blue, 14, (new(side * .29f, .25f, .18f), .1f, .063f, .88f),
-                (new(side * .31f, .207f, .263f), .09f, .054f, 1), (new(side * .273f, .2f, .345f), .064f, .046f, 1.2f),
-                (new(side * .235f, .207f, .404f), .033f, .031f, .8f));
-            legs.Rod([new(side * .13f, 0, .1f), new(side * .18f, .02f, .45f), new(side * .18f, -.12f, .72f)], .035f, .03f, Rgb(.15f, .17f, .25f));
-        }
+            s.Ball(new(side * .3f, .3f, .12f), new(.07f, .2f, .24f), blue, 20, null, d => d.Y < -.3f ? White : blue, CreateRotationX(.7f) * CreateRotationY(side * -.3f));
     }
 
     private static void Frog(Shape s)
