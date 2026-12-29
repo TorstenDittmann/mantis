@@ -115,6 +115,11 @@ public static class GameRunner
                             gamma = new[] { grade.Gamma.X, grade.Gamma.Y, grade.Gamma.Z },
                             gain = new[] { grade.Gain.X, grade.Gain.Y, grade.Gain.Z }, darkHue = grade.DarkHue
                         } : null,
+                        flowXdog = scene.FlowXdog is { } ink ? new
+                        {
+                            sigma = ink.Sigma, ratio = ink.Ratio, sharpen = ink.Sharpen, flowSigma = ink.FlowSigma,
+                            threshold = ink.Threshold, sharpness = ink.Sharpness, strength = ink.Strength, preserveColor = ink.PreserveColor
+                        } : null,
                         depthOfField = scene.DepthOfField is { } focus ? new
                         {
                             focusDistance = focus.FocusDistance, focusRange = focus.FocusRange, radius = focus.Radius

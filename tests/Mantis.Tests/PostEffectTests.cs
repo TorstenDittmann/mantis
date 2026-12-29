@@ -14,17 +14,20 @@ public sealed class PostEffectTests
         var scene = Hdr();
         scene.AutoExposure = new AutoExposure();
         scene.Grading = new ColorGrading(Temperature: .2f);
+        scene.FlowXdog = new FlowXdog();
         scene.DepthOfField = new DepthOfField(4);
         scene.MotionBlur = new MotionBlur();
         var saved = RenderDebug.Apply(scene, DebugView.Motion);
         Assert.Null(scene.AutoExposure);
         Assert.Null(scene.Grading);
+        Assert.Null(scene.FlowXdog);
         Assert.Null(scene.DepthOfField);
         Assert.Null(scene.MotionBlur);
         RenderGraph.ForScene(scene);
         saved.Restore(scene);
         Assert.Equal(new AutoExposure(), scene.AutoExposure);
         Assert.Equal(.2f, scene.Grading!.Value.Temperature);
+        Assert.Equal(new FlowXdog(), scene.FlowXdog);
         Assert.Equal(4, scene.DepthOfField!.Value.FocusDistance);
         Assert.Equal(new MotionBlur(), scene.MotionBlur);
     }
@@ -34,6 +37,7 @@ public sealed class PostEffectTests
     {
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(new Scene { Lighting = new Lighting(), AutoExposure = new AutoExposure() }));
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(new Scene { Lighting = new Lighting(), Grading = new ColorGrading() }));
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(new Scene { Lighting = new Lighting(), FlowXdog = new FlowXdog() }));
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(new Scene { Lighting = new Lighting(), DepthOfField = new DepthOfField() }));
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(new Scene { Lighting = new Lighting(), MotionBlur = new MotionBlur() }));
         foreach (var invalid in new Action<Scene>[]
@@ -51,6 +55,13 @@ public sealed class PostEffectTests
             s => s.DepthOfField = new DepthOfField(FocusRange: -1),
             s => s.DepthOfField = new DepthOfField(Radius: .2f),
             s => s.MotionBlur = new MotionBlur(1.5f),
+            s => s.FlowXdog = new FlowXdog(Sigma: 0),
+            s => s.FlowXdog = new FlowXdog(Ratio: 4),
+            s => s.FlowXdog = new FlowXdog(Sharpen: -1),
+            s => s.FlowXdog = new FlowXdog(FlowSigma: 21),
+            s => s.FlowXdog = new FlowXdog(Threshold: float.NaN),
+            s => s.FlowXdog = new FlowXdog(Sharpness: 201),
+            s => s.FlowXdog = new FlowXdog(Strength: 1.1f),
         })
         {
             var scene = Hdr();

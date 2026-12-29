@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1100" viewBox="0 0 1600 1100">
+  <rect width="1600" height="1100" fill="black"/>
+  <defs>
+    <g id="corner" fill="none" stroke="white">
+      <path stroke-width="5" d="M0 169V0H169M20 132V20H132M0 58Q55 58 58 0"/>
+      <path stroke-width="3" d="M0 196C30 146 126 118 94 78S29 81 49 91C63 98 67 83 58 81M196 0C146 30 118 126 78 94S81 29 91 49C98 63 83 67 81 58"/>
+      <path fill="white" d="M104 104Q153 120 174 174Q120 153 104 104M117 103Q173 90 210 119Q146 122 117 103M103 117Q90 173 119 210Q122 146 103 117M15 156Q9 217 11 275Q34 204 15 156M156 15Q217 9 275 11Q204 34 156 15"/>
+      <circle cx="33" cy="33" r="7" fill="white"/>
+    </g>
+    <g id="wings">
+      <path d="M10 0C96 -73 252 -137 249 -91C245 -51 128 -52 10 0ZM12 9C159 -46 246 27 214 38C165 57 122 11 12 9Z" fill="none" stroke="white" stroke-width="5"/>
+      <path d="M10 2L242 -99M13 8L212 31M52 -17L99 -15L105 -39L143 -32L153 -59L187 -47L203 -80L227 -61M49 10L80 -8L100 17L129 -8L145 23L173 8L191 30" fill="none" stroke="white" stroke-width="3"/>
+    </g>
+    <path id="star" fill="white" d="M0 -18Q2 -2 13 0Q2 2 0 18Q-2 2 -13 0Q-2 -2 0 -18"/>
+  </defs>
+  <g transform="translate(32 0)">
+    <g fill="none" stroke="white">
+      <rect x="81" y="63" width="1374" height="974" stroke-width="4"/>
+      <rect x="96" y="78" width="1344" height="944" stroke-width="2"/>
+      <path d="M165 95H1371Q1371 147 1423 147V953Q1371 953 1371 1005H165Q165 953 113 953V147Q165 147 165 95Z" stroke-width="2"/>
+    </g>
+    <use xlink:href="#corner" transform="translate(97 79)"/>
+    <use xlink:href="#corner" transform="translate(1439 79) scale(-1 1)"/>
+    <use xlink:href="#corner" transform="translate(97 1021) scale(1 -1)"/>
+    <use xlink:href="#corner" transform="translate(1439 1021) scale(-1 -1)"/>
+    <g transform="translate(768 0)">
+      <g fill="white" font-family="C059" text-anchor="middle">
+        <text x="4" y="189" font-size="30" letter-spacing="8">M E C H A N I C A L</text>
+        <text x="17" y="679" font-size="224" letter-spacing="34">ETCH</text>
+        <text x="7" y="796" font-size="45" letter-spacing="14">FIELD STUDIES</text>
+        <text x="3" y="940" font-size="32" letter-spacing="6">VOL. I</text>
+      </g>
+      <g transform="translate(0 339)">
+        <circle r="115" stroke="white" stroke-dasharray="2 9.29" stroke-width="13" fill="none"/>
+        <circle r="103" stroke="white" stroke-width="2" fill="none"/>
+        <use xlink:href="#wings"/><use xlink:href="#wings" transform="scale(-1 1)"/>
+        <path d="M-11 -18Q0 -34 11 -18L18 7L8 23L0 115L-8 23L-18 7Z" fill="white"/>
+        <circle cx="-10" cy="-34" r="9" fill="white"/><circle cx="10" cy="-34" r="9" fill="white"/>
+      </g>
+      <g stroke="white" fill="none" stroke-width="3">
+        <path d="M-460 334H-302L-278 339L-302 344H-460M460 334H302L278 339L302 344H460M-451 733H-26M26 733H451M-262 868H-42M42 868H262"/>
+        <circle cy="868" r="23"/><circle cy="868" r="30"/>
+      </g>
+      <use xlink:href="#star" x="-483" y="339"/><use xlink:href="#star" x="483" y="339"/>
+      <use xlink:href="#star" y="733"/><use xlink:href="#star" y="868"/>
+    </g>
+  </g>
+</svg>

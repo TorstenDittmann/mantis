@@ -297,3 +297,26 @@ public static class PostEffectData
         data[offset + 3] = w;
     }
 }
+
+/// <summary>
+/// Flow-based extended difference of Gaussians on the graded picture, before the lens and HUD.
+/// Sigma and FlowSigma are in pixels across and along edges. Ratio widens the second kernel.
+/// When PreserveColor is true, ink darkens the picture. Otherwise the result is black on white.
+/// Adapted from https://vgpu.sh/primitives/flow-xdog-lines (MIT, see vgpu-LICENSE.txt).
+/// </summary>
+public readonly record struct FlowXdog(float Sigma = 1.4f, float Ratio = 1.6f, float Sharpen = 20, float FlowSigma = 3,
+    float Threshold = .45f, float Sharpness = 8, float Strength = 1, bool PreserveColor = false)
+{
+    public FlowXdog() : this(Sigma: 1.4f) { }
+
+    internal void Validate()
+    {
+        if (!(Sigma is >= .5f and <= 8)) throw new ArgumentOutOfRangeException(nameof(Sigma));
+        if (!(Ratio is >= 1 and <= 3)) throw new ArgumentOutOfRangeException(nameof(Ratio));
+        if (!(Sharpen is >= 0 and <= 200)) throw new ArgumentOutOfRangeException(nameof(Sharpen));
+        if (!(FlowSigma is >= .5f and <= 20)) throw new ArgumentOutOfRangeException(nameof(FlowSigma));
+        if (!(Threshold is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(Threshold));
+        if (!(Sharpness is >= 0 and <= 200)) throw new ArgumentOutOfRangeException(nameof(Sharpness));
+        if (!(Strength is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(Strength));
+    }
+}

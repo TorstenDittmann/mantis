@@ -1,0 +1,26 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "77db4e4bc77a6d28f02faaa8512c14f8f5dddde41ea11ceb76dddcfac99016fb",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original Mantis art, MIT. Mechanism from Ornithopter. Shader primitives adapted from vgpu.sh (MIT).",
+  "dependencies": {
+    "binding.glsl": {
+      "sha256": "f6f602c7488fb752655319c635d9aff4c252b1af122762fd3591d5dec281a302",
+      "bytes": 3609,
+      "license": null
+    },
+    "specimen.glsl": {
+      "sha256": "3f98ccfd9973a8f5d61610dc4f71f7081853423ca71cd087b71f0df547a3019d",
+      "bytes": 2468,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/652b540c85297a84bea1829706f13ff17802df91c18cf37750a63a5689c15cc7.surface": "e56867e22921c55e19976e7e808ac31bacec51145e8cfb96dcefa3995750595e",
+    "Prepared/ac4ecb2fe085c97a5e8623f48a20df46552849ba3718b96aa6afda3225e21a92.surface": "2637dc7b11876144e0f0b87b7b99e5f76c36d03b0afc4528dbd1eaca9f5167de",
+    "manifest.json": "cc1f4752b0f6db2e387c054a1782b84196a8d9f0ef02b8c4fb16c99549448e07"
+  },
+  "toolVersion": "0.4",
+  "target": "universal"
+}

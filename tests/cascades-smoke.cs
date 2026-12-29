@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 241, Height = 161;
-const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5, Retained = 6;
+const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5, Retained = 6, Horizon = 7;
 const int DistrictSteps = 36;
 const int CacheSteps = 15;
 const int Noon = 0, Sunset = 1;
@@ -29,6 +29,7 @@ int[][] frames =
         .Select(step => new[] { Retained, Noon, step == 16 ? 0 : 4, 1, gpu, step })),
     .. new[] { 12, 85, -12 }.SelectMany(height => new[] { 0, 1 }
         .Select(on => new[] { Contact, Sunset, 4, 1, on, height })),
+    .. Enumerable.Range(0, 12).Select(step => new[] { Horizon, Sunset, 4, 1, 0, step }),
 ];
 var firstCache = Array.FindIndex(frames, f => f.SequenceEqual([Cache, Sunset, 4, 1, 1, 0]));
 (double[] Center, double[] Size)[] casters =
@@ -270,6 +271,7 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
     var images = new List<Rgb>();
     var reports = new List<string>();
     var masks = new List<int>();
+    var horizon = new List<int>();
     var parity = 0;
     Check.Equal(frames.Length, results.Length);
     for (var n = 0; n < frames.Length; n++)
@@ -388,6 +390,12 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
             var expected = parameter switch { 7 => (7, 1), 24 => (13, 0), _ => (1, 2) };
             Check.That(((int)result["faces"]!, (int)result["dropped"]!) == expected, (name, n, result.ToJsonString()));
         }
+        if (scene == Horizon && parameter % 2 == 1)
+        {
+            // Both horizons are beyond the 40 m shadow distance. Allow isolated depth ties.
+            Check.That(image.Pixels.Count(b => b is >= 35 and <= 45) > 60, (name, parameter, "missing shadow"));
+            horizon.Add(image.CountPixelsDifferingBy(images[n - 1], 2));
+        }
         if (scene == Yard)
         {
             var (probes, worst) = CheckYard(image, frame, fars, [.. splits.Select(s => (double)s["texel"]!)]);
@@ -408,6 +416,8 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         }
     }
     CheckCachedImages(name, images, masks);
+    Console.WriteLine($"{name} pixels changed by extending the horizon [{string.Join(", ", horizon)}]");
+    Check.That(horizon.Max() <= 3, (name, "shadow moved with the far plane", string.Join(",", horizon)));
     var held = results[firstCache + 3]["cascades"]!.AsArray();
     Check.That((int)held[0]!["cachedTriangles"]! < (int)held[^1]!["cachedTriangles"]!, ("expected far poles culled", name));
     for (int step = 0; step < CacheSteps; step++)
