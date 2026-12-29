@@ -15,9 +15,10 @@ public sealed partial class ProjectGame
         Dictionary<string, string> map = new(CommandBindings.Default.Map)
         {
             ["PadRightTrigger"] = "Forward",
-            ["PadLeftTrigger"] = "LeanLeft"
+            ["PadLeftTrigger"] = "LeanLeft",
+            ["PadDPadRight"] = "Fire"
         };
-        return CommandBindings.Create(map).Remap("Tab", "KeyG").Remap("Mouse2", "KeyB");
+        return CommandBindings.Create(map).Remap("Tab", "KeyG").Remap("Mouse2", "KeyB").Remap("Mouse0", "KeyH");
     }
 
     // Deterministic stage furniture shared by the renderer and the contact solver.

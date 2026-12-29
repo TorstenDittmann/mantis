@@ -12,6 +12,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     const int Start = 180, QuickStart = 72, Length = 1800;
     public override string Title => "Redline Rally";
     public override bool SupportsViewSwitch => false;
+    public override bool EscapePauses => true;
+    public override bool CanPause => countdown >= 0 && !car.Done && !optionsOpen;
     public override string BindingId => "mantis.redline";
     public override bool IsComplete => car.Done;
     Replay<PlayerCommand>? demo;
@@ -263,6 +265,9 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         _detail = Detail.High;
         blur = true;
         preferenceAt = -300;
+        optionsOpen = guideOpen = compactHud = false;
+        firstSplit = secondSplit = previousBest = 0;
+        menuTargets.Clear();
         SetMarkers();
     }
     bool selecting;
@@ -298,17 +303,46 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     }
     int cameraChanged = -300;
     bool cameraChosen;
+    bool optionsOpen, guideOpen, compactHud;
+    int firstSplit, secondSplit, previousBest;
+
+    void ReturnToMenu(bool retry)
+    {
+        var settings = (_detail, blur, car.Assist, car.Casual, compactHud);
+        var start = (car.Stage, car.Coupe, car.Camera);
+        OnReset();
+        (_detail, blur, car.Assist, car.Casual, compactHud) = settings;
+        if (retry)
+        {
+            (chosen, car.Coupe, car.Camera) = start;
+            car.Stage = chosen;
+            cameraChosen = true;
+            SetMarkers();
+        }
+        last = car;
+    }
+
     protected override void OnCommand(PlayerCommand input)
     {
         last = car;
         if (input.Pressed.HasFlag(PlayerButtons.Use))
         {
-            var options = (_detail, blur, car.Assist, car.Casual);
-            OnReset();
-            (_detail, blur, car.Assist, car.Casual) = options;
-            last = car;
+            ReturnToMenu(false);
             return;
         }
+        if (input.Pressed.HasFlag(PlayerButtons.Pause))
+        {
+            if (guideOpen) guideOpen = false;
+            else optionsOpen = !optionsOpen;
+            preferenceAt = cameraChanged = -300;
+            return;
+        }
+        if (input.Pressed.HasFlag(PlayerButtons.Fire) && (countdown < 0 || optionsOpen))
+        {
+            guideOpen = !guideOpen;
+            return;
+        }
+        if (guideOpen) return;
         if (input.Pressed.HasFlag(PlayerButtons.Inventory))
         {
             _detail = (Detail)(((int)_detail + 1) % 4);
@@ -318,6 +352,14 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         if (input.Pressed.HasFlag(PlayerButtons.Prone)) { car.Assist = (car.Assist + 1) % 3; preferenceAt = Tick; }
         if (input.Pressed.HasFlag(PlayerButtons.Crouch)) { car.Camera = car.Camera == 5 ? 0 : 5; cameraChanged = Tick; cameraChosen = true; }
         if (input.Pressed.HasFlag(PlayerButtons.Interact)) { car.Camera = (car.Camera + 1) % 7; cameraChanged = Tick; cameraChosen = true; }
+        if (optionsOpen)
+        {
+            if (input.Pressed.HasFlag(PlayerButtons.Vault)) compactHud = !compactHud;
+            if (countdown < 0 || !input.Pressed.HasFlag(PlayerButtons.Reload)) return;
+            // A retry uses the same selector as a fresh launch. Never feed R into the recovery solver.
+            ReturnToMenu(true);
+            input = new(MoveY: 1);
+        }
         if (countdown < 0)
         {
             // Before the countdown R selects chase. It only recovers the car during driving.
@@ -329,7 +371,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             selecting = Abs((float)input.MoveX) > .4f;
             car.Stage = chosen;
             if (markerStage != chosen) SetMarkers();
-            if (input.MoveY > 0)
+            if (input.MoveY > 0 || input.Pressed.HasFlag(PlayerButtons.Jump))
             {
                 if (!cameraChosen) car.Camera = 5;
                 countdown = car.Casual ? QuickStart : Start;
@@ -348,6 +390,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         else if (countdown == 0)
         {
             car.Drive(input);
+            if (last.S < 600 && car.S >= 600 && firstSplit == 0) firstSplit = car.Split;
+            if (last.S < 1200 && car.S >= 1200 && secondSplit == 0) secondSplit = car.Split;
             TrackWheel();
             if (car.Casual && !last.Done) TrackDrift();
             if (!last.Done && car.Grounded > 0)
@@ -362,6 +406,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             if (car.Done && !last.Done)
             {
                 Emit(new("finished", "car"));
+                previousBest = Best;
                 if (Profile.Enabled && (Best == 0 || car.Split < Best))
                 {
                     var data = Profile.Current?.Data.DeepClone().AsObject() ?? new JsonObject();
@@ -383,6 +428,9 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         ["driftMetres"] = drift,
         ["bestDriftMetres"] = bestDrift,
         ["countdown"] = countdown,
+        ["paused"] = optionsOpen && countdown >= 0,
+        ["menu"] = guideOpen ? "controls" : optionsOpen ? "setup" : countdown < 0 ? "stage" : car.Done ? "finish" : "drive",
+        ["compactHud"] = compactHud,
         ["station"] = car.S,
         ["speed"] = car.Speed,
         ["offset"] = car.Offset,

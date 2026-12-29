@@ -67,7 +67,7 @@ public sealed partial class ProjectGame
 
     public override void Loops(AudioLoops loops)
     {
-        if (car.Done) return;
+        if (car.Done || optionsOpen && countdown >= 0) return;
         float v = Abs(car.Speed);
         float rpm = engineRpm;
         bool inside = car.Camera == 5;

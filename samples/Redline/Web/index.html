@@ -4,37 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Redline Rally</title>
-<link rel="icon" href="data:,">
-<meta name="theme-color" content="#111518">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff482d' d='M7 4h6L7 28H1zm9 0h6l-6 24h-6zm9 0h6l-6 24h-6z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#10161b">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body class="loading">
 <main>
 <canvas tabindex="0" data-pointer="free" data-audio-tail data-impact-audio data-prepare-textures aria-label="Redline Rally"></canvas>
-<div id="notice" role="status">
-<div class="event">SPECIAL STAGE &nbsp; / &nbsp; 01 — 03</div>
-<div class="title">REDLINE<span> / RALLY</span></div>
-<div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
-<div id="loaded" data-preparing="Preparing stage">Loading</div>
-<div class="tips">
-<span><b>W</b> Start</span><span><b>A D</b> Stage</span><span><b>V</b> Car</span><span><b>SHIFT</b> Handling</span><span><b>S</b> Brake</span><span><b>SPACE</b> Handbrake</span>
+<div id="notice">
+    <svg class="terrain" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+            <path id="ridge" d="M-480-60C-463-248-400-390-201-384S-78-244 74-253S256-398 378-255S489 75 321 111S208 211 150 333S-126 526-154 287S-498 203-480-60Z"/>
+            <g id="slope">
+                <use href="#ridge"/><use href="#ridge" transform="scale(.94)"/><use href="#ridge" transform="scale(.88)"/>
+                <use href="#ridge" transform="scale(.82)"/><use href="#ridge" transform="scale(.76)"/><use href="#ridge" transform="scale(.7)"/>
+                <use href="#ridge" transform="scale(.64)"/><use href="#ridge" transform="scale(.58)"/><use href="#ridge" transform="scale(.52)"/>
+            </g>
+            <g id="hill">
+                <use href="#slope"/><use href="#slope" transform="scale(.47)"/><use href="#slope" transform="scale(.22)"/>
+            </g>
+        </defs>
+        <g fill="none" stroke="currentColor">
+            <use href="#hill" transform="translate(1480 110) rotate(35) scale(1.7)"/>
+            <use href="#hill" transform="translate(130 810) rotate(-154) scale(1.65)"/>
+        </g>
+    </svg>
+    <div class="grid">
+        <svg class="wordmark" viewBox="0 0 630 68" role="img" aria-label="Redline Rally">
+            <defs>
+                <path id="r" d="M0 0H34L44 10V32L35 40L45 64H29L20 42H15V64H0ZM15 13V29H27L29 27V15L27 13Z"/>
+                <path id="e" d="M0 0H38V13H15V25H34V38H15V51H38V64H0Z"/>
+                <path id="l" d="M0 0H15V51H37V64H0Z"/>
+            </defs>
+            <g transform="translate(17 2) skewX(-13)" fill="currentColor" fill-rule="evenodd">
+                <path fill="#ff482d" d="M0 0H8V64H0ZM14 0H26V64H14ZM32 0H49V64H32Z"/>
+                <use href="#r" x="65"/><use href="#e" x="115"/>
+                <path d="M159 0H191L203 12V52L191 64H159ZM174 13V51H184L188 47V17L184 13Z"/>
+                <use href="#l" x="209"/>
+                <path d="M251 0H266V64H251ZM273 0H288L305 34V0H319V64H304L287 30V64H273Z"/>
+                <use href="#e" x="326"/>
+                <g fill="#ffc13b">
+                    <use href="#r" x="385"/>
+                    <path d="M433 64L446 0H468L481 64H465L463 51H451L449 64ZM453 39H461L457 13Z"/>
+                    <use href="#l" x="486"/><use href="#l" x="528"/>
+                    <path d="M563 0H580L588 24L596 0H613L595 41V64H580V41Z"/>
+                </g>
+            </g>
+        </svg>
+        <div class="telemetry">
+            <div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
+            <div id="loaded" role="status" data-preparing="Preparing stage">Loading</div>
+        </div>
+    </div>
+    <div class="tips">
+        <span><kbd>W</kbd> Start</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+        <span><kbd>S</kbd> Brake</span><span><kbd>Space</kbd> Handbrake</span>
+        <span><kbd>F</kbd> Camera</span><span><kbd>R</kbd> Recover</span>
+    </div>
+    <div class="rotate">Turn your device sideways for a wider view</div>
 </div>
-<small>WebGPU required · Enable graphics acceleration for best results</small>
-</div>
-<nav>
-<button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
-<button id="mute" hidden title="Mute" aria-label="Mute"><svg viewBox="0 0 24 24"><use href="#speaker"/></svg></button>
+<nav aria-label="Display and sound">
+    <button id="mute" hidden title="Mute" aria-label="Mute"><svg viewBox="0 0 24 24"><use href="#speaker"/></svg></button>
+    <button id="full" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24">
+        <path class="expand" d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/>
+        <path class="shrink" d="M10 4V10H4M20 10H14V4M14 20V14H20M4 14H10V20"/>
+    </svg></button>
 </nav>
 <button id="again" hidden>Stage select</button>
-<div class="touch options">
-<button data-command="Use">STAGE</button><button data-command="Sprint">MODE</button><button data-command="Inventory">GRAPHICS</button><button data-command="Prone">ASSIST</button><button data-command="Aim">BLUR</button>
-</div>
-<div class="touch">
-<button data-input="west">◀</button><button data-input="east">▶</button>
-<button data-command="Vault">CAR</button><button data-command="Interact">CAM</button><button data-command="Reload">RESET</button>
-<button data-command="Jump">H-BRAKE</button><button data-input="south">BRAKE</button><button data-input="north">GAS</button>
+<div class="touch" role="group" aria-label="Driving controls">
+    <button data-input="west" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 4L8 12L16 20"/></svg></button>
+    <button data-input="east" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M8 4L16 12L8 20"/></svg></button>
+    <button data-command="Use" aria-label="Stage menu"><svg viewBox="0 0 24 24"><path d="M3 5H21M3 12H17M3 19H13"/></svg></button>
+    <button data-command="Interact" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M2 7H7L9 4H15L17 7H22V20H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button data-command="Reload" aria-label="Recover car"><svg viewBox="0 0 24 24"><path d="M4 11A8 8 0 1 1 6 18M4 4V11H11"/></svg></button>
+    <button data-command="Pause" aria-label="Pause or resume"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M7 4V20M17 4V20"/></svg></button>
+    <button data-command="Jump" aria-label="Handbrake">H-Brake</button>
+    <button data-input="south">Brake</button>
+    <button data-input="north">Gas</button>
 </div>
 </main>
-<svg hidden><symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol><symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol></svg>
+<svg hidden>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16 8A6 6 0 0 1 16 16M19 5A10 10 0 0 1 19 19"/></symbol>
+    <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16 9L22 15M22 9L16 15"/></symbol>
+</svg>
 <script type="module" src="./main.js"></script>
 </body></html>
