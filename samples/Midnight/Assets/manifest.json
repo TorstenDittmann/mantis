@@ -1,0 +1,19 @@
+{
+  "surfaces": {
+    "front": "Prepared/27026bb1961885ffce5111f12fb8f1080025b146b1e0432768f27990f0a3aca4.surface",
+    "glass": "Prepared/c1c6e957f7263540b1f3cb9b206d81140662ce6c5ecf388bd4d45d220bad51c1.surface",
+    "poster": "Prepared/a45146fa9f31d4e63473ba375b774ba3762af6b06d40f5914b5b69f2df8bae4a.surface",
+    "rain": "Prepared/dac8fbac5043236f04bd681e5e5c10676ef0538b658e60cea056bad0d3e5b783.surface",
+    "road": "Prepared/7b6ac39b638b8997df17feb673bbd6e154500c2eb6dee80a919b54a2bddabb35.surface",
+    "steam": "Prepared/d28de610fb94c4b765d17d5454e8a2b4e59fb99f440399b5660e7c671e759868.surface",
+    "taxi": "Prepared/614c4c0cdfd2c4ce85ec29756ca846d9a733260f85474ad6c614a143abb4281e.surface"
+  },
+  "globals": {
+    "exposure": [
+      1,
+      0,
+      0,
+      0
+    ]
+  }
+}

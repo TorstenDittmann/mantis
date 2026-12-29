@@ -38,8 +38,8 @@ string[] parameterNames = ["tone", "dither", "lid"];
 // Values for the view effect, then the main screen effect.
 Effect[] effects = [new([1, .5, 1, .75], .3, .125), new([.5, 1, 1, 1], .6, 0)];
 const double Time = .2;
-const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3, Textured = 4;
-int[] frames = [Plain, ViewScreen, MainScreen, Rows, ViewScreen, Textured, MainScreen];
+const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3, Textured = 4, InkScreen = 5;
+int[] frames = [Plain, ViewScreen, MainScreen, Rows, ViewScreen, Textured, InkScreen, MainScreen];
 (int R, int G, int B)[] quadrants = [(200, 40, 30), (30, 180, 60), (40, 70, 210), (230, 170, 40)];
 (int R, int G, int B) blue = (0, 0, 255);
 const int Left = 32, Top = 16, Size = 64, Width = 192, Height = 96;
@@ -223,6 +223,8 @@ double[] Expected(int x, int y, int mode)
 {
     if (mode == Textured)
         return Strip(x, y, quadrants);
+    if (mode == InkScreen)
+        return Lensed(Width, Height, 16, x, y, (_, _) => (255, 255, 255), effects[1]);
     if (mode == MainScreen)
         return Lensed(Width, Height, 16, x, y, PlainPixel, effects[1]);
     if (mode == ViewScreen && Left <= x && x < Left + Size && Top <= y && y < Top + Size)

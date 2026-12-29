@@ -2,7 +2,7 @@
 
 [Color pipeline](hdr.md) · [Temporal anti-aliasing](temporal-antialiasing.md) · [Render graph](render-graph.md) · [Testing](testing.md)
 
-Four camera effects build on the [HDR world](hdr.md): automatic exposure, color grading, depth of field and motion blur. Each has its own setting on `Scene` and turns on or off without the others. Together with [bloom](hdr.md#bloom) and manual exposure they cover the usual film controls of a game camera.
+The [HDR world](hdr.md) supports automatic exposure, color grading, depth of field, motion blur and flow-guided ink lines. Each has its own setting on `Scene` and turns on or off without the others. Together with [bloom](hdr.md#bloom) and manual exposure they cover the usual film controls of a game camera.
 
 ```csharp
 var scene = new Scene
@@ -21,16 +21,17 @@ Every effect requires `Scene.HdrExposure`, like bloom. They run on the main came
 
 ## Order in a frame
 
-The post-process stage runs these steps in exposed linear light, then the tone curve:
+The post-process stage starts in linear light and finishes in display color.
 
 1. [Temporal anti-aliasing](temporal-antialiasing.md) resolves its history.
 2. Depth of field blurs by view depth.
 3. Motion blur smears along the motion vectors.
 4. Automatic exposure meters the result and adapts.
 5. Bloom spreads the brightest light, after exposure.
-6. White balance, contrast and saturation, the ACES curve, then lift, gain and gamma, then `PostTint`, the lens and any [screen function](screen-shaders.md).
+6. White balance, contrast and saturation, the ACES curve, then lift, gain and gamma, then `PostTint` and the display transfer.
+7. [Flow XDoG](#flow-xdog-lines) traces ink lines before the lens and any [screen function](screen-shaders.md).
 
-`NativeHost.ActiveEffects` and the browser profile's `effects` list the steps that ran in the last frame: `temporal`, `depthOfField`, `motionBlur`, `autoExposure`, `bloom` and `grading`. `mantis check` reports the settings under `postEffects["3d"]`.
+`NativeHost.ActiveEffects` and the browser profile's `effects` list the steps that ran in the last frame: `temporal`, `depthOfField`, `motionBlur`, `autoExposure`, `bloom`, `grading` and `flowXdog`. `mantis check` reports the settings under `postEffects["3d"]`.
 
 ## Automatic exposure
 
@@ -102,6 +103,32 @@ Motion blur reads the [motion vectors](temporal-antialiasing.md#turn-it-on) of t
 
 The blur follows McGuire's reconstruction filter. A first pass finds the longest streak in each 32 × 32 tile. Each pixel then gathers 16 taps along the longest streak of its neighboring tiles. Nearer taps smear over the pixel where their own streak reaches it, and farther taps show through where the pixel's streak uncovers them. So a moving object blurs past its silhouette while still background stays sharp. Streaks are capped at 32 pixels on either side. The motion of each frame drives the blur, so the streak length follows the frame rate, like a real shutter. Transparent batches use the motion of what is behind them. The background, including a sky that skips depth, blurs with the camera's rotation.
 
+## Flow XDoG lines
+
+[Flow XDoG](https://vgpu.sh/primitives/flow-xdog-lines) traces the edges of the graded picture. To ink a colored scene as in [Etch](../samples/Etch), set a strength between zero and one.
+
+```csharp
+scene.HdrExposure = 0;
+scene.FlowXdog = new FlowXdog(Sigma: .95f, Sharpen: 12, FlowSigma: 1.7f,
+    Threshold: .34f, Strength: .48f, PreserveColor: true);
+```
+
+`new FlowXdog()` gives black lines on white. Use `PreserveColor: true` to darken the original. Alpha stays unchanged. Set the effect to `null` or its strength to zero to skip the passes and release the scratch textures. A screen function that calls `screenColor` sees the inked picture.
+
+| Setting | Default | Range | Effect |
+| --- | --- | --- | --- |
+| `Sigma` | 1.4 | 0.5–8 | Width of the narrow Gaussian across an edge, in pixels |
+| `Ratio` | 1.6 | 1–3 | Width of the second Gaussian relative to the first |
+| `Sharpen` | 20 | 0–200 | Amplification of the difference between the two averages |
+| `FlowSigma` | 3 | 0.5–20 | Smoothing distance along the edge, in pixels |
+| `Threshold` | 0.45 | 0–1 | Higher values ink more of the image |
+| `Sharpness` | 8 | 0–200 | Steepness of the transition to black |
+| `Strength` | 1 | 0–1 | Blend from the original picture to the result |
+
+The [five passes](../src/Mantis.Graphics/Shaders/flowxdog.frag.wgsl) estimate local edge directions from RGB gradients, smooth the tensor horizontally and vertically, filter brightness across each edge, then follow the curve in both directions before thresholding. The threshold uses display values after the tone curve and transfer. A signed intermediate keeps the dark side of a line through the last smoothing step.
+
+For a custom filter, `vgpuXdogSharpen(narrow, wide, amount)` gives the signed response and `vgpuXdogThreshold(value, threshold, sharpness)` gives the final brightness. The C# equivalents are `ShaderPrimitives.XdogSharpen` and `ShaderPrimitives.XdogThreshold`.
+
 ## Cost
 
 | Effect | Targets | Work per pixel |
@@ -110,10 +137,11 @@ The blur follows McGuire's reconstruction filter. A first pass finds the longest
 | Color grading | None | A few operations in the existing pass |
 | Depth of field | One RGBA16F frame and the camera depth target | 49 color and 49 depth reads |
 | Motion blur | One RGBA16F frame and 1/1,024 for tiles, plus the motion stage | 9 tile reads, 17 color and 17 motion reads |
+| Flow XDoG | Two RGBA16F frames plus the graded picture shared with screen functions | Five passes. Wider kernels take more samples. |
 
-`TargetCount` and `TargetBytes` on the desktop and `textures.targetBytes` in the browser profile include the effect targets. At 1920 × 1080, depth of field and motion blur add about 16.6 MB each.
+`TargetCount` and `TargetBytes` on the desktop and `textures.targetBytes` in the browser profile include the effect targets. At 1920 × 1080, depth of field and motion blur add about 16.6 MB each. Flow XDoG stores the response and edge direction together. It adds 33.2 MB if a screen function already needs the graded picture, or 49.8 MB otherwise. At 4K these amounts quadruple.
 
-The [effects test](../tests/effects-smoke.cs) with `--timings` measures each effect alone at 640 × 360 against the same frame without effects, as the median of repeated draws:
+The [effects test](../tests/effects-smoke.cs) with `--timings` measures the four photographic effects and Flow XDoG at 640 × 360 against the same frame without effects, as the median of repeated draws:
 
 | Host | Frame without effects | Automatic exposure | Grading | Depth of field | Motion blur | All, with TAA and bloom |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -129,12 +157,13 @@ dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~PostEffec
 dotnet run tests/effects-smoke.cs -- --timings
 ```
 
-The [effects test](../tests/effects-smoke.cs) draws a [fixture](../tests/effects-fixture.cs) of emissive quads at known view depths on the desktop and in the browser, at review and 4x cinematic quality, and recomputes every frame on the CPU:
+The [effects test](../tests/effects-smoke.cs) draws a [fixture](../tests/effects-fixture.cs) of emissive quads at known view depths on the desktop and in the browser, at review and 4x cinematic quality, and compares the photographic effects with a CPU reference.
 
 - **Indoor transition.** A bright exterior, then a room 32 times dimmer over four seconds, a +1 compensation, the way back out and a camera cut. The meter, the adaptation and the half-float storage are recomputed per frame.
 - **Grades.** A warm grade with more contrast and saturation, and a faded cool grade with lift, gamma and gain.
+- **Ink.** Horizontal and vertical edges darken on white and in color. Flat areas retain their color in preserve mode. Both zero strength and removing the effect restore the original pixels, target count and memory use.
 - **Focus pull.** From a near card to a box to the far wall, then a wide focus band. The box interior stays identical to the frame without depth of field when it is in focus.
 - **Motion blur.** A card moving at two shutter angles and a camera pan, recomputed from each host's own motion vectors.
-- **All together.** Every effect with TAA and bloom, then all off again, which must match the first frame exactly.
+- **All together.** The four photographic effects with TAA and bloom, then all off again, which must match the first frame exactly.
 
 [`PostEffectTests`](../tests/Mantis.Tests/PostEffectTests.cs) cover validation, render graph plans, the exposure target and adaptation, white balance, the circle of confusion, the taps and the depth reconstruction. Metal shaders are generated with SPIRV-Cross and have not been run on Apple hardware.
