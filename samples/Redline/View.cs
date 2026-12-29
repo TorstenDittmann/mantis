@@ -72,6 +72,10 @@ public sealed partial class ProjectGame
                     foreach (var panel in Coachwork(model).Panels)
                         world.Batches.Add(bodyPose.Bind(panel, panel.Maps?.Translucent == true ? RenderPass.Transparent : RenderPass.Both));
             PrepareStarts();
+            // Shade the map and sample all three profiles before the first
+            // region click competes with the browser audio refill.
+            _ = HoodRelief.Value;
+            _ = HoodPlots.Value;
             yield return world;
         }
         finally
