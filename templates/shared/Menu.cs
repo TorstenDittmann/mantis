@@ -25,6 +25,8 @@ public abstract class MenuGame : CommandGame, IProfileGame
     protected abstract void Play(PlayerCommand input);
     /// <summary>What to save. It runs at every pause and every ten seconds of play.</summary>
     protected abstract JsonObject Keep();
+    /// <summary>What the player has to do now, as your picture shows it. The test players of mantis playtest know only this.</summary>
+    protected virtual PlayerGoal? Goal => null;
     /// <summary>The objects of the world for recordings, tests and agents.</summary>
     protected abstract JsonObject World { get; }
 
@@ -35,6 +37,9 @@ public abstract class MenuGame : CommandGame, IProfileGame
     protected float PlayBlend(float blend) => _moving ? blend : 1;
     /// <summary>Radians for this tick of look input, after the player's own speed and direction.</summary>
     protected (double X, double Y) Look(PlayerCommand input) => (input.LookX * _look / 5.0, input.LookY * _look / (_invert ? -5.0 : 5));
+
+    // A page in the menu explains itself. Without a goal in play, nothing is claimed about the menu either.
+    public sealed override PlayerGoal? CurrentGoal => Goal is not { } goal ? null : Stage == Stage.Play ? goal : new("Choose the first line", Press: Jump);
 
     // Quit ends the game. Add your own ending here.
     public override bool IsComplete => _quit;

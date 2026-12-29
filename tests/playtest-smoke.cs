@@ -31,6 +31,10 @@ return await Check.Run(() =>
     var pictures = good["measurements"]!["pictures"]!;
     if ((bool)pictures["software"]!) Check.That(((string)pictures["frameMs"]!["renderer"]!).StartsWith("software renderer"), pictures);
 
+    // Those who see the game for the first time all reach the end.
+    var first = good["measurements"]!["firstTime"]!;
+    Check.That((int)first["finished"]! == 3 && File.Exists((string)first["runs"]![0]!["file"]!), first);
+
     var bad = Play(game, 1, "bad", "--no-build");
     var restarts = Fault(bad, "soundRestarts", "fault");
     Check.That((string?)restarts["evidence"]!["sound"] == "organ" && (int)restarts["evidence"]!["starts"]! > 800, restarts);
@@ -112,6 +116,7 @@ partial class Program
             public override string Title => "Fairground";
             public override bool IsComplete => Tick >= 900;
             public override Replay<PlayerCommand> CommandReplay { get; } = new([.. Enumerable.Range(1, 900).Select(t => new ScheduledInput<PlayerCommand>(t, new() { MoveX = 1 }))]);
+            public override PlayerGoal? CurrentGoal => new("Walk past the crate", new(9, 0, 0));
             public override JsonObject State => new() { ["player"] = new JsonObject { ["x"] = _x, ["z"] = 0 } };
 
             protected override void OnReset() => _x = _lastX = 0;

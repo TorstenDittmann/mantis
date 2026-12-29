@@ -33,6 +33,18 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly SortedDictionary<string, int> _bag = new(StringComparer.Ordinal);
 
     public override string Title => "Arena";
+    // The line and the marker in the picture come from here, and the players of a playtest know nothing else.
+    public override PlayerGoal? CurrentGoal => _phase switch
+    {
+        Phase.Won => null,
+        Phase.Dead => new("Jump to try again", Press: Jump),
+        _ when _door < 0 => new("Leave through the door", DoorAt with { Y = 0, Z = DoorAt.Z - 2 }, Reach: .5f),
+        _ when _bag.ContainsKey("key") => new("Open the door", DoorAt with { Y = 0 }, Interact, 1.8f),
+        _ when _items.Find(i => i.Kind == "key") is { } key => new("Take the key", key.At, Reach: .5f),
+        _ when _monsters.MinBy(m => Vector3.DistanceSquared(m.Body.Feet, _hero.Feet)) is { } near =>
+            new($"Shoot them, wave {_wave} of {LastWave}: {_monsters.Count} left", near.Body.Feet, Fire, 6),
+        _ => null
+    };
     public override string ActionLabel => "Shoot";
     public override bool SupportsViewSwitch => false;
     public override bool IsComplete => _phase == Phase.Won && _phaseTicks == 60;
@@ -302,6 +314,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (people.Count > 0) scene.Batches.Add(new(_figure, [.. people]));
         if (_shots.Count > 0) scene.Batches.Add(new(_spark, [.. _shots.Select(s => new Instance(Matrix4x4.CreateTranslation(Vector3.Lerp(s.Before, s.At, blend)), Vector4.One))]));
         if (_items.Count > 0) scene.Batches.Add(new(_gem, [.. _items.Select(i => new Instance(Matrix4x4.CreateTranslation(i.At + new Vector3(0, .5f, 0)), i.Kind == "key" ? new(.6f, .4f, .05f, 1) : new(.05f, .4f, .15f, 1)))]));
+        // A small light floats over the place where the goal is done.
+        if (CurrentGoal?.At is { } mark && _phase == Phase.Playing) scene.Batches.Add(new(_spark, [new(Matrix4x4.CreateScale(2) * Matrix4x4.CreateTranslation(mark + new Vector3(0, 2.4f, 0)), Vector4.One)]));
         DrawHud(aspect);
         _hud.AppendTo(scene);
         return scene;
@@ -317,9 +331,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _hud.Meter(new(16, 16, 120, 12), (float)_health / MaxHealth, back, new(.75f, .15f, .12f, 1));
         _hud.Text(16, 36, string.Join("  ", _bag.Select(b => $"{b.Value} {b.Key}")), white, 2);
         _hud.Text(_hud.Width - 16, 16, $"{_score}  best {_best}", white, 2, TextAlign.Right);
-        if (_phase == Phase.Playing) return;
+        if (_phase == Phase.Playing)
+        {
+            _hud.Text(_hud.Width / 2, _hud.Height - 28, CurrentGoal?.Text ?? "", white, 2, TextAlign.Center);
+            return;
+        }
         _hud.Fill(new(0, 0, _hud.Width, _hud.Height), new(.02f, .02f, .03f, .6f));
         _hud.Text(_hud.Width / 2, 140, _phase == Phase.Dead ? "You died" : "You got out", white, 4, TextAlign.Center);
-        if (_phase == Phase.Dead) _hud.Text(_hud.Width / 2, 190, "Jump or shoot to try again", white, 2, TextAlign.Center);
+        if (_phase == Phase.Dead) _hud.Text(_hud.Width / 2, 190, CurrentGoal!.Text, white, 2, TextAlign.Center);
     }
 }

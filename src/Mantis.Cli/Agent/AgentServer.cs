@@ -14,7 +14,7 @@ internal static class AgentServer
         Look things up before you write them: docs with search finds the guide or example for a system, and docs with topic making-games says how to get from an idea to a game that is worth playing. The name of a class, such as CharacterCapsule, gives its members.
         After an edit call run with verify and expectComplete, then capture with includeImage and look at the picture. Name what is worst in it, fix that and look again.
         To try something as a player would, call play with steps such as {"walkTo":"door"} and {"press":["interact"]}. It returns the state, what happened and a picture, goes on from there with runId, and saves the way as the game's replay with saveAs.
-        After each larger change call playtest, which plays the whole replay, lists faults and returns a sheet of pictures.
+        After each larger change call playtest, which plays the whole replay, lets players try who know only the goal that the game shows in CurrentGoal, lists faults and returns a sheet of pictures.
         Read AGENTS.md in the project for its rules.
         """;
 
