@@ -21,7 +21,7 @@ partial class Film
         if (n.StartsWith("wrist"))
         {
             int side = n[5] == 'L' ? -1 : 1;
-            if (n.Contains("finger") && !n.Contains("plate")) return new(Joint.Fingers, side);
+            if (n.Contains("finger") && !n.Contains("plate") && !n.EndsWith("thumb")) return new(Joint.Fingers, side);
             return new(n.Contains("finger") || n.Contains("mail") ? Joint.Palm : Joint.Wrist, side);
         }
         if (n.StartsWith("hip")) return new(Joint.Thigh, n[3] == 'L' ? -1 : 1);
@@ -57,6 +57,38 @@ partial class Film
         n.Contains("toestrap") || n.Contains("toecounter") || n.Contains("strapcuff") || n.Contains("leathersheath") ? 7 :
         n.Contains("strap") || n.Contains("leather") ? 4 :
         n.Contains("ruby") ? 5 : n.Contains("black") || n.Contains("slit") || n == "skull" ? 6 : 0;
+
+    // Fit each pair of scales and its rivet to the same bent finger. The
+    // shorter outside fingers fold further in. The thumb opposes them from
+    // the palm and stays there when the fingers close.
+    static void Gauntlet(Mesh mesh, string name)
+    {
+        int side = name[5] == 'R' ? 1 : -1;
+        if (name.EndsWith("thumb"))
+        {
+            var turn = CreateRotationZ(.53f * side, V(.251f * side, .73f, -.065f));
+            foreach (ref var v in mesh.Vertices.AsSpan())
+                v = v with { Position = Vector3.Transform(v.Position, turn), Normal = Vector3.TransformNormal(v.Normal, turn) };
+            return;
+        }
+        // The model names each solid by digit, then by joint.
+        int digit = name[name.IndexOfAny(['0', '1', '2', '3'])] - '0';
+        float length = digit switch { 0 => 1.12f, 1 => 1.25f, 2 => 1.15f, _ => .94f };
+        var scale = V(.87f, length, .84f);
+        var knuckle = V(.322f * side, .705f, .034f * digit - .059f);
+        var hinge = knuckle - Y * (.026f * length);
+        foreach (ref var v in mesh.Vertices.AsSpan())
+        {
+            var p = knuckle + (v.Position - knuckle) * scale;
+            float bend = (.37f + .089f * digit) * S(.696f, .64f, v.Position.Y);
+            var curl = CreateRotationZ(-side * bend, hinge);
+            v = v with
+            {
+                Position = Vector3.Transform(p, curl),
+                Normal = Vector3.Normalize(Vector3.TransformNormal(v.Normal / scale, curl))
+            };
+        }
+    }
     [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(parts), nameof(bones), nameof(outsole), nameof(hair), nameof(cape), nameof(knight))]
     void Hero()
     {
@@ -99,6 +131,7 @@ partial class Film
                     vertices[j] = v with { Position = q, Normal = Vector3.Normalize(v.Normal / V(sx, sy, sz)) };
                 }
             }
+            if (n.StartsWith("wrist") && n.Contains("finger") && !n.Contains("plate")) Gauntlet(p.Mesh, n);
             int finish = Lining(n);
             int kind = n.Contains("gold") ? 10 : n.Contains("red") ? 11 : finish > 0 ? 12 : 9;
             if (kind == 12)

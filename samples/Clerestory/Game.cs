@@ -46,7 +46,10 @@ public sealed class ProjectGame : Game
         public static Shot At(double tick)
         {
             double a = tick * (Math.Tau / Period);
+            // Ease the sideways travel as the lectern comes to the centre.
+            // The camera still glides through the turn at both ends.
             float s = (float)Math.Sin(a), c = (float)Math.Cos(a);
+            s *= .68f + .32f * c;
             // Dwell on the panes as the dolly turns. Ease the iris independently of the camera.
             float t = (1 - c) * .5f;
             float stops = .35f - 2 * t * t * (3 - 2 * t);
@@ -156,7 +159,7 @@ internal sealed partial class Library
     public Scene Draw(ProjectGame.Shot shot, float aspect)
     {
         float fov = Min(1.72f, Max(1.035f, 2 * Atan(.7f / aspect)));
-        var camera = new CameraPose(shot.Eye, shot.Target, fov, .006f * Sin(shot.Phase));
+        var camera = new CameraPose(shot.Eye, shot.Target, fov);
         _scene.ViewProjection = camera.ViewProjection(aspect, .08f, 60);
         _scene.Lighting = new(_shadow, new(shot.Eye, 0), new(Sun, 1.17f), default, default);
         _scene.HdrExposure = shot.Stops;

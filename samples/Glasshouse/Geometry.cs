@@ -26,13 +26,14 @@ internal sealed partial class Conservatory
         private readonly List<Vertex> _vertices = [];
         private readonly List<uint> _indices = [];
 
-        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector4 low, Vector4 high)
+        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector4 low, Vector4 high, int leafSide = 0)
         {
             uint i = (uint)_vertices.Count;
-            _vertices.Add(new(a, normal, low, default));
-            _vertices.Add(new(b, normal, low, default));
-            _vertices.Add(new(c, normal, high, default));
-            _vertices.Add(new(d, normal, high, default));
+            var rim = new Vector4(.7f, .79f, .82f, 1);
+            _vertices.Add(new(a, normal, leafSide < 0 ? low * rim : low, default));
+            _vertices.Add(new(b, normal, leafSide > 0 ? low * rim : low, default));
+            _vertices.Add(new(c, normal, leafSide > 0 ? high * rim : high, default));
+            _vertices.Add(new(d, normal, leafSide < 0 ? high * rim : high, default));
             // A cylinder cap or tapered leaf collapses one edge of the quad.
             if (a != b) _indices.AddRange([i, i + 1, i + 2]);
             if (c != d) _indices.AddRange([i, i + 2, i + 3]);
@@ -71,7 +72,8 @@ internal sealed partial class Conservatory
             var b = Point(i + 1, j);
             var c = Point(i + 1, j + 1);
             var d = Point(i, j + 1);
-            tris.Quad(a, b, c, d, Normalize(a + b + c + d), Vector4.One, Vector4.One);
+            var normal = sphere || j == 1 ? Normalize(a + b + c + d) : j == 0 ? -UnitY : UnitY;
+            tris.Quad(b, a, d, c, normal, Vector4.One, Vector4.One);
         }
         return tris.Finish(sphere ? Surface.Emissive : Surface.Standard);
     }

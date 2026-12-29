@@ -131,13 +131,17 @@ internal sealed partial class Library
         }
         for (int i = 0; i < _dust.Length; i++)
         {
-            var (s, c) = SinCos(shot.Phase + i * 2.4f);
+            // Nearby motes drift at different rates. Whole cycles keep both
+            // position and velocity continuous where the dolly loop repeats.
+            var (s, c) = SinCos(shot.Phase * (1 + i % 3) + i * 2.4f);
             float shimmer = 2 * c * c - 1;
-            var p = _dust[i] + new Vector3(.32f * s, .28f * c, .23f * shimmer);
+            var p = _dust[i] + new Vector3(.23f * s, .18f * c, .17f * Sin(shot.Phase + .4f * i));
             // Fade out nearby motes before they cover the lens on the return trip.
             float fade = Math.Clamp(Vector3.DistanceSquared(shot.Eye, p) - .64f, 0, 1);
             float r = .032f + .014f * c;
-            Light(p, r * right, r * Y, fade * (.53f + .39f * shimmer));
+            float along = p.Z - Sun.Z * p.Y - 3;
+            float beam = .5f - .5f * Cos(Tau * along / Bay);
+            Light(p, r * right, r * Y, fade * (.14f + .86f * beam) * (.54f + .37f * shimmer));
         }
         _haze.MarkVerticesChanged();
     }

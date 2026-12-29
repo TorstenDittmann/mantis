@@ -18,10 +18,11 @@ internal sealed class Monkey
     }
 
     public static readonly Vector3 LeftEye = new(.0178f, .0085f, .0475f), Body = new(0, -.215f, -.045f);
-    private const float EyeSize = .0098f;
+    public const float EyeSize = .0098f;
 
     public Detail[] Levels { get; }
     public Mesh Eye { get; }
+    public Mesh Catchlight { get; }
     public Mesh Lid { get; }
 
     public Monkey(Assets assets)
@@ -55,9 +56,14 @@ internal sealed class Monkey
         Eye = Ball(EyeSize, 40, d =>
         {
             float a = Acos(Math.Clamp(d.Z, -1, 1));
-            var iris = Vector3.Lerp(new(.20f, .085f, .020f), new(.42f, .20f, .045f), .5f + .5f * Sin(Atan2(d.Y, d.X) * 23) * Sin(a * 9));
-            return a < .27f ? new(.004f) : a < .66f ? iris * (.35f + .65f * Smooth(.66f, .5f, a)) : new(.09f, .045f, .03f);
-        }, new PbrMaterial(Vector4.One, 0, .06f));
+            float angle = Atan2(d.Y, d.X);
+            float rays = .5f + .31f * Sin(angle * 23 + a * 3) + .19f * Sin(angle * 13 - a * 6);
+            var iris = Vector3.Lerp(new(.085f, .034f, .014f), new(.29f, .12f, .041f), rays);
+            iris *= .22f + .78f * Smooth(.65f, .51f, a);
+            var eye = Vector3.Lerp(new(.004f), iris, Smooth(.28f, .33f, a));
+            return Vector3.Lerp(eye, new(.11f, .064f, .039f), Smooth(.66f, .74f, a));
+        }, new PbrMaterial(Vector4.One, 0, .14f));
+        Catchlight = Ball(.00059f, 8, _ => Vector3.One, new PbrMaterial(Vector4.One, 0, .4f, new(1.8f, 2, 2.2f)));
         Lid = LidShell(skin);
 
         Detail Build(Mesh face, Mesh ears, int shells, float keep, int pieces)
@@ -128,18 +134,18 @@ internal sealed class Monkey
         d = Melt(d, Rod(q, new(0, .0120f, .0530f), new(0, -.0150f, .0700f), .0046f, .0056f), .010f);
         d = Melt(d, Egg(q, new(.0046f, -.0190f, .0720f), new(.0056f, .0042f, .0046f)), .005f);
         d = Carve(d, Rod(q, new(.0030f, -.0215f, .0775f), new(.0062f, -.0190f, .0755f), .0016f, .0012f), .0025f);
-        // The mouth is a crease that curves up a little at its ends.
+        // The closed mouth follows the muzzle, with a slight drop at each corner.
         float crease = Rod(q, new(0, -.0375f, .0745f), new(.0125f, -.0372f, .0690f), .0003f, .0003f);
-        crease = Min(crease, Rod(q, new(.0125f, -.0372f, .0690f), new(.0225f, -.0325f, .0520f), .0003f, .0003f));
+        crease = Min(crease, Rod(q, new(.0125f, -.0372f, .0690f), new(.0225f, -.039f, .0520f), .0003f, .0003f));
         d += .0022f * Exp(-crease * crease / 3.2e-6f);
         // Lips swell on both sides of it, and a groove runs down from the nose.
-        d -= .0008f * Exp(-(crease - .0045f) * (crease - .0045f) / 5e-6f);
+        d -= .00051f * Exp(-(crease - .0045f) * (crease - .0045f) / 5e-6f);
         d += .0007f * Exp(-q.X * q.X / 2e-6f) * Smooth(-.036f, -.030f, p.Y) * Smooth(-.021f, -.025f, p.Y) * Smooth(.05f, .06f, p.Z);
         // Wrinkles fan out from the corners of the eyes and cross the brow.
         float brow = Smooth(.016f, .026f, p.Y) * Smooth(.045f, .032f, p.Y) * Smooth(.02f, .04f, p.Z);
         d += .00016f * brow * Sin(p.Y * 1500 + 3 * Cos(p.X * 60) + 1.5f * Sin(p.X * 210));
         float bag = Smooth(.014f, .0f, Abs(p.Y + .006f)) * Smooth(.004f, .012f, q.X) * Smooth(.036f, .026f, q.X) * Smooth(.03f, .045f, p.Z);
-        d += .0001f * bag * Sin(p.Y * 1900 - q.X * 420 + 2.5f * Sin(q.X * 310 + p.Y * 130));
+        d += .000067f * bag * Sin(p.Y * 1900 - q.X * 420 + 2.5f * Sin(q.X * 310 + p.Y * 130));
         return d;
     }
 
@@ -213,8 +219,13 @@ internal sealed class Monkey
         return Along(Vector3.Normalize(way), v.Normal) * 1.1f;
     }
 
-    private static Vector3 BodyComb(Vertex v) =>
-        Along(Vector3.Normalize(new Vector3(v.Position.X * 3, -1, -.2f)), v.Normal) * 1.2f;
+    private static Vector3 BodyComb(Vertex v)
+    {
+        var p = v.Position;
+        // Small clumps break up the straight parting below the chin.
+        float curl = .12f * Sin(p.X * 153 + 2 * Sin(p.Y * 92)) + .08f * Cos(p.Z * 180 - p.Y * 41);
+        return Along(Vector3.Normalize(new Vector3(p.X * 3 + curl, -1, -.2f)), v.Normal) * 1.2f;
+    }
 
     // Colors are linear light.
     private static readonly Vector3 Pale = new(.50f, .37f, .25f), Brown = new(.15f, .090f, .048f), Grey = new(.25f, .175f, .115f);
