@@ -18,13 +18,21 @@ return await Check.Run(() =>
     var game = new ProjectGame { Output = new(Width, Height) };
     Scene Draw(float blend = 1) => game.DrawFrame(true, (float)Width / Height, 0, blend);
     string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
-    int count = 0;
-    for (int stage = 0; stage < 3; stage++)
+    var shots = new HashSet<int>();
+    for (int stage = 0; stage < 4; stage++)
     for (int model = 0; model < cars.Length; model++)
     {
         game.Reset();
         for (int i = 0; i < model; i++) game.StepCommand(new(Pressed: Vault));
-        game.StepCommand(new(MoveX: stage == 2 ? -1 : stage, MoveY: 1, Pressed: Sprint | Reload));
+        // Resolve the menu direction before applying throttle. Old replays
+        // combine left and throttle at the first tick to launch Copper Ridge.
+        if (stage != 0) game.StepCommand(stage switch
+        {
+            1 => new(MoveX: 1),
+            2 => new(Lean: 1),
+            _ => new(MoveX: -1)
+        });
+        game.StepCommand(new(MoveY: 1, Pressed: Sprint | Reload));
         for (int i = 1; i < 260; i++) game.StepCommand(new(MoveY: 1));
         for (int camera = 0; camera < 7; camera++)
         {
@@ -38,14 +46,10 @@ return await Check.Run(() =>
             Check.That((float)state["speed"]! > 0, label);
 
             var scene = Draw();
+            Check.That(shots.Add(scene.CameraShot), $"Shared temporal history for {label}");
             Check.That(scene.SunShadows is { Cascades: 3 } && scene.Temporal != null, label);
             CheckShadowFade(scene);
-            Check.That(stage switch
-            {
-                1 => scene.Weather is { Snow: > 0 },
-                2 => scene.Weather is { Rain: > 0, Wetness: > 0 },
-                _ => scene.Weather == null
-            }, label);
+            Check.That(stage == 2 ? scene.Weather is { Rain: > 0, Wetness: > 0 } : scene.Weather == null, label);
             Check.Equal(camera == 5 ? 1 : 0, scene.Views.Count);
             if (camera == 5)
             {
@@ -73,12 +77,11 @@ return await Check.Run(() =>
                 foreach (var batch in later)
                     Check.That(!opacity[batch.Mesh].SequenceEqual(batch.Instances.Select(i => i.Color.W)), label);
             }
-            count++;
         }
         game.StepCommand(new(Pressed: Interact));
         Check.Equal(0, (int)game.VehicleState["camera"]!);
     }
-    Console.WriteLine($"Audited {count} High views at {Width}x{Height}, including {count / 7} cockpits with live mirrors.");
+    Console.WriteLine($"Audited {shots.Count} High views at {Width}x{Height}, including {shots.Count / 7} cockpits with live mirrors.");
 
     // Replay identical driving commands with and without changing quality.
     // Deliberately leave the comparison game undrawn throughout the run.
@@ -152,7 +155,8 @@ return await Check.Run(() =>
     // A hit on the panel resolves to the command the keyboard would have sent.
     string? Hit(int x, int y) => game.PointerAction(x / 640f, y / 360f);
     Check.That(Hit(320, 180) == null);
-    Check.That(Hit(44, 292) == null && Hit(190, 292) == "Right" && Hit(341, 292) == "Left");
+    Check.That(Hit(73, 292) == null && Hit(183, 292) == "Right" &&
+        Hit(294, 292) == "LeanRight" && Hit(405, 292) == "Left");
     Check.That(Hit(205, 22) == "Backward" && Hit(76, 216) == "Sprint");
     Check.That(Hit(183, 216) == "Interact" && Hit(552, 292) == "Forward");
     Check.That(Hit(290, 22) == "Pause" && Hit(367, 22) == "Fire");

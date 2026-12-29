@@ -47,7 +47,7 @@ return await Check.Run(() =>
     {
         // Start Copper Ridge in the default cabin, then switch to chase and slide.
         bool drift = tick is >= 300 and < 342;
-        game.StepCommand(new(MoveX: tick == 61 ? -1 : drift ? .55f : 0,
+        game.StepCommand(new(MoveX: drift ? .55f : 0, Lean: tick == 61 ? 1 : 0,
             MoveY: tick < 61 || tick >= 470 ? 0 : 1, Held: drift ? Jump : None, Pressed: tick == 255 ? Crouch : None));
         loops.Clear();
         game.Loops(loops);

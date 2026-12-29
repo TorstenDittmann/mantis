@@ -1,16 +1,22 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed [--profile]] [--discrete] [--rain] [--chase] [--short] [--simulation] [--audio]
+// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed [--profile]] [--discrete] [--corsa|--rain|--hood] [--chase] [--short] [--simulation] [--audio]
 // Steer through a stage in real time. Measure new rendered frames observed by requestAnimationFrame,
 // including stalls after the countdown. These timings do not measure display presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
+#:include ../samples/Redline/*.cs
 #:property PublishAot=false
 using Mantis.TestSupport;
+using MantisProject;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--rain", "--chase", "--fixed", "--profile", "--discrete", "--short", "--simulation", "--audio"]).Any())
-    throw new ArgumentException("Expected an exported player directory and optional --rain --chase --fixed --profile --discrete --short --simulation --audio.");
-bool rain = args.Contains("--rain"), locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
+if (args.Length < 1 || args.Skip(1).Except(["--corsa", "--rain", "--hood", "--chase", "--fixed", "--profile",
+    "--discrete", "--short", "--simulation", "--audio"]).Any())
+    throw new ArgumentException("Expected a player directory and optional --corsa --rain --hood --chase --fixed --profile --discrete --short --simulation --audio.");
+if (args.Count(a => a is "--corsa" or "--rain" or "--hood") > 1)
+    throw new ArgumentException("Select only one stage.");
+int stage = args.Contains("--corsa") ? 1 : args.Contains("--rain") ? 2 : args.Contains("--hood") ? 3 : 0;
+bool locked = args.Contains("--fixed"), discrete = args.Contains("--discrete");
 bool profile = args.Contains("--profile");
 if (profile && !locked) throw new ArgumentException("Use --fixed to compare CPU profiles at the same resolution.");
 string folder = Path.GetFullPath(args[0]);
@@ -68,10 +74,17 @@ if (args.Contains("--simulation") && await page.EvaluateAsync<bool>("() => vehic
     await page.Keyboard.PressAsync("Shift");
     await page.WaitForFunctionAsync("() => vehicle().handling === 'simulation'");
 }
-if (rain)
+if (stage != 0)
 {
-    await page.Keyboard.PressAsync("a");
-    await page.WaitForFunctionAsync("() => vehicle().stage === 2");
+    // Directions are sampled axes. Hold until a tick registers the intended
+    // stage, then release the key before pressing the throttle.
+    string key = stage switch { 1 => "d", 2 => "e", _ => "a" };
+    await page.Keyboard.DownAsync(key);
+    try { await page.WaitForFunctionAsync("stage => vehicle().stage === stage", stage, new() { Timeout = 10000 }); }
+    finally { await page.Keyboard.UpAsync(key); }
+}
+if (stage == 2)
+{
     await page.Keyboard.PressAsync("c");
     await page.WaitForFunctionAsync("() => vehicle().camera === 5");
 }
@@ -86,9 +99,14 @@ async Task<JsonElement?> AudioHealth() =>
     sound ? await page.EvaluateAsync<JsonElement>("() => mantisAudio()") : null;
 var audioBefore = await AudioHealth();
 var result = await page.EvaluateAsync<JsonElement>("""
-    limit => new Promise((resolve, reject) => {
+    ({limit, line}) => new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(Error('No frames arriving')), limit + 30000);
-        const road = vehicle().stage === 2
+        // Keep the original pilot on the two reference runs. For the mountain
+        // stages, interpolate a half-metre survey from the simulation itself.
+        const road = line ? s => {
+            const u = 2*(s+16), i = Math.floor(u);
+            return line[i] + (line[i+1] - line[i])*(u-i);
+        } : vehicle().stage === 2
             ? s => 16*Math.sin(s/38) - 7*Math.sin(s/18) + 2.8*Math.sin(s/12)
             : s => 22*Math.sin(s/59) - 10*Math.sin(s/27) + 3*Math.sin(s/14);
         const angle = s => Math.atan(road(s+.5) - road(s-.5));
@@ -146,12 +164,14 @@ var result = await page.EvaluateAsync<JsonElement>("""
         pad.axes[1] = -1;
         drive();
     })
-    """, args.Contains("--short") ? 22000 : 155000);
+    """, new { limit = args.Contains("--short") ? 22000 : 155000, line = ProjectGame.DriverSurvey(stage) });
 var audioAfter = await AudioHealth();
 var cpu = result.GetProperty("cpu");
 if (profile && cpu.GetArrayLength() == 0) throw new InvalidOperationException("No CPU samples recorded.");
 if (result.GetProperty("vehicle").GetProperty("camera").GetInt32() != (chase ? 0 : 5))
     throw new InvalidOperationException("Unexpected driving camera.");
+if (result.GetProperty("vehicle").GetProperty("stage").GetInt32() != stage)
+    throw new InvalidOperationException("Unexpected driving stage.");
 if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors));
 var samples = result.GetProperty("samples").Deserialize<double[]>()!;
 if (samples.Length < 2) throw new InvalidOperationException("No driving intervals recorded.");
@@ -168,3 +188,20 @@ Console.WriteLine(JsonSerializer.Serialize(new
     over33ms = gaps.Count(x => x > 1000d/30), over100ms = gaps.Count(x => x > 100),
     vehicle = result.GetProperty("vehicle"), slow = result.GetProperty("slow"), samplesMs = samples, cpu
 }));
+
+namespace MantisProject
+{
+    public sealed partial class ProjectGame
+    {
+        // The pilot looks 95 m ahead plus 10 m on either side for curvature.
+        // Include the reverse allowance behind the start as well.
+        internal static float[]? DriverSurvey(int stage)
+        {
+            if (stage is not (1 or 3)) return null;
+            Car car = new() { Stage = stage };
+            var line = new float[2 * (Length + 16 + 112) + 1];
+            for (int i = 0; i < line.Length; i++) line[i] = car.Road(i * .5f - 16);
+            return line;
+        }
+    }
+}

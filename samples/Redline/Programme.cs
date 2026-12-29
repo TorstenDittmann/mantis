@@ -92,7 +92,7 @@ public sealed partial class ProjectGame
         TitleText(Names[stage], x - 1, y + 66, 39, Paper);
         float line = y + 129;
         Conditions(x + 5.5f, line, stage);
-        Small(stage switch { 1 => "SNOW", 2 => "WET CLAY", _ => "DRY GRAVEL" }, x + 17, line - 6, 8.25f, Paper);
+        Small(stage switch { 1 => "TARMAC", 2 => "WET CLAY", 3 => "GRAVEL", _ => "DRY GRAVEL" }, x + 17, line - 6, 8.25f, Paper);
         Box(x + 84, line - 4, .6f, 8, Rule);
         Small("1.80 KM", x + 96, line - 6, 8.25f, Paper);
         Box(x + 145, line - 4, .6f, 8, Rule);
@@ -104,15 +104,16 @@ public sealed partial class ProjectGame
         Option(x, y + 200, 104, "Sprint", Key("SHIFT", "L3"), car.Casual ? "CASUAL" : "SIMULATION");
         Option(x + 108, y + 200, 98, "Interact", Key("F", "Y"), Cameras[cabin ? 5 : car.Camera]);
 
-        float bottom = end - 110, w = (span - 167) / 3;
-        for (int i = 0; i < 3; i++)
+        float bottom = end - 110, w = (span - 172) / Names.Length;
+        for (int i = 0; i < Names.Length; i++)
         {
             float pos = left + i * (w + 5);
             bool chosen = stage == i;
-            bool hot = !chosen && Target(pos, bottom, w, 63, (i - stage + 3) % 3 == 1 ? "Right" : "Left");
+            string button = ((i - stage + Names.Length) % Names.Length) switch { 1 => "Right", 2 => "LeanRight", _ => "Left" };
+            bool hot = !chosen && Target(pos, bottom, w, 63, button);
             Tile(pos, bottom, w, i, chosen, hot, Signal);
-            Small($"0{i + 1}", pos + 9, bottom + 36, 8, chosen ? Signal : Paper);
-            TitleText(Names[i], pos + 25, bottom + 32, 15, Paper);
+            Small($"SS 0{i + 1}", pos + 7, bottom + 26, 6.8f, chosen ? Signal : Paper);
+            TitleText(Names[i], pos + 7, bottom + 34, 14, Paper);
         }
         float start = left + span - 148;
         bool launch = Target(start, bottom, 148, 63, "Forward");
@@ -178,17 +179,17 @@ public sealed partial class ProjectGame
             for (int i = -1; i <= 1; i++) hud.Polyline([new(x + i * 3, y + 2), new(x + i * 3 - 1, y + 5)], 1, Paper);
             return;
         }
-        if (stage == 0) hud.Ring(new(x, y), 3, 1.1f, Paper);
-        int n = stage == 0 ? 8 : 6;
-        for (int i = 0; i < n; i++)
+        if (stage == 3)
         {
-            Vector2 p = new(x, y), a = new(Sin(i * Tau / n), Cos(i * Tau / n));
-            hud.Polyline([p + a * (stage == 0 ? 4.7f : 0), p + a * 6.5f], 1, Paper);
-            if (stage == 1)
-            {
-                Vector2 b = new(-a.Y, a.X);
-                hud.Polyline([p + a * 2.7f + b * 1.8f, p + a * 4.5f, p + a * 2.7f - b * 1.8f], 1, Paper);
-            }
+            hud.Polyline([new(x - 7, y + 5), new(x - 2, y - 5), new(x + 1, y), new(x + 4, y - 3),
+                new(x + 8, y + 5), new(x - 7, y + 5)], 1.25f, Paper);
+            return;
+        }
+        hud.Ring(new(x, y), 3, 1.1f, Paper);
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 p = new(x, y), a = new(Sin(i * Tau / 8), Cos(i * Tau / 8));
+            hud.Polyline([p + a * 4.7f, p + a * 6.5f], 1, Paper);
         }
     }
 

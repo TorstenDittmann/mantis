@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Refresh the eight menu tiles from the actual stages and garage, without overlays.
+// Refresh the nine menu tiles from the actual stages and garage, without overlays.
 // dotnet run -c Release tools/redline-tiles.cs
 #:project ../samples/Redline/Game.csproj
 #:project ../src/Mantis.Graphics/Mantis.Graphics.csproj
@@ -22,20 +22,21 @@ string output = "samples/Redline/Assets/programme.bin";
 string png = Path.Combine(Path.GetTempPath(), $"redline-{Guid.NewGuid():N}.png");
 try
 {
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < 9; i++)
     {
         game.Reset();
-        bool vehicle = i >= 3;
+        bool vehicle = i >= 4;
         if (vehicle)
         {
             game.StepCommand(new(MoveY: -1));
-            for (int v = 3; v < i; v++) game.StepCommand(new(Pressed: Vault));
+            for (int v = 4; v < i; v++) game.StepCommand(new(Pressed: Vault));
         }
         else
         {
-            game.StepCommand(new(MoveX: i == 2 ? -1 : i, MoveY: 1, Pressed: Reload));
+            if (i == 3) game.StepCommand(new(MoveX: -1));
+            game.StepCommand(new(MoveX: i == 2 ? -1 : i == 1 ? 1 : 0, MoveY: 1, Pressed: Reload));
             for (int j = 0; j < 3; j++) game.StepCommand(new(Pressed: Interact));
-            while (game.Tick < 210) game.StepCommand(new(MoveY: 1));
+            while (game.Tick < (i == 3 ? 104 : 210)) game.StepCommand(new(MoveY: 1));
         }
         Scene scene = game.DrawFrame(true, aspect, 0, 1);
         scene.Batches.RemoveAll(b => b.Passes == RenderPass.Overlay || (!vehicle && b.Layers == 2));

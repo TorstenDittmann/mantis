@@ -100,6 +100,7 @@ public sealed partial class ProjectGame
                 {
                     world.Batches.Add(SkyFor(stage).Dome());
                     AppendRoad(world, 0, true);
+                    if (stage == 3) HoodHorizon(world);
                 }
             }
             mirrorTick = -2;
@@ -219,12 +220,11 @@ public sealed partial class ProjectGame
         scene.Details = surfaces;
         scene.Views.Clear();
         scene.LiveReflections.Clear();
-        scene.ViewProjection = CreateLookAt(eye, target, up) * CreatePerspectiveFieldOfView(fov, aspect, .035f, 550);
-        scene.CameraShot = (inGarage ? 1600 + inspection : showroom ? 8 : car.Camera) + 10 * car.Stage + 30 * (car.Model + Garage.Length * (int)_detail);
+        scene.ViewProjection = CreateLookAt(eye, target, up) * CreatePerspectiveFieldOfView(fov, aspect, .035f, car.Stage == 3 && !inGarage ? 22000 : 550);
+        scene.CameraShot = (inGarage ? 1600 + inspection : showroom ? 8 : car.Camera) + 10 * car.Stage + 10 * Names.Length * (car.Model + Garage.Length * (int)_detail);
         scene.SunShadows = Sun[(int)_detail];
         scene.Weather = car.Stage switch
         {
-            1 => new Weather { Snow = .29f, FlakeVariety = .85f, Wind = new(2.4f, .7f) },
             2 when car.Camera == 5 => Rainfall with
             {
                 Shelters = [new(pos + new Vector3(-.82f, 1.52f, -1.4f), pos + new Vector3(.82f, 1.62f, 1.28f))]
@@ -237,7 +237,7 @@ public sealed partial class ProjectGame
         scene.MotionBlur = blur && _detail != Detail.Low && Abs(car.Speed) > 14 ? new MotionBlur(.155f) : null;
         scene.Atmosphere = new Atmosphere
         {
-            Density = car.Stage switch { 1 => .007f, 2 => .0023f, _ => .0051f },
+            Density = car.Stage switch { 1 => .0019f, 2 => .0023f, 3 => .00115f, _ => .0051f },
             Falloff = .034f, Distance = 360, Height = Height(s), SunIntensity = 1.14f,
             Anisotropy = .48f, HalfResolution = true, Steps = FogSteps[(int)_detail]
         };
@@ -256,7 +256,7 @@ public sealed partial class ProjectGame
         scene.DepthOfField = showroom && _detail >= Detail.High ? focus : null;
         var light = SkyFor(car.Stage);
         scene.Lighting = new(Lighting.DirectionalShadow(pos, light.LightDirection, 56), new(eye, Tick / 60f), new(Vector3.UnitY, 1), default, default);
-        light.Apply(scene, car.Stage switch { 1 => .22f, 2 => .27f, _ => .55f });
+        light.Apply(scene, car.Stage switch { 1 => .49f, 2 => .27f, 3 => .54f, _ => .55f });
         scene.LocalLights = [];
         if (inGarage) BayLighting(scene, eye);
         else if (showroom && _detail != Detail.Low) scene.LiveReflections.Add(garage);
@@ -268,7 +268,11 @@ public sealed partial class ProjectGame
             scene.LiveReflections.Add(routeLight[cell]);
         }
         bool reverseView = car.Tumbling || car.Camera is 5 or 6 || showroom;
-        if (!inGarage) AppendRoad(scene, s, reverseView);
+        if (!inGarage)
+        {
+            AppendRoad(scene, s, reverseView);
+            if (car.Stage == 3) HoodHorizon(scene);
+        }
         int vehicleStart = scene.Batches.Count;
         if (car.Camera == 5 && !showroom)
         {

@@ -17,6 +17,7 @@ using Mantis.Rendering;
 
 const string root = "samples/Redline/";
 bool check = args.Contains("--check");
+bool tarmacOnly = args.Contains("--tarmac");
 const string folder = root + "Assets/Surfaces/";
 const string index = root + "Assets/surfaces.txt";
 if (!check) Directory.CreateDirectory(folder);
@@ -24,17 +25,23 @@ List<string> entries = [];
 string[] maps =
 [
     "forest-track", "forest-normal", "ocean", "scarlet", "spray", "flake", "twill",
-    "moss", "moss-height", "snow", "snow-height", "mire", "mire-height",
+    "moss", "moss-height", "asphalt", "asphalt-height", "mire", "mire-height",
     "fan-worker", "fan-artist", "fan-shopper", "fan-student", "fan-neighbor", "fan-friend"
 ];
 foreach (var name in maps)
 {
+    bool tarmac = name is "asphalt" or "asphalt-height";
+    if (tarmacOnly && !tarmac)
+    {
+        entries.Add(File.ReadLines(index).Single(line => line.StartsWith(name + " ", StringComparison.Ordinal)));
+        continue;
+    }
     bool relief = name.EndsWith("-height", StringComparison.Ordinal);
     bool normal = relief || name == "forest-normal", mask = name == "spray";
     string directory = name is "flake" or "twill" ? "Tiles" : "Masters";
     string source = root + $"Art/{directory}/" + name + (mask ? ".png" : ".jpg");
-    using var input = File.OpenRead(source);
-    var image = mask ? Assets.ReadPng(input) : Assets.ReadJpeg(input);
+    using var input = tarmac ? null : File.OpenRead(source);
+    var image = tarmac ? Asphalt(relief) : mask ? Assets.ReadPng(input!) : Assets.ReadJpeg(input!);
     if (relief) image = Relief(image);
     var role = normal ? TextureRole.Normal : TextureRole.Color;
     var format = normal ? TextureFormat.Bc5 : TextureFormat.Bc7;
@@ -106,4 +113,50 @@ static Atlas Relief(Atlas height)
             pixels[p + 3] = 255;
         }
     return new(w, h, pixels);
+}
+
+// Tileable 9.1 m asphalt with polished wheel paths, pale aggregate, tar
+// repairs and narrow cracks. Share the grain and seams between both maps.
+static Atlas Asphalt(bool heights)
+{
+    const int n = 1024;
+    byte[] data = new byte[n * n * 4];
+    static float Grain(int x, int y, int size)
+    {
+        uint h = unchecked((uint)((x & (size - 1)) * 551017 + (y & (size - 1)) * 109093));
+        h = unchecked((h ^ (h >> 15)) * 2246822519u);
+        h = unchecked((h ^ (h >> 13)) * 3266489917u);
+        return ((h ^ (h >> 16)) & 65535) / 65535f;
+    }
+    static float Noise(int x, int y, int span)
+    {
+        int i = x / span, j = y / span, count = n / span;
+        float a = (x % span) / (float)span, b = (y % span) / (float)span;
+        return float.Lerp(float.Lerp(Grain(i, j, count), Grain(i + 1, j, count), a),
+            float.Lerp(Grain(i, j + 1, count), Grain(i + 1, j + 1, count), a), b);
+    }
+    static byte Channel(float value) => (byte)Math.Clamp(value, 0, 255);
+    for (int y = 0; y < n; y++)
+    {
+        float path = 10 * MathF.Sin(y * MathF.Tau / n) + 3 * MathF.Sin(5 * y * MathF.Tau / n);
+        for (int x = 0; x < n; x++)
+        {
+            float broad = Noise(x, y, 128), wear = Noise(x, y, 32), grit = Noise(x, y, 2);
+            float stone = Grain(x, y, n), fleck = MathF.Max(0, stone + grit - 1.58f);
+            float rut = (MathF.Abs(x - 512 - path) - 99) / 34;
+            float polish = 1 - .29f * MathF.Exp(-rut * rut);
+            float joint = MathF.Abs(broad - .545f + .13f * (wear - .5f) + .039f * (Noise(x, y, 8) - .5f));
+            float seam = Math.Clamp(1 - joint * 134, 0, 1) * Math.Clamp(3 * wear - .72f, 0, 1);
+            float shade = 72 + (broad - .5f) * 20 + (wear - .5f) * 11 + (stone - .5f) * 39
+                + (grit - .5f) * 29 - 42 * seam + 137 * fleck;
+            float v = heights ? 128 + ((grit - .5f) * 20 + (stone - .5f) * 22 + 25 * fleck) * polish - seam * 32
+                : shade * (.59f + .41f * polish);
+            int at = (y * n + x) * 4;
+            data[at] = Channel(v);
+            data[at + 1] = Channel(v + (heights ? 0 : 1));
+            data[at + 2] = Channel(v + (heights ? 0 : 2));
+            data[at + 3] = 255;
+        }
+    }
+    return new(n, n, data);
 }

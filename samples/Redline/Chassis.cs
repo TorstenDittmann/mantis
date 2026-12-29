@@ -88,6 +88,11 @@ public sealed partial class ProjectGame
             const float gravity = 9.81f;
             var tune = Spec;
             float mass = tune.Mass;
+            // The smooth, high-grip pass gets firmer damping and roll bars.
+            // Keep spring preload and ride height unchanged for the kerbs.
+            float bumpRate = Stage == 1 ? 2600 : 2150;
+            float reboundRate = Stage == 1 ? 3900 : 3200;
+            float bar = Stage == 1 ? 10900 : 7300;
             float lift = 0, rollMoment = 0, pitchMoment = 0;
             Grounded = 0;
             Vector4 travel = default;
@@ -104,9 +109,9 @@ public sealed partial class ProjectGame
             {
                 float rate = (travel[i] - Compression[i]) / dt;
                 float spring = (i < 2 ? tune.FrontSpring : tune.RearSpring) * travel[i];
-                float damper = (rate > 0 ? 2150 : 3200) * Math.Clamp(rate, -2.5f, 2.5f);
+                float damper = (rate > 0 ? bumpRate : reboundRate) * Math.Clamp(rate, -2.5f, 2.5f);
                 float bump = Max(0, travel[i] - .185f) * 110000;
-                float antiRoll = 7300 * (travel[i] - travel[i ^ 1]);
+                float antiRoll = bar * (travel[i] - travel[i ^ 1]);
                 float force = travel[i] <= 0 ? 0 : Math.Clamp(spring + damper + bump + antiRoll, 0, 15000);
                 lift += force;
                 rollMoment += force * (i % 2 == 0 ? -TrackHalf : TrackHalf);
@@ -220,7 +225,7 @@ public sealed partial class ProjectGame
                     if (h < 1.13f || Abs(off) > 8.8f) Test(a + ab * Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1), .115f);
                     if (s % 11 == 0 && h < 1) Test(new(road[k] + side * 6.7f, s), .52f);
                     if (s % 19 == 0 && h < 1) Test(new(road[k] + side * 7, s), .36f);
-                    if (s % 2 == 0) Test(new(road[k] + side * Tree(s, side), s), .27f);
+                    if (s % 2 == 0 && RoadTree(Stage, s, side)) Test(new(road[k] + side * Tree(s, side), s), .27f);
                     if (s % 600 == 0) Test(new(road[k] + side * 5.2f, s), .33f);
                 }
                 rows[row] = best;

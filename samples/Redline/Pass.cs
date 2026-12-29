@@ -43,10 +43,16 @@ public sealed partial class ProjectGame
     static readonly DaySkySettings SunPath = new() { Ground = new(.125f, .111f, .083f), Latitude = 44, DayOfYear = 256, North = .38f };
     // Solar time and cloud cover are fixed for each event. Solve the sky
     // once, retaining that event's irradiance tables and environment map.
-    readonly DaySky.Frame?[] daylight = new DaySky.Frame?[3];
-    DaySky.Frame SkyFor(int stage) => daylight[stage] ??= new DaySky(SunPath).At(
-        stage switch { 1 => 15, 2 => 16, _ => 15.42 },
-        stage == 2 ? new SkyWeather(.32f, .12f) : new SkyWeather(stage == 0 ? .13f : .6f, .23f));
+    readonly DaySky.Frame?[] daylight = new DaySky.Frame?[Names.Length];
+    DaySky.Frame SkyFor(int stage) => daylight[stage] ??= stage switch
+    {
+        1 => new DaySky(SunPath with { Latitude = 43, DayOfYear = 192, North = .19f,
+            Ground = new(.199f, .149f, .091f) }).At(16.47, new SkyWeather(.084f, .117f)),
+        2 => new DaySky(SunPath).At(16, new SkyWeather(.32f, .12f)),
+        3 => new DaySky(SunPath with { Latitude = 45.37f, DayOfYear = 211, North = -.22f,
+            Ground = new(.092f, .121f, .104f) }).At(10.32, new SkyWeather(.255f, .028f)),
+        _ => new DaySky(SunPath).At(15.42, new SkyWeather(.13f, .23f))
+    };
     readonly Hud hud = new(640, 360);
     Typeface face = null!, headline = null!, ui = null!;
     ModelScene body = null!, coupe = null!, wheel = null!;
@@ -58,12 +64,16 @@ public sealed partial class ProjectGame
     static SurfaceMaps Surface(string name) => new(Film(name), Film(name + "-height"));
 
     static float Rough(float s, float x) => (.008f + .012f * Math.Clamp(Abs(x) - 3, 0, 1)) * (Sin(.85f * s + .77f * x) + .56f * Sin(2.11f * s - 1.7f * x)) + .065f * Pow(Max(0, Sin(s * .071f)), 14) * Sin(s * .77f);
-    static float Rise(float s, float x)
+    float Rise(float s, float x) => Rise(s, x, car.Stage);
+    static float Rise(float s, float x, int stage)
     {
         float d = Abs(x);
-        return Rough(s, x) + Max(0, d - 6) * (.28f + .15f * Sin(.034f * s + x * .09f) + .075f * Cos(.16f * s))
+        if (stage == 1) return AltaRise(s, x);
+        if (stage == 3 && d >= 10) return HoodRise(s, x);
+        float rise = Rough(s, x) + Max(0, d - 6) * (.28f + .15f * Sin(.034f * s + x * .09f) + .075f * Cos(.16f * s))
             + Max(0, d - 25) * (.39f + .24f * Sin(.026f * s + x * .019f) + .065f * Sin(.24f * s))
             - .035f * Exp(-12 * (d - 1) * (d - 1));
+        return stage == 3 && d > 6 ? float.Lerp(rise, HoodRise(s, x), (d - 6) * .25f) : rise;
     }
 
     static readonly float[] roadCross = [-4.55f, -4.1f, -3.8f, -2, -1.4f, -1, -.6f, 0, .6f, 1, 1.4f, 2, 3.8f, 4.1f, 4.55f];
@@ -102,7 +112,8 @@ public sealed partial class ProjectGame
             for (int j = 0; j < n; j++)
             {
                 float x = side < 0 ? -cross[n - j - 1] : cross[j], d = Abs(x);
-                x += Math.Clamp((d - 3.8f) * 2, 0, 1) * (.24f * Sin(s * .77f + x) + .11f * Sin(s * 2.5f));
+                x += Math.Clamp((d - 3.8f) * 2, 0, 1) * (.24f * Sin(s * .77f + x) + .11f * Sin(s * 2.5f))
+                    * (car.Stage == 1 ? .115f : 1);
                 float rise = Rise(s, x);
                 Vector3 normal = default;
                 if (j == 0 || j == n - 1 || s == start || s == start + 100)
@@ -117,17 +128,25 @@ public sealed partial class ProjectGame
                 if (side == 0)
                 {
                     float rut = d - 1 - .113f * Sin(s * .34f + x) - .154f * Sin(s * .083f);
-                    if (car.Stage == 0)
+                    if (car.Stage is 0 or 3)
                     {
                         float weight = 1 - d * d / (4.55f * 4.55f);
                         uv = new(.5f + (cross[j] + weight * wander) / 9.1f, (s + .32f * Sin(s * .54f) + .12f * Sin(2 * x + s * .22f)) / 9.1f);
                         tint = new Vector3(1.065f, 1.009f, .938f) * (1 - .16f * Exp(-4 * rut * rut) + .094f * Sin(.72f * x + .45f * s));
                     }
+                    else if (car.Stage == 1)
+                    {
+                        uv = new(.5f + x / 9.1f, s / 9.1f);
+                        float track = 1 - .11f * Exp(-3 * rut * rut) + .035f * Sin(x * 1.13f + .28f * s);
+                        var tintRoad = Vector3.Lerp(Vector3.One, new(1.52f, 1.29f, 1.022f),
+                            Math.Clamp((d - 3.9f) * 1.5f, 0, 1));
+                        tint = tintRoad * track;
+                    }
                     else
                     {
                         float track = 1 - .42f * Exp(-6 * rut * rut) + .086f * Sin(s * .16f + 2.3f * x) * Cos(s * .47f + x);
                         uv = new(x / 3.7f + .063f * Sin(.29f * s), s / 3.7f + .048f * Sin(1.33f * x + .2f * s));
-                        tint = car.Stage == 1 ? new Vector3(2.14f, 2.42f, 2.72f) * (track * .84f) : new Vector3(1.17f, 1.07f, .96f) * track;
+                        tint = new Vector3(1.17f, 1.07f, .96f) * track;
                     }
                 }
                 else
@@ -136,7 +155,9 @@ public sealed partial class ProjectGame
                     float stratum = .5f + .24f * Sin(.17f * s + .83f * x) + .26f * Cos(.36f * s - .54f * x);
                     float soil = Math.Clamp(.34f + .28f * (d - 6) + (stratum - .5f) * 1.6f, 0, 1);
                     tint = new Vector3(.62f, .77f, .54f) * (.87f + .20f * Sin(x * .79f + s * .37f) * Cos(s * .15f));
-                    tint = car.Stage == 1 ? new(2.14f, 2.42f, 2.72f) : tint * Vector3.Lerp(new(1.15f, .81f, .67f), new(.73f, .86f, .77f), soil);
+                    tint = car.Stage == 1
+                        ? Vector3.Lerp(new(1.18f, .919f, .658f), new(.608f, .576f, .347f), soil)
+                        : tint * Vector3.Lerp(new(1.15f, .81f, .67f), new(.73f, .86f, .77f), soil);
                 }
                 if (car.Stage == 2) tint *= new Vector3(1.47f, .86f, .58f);
                 float shade = .94f - .24f * Exp(-3 * (d - 4.56f) * (d - 4.56f)) + .06f * Sin(s * .31f + x) + .04f * Sin(s * 1.17f + 3 * x);
@@ -165,7 +186,7 @@ public sealed partial class ProjectGame
     readonly Mesh?[] gateSigns = new Mesh[Length / 600 + 1];
     Assets? library;
     SurfaceMaps? cockpitFinish;
-    SurfaceMaps? roadMap, bankMap, snow, mud;
+    SurfaceMaps? roadMap, bankMap, asphalt, mud;
     int built = -1;
     Mesh plate = null!, logo = null!, mist = null!;
     static Mesh DustCard()
@@ -240,10 +261,10 @@ public sealed partial class ProjectGame
     // later sectors so a round trip through the menu cannot pin three routes.
     sealed record PassStart(RoadSection?[] Sections, List<LiveReflection> Probes,
         Func<int, RoadSection> Section, Func<int, Batch[][]> Verge);
-    readonly PassStart?[] starts = new PassStart?[3];
+    readonly PassStart?[] starts = new PassStart?[Names.Length];
 
-    // All three starts use the same immutable geometry. Only the section
-    // builders and the resulting instance transforms belong to a stage.
+    // Stage starts share immutable geometry. Each route keeps its own
+    // section builders and transforms.
     Mesh? box, trunk, post, truss, board, arrow, tower, seats, roof, rail, cable;
     Mesh? beacon, bolt, chip, hoop, grass, railSteel, wood, cutEnd;
 
@@ -264,8 +285,9 @@ public sealed partial class ProjectGame
         var assets = library ??= Assets.Load(assembly);
         roadMap ??= new SurfaceMaps(Film("forest-track"), Film("forest-normal"));
         bankMap ??= Surface("moss");
-        var roadSurface = car.Stage switch { 1 => snow ??= Surface("snow"), 2 => mud ??= Surface("mire"), _ => roadMap };
-        var verge = car.Stage == 1 ? roadSurface : bankMap;
+        bool alta = car.Stage == 1, hood = car.Stage == 3;
+        var roadSurface = car.Stage switch { 1 => asphalt ??= Surface("asphalt"), 2 => mud ??= Surface("mire"), _ => roadMap };
+        var verge = bankMap;
         var meadow = assets.Scene("meadow");
         var tuft = assets.Scene("tuft");
         var maple = assets.Scene("maple");
@@ -364,6 +386,14 @@ public sealed partial class ProjectGame
         wood ??= Solid.Cylinder(.22f, 5, 12).With(new(new(.19f, .082f, .029f, 1), 0, .96f));
         cutEnd ??= Paint(Solid.Cylinder(.197f, .012f, 12));
         var ridge = Scan("mossy-4-1");
+        if (alta)
+        {
+            altaFlag ??= Tricolour();
+            pennants ??= Bunting();
+            farmstead ??= HillHouse();
+            rivola ??= SponsorBoard(font, true);
+            cenero ??= SponsorBoard(font, false);
+        }
         void Place(ModelScene model, Vector3 point, float scale, float yaw, Vector4 tint, Dictionary<Mesh, List<Instance>> target)
         {
             var at = CreateScale(scale) * CreateRotationY(yaw) * CreateTranslation(point);
@@ -390,7 +420,7 @@ public sealed partial class ProjectGame
             Dictionary<Mesh, List<Instance>> near = [];
             var stones = new Instance[10 * 2 * 7];
             int count = 0;
-            Vector4 tint = car.Stage switch { 1 => new(1.4f, 1.46f, 1.65f, 1), 2 => new(.89f, .58f, .27f, 1), _ => new(.56f, .69f, .37f, 1) };
+            Vector4 tint = car.Stage switch { 1 => new(1.58f, 1.035f, .522f, 1), 2 => new(.89f, .58f, .27f, 1), _ => new(.56f, .69f, .37f, 1) };
             for (int j = first; j < first + 10; j++)
             {
                 float s = strip + j;
@@ -400,10 +430,10 @@ public sealed partial class ProjectGame
                     if (j % 3 != 1) Place(j % 8 == 0 ? meadow : tuft, At(s, d, Rise(s, d) - .034f), .74f + seed.NextSingle() * .81f, s * 1.7f, tint, near);
                     for (int n = 0; n < 7; n++)
                     {
-                        float edge = side * (3.73f + seed.NextSingle() * 1.12f);
+                        float edge = side * ((alta ? 4.18f : 3.73f) + seed.NextSingle() * 1.12f);
                         float at = s + seed.NextSingle();
                         float radius = .012f + seed.NextSingle() * .047f;
-                        stones[count++] = new(CreateScale(radius * 1.42f, radius * .53f, radius) * CreateRotationY(at) * CreateTranslation(At(at, edge, Rise(at, edge) + .006f)), car.Stage == 1 ? Snow : new(.22f, .175f, .115f, 1));
+                        stones[count++] = new(CreateScale(radius * 1.42f, radius * .53f, radius) * CreateRotationY(at) * CreateTranslation(At(at, edge, Rise(at, edge) + .006f)), alta ? new(.37f, .286f, .193f, 1) : new(.22f, .175f, .115f, 1));
                     }
                 }
             }
@@ -461,13 +491,30 @@ public sealed partial class ProjectGame
                 Add(Ground(vertices, side == 0 ? roadSurface : verge, side), default, Vector4.One);
                 yield return true;
             }
+            Mesh? markings = null;
+            if (alta)
+            {
+                markings = AsphaltPaint(start);
+                Add(markings, default, Vector4.One);
+                yield return true;
+            }
             for (int s = start; s < start + 100; s++)
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float edge = Barrier(s, side), next = Barrier(s + 1, side);
                     Vector3 a = At(s, edge, Rise(s, edge)), b = At(s + 1, next, Rise(s + 1, next));
                     bool steel = Abs(edge) < 9.64f || Abs(next) < 9.64f;
-                    if (steel)
+                    if (alta)
+                    {
+                        // Low, solid parapets leave the outside of a bend open
+                        // to the valley. Paint the exposed faces at the apex.
+                        var stripe = ((s + 2048) / 2) % 2 == 0 ? new Vector4(.752f, .032f, .009f, 1) : Snow;
+                        var tintRail = steel ? stripe : new Vector4(.373f, .338f, .271f, 1);
+                        Beam(a + Vector3.UnitY * .294f, b + Vector3.UnitY * .294f, box, .307f, .667f, tintRail);
+                        if (s % 4 == 0)
+                            Add(box, a + Vector3.UnitY * .681f, Coal, size: new(.129f, .119f, .199f));
+                    }
+                    else if (steel)
                     {
                         var first = (side > 0 ? b : a) + Vector3.UnitY * .56f;
                         var second = (side > 0 ? a : b) + Vector3.UnitY * .56f;
@@ -484,15 +531,15 @@ public sealed partial class ProjectGame
                             Beam(a + lift, b + lift, box, .10f, .14f, new(.112f, .064f, .032f, 1));
                         }
                     }
-                    if (s % 2 == 0) Add(box, a + new Vector3(side * .09f, .37f, 0), steel ? Coal : new(.124f, .074f, .053f, 1), size: new(.145f, steel ? .73f : 1.26f, .147f));
-                    if (s % 16 == 0 && s > 56)
+                    if (!alta && s % 2 == 0) Add(box, a + new Vector3(side * .09f, .37f, 0), steel ? Coal : new(.124f, .074f, .053f, 1), size: new(.145f, steel ? .73f : 1.26f, .147f));
+                    if (!alta && s % 16 == 0 && s > 56 && (!hood || s % 48 == 0))
                     {
                         float off = side * (24 + 8 * Sin(.16f * s));
                         float foot = Min(Rise(s, off), Rise(s, off - 2.7f * side));
                         var basePoint = At(s, off, foot - 1.55f);
-                        Add(ridge, basePoint, car.Stage == 1 ? new(1.64f, 1.76f, 2.1f, 1) : new(.71f, .83f, .86f, 1), yaw: s, size: new(3.4f, 4.1f + 1.25f * Sin(.065f * s), 3.05f));
+                        Add(ridge, basePoint, new(.71f, .83f, .86f, 1), yaw: s, size: new(3.4f, 4.1f + 1.25f * Sin(.065f * s), 3.05f));
                     }
-                    if (s > 0 && s % 120 == 42 && side == (s / 120 % 2 == 0 ? -1 : 1))
+                    if (!alta && s > 0 && s % 120 == 42 && side == (s / 120 % 2 == 0 ? -1 : 1))
                     {
                         float yaw = -Atan(Slope(s));
                         for (int row = 0; row < 4; row++)
@@ -524,20 +571,91 @@ public sealed partial class ProjectGame
                     float patchTone = .5f + .31f * Sin(.127f * s + side) + .19f * Sin(4.61f * s + 2.91f * side);
                     Vector4 tint = car.Stage switch
                     {
-                        1 => Vector4.Lerp(new(1.21f, 1.43f, 1.74f, 1), new(1.43f, 1.66f, 1.86f, 1), patchTone),
+                        1 => Vector4.Lerp(new(.572f, .615f, .262f, 1), new(1.14f, .946f, .476f, 1), patchTone),
                         2 => Vector4.Lerp(new(1.25f, .85f, .55f, 1), new(1.65f, 1.02f, .41f, 1), patchTone),
+                        3 => Vector4.Lerp(new(.652f, .828f, .782f, 1), new(.914f, 1.052f, 1.051f, 1), patchTone),
                         _ => Vector4.Lerp(new(.79f, .9f, .98f, 1), new(1.19f, 1.13f, .81f, 1), patchTone)
                     };
-                    if (s % 14 == 0 && s > 20 && car.Stage != 1)
+                    if (alta)
+                    {
+                        float cut = side * AltaBank(s);
+                        // Weathered limestone alternating with dry scrub and
+                        // narrow, dark cypresses. Keep a clear view downhill.
+                        if (RoadTree(1, s, side))
+                        {
+                            if (s % 6 == 0)
+                                Place(plane, Plant(d, -.28f), k * .64f, s, new(.89f, .927f, .408f, 1), groups);
+                            else
+                                Add(trees[2], Plant(d, -.23f), tint, yaw: s, size: new(.29f * k, 1.22f * k, .29f * k));
+                        }
+                        if (cut > .17f && s % 5 == 0)
+                        {
+                            float off = 13.5f + 1.72f * Sin(s * .178f);
+                            float seam = .67f + .32f * Sin(.149f * s + .67f * side);
+                            var shale = Vector4.Lerp(new(1.065f, .906f, .772f, 1), new(1.717f, 1.48f, 1.364f, 1), seam);
+                            Add(ridge, Plant(off, -1.72f), shale, yaw: .33f * Sin(s),
+                                size: new(2.258f * k, 2.9f + 5 * cut * seam, 3.46f));
+                            if (s % 10 == 0)
+                                Add(ridge, Plant(off + 4, -.74f), shale, yaw: s, size: new(3.184f, 6.11f * k, 3.21f));
+                        }
+                        if (s % 59 == 0 && cut > -.28f && Abs(s) > 32)
+                        {
+                            float scale = .92f + .28f * Sin(s);
+                            Add(farmstead!, Plant(27, -.37f), Vector4.One, scale, -Atan(Slope(s)) - side * .68f);
+                            if (s % 3 == 0) Add(farmstead!, Plant(38, -.7f), new(1, .867f, .716f, 1), scale * 1.18f, -.46f);
+                        }
+                        if (s % 11 == 0) Add(stone, Plant(6.7f, -.1f), new(1.86f, 1.53f, 1.18f, 1), k * .55f, s);
+                        if (s % 19 == 0) Add(boulder, Plant(7, -.12f), new(1.21f, 1.02f, .78f, 1), k * .615f, s);
+                        if (s % 4 == 0)
+                            Add(fern, Plant(6.6f + 1.46f * Cos(s), -.054f), new(.931f, .665f, .315f, 1), 1.58f * k, s);
+                        for (int i = 0; i < 4; i++)
+                        {
+                            float off = 4.721f + 3.93f * cover.NextSingle();
+                            Vector4 tone = Vector4.Lerp(new(.263f, .227f, .067f, 1), new(.733f, .479f, .164f, 1), patchTone);
+                            Add(grass, Plant(off, -.014f), tone, (.62f + k) * (.68f + cover.NextSingle()), 2.23f * i + s);
+                        }
+                        if (s >= 0 && s % 200 is >= 42 and <= 54 && (s / 200 % 2 == 0 ? -1 : 1) == side && s % 4 != 0)
+                        {
+                            int fan = (s * 7 + s / 4) % fans.GetLength(0);
+                            Add(fans[fan, 1], Plant(Abs(edge) + .98f + .22f * Cos(s), -.047f), Vector4.One,
+                                .913f + .071f * k, -side * 1.183f);
+                        }
+                        if (s >= 0 && (s % 200 == 43 || s % 600 is 8 or 22))
+                        {
+                            var pole = Plant(Abs(edge) + .67f);
+                            Add(truss, pole + Vector3.UnitY * 1.93f, Vector4.One, size: new(.82f, 4.12f, .82f));
+                            Add(altaFlag!, pole + Vector3.UnitY * 3.95f, Vector4.One, 1, side > 0 ? .35f : 2.878f);
+                        }
+                        if (s >= 0 && ((s % 600 is 11 or 17 && side > 0) ||
+                            (s % 200 is 39 or 57 && (s / 200 % 2 == 0 ? -1 : 1) == side) ||
+                            (s % 200 == 136 && (s / 200 % 2 == 0 ? 1 : -1) == side)))
+                        {
+                            float yaw = -Atan(Slope(s)) - side * 1.074f;
+                            float off = Max(7.07f, Abs(edge) + .59f);
+                            var foot = Plant(off, .602f);
+                            Add(s % 200 is 11 or 39 or 136 ? rivola! : cenero!, foot, Vector4.One, yaw: yaw);
+                            Add(box, foot + Vector3.Transform(new Vector3(0, .36f, -.056f), CreateRotationY(yaw)),
+                                Coal, yaw: yaw, size: new(3.334f, .787f, .089f));
+                            for (int leg = -1; leg <= 1; leg += 2)
+                                Add(box, foot + Vector3.Transform(new Vector3(leg * 1.16f, -.441f, -.053f), CreateRotationY(yaw)),
+                                    Coal, yaw: yaw, size: new(.069f, 1.183f, .069f));
+                        }
+                        if (side == 1 && (s - start + 1) % 10 == 0) yield return true;
+                        continue;
+                    }
+                    if (!hood && s % 14 == 0 && s > 20)
                     {
                         var leaves = car.Stage == 2
                             ? Vector4.Lerp(new(1.5f, .38f, .13f, 1), new(1.78f, .8f, .2f, 1), patchTone)
                             : Vector4.Lerp(new(.37f, .57f, .35f, 1), new(.66f, .77f, .31f, 1), patchTone);
                         Place(s % 28 == 0 ? maple : plane, Plant(d, -.35f), k * .95f, s, leaves, groups);
                     }
-                    else if (s % 2 == 0) Add(trees[Math.Min(2, rng.Next(4))], Plant(d, -.55f), tint, yaw: s, size: new(k * 1.45f, k, k * 1.45f));
-                    if (s % 3 == 0) Add(far[Math.Abs(s / 3) % 2], Plant(d + 6 + 4 * Sin(.47f * s), -.73f), tint * new Vector4(.78f, .83f, .79f, 1), yaw: s * .73f, size: new(k * 1.52f, k * 1.18f, k * 1.52f));
-                    if (s % 3 == 0) Add(far[rng.Next(3)], Plant(d + 22, -2), tint, yaw: -s, size: new(k * 2.1f, k * 1.25f, k * 2.1f));
+                    else if (s % 2 == 0 && RoadTree(car.Stage, s, side))
+                        Add(trees[hood && s % 6 == 0 ? 0 : Math.Min(2, rng.Next(4))], Plant(d, -.55f), tint, yaw: s,
+                            size: hood ? new(k * 1.05f, k, k * 1.05f) : new(k * 1.45f, k, k * 1.45f));
+                    if (s % 3 == 0 && (!hood || HoodGrove(s, side) && s % 2 == 0))
+                        Add(far[Math.Abs(s / 3) % 2], Plant(d + 6 + 4 * Sin(.47f * s), -.73f), tint * new Vector4(.78f, .83f, .79f, 1), yaw: s * .73f, size: new(k * 1.52f, k * 1.18f, k * 1.52f));
+                    if (s % 3 == 0 && (!hood || HoodGrove(s, side))) Add(far[rng.Next(3)], Plant(d + 22, -2), tint, yaw: -s, size: new(k * 2.1f, k * 1.25f, k * 2.1f));
                     if (s % 300 == 87 && side == (s / 300 % 2 == 0 ? -1 : 1))
                     {
                         float yaw = -Atan(Slope(s));
@@ -550,7 +668,7 @@ public sealed partial class ProjectGame
                         Add(box, foundation + Vector3.Transform(new Vector3(0, -2.55f, 5.8f), CreateRotationY(yaw)), masonry,
                             yaw: yaw, size: new(3.56f, 5, 4.35f));
                     }
-                    if (s % 4 == 0 && s > 24) Add(stone, Plant(5.75f + .7f * Sin(s), -.14f), car.Stage == 1 ? new(1.64f, 1.76f, 2.1f, 1) : Vector4.One, .205f * k, s * .079f);
+                    if (s % 4 == 0 && s > 24) Add(stone, Plant(5.75f + .7f * Sin(s), -.14f), Vector4.One, .205f * k, s * .079f);
                     if (s % 11 == 0) Add(stone, Plant(6.7f, -.1f), Vector4.One, k * .55f, s);
                     if (s % 19 == 0) Add(stump, Plant(7, -.12f), Vector4.One, k, s);
                     if (s % 23 == 0) Add(rock, Plant(12, -.47f * k), tint, k * .85f, s);
@@ -568,7 +686,7 @@ public sealed partial class ProjectGame
                         var blade = Plant(off, -.02f) + new Vector3(0, 0, cover.NextSingle());
                         var tone = car.Stage switch
                         {
-                            1 => new Vector4(.54f, .46f, .32f, 1),
+                            3 => new Vector4(.19f, .317f, .131f, 1),
                             2 => new Vector4(.41f, .22f, .064f, 1),
                             _ => new Vector4(.205f, .26f, .073f, 1)
                         };
@@ -632,24 +750,34 @@ public sealed partial class ProjectGame
                 Add(rail, stand + new Vector3(-3.9f, 3, 0), Ember, 1, PI / 2);
                 Add(cable, stand + new Vector3(-3.9f, 4, 0), Coal, 1, PI / 2);
                 foreach (int end in new[] { -1, 1 }) Add(box, stand + new Vector3(-3.9f, 2, end * 6), Coal, size: new(.15f, 4, .15f));
-                var basePos = At(start + 87, 16, Rise(start + 87, 16));
-                Add(tower, basePos, Coal);
-                Add(trunk, basePos + new Vector3(0, 2.6f, 0), Coal, 1.1f);
-                Add(roof, basePos + new Vector3(0, 5.2f, 0), Coal);
-                for (int side = -1; side <= 1; side += 2)
-                    foreach (int end in new[] { -1, 1 })
-                    {
-                        var corner = basePos + new Vector3(1.55f * side, 0, 1.55f * end);
-                        Add(box, corner + Vector3.UnitY * 2.33f, Coal, size: new(.14f, 5.78f, .14f));
-                        Beam(corner + Vector3.UnitY * 1.1f, corner + new Vector3(-3.1f * side, 5.15f, 0), box, .089f, .089f, Coal);
-                        Add(box, corner + Vector3.UnitY * 6.25f, Ember, size: new(.143f, 2.12f, .143f));
-                    }
-                Add(box, basePos + new Vector3(0, 5.68f, 0), new(.41f, .055f, .021f, 1), size: new(3.18f, 1, 3.18f));
-                Add(box, basePos + new Vector3(0, 6.63f, 0), new(.033f, .074f, .096f, 1), size: new(3.04f, 1, 3.04f));
-                Add(roof, basePos + new Vector3(0, 7.21f, 0), car.Stage == 1 ? Snow : Coal);
-                Add(hoop, basePos + new Vector3(0, 7.23f, 0), Coal, .4f);
-                Add(post, basePos + new Vector3(0, 8, 0), Coal, 1.55f);
-                Add(beacon, basePos + new Vector3(0, 8.87f, 0), Ember, .6f);
+                if (alta)
+                {
+                    var line = At(start + 22, 0, 4.084f);
+                    Add(pennants!, line, Vector4.One);
+                    for (int side = -1; side <= 1; side += 2)
+                        Add(truss, line + new Vector3(side * 6.32f, -2.1f, 0), Vector4.One, size: new(1, 4.29f, 1));
+                }
+                else
+                {
+                    var basePos = At(start + 87, 16, Rise(start + 87, 16));
+                    Add(tower, basePos, Coal);
+                    Add(trunk, basePos + new Vector3(0, 2.6f, 0), Coal, 1.1f);
+                    Add(roof, basePos + new Vector3(0, 5.2f, 0), Coal);
+                    for (int side = -1; side <= 1; side += 2)
+                        foreach (int end in new[] { -1, 1 })
+                        {
+                            var corner = basePos + new Vector3(1.55f * side, 0, 1.55f * end);
+                            Add(box, corner + Vector3.UnitY * 2.33f, Coal, size: new(.14f, 5.78f, .14f));
+                            Beam(corner + Vector3.UnitY * 1.1f, corner + new Vector3(-3.1f * side, 5.15f, 0), box, .089f, .089f, Coal);
+                            Add(box, corner + Vector3.UnitY * 6.25f, Ember, size: new(.143f, 2.12f, .143f));
+                        }
+                    Add(box, basePos + new Vector3(0, 5.68f, 0), new(.41f, .055f, .021f, 1), size: new(3.18f, 1, 3.18f));
+                    Add(box, basePos + new Vector3(0, 6.63f, 0), new(.033f, .074f, .096f, 1), size: new(3.04f, 1, 3.04f));
+                    Add(roof, basePos + new Vector3(0, 7.21f, 0), Coal);
+                    Add(hoop, basePos + new Vector3(0, 7.23f, 0), Coal, .4f);
+                    Add(post, basePos + new Vector3(0, 8, 0), Coal, 1.55f);
+                    Add(beacon, basePos + new Vector3(0, 8.87f, 0), Ember, .6f);
+                }
                 yield return true;
             }
             List<Batch> fixedParts = [];
@@ -665,8 +793,13 @@ public sealed partial class ProjectGame
                 bool small = mesh == grass || mesh == bolt || mesh == fern || mesh == stump || mesh == stone || mesh == boulder || mesh == rock || mesh == cutEnd;
                 if (!canopy && !small)
                 {
-                    var batch = new Batch(mesh, [.. instances]) { StaticTransforms = true };
-                    if (mesh == box || mesh == post || mesh == wood || mesh == railSteel || mesh == ridge || mesh == arrow)
+                    var batch = new Batch(mesh, [.. instances])
+                    {
+                        StaticTransforms = true,
+                        Passes = mesh == markings || mesh == rivola || mesh == cenero ? RenderPass.Color : RenderPass.Both
+                    };
+                    if (mesh == box || mesh == post || mesh == wood || mesh == railSteel || mesh == ridge || mesh == arrow ||
+                        mesh == altaFlag || mesh == farmstead || mesh == rivola || mesh == cenero)
                         // Supports, beams and the road they border arrive together.
                         section.roadside.Add(new(start + 50, batch, null, null, float.PositiveInfinity, 50));
                     else

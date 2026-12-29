@@ -19,7 +19,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     Replay<PlayerCommand>? demo;
     public override Replay<PlayerCommand> CommandReplay => demo ??= Demo();
     Car car = new() { Casual = true }, last = new() { Casual = true };
-    static readonly string[] Names = ["TIMBER PASS", "FROST LAKE", "COPPER RIDGE"];
+    static readonly string[] Names = ["TIMBER PASS", "CORSA ALTA", "COPPER RIDGE", "MOUNT HOOD"];
     public GameProfile Profile { get; } = new("mantis-redline", 1);
     // Keep the two original cars' saved times under their existing keys.
     string RecordKey => Names[car.Stage] + car.Spec.RecordSuffix + (car.Casual ? " Casual" : "");
@@ -27,7 +27,6 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     int countdown = -1, chosen;
     float Road(float s) => car.Road(s);
     float Slope(float s) => car.Slope(s);
-    static float Height(float s) => 4 * Sin(s / 76) + 1.3f * Sin(s / 29);
     float Bend(float s) => car.Bend(s);
 
     partial struct Car
@@ -49,10 +48,27 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         public Vector4 Dents, TireSlip;
         public Vector3 ContactPoint;
         public float Pedal, EBrake, Skid, Soiling;
+        // Lateral intersections of successive tangents, 50 m apart. Integrate a
+        // smoothstep between neighbouring slopes so the steering load unwinds
+        // continuously. The two steepest reversals sit above the first split.
+        static float CorsaRoad(float s)
+        {
+            ReadOnlySpan<float> bends = [
+                0, 0, 2, 26, -11, -6, 35, -8, -23, 11, -11, 1, 16,
+                0, -30, 16, -30, 2, 4, -9, 11, -24, 12, 16, 6,
+                -11, 28, -14, 12, 2, 29, -3, 23, 12, -14, 28, 11, 11
+            ];
+            float station = Math.Clamp(s, 0, Length) / 50;
+            int i = Math.Min((int)station, bends.Length - 3);
+            float t = station - i, a = bends[i + 1] - bends[i], b = bends[i + 2] - bends[i + 1];
+            return bends[i] + .5f * a + t * (a + (b - a) * t * t * (1 - .5f * t));
+        }
+
         public readonly float Road(float s) => Stage switch
         {
-            1 => -28 * Sin(s / 73) + 9 * Sin(s / 26) - 1.8f * Sin(s / 16),
+            1 => CorsaRoad(s),
             2 => 16 * Sin(s / 38) - 7 * Sin(s / 18) + 2.8f * Sin(s / 12),
+            3 => HoodRoad(s),
             _ => 22 * Sin(s / 59) - 10 * Sin(s / 27) + 3 * Sin(s / 14)
         };
         public readonly float Slope(float s) => Road(s + .5f) - Road(s - .5f);
@@ -155,13 +171,14 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             // Don't add it a second time to a signed stick or keyboard brake.
             float pedalBrake = reversing || gas < 0 ? 0 : 11 * BrakePressure;
             float bias = braking && !Slide ? .64f : Spec.Front / 100f;
-            float mu = (Stage == 1 ? .67f : Stage == 2 ? .92f : 1.02f);
+            float mu = Stage == 1 ? 1.21f : Stage == 2 ? .92f : 1.02f;
             float grade = (Height(S + .5f) - Height(S - .5f)) * Cos(Heading);
             // Four tire contacts, forces per unit mass. Slip and load transfer are
             // resolved at 180 Hz to keep the tyre response stable near standstill.
             const float dt = 1f / 180;
-            float frontResponse = 1 - Exp(-dt * Max(v, 8) / .29f);
-            float rearResponse = 1 - Exp(-dt * Max(v, 8) / .34f);
+            // On compact asphalt less tread movement is lost to loose gravel.
+            float frontResponse = 1 - Exp(-dt * Max(v, 8) / (Stage == 1 ? .23f : .29f));
+            float rearResponse = 1 - Exp(-dt * Max(v, 8) / (Stage == 1 ? .27f : .34f));
             float steerSin = Sin(WheelAngle), steerCos = Cos(WheelAngle);
             for (int sub = 0; sub < 3; sub++)
             {
@@ -240,10 +257,14 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         Car test = new() { Stage = stage, Model = model };
         // Keep the reference run on the simulation model through the same selector as live play.
         var mode = PlayerButtons.Sprint | PlayerButtons.Reload | (model > 0 ? PlayerButtons.Vault : 0);
-        int launch = Math.Max(1, model);
+        int launch = Math.Max(stage == 3 ? 2 : 1, model);
         List<ScheduledInput<PlayerCommand>> tape = [];
-        for (int tick = 1; tick < launch; tick++) tape.Add(new(tick, new(Pressed: PlayerButtons.Vault)));
-        tape.Add(new(launch, new(stage == 1 ? 1 : stage == 2 ? -1 : 0, 1, Pressed: mode)));
+        // Select Hood before the launch. Left and throttle together on the
+        // opening tick must keep selecting Copper Ridge for older input tapes.
+        for (int tick = 1; tick < launch; tick++)
+            tape.Add(new(tick, new(stage == 3 && tick == 1 ? -1 : 0, Pressed: tick < model ? PlayerButtons.Vault : 0)));
+        tape.Add(new(launch, new(stage == 1 ? 1 : stage == 2 && launch == 1 ? -1 : 0, 1,
+            Lean: stage == 2 && launch > 1 ? 1 : 0, Pressed: mode)));
         while (!test.Done && test.Clock < 12000)
         {
             float ahead = 6 + test.Speed * .44f;
@@ -252,7 +273,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             for (int i = 0; i < 95; i += 4)
             {
                 float curvature = Abs(test.Bend(test.S + i)) / 20;
-                target = Min(target, Sqrt((stage == 1 ? 2.85f : stage == 2 ? 4.4f : 6f) / Max(.002f, curvature) + Max(0, i - 9) * 8));
+                target = Min(target, Sqrt((stage == 1 ? 6.4f : stage == 2 ? 4.4f : 6f) / Max(.002f, curvature) + Max(0, i - 9) * 8));
             }
             float control = (aim - test.Heading - .05f * test.YawRate) * (.86f + .004f * test.Speed * test.Speed);
             PlayerCommand command = new(Math.Clamp(control, -1, 1), Math.Clamp((target - test.Speed) * .72f, -1, 1));
@@ -423,9 +444,15 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             if (input.Pressed.HasFlag(PlayerButtons.Reload)) { car.Camera = 0; cameraChosen = true; }
             if (input.Pressed.HasFlag(PlayerButtons.Sprint)) car.Casual = !car.Casual;
             if (input.Pressed.HasFlag(PlayerButtons.Vault)) car.Model = (car.Model + 1) % Garage.Length;
-            if (!selecting && Abs((float)input.MoveX) > .55f)
-                chosen = (chosen + (input.MoveX > 0 ? 1 : 2)) % 3;
-            selecting = Abs((float)input.MoveX) > .4f;
+            if (!selecting)
+            {
+                // Earlier wet replays select left and start on the very same tick.
+                if (input.Lean > .55) chosen = (chosen + 2) % Names.Length;
+                else if (input.MoveX < -.55 && input.MoveY > 0 && chosen == 0) chosen = 2;
+                else if (Math.Abs(input.MoveX) > .55)
+                    chosen = (chosen + (input.MoveX > 0 ? 1 : Names.Length - 1)) % Names.Length;
+            }
+            selecting = Math.Abs(input.MoveX) > .4 || input.Lean > .4;
             car.Stage = chosen;
             if (car.Stage != last.Stage || car.Model != last.Model) previewChanged = Tick;
             if (markerStage != chosen) SetMarkers();

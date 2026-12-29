@@ -96,6 +96,7 @@ public sealed partial class ProjectGame
 
     void AppendRoad(Scene scene, float s, bool reverseView)
     {
+        if (car.Stage == 1) AltaHorizon(scene, s);
         float ahead = _detail switch { Detail.Low => 144, Detail.Medium => 166, Detail.Ultra => 242, _ => 190 };
         float behind = reverseView ? 150 : 65;
         float detail = _detail switch { Detail.Low => .72f, Detail.Medium => .85f, Detail.Ultra => 1.32f, _ => 1 };

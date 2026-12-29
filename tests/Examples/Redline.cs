@@ -69,7 +69,7 @@ sealed class Redline : Example
 
     void VerifyGarage()
     {
-        // Hold S across two ticks on snow, browse all cars, launch directly
+        // Hold S across two ticks on Corsa Alta, browse all cars, launch directly
         // from the garage and retry without changing the chosen setup.
         string file = Path.Combine(Scratch, "garage.json"), trace = Path.Combine(Scratch, "garage-run.json");
         File.WriteAllText(file, """
@@ -83,10 +83,13 @@ sealed class Redline : Example
               {"tick":7, "input":{"pressed":["vault"]}},
               {"tick":8, "input":{"moveY":1}},
               {"tick":90,"input":{"pressed":["pause"]}},
-              {"tick":91,"input":{"pressed":["reload"]}}
+              {"tick":91,"input":{"pressed":["reload"]}},
+              {"tick":92,"input":{"pressed":["use"]}},
+              {"tick":93,"input":{"moveX":-1}},
+              {"tick":94,"input":{"moveY":1}}
             ]
             """);
-        var end = Run(0, "--no-build", "--replay", file, "--until", 91, "--verify", "--save", trace);
+        var end = Run(0, "--no-build", "--replay", file, "--until", 94, "--verify", "--save", trace);
         Check.That((bool)end["verified"]!);
         var frames = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray();
         string[] cars = ["Lynx RS", "Kestrel GT", "Strada 400", "Vortex RX", "Atlas Raid"];
@@ -101,6 +104,15 @@ sealed class Redline : Example
             (int)initial["countdown"]! == 71 && (string)initial["car"]! == cars[^1], "Launch from garage");
         Check.That((bool)State(frames, 90)["vehicle"]!["paused"]! && Same(initial, State(frames, 91)["vehicle"]),
             "A retry should restore the selected car and stage at the countdown");
+        var hood = State(frames, 94)["vehicle"]!;
+        Check.That((int)hood["stage"]! == 3 && (int)hood["countdown"]! == 71, "Select Mount Hood, then launch");
+
+        // These replay commands predate the fourth stage. Combined left
+        // and throttle on the first tick must still select Copper Ridge.
+        var wet = Run(0, "--no-build", "--replay", "samples/Redline/Replays/rain-inputs.json", "--until", 181, "--verify");
+        var rain = wet["state"]!["vehicle"]!;
+        Check.That((int)rain["stage"]! == 2 && (int)rain["camera"]! == 5 && (int)rain["timeTicks"]! == 1,
+            "Legacy wet cockpit launch");
     }
 
     void VerifyPedals(System.Text.Json.Nodes.JsonArray frames)

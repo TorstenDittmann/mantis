@@ -27,7 +27,7 @@ public sealed partial class ProjectGame
 #else
         int models = Garage.Length;
 #endif
-        for (int stage = 0; stage < 3; stage++)
+        for (int stage = 0; stage < Names.Length; stage++)
         for (int model = 0; model < models; model++)
         {
             // Skip the initial stage selection and the countdown. The driver
@@ -44,6 +44,15 @@ public sealed partial class ProjectGame
             int launch = 0;
             while (route.Inputs[launch].Input.MoveY <= 0) launch++;
             int go = route.Inputs[launch].Tick + Start - 1;
+#if !SIMULATION_ONLY
+            // Verify the selector as well as the solver. A demo can otherwise
+            // complete offline with different menu commands than live play.
+            var game = new ProjectGame();
+            game.Reset();
+            foreach (var entry in route.Inputs[..(launch + 1)]) game.StepCommand(entry.Input);
+            if (game.car.Stage != stage || game.car.Model != model || game.car.Casual || game.countdown != Start - 1)
+                throw new InvalidOperationException($"Wrong replay setup for {Names[stage]} {vehicle}.");
+#endif
             var inputs = new PlayerCommand[route.LastTick - go];
             foreach (var entry in route.Inputs)
                 if (entry.Tick > go) inputs[entry.Tick - go - 1] = entry.Input;
@@ -74,7 +83,7 @@ public sealed partial class ProjectGame
         Handbrake();
         TrailBrake();
         CasualInputs();
-        for (int stage = 0; stage < 3; stage++)
+        for (int stage = 0; stage < Names.Length; stage++)
         for (int model = 0; model < models; model++)
             CasualRoute(stage, model);
         CasualManeuvers();
@@ -307,7 +316,7 @@ public sealed partial class ProjectGame
     // and a three-metre reaction allowance.
     static float ApproachSpeed(in Car car)
     {
-        float grip = car.Stage == 1 ? .85f : car.Stage == 2 ? .94f : 1;
+        float grip = car.CasualGrip;
         float speedSquared = float.PositiveInfinity;
         for (int d = 0; d <= 70 && car.S + d < Length; d += 5)
         {

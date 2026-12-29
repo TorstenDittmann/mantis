@@ -45,7 +45,9 @@ public sealed partial class ProjectGame
         Vector3 right = new(-axis.Z, 0, axis.X);
         float strength = Math.Clamp(.23f + car.Skid * 1.2f + (car.Loose || car.Slide ? .42f : 0), .23f, 1);
         float density = (.12f + .35f * strength) * Math.Clamp((car.Speed - 8) * .17f, 0, 1);
-        Vector3 tint = car.Stage switch { 1 => new(.89f, .94f, 1), 2 => new(.27f, .13f, .068f), _ => new(.76f, .563f, .392f) };
+        bool paved = car.Stage == 1 && !car.Loose;
+        if (paved) density *= Math.Clamp((car.Skid - .17f) * 1.22f, 0, .65f);
+        Vector3 tint = car.Stage switch { 1 when paved => new(.66f, .65f, .63f), 2 => new(.27f, .13f, .068f), _ => new(.76f, .563f, .392f) };
         for (int i = 0; i < samples; i++)
         {
             int side = i % 2 == 0 ? -1 : 1;
@@ -77,7 +79,7 @@ public sealed partial class ProjectGame
             }
             sortedCloud[j] = (d2, new(transform, new Vector4(tint, opacity)));
         }
-        scene.Batches.Add(chips.Bind(dust, RenderPass.Color));
+        if (!paved) scene.Batches.Add(chips.Bind(dust, RenderPass.Color));
         if (count == 0) return;
         var cloud = clouds[count] ??= new DynamicInstances(count);
         for (int i = 0; i < count; i++) cloud[i] = sortedCloud[i].Card;

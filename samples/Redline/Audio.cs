@@ -94,10 +94,10 @@ public sealed partial class ProjectGame
             float texture = car.Stage switch { 1 => .43f, 2 => .64f, _ => 1 };
             float crunch = (.27f + speed * .34f + .24f * scrub + (car.Loose ? .14f : 0)) * texture;
             loops.Add("tyres", new(Sample("road"), Volume: crunch * ground * (inside ? .76f : 1),
-                Pitch: (.69f + speed * .76f) * (car.Stage == 1 ? .78f : 1)) { LowPass = car.Stage == 1 ? 1850 : 0 });
+                Pitch: (.69f + speed * .76f) * (car.Stage == 1 ? 1.12f : 1)) { LowPass = car.Stage == 1 ? 2550 : 0 });
         }
         if (scrub > .005f)
-            loops.Add("scrub", new(Sample("slip"), Volume: scrub * (car.Stage == 1 ? .19f : .34f),
+            loops.Add("scrub", new(Sample("slip"), Volume: scrub * (car.Stage == 1 ? .42f : .34f),
                 Pitch: .62f + speed * .28f + scrub * .14f) { LowPass = inside ? 2400 : 3900 });
         if (car.Stage == 2 && !inGarage)
             loops.Add("rain", new(Sample("rain"), Volume: (inside ? .56f : .36f) + speed * .21f,

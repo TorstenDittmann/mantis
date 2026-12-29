@@ -8,6 +8,8 @@ public sealed partial class ProjectGame
 {
     partial struct Car
     {
+        public readonly float CasualGrip => Stage == 1 ? 1.1f : Stage == 2 ? .94f : 1;
+
         // Round the ends of the roadside obstacles. Hitting one still costs
         // speed and bends the cage, but projecting the impulse through the
         // body keeps a small corner knock from turning into a spin or roll.
@@ -61,7 +63,7 @@ public sealed partial class ProjectGame
             EBrake += Math.Clamp((Slide ? 1 : 0) - EBrake, -.15f, .10f);
             Brake = Slide || brake > 0 || Speed < 0 && gas > 0;
 
-            float grip = Stage == 1 ? .85f : Stage == 2 ? .94f : 1;
+            float grip = CasualGrip;
             var tune = Spec.Casual;
             float power = Min(tune.Launch, tune.Power / Max(v, 1));
             power *= (Shift > 0 ? .71f : 1) * (1 - Damage * .0015f);
