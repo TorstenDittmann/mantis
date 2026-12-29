@@ -47,7 +47,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     internal int Best => _best;
     internal bool Record => _record;
     internal int Since => Tick - _servedAt;
-    internal bool Eaten(int pearl) => _eaten[pearl] > 0;
+    internal int EatenAt(int pearl) => _eaten[pearl];
     /// <summary>Counts runs, so the presentation knows when its bodies belong to an older one.</summary>
     internal int Run { get; private set; }
 

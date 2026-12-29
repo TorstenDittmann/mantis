@@ -159,6 +159,10 @@ public partial class Film : Game
     }
     public Film() { BuildForest(); Hero(); }
     static Vector3 radial(float a) => V(Sin(a), 0, Cos(a));
+    // Give the walking shot enough horizontal room to follow the knight through
+    // the bend even when the player is in a tall window.
+    float FieldOfView(float aspect) => 2 * Atan(Min(1.08f, Tan(fov * PI / 360) * Max(1, 1.22f / aspect)));
+
     Scene View(float aspect)
     {
         Vector3 from = eye;
@@ -167,10 +171,14 @@ public partial class Film : Game
             var offset = eye - aim;
             float yawAngle = Atan2(offset.X, offset.Z) - ViewerOrbit.Yaw;
             float pitch = Math.Clamp(Asin(offset.Y / offset.Length()) + ViewerOrbit.Pitch, -1.46f, 1.46f);
-            from = aim + offset.Length() * Exp(ViewerOrbit.Zoom) * (Cos(pitch) * radial(yawAngle) + Sin(pitch) * Y);
-            from.Y = Max(.12f, from.Y);
+            // At maximum zoom the original orbit put the near plane inside
+            // the shoulder plates. The ground also rises on either side of the path.
+            float distance = Max(.81f, offset.Length() * Exp(ViewerOrbit.Zoom));
+            from = aim + distance * (Cos(pitch) * radial(yawAngle) + Sin(pitch) * Y);
+            float ground = H(from.X, from.Z) * S(-.5f, 0, from.Z - Edge(from.X));
+            from.Y = Max(.18f + ground, from.Y);
         }
-        scene.ViewProjection = new CameraPose(from, aim, fov * PI / 180).ViewProjection(aspect, .06f, 350);
+        scene.ViewProjection = new CameraPose(from, aim, FieldOfView(aspect)).ViewProjection(aspect, .06f, 350);
         Present(from, aspect);
         Pose();
         return scene;

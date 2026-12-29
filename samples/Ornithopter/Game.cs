@@ -92,7 +92,7 @@ internal sealed partial class Workshop
     private readonly Scene _scene = new()
     {
         HdrExposure = -.49f,
-        Grading = new ColorGrading(Contrast: 1.04f, Saturation: 1.06f) { DarkHue = .35f }
+        Grading = new ColorGrading(Contrast: 1.01f, Saturation: 1) { DarkHue = .35f }
     };
     private readonly WingPair _fore, _hind;
     private readonly Assembly _wheels, _rods, _jewels;
@@ -112,7 +112,9 @@ internal sealed partial class Workshop
 
     public Scene Draw(Pose pose, float aspect)
     {
-        var camera = new CameraPose(pose.Eye, Vector3.Zero, Min(1.65f, Max(.406f, 2 * Atan(.371f / aspect))));
+        // Track a point between the insect and the dial. Tracking the foremost
+        // gears alone lifts the top bezel right against the edge at high angles.
+        var camera = new CameraPose(pose.Eye, new(0, 0, -.93f), Min(1.65f, Max(.434f, 2 * Atan(.376f / aspect))));
         _scene.ViewProjection = camera.ViewProjection(aspect, .28f, 48);
         _scene.Lighting = new(_shadow, new(pose.Eye, 0), new(Sun, 1), default, default);
         _scene.Environment = new EnvironmentLighting(_studio, pose.Rotation, 1);

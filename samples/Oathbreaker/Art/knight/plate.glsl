@@ -93,7 +93,11 @@ void surface(inout Surface s, SurfaceInput i) {
     s.occlusion = mix(1., open, .92);
 
     slope = slope * (.42 + .10 * dirt) - planish * (.085 + .045 * battle.x) * (1. - .4 * dirt) + blow * 1.25 * (1. - .6 * mud);
-    slope += bloom * .5 * vec3(noise3(q * 800.) - .5, noise3(q * 800. + 9.) - .5, noise3(q * 800. + 21.) - .5);
+    // Filter the finest pitting on the moving gauntlets and plates. At a
+    // distance the unresolved pits broaden the reflection.
+    float pits = 1. - smoothstep(.3, 1., max(length(bx), length(by)) * 800.);
+    slope += bloom * pits * .5 * vec3(noise3(q * 800.) - .5, noise3(q * 800. + 9.) - .5, noise3(q * 800. + 21.) - .5);
+    s.roughness = min(.95, s.roughness + .045 * (1. - pits) * bloom);
     // Carry the slope from the bench to the world. Two screen steps fix the turn between them.
     vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);
     vec3 lift = (r1 * dot(slope, bx) + r2 * dot(slope, by)) * sign(det) / max(abs(det), 1e-14);

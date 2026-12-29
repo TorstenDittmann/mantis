@@ -1,7 +1,8 @@
 #!/usr/bin/env dotnet
 // Fight whole fights without a picture and count how often the knight stands between the camera and the foe, and how calm the camera is.
 // Usage: dotnet run samples/Oathbreaker/Art/fight/view.cs -- [ROUNDS] [FIGHT...] [--free] [--trace]   Fights: ilie matei toma thralls strigoi radu
-// --free fights without a lock, while the player turns the view towards the foe. --walk down-brisk plays the whole game instead and
+// --portrait measures the 9:16 frame used on a phone. --free fights without a lock, while the player turns the view towards the foe.
+// --walk down-brisk plays the whole game instead and
 // counts only while the lock holds the nearest foe, because at other times the player turns the view.
 #:project ../../Game.csproj
 #:property PublishAot=false
@@ -11,6 +12,7 @@ using Mantis.Rendering;
 using MantisProject;
 
 bool free = args.Contains("--free"), trace = args.Contains("--trace"); int rounds = args.Where(a => int.TryParse(a, out _)).Select(int.Parse).FirstOrDefault(6); var wanted = args.Where(a => !a.StartsWith('-') && !int.TryParse(a, out _)).ToArray();
+Tally.Aspect = args.Contains("--portrait") ? 9f / 16 : 16f / 9;
 if (args.Contains("--walk"))
 {
     string way = wanted.FirstOrDefault() ?? "down-brisk"; var game = new ProjectGame(); game.Reset(); var walker = new Walker(game, way.StartsWith("down"), way.EndsWith("-brisk")); var by = new Dictionary<string, Tally>(); int tick = 0;
@@ -52,10 +54,12 @@ foreach (string name in wanted)
 /// <summary>Counts what the camera shows.</summary>
 sealed class Tally
 {
+    public static float Aspect;
     public bool Trace; public int From, To, Free; private readonly int[] _ticks = new int[4]; private readonly int[,] _hidden = new int[4, 4]; private int _out, _crowded, _choked, _walled, _lost; private float _jolt; private Vector3? _was, _way; private float _turned; private readonly List<float> _spins = [];
     public void Cut() => (_was, _way) = (null, null);
     public void Look(Level level, CameraPose pose, Fighter hero, Fighter foe, string when)
     {
+        pose = Eye.ForScreen(pose, Aspect);
         float apart = new Vector2(foe.Feet.X - hero.Feet.X, foe.Feet.Z - hero.Feet.Z).Length(); int band = apart < 1.5f ? 0 : apart < 2.5f ? 1 : apart < 4 ? 2 : 3; var eye = pose.Eye;
         var sight = Vector3.Normalize(pose.Target - eye);
         if (_was is { } was && _way is { } way && Vector3.Distance(was, eye) < 1) { float spin = MathF.Acos(Math.Clamp(Vector3.Dot(sight, way), -1, 1)) * 60; _spins.Add(spin); _jolt = MathF.Max(_jolt, MathF.Abs(spin - _turned)); if (Trace && MathF.Abs(spin - _turned) > 5) Console.WriteLine($"   {when} jolt {_turned:0.0} to {spin:0.0} hero {hero.Doing} {hero.Motion?.Name} {hero.Feet:0.0} foe {foe.Id} {foe.Doing} {foe.Motion?.Name} apart {apart:0.0} eye {was:0.00} to {eye:0.00}"); _turned = spin; } (_was, _way) = (eye, sight);
@@ -74,7 +78,7 @@ sealed class Tally
         foreach (var (a, b, radius) in Body) { Vector3 p = hero.Joint(a).Position, q = hero.Joint(b).Position; if (b == Rig.Head) q += Vector3.Normalize(q - p) * .10f; if (Clash.Closest(eye, at, p, q, out _, out _) < radius) return true; }
         var shield = hero.Joint(Rig.HandL).Position; return Clash.Closest(eye, at, shield, shield, out _, out _) < .26f;
     }
-    private static bool Inside(CameraPose pose, Vector3 at, float edge) { var seen = Vector4.Transform(new Vector4(at, 1), pose.ViewProjection(16 / 9f, .05f, 900)); return seen.W > 0 && MathF.Abs(seen.X / seen.W) < edge && MathF.Abs(seen.Y / seen.W) < edge; }
+    private static bool Inside(CameraPose pose, Vector3 at, float edge) { var seen = Vector4.Transform(new Vector4(at, 1), pose.ViewProjection(Aspect, .05f, 900)); return seen.W > 0 && MathF.Abs(seen.X / seen.W) < edge && MathF.Abs(seen.Y / seen.W) < edge; }
     public override string ToString()
     {
         int all = Math.Max(1, _ticks.Sum()); _spins.Sort(); string Band(int b, string n) => _ticks[b] == 0 ? "" : $"{n} {100f * _ticks[b] / all,3:0}%: {100f * _hidden[b, 0] / _ticks[b],3:0}/{100f * _hidden[b, 1] / _ticks[b],3:0}/{100f * _hidden[b, 2] / _ticks[b],3:0}  "; float Of(int k) => 100f * Enumerable.Range(0, 4).Sum(b => _hidden[b, k]) / all;

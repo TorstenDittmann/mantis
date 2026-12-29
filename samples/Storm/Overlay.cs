@@ -103,34 +103,25 @@ internal sealed class Overlay
         var (who, text) = Words(now.Said);
         float t = (clock - now.SaidAt) / 60, lasts = 1.8f + text.Length * .056f, a = In(t, .1f, lasts, .25f);
         if (a <= 0 || text.Length == 0) return;
-        float y = h - 128;
-        Say(w / 2, y, who, 16, Amber with { W = a }, .5f, true);
-        // Two lines at most, both around the middle.
-        float size = 25, wide = 780;
-        var lines = Lines(text, size, wide);
+        // A short caption sits between the grips, clear of the torch and case handle.
+        if (!_captions.TryGetValue((now.Said, shade), out var caption))
+        {
+            float size = shade ? 22 : 25;
+            var style = new TextStyle(_text, size) { LetterSpacing = size * .012f, LineHeight = 1.16f, Align = TextAlign.Center };
+            _captions[(now.Said, shade)] = caption = TextLayout.Create(text, style, shade ? 520 : 780);
+        }
+        float x = (w - caption.BoxWidth) / 2, y = h - (shade ? 46 : 88) - caption.Height;
         if (shade)
         {
-            float across = lines.Max(l => TextLayout.Create(l, new TextStyle(_text, size) { LetterSpacing = size * .012f }).Width) + 44;
-            _hud.Panel(new(w / 2 - across / 2, y - 7, across, 40 + 27 * lines.Length), new(new(0, .01f, .015f, .50f * a), Radius: 8));
+            float across = caption.Width + 44;
+            _hud.Panel(new((w - across) / 2, y - 7, across, 37 + caption.Height), new(new(0, .01f, .015f, .68f * a), Radius: 8));
         }
-        foreach (string line in lines)
-        {
-            y += 27;
-            Say(w / 2, y - 4, line, size, White with { W = a }, .5f);
-        }
+        Say(w / 2, y, who, 16, Amber with { W = a }, .5f, true);
+        _hud.Text(caption, x + .6f, y + 23, new Vector4(0, .01f, .02f, .8f * a));
+        _hud.Text(caption, x, y + 22, White with { W = a });
     }
 
-    private readonly Dictionary<string, string[]> _lines = [];
-    private string[] Lines(string text, float size, float wide)
-    {
-        if (_lines.TryGetValue(text, out var lines)) return lines;
-        float Width(string s) => TextLayout.Create(s, new TextStyle(_text, size)).Width;
-        if (Width(text) <= wide) return _lines[text] = [text];
-        // Break near the middle.
-        int best = -1;
-        for (int i = 0; i < text.Length; i++) if (text[i] == ' ' && (best < 0 || Math.Abs(i - text.Length / 2) < Math.Abs(best - text.Length / 2))) best = i;
-        return _lines[text] = [text[..best], text[(best + 1)..]];
-    }
+    private readonly Dictionary<(Line, bool), TextLayout> _captions = [];
 
     private void Work(Scene scene, ProjectGame game, float clock, float w, float h)
     {

@@ -13,7 +13,7 @@ internal static class Surfaces
     /// <summary>Weathered limestone with pits, stains and tool marks.</summary>
     public static SurfaceMaps Stone { get; } = Make(2.2f, (x, y) =>
     {
-        float broad = Fractal(x, y, 3, 1), grain = Fractal(x, y, 24, 2), marks = Noise(x + broad * .06f, y * .5f, 40, 3);
+        float broad = Fractal(x, y, 3, 1), grain = Fractal(x, y, 24, 2), marks = Noise(x + broad * .06f, y, 40, 3);
         // Shallow flakes where the frost has worked.
         float hole = Rise(.6f, .74f, Fractal(x, y, 7, 4));
         float height = .55f * broad + .3f * grain + .12f * marks - .28f * hole;
@@ -22,12 +22,17 @@ internal static class Surfaces
     });
 
     /// <summary>Old boards: long fibers along V, with knots.</summary>
-    public static SurfaceMaps Wood { get; } = Make(2.2f, (x, y) =>
+    public static SurfaceMaps Wood { get; } = Make(1.2f, (x, y) =>
     {
-        float bend = Noise(x, y, 4, 11) * .02f, fiber = SeededNoise.Value(new Vector2((x + bend) * 40, y * 3), 12, 0), fine = SeededNoise.Value(new Vector2((x + bend) * 128, y * 8), 13, 0);
-        float split = Rise(.78f, .92f, SeededNoise.Value(new Vector2((x + bend) * 22, y * 2), 14, 0)), height = .5f * fiber + .3f * fine - .8f * split;
-        float tone = .66f + .4f * fiber + .14f * fine - .4f * split;
-        return (new Vector3(tone, tone * .97f, tone * .92f), height, .74f + .2f * fine, 1 - .6f * split);
+        // The grain bends around a knot. Both the grain and its slope meet at tile edges.
+        float dx = x - .39f, dy = y - .52f, radius = Sqrt(dx * dx + .34f * dy * dy);
+        float knot = Rise(.038f, .022f, radius), bend = dx * Rise(.14f, 0, radius);
+        float across = x - bend + .013f * Noise(x, y, 4, 11);
+        float fiber = Noise(across * 9, y, 4, 12), fine = Noise(across * 15, y, 8, 13);
+        float split = Rise(.84f, .98f, Noise(across * 7, y, 3, 14));
+        float height = .32f * fiber + .12f * fine - .23f * split - .09f * knot;
+        float tone = .52f + .33f * fiber + .1f * fine - .18f * split - .24f * knot + .11f * Fractal(x, y, 4, 15);
+        return (new Vector3(tone, tone * .97f, tone * .94f), height, .7f + .2f * fine, 1 - .32f * split);
     });
 
     /// <summary>Mortar dust, crumbs and small stones.</summary>
@@ -89,5 +94,6 @@ internal static class Surfaces
 
     private static float Noise(float x, float y, int cells, uint seed) => SeededNoise.Value(new Vector2(x, y) * cells, seed, cells);
 
-    private static float Fractal(float x, float y, int cells, uint seed) => SeededNoise.Fractal(new Vector2(x, y) * cells, 4, seed, .5f, cells);
+    // The stain, pit and corrosion thresholds above expect a unit interval.
+    private static float Fractal(float x, float y, int cells, uint seed) => .5f + .5f * SeededNoise.Fractal(new Vector2(x, y) * cells, 4, seed, .5f, cells);
 }

@@ -6,6 +6,7 @@
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
+using System.Numerics;
 using System.Runtime.Loader;
 using System.Text.Json.Nodes;
 using Mantis.Core;
@@ -89,7 +90,23 @@ return await Check.Run(async () =>
     var rain = start.Batches.Single(b => b.Id == "rain");
     Check.That(rain.Instances.Length is > 0 and < 5600 && rain.Instances.Any(i => i.Color.W > .1f), "only visible rain should reach the race camera");
     Console.WriteLine($"Started without a camera cut and submitted {rain.Instances.Length} rain instances.");
-    Ride(blind, 10, Hold(0, 1));
+    // Cycle through far and helmet view. Both grips must fit below the road and a
+    // look back must restore the complete rider. Keep the same ten ticks of throttle.
+    Ride(blind, 2, Hold(0, 1, pressed: PlayerButtons.Vault));
+    Ride(blind, 2, Hold(0, 1, pressed: PlayerButtons.Vault));
+    var inside = blind.Draw(true, 16f / 9, 0, 1);
+    Check.That(inside.Batches.Any(b => b.Id == "rider") && !inside.Batches.Any(b => b.Id == "helmet"), "the helmet hid the gloves");
+    var projection = inside.Batches.First(b => b.Id == "rider").Instances[0].Model * inside.ViewProjection;
+    foreach (int side in new[] { -1, 1 })
+    {
+        // Grip position in bike space from BridgeWakes/Stunt.cs.
+        var point = Vector4.Transform(new Vector4(1.102f, .634f, .331f * side, 1), projection);
+        Check.That(point.W > 0 && side * point.X / point.W is > .1f and < .95f && point.Y / point.W is > -.95f and < -.25f, (side, point));
+    }
+    Ride(blind, 2, Hold(0, 1, held: PlayerButtons.Crouch));
+    Check.That(blind.Draw(true, 16f / 9, 0, 1).Batches.Any(b => b.Id == "helmet"), "look back lost the rider");
+    Ride(blind, 2, Hold(0, 1));
+    Ride(blind, 2, Hold(0, 1, pressed: PlayerButtons.Vault));
     Ride(blind, 1100, Hold(0, 1), heard);
     Ride(blind, 400, Hold(1, 1), heard);
     Check.That((int)blind.State["crashes"]! > 0 && heard.IsSupersetOf(["scrape", "crash", "respawn"]), blind.State.ToJsonString());

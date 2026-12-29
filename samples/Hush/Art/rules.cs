@@ -45,6 +45,26 @@ Man Named(ProjectGame game, string name) => game.Men.First(m => m.Who.Name == na
 Man Place(ProjectGame game, string name, Vector3 at, Vector3 ahead) { var man = Named(game, name); man.Arrive(at, 1 << 28); (man.Ahead, man.Look) = (ahead, ahead); return man; }
 void Dark(ProjectGame game) { foreach (var lamp in game.Lamps) (lamp.Lit, lamp.Glow) = (false, 0); }
 
+Part("camera turns", () =>
+{
+    var game = Start();
+    game.Put(new(-3, 0, 5.2f), Vector3.UnitY, 0);
+    Press(game, 0, Math.PI);
+    var half = game.Shot(.5f);
+    Check("halfway through a reversal the view is sideways", MathF.Abs(half.Target.X - half.Eye.X) > .99f);
+    foreach (float t in new[] { .25f, .5f, .75f, 1f })
+        Check($"the view clears the body at {t:F2}", Vector3.Distance(game.Shot(t).Eye, game.You.At) > .85f);
+    foreach (float aspect in new[] { 1f, 4f / 3, 16f / 9 })
+    {
+        var matrix = half.ViewProjection(aspect);
+        Check($"valid projection at aspect {aspect:F2}", float.IsFinite(matrix.GetDeterminant()) && Matrix4x4.Invert(matrix, out _));
+    }
+    Press(game, 0, Math.PI - .1);
+    Press(game, 0, -Math.PI + .1);
+    half = game.Shot(.5f);
+    Check("crossing the heading seam takes the short arc", half.Target.Z - half.Eye.Z > .99f);
+});
+
 Part("climb a wall", () =>
 {
     var game = Start();

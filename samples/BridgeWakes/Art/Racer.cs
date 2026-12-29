@@ -258,8 +258,10 @@ internal sealed partial class Stage
         {
             var a = Mirror(Grip,k);
             Vector3 P(float x,float y,float z) => a+V(x,y,z*k);
-            m.Loft(Hide, Gun,Y,20,(P(-.119f,.006f,0),.056f,.059f),(P(-.066f,.002f,0),.044f,.055f),
-                (P(.015f,.024f,0),.036f,.057f),(P(.044f,.019f,0),.014f,.038f));
+            // Narrow at the wrist, then spread over the bar. Leave room for the rubber grip below the palm.
+            m.Loft(Hide, Gun,Y,20,(P(-.119f,.006f,0),.056f,.059f),(P(-.068f,.004f,0),.038f,.042f),
+                (P(-.041f,.017f,0),.034f,.047f),(P(-.018f,.032f,0),.023f,.052f),
+                (P(.009f,.036f,-.003f),.017f,.052f),(P(.025f,.033f,-.006f),.012f,.041f));
             m.Tube(Rubber, Dark,P(-.103f,0,0),P(-.089f,0,0),.063f,24);
             m.Tube(Enamel, Fire,P(-.089f,0,0),P(-.083f,0,0),.062f,24);
             m.Beam(Brushed,Gun,P(-.09f,.045f,.047f),P(-.033f,.04f,.046f),.016f,.026f);
@@ -268,19 +270,29 @@ internal sealed partial class Stage
                 float x = -.081f+.012f*j;
                 m.Beam(j==3 ? Pink : Alloy,Dark,P(x,.053f,.041f),P(x+.005f,.044f,.06f),.004f,.005f);
             }
-            for(int j=0;j<4;j++)
+            // The index finger is inboard. The little finger starts further back and wraps less far.
+            foreach (var (z, reach, radius) in (ReadOnlySpan<(float, float, float)>)
+                [(-.036f, .018f, .012f), (-.011f, .022f, .0125f), (.013f, .014f, .0115f), (.035f, .003f, .010f)])
             {
-                float z = -.036f+j*.024f;
-                var knuckle = P(.025f,.043f-.003f*j,z);
-                var joint = P(.049f,.01f,z);
-                var tip = P(.028f,-.024f,z);
-                m.Tube(Hide,Gun,knuckle,joint,.013f);
-                m.Tube(Hide,Gun,joint,tip,.012f);
-                m.Oval(Brushed,Edge*.57f,knuckle,V(.021f,.014f,.011f),12);
-                m.Oval(Enamel,Fire,joint,V(.012f,.014f,.011f),12);
-                m.Beam(Brushed,Gun,P(-.048f,.051f,z),knuckle,.009f,.015f);
+                float height = .031f + .43f * reach;
+                var root = P(reach, height, z);
+                var first = P(.033f + reach * .3f, .005f, z);
+                var second = P(.025f, -.023f, z);
+                var tip = P(.012f - reach, -.03f, z);
+                m.Loft(Hide, Gun, Z, 12, (root, radius, radius * 1.2f), (first, radius, radius));
+                m.Loft(Hide, Gun, Z, 12, (first, radius, radius), (second, .92f * radius, .9f * radius));
+                m.Loft(Hide, Gun, Z, 12, (second, .92f * radius, .9f * radius), (tip, .8f * radius, .8f * radius));
+                m.Oval(Hide, Gun, second, new(.92f * radius), 10);
+                m.Oval(Hide, Gun, tip, new(.8f * radius), 10);
+                m.Oval(Enamel, Fire, first, new(radius * 1.05f), 12);
+                m.Oval(Rubber, Dark, root, V(.023f,.016f,radius), 14);
+                m.Oval(Brushed, Edge * .68f, root + .009f * Y, V(.018f,.01f,.85f * radius), 14);
+                m.Loft(Enamel, Fire, Y, 10, (P(-.067f,.041f,.76f*z),.004f,.003f),
+                    (P(-.031f,.052f,.88f*z),.004f,.006f),(root + .01f*Y,.003f,.004f));
             }
-            m.Tube(Hide,Gun,P(-.046f,.001f,-.041f),P(.002f,-.033f,-.048f),.017f);
+            m.Loft(Hide, Gun, Z, 16, (P(-.054f,.015f,-.028f),.018f,.025f),
+                (P(-.035f,-.008f,-.049f),.016f,.018f), (P(-.013f,-.025f,-.048f),.014f,.014f));
+            m.Oval(Hide, Gun, P(-.01f,-.027f,-.045f), V(.017f,.013f,.014f), 16);
             var d = Mirror(Knee,k);
             m.Oval(Hide, Gun,d,V(.082f,.081f,.072f),24);
             m.Tube(Brushed, Edge,d+Z*(.061f*k),d+Z*(.081f*k),.06f,12);
@@ -328,7 +340,7 @@ internal sealed partial class Stage
         return Vector3.Transform(Skull, head * body * p.Chassis);
     }
 
-    private void PoseRider(Ride p)
+    private void PoseRider(Ride p, bool inside = false)
     {
         var (body, head) = RiderPose(p);
         static Vector2 Side(Vector3 v) => new(v.X, v.Y);
@@ -350,6 +362,11 @@ internal sealed partial class Stage
         helmet.Put(head * body * p.Chassis);
         upperArm.Put(arm * p.Chassis);
         forearm.Put(sleeve * p.Chassis);
-        rider.Draw(scene); spine.Draw(scene); helmet.Draw(scene); upperArm.Draw(scene); forearm.Draw(scene);
+        rider.Draw(scene);
+        forearm.Draw(scene);
+        if (inside) return;
+        spine.Draw(scene);
+        helmet.Draw(scene);
+        upperArm.Draw(scene);
     }
 }

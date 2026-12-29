@@ -134,9 +134,12 @@ internal sealed partial class Conservatory
     public Scene Draw(Shot shot, float aspect)
     {
         float a = shot.Phase;
-        var camera = new CameraPose(shot.Eye, shot.Target, Min(1.65f, Max(.99f, 2 * Atan(.58f / aspect))));
+        // At the close end of the dolly move keep the bronze ring in frame, with a little room for
+        // the outer setting. Use the actual distance so a tall phone still gets the approach.
+        float radius = 2.55f / Vector3.Distance(shot.Eye, Center);
+        var camera = new CameraPose(shot.Eye, shot.Target, Min(1.8f, Max(.99f, 2 * Atan(radius / aspect))));
         _scene.ViewProjection = camera.ViewProjection(aspect, .06f, 128);
-        _scene.Lighting = new(_shadow, new(shot.Eye, 3 * Sin(a)), new(Sun, 1.14f),
+        _scene.Lighting = new(_shadow, new(shot.Eye, 2.4f * Sin(a) + .25f * Sin(4 * a)), new(Sun, 1.14f),
             new(Center, .52f + .07f * Cos(3 * a)), new(.91f, .835f, .69f, .022f));
         _scene.PostTint = shot.Tint;
         _scene.Batches.Clear();

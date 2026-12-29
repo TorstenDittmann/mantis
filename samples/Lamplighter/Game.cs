@@ -135,11 +135,16 @@ internal sealed partial class Square
             Min(1.65f, Max(.932f, 2 * Atan(.638f / aspect))));
         _scene.ViewProjection = camera.ViewProjection(aspect, .05f, 90);
         _scene.Lighting = new(_shadows, new(shot.Eye, 0), new(Moon, .7f), default, default);
+        // The small fluctuations in the flame also reach the halo and the
+        // surrounding masonry. Integer frequencies close the 16-second loop.
+        float flicker = .044f * Sin(shot.Phase * 28) + .022f * Sin(shot.Phase * 52);
+        shot = shot with { Amber = shot.Amber * (1 + flicker) };
         _scene.LocalLights[0] = LocalLight.Point(shot.Lamp, shot.Amber * new Vector3(85, 35, 8), 6.5f, shadows: true);
         _scene.LocalLights[1] = LocalLight.Spot(BlueLamp, shot.Blue * new Vector3(39, 137, 310),
             10.2f, BlueAim - BlueLamp, .195f, .432f, shadows: true);
         _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
         SwingLantern(shot);
+        Spray(shot.Phase);
         return _scene;
     }
 }

@@ -79,7 +79,7 @@ public sealed class ProjectGame : CommandGame
     private View? _view;
     private float _yaw, _pitch, _heading, _stride, _walked, _hour, _progress, _breath, _effort, _focus, _focusBefore, _calm;
     private Vector2 _lean;
-    private Vector3 _gaze, _shift, _mantleFrom, _mantleTo, _lipL, _lipR, _head;
+    private Vector3 _gaze, _shift, _mantleFrom, _mantleTo, _lipL, _lipR, _head, _headBefore;
     private Vector3 _haulFrom;
     private float _hauled, _haulHeading;
     private int _mantle, _haulTick, _fade, _fadeLength, _bookmark, _cuts, _flagTick, _takeover, _takeovers, _sceneTick, _climbs;
@@ -156,7 +156,9 @@ public sealed class ProjectGame : CommandGame
     /// <summary>The hour of the day, which follows how far she has come and not the clock.</summary>
     internal float Hour => _hour;
     internal float FlagTop(float blend) => FlagLow + _hauledBefore + (_hauled - _hauledBefore) * blend;
-    private float _hauledBefore;
+    internal float GripOnLine(float blend) => float.Lerp(_onLineBefore, _onLine, blend);
+    internal float PullAt(float blend) => float.Lerp(_hauledBefore, _hauled, blend) / Stroke;
+    private float _hauledBefore, _onLine, _onLineBefore;
     internal float Raised => (_hauled) / (FlagHigh - FlagLow);
     internal bool Hauling => _mode == Mode.Haul;
     /// <summary>What the player can do now, for the interface.</summary>
@@ -177,6 +179,7 @@ public sealed class ProjectGame : CommandGame
         _ascent = null;
         _mode = Mode.Walk;
         _pitch = _stride = _walked = _progress = _breath = _effort = _focus = _focusBefore = _calm = _hauled = _hauledBefore = 0;
+        _onLine = _onLineBefore = 0;
         _lean = default;
         _worstHold = _worstGap = _worstStep = _worstTurn = _worstSlip = _worstInside = 0;
         _prints.Clear();
@@ -203,7 +206,7 @@ public sealed class ProjectGame : CommandGame
         _camera.Look(-_yaw, 0);
         _camera.Cut(Follow, new(_motor.Feet));
         _last = _camera.Pose;
-        _head = _motor.Feet + new Vector3(0, 1.62f, 0);
+        _headBefore = _head = _motor.Feet + new Vector3(0, 1.62f, 0);
     }
 
     protected override void OnCommand(PlayerCommand command)
@@ -221,6 +224,7 @@ public sealed class ProjectGame : CommandGame
         (_shapesBefore, _shapes) = (_shapes, _shapesBefore);
         _placeBefore = _place;
         _hauledBefore = _hauled;
+        _headBefore = _head;
 
         Act(command, stick);
         var feet = _mode switch
@@ -231,6 +235,8 @@ public sealed class ProjectGame : CommandGame
             _ => Haul(command, stick)
         };
         float pace = (feet - before).Length() / Dt;
+        _onLineBefore = _onLine;
+        _onLine = _mode == Mode.Haul ? Ease(14, 40, _haulTick) : Max(0, _onLine - Dt * 5);
         Live(feet, pace);
         _animator.Update(Dt);
         Pose(feet);
@@ -627,11 +633,15 @@ public sealed class ProjectGame : CommandGame
             if (_mode != Mode.Walk) _planted[0] = _planted[1] = 0;
             if (_mode == Mode.Haul)
             {
-                float on = Ease(14, 40, _haulTick), s = _hauled / Stroke, f = s - (int)s;
+                float on = _onLine, s = _hauled / Stroke, f = s - (int)s;
                 bool left = (int)s % 2 == 0;
-                float down = 1.62f - Stroke * f, rise = 1.08f + Stroke * f, away = .07f * Sin(PI * f);
-                Vector3 Line(float y, float off) => new(Pole.X, Stand.Y + y, Pole.Z + .08f + off);
-                Span<IkGoal> hands = [new(0, Line(left ? down : rise, left ? 0 : away)) { Weight = on }, new(1, Line(left ? rise : down, left ? away : 0)) { Weight = on }];
+                IkGoal Hand(int hand, bool pulling)
+                {
+                    float height = pulling ? 1 - f : f;
+                    var line = new Vector3(Pole.X, Stand.Y + 1.08f + Stroke * height, Pole.Z + .08f);
+                    return Grip.OnLine(hand, line, height, pulling ? 0 : Sin(PI * f), on);
+                }
+                Span<IkGoal> hands = [Hand(0, left), Hand(1, !left)];
                 _grip.Solve(_bones.AsSpan(), _place, hands);
             }
         }
@@ -971,7 +981,8 @@ public sealed class ProjectGame : CommandGame
         Matrix4x4.Decompose(_placeBefore, out _, out var from, out var a);
         Matrix4x4.Decompose(_place, out _, out var to, out var b);
         var place = Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(from, to, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(a, b, blend));
-        return (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend), blend, new(_bonesBefore, _bones, _shapesBefore, _shapes, place, float.Lerp(_focusBefore, _focus, blend), _head));
+        return (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend), blend,
+            new(_bonesBefore, _bones, _shapesBefore, _shapes, place, float.Lerp(_focusBefore, _focus, blend), Vector3.Lerp(_headBefore, _head, blend)));
     }
 }
 

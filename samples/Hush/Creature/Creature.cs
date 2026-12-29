@@ -150,6 +150,10 @@ internal sealed class Creature
     {
         var body = Gait.Falling(0) with { Jaw = jaw, Chest = new(0, 1.05f, 0), Head = new(.1f, .5f, .12f), GripL = .5f, GripR = .5f, SoleL = new(new(.27f, .02f, -.46f), .4f, .6f), SoleR = new(new(-.27f, .02f, -.40f), -.4f, .6f) };
         if (game.Victim is not { } man) return body;
+        // Catch with open palms, then close one hand just ahead of the other.
+        float squeeze = .045f * Sin(_seconds * 5);
+        body.GripL = float.Lerp(.08f, .72f + squeeze, Turn.Smooth(2, 11, game.DeedTicks));
+        body.GripR = float.Lerp(.08f, .72f - squeeze, Turn.Smooth(4, 13, game.DeedTicks));
         var (at, turn) = Place;
         var back = Quaternion.Conjugate(turn);
         var middle = game.Deed == Deed.Haul ? man.Feet + new Vector3(0, 1.42f, 0) : game.You.At - new Vector3(0, .34f, 0) + Exact.Scale(game.You.Ahead, .16f);

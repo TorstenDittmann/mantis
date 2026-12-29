@@ -63,9 +63,10 @@ public sealed class ProjectGame : CommandGame
             _camera = _cameraBefore = Within(_mine.Keeper.Center);
             return;
         }
-        // Look ahead, and follow a fall more closely than a hop.
-        var aim = Within(_mine.Keeper.Center + new Vector2(_mine.FacesLeft ? -26 : 26, -10));
-        _camera += (aim - _camera) * new Vector2(.06f, _mine.Keeper.Velocity.Y > 260 ? .2f : .09f);
+        // Look below the keeper during a drop so the landing appears before it is needed.
+        float falling = Math.Clamp((_mine.Keeper.Velocity.Y - 100) / 180, 0, 1);
+        var aim = Within(_mine.Keeper.Center + new Vector2(_mine.FacesLeft ? -26 : 26, -10 + 32 * falling));
+        _camera += (aim - _camera) * new Vector2(.06f, .09f + .11f * falling);
     }
 
     private Vector2 Within(Vector2 camera)

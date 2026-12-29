@@ -71,7 +71,8 @@ internal static class Bodywork
             foreach (float z in (ReadOnlySpan<float>)[1.3f, -1.25f])
             {
                 var hub = new Vector3(side * .7f, -.16f, z);
-                trim.Lathe(hub, new(side, 0, 0), 28, (_, _) => Black, (.455f, 0), (.455f, .285f), (0, .285f));
+                // Recess the center so the stationary cover doesn't hide the spinning spokes.
+                trim.Lathe(hub, new(side, 0, 0), 28, (_, _) => Black, (.455f, 0), (.455f, .285f), (.29f, .285f), (.24f, .22f), (0, .22f));
                 for (int k = 0; k < 12; k++)
                 {
                     float a = k * MathF.PI / 12, b = a + MathF.PI / 12;
@@ -83,10 +84,19 @@ internal static class Bodywork
             }
             // Skirts, mirrors, lamps and the wing's feet.
             trim.Box(new(side * .93f, -.2f, .03f), new(.08f, .07f, 1.65f), Black);
+            trim.Bar(new(side * .8f, .39f, .56f), new(side * 1, .5f, .62f), .034f, Black);
             paint.Box(new(side * 1, .5f, .62f), new(.2f, .11f, .1f), Stripe);
-            lamps.Box(new(side * .56f, .19f, 2.0f), new(.36f, .055f, .1f), Rgb(1, .93f, .78f), Matrix4x4.CreateRotationY(side * .16f));
-            lamps.Box(new(side * .47f, .3f, -2.085f), new(.5f, .07f, .03f), Rgb(1, .02f, .01f));
+            glass.Box(new(side * 1, .5f, .568f), new(.166f, .085f, .01f), White);
+            trim.Box(new(side * .56f, .19f, 2.0f), new(.36f, .055f, .1f), Rgb(1, .93f, .78f), Matrix4x4.CreateRotationY(side * .16f));
+            // Inset three lenses in each tail light. Carry the stripe over the fascia.
+            trim.Box(new(side * .48f, .296f, -2.09f), new(.54f, .128f, .024f), Rgb(.115f, .029f, .02f));
+            for (int lens = 0; lens < 3; lens++)
+                lamps.Box(new(side * (.31f + .17f * lens), .3f, -2.108f), new(.146f, .063f, .024f), Rgb(1, .025f, .008f));
+            for (int i = 0; i < 3; i++)
+                trim.Box(new(side * .586f, .108f + i * .034f, -2.095f), new(.34f, .011f, .055f), Rgb(.083f, .096f, .108f), Matrix4x4.CreateRotationX(.4f));
+            paint.Box(new(side * .77f, .206f, -2.09f), new(.025f, .26f, .02f), White);
             trim.Bar(new(side * .52f, .44f, -1.72f), new(side * .52f, .8f, -1.9f), .05f, Black);
+            trim.Bar(new(side * .52f, .49f, -1.47f), new(side * .52f, .8f, -1.9f), .035f, Black);
             paint.Box(new(side * .92f, .82f, -1.92f), new(.03f, .22f, .44f), Stripe);
             trim.Lathe(new(side * .3f, .02f, -2.02f), -Vector3.UnitZ, 16, (_, _) => Silver, (.085f, 0), (.085f, .14f), (.065f, .14f), (.06f, .02f));
             trim.Box(new(side * .42f, .4f, 1.52f), new(.3f, .03f, .26f), Black, Matrix4x4.CreateRotationX(.17f));
@@ -98,6 +108,11 @@ internal static class Bodywork
             }
         }
         paint.Box(new(0, .83f, -1.92f), new(1.82f, .045f, .36f), Stripe, Matrix4x4.CreateRotationX(-.12f));
+        trim.Box(new(0, .815f, -2.096f), new(1.82f, .065f, .026f), Black);
+        paint.Box(new(0, .286f, -2.091f), new(.30f, .27f, .026f), Stripe);
+        trim.Box(new(0, .285f, -2.111f), new(.164f, .064f, .015f), Black);
+        for (int i = -1; i <= 1; i++)
+            trim.Box(new(i * .044f, .285f, -2.123f), new(.018f, .042f, .01f), Silver, Matrix4x4.CreateRotationZ(.48f));
         trim.Box(new(0, -.13f, 2.08f), new(1.62f, .04f, .3f), Black);
         trim.Box(new(0, .04f, 2.13f), new(1.1f, .1f, .03f), Black);
         for (int i = 0; i < 5; i++) trim.Box(new((i - 2) * .26f, -.06f, -2.02f), new(.025f, .2f, .3f), Black);
@@ -105,7 +120,7 @@ internal static class Bodywork
         trim.Box(new(0, .905f, .135f), new(.28f, .06f, .02f), Black);
 
         return (paint.Mesh(new(Vector4.One, 0, .22f)), trim.Mesh(new(Vector4.One, .1f, .5f)), glass.Mesh(new(new(.015f, .025f, .03f, 1), .2f, .06f)),
-            lamps.Mesh(new(Vector4.One, 0, .3f)));
+            lamps.Mesh(new(Vector4.One, 0, .22f, Emissive: new(.75f, .032f, .012f))));
     }
 
     // Half of a rib, from the middle of the floor up to the middle of the roof.
@@ -148,7 +163,7 @@ internal static class Bodywork
         {
             var (sin, cos) = MathF.SinCos(MathF.Tau * i / 10);
             var way = new Vector3(0, cos, sin);
-            rim.Bar(new Vector3(W * .72f, 0, 0) + way * .05f, new Vector3(W * .86f, 0, 0) + way * .24f, .032f, Silver);
+            rim.Bar(new Vector3(W * .95f, 0, 0) + way * .05f, new Vector3(W * .94f, 0, 0) + way * .24f, .032f, Silver);
         }
         rim.Lathe(default, Vector3.UnitX, 12, (_, _) => Stripe, (.06f, W * .4f), (.055f, W * .95f), (0, W));
         return (tire.Mesh(new(Vector4.One, 0, .85f)), rim.Mesh(new(Vector4.One, .75f, .3f)));

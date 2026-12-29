@@ -42,6 +42,7 @@ internal sealed class Tower
     public readonly RigidWorld World = new();
     public readonly List<Piece> Pieces = [];
     public readonly int Tipper, Hanging, Stair, Wheel, Leaning, Bell, Mound;
+    public const int RubbleLayer = 1;
     public readonly int[] Ropes, StairRopes, Falling = new int[Chunks];
     public readonly int[] Floors;
     private readonly int _tipperPin, _stairPin, _bellPin;
@@ -146,12 +147,12 @@ internal sealed class Tower
         {
             float along = random.Value(), x = 2.6f - 4.2f * along + random.Range(-.8f, .8f), z = 4.6f - 6.4f * along + random.Range(-.8f, .8f);
             var size = new Vector3(random.Range(.16f, .3f), .13f, random.Range(.12f, .2f));
-            int id = World.Add(RigidMotion.Dynamic, [RigidShape.Box(size / 2, density: 1)], new(x, Masonry.Mound(x, z) + .25f, z), Turn(new(0, 1, 0), random.Range(0, 6)), friction: .8f);
+            int id = World.Add(RigidMotion.Dynamic, [RigidShape.Box(size / 2, density: 1)], new(x, Masonry.Mound(x, z) + .25f, z), Turn(new(0, 1, 0), random.Range(0, 6)), friction: .8f, layer: RubbleLayer);
             Pieces.Add(new(id, Look.Brick, size));
         }
         for (int i = 0; i < Chunks; i++)
         {
-            Falling[i] = World.Add(RigidMotion.Dynamic, [RigidShape.Convex(Chips[i % Chips.Length], density: 1)], new(30 + 2 * i, 1, 40), friction: .8f);
+            Falling[i] = World.Add(RigidMotion.Dynamic, [RigidShape.Convex(Chips[i % Chips.Length], density: 1)], new(30 + 2 * i, 1, 40), friction: .8f, layer: RubbleLayer);
             World.SetEnabled(Falling[i], false);
             Pieces.Add(new(Falling[i], Look.Chunk, Vector3.One));
         }

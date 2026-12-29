@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Rendering;
+using static System.MathF;
 using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
@@ -12,20 +13,47 @@ internal sealed partial class Square
         List<uint> indices = [];
         void Leaf(Vector3 p, Vector3 direction, float width, float lift, int color)
         {
-            var across = Vector3.Normalize(Vector3.Cross(direction, Y)) * width;
-            var end = p + direction;
-            var mid = (p + end) * .5f + lift * Y;
-            var shade = Ink(color, .34f);
-            var lit = Ink(color, 1.36f);
+            // Lift the central vein and let the thinner blade curl toward
+            // the tip. Share each root and tip so the end faces are triangles.
+            var across = Vector3.Normalize(Vector3.Cross(direction, Y));
+            float curl = .33f * Sin(p.X * 17 + p.Z * 31);
+            const int steps = 6;
+            uint first = (uint)leaves.Count;
+            for (int j = 0; j <= steps; j++)
+            {
+                float t = j / (float)steps;
+                float arc = 4 * t * (1 - t);
+                var mid = p + t * direction + arc * (lift * Y + width * curl * across);
+                var tangent = direction + 4 * (1 - 2 * t) * lift * Y;
+                var n = Vector3.Normalize(Vector3.Cross(across, tangent));
+                float sun = .45f + .68f * t;
+                leaves.Add(new(mid, n, Ink(color, sun * 1.24f), default));
+                if (j == 0 || j == steps) continue;
+                float span = width * arc * (1.15f - .36f * t);
+                foreach (int side in Signs)
+                {
+                    var edge = mid + span * (side * across - (.21f + .22f * t) * n);
+                    var edgeNormal = Vector3.Normalize(n + (.34f * side + curl * t) * across);
+                    leaves.Add(new(edge, edgeNormal, Ink(color, sun), default));
+                }
+            }
             foreach (int s in Signs)
             {
-                var n = Vector3.Normalize(Vector3.Cross(across, direction) + .27f * s * across);
-                uint k = (uint)leaves.Count;
-                leaves.Add(new(p, n, shade, default));
-                leaves.Add(new(mid + s * across - width * .31f * Y, n, Ink(color), default));
-                leaves.Add(new(end, n, lit, default));
-                leaves.Add(new(mid, n, lit, default));
-                indices.AddRange([k, k + 1, k + 3, k + 1, k + 2, k + 3]);
+                void Face(uint a, uint b, uint c)
+                {
+                    indices.Add(a);
+                    indices.Add(s > 0 ? b : c);
+                    indices.Add(s > 0 ? c : b);
+                }
+                uint edge = s == Signs[0] ? 1u : 2u;
+                uint center = first + 1;
+                Face(first, center + edge, center);
+                for (int j = 1; j < steps - 1; j++, center += 3)
+                {
+                    Face(center, center + edge, center + 3);
+                    Face(center + edge, center + edge + 3, center + 3);
+                }
+                Face(center, center + edge, center + 3);
             }
         }
 
@@ -59,9 +87,12 @@ internal sealed partial class Square
             int count = _random.Next(4, 15);
             for (int j = 0; j < count; j++)
             {
-                var q = p - .091f * Y + .034f * Radial(j + i);
+                float twist = .91f * j + i * 2.41f;
+                var q = p - (.09f + .019f * Cos(twist)) * Y + .038f * Radial(twist);
                 Bar(_timber, p, q, .014f, 0x31412a);
-                Leaf(q, .146f * Signs[j % 2] * X + .084f * Z - .145f * Y, .083f, .02f, colors[j % 4]);
+                float size = 1 - .36f * j / count + .13f * Sin(twist);
+                var tip = Radial(Signs[j % 2] * 1.13f + .55f * Sin(twist)) - (.65f + .43f * Cos(twist)) * Y;
+                Leaf(q, .18f * size * tip, .088f * size, .04f, colors[(j + i) % colors.Length]);
                 p = q;
             }
         }

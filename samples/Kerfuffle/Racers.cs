@@ -15,8 +15,10 @@ internal static class Racers
 
     private static readonly Vector4 Black = Rgb(.02f, .02f, .022f), White = Rgb(.86f, .84f, .78f), Silver = Rgb(.6f, .6f, .62f);
 
-    /// <summary>The seat of the driver, so that the body can lean into a bend.</summary>
+    /// <summary>The seat of the driver, and the steering column in the driver's space.</summary>
     public static readonly Vector3 Hips = new(0, .3f, -.22f);
+    private static readonly Vector3 Hub = new(0, .17f, .45f);
+    private static readonly Vector3 RimUp = Vector3.Normalize(new(0, .13f, .14f));
 
     public static (Mesh Shell, Mesh Trim, Mesh Metal, Mesh Driver) Build(int kart)
     {
@@ -35,6 +37,16 @@ internal static class Racers
                 var (sin, cos) = MathF.SinCos(u * 2.4f + .35f);
                 return new(side * (.52f + (side > 0 ? 1 - v : v) * .34f), -.06f + sin * .39f, -.7f + cos * -.39f);
             }, (_, _) => paint);
+            // Rolled edges catch the light, especially when seen from behind.
+            var lip = new Vector3[13];
+            for (int i = 0; i < lip.Length; i++)
+            {
+                var (sin, cos) = MathF.SinCos(.35f + i * .2f);
+                lip[i] = new(side * .856f, -.06f + sin * .39f, -.7f - cos * .39f);
+            }
+            shell.Rod(lip, .013f, .013f, White, 6);
+            trim.Ball(new(side * .69f, .116f, -1.054f), new(.1f, .052f, .025f), Black, 14);
+            shell.Ball(new(side * .69f, .12f, -1.069f), new(.082f, .036f, .02f), Rgb(1, .063f, .008f), 14);
             metal.Rod([new(side * .3f, .05f, .3f), new(side * .62f, -.05f, .72f)], .04f, .035f, Silver);
             metal.Rod([new(side * .2f, .05f, -.8f), new(side * .62f, -.05f, -.7f)], .05f, .045f, Silver);
             // Pipes that bark into the air.
@@ -58,13 +70,16 @@ internal static class Racers
         }, (u, _) => u > .85f ? White : paint);
         trim.Box(new(0, .05f, -.25f), new(.5f, .08f, .46f), Black);
         metal.Rod([new(0, .06f, .62f), new(0, .46f, .24f)], .03f, .03f, Silver);
-        var wheel = new Vector3[17];
+        var wheel = new Vector3[25];
         for (int i = 0; i < wheel.Length; i++)
         {
-            var (sin, cos) = MathF.SinCos(MathF.Tau * i / 16);
-            wheel[i] = new Vector3(0, .47f, .23f) + new Vector3(cos * .19f, sin * .13f, sin * .14f);
+            var (sin, cos) = MathF.SinCos(MathF.Tau * i / (wheel.Length - 1));
+            wheel[i] = Hips + Hub + .19f * (Vector3.UnitX * cos + RimUp * sin);
+            if (i % 8 == 0 && i < wheel.Length - 1)
+                metal.Rod([Hips + Hub, wheel[i]], .02f, .012f, Silver);
         }
         trim.Rod(wheel, .03f, .03f, Black);
+        shell.Ball(Hips + Hub, new(.052f), paint, 14);
         // A pennant to find a friend behind the lettuce.
         metal.Rod([new(-.3f, .1f, -.98f), new(-.36f, 1.75f, -1.12f)], .016f, .012f, Silver, 6);
         foreach (int side in (ReadOnlySpan<int>)[-1, 1])
@@ -73,7 +88,16 @@ internal static class Racers
             if (side < 0) shell.Quad(a, b, c, c, paint); else shell.Quad(b, a, c, c, paint);
         }
 
-        switch (kart) { case 0: Ladybird(driver); break; case 1: BlueTit(driver); break; case 2: Frog(driver); break; default: Bee(driver); break; }
+        // Hands and feet stay planted as the torso leans independently of the kart.
+        var limbs = new Shape();
+        switch (kart)
+        {
+            case 0: Ladybird(driver); Arms(limbs, Black, .045f, Black); break;
+            case 1: BlueTit(driver); Wings(limbs); break;
+            case 2: Frog(driver); Arms(limbs, Rgb(.13f, .5f, .04f), .06f, Rgb(.85f, .36f, .05f)); break;
+            default: Bee(driver); Arms(limbs, Rgb(.03f, .02f, .015f), .05f, Rgb(.03f, .02f, .015f)); break;
+        }
+        trim.Add(limbs.Painted(0, .5f), CreateTranslation(Hips));
         return (shell.Painted(0, .2f), trim.Painted(0, .5f), metal.Painted(.85f, .3f), driver.Painted(0, .55f));
     }
 
@@ -89,12 +113,28 @@ internal static class Racers
         }
     }
 
+    private static void Grip(Shape s, int side, Vector4 color)
+    {
+        var outward = Vector3.UnitX * side;
+        var front = Vector3.Cross(Vector3.UnitX, RimUp);
+        var palm = Hub + .19f * outward;
+        s.Ball(palm - .03f * front, new(.052f, .057f, .052f), color, 16);
+        // An opposing thumb and four short fingers curl around each side of the wheel.
+        s.Rod([palm - .043f * front, palm - .045f * outward, palm - .033f * outward + .039f * RimUp], .025f, .016f, color);
+        for (int j = 0; j < 4; j++)
+        {
+            var at = palm + (.038f - .025f * j) * RimUp;
+            s.Rod([at - .037f * front + .028f * outward, at + .043f * outward, at + .03f * outward + .032f * front,
+                at + .041f * front], .014f, j == 3 ? .009f : .012f, Tone(color, 1.15f));
+        }
+    }
+
     private static void Arms(Shape s, Vector4 color, float width, Vector4 hand)
     {
         foreach (int side in (ReadOnlySpan<int>)[-1, 1])
         {
             s.Rod([new(side * .24f, .3f, .02f), new(side * .36f, .2f, .22f), new(side * .17f, .2f, .44f)], width, width * .8f, color);
-            s.Ball(new(side * .17f, .2f, .45f), new(width * 1.4f), hand, 12);
+            Grip(s, side, hand);
             s.Rod([new(side * .14f, 0, .1f), new(side * .2f, .04f, .4f), new(side * .18f, -.12f, .7f)], width * 1.1f, width, color);
             s.Ball(new(side * .18f, -.1f, .76f), new(width * 1.2f, width * 1.2f, width * 2), hand, 12);
         }
@@ -120,7 +160,6 @@ internal static class Racers
         Eyes(s, new(0, .73f, .24f), .105f, .085f);
         s.Ball(new(0, .6f, .27f), new(.07f, .025f, .02f), Rgb(.75f, .2f, .15f), 10);
         Feelers(s, new(0, .9f, .08f), .24f, Black);
-        Arms(s, Black, .045f, Black);
     }
 
     private static void BlueTit(Shape s)
@@ -134,17 +173,23 @@ internal static class Racers
         // A crest, wings for arms and a long tail over the seat.
         s.Rod([new(0, .96f, .02f), new(0, 1.05f, -.1f), new(0, 1.06f, -.22f)], .07f, .02f, blue);
         s.Rod([new(0, .3f, -.24f), new(0, .5f, -.5f), new(0, .85f, -.78f)], .1f, .06f, blue);
+    }
+
+    private static void Wings(Shape s)
+    {
+        var blue = Rgb(.04f, .22f, .62f);
         foreach (int side in (ReadOnlySpan<int>)[-1, 1])
         {
             s.Ball(new(side * .3f, .3f, .12f), new(.07f, .2f, .27f), blue, 20, null, d => d.Y < -.3f ? White : blue, CreateRotationX(.7f) * CreateRotationY(side * -.3f));
-            s.Ball(new(side * .18f, .2f, .42f), new(.07f), blue, 12);
+            s.Rod([new(side * .26f, .20f, .24f), new(side * .22f, .17f, .36f), Hub + Vector3.UnitX * (side * .19f)], .063f, .035f, blue);
+            Grip(s, side, blue);
             s.Rod([new(side * .13f, 0, .1f), new(side * .18f, .02f, .45f), new(side * .18f, -.12f, .72f)], .035f, .03f, Rgb(.15f, .17f, .25f));
         }
     }
 
     private static void Frog(Shape s)
     {
-        Vector4 green = Rgb(.13f, .5f, .04f), belly = Rgb(.72f, .75f, .42f), toe = Rgb(.85f, .36f, .05f);
+        Vector4 green = Rgb(.13f, .5f, .04f), belly = Rgb(.72f, .75f, .42f);
         s.Ball(new(0, .24f, 0), new(.32f, .32f, .28f), default, 32, null, d => d.Z > .35f ? belly : green);
         s.Ball(new(0, .66f, .06f), new(.36f, .21f, .3f), default, 64, null, d => d.Z > 0 && d.Y < -.2f && d.Z > 0 ? belly : green);
         var mouth = new Vector3[9];
@@ -161,7 +206,6 @@ internal static class Racers
             s.Ball(new(side * .2f, .86f, .215f), new(.06f, .035f, .025f), Black, 12);
             s.Ball(new(side * .05f, .72f, .355f), new(.012f, .012f, .01f), Black, 8);
         }
-        Arms(s, green, .06f, toe);
     }
 
     private static void Bee(Shape s)
@@ -174,7 +218,6 @@ internal static class Racers
         Feelers(s, new(0, .93f, .08f), .2f, dark);
         foreach (int side in (ReadOnlySpan<int>)[-1, 1])
             s.Ball(new(side * .3f, .62f, -.32f), new(.27f, .17f, .025f), Rgb(.7f, .8f, .86f), 20, turn: CreateRotationZ(side * .6f) * CreateRotationY(side * .5f));
-        Arms(s, dark, .05f, dark);
     }
 
     /// <summary>A knobbly tire on a colored rim. The outside faces +X.</summary>

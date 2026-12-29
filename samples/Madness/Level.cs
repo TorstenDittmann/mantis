@@ -192,12 +192,6 @@ internal sealed class Level(Place[] places)
     }
 }
 
-/// <summary>Where the picture is taken from, and what lights it. Whoever draws a lamp adds it to <paramref name="Lights"/>.</summary>
-internal readonly record struct Sight(Vector3 Eye, Vector3 Forward, float Tick, float Blend, List<LocalLight> Lights)
-{
-    public float Seconds => Tick / 60;
-}
-
 /// <summary>A part of a chapter's scenery: its solids, what moves in it and how it looks.</summary>
 internal abstract class Place
 {

@@ -60,12 +60,17 @@ void surface(inout Surface s, SurfaceInput i) {
     float wet = clamp(i.instance.y, 0., 1.); color *= 1. - .4 * wet; rough = mix(rough, .30, wet * .6);
     // Snow sticks to the weave and packs into folds, thickest on what looks up.
     float frost = clamp(i.instance.x, 0., 1.);
+    // Keep the banks of snow, but lose individual crystals once a pixel
+    // covers several of them. Use the rest position so folds don't swim.
+    float crystals = 1. - smoothstep(.35, 1.35, length(fwidth(p)) * 420.);
 #ifdef MATERIAL_SKIN
     frost *= .35;
 #endif
     if (frost > 0.) {
         // Crusts lie in the folds and on what looks up, crumbs cling around them, and the wool of the seams holds the rest.
-        float up = i.normal.y * .5 + .5, lumps = cloud3(p * 95. + 11.), grit_ = cloud3(p * 420. + 3.), lying = .46 * up + .30 * broad + .26 * lumps + .40 * hollow + .10 * form.b + .10 * (1. - open);
+        float up = n.y * .5 + .5, lumps = cloud3(p * 95. + 11.);
+        float grit_ = mix(.5, cloud3(p * 420. + 3.), crystals);
+        float lying = .46 * up + .30 * broad + .26 * lumps + .40 * hollow + .10 * form.b + .10 * (1. - open);
         float edgeOf = 1.14 - frost * .60, packed = smoothstep(edgeOf, edgeOf + .10, lying + (grit_ - .5) * .10), strewn = smoothstep(edgeOf - .16, edgeOf + .02, lying) * smoothstep(.60, .70, grit_) * .85, lies = max(packed, strewn);
         color = mix(color * (1. - .25 * smoothstep(edgeOf - .22, edgeOf, lying)), vec3(.76, .80, .85) * mix(.80, 1., grit_), lies); rough = mix(rough, .78, lies); bumped = normalize(mix(bumped, n + (vec3(grit_, lumps, broad) - .5) * .7, lies * .7)); s.scatter = mix(s.scatter, vec3(.25, .30, .35), packed);
     }
