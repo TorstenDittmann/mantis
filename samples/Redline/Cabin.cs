@@ -20,10 +20,11 @@ public sealed partial class ProjectGame
         surround = Paint(Solid.RoundedBox(new(.365f, .143f, .123f), .029f)),
         radio = Paint(Solid.RoundedBox(new(.325f, .207f, .154f), .014f));
     readonly InstanceBatcher pieces = new();
-    Mesh driverSleeve = null!, suit = null!, gt = null!, badge = null!, cuff = null!;
+    Mesh driverSleeve = null!, suit = null!, cuff = null!;
+    Mesh[] hubBadges = [];
     readonly RenderTexture mirror = new(512, 128);
     Batch[]? interior;
-    Batch[] controls = [];
+    Batch[] controls = [], standardWheel = [], classicWheel = [], sprintWheel = [], switchPods = [], inclinometer = [];
     float wheelTurn, previousWheelTurn;
 
     // The gloves follow the driver's input. Stability assistance at the
@@ -44,7 +45,7 @@ public sealed partial class ProjectGame
     }
 
     // Called after the opening pass has loaded the font and the cloth maps.
-    // The same meshes and water masks serve every stage and both cars.
+    // Shared cabin meshes and water masks serve every stage and car.
     void PrepareCockpit()
     {
         Instruments(library!, cockpitFinish);
@@ -226,8 +227,7 @@ public sealed partial class ProjectGame
         driverSleeve = Finishes.Apply(Paint(Solid.Cylinder(1, 1, 24)), twill, .195f);
         Mesh Label(string text, float size) => Solid.Text(text, font, size, .001f, true, 2).With(
             new(Vector4.One, 0, .68f, Emissive: new(.095f, .098f, .09f)));
-        badge = Label("RS", .024f);
-        gt = Label("GT", .024f);
+        hubBadges = Garage.Select(model => Label(model.Code, .024f)).ToArray();
         // One printed face for the stationary legends. None of their
         // extruded sides or back faces is visible from the driver's seat.
         List<Vertex> lettering = [];
@@ -463,13 +463,32 @@ public sealed partial class ProjectGame
         interior = parts.Build();
         parts.Clear();
 
+        // Atlas Raid has a mechanical roll indicator in a hooded dash pod.
+        // The horizon bar is drawn in Cockpit relative to the sprung body.
+        Disc(0, 0, -.056f, .055f, .108f, Carbon);
+        Box(0, -.04f, -.056f, .100f, .020f, .115f, Coal);
+        Part(dial, CreateScale(1.08f) * CreateRotationX(PI / 2), Silver);
+        Part(machined, CreateScale(.97f) * CreateRotationX(PI / 2), Coal);
+        Box(0, .023f, 0, .003f, .009f, .002f, Snow);
+        Box(0, -.023f, 0, .003f, .009f, .002f, Snow);
+        for (int i = -3; i <= 3; i++)
+        {
+            float angle = i * PI / 18;
+            foreach (int side in new[] { -1, 1 })
+                Box(side * .039f * Cos(angle), side * .039f * Sin(angle),
+                    0, i == 0 ? .009f : .006f, .003f, .002f, Abs(i) == 3 ? Ember : Snow, angle);
+        }
+        Disc(0, 0, .005f, .004f, .006f, Silver);
+        inclinometer = parts.Build();
+        parts.Clear();
+
         // Cast hub, pierced spokes, suede grips and leather centering stripe.
         var arm = Outline.Polygon([new(-.034f,-.033f), new(-.019f,-.083f), new(-.025f,-.162f),
-            new(.025f,-.162f), new(.019f,-.083f), new(.034f,-.033f)])
-            .WithHole(Outline.Rectangle(.016f, .063f, .007f).Moved(0, -.094f));
+            new(.025f,-.162f), new(.019f,-.083f), new(.034f,-.033f)]);
         // A thin bright edge catches the light around the pierced face of
         // the darker anodized spokes, including at the bottom of the wheel.
-        var spoke = Solid.Extrude(arm, .009f).With(new(Vector4.One, .69f, .4f));
+        var spoke = Solid.Extrude(arm.WithHole(Outline.Rectangle(.016f, .063f, .007f).Moved(0, -.094f)),
+            .009f).With(new(Vector4.One, .69f, .4f));
         for (int i = -1; i <= 1; i++)
         {
             var position = CreateRotationZ(i * 1.49f);
@@ -477,6 +496,31 @@ public sealed partial class ProjectGame
             Part(spoke, CreateScale(.89f, .985f, .32f) * CreateTranslation(0, 0, .0036f) * position,
                 new(.073f, .088f, .105f, 1));
         }
+        standardWheel = parts.Build();
+        parts.Clear();
+        // The Strada's pierced alloy wheel has no thumb controls.
+        var drilled = arm.WithHole(Outline.Circle(.010f, 14).Moved(0, -.065f))
+            .WithHole(Outline.Circle(.012f, 16).Moved(0, -.095f))
+            .WithHole(Outline.Circle(.014f, 18).Moved(0, -.128f));
+        var alloy = Solid.Extrude(drilled, .007f).With(new(Vector4.One, .74f, .33f));
+        for (int i = -1; i <= 1; i++) Part(alloy, CreateRotationZ(i * 1.67f), new(.6f, .54f, .43f, 1));
+        classicWheel = parts.Build();
+        parts.Clear();
+        // Twin lower spokes and a recessed shift strip on the Vortex.
+        foreach (int side in new[] { -1, 1 })
+        {
+            Part(spoke, CreateRotationZ(side * 1.58f), Coal);
+            Part(spoke, CreateScale(.62f, .97f, .8f) * CreateRotationZ(side * .59f), Silver);
+        }
+        var bridge = Paint(Solid.RoundedBox(new(.124f, .018f, .017f), .006f, 2));
+        Part(bridge, CreateTranslation(0, .056f, .012f), Coal);
+        Box(0, .056f, .021f, .103f, .010f, .002f, new(.003f, .006f, .007f, 1));
+        foreach (int side in new[] { -1, 1 })
+            Part(pivotNut, CreateScale(.38f) * CreateRotationX(PI / 2) * CreateTranslation(.056f * side, .056f, .021f), Silver);
+        for (int i = -4; i <= 4; i++)
+            Box(.011f * i, .056f, .0225f, .009f, .006f, .001f, new(.058f, .074f, .081f, 1));
+        sprintWheel = parts.Build();
+        parts.Clear();
         Part(SteeringRim(rubber), Identity, Vector4.One);
         parts.Add(Stitching(true), Identity, Vector4.One, RenderPass.Color);
         var hub = Solid.Turned([new(.045f,-.037f),new(.056f,-.009f),new(.056f,.012f),
@@ -493,8 +537,10 @@ public sealed partial class ProjectGame
             Part(pivotNut, CreateScale(.7f) * CreateRotationX(PI / 2) * bolt, Silver);
             Part(pivotNut, CreateScale(.31f) * CreateRotationX(PI / 2) * CreateTranslation(0, 0, .002f) * bolt, Carbon);
         }
-        var pod = Finishes.Apply(Paint(Solid.RoundedBox(new(.04f, .083f, .034f), .016f, 3)), twill, .13f);
         Part(DriverGlove(twill), Identity, Vector4.One);
+        controls = parts.Build();
+        parts.Clear();
+        var pod = Finishes.Apply(Paint(Solid.RoundedBox(new(.04f, .083f, .034f), .016f, 3)), twill, .13f);
         foreach (int side in new[] { -1, 1 })
         {
             Part(pod, CreateTranslation(side * .115f, .01f, .005f), Coal);
@@ -509,7 +555,7 @@ public sealed partial class ProjectGame
                     i == 1 ? Amber : side < 0 ? Ember : Green);
             }
         }
-        controls = parts.Build();
+        switchPods = parts.Build();
     }
 
     // Each display keeps seven fixed segments per digit. Recess an
@@ -549,26 +595,47 @@ public sealed partial class ProjectGame
             scene.Views.Add(new CameraView(mirror, CreateLookAt(rear, rear + look, Vector3.TransformNormal(Vector3.UnitY, frame)) *
                 CreatePerspectiveFieldOfView(.426f, 4, .085f, 135), rear));
         }
+        // Paint is linear in the renderer. Keep the much brighter screen
+        // colours in the vehicle selector separate from the cage and suit.
+        Vector4 paint = car.Model switch
+        {
+            1 => new(.59f, .009f, .004f, 1),
+            2 => new(.79f, .71f, .54f, 1),
+            3 => new(.49f, .83f, .005f, 1),
+            4 => new(.86f, .132f, .008f, 1),
+            _ => Cobalt
+        };
         void Place(Batch[] parts, Matrix4x4 parent)
         {
             foreach (ref readonly var part in parts.AsSpan())
                 foreach (ref readonly var src in part.Instances.AsSpan())
-                    pieces.Add(part.Mesh, src.Model * parent, car.Coupe && src.Color == Cobalt ? new(.59f, .009f, .004f, 1) : src.Color, part.Passes);
+                    pieces.Add(part.Mesh, src.Model * parent, src.Color == Cobalt ? paint : src.Color, part.Passes);
         }
         Place(interior!, frame);
+        if (car.Model == 4)
+        {
+            var gauge = CreateRotationY(-.28f) * CreateTranslation(.403f, 1.044f, -.5f) * frame;
+            Place(inclinometer, gauge);
+            float horizon = -float.Lerp(last.Roll, car.Roll, blend);
+            pieces.Add(gear, CreateScale(.068f, .005f, 1) * CreateRotationZ(horizon)
+                * CreateTranslation(0, 0, .003f) * gauge, Carbon, RenderPass.Color);
+        }
         void Needle(float x, float level) => pieces.Add(redLed,
             CreateScale(.039f, .003f, 1) * CreateRotationZ(PI / 2) * CreateTranslation(0, .016f, 0) *
             CreateRotationZ(2.37f - 4.74f * Math.Clamp(level, 0, 1)) * CreateTranslation(x, 1.045f, -.485f) * frame, Ember, RenderPass.Color);
         // Follow the clutch, free revs and gear changes heard by the driver.
         Needle(-.449f, engineRpm / 8500);
-        Needle(-.219f, load * Math.Clamp((engineRpm - 1100) / 3500, 0, 1) * .91f);
+        // The naturally aspirated Strada reads manifold pressure up to 1 bar.
+        Needle(-.219f, car.Model == 2 ? .16f + .34f * load :
+            load * Math.Clamp((engineRpm - 1100) / 3500, 0, 1) * .91f);
         int speed = (int)Round(Abs(car.Speed) * 3.6f), metres = (int)Max(car.S, 0);
         for (int i = 0; i < 3; i++, speed /= 10)
             Numeral(readout, speed % 10, -.333f - i * .024f, 1.045f, -.495f, .0186f, frame);
         Numeral(gear, car.Speed < -.1f ? 10 : car.Gear == 0 ? 11 : car.Gear, -.293f, 1.045f, -.495f, .021f, frame);
+        var counter = car.Model switch { 2 => gear, 4 => readout, _ => trip };
         for (int i = 0; i < 4; i++, metres /= 10)
-            Numeral(trip, metres % 10, .069f - .034f * i, .971f, -.39f, .0215f, frame);
-        pieces.Add(trip, CreateScale(.006f, .006f, 1) * CreateTranslation(-.016f, .949f, -.39f) * frame, Carbon, RenderPass.Color);
+            Numeral(counter, metres % 10, .069f - .034f * i, .971f, -.39f, .0215f, frame);
+        pieces.Add(counter, CreateScale(.006f, .006f, 1) * CreateTranslation(-.016f, .949f, -.39f) * frame, Carbon, RenderPass.Color);
         for (int i = 0; i < 15; i++)
         {
             float x = -.334f + (i - 7) * .008f;
@@ -587,7 +654,16 @@ public sealed partial class ProjectGame
         var steering = CreateScale(.958f) * CreateRotationZ(-float.Lerp(previousWheelTurn, wheelTurn, blend))
             * CreateRotationX(-.27f) * CreateTranslation(-.334f, 1.014f, -.253f) * frame;
         Place(controls, steering);
-        pieces.Add(car.Coupe ? gt : badge, CreateTranslation(0, -.009f, .028f) * steering, Amber, RenderPass.Color);
+        Place(car.Model switch { 2 => classicWheel, 3 => sprintWheel, _ => standardWheel }, steering);
+        if (car.Model != 2) Place(switchPods, steering);
+        if (car.Model == 3)
+            for (int i = 0; i < 9; i++)
+                pieces.Add(i < 5 ? trip : i < 7 ? gear : redLed, CreateScale(.009f, .006f, 1) *
+                    CreateTranslation(.011f * (i - 4), .056f, engineRpm >= 3800 + i * 420 ? .024f : .018f) * steering,
+                    Carbon, RenderPass.Color);
+        pieces.Add(hubBadges[car.Model], CreateTranslation(0, -.009f, .028f) * steering,
+            car.Model >= 2 ? paint : Amber, RenderPass.Color);
+        Vector4 sleeve = car.Model switch { 1 => new(.47f, .022f, .009f, 1), 2 => new(.009f, .18f, .085f, 1), _ => paint };
         for (int side = -1; side <= 1; side += 2)
         {
             var wrist = Vector3.Transform(new Vector3(side * .209f, -.032f, .074f), steering);
@@ -600,7 +676,7 @@ public sealed partial class ProjectGame
             void Cuff(float r, float offset, float width, Vector4 color) =>
                 pieces.Add(driverSleeve, CreateScale(r, width, r) * axis * CreateTranslation(wrist + offset * dir), color);
             pieces.Add(suit, CreateScale(.061f, length - .055f, .061f) * axis * CreateTranslation(wrist + dir * (length * .5f + .0275f)), new(.042f, .047f, .057f, 1));
-            pieces.Add(cuff, axis * CreateTranslation(wrist), car.Coupe ? new(.47f, .022f, .009f, 1) : Cobalt);
+            pieces.Add(cuff, axis * CreateTranslation(wrist), sleeve);
             Cuff(.041f, .007f, .006f, Snow);
             Cuff(.041f, .014f, .002f, Amber);
             Cuff(.043f, .043f, .015f, Carbon);

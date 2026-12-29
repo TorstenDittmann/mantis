@@ -9,13 +9,14 @@ public sealed partial class ProjectGame
 {
     // The front lip, barrel and spokes share a finish. Bake the shadow
     // inside the rim into the colour, leaving the polished faces exposed.
+    static readonly Vector4 ForgedGold = new(.76f, .49f, .176f, 1);
     static Mesh WheelFinish(ModelPrimitive part)
     {
         var mesh = part.Mesh;
         var mat = mesh.Material!.Value;
         mat = part.MaterialName switch
         {
-            "Forged" => mat with { BaseColor = new(.76f, .49f, .176f, 1), Metallic = .72f, Roughness = .285f, NormalScale = .14f },
+            "Forged" => mat with { BaseColor = ForgedGold, Metallic = .72f, Roughness = .285f, NormalScale = .14f },
             "Rubber" => mat with { BaseColor = new(.026f, .025f, .024f, 1), Roughness = .69f, NormalScale = .48f },
             "Steel" => mat with { Roughness = .285f, NormalScale = .15f },
             _ => mat

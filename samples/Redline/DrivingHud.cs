@@ -16,9 +16,9 @@ public sealed partial class ProjectGame
         {
             Box(13, 12, 115, 39, shade);
             Box(13, 12, 2, 39, Vermilion);
-            Label($"SS 0{car.Stage + 1}    /    {Names[car.Stage]}", 22, 15, 8.5f, Gold);
-            Label(Time(car.Clock + car.Penalty), 21, 24, 19, White);
-            hud.Meter(new(13, 51, 115, 2), progress, Muted with { W = .58f }, Gold);
+            Small($"SS 0{car.Stage + 1}   /   {Names[car.Stage]}", 21, 15, 7.2f, Paper);
+            TitleText(Time(car.Clock + car.Penalty), 21, 23, 18, Paper);
+            hud.Meter(new(13, 51, 115, 2), progress, Muted with { W = .58f }, Signal);
             for (int i = 1; i < 3; i++) Box(13 + 115 * i / 3f, 50, 1, 4, White);
             if (car.Penalty > 0 || car.Damage > 0)
             {
@@ -31,9 +31,9 @@ public sealed partial class ProjectGame
                 float x = w - 130, y = h - 62;
                 Box(x, y, 115, 47, Ink);
                 Box(x + 80, y, 35, 47, car.Rpm > 7000 ? Vermilion : Gold);
-                Label($"{Abs(car.Speed) * 3.6f:0}", x + 47, y + 1, 26, White, TextAlign.Right);
-                Label("KM/H", x + 51, y + 19, 8, Muted);
-                Label(car.Speed < -.1f ? "R" : car.Gear < 1 ? "N" : $"{car.Gear}", x + 97, y + 6, 26, Ink, TextAlign.Center);
+                TitleText($"{Abs(car.Speed) * 3.6f:0}", x + 47, y - 1, 25, Paper, TextAlign.Right);
+                Small("KM/H", x + 51, y + 19, 7.5f, Muted);
+                TitleText(car.Speed < -.1f ? "R" : car.Gear < 1 ? "N" : $"{car.Gear}", x + 97, y + 6, 26, Ink, TextAlign.Center);
                 for (int i = 0; i < 16; i++)
                     Box(x + 6 + i * 4.3f, y + 36, 3.3f, 5, car.Rpm > i * 500 ? i < 13 ? Gold : Vermilion : Rule);
             }
@@ -57,14 +57,14 @@ public sealed partial class ProjectGame
             int light = Math.Clamp(2 - (countdown - 1) / (car.Casual ? QuickStart / 3 : 60), 0, 2);
             float y = cabin ? h * .285f : h * .23f;
             Box(mid - 82, y, 164, 56, Ink);
-            Label(car.Casual ? "CASUAL   /   READY" : "SIMULATION   /   READY", mid, y + 3, 9, Muted, TextAlign.Center);
+            Small(car.Casual ? "CASUAL   /   READY" : "SIMULATION   /   READY", mid, y + 3, 8, Paper, TextAlign.Center);
             for (int n = 0; n < 3; n++)
             {
                 var center = new Vector2(mid + 27 * (n - 1), y + 25);
                 hud.Ring(center, 4.5f, 9, n <= light ? Vermilion : new(.19f, .24f, .26f, 1));
                 hud.Ring(center, 9.7f, .6f, Rule);
             }
-            Label(Key("HOLD W TO ACCELERATE", "HOLD RT TO ACCELERATE"), mid, y + 39, 9, White, TextAlign.Center);
+            Small(Key("HOLD W TO ACCELERATE", "HOLD RT TO ACCELERATE"), mid, y + 39, 8.5f, Paper, TextAlign.Center);
         }
         else
         {
@@ -142,30 +142,31 @@ public sealed partial class ProjectGame
             hud.Polyline([tip - axis * 6 + across * 5, tip, tip - axis * 6 - across * 5], 2.7f, accent);
         }
         string note = finish ? "FINISH" : straight ? "FLAT" : $"{(turn > 0 ? "RIGHT" : "LEFT")} {degree}";
-        Label(note, x + 12, 14, 12, White, TextAlign.Center);
-        Label(distance <= 3 ? "NOW" : $"{(int)distance} M", x + 12, 30, 10, accent, TextAlign.Center);
+        TitleText(note, x + 12, 13, 13, Paper, TextAlign.Center);
+        Small(distance <= 3 ? "NOW" : $"{(int)distance} M", x + 12, 31, 9, accent, TextAlign.Center);
     }
 
     void Results()
     {
-        float x = hud.Width * .5f - 130, y = hud.Height * .5f - 119;
+        float x = 30, y = hud.Height * .5f - 136;
         int total = car.Clock + car.Penalty;
         bool record = Profile.Enabled && (previousBest == 0 || total < previousBest);
-        Box(0, 0, hud.Width, hud.Height, new(0, .01f, .02f, .51f));
-        Box(x, y, 260, 220, Ink);
-        Box(x, y, 260, 3, Vermilion);
-        Label($"SS 0{car.Stage + 1}    /    {Names[car.Stage]}", x + 15, y + 13, 11, Gold);
-        Flag(x + 225, y + 13, 5);
-        Label(record ? "PERSONAL BEST" : "STAGE COMPLETE", x + 14, y + 30, 19, White);
-        Label(Time(total), x + 12, y + 51, 36, White);
-        Label(previousBest == 0 ? (car.Casual ? "CASUAL" : "SIMULATION") :
-            $"{(total < previousBest ? "-" : "+")}{Time(Math.Abs(total - previousBest))}   VS BEST", x + 15, y + 98, 10, record ? Mint : Muted);
-        Box(x + 15, y + 119, 230, .6f, Rule);
+        Box(0, 0, hud.Width, hud.Height, Night with { W = .52f });
+        hud.Image(new(0, 0, 520, hud.Height), Shade);
+        Edition(x, y, $"SS 0{car.Stage + 1}", Names[car.Stage]);
+        TitleText(record ? "PERSONAL BEST" : "STAGE COMPLETE", x - 1, y + 18, 31, Paper);
+        TitleText(Time(total), x - 1, y + 61, 42, record ? Mint : Paper);
+        Small(car.Spec.Name.ToUpperInvariant() + (car.Casual ? "    /    CASUAL" : "    /    SIMULATION"),
+            x, y + 124, 8.5f, Paper);
+        if (previousBest > 0)
+            Small($"{(total < previousBest ? "-" : "+")}{Time(Math.Abs(total - previousBest))}    VS BEST",
+                x + 266, y + 124, 8, record ? Mint : Muted, TextAlign.Right);
+        Box(x, y + 147, 266, .6f, Rule);
         void Stat(int column, int row, string name, string result)
         {
-            float left = x + 15 + column * 80, top = y + 128 + row * 40;
-            Label(name, left, top, 8, Muted);
-            Label(result, left, top + 12, 11, White);
+            float left = x + column * 92, top = y + 159 + row * 42;
+            Small(name, left, top, 7.5f, Muted);
+            TitleText(result, left, top + 9, 15, Paper);
         }
         Stat(0, 0, "SECTOR 1", Time(firstSplit));
         Stat(1, 0, "SECTOR 2", Time(secondSplit - firstSplit));
@@ -173,6 +174,6 @@ public sealed partial class ProjectGame
         Stat(0, 1, "PENALTIES", $"+{car.Penalty / 60} S");
         Stat(1, 1, "IMPACTS", $"{car.Crashes}");
         Stat(2, 1, "BEST SLIDE", $"{bestDrift:0} M");
-        if (!OperatingSystem.IsBrowser()) Label("X   /   STAGE MENU", x + 130, y + 199, 10, Gold, TextAlign.Center);
+        if (!OperatingSystem.IsBrowser()) Link(x, y + 242, 132, "Use", Key("X", "DOWN"), "STAGE MENU");
     }
 }

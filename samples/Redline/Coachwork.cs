@@ -84,6 +84,7 @@ public sealed partial class ProjectGame
     }
 
     readonly DynamicInstances bodyPose = new(1), dirtPose = new(1), wheelPoses = new(4), carriers = new(4);
+    readonly DynamicInstances forgedPoses = new(4);
     readonly DynamicInstances platePose = new(1), logoPose = new(1);
     Mesh[]? rims, wheelDetail;
     Mesh caliper = null!, lettering = null!;
@@ -91,6 +92,8 @@ public sealed partial class ProjectGame
 
     void Badges(Scene scene, Matrix4x4 frame)
     {
+        // The newer shells have lettering integrated into the deformable skin.
+        if (car.Model >= 2) return;
         // The backing panels already cast the silhouette of these raised letters.
         var mount = Crumple(car.Coupe ? new(0, .639f, 2.20f) : new(0, .708f, 2.021f), car.Cage);
         platePose[0] = new(CreateTranslation(mount) * frame, Coal);
@@ -142,6 +145,14 @@ public sealed partial class ProjectGame
             caliper = wheel.Primitives.Single(p => p.MeshName == "Caliper").Mesh;
             lettering = Sidewall();
         }
+        // Multiply out the shared alloy tint for silver, graphite and steel.
+        Vector4 finish = current.Model switch
+        {
+            2 => new Vector4(.934f, .857f, .72f, 1) / ForgedGold,
+            3 => new Vector4(.112f, .119f, .126f, 1) / ForgedGold,
+            4 => new Vector4(.43f, .475f, .535f, 1) / ForgedGold,
+            _ => Vector4.One
+        };
         for (int i = 0; i < 4; i++)
         {
             int side = (i & 1) == 0 ? -1 : 1;
@@ -153,8 +164,10 @@ public sealed partial class ProjectGame
             carriers[i] = new(axis * mount, Vector4.One);
             wheelPoses[i] = new(axis * CreateRotationX(-float.Lerp(before.WheelSpin[i], current.WheelSpin[i], blend))
                 * mount, Vector4.One);
+            forgedPoses[i] = wheelPoses[i] with { Color = finish };
         }
-        foreach (var part in rims!) scene.Batches.Add(wheelPoses.Bind(part));
+        foreach (var part in rims!)
+            scene.Batches.Add((part.Material?.BaseColor == ForgedGold ? forgedPoses : wheelPoses).Bind(part));
         bool close = countdown < 0 && !cameraChosen || car.Camera == 6 || car.Tumbling;
         if (!close && (_detail == Detail.Low || car.Camera is 1 or 2 or 3 or 4)) return;
         // Keep the tyre, rim, hub, spokes and disc in the sun maps. The fine
@@ -268,17 +281,19 @@ public sealed partial class ProjectGame
             Pending = false;
         }
     }
-    readonly Skin?[] skins = new Skin?[2];
+    readonly Skin?[] skins = new Skin?[Garage.Length];
 
-    Skin Coachwork(bool gt)
+    Skin Coachwork(int model)
     {
-        ref var cached = ref skins[gt ? 1 : 0];
+        ref var cached = ref skins[model];
         if (cached == null)
         {
+            bool gt = model == 1;
             var source = gt ? coupe : body;
             // Prepare long edges once on selection. A first contact can now
             // update the same vertex buffers without rebuilding any topology.
-            var parts = source.Primitives.Select(part => (part.MeshName, Mesh: Panel(part, gt))).ToArray();
+            var parts = model >= 2 ? NewShell(model) :
+                source.Primitives.Select(part => (part.MeshName, Mesh: Panel(part, gt))).ToArray();
             var deposit = Deposit([.. parts.Where(p => p.MeshName is
                 "Body" or "Hull" or "Flares" or "Fenders" or "Liners" or "Sill" or "Sills" or "Flaps" or "FlareFoot" or
                 "Diffuser" or "RearLip" or "BackRubber" or "Buffer" or "Tail" or "Panel" or "Plate" or "Intake" or "Grille")
@@ -297,7 +312,7 @@ public sealed partial class ProjectGame
 
     void Shell(Scene scene, Matrix4x4 frame)
     {
-        var skin = Coachwork(car.Coupe);
+        var skin = Coachwork(car.Model);
         var (panels, deposit, stop, brightStop) = skin;
         var cage = car.Cage is { Peak: > .001f } ? car.Cage : null;
         // In Casual web play, let the initial impact settle for eight ticks

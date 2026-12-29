@@ -66,10 +66,11 @@ public sealed partial class ProjectGame
             world.Weather = Rainfall;
             world.MotionBlur = new MotionBlur(.155f);
             PrepareCockpit();
-            // Split the second car's deformable panels and upload its paint
-            // along with the selected one. Do not share live vertex arrays.
-            foreach (var panel in Coachwork(!car.Coupe).Panels)
-                world.Batches.Add(bodyPose.Bind(panel, panel.Maps?.Translucent == true ? RenderPass.Transparent : RenderPass.Both));
+            // Build deformation buffers once. Share materials, never live vertices.
+            for (int model = 0; model < Garage.Length; model++)
+                if (model != car.Model)
+                    foreach (var panel in Coachwork(model).Panels)
+                        world.Batches.Add(bodyPose.Bind(panel, panel.Maps?.Translucent == true ? RenderPass.Transparent : RenderPass.Both));
             PrepareStarts();
             yield return world;
         }
@@ -136,9 +137,17 @@ public sealed partial class ProjectGame
         float rollAngle = Mix(before.Roll, current.Roll), pitch = Mix(before.Pitch, current.Pitch);
         if (current.Tumbling != before.Tumbling) rollAngle = current.Roll;
         var frame = CreateTranslation(0, -.61f, 0) * CreateRotationZ(rollAngle) * CreateRotationX(pitch) * CreateTranslation(0, Mix(before.BodyY, current.BodyY) + .61f, 0) * chassis;
+        if (inGarage)
+        {
+            // Floor of the inspection bay is level. Never transfer the opening
+            // road's gradient to the hub mounts, or mutate simulation state.
+            before.Hubs = current.Hubs = new Vector4(-.013f);
+            frame = CreateTranslation(0, -.013f, 0);
+            chassis = Identity;
+        }
         float angle = car.Course + .23f * Sin(Atan(Slope(s)) - car.Course);
         Vector3 axis = new(Sin(angle), 0, -Cos(angle));
-        bool showroom = countdown < 0 && !cameraChosen;
+        bool showroom = countdown < 0 && (!cameraChosen || inGarage);
         bool wide = car.Camera == 1;
         float back = wide ? 9.4f : 6.82f;
         var eye = pos - axis * back + Vector3.UnitY * ((wide ? 4.03f : 2.63f) - slope * back);
@@ -147,11 +156,7 @@ public sealed partial class ProjectGame
         bool casualChase = car.Casual && car.Camera == 0 && !showroom;
         if (showroom)
         {
-            float sweep = .052f * Sin((Tick + blend) * .0045f);
-            eye = new(-6.05f + 5.41f * sweep, 1.18f + sweep, 5.41f + 6.05f * sweep);
-            float pan = Math.Min(aspect, 2.25f) / (16f / 9);
-            target = new(-1.20f * pan, .92f, -.38f * pan);
-            fov = .565f * Max(1, (16f / 9) / aspect);
+            PreviewCamera(aspect, blend, out eye, out target, out fov);
         }
         else if (casualChase && !car.Tumbling)
         {
@@ -181,9 +186,9 @@ public sealed partial class ProjectGame
         {
             Vector3 anchor = car.Camera switch
             {
-                2 => new(0, 1.805f, .63f),
+                2 => car.Model == 4 ? new(0, 2.035f, .23f) : new(0, 1.805f, .63f),
                 3 => new(0, 1.19f, -.89f),
-                4 => new(0, .49f, -2.12f),
+                4 => new(0, .49f, car.Model >= 2 ? -2.44f : -2.12f),
                 _ => DriverEye(before, current, blend)
             };
             eye = Vector3.Transform(anchor, frame);
@@ -197,7 +202,7 @@ public sealed partial class ProjectGame
             eye = center + new Vector3(-6 * Sin(a), 2.6f, 6 * Cos(a));
             target = center;
         }
-        var up = car.Camera is >= 2 and <= 5 ? Vector3.TransformNormal(Vector3.UnitY, frame) : Vector3.UnitY;
+        var up = !showroom && car.Camera is >= 2 and <= 5 ? Vector3.TransformNormal(Vector3.UnitY, frame) : Vector3.UnitY;
         if (casualChase)
         {
             float phase = Tick - 1 + blend;
@@ -215,7 +220,7 @@ public sealed partial class ProjectGame
         scene.Views.Clear();
         scene.LiveReflections.Clear();
         scene.ViewProjection = CreateLookAt(eye, target, up) * CreatePerspectiveFieldOfView(fov, aspect, .035f, 550);
-        scene.CameraShot = (showroom ? 8 : car.Camera) + 10 * car.Stage + (car.Coupe ? 30 : 0) + 60 * (int)_detail;
+        scene.CameraShot = (inGarage ? 1600 + inspection : showroom ? 8 : car.Camera) + 10 * car.Stage + 30 * (car.Model + Garage.Length * (int)_detail);
         scene.SunShadows = Sun[(int)_detail];
         scene.Weather = car.Stage switch
         {
@@ -252,7 +257,9 @@ public sealed partial class ProjectGame
         var light = SkyFor(car.Stage);
         scene.Lighting = new(Lighting.DirectionalShadow(pos, light.LightDirection, 56), new(eye, Tick / 60f), new(Vector3.UnitY, 1), default, default);
         light.Apply(scene, car.Stage switch { 1 => .22f, 2 => .27f, _ => .55f });
-        if (showroom && _detail != Detail.Low) scene.LiveReflections.Add(garage);
+        scene.LocalLights = [];
+        if (inGarage) BayLighting(scene, eye);
+        else if (showroom && _detail != Detail.Low) scene.LiveReflections.Add(garage);
         else if (_detail >= Detail.High && car.Camera is 0 or 1 or 2 or 3 or 6)
         {
             // Fade to the sky and screen-space reflection at a cell boundary.
@@ -261,9 +268,9 @@ public sealed partial class ProjectGame
             scene.LiveReflections.Add(routeLight[cell]);
         }
         bool reverseView = car.Tumbling || car.Camera is 5 or 6 || showroom;
-        AppendRoad(scene, s, reverseView);
+        if (!inGarage) AppendRoad(scene, s, reverseView);
         int vehicleStart = scene.Batches.Count;
-        if (car.Camera == 5)
+        if (car.Camera == 5 && !showroom)
         {
             Instruments(library!, cockpitFinish);
             Cockpit(scene, frame, blend);
@@ -287,7 +294,7 @@ public sealed partial class ProjectGame
                 ShadowCascades = _detail == Detail.High && !car.Tumbling && !showroom && car.Camera is 0 or 2 or 3 or 4 or 5
                     ? 1 : car.Camera == 1 ? Batch.AllCascades : 3
             };
-        DrawTrackside(scene);
+        if (!inGarage) DrawTrackside(scene);
         scene.SortTransparent(eye);
         Display(scene, aspect);
         return scene;

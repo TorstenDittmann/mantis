@@ -26,7 +26,7 @@ public sealed partial class ProjectGame
         bool changed = last.Gear > 0 && last.Gear != car.Gear && !last.Done;
         if (changed) Emit(new("shift", car.Gear > last.Gear ? "up" : "down"));
         if (ventCooldown > 0) ventCooldown--;
-        if (ventCooldown == 0 && load > .57f && engineRpm > 4100 &&
+        if (car.Spec.Sound.Vent > 0 && ventCooldown == 0 && load > .57f && engineRpm > 4100 &&
             (demand < .26f || changed && car.Gear > last.Gear))
         {
             Emit(new("vent", "engine"));
@@ -54,9 +54,10 @@ public sealed partial class ProjectGame
         return item.Kind switch
         {
             "shift" => new(Sample("shift"), Volume: inside ? .38f : .27f, Pitch: item.ObjectId == "up" ? 1.18f : .94f),
-            "vent" => new(Sample("turbo"), Volume: car.Coupe ? .34f : .44f, Pitch: car.Coupe ? .93f : 1.06f),
+            "vent" => new(Sample("turbo"), Volume: car.Spec.Sound.Vent, Pitch: car.Spec.Sound.VentPitch),
             "impact" => new(Sample("hit"), Volume: .27f + .53f * Clamp01(car.Impact), Pitch: 1.12f - .35f * Clamp01(car.Impact)),
             "cone" => new(Sample("hit"), Volume: .24f, Pitch: 1.84f),
+            "select" => new(Sample("shift"), Volume: .084f, Pitch: item.ObjectId == "tab" ? 2.22f : 1.64f),
             "ready" => new(Sample("shift"), Volume: .135f, Pitch: 2.35f),
             "go" => new(Sample("shift"), Volume: .33f, Pitch: .89f),
             "recovery" => new(Sample("shift"), Volume: .53f, Pitch: .74f),
@@ -71,7 +72,7 @@ public sealed partial class ProjectGame
         float v = Abs(car.Speed);
         float rpm = engineRpm;
         bool inside = car.Camera == 5;
-        float turbo = car.Coupe ? .91f : 1;
+        var engine = car.Spec.Sound;
         // The exhaust has a strong first order at 58 Hz. The high-load
         // sample has its firing order at 192 Hz. Match them through the
         // overlap, letting off the throttle take the bite out of the intake.
@@ -79,12 +80,12 @@ public sealed partial class ProjectGame
         float upper = Clamp01((rpm - 2520) / 2090);
         float loud = countdown < 0 ? .49f : .86f + .14f * load;
         float idle = Sqrt(1 - moving) * (.49f + .17f * load) * loud;
-        float exhaust = Sqrt(moving) * (1 - upper * (car.Coupe ? .50f : .66f)) * (.36f + .43f * load) * loud;
+        float exhaust = Sqrt(moving) * (1 - upper * engine.ExhaustFade) * (.36f + .43f * load) * loud;
         float intake = Sqrt(upper) * (.38f + .57f * load) * loud;
         // Stable keys keep each sample cursor running across load changes.
-        if (idle > 0) loops.Add("idle", new(Sample("idle"), Volume: idle, Pitch: (.84f + (rpm - 1050) / 2110) * turbo));
-        if (exhaust > 0) loops.Add("exhaust", new(Sample("low"), Volume: exhaust, Pitch: Max(.53f, rpm / 3490) * turbo));
-        if (intake > 0) loops.Add("intake", new(Sample("high"), Volume: intake * (inside ? .73f : 1), Pitch: rpm / 5760 * turbo)
+        if (idle > 0) loops.Add("idle", new(Sample("idle"), Volume: idle, Pitch: (.84f + (rpm - 1050) / 2110) * engine.Pitch));
+        if (exhaust > 0) loops.Add("exhaust", new(Sample("low"), Volume: exhaust, Pitch: Max(.53f, rpm / 3490) * engine.Pitch));
+        if (intake > 0) loops.Add("intake", new(Sample("high"), Volume: intake * (inside ? .73f : 1), Pitch: rpm / 5760 * engine.Pitch)
             { LowPass = inside ? 3100 : 0 });
         float speed = Clamp01(v / 36), rolling = Clamp01(v * .31f);
         float ground = car.Grounded >= 2 ? rolling : 0;
@@ -98,7 +99,7 @@ public sealed partial class ProjectGame
         if (scrub > .005f)
             loops.Add("scrub", new(Sample("slip"), Volume: scrub * (car.Stage == 1 ? .19f : .34f),
                 Pitch: .62f + speed * .28f + scrub * .14f) { LowPass = inside ? 2400 : 3900 });
-        if (car.Stage == 2)
+        if (car.Stage == 2 && !inGarage)
             loops.Add("rain", new(Sample("rain"), Volume: (inside ? .56f : .36f) + speed * .21f,
                 Pitch: .96f + speed * .22f, Group: AudioGroup.Ambience));
     }

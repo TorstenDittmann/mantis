@@ -14,8 +14,9 @@ public sealed partial class ProjectGame
         [
             new(-9, 26), new(-8, 37), new(-5, 39), new(-2, 39), new(1, 38),
             new(7, 39), new(11, 38), new(17, 39), new(24, 38), new(30, 40),
-            new(34, 39), new(38, 41), new(49, 42), new(53, 43), new(57, 42),
-            new(68, 44), new(73, 46), new(76, 44)
+            new(34, 39), new(38, 40), new(49, 41), new(53, 41), new(57, 39),
+            // Tuck under the sleeve before its first fold.
+            new(61, 35), new(64, 31), new(67, 28)
         ];
         const int sides = 32;
         var vertices = new Vertex[profile.Length * (sides + 1)];

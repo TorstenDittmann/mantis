@@ -48,7 +48,7 @@ public sealed partial class ProjectGame
         stage switch { 1 => 15, 2 => 16, _ => 15.42 },
         stage == 2 ? new SkyWeather(.32f, .12f) : new SkyWeather(stage == 0 ? .13f : .6f, .23f));
     readonly Hud hud = new(640, 360);
-    Typeface face = null!;
+    Typeface face = null!, headline = null!, ui = null!;
     ModelScene body = null!, coupe = null!, wheel = null!;
     Mesh dust = null!;
 
@@ -310,6 +310,8 @@ public sealed partial class ProjectGame
         logo ??= Paint(Solid.Text("REDLINE", font, .127f, .008f, true));
         mist ??= DustCard();
         face ??= new(new FontFamily(font));
+        headline ??= new(new FontFamily(assets.Font("display")));
+        ui ??= new(new FontFamily(assets.Font("ui")));
         var alloy = Finishes.Find(assembly, "alloy");
         var rubber = Finishes.Find(assembly, "rubber");
         enamel ??= FabricMap("flake");

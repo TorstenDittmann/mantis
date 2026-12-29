@@ -62,17 +62,18 @@ public sealed partial class ProjectGame
             Brake = Slide || brake > 0 || Speed < 0 && gas > 0;
 
             float grip = Stage == 1 ? .85f : Stage == 2 ? .94f : 1;
-            float power = Coupe ? Min(10.9f, 259 / Max(v, 1)) : Min(11.8f, 228 / Max(v, 1));
+            var tune = Spec.Casual;
+            float power = Min(tune.Launch, tune.Power / Max(v, 1));
             power *= (Shift > 0 ? .71f : 1) * (1 - Damage * .0015f);
             float throttle = Max(0, Pedal) * (1 - brake);
             float drive = reversing ? Max(8 * Pedal, -9 * back - Speed) : throttle * power;
             // The rear can step out once its wheels start to lock. At low
             // speed just slow down. At high speed limit lateral velocity.
-            float slideGain = Math.Clamp((Speed - 4) / 9, 0, 1) * Min(1, 19 / Max(1, v));
+            float slideGain = Math.Clamp((Speed - 4) / 9, 0, 1) * Min(1, tune.SlideSpeed / Max(1, v));
             // At speed the tyres share grip between drive and cornering.
             // The hatch runs a little wider under power than the GT.
             float push = Max(0, 2 * throttle - 1) * Abs(steer) * (1 - EBrake)
-                * Math.Clamp((Speed - 13) / 11, 0, 1) * (Coupe ? .15f : .18f);
+                * Math.Clamp((Speed - 13) / 11, 0, 1) * tune.Push;
             // Trail braking brings the nose into the bend. A moderate squeeze
             // leaves more cornering grip than standing on the pedal.
             float braking = Min(1, brake * 2.5f) * (1 - EBrake) * Math.Clamp((Speed - 5) / 10, 0, 1);
@@ -126,7 +127,7 @@ public sealed partial class ProjectGame
 
                 float slip = Atan2(-Lateral * direction, Max(speed, 2));
                 // Unloaded steering response. The tyres limit the actual arc below.
-                float lockRate = Min((Coupe ? .215f : .26f) * speed, Min(Coupe ? 1.36f : 1.49f, 28 / Max(speed, 1)));
+                float lockRate = Min(tune.Lock * speed, Min(tune.YawLimit, 28 / Max(speed, 1)));
                 float turnRate = direction * lockRate;
                 // Let the driver pivot out of a jam even if the front bumper
                 // is pressed against a post and the driven wheels are spinning.
@@ -143,10 +144,10 @@ public sealed partial class ProjectGame
                 float gripRate = steer * turnRate / Sqrt(1 + demand * demand);
                 float arc = gripRate * traction * (1 - push - .09f * drift + .26f * bite);
                 float lead = steer * direction * (.057f * Min(1, speed / 16)
-                    + .33f * push + .05f * bite + (.24f + throttle * (Coupe ? .08f : .025f)) * drift);
+                    + .33f * push + .05f * bite + (.24f + throttle * tune.SlideLead) * drift);
                 float error = lead - slip;
                 float hold = steer * slip < 0 ? 0 : throttle * Math.Clamp((Abs(slip) - .1f) * 6, 0, 1) * (1 - drift);
-                float catchRate = (4.5f + 2.6f * assist) * (1 - hold * (Coupe ? .56f : .28f)) * (1 - .4f * drift);
+                float catchRate = (4.5f + 2.6f * assist) * (1 - hold * tune.SlideHold) * (1 - .4f * drift);
                 float turn = arc + Math.Clamp(error * catchRate, -2, 2);
                 YawRate += (turn - YawRate) * (dt * 15 * contact);
                 Heading += YawRate * dt;
@@ -162,7 +163,12 @@ public sealed partial class ProjectGame
                 for (int i = 0; i < 4; i++)
                 {
                     float available = 13 * Loads[i] * grip;
-                    float force = (pull - 15.5f * brake * direction) * (i < 2 ? .27f : .23f);
+                    // The original two arcade cars use their reference fixed
+                    // wheel split. The new entries spin their driven tyres.
+                    float share = i < 2 ? .27f : .23f;
+                    float force = (pull - 15.5f * brake * direction) * share;
+                    if (Model >= 2)
+                        force += pull * ((i < 2 ? Spec.Front : 100 - Spec.Front) / 200f - share);
                     if (i >= 2) force -= EBrake * 10 * direction;
                     RotateTyre(i, dt, force, Math.Clamp(force, -available, available), available, .19f);
                 }

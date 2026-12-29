@@ -48,8 +48,8 @@ public sealed partial class ProjectGame
                 float relaxation = locking ? response * (1 - EBrake) : response;
                 tread = float.Lerp(tread, rolling + Abs(rolling) * slip, relaxation);
             }
-            // Wheel inertia 1.36 kg m², 0.36 m radius, forces per 1220 kg.
-            tread += (demand - traction) * (1220 * .36f * .36f / 1.36f) * dt;
+            // Wheel inertia 1.36 kg m², 0.36 m radius, forces per vehicle mass.
+            tread += (demand - traction) * (Spec.Mass * .36f * .36f / 1.36f) * dt;
             if ((locking || BrakePressure > 0) && tread * rolling < 0) tread = 0;
             treadSpeed[i] = Math.Clamp(tread, -65, 65);
             WheelSpin[i] += treadSpeed[i] * (dt / .36f);
@@ -81,11 +81,13 @@ public sealed partial class ProjectGame
             Settled = true;
         }
 
-        // 1220 kg sprung mass, 200 mm travel. A corner at full droop
+        // 200 mm travel. A corner at full droop
         // carries no load until its tyre reaches the surface again.
         void Springs(float dt, float lateral, float sn, float cs)
         {
-            const float mass = 1220, gravity = 9.81f;
+            const float gravity = 9.81f;
+            var tune = Spec;
+            float mass = tune.Mass;
             float lift = 0, rollMoment = 0, pitchMoment = 0;
             Grounded = 0;
             Vector4 travel = default;
@@ -101,7 +103,7 @@ public sealed partial class ProjectGame
             for (int i = 0; i < 4; i++)
             {
                 float rate = (travel[i] - Compression[i]) / dt;
-                float spring = (Coupe ? (i < 2 ? 43800 : 36600) : (i < 2 ? 38000 : 32400)) * travel[i];
+                float spring = (i < 2 ? tune.FrontSpring : tune.RearSpring) * travel[i];
                 float damper = (rate > 0 ? 2150 : 3200) * Math.Clamp(rate, -2.5f, 2.5f);
                 float bump = Max(0, travel[i] - .185f) * 110000;
                 float antiRoll = 7300 * (travel[i] - travel[i ^ 1]);

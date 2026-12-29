@@ -21,7 +21,8 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     Car car = new() { Casual = true }, last = new() { Casual = true };
     static readonly string[] Names = ["TIMBER PASS", "FROST LAKE", "COPPER RIDGE"];
     public GameProfile Profile { get; } = new("mantis-redline", 1);
-    string RecordKey => Names[car.Stage] + (car.Coupe ? " GT" : "") + (car.Casual ? " Casual" : "");
+    // Keep the two original cars' saved times under their existing keys.
+    string RecordKey => Names[car.Stage] + car.Spec.RecordSuffix + (car.Casual ? " Casual" : "");
     int Best => Profile.Current?.Data[RecordKey]?.GetValue<int>() ?? 0;
     int countdown = -1, chosen;
     float Road(float s) => car.Road(s);
@@ -58,7 +59,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         public readonly float Bend(float s) => Atan(Slope(s + 10)) - Atan(Slope(s - 10));
         public float X, S, Speed, Heading, Course, Steer;
         public int Clock, Penalty, Hits, Split, SplitAt;
-        public bool Slide, Brake, Coupe;
+        public bool Slide, Brake;
+        public int Model;
+        public readonly VehicleSpec Spec => Garage[Model];
+        public readonly bool Coupe => Model is 1 or 2;
         public int Camera, ReverseDelay, Shift, Damage;
         public float Lateral, YawRate, Roll, Pitch, WheelAngle, Rpm, Accel, SideForce;
         public int Gear;
@@ -115,7 +119,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             if (Gear < 1) Gear = 1;
             // Ratios include the final drive. Wheel radius is 0.36 m.
             ReadOnlySpan<float> ratios = [0, 17.2f, 12.8f, 9.7f, 7.6f, 6.1f, 5];
-            Rpm = Max(1050, v * 26.53f * ratios[Gear]);
+            Rpm = Max(1050, v * 26.53f * ratios[Gear] * Spec.Gearing);
             if (Shift > 0) Shift--;
             else if (Rpm > 7350 && Gear < 6) { Gear++; Shift = 8; }
             else if (Rpm < 4250 && Gear > 1) { Gear--; Shift = 5; }
@@ -145,12 +149,12 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             float catchSlide = Math.Clamp(Lateral / Max(4, v), -.33f, .33f);
             float assist = Assist switch { 1 => .13f, 2 => 0, _ => .26f };
             WheelAngle = Steer * lockAngle + assist * catchSlide * Math.Clamp(v / 8, 0, 1) * (1 - EBrake);
-            float power = (Coupe ? Min(7.1f, 195 / Max(v, 1)) : Min(7.9f, 174 / Max(v, 1))) * (Shift > 0 ? .18f : 1) * (1 - Damage * .005f);
+            float power = Min(Spec.Launch, Spec.WattsPerKg / Max(v, 1)) * (Shift > 0 ? .18f : 1) * (1 - Damage * .005f);
             float drive = gas >= 0 ? gas * (Speed < 0 ? 10 : power) : reversing ? Max(-4, -7 - Speed) : -11 * Min(1, Speed * 6);
             // LT and Q operate the service brake separately from engine torque.
             // Don't add it a second time to a signed stick or keyboard brake.
             float pedalBrake = reversing || gas < 0 ? 0 : 11 * BrakePressure;
-            float bias = braking && !Slide ? .64f : Coupe ? .41f : .51f;
+            float bias = braking && !Slide ? .64f : Spec.Front / 100f;
             float mu = (Stage == 1 ? .67f : Stage == 2 ? .92f : 1.02f);
             float grade = (Height(S + .5f) - Height(S - .5f)) * Cos(Heading);
             // Four tire contacts, forces per unit mass. Slip and load transfer are
@@ -228,12 +232,18 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     }
 
     // Produce ordinary scheduled controls so verification exercises the live driving path.
-    internal static Replay<PlayerCommand> Demo(int stage = 0, bool coupe = false)
+    internal static Replay<PlayerCommand> Demo(int stage = 0, bool coupe = false) => Demo(stage, coupe ? 1 : 0);
+
+    internal static Replay<PlayerCommand> Demo(int stage, int model)
     {
-        Car test = new() { Stage = stage, Coupe = coupe };
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)model, (uint)Garage.Length);
+        Car test = new() { Stage = stage, Model = model };
         // Keep the reference run on the simulation model through the same selector as live play.
-        var mode = PlayerButtons.Sprint | PlayerButtons.Reload | (coupe ? PlayerButtons.Vault : 0);
-        List<ScheduledInput<PlayerCommand>> tape = [new(1, new(stage == 1 ? 1 : stage == 2 ? -1 : 0, 1, Pressed: mode))];
+        var mode = PlayerButtons.Sprint | PlayerButtons.Reload | (model > 0 ? PlayerButtons.Vault : 0);
+        int launch = Math.Max(1, model);
+        List<ScheduledInput<PlayerCommand>> tape = [];
+        for (int tick = 1; tick < launch; tick++) tape.Add(new(tick, new(Pressed: PlayerButtons.Vault)));
+        tape.Add(new(launch, new(stage == 1 ? 1 : stage == 2 ? -1 : 0, 1, Pressed: mode)));
         while (!test.Done && test.Clock < 12000)
         {
             float ahead = 6 + test.Speed * .44f;
@@ -246,7 +256,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             }
             float control = (aim - test.Heading - .05f * test.YawRate) * (.86f + .004f * test.Speed * test.Speed);
             PlayerCommand command = new(Math.Clamp(control, -1, 1), Math.Clamp((target - test.Speed) * .72f, -1, 1));
-            tape.Add(new(Start + test.Clock + 1, command));
+            tape.Add(new(Start + test.Clock + launch, command));
             test.Drive(command);
         }
         return new([.. tape]);
@@ -265,7 +275,9 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         _detail = Detail.High;
         blur = true;
         preferenceAt = -300;
-        optionsOpen = guideOpen = compactHud = false;
+        optionsOpen = guideOpen = compactHud = inGarage = garageLatch = false;
+        previewChanged = -300;
+        inspection = 0;
         firstSplit = secondSplit = previousBest = 0;
         menuTargets.Clear();
         SetMarkers();
@@ -303,18 +315,63 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     }
     int cameraChanged = -300;
     bool cameraChosen;
-    bool optionsOpen, guideOpen, compactHud;
+    bool optionsOpen, guideOpen, compactHud, inGarage, garageLatch;
+    int previewChanged = -300, inspection;
+
+    // Tile actions reuse existing replayable command edges only while browsing
+    // the garage. Moving the stick changes the highlighted car, never the route.
+    static readonly PlayerButtons[] TileButtons = [PlayerButtons.Inventory, PlayerButtons.Aim,
+        PlayerButtons.Prone, PlayerButtons.Sprint, PlayerButtons.Reload];
+
+    bool Browse(PlayerCommand input)
+    {
+        bool toggle = input.MoveY < -.55 && !garageLatch;
+        garageLatch = input.MoveY < -.4;
+        if (countdown >= 0 || optionsOpen) return false;
+        if (toggle)
+        {
+            inGarage = !inGarage;
+            previewChanged = Tick;
+            inspection = 0;
+            selecting = Math.Abs(input.MoveX) > .4;
+            Emit(new("select", "tab"));
+            return true;
+        }
+        if (!inGarage) return false;
+        if (input.MoveY > 0 || input.Pressed.HasFlag(PlayerButtons.Jump))
+        {
+            inGarage = false;
+            return false;
+        }
+        int delta = !selecting && Math.Abs(input.MoveX) > .55 ? Math.Sign(input.MoveX) : 0;
+        selecting = Math.Abs(input.MoveX) > .4;
+        if (input.Pressed.HasFlag(PlayerButtons.Vault)) delta = 1;
+        car.Model = (car.Model + delta + Garage.Length) % Garage.Length;
+        for (int i = 0; i < TileButtons.Length; i++)
+            if (input.Pressed.HasFlag(TileButtons[i])) car.Model = i;
+        if (input.Pressed.HasFlag(PlayerButtons.Interact))
+        {
+            inspection = (inspection + 1) % 4;
+            previewChanged = Tick;
+        }
+        if (car.Model != last.Model)
+        {
+            previewChanged = Tick;
+            Emit(new("select", "car"));
+        }
+        return true;
+    }
     int firstSplit, secondSplit, previousBest;
 
     void ReturnToMenu(bool retry)
     {
         var settings = (_detail, blur, car.Assist, car.Casual, compactHud);
-        var start = (car.Stage, car.Coupe, car.Camera);
+        var start = (car.Stage, car.Model, car.Camera);
         OnReset();
         (_detail, blur, car.Assist, car.Casual, compactHud) = settings;
         if (retry)
         {
-            (chosen, car.Coupe, car.Camera) = start;
+            (chosen, car.Model, car.Camera) = start;
             car.Stage = chosen;
             cameraChosen = true;
             SetMarkers();
@@ -342,7 +399,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             guideOpen = !guideOpen;
             return;
         }
-        if (guideOpen) return;
+        if (guideOpen || Browse(input)) return;
         if (input.Pressed.HasFlag(PlayerButtons.Inventory))
         {
             _detail = (Detail)(((int)_detail + 1) % 4);
@@ -365,11 +422,12 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             // Before the countdown R selects chase. It only recovers the car during driving.
             if (input.Pressed.HasFlag(PlayerButtons.Reload)) { car.Camera = 0; cameraChosen = true; }
             if (input.Pressed.HasFlag(PlayerButtons.Sprint)) car.Casual = !car.Casual;
-            if (input.Pressed.HasFlag(PlayerButtons.Vault)) car.Coupe = !car.Coupe;
+            if (input.Pressed.HasFlag(PlayerButtons.Vault)) car.Model = (car.Model + 1) % Garage.Length;
             if (!selecting && Abs((float)input.MoveX) > .55f)
                 chosen = (chosen + (input.MoveX > 0 ? 1 : 2)) % 3;
             selecting = Abs((float)input.MoveX) > .4f;
             car.Stage = chosen;
+            if (car.Stage != last.Stage || car.Model != last.Model) previewChanged = Tick;
             if (markerStage != chosen) SetMarkers();
             if (input.MoveY > 0 || input.Pressed.HasFlag(PlayerButtons.Jump))
             {
@@ -422,14 +480,14 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     public JsonObject VehicleState => new()
     {
         ["stage"] = car.Stage,
-        ["car"] = car.Coupe ? "Kestrel GT" : "Lynx RS",
+        ["car"] = car.Spec.Name,
         ["handling"] = car.Casual ? "casual" : "simulation",
         ["gear"] = car.Gear,
         ["driftMetres"] = drift,
         ["bestDriftMetres"] = bestDrift,
         ["countdown"] = countdown,
         ["paused"] = optionsOpen && countdown >= 0,
-        ["menu"] = guideOpen ? "controls" : optionsOpen ? "setup" : countdown < 0 ? "stage" : car.Done ? "finish" : "drive",
+        ["menu"] = guideOpen ? "controls" : optionsOpen ? "setup" : inGarage ? "garage" : countdown < 0 ? "stage" : car.Done ? "finish" : "drive",
         ["compactHud"] = compactHud,
         ["station"] = car.S,
         ["speed"] = car.Speed,
