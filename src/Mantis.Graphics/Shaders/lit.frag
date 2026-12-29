@@ -1380,7 +1380,10 @@ vec4 probeLight(vec3 n, vec3 v) {
     vec3 from = world + (.6 * n + .4 * v) * .25 * nearest;
     ivec3 low = ivec3(clamp(floor(cell), vec3(0.), last));
     vec3 part = clamp(cell - vec3(low), vec3(0.), vec3(1.));
+    // LightBaker and LiveLight double the block width from 64. The enclosing
+    // environment atlas need not be a power of two, but this block always is.
     int columns = int(bakedLight[0].z) / 8;
+    int rowShift = findMSB(columns);
     vec4 across = vec4(1., n);
     vec3 light = vec3(0.);
     float total = 0.;
@@ -1391,7 +1394,7 @@ vec4 probeLight(vec3 n, vec3 v) {
         if (weight < 1e-4) continue;
         ivec3 at = min(low + corner, count - 1);
         int index = (at.z * count.y + at.y) * count.x + at.x;
-        int x = index % columns * 8, y = int(bakedLight[1].w) + index / columns * 9;
+        int x = (index & (columns - 1)) * 8, y = int(bakedLight[1].w) + (index >> rowShift) * 9;
         vec3 probe = bakedLight[1].xyz + vec3(at) * spacing;
         // Prefer probes in front of the surface.
         float facing = .5 * dot(unitOr(probe - world, n), n) + .5;
@@ -1405,7 +1408,11 @@ vec4 probeLight(vec3 n, vec3 v) {
             float seen = variance / max(variance + past * past, 1e-8);
             weight *= max(seen * seen * seen, 1e-4);
         }
-        if (bakedTexel(x + 3, y).x < .5) weight *= 1e-3;
+        // Both bakers clear the whole distance tile of a probe inside a wall.
+        // Only a zero mean needs the flag: a valid probe can also see zero.
+        if (moments.x == 0.) {
+            if (bakedTexel(x + 3, y).x < .5) weight *= 1e-3;
+        }
         light += weight * max(vec3(dot(bakedTexel(x, y), across), dot(bakedTexel(x + 1, y), across),
             dot(bakedTexel(x + 2, y), across)), vec3(0.));
         total += weight;

@@ -13,7 +13,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 internal sealed record Shot(string Name, float[] Eye, float[] Target, bool Occlusion, bool Reflections, bool Probes,
-    float ProbeShift, float[]? Occluder, bool Mirror, bool Hdr, bool Seek, bool Temporal, bool Half, bool GreenPost);
+    float ProbeShift, float[]? Occluder, bool Mirror, bool Hdr, bool Seek, bool Temporal, bool Half, bool GreenPost, bool Rail);
 internal sealed record Study(int Width, int Height, Shot[] Shots);
 internal sealed record Report(string Name, Dictionary<string, float[]> Points, float[] Mirror, float[] Pillar,
     float ProbeWeight);
@@ -104,6 +104,17 @@ internal static partial class Program
         scene.Add(_block, Place(new(-3, .5f, -5), Vector3.One), Vector4.One);
         scene.Add(_wall, Place(new(0, 4, -9.2f), new(30, 8, .4f)), Vector4.One);
         scene.Add(_panel, Place(PanelCenter, new(1.4f, 1.4f, .1f)), Vector4.One);
+        if (shot.Rail)
+        {
+            // A one-pixel foreground rail in an odd column. Half-resolution AO sees only
+            // the street behind it, including the dark contact at the foot of the block.
+            var forward = Vector3.Normalize(V(shot.Target) - eye);
+            var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
+            float pixel = 2 * MathF.Tan(25 * MathF.PI / 180) / _study.Height;
+            var center = eye + forward + right * ((RailColumn(scene.ViewProjection) + .5f - _study.Width / 2f) * pixel);
+            scene.Add(_block, Matrix4x4.CreateScale(pixel, 1, .0001f) *
+                Matrix4x4.CreateWorld(center, forward, Vector3.UnitY), Vector4.One);
+        }
         if (shot.Occluder is { } o) scene.Add(_occluder, Place(V(o), new(1.6f, 2.8f, .3f)), Vector4.One);
         scene.Batches.Add(new(_pane, [new(Place(new(-5.5f, 2, -8.9f), new(2.5f, 2, .05f)), Vector4.One)])
         {
@@ -119,6 +130,8 @@ internal static partial class Program
         if (clip.W <= 0) return [-1, -1];
         return [(clip.X / clip.W * .5f + .5f) * _study.Width, (.5f - clip.Y / clip.W * .5f) * _study.Height];
     }
+
+    private static int RailColumn(Matrix4x4 camera) => (int)Project(camera, new(-2.45f, 0, -5))[0] | 1;
 
     // Screen bounds of a box, clipped to the image: x0, y0, x1, y1.
     private static float[] Bounds(Matrix4x4 camera, Vector3 center, Vector3 size)
@@ -143,6 +156,7 @@ internal static partial class Program
         {
             // On the floor right beside the block, on open floor, on top of the block and the panel center.
             ["contact"] = Project(camera, new(-2.45f, 0, -5)),
+            ["rail"] = [RailColumn(camera), _study.Height / 2],
             ["open"] = Project(camera, new(-1.2f, 0, -1.5f)),
             ["top"] = Project(camera, new(-3, 1, -5)),
             ["panel"] = Project(camera, PanelCenter + new Vector3(0, 0, .05f)),

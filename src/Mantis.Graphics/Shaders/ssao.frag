@@ -167,7 +167,9 @@ float blur(ivec2 p) {
 #undef ROW
 #undef NEIGHBOR
 #undef LOAD
-    return weight > 0. ? sum / weight : texelFetch(rawOcclusion, min(p / stride(), last), 0).r;
+    // A thin foreground surface can fall between all the half-size samples.
+    // With no depth match, leave it clear of the shadow behind it.
+    return weight > 0. ? sum / weight : 1.;
 }
 
 void main() {

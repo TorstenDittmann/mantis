@@ -225,6 +225,20 @@ public sealed class BakedLightTests
         var (once, report) = LightBaker.Bake(bake, threads: 1);
         Assert.Equal(inside * inside * inside, report.InvalidProbes);
         Assert.Equal(125, report.BlocksBaked);
+        // The fragment shader addresses tiles by shift and mask and only reads
+        // the validity flag for a zero mean distance, even on a tile border.
+        int columns = once.Width / LightBaker.ProbeWidth, hidden = 0;
+        Assert.True(int.IsPow2(columns));
+        for (int i = 0; i < report.Probes; i++)
+        {
+            int x = i % columns * LightBaker.ProbeWidth, y = once.ProbeRow + i / columns * LightBaker.ProbeHeight;
+            if (Texel(once, x + 3, y).X >= .5f) continue;
+            hidden++;
+            for (int dy = 1; dy < LightBaker.ProbeHeight; dy++)
+                for (int dx = 0; dx < LightBaker.ProbeWidth; dx++)
+                    Assert.Equal(0f, Texel(once, x + dx, y + dy).X);
+        }
+        Assert.Equal(report.InvalidProbes, hidden);
         var cache = new LightBakeCache();
         var (first, _) = LightBaker.Bake(bake, cache, threads: 3);
         var (second, reused) = LightBaker.Bake(bake, cache, threads: 2);

@@ -97,6 +97,12 @@ static Shot[] Study()
     foreach (int edits in new[] { 8192, 129, 513 })
         for (int i = 0; i < 5; i++)
             shots.Add(new($"edits-{edits}-{i}", Box: -1 + .1 * i, Reset: i == 0, Motion: i >= 2, Edits: edits));
+    // The transparent flash has no velocity. The wall behind it never moves.
+    shots.Add(new("flash", Reset: true, Flash: true));
+    shots.Add(new("after"));
+    shots.Add(new("flash-reactive", Reset: true, Flash: true, Reactive: true));
+    shots.Add(new("after-reactive", Reactive: true));
+    shots.Add(new("wall", null));
     return [.. shots];
 }
 
@@ -116,6 +122,13 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
     }
     JsonNode Frame(string name) => frames[index[name]];
     Picture Image(string name) => images[index[name]];
+
+    var center = (124, 76, 132, 84);
+    double FlashError(string name) => Image(name).MeanDifference(Image("wall"), center);
+    double lingering = FlashError("after"), reactive = FlashError("after-reactive");
+    Check.That(Image("flash").SameAs(Image("flash-reactive")) && FlashError("flash") > 20, (label, "flash"));
+    Check.That((int)Frame("after")["Frame"]! > 0 && (int)Frame("after-reactive")["Frame"]! > 0, (label, "flash reset"));
+    Check.That(lingering > 10 && reactive <= 1, (label, "after flash", lingering, reactive));
 
     foreach (int edits in new[] { 129, 513 })
         for (int i = 2; i < 5; i++)
@@ -240,17 +253,19 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
             ghost = Math.Max(ghost, worstGhost);
             Check.That(worstGhost <= 2, (label, name, "tower ghost", worstGhost));
         }
-    Console.WriteLine($"{label}: motion error {worst:0.0e+00}, quality [{string.Join("; ", quality)}], trail max {trail:0}/255, background ghost max {ghost:0}/255");
+    Console.WriteLine($"{label}: motion error {worst:0.0e+00}, quality [{string.Join("; ", quality)}], trail max {trail:0}/255, background ghost max {ghost:0}/255, after flash {lingering:0.0} vs reactive {reactive:0.0}/255");
 }
 
 record Shot(string Name, double? Feedback = .9, (double X, double Y) Camera = default, double Box = -2, double Leaf = 0,
-    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false, double? Yaw = null, bool Sky = false, int Edits = 0)
+    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false, double? Yaw = null, bool Sky = false,
+    int Edits = 0, bool Flash = false, bool Reactive = false)
 {
     public JsonObject Json() => new()
     {
         ["Name"] = Name, ["Feedback"] = Feedback, ["CameraX"] = Camera.X, ["CameraY"] = Camera.Y, ["BoxX"] = Box,
         ["LeafX"] = Leaf, ["Wave"] = Wave, ["CameraShot"] = Cut, ["Reset"] = Reset,
         ["Width"] = (Size ?? (256, 160)).W, ["Height"] = (Size ?? (256, 160)).H, ["Motion"] = Motion, ["Yaw"] = Yaw, ["Sky"] = Sky, ["Edits"] = Edits,
+        ["Flash"] = Flash, ["Reactive"] = Reactive,
     };
 }
 

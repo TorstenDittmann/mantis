@@ -38,6 +38,7 @@ public sealed class LiveLightTests
         {
             light = new(Room, spacing);
             var (width, height) = light.Size;
+            Assert.True(int.IsPow2(width / LightBaker.ProbeWidth));
             Assert.Equal(0, width * 8 % 256);
             Assert.True(width / LightBaker.ProbeWidth * (height / LightBaker.ProbeHeight) >= light.Probes);
             Assert.True(width <= 64 || width <= 4 * height);
