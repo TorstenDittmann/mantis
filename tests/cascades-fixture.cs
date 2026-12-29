@@ -21,7 +21,7 @@ namespace Mantis.Probe;
 // rest and 1 to keep them in the near cascade only).
 internal static partial class Program
 {
-    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5, Retained = 6;
+    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5, Retained = 6, Horizon = 7;
 
     // Inspect the final depth texture in the fixture only. A color comparison misses hidden casters.
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_shadowMap")]
@@ -46,6 +46,13 @@ internal static partial class Program
 
     internal static (Vector3 Eye, Vector3 Target, float Fov) Camera(int scene, int step, int width, int height)
     {
+        if (scene == Horizon)
+        {
+            // Render each pose twice, changing only the distance to the far clip plane.
+            float yaw = (step / 2 - 2.5f) * .08f;
+            var eye = new Vector3(0, 3, 10);
+            return (eye, eye + new Vector3(MathF.Sin(yaw), -.6f, -MathF.Cos(yaw)), 1.2f);
+        }
         if (scene == Pan)
         {
             // Looking straight down, each step moves the camera by exactly one floor pixel.
@@ -183,10 +190,11 @@ internal static partial class Program
             target = eye + new Vector3(0, -.65f, -1);
             toSun = Vector3.Normalize(new(.12f, .35f, -1));
         }
+        var (near, far) = scene == Horizon ? (.01f, parameter % 2 == 1 ? 2000 : 80) : (1f, plain ? 1000 : 80);
         var result = new Scene
         {
             ViewProjection = Matrix4x4.CreateLookAt(eye, target, up)
-                * Matrix4x4.CreatePerspectiveFieldOfView(fov, (float)width / height, 1, plain ? 1000 : 80),
+                * Matrix4x4.CreatePerspectiveFieldOfView(fov, (float)width / height, near, far),
             // The single map is unused with cascades. Keep a valid matrix for culling helpers.
             Lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, toSun, 40, 1024),
                 new(eye, 0), new(toSun, .65f), default, default),
