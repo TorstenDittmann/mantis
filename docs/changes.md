@@ -2,6 +2,20 @@
 
 What each release adds and what to do with an existing game. [Upgrade a game](upgrades.md) has the steps that are the same for every release. The website reads its list of releases from this page.
 
+## 0.4.1
+
+29 December 2026
+
+- Games that own their main loop can record sound in offscreen and headless runs, mixed tick by tick
+- Tree leaves stay visible with `FuseMotion` and `GpuDriven`
+- Clearer cameras, tool grips and gauges across the showcase games, and Switchback's road surfaces restored
+
+<!-- picture: switchback, Switchback -->
+
+### Upgrade from 0.4.0
+
+Rebuild the game. Prepared assets stay current.
+
 ## 0.4.0
 
 28 December 2026
