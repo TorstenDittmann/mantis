@@ -84,7 +84,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
         const angle = s => Math.atan(road(s+.5) - road(s-.5));
         const stick = x => Math.sign(x) * (.18 + .82 * Math.min(1, Math.abs(x)));
         const begin = performance.now(), samples = [], slow = [];
-        let last = mantisRenderer.frames, heading, ticks, held = false;
+        let last = mantisRenderer.frames, firstDraw, heading, ticks, held = false;
         function drive() {
             const now = performance.now() - begin;
             held ||= mantisRenderer.held;
@@ -109,6 +109,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
                     : (aim - v.heading - .067*delta) * (.86 + .004*u*u));
                 pad.axes[1] = -stick((goal - u) * .65);
                 if (ticks > 0) {
+                    firstDraw ??= last;
                     if (samples.length && now - samples.at(-1) > 50)
                         slow.push({ms: +(now - samples.at(-1)).toFixed(2), station: +s.toFixed(2), held});
                     samples.push(+now.toFixed(2));
@@ -116,7 +117,9 @@ var result = await page.EvaluateAsync<JsonElement>("""
                 held = false;
                 if (v.finished || now > limit) {
                     clearTimeout(timeout);
-                    resolve({samples, slow, vehicle: v});
+                    // A callback can miss a counter change. Report submissions
+                    // over the same interval separately from callback timing.
+                    resolve({samples, slow, vehicle: v, submissions: last - firstDraw});
                     return;
                 }
             }
@@ -131,12 +134,14 @@ if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", erro
 var samples = result.GetProperty("samples").Deserialize<double[]>()!;
 if (samples.Length < 2) throw new InvalidOperationException("No driving intervals recorded.");
 double elapsed = samples[^1] - samples[0];
+int submissions = result.GetProperty("submissions").GetInt32();
 var gaps = samples.Zip(samples.Skip(1), (a, b) => b - a).Order().ToArray();
 double Percentile(double fraction) => Math.Round(gaps[(int)Math.Ceiling(fraction * gaps.Length) - 1], 2);
 Console.WriteLine(JsonSerializer.Serialize(new
 {
     browser = browser.Version, ready, audioBefore, audioAfter, fixedScale = locked, discreteRequested = discrete,
     elapsedMs = elapsed, observations = samples.Length, observedPerSecond = Math.Round(1000 * gaps.Length / elapsed, 2),
+    submissions, submissionsPerSecond = Math.Round(1000 * submissions / elapsed, 2),
     medianMs = Percentile(.5), p95Ms = Percentile(.95), p99Ms = Percentile(.99), longestMs = Percentile(1),
     over33ms = gaps.Count(x => x > 1000d/30), over100ms = gaps.Count(x => x > 100),
     vehicle = result.GetProperty("vehicle"), slow = result.GetProperty("slow"), samplesMs = samples

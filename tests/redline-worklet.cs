@@ -20,6 +20,68 @@ await using var browser = await pw.Chromium.LaunchAsync(new()
     ExecutablePath = exe, Channel = exe == null ? "msedge" : null, Headless = true
 });
 var page = await browser.NewPageAsync();
+// Exercise the shipping queue policy with a deterministic audio clock. A
+// real-time test cannot force exactly when the browser stalls for a panel.
+int setup = source.IndexOf("function setupAudio(", StringComparison.Ordinal);
+int end = source.IndexOf("\n}", setup, StringComparison.Ordinal);
+Console.WriteLine(await page.EvaluateAsync<string>("""
+    async () => {
+        const window = {}, params = new URLSearchParams();
+        let enabled, click, pump, seconds, frames, rate;
+        const button = {contains: () => false, setAttribute() {}};
+        const $ = () => button;
+        const document = {
+            querySelector: s => s.includes('audio-tail') || enabled,
+            addEventListener: (name, f) => { if (name === 'click') click = f; }
+        };
+        const setInterval = f => { pump = f; }, clearInterval = () => {};
+        class AudioContext {
+            state = 'running';
+            sampleRate = rate;
+            audioWorklet = {addModule() {}};
+            get currentTime() { return seconds; }
+            addEventListener() {}
+        }
+        class AudioWorkletNode {
+            port = { postMessage(data) { if (data === 'flush') frames = 0; else frames += data.length / 2; } };
+            connect() {}
+        }
+        const mixProcessor = '', runtime = { localHeapViewF32: () => new Float32Array(16384) };
+        const game = {
+            AudioOpen() {}, AudioEnable() {}, AudioStop() {}, AudioStatus: () => '{}',
+            AudioMix(n) { if (n < 128 || n > 8192) throw Error('Invalid mix size'); return 0; }
+        };
+    """ + source[setup..(end + 2)] + """
+        for (rate of [44100, 48000, 96000]) for (enabled of [false, true]) {
+            frames = seconds = 0;
+            const host = setupAudio(runtime, game);
+            click({ isTrusted: true });
+            await Promise.resolve();
+            await Promise.resolve();
+            pump();
+            const base = enabled ? .108 : .08;
+            const initial = frames;
+            if (Math.abs(frames - rate * base) > 1) throw Error('Wrong initial queue depth');
+            if (!enabled) {
+                if (host.impact) throw Error('Non-participating game received a reserve');
+                continue;
+            }
+            seconds = .008;
+            host.impact();
+            if (frames !== initial) throw Error('Re-entered the game during Advance');
+            host.beforeDraw();
+            seconds += .145;
+            if (frames < seconds * rate) throw Error('Impact depleted the queue');
+            for (; seconds < 1.1; seconds += .02) pump();
+            if (window.mantisAudio().lead !== base || frames / rate - seconds > base)
+                throw Error('Temporary reserve stuck');
+            host.impact();
+            host.stop();
+            if (frames || window.mantisAudio().lead !== base) throw Error('Reserve survived stop');
+        }
+        return 'Verified opt-in, impact, 145 ms stall, drain and stop at three sample rates.';
+    }
+    """));
 Console.WriteLine(await page.EvaluateAsync<string>("""
     () => {
         let Mixer, currentFrame = 0, sampleRate, reported;
