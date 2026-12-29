@@ -2,6 +2,23 @@
 
 What each release adds and what to do with an existing game. [Upgrade a game](upgrades.md) has the steps that are the same for every release. The website reads its list of releases from this page.
 
+## 0.4.2
+
+29 December 2026
+
+- Large particle pools scan fewer slots for bounds and upload only the changed instances
+- Render profiles report WebGPU transfer bytes and calls, and benchmark receipts record the engine revision, renderer modules and peak memory
+- Skinned meshes streamed before their first pose no longer draw torn shapes with `CompactGeometry`
+- First-person arms, gloves and grips rebuilt or refined across climbing, mining, racing and The Storm
+
+<!-- picture: deepglow, Deepglow -->
+
+### Upgrade from 0.4.1
+
+Rebuild the game. Prepared assets stay current.
+
+- **Hardware references.** Recapture saved reference benchmarks that reported `peakWorkingSetBytes: 0`. Comparison also checks the engine source revision and renderer module IDs, even with `--cross-device`. See [hardware references](hardware-references.md).
+
 ## 0.4.1
 
 29 December 2026
