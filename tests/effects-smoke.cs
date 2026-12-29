@@ -263,7 +263,18 @@ void Verify(JsonNode[] frames, string name, string? output, string? native)
     Check.That(paper.Pixels.Chunk(3).All(p => p[0] == p[1] && p[1] == p[2]), name);
     Check.Equal(255d, Mean("ink-paper", 118, 30));
     Check.That(Mean("ink-paper", 128, 30) < 20 && Mean("ink-paper", 156, 8) < 20, name);
-    Check.That(Mean("ink-color", 128, 30) < 20 && Same("ink-color", "base", 10, 10, 35, 30), name);
+    Check.That(Mean("ink-color", 128, 30) < 20 && Mean("ink-color", 156, 8) < 20, name);
+    // Ink stores the graded picture in RGBA16F before display. Rounding there can move
+    // a flat color by one 8-bit step compared with the direct path.
+    void CheckPreservedColor(int left, int top, int right, int bottom)
+    {
+        var original = images["base"].Crop(left, top, right, bottom);
+        var inked = images["ink-color"].Crop(left, top, right, bottom);
+        int peak = inked.MaxChannelDifference(original);
+        Check.That(peak <= 1, (name, left, top, peak));
+    }
+    CheckPreservedColor(10, 10, 35, 30); // grey wall
+    CheckPreservedColor(75, 65, 95, 85); // red card
     // The room brightens as the exposure rises, and the cut jumps straight to the target.
     double[] room = [.. Enumerable.Range(0, 4).Select(i => Mean($"inside-{i}", 30, 80))];
     Check.That(room.SequenceEqual(room.Order()) && room[^1] - room[0] > 40, (name, string.Join(",", room)));
