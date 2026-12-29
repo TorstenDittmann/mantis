@@ -19,7 +19,9 @@ The player includes one zlib-compressed grid of 512 × 512 unsigned 16-bit heigh
 - [331-734.png](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/331/734.png)
 - [332-734.png](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/332/734.png)
 
-Run `dotnet run -c Release tools/redline-hood.cs -- <directory>` from the repository root. The converter checks dimensions, height range and peak. The uncompressed grid SHA-256 is `449CFE51442B6250CA9D18436ECBA2C29983275D691605241211F49ACA1D7F27`. [MountHood.cs](MountHood.cs) samples the ridges at variable spacing. [Terrain.cs](Terrain.cs) keeps the 37 centre heights at column 182, rows 364 to 328, and east minus west differences two columns either side. The fictional race line and road cut are original gameplay work.
+Run `dotnet run -c Release tools/redline-hood.cs -- <directory>` from the repository root. The converter checks dimensions, height range and peak. The uncompressed grid SHA-256 is `449CFE51442B6250CA9D18436ECBA2C29983275D691605241211F49ACA1D7F27`. [MountHood.cs](MountHood.cs) samples the terrain around the stage from that grid. [HoodSurvey.cs](HoodSurvey.cs) records the three original fictional routes from the [interactive study](https://clever-dog-1ddd.yeet.page/). The 1,038 points come from the study profiles in South, East, West order (362, 447, 229). Each tuple holds cumulative centimetres, east and south in hundredths of a cell, then elevation in decimetres. The converter regenerates the terrain only.
+
+[Terrain.cs](Terrain.cs) resamples at four-metre intervals and rounds the grid corners, including a local cut across a spur on East Divide. The forest silhouettes in [Timberline.cs](Timberline.cs), course colours, roadside markers, cut and verge geometry are original game assets. The road and trees are procedural. No live map service is required.
 
 Corsa Alta's pass, villages, signs, flags and surface pattern are original. Rebuild just the two 1024 × 1024 tarmac maps with `dotnet run -c Release tools/redline-textures.cs -- --tarmac`. To verify, append `--check`.
 
