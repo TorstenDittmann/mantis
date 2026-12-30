@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed [--profile]] [--discrete] [--corsa|--rain|--hood|--east|--west] [--chase] [--short] [--simulation] [--audio] [--progress]
+// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed [--profile]] [--discrete] [--corsa|--rain|--hood|--east|--west] [--chase] [--short|--metres=N] [--simulation] [--audio] [--progress]
 // Steer through a stage in real time. Measure new rendered frames observed by requestAnimationFrame,
 // including stalls after the countdown. These timings do not measure display presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -10,9 +10,17 @@ using MantisProject;
 using Microsoft.Playwright;
 using System.Text.Json;
 
-if (args.Length < 1 || args.Skip(1).Except(["--corsa", "--rain", "--hood", "--east", "--west", "--chase", "--fixed", "--profile",
+int metres = 0;
+var options = args.Skip(1).ToList();
+foreach (string option in options.Where(o => o.StartsWith("--metres=", StringComparison.Ordinal)).ToArray())
+{
+    if (metres != 0 || !int.TryParse(option.AsSpan(9), out metres) || metres <= 0 || options.Contains("--short"))
+        throw new ArgumentException("Choose --short or one positive --metres=N distance.");
+    options.Remove(option);
+}
+if (args.Length < 1 || options.Except(["--corsa", "--rain", "--hood", "--east", "--west", "--chase", "--fixed", "--profile",
     "--discrete", "--short", "--simulation", "--audio", "--progress"]).Any())
-    throw new ArgumentException("Expected a player directory and optional --corsa --rain --hood --east --west --chase --fixed --profile --discrete --short --simulation --audio --progress.");
+    throw new ArgumentException("Expected a player directory and optional --metres=N --corsa --rain --hood --east --west --chase --fixed --profile --discrete --short --simulation --audio --progress.");
 if (args.Count(a => a is "--corsa" or "--rain" or "--hood" or "--east" or "--west") > 1)
     throw new ArgumentException("Select only one stage.");
 int stage = args.Contains("--corsa") ? 1 : args.Contains("--rain") ? 2 : args.Contains("--hood") ? 3 :
@@ -52,7 +60,13 @@ if (locked)
     if (!source.Contains(match)) throw new InvalidOperationException("Cannot fix the internal scale on this player.");
     string script = source.Replace(match, "resolution: 'off|1', playback:");
     // Collect CPU samples separately from ordinary pacing runs. Profiling itself costs frame time.
-    if (profile) script = script.Replace("const profile = params.get('profile') === '1';", "const profile = true;");
+    if (profile)
+    {
+        const string draw = "game.Draw(is3D, resize(), yaw, moving ? remainder : 1);";
+        if (!script.Contains(draw)) throw new InvalidOperationException("Cannot time draws on this player.");
+        script = script.Replace("const profile = params.get('profile') === '1';", "const profile = true;")
+            .Replace(draw, "const startDraw = performance.now(); " + draw + " window.drawMs = performance.now() - startDraw;");
+    }
     await page.RouteAsync("**/main.js", r => r.FulfillAsync(new() { Body = script, ContentType = "text/javascript" }));
 }
 await page.GotoAsync(site.Url);
@@ -106,7 +120,7 @@ async Task<JsonElement?> AudioHealth() =>
     sound ? await page.EvaluateAsync<JsonElement>("() => mantisAudio()") : null;
 var audioBefore = await AudioHealth();
 var result = await page.EvaluateAsync<JsonElement>("""
-    ({limit, line, hood, progress, status}) => new Promise((resolve, reject) => {
+    ({limit, metres, line, hood, progress, status}) => new Promise((resolve, reject) => {
         let audio = status && JSON.parse(status);
         // Corsa Alta samples the lateral offset twice per metre. Mount Hood
         // samples the unwrapped tangent angle once per metre instead.
@@ -141,9 +155,9 @@ var result = await page.EvaluateAsync<JsonElement>("""
         // second keeps the mixer status call out of the per-frame hot path.
         const checkpoints = [], audioEvents = [], runtime = getDotnetRuntime(0);
         let nextKm = 0, nextAudio = 0, recentGap = 0, recentStation = 0;
-        function checkpoint(now, v) {
+        function checkpoint(now, v, final) {
             const s = v.station, elapsedMs = Math.round(now - samples[0]);
-            if (audio && (now >= nextAudio || v.finished)) {
+            if (audio && (now >= nextAudio || final)) {
                 const a = mantisAudio();
                 if (a.underruns !== audio.underruns || a.starvedFrames !== audio.starvedFrames)
                     audioEvents.push({station: Math.round(s), elapsedMs, underruns: a.underruns,
@@ -153,7 +167,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
                 recentGap = 0;
                 nextAudio = now + 1000;
             }
-            if (s < nextKm && !v.finished) return;
+            if (s < nextKm && !final) return;
             const fps = elapsedMs ? +((samples.length - 1) * 1000 / elapsedMs).toFixed(2) : null;
             const wasmMiB = runtime.localHeapViewF32().buffer.byteLength / 1048576;
             checkpoints.push({station: Math.round(s), elapsedMs, fps, wasmMiB, impacts: v.impacts,
@@ -196,13 +210,19 @@ var result = await page.EvaluateAsync<JsonElement>("""
                     : hood ? (aim - v.heading - .06*delta) * (.96 + .0044*u*u)
                     : (aim - v.heading - .067*delta) * (.86 + .004*u*u));
                 pad.axes[1] = -stick((goal - u) * .65);
+                const final = v.finished || now > limit || (metres > 0 && s >= metres);
                 if (ticks > 0) {
                     texturesAtGo ??= {...window.mantisAssets?.textures};
                     firstDraw ??= last;
-                    if (samples.length % 10 === 0 && window.mantisProfile) {
-                        const {frame, submissionMs, uploadMs, drawCalls, passes} = window.mantisProfile;
+                    // Preserve the expensive frames even when they fall between periodic samples.
+                    const gap = samples.length ? now - samples.at(-1) : 0;
+                    if (window.mantisProfile && (samples.length % 10 === 0 || gap > 40)) {
+                        const {frame, submissionMs, uploadMs, uploadedBytes, drawCalls, passes,
+                            allocatedBytes, collections, fullCollections} = window.mantisProfile;
                         if (passes && frame !== cpu.at(-1)?.frame)
-                            cpu.push({frame, station:s, submissionMs, uploadMs, drawCalls,
+                            cpu.push({frame, station:s, gapMs:+gap.toFixed(2), drawMs:+window.drawMs.toFixed(2),
+                                submissionMs, uploadMs, uploadedBytes, drawCalls, allocatedBytes, collections, fullCollections,
+                                shadowRedraws:passes.shadow?.cascades?.filter(c=>c.redrawn).length,
                                 shadow:passes.shadow?.cpuMs, views:passes.views?.cpuMs,
                                 depth:passes.depth?.cpuMs, color:passes.color?.cpuMs,
                                 postProcess:passes.postProcess?.cpuMs});
@@ -226,10 +246,10 @@ var result = await page.EvaluateAsync<JsonElement>("""
                         if (ms > 50) slow.push({ms: +ms.toFixed(2), station: +s.toFixed(2), held});
                     }
                     samples.push(at);
-                    if (s >= nextKm || (audio && now >= nextAudio) || v.finished) checkpoint(now, v);
+                    if (s >= nextKm || (audio && now >= nextAudio) || final) checkpoint(now, v, final);
                 }
                 held = false;
-                if (v.finished || now > limit) {
+                if (final) {
                     clearInterval(watchdog);
                     // A callback can miss a counter change. Report submissions
                     // over the same interval separately from callback timing.
@@ -243,7 +263,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
         pad.axes[1] = -1;
         drive();
     })
-    """, new { limit = args.Contains("--short") ? 22000 : ProjectGame.DriverLimit(stage),
+    """, new { metres, limit = args.Contains("--short") ? 22000 : ProjectGame.DriverLimit(stage),
         line = ProjectGame.DriverSurvey(stage), hood = stage >= 3, progress, status = audioBefore?.GetRawText() });
 var audioAfter = await AudioHealth();
 var cpu = result.GetProperty("cpu");
@@ -252,7 +272,9 @@ if (result.GetProperty("vehicle").GetProperty("camera").GetInt32() != (chase ? 0
     throw new InvalidOperationException("Unexpected driving camera.");
 if (result.GetProperty("vehicle").GetProperty("stage").GetInt32() != stage)
     throw new InvalidOperationException("Unexpected driving stage.");
-if (!args.Contains("--short") && !result.GetProperty("vehicle").GetProperty("finished").GetBoolean())
+if (metres > 0 && result.GetProperty("vehicle").GetProperty("station").GetDouble() < metres)
+    throw new InvalidOperationException($"Car did not reach {metres} m.");
+if (!args.Contains("--short") && metres == 0 && !result.GetProperty("vehicle").GetProperty("finished").GetBoolean())
     throw new InvalidOperationException("Driving time expired before the finish.");
 if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors));
 var samples = result.GetProperty("samples").Deserialize<double[]>()!;

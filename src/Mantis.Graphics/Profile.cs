@@ -41,6 +41,12 @@ public partial class GpuHost
             json.WriteString("driver", Driver);
             json.WriteNumber("simulationMs", simulationMs);
             json.WriteNumber("submissionMs", t.SubmissionMs);
+            if (OperatingSystem.IsBrowser())
+            {
+                json.WriteNumber("allocatedBytes", GC.GetTotalAllocatedBytes(false));
+                json.WriteNumber("collections", GC.CollectionCount(0));
+                json.WriteNumber("fullCollections", GC.CollectionCount(GC.MaxGeneration));
+            }
             json.WriteNumber("waitMs", t.WaitMs);
             json.WriteNumber("uploadMs", t.UploadMs);
             json.WriteNumber("uploadedBytes", UploadedBytes);

@@ -259,6 +259,10 @@ public sealed partial class ProjectGame
         return [Strip(path, true), Strip(banks, false)];
     }
 
+    // All cells use the same masked pine mesh. Keep whole cells and background
+    // groves in one buffer, so a single tree crossing its LOD threshold only
+    // repacks the smaller group of individual crowns.
+    SceneryGroup? horizonCards, transitionCards;
     readonly List<Batch> farBanks = [];
     void DistantPass(Scene scene, int first, int last, int near, int far, float s, int distanceLimit, float behind, float detail)
     {
@@ -283,9 +287,10 @@ public sealed partial class ProjectGame
         for (int i = first; i <= last; i++)
         {
             var land = ForestCell(i);
-            var group = GroupFor(land.Pines);
-            if (land.Pines.Instances.Length != 0) IncludeScenery(group, land.Pines.Instances);
-            if (land.Trees != null) DrawStand(land.Trees, i * 100, s, behind, detail, group, probe);
+            var horizon = horizonCards ??= new(land.Pines);
+            if (land.Pines.Instances.Length != 0) IncludeScenery(horizon, land.Pines.Instances);
+            if (land.Trees != null)
+                DrawStand(land.Trees, i * 100, s, behind, detail, horizon, transitionCards ??= new(land.Pines), probe);
             if (i >= near && i <= far) continue;
             var ground = land.Ground ??= HorizonGround(i * 100, land.Widths);
             scene.Batches.Add(ground[0]);

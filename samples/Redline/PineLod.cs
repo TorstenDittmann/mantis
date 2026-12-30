@@ -117,13 +117,14 @@ public sealed partial class ProjectGame
         return new([.. sites], [.. sites.Select(t => t.Card[0])]);
     }
 
-    void DrawStand(Stand stand, int start, float station, float behind, float detail, SceneryGroup cards, bool probe)
+    void DrawStand(Stand stand, int start, float station, float behind, float detail,
+        SceneryGroup horizon, SceneryGroup transitions, bool probe)
     {
         float gap = start - station;
         if (gap < -behind - 100 || stand.Sites.Length == 0) return;
         if (gap >= 316 * detail)
         {
-            IncludeScenery(cards, stand.Cards);
+            IncludeScenery(horizon, stand.Cards);
             return;
         }
         float cell = Round(station / LightSpacing) * LightSpacing;
@@ -134,7 +135,7 @@ public sealed partial class ProjectGame
             float range = Abs(distance) / detail;
             if (range >= tree.CardAt)
             {
-                IncludeScenery(cards, tree.Card);
+                IncludeScenery(transitions, tree.Card);
                 continue;
             }
             var mesh = range < tree.MiddleAt ? tree.Near : range < tree.CoarseAt ? tree.Middle : tree.Coarse;
