@@ -1,0 +1,17 @@
+<Project>
+  <!-- Opt in for the Redline player only via CustomAfterMicrosoftCommonTargets.
+       These are the Mono browser SDK 11.0.1 item names. Mixed AOT keeps the
+       game and web host in the interpreter, including the opening scene.
+       CoreLib provides allocation and runtime wrappers needed at link time. -->
+  <Target Name="SelectMantisAssemblies" BeforeTargets="_WasmAotCompileApp"
+          Condition="'$(_WasmShouldAOT)' == 'true'">
+    <ItemGroup>
+      <_AOT_InternalForceInterpretAssemblies Include="@(_WasmAssembliesInternal)"
+          Condition="'%(_WasmAssembliesInternal.Filename)' != 'Mantis.Gpu'
+                 and '%(_WasmAssembliesInternal.Filename)' != 'Mantis.Graphics'
+                 and '%(_WasmAssembliesInternal.Filename)' != 'Mantis.Rendering'
+                 and '%(_WasmAssembliesInternal.Filename)' != 'System.Private.CoreLib'" />
+    </ItemGroup>
+    <Message Text="Interpreting @(_AOT_InternalForceInterpretAssemblies)" Importance="high" />
+  </Target>
+</Project>
