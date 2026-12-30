@@ -15,6 +15,7 @@ public sealed partial class ProjectGame
     sealed record RoadStrip(float At, Batch Near, Mesh? Middle, Mesh? Far, float Radius, float Margin,
         BatchBounds? DetailBounds = null)
     {
+        public readonly float MiddleAt = Middle != null && DetailBounds != null ? 27 + 6 * Sin(At) : 34;
         public SceneryGroup? LastGroup;
     }
     sealed class RoadSection
@@ -113,7 +114,13 @@ public sealed partial class ProjectGame
 
     static readonly float[] roadCross = [-4.55f, -4.1f, -3.8f, -2, -1.4f, -1, -.6f, 0, .6f, 1, 1.4f, 2, 3.8f, 4.1f, 4.55f];
     static readonly float[] bankCross = [4.55f, 5, 6, 7, 8, 10, 13, 17, 24, 32, 45, 58, 74, 95, 125, 155];
-    static readonly uint[] roadTriangles = StripIndices(roadCross.Length), bankTriangles = StripIndices(bankCross.Length);
+    static readonly uint[] roadTriangles = StripIndices(roadCross.Length), bankTriangles = BothBanks();
+    static uint[] BothBanks()
+    {
+        var side = StripIndices(bankCross.Length);
+        uint offset = (uint)(101 * bankCross.Length);
+        return [.. side, .. side.Select(i => i + offset)];
+    }
 
     static uint[] StripIndices(int columns)
     {
@@ -135,7 +142,7 @@ public sealed partial class ProjectGame
     }
 
     // Cross-sections share their end rows. Darker wheel tracks fade into the loose shoulders.
-    void GroundRows(int start, int side, Vertex[] vertices, int first, int end)
+    void GroundRows(int start, int side, Vertex[] vertices, int first, int end, int offset = 0)
     {
         var cross = side == 0 ? roadCross : bankCross;
         int n = cross.Length;
@@ -208,7 +215,7 @@ public sealed partial class ProjectGame
                     if (normal != default) normal = Vector3.TransformNormal(normal, CreateRotationY(-sample.W));
                     if (side != 0) uv = new(pos.X / 5, pos.Z / 5);
                 }
-                vertices[(s - start) * n + j] = new(pos, normal, new(tint * shade, 1), uv);
+                vertices[offset + (s - start) * n + j] = new(pos, normal, new(tint * shade, 1), uv);
             }
         }
     }
@@ -217,8 +224,9 @@ public sealed partial class ProjectGame
     {
         int n = side == 0 ? roadCross.Length : bankCross.Length;
         // Reuse neighbouring samples on the interior, correcting for road curvature.
+        for (int start = 0; start < vertices.Length; start += 101 * n)
         for (int row = 1; row < 100; row++)
-            for (int i = row * n + 1; i < (row + 1) * n - 1; i++)
+            for (int i = start + row * n + 1; i < start + (row + 1) * n - 1; i++)
             {
                 var across = vertices[i + 1].Position - vertices[i - 1].Position;
                 var along = vertices[i + n].Position - vertices[i - n].Position;
@@ -474,7 +482,12 @@ public sealed partial class ProjectGame
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float d = side * (4.31f + seed.NextSingle() * 1.45f);
-                    if (j % 3 != 1) Place(j % 8 == 0 ? meadow : tuft, At(s, d, Rise(s, d) - .034f), .74f + seed.NextSingle() * .81f, s * 1.7f, tint, near);
+                    if (j % 3 != 1)
+                    {
+                        float scale = .74f + seed.NextSingle() * .81f;
+                        if (!hood || KeepPlant((int)s, side, 0))
+                            Place(j % 8 == 0 ? meadow : tuft, At(s, d, Rise(s, d) - .034f), scale, s * 1.7f, tint, near);
+                    }
                     for (int n = 0; n < 7; n++)
                     {
                         float edge = side * ((alta ? 4.18f : 3.73f) + seed.NextSingle() * 1.12f);
@@ -504,7 +517,7 @@ public sealed partial class ProjectGame
         // direct seek the caller exhausts the very same steps in the same order.
         IEnumerator<bool> BuildSection(int start, RoadSection section)
         {
-            var rng = new Random(142 + car.Stage + (start + 100) * 117);
+            var rng = SectionSeed(car.Stage, start);
             var cover = new Random(3669 + start);
             Dictionary<Mesh, List<Instance>> groups = new();
             Dictionary<Mesh, List<Instance>> mapped = new();
@@ -542,15 +555,18 @@ public sealed partial class ProjectGame
                 if (!groups.TryGetValue(mesh, out var list)) groups[mesh] = list = [];
                 list.Add(new(CreateRotationX(PI / 2) * CreateRotationY(angle) * CreateTranslation(at), mesh == wood ? Vector4.One : new(.52f, .305f, .14f, 1)));
             }
-            foreach (int side in new[] { 0, -1, 1 })
+            // Both banks have the same material. Build into a single buffer
+            // without joining the two edges across the road.
+            for (int surface = 0; surface <= 1; surface++)
             {
-                var vertices = new Vertex[101 * (side == 0 ? roadCross.Length : bankCross.Length)];
-                for (int row = 0; row < 101; row += 21)
+                var vertices = new Vertex[101 * (surface == 0 ? roadCross.Length : 2 * bankCross.Length)];
+                for (int side = -surface; side <= surface; side += 2)
+                for (int row = 0; row < 101; row += 14)
                 {
-                    GroundRows(start, side, vertices, row, Math.Min(101, row + 21));
+                    GroundRows(start, side, vertices, row, Math.Min(101, row + 14), side > 0 ? 101 * bankCross.Length : 0);
                     yield return true;
                 }
-                Add(Ground(vertices, side == 0 ? roadSurface : verge, side), default, Vector4.One);
+                Add(Ground(vertices, surface == 0 ? roadSurface : verge, surface), default, Vector4.One);
                 yield return true;
             }
             Mesh? markings = null;
@@ -632,14 +648,12 @@ public sealed partial class ProjectGame
                     Vector3 Plant(float offset, float y = 0) => At(s, side * offset, Rise(s, side * offset) + y);
                     // Nearby trees share a tint, with smaller differences between
                     // individual crowns. The stage seed and placement stay intact.
-                    float patchTone = .5f + .31f * Sin(.127f * s + side) + .19f * Sin(4.61f * s + 2.91f * side);
+                    float patchTone = PatchTone(s, side);
                     Vector4 tint = car.Stage switch
                     {
                         1 => Vector4.Lerp(new(.572f, .615f, .262f, 1), new(1.14f, .946f, .476f, 1), patchTone),
                         2 => Vector4.Lerp(new(1.25f, .85f, .55f, 1), new(1.65f, 1.02f, .41f, 1), patchTone),
-                        4 => Vector4.Lerp(new(.72f, .79f, .58f, 1), new(.994f, .993f, .67f, 1), patchTone),
-                        >= 3 => Vector4.Lerp(new(.652f, .828f, .782f, 1), new(.914f, 1.052f, 1.051f, 1), patchTone),
-                        _ => Vector4.Lerp(new(.79f, .9f, .98f, 1), new(1.19f, 1.13f, .81f, 1), patchTone)
+                        _ => PineTint(car.Stage, patchTone)
                     };
                     if (alta)
                     {
@@ -708,6 +722,7 @@ public sealed partial class ProjectGame
                         if (side == 1 && (s - start + 1) % 10 == 0) yield return true;
                         continue;
                     }
+                    var species = DrawSpecies(rng, car.Stage, s, side);
                     if (!hood && s % 14 == 0 && s > 20)
                     {
                         var leaves = car.Stage == 2
@@ -715,12 +730,6 @@ public sealed partial class ProjectGame
                             : Vector4.Lerp(new(.37f, .57f, .35f, 1), new(.66f, .77f, .31f, 1), patchTone);
                         Place(s % 28 == 0 ? maple : plane, Plant(d, -.35f), k * .95f, s, leaves, groups);
                     }
-                    else if (s % 2 == 0 && RoadTree(car.Stage, s, side))
-                        Add(trees[hood && s % 6 == 0 ? 0 : Math.Min(2, rng.Next(4))], Plant(d, -.55f), tint, yaw: s,
-                            size: hood ? new(k * 1.05f, k, k * 1.05f) : new(k * 1.45f, k, k * 1.45f));
-                    if (s % 3 == 0 && (!hood || HoodGrove(s, side) && s % 2 == 0))
-                        Add(far[Math.Abs(s / 3) % 2], Plant(d + 6 + 4 * Sin(.47f * s), -.73f), tint * new Vector4(.78f, .83f, .79f, 1), yaw: s * .73f, size: new(k * 1.52f, k * 1.18f, k * 1.52f));
-                    if (s % 3 == 0 && (!hood || HoodGrove(s, side))) Add(far[rng.Next(3)], Plant(d + 22, -2), tint, yaw: -s, size: new(k * 2.1f, k * 1.25f, k * 2.1f));
                     if (s % 300 == 87 && (!hood || s % 1500 == 87 && Abs(Bend(s)) < .17f) && side == (s / 300 % 2 == 0 ? -1 : 1))
                     {
                         float yaw = -Atan(Slope(s));
@@ -737,13 +746,13 @@ public sealed partial class ProjectGame
                     if (s % 11 == 0) Add(stone, Plant(6.7f, -.1f), Vector4.One, k * .55f, s);
                     if (s % 19 == 0) Add(stump, Plant(7, -.12f), Vector4.One, k, s);
                     if (s % 23 == 0) Add(rock, Plant(12, -.47f * k), tint, k * .85f, s);
-                    if (s % 3 == 0)
+                    if (s % 3 == 0 && (!hood || KeepPlant(s, side, 1)))
                     {
                         float standAt = 7.8f + 1.86f * Cos(.34f * s);
                         Add(fern, Plant(standAt, -.05f), tint, k * 2.38f, s * .75f);
                         Add(fern, Plant(standAt + 1.28f, -.09f), tint, k * 1.78f, s * .62f);
                     }
-                    if (s % 2 == 0) Add(fern, Plant(5.3f + rng.NextSingle() * 1.25f), tint, k * 1.5f, s);
+                    if (s % 2 == 0 && (!hood || KeepPlant(s, side, 2))) Add(fern, Plant(5.3f + species.Fern * 1.25f), tint, k * 1.5f, s);
                     float patch = .5f + .26f * Sin(.69f * s + side) + .24f * Sin(.17f * s - side);
                     for (int i = 0; i < 3; i++)
                     {
@@ -755,12 +764,13 @@ public sealed partial class ProjectGame
                             2 => new Vector4(.41f, .22f, .064f, 1),
                             _ => new Vector4(.205f, .26f, .073f, 1)
                         };
-                        Add(grass, blade, tone, (.48f + patch) * (.47f + cover.NextSingle()), s + i * 2.1f);
+                        float scale = (.48f + patch) * (.47f + cover.NextSingle());
+                        if (!hood || KeepPlant(s, side, 4 + i)) Add(grass, blade, tone, scale, s + i * 2.1f);
                     }
                     if (s % 5 == 0)
                     {
                         float off = 7 + 8 * cover.NextSingle();
-                        Add(fern, Plant(off, -.18f), tint, 2.4f * k, s * .113f);
+                        if (!hood || KeepPlant(s, side, 3)) Add(fern, Plant(off, -.18f), tint, 2.4f * k, s * .113f);
                         if (cover.NextSingle() > .48f)
                             Add(boulder, Plant(off + 2, -.68f * k), tint, yaw: s * .79f, size: new(1.2f * k, .92f * k, k));
                         else
@@ -880,13 +890,13 @@ public sealed partial class ProjectGame
                         fixedParts.Add(batch);
                     continue;
                 }
-                Mesh? middle = kind switch { 1 => mediumPine, 2 => mediumYoung, _ => null };
+                Mesh? middle = mesh == fern ? distantFern ??= FarFern(mesh) : kind switch { 1 => mediumPine, 2 => mediumYoung, _ => null };
                 Mesh? distant = kind switch { 0 => far[0], 1 => far[1], 2 => sapling, _ => leaves ? DistantCrown(mesh) : null };
                 float radius = backdrop || treeTrunk ? float.PositiveInfinity : branches ? 128 : leaves ? 84 : canopy ? 70 :
-                    mesh == bolt ? 34 : mesh == grass ? 55 : mesh == fern ? 62 : 88;
+                    mesh == bolt ? 34 : mesh == grass ? 56 : mesh == fern ? 90 : 98;
                 // These are visibility intervals, not draws. Use narrow intervals
                 // near the road to keep the nearest tree from switching late.
-                int span = backdrop ? 50 : kind >= 0 || mesh == fern || mesh == grass || mesh == bolt ? 10 : 20;
+                int span = backdrop ? 50 : kind >= 0 || small ? 5 : 20;
                 int first = 0;
                 while (first < instances.Count)
                 {
@@ -904,7 +914,10 @@ public sealed partial class ProjectGame
                         ShadowCascades = mesh == bolt || mesh == grass ? 1 :
                             mesh == fern || mesh == stone || mesh == stump ? 3 : Batch.AllCascades
                     };
-                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, radius, 0,
+                    // Offset small-object thresholds between strips so the
+                    // verge does not gain a whole row of plants at once.
+                    float limit = small ? radius * (1 + .095f * Sin(end * 3.743f)) : radius;
+                    section.roadside.Add(new(end - span * .5f, batch, middle, distant, limit, 0,
                         small ? DetailBounds(batch) : null));
                     first = next;
                 }

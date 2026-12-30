@@ -107,7 +107,7 @@ public sealed partial class ProjectGame
         int last = Math.Min(Length / 100 + 1, (int)Floor((s + ahead) / 100));
         int distanceLimit = _detail switch { Detail.Low => 430, Detail.Medium => 575, Detail.Ultra => 920, _ => 745 };
         int skylineEnd = Math.Min(Length / 100 + 1, (int)Floor((s + distanceLimit) / 100));
-        DistantPass(scene, Math.Max(-1, first - 1), skylineEnd, first, last);
+        DistantPass(scene, Math.Max(-1, first - 1), skylineEnd, first, last, s, distanceLimit, behind, detail);
 
         // Bound the working set even on a 26 km run or after a replay seek.
         // Keep the first four slots hot for immediate retry and stage select.
@@ -137,7 +137,7 @@ public sealed partial class ProjectGame
                 if (distance < -behind - strip.Margin || distance > ahead + strip.Margin) continue;
                 float range = Abs(distance) / detail;
                 var mesh = range >= strip.Radius ? strip.Far :
-                    range > 34 && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
+                    range > strip.MiddleAt && strip.Middle != null ? strip.Middle : strip.Near.Mesh;
                 if (mesh == null) continue;
                 if (!reverseView && strip.DetailBounds is { } box &&
                     !Geometry.Visible(box.Min, box.Max, scene.ViewProjection)) continue;
@@ -173,6 +173,46 @@ public sealed partial class ProjectGame
         }
         foreach (var group in activeGroups) scene.Batches.Add(group.Finish());
         activeGroups.Clear();
+    }
+
+    // The fern scan is a set of disconnected fronds. Retain whole fronds
+    // instead of dropping individual faces, which tears the alpha mask.
+    Mesh? distantFern;
+    static Mesh FarFern(Mesh mesh)
+    {
+        var links = Enumerable.Range(0, mesh.VertexCount).ToArray();
+        int Root(int i)
+        {
+            while (links[i] != i) i = links[i] = links[links[i]];
+            return i;
+        }
+        var source = mesh.Indices;
+        for (int i = 0; i < source.Length; i += 3)
+        {
+            int root = Root((int)source[i]);
+            links[Root((int)source[i + 1])] = root;
+            links[Root((int)source[i + 2])] = root;
+        }
+        var counts = new int[links.Length];
+        for (int i = 0; i < source.Length; i += 3) counts[Root((int)source[i])]++;
+        var keep = new bool[links.Length];
+        int faces = 0;
+        foreach (int id in Enumerable.Range(0, counts.Length).OrderByDescending(i => counts[i]))
+        {
+            keep[id] = true;
+            faces += counts[id];
+            if (faces >= source.Length / 8) break;
+        }
+        if (faces * 3 >= source.Length) return mesh;
+        var indices = new uint[faces * 3];
+        for (int i = 0, at = 0; i < source.Length; i += 3)
+            if (keep[Root((int)source[i])])
+            {
+                indices[at++] = source[i];
+                indices[at++] = source[i + 1];
+                indices[at++] = source[i + 2];
+            }
+        return mesh.WithTriangles(new(mesh.Vertices, indices));
     }
 
     readonly Dictionary<Mesh, Mesh> distantCrowns = [];

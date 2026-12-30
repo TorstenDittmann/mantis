@@ -94,7 +94,8 @@ return await Check.Run(() =>
         int index = 0;
         float boundary = length / 200 * 100;
         Mesh[]? previous = null;
-        foreach (float mark in new[] { 98f, 102f, length / 3f - 20, boundary - 2, boundary + 2,
+        HashSet<Vector2>? crowns = null, coarse = null;
+        foreach (float mark in new[] { 98f, 102f, 350f, 510f, length / 3f - 20, boundary - 2, boundary + 2,
             2 * length / 3f - 20, length - 50, length })
         {
             while (game.Tick < run.LastTick)
@@ -131,6 +132,25 @@ return await Check.Run(() =>
             if (mark == 102 || mark == boundary + 2)
                 Check.That(strips.Intersect(previous!).Count() >= 2, $"Lost the road at {station} m.");
             previous = strips;
+
+            // Follow the same individual trees across two LOD boundaries.
+            // Poses are recomputed on a cold seek, so compare world roots,
+            // not the generated array identities. Ignore Y (card skirt).
+            HashSet<Vector2> Roots(Func<Mesh, bool> select) => scene.Batches
+                .Where(b => select(b.Mesh)).SelectMany(b => b.Instances)
+                .Select(i => new Vector2(i.Model.M41, i.Model.M43)).ToHashSet();
+            if (mark == 98)
+                crowns = Roots(m => m.VertexCount == 18 && m.Maps?.Alpha == AlphaMode.Mask);
+            if (mark == 350)
+                coarse = Roots(m => m.Source?.Part is "fir-tall-3" or "fir-wide-3" or "fir-young-3");
+            if (mark == 510)
+            {
+                var close = Roots(m => m.Source?.Part is "fir-tall-2" or "fir-wide-2" or "fir-young-2"
+                    or "fir-wide-1" or "fir-young-1");
+                int retained = close.Intersect(coarse!).Intersect(crowns!).Count();
+                Check.That(retained >= 12, $"SS {stage + 1}, only {retained} matching tree positions across LODs.");
+                Console.WriteLine($"SS {stage + 1}, {retained} matching tree positions from silhouette to detailed scan.");
+            }
         }
         Console.WriteLine($"SS {stage + 1}, verified section changes, timing gates, midpoint and finish at {length} m.");
     }

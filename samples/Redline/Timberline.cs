@@ -21,6 +21,7 @@ public sealed partial class ProjectGame
         List<uint> triangles = [];
         for (int view = 0; view < 3; view++)
         {
+            float tip = .12f;
             void Dab(float x, float y, float light, bool bark = false)
             {
                 int u = (int)x + width / 2, v = (int)y;
@@ -30,6 +31,10 @@ public sealed partial class ProjectGame
                 rgba[start + 1] = (byte)((bark ? 74 : 106) * light);
                 rgba[start + 2] = (byte)((bark ? 59 : 77) * light);
                 rgba[start + 3] = 255;
+                // Tighten the cutout towards the crown. Preserve every twig
+                // with two texels of padding for the mip chain.
+                float reach = (Abs(u - width / 2) + 2f) / (width / 2);
+                tip = Max(tip, 1 - (1 - reach) * h / (v + 1));
             }
             for (int y = 2; y < h - 4; y++)
                 for (int x = -3; x <= 3; x++)
@@ -69,10 +74,11 @@ public sealed partial class ProjectGame
             for (int j = 0; j < 2; j++)
             for (int i = 0; i < 3; i++)
             {
-                Vector3 edge = right * (i - 1);
+                float horizontal = (i - 1) * (j == 0 ? 1 : tip);
+                Vector3 edge = right * horizontal;
                 points.Add(new(edge * 5.21f + Vector3.UnitY * (j * 21 - 1.8f),
                     Vector3.Normalize(edge * .32f + Vector3.UnitY),
-                    new Vector4(new Vector3(.52f + .67f * j), 1), new((view + .5f * i) / 3, 1 - j)));
+                    new Vector4(new Vector3(.52f + .67f * j), 1), new((view + .5f * (horizontal + 1)) / 3, 1 - j)));
             }
             for (uint i = first; i < first + 2; i++)
                 triangles.AddRange([i, i + 1, i + 3, i + 3, i + 1, i + 4, i + 3, i + 1, i, i + 4, i + 1, i + 3]);
@@ -85,93 +91,207 @@ public sealed partial class ProjectGame
         };
     }
 
-    sealed record Landscape(Batch Pines, Batch Trail, Batch Banks);
-    readonly Dictionary<(int, int), Landscape> landscapeCells = [];
+    // Pin the starts for the route picker. Only a moving set of cells is
+    // needed beyond them. Build banks separately from pines so the first
+    // detailed cells don't also prepare invisible low-detail meshes.
+    sealed class Landscape(Batch pines, float[] widths, Stand? trees)
+    {
+        public readonly Batch Pines = pines;
+        public readonly float[] Widths = widths;
+        public readonly Stand? Trees = trees;
+        public Batch[]? Ground;
+    }
+    readonly Landscape?[,] forestStarts = new Landscape[Names.Length, 11];
+    readonly Dictionary<int, Landscape> forestRoad = [];
+    int forestStage = -1;
+
+    Landscape ForestCell(int cell)
+    {
+        if (cell < 10)
+            return forestStarts[car.Stage, cell + 1] ??= Outskirts(cell * 100);
+        if (!forestRoad.TryGetValue(cell, out var land))
+            forestRoad[cell] = land = Outskirts(cell * 100);
+        return land;
+    }
 
     Landscape Outskirts(int start)
     {
         bool hood = car.Stage >= 3;
+        // Share the hairpin tests between trees and terrain. Sample the
+        // road's clearance every ten metres, once for each side.
+        float[] widths = new float[22];
+        for (int j = 0; j <= 10; j++)
+        {
+            int station = start + 10 * j;
+            Vector4 row = hood ? Traverse(car.Stage, station) : default;
+            widths[2 * j] = hood ? BankWidth(row, station, -1) : 155;
+            widths[2 * j + 1] = hood ? BankWidth(row, station, 1) : 155;
+        }
         var random = new Random(unchecked((start + 500) * 733 + car.Stage * 2621));
         float R() => random.NextSingle();
-        List<Instance> trees = [];
         int count = hood ? 48 : 15;
+        List<Instance> trees = new(count * 2);
+        Vector4 tint = car.Stage switch
+        {
+            1 => new(1.34f, 1.26f, .83f, 1),
+            2 => new(1.26f, .88f, .56f, 1),
+            4 => new(1.19f, 1.14f, .76f, 1),
+            _ => new(.86f, 1.02f, .88f, 1)
+        };
         for (int side = -1; side <= 1; side += 2)
         for (int k = 0; k < count; k++)
         {
-            float s = start + (k + R()) * 100 / count;
+            float offset = (k + R()) * 100 / count;
+            float s = start + offset;
             float opening = Sin(.014f * s + 1.5f * side) + .51f * Sin(.032f * s + 2 * car.Stage);
             float d = hood ? 23 + 66 * Pow(R(), 1.5f) : 26 + 43 * R();
             if (car.Stage == 1 && (side * AltaBank(s) > 0 || k % 3 == 0)) continue;
             if (opening < -.58f && d < 67 && s > 105) continue;
-            if (hood && d > BankWidth(Traverse(car.Stage, s), (int)s, side) - 3) continue;
+            int row = Math.Min(9, (int)(offset / 10)), index = 2 * row + (side + 1) / 2;
+            if (hood && d > float.Lerp(widths[index], widths[index + 2], offset / 10 - row) - 3) continue;
             float x = d * side, ratio = .58f + .59f * R() + .13f * Sin(.106f * s);
             float extent = ratio * (.78f + R() * .45f);
             float shade = .59f + .49f * R();
-            Vector4 tint = car.Stage switch
-            {
-                1 => new(1.34f, 1.26f, .83f, 1),
-                2 => new(1.26f, .88f, .56f, 1),
-                4 => new(1.19f, 1.14f, .76f, 1),
-                _ => new(.86f, 1.02f, .88f, 1)
-            };
+            float yaw = R() * Tau;
+            if (hood && !KeepPlant(start + k, side, 9)) continue;
             Vector3 basePoint = MapPoint(At(s, x, Rise(s, x) - .58f));
-            trees.Add(new(CreateScale(extent, ratio, extent) * CreateRotationY(R() * Tau) * CreateTranslation(basePoint),
+            trees.Add(new(CreateScale(extent, ratio, extent) * CreateRotationY(yaw) * CreateTranslation(basePoint),
                 tint * new Vector4(shade, shade, shade, 1)));
         }
-        var pines = new Batch(Timberline.Value, [.. trees]) { Passes = RenderPass.Color, Layers = 4, StaticTransforms = true };
-        // Keep the same surface maps in view along straights, past the full
-        // geometry. The lower ribbon is hidden where detailed sections meet.
-        Batch Strip(bool road)
+        return new(new Batch(Timberline.Value, [.. trees])
+            { Passes = RenderPass.Color, Layers = 4, StaticTransforms = true }, widths, car.Stage == 1 ? null : GrowStand(start));
+    }
+
+    // End rows have the identical positions, normals and texture coordinates
+    // as the detailed road. Inside, retain the crown, shoulders and hillside
+    // cut, joining the two grids with fans at their shared columns.
+    static readonly int[] trailColumns = [0, 7, 14], hillColumns = [0, 5, 8, 10, 12, 13, 14, 15];
+    static readonly Lazy<uint[]> trailFaces = new(() => HorizonFaces(false)), hillFaces = new(() => HorizonFaces(true));
+    static int HorizonCount(bool bank) => bank ? bankCross.Length * 2 + 9 * hillColumns.Length
+        : roadCross.Length * 2 + 9 * trailColumns.Length;
+
+    static uint[] HorizonFaces(bool bank)
+    {
+        int width = bank ? bankCross.Length : roadCross.Length;
+        List<uint> faces = [];
+        for (int side = bank ? -1 : 0; side <= (bank ? 1 : 0); side += 2)
         {
-            List<Vertex> vertices = [];
-            List<uint> indices = [];
-            for (int k = 0; k <= 25; k++)
+            int[] cols = bank ? hillColumns : trailColumns;
+            int Column(int k) => side < 0 ? width - 1 - cols[cols.Length - k - 1] : cols[k];
+            int first = side > 0 ? HorizonCount(true) : 0;
+            for (int row = 0; row < 10; row++)
             {
-                int s = start + 4 * k;
-                Vector4 p = hood ? Traverse(car.Stage, s) : default;
-                float bankA = hood ? BankWidth(p, s, -1) : 94, bankB = hood ? BankWidth(p, s, 1) : 94;
-                float pitch = .5f * (Height(s+1) - Height(s-1));
-                int n = road ? 2 : 6;
-                for (int j = 0; j < n; j++)
+                int n = row == 0 ? width : cols.Length, m = row == 9 ? width : cols.Length;
+                for (int a = 0, b = 0; a < n - 1 || b < m - 1;)
                 {
-                    float x = road ? (j == 0 ? -4.55f : 4.55f) : j switch
+                    uint u = (uint)(first + a), v = (uint)(first + n + b);
+                    if (b == m - 1 || a < n - 1 && (row == 0 ? a + 1 : Column(a + 1)) <= (row == 9 ? b + 1 : Column(b + 1)))
                     {
-                        0 => -bankA, 1 => -Min(bankA - 1, 20), 2 => -4.55f, 3 => 4.55f, 4 => Min(bankB - 1, 20), _ => bankB
+                        faces.AddRange([u, u + 1, v]);
+                        a++;
+                    }
+                    else
+                    {
+                        faces.AddRange([u, v + 1, v]);
+                        b++;
+                    }
+                }
+                first += n;
+            }
+        }
+        return [.. faces];
+    }
+
+    Batch[] HorizonGround(int start, float[] widths)
+    {
+        bool hood = car.Stage >= 3;
+        var path = new Vertex[HorizonCount(false)];
+        var banks = new Vertex[2 * HorizonCount(true)];
+        for (int side = -1; side <= 1; side++)
+        {
+            var columns = side == 0 ? trailColumns : hillColumns;
+            var cross = side == 0 ? roadCross : bankCross;
+            var target = side == 0 ? path : banks;
+            int at = side > 0 ? HorizonCount(true) : 0;
+            var seam = new Vertex[cross.Length];
+            GroundRows(start, side, seam, 0, 1);
+            seam.CopyTo(target, at);
+            at += seam.Length;
+            for (int row = 1; row <= 9; row++)
+            {
+                int s = start + row * 10;
+                float width = widths[2 * row + (side + 1) / 2];
+                Vector4 p = hood ? Traverse(car.Stage, s) : default;
+                float pitch = .5f * (Height(s + 1) - Height(s - 1));
+                Vector3 normal = Vector3.Normalize(new(-Sin(p.W) * pitch, 1, Cos(p.W) * pitch));
+                for (int j = 0; j < columns.Length; j++)
+                {
+                    float d = cross[columns[side < 0 ? columns.Length - 1 - j : j]];
+                    float x = side == 0 ? d : d * side;
+                    if (hood && side != 0 && d > 7)
+                        x = side * (7 + (width - 7) * (d - 7) / (width - 7 + (155 - width) * (d - 7) / 148));
+                    Vector3 pos = MapPoint(At(s, x, Rise(s, x)));
+                    if (hood && d > 94) pos.Y -= 160 * Pow((d - 94) / 61, 2.25f);
+                    Vector2 uv = side != 0 ? new(pos.X / 5, (hood ? pos.Z : s) / 5)
+                        : car.Stage == 2 ? new(x / 3.7f, s / 3.7f) : new(.5f + x / 9.1f, s / 9.1f);
+                    Vector4 tint = side == 0 ? new(.99f, .95f, .88f, 1) : car.Stage switch
+                    {
+                        1 => new(.50f, .48f, .28f, 1),
+                        2 => new(.59f, .47f, .22f, 1),
+                        _ => new(.39f, .54f, .35f, 1)
                     };
-                    Vector3 pos = MapPoint(At(s,x,Rise(s,x) - (road ? .18f : .37f)));
-                    Vector3 normal = Vector3.Normalize(new(-Sin(p.W) * pitch, 1, Cos(p.W) * pitch));
-                    vertices.Add(new(pos,normal,road ? Vector4.One : new(.42f,.52f,.39f,1),
-                        road ? new(.5f + x / 9.1f, s / 9.1f) : new(x / 6,s / 6f)));
-                    if (k == 0 || j == 0 || !road && j == 3) continue;
-                    uint b = (uint)(vertices.Count - 1), a = b - (uint)n - 1;
-                    indices.AddRange([a,a+1,b,b,b-1,a]);
+                    target[at++] = new(pos, normal, tint, uv);
                 }
             }
-            var mesh = new Mesh([.. vertices], [.. indices])
+            GroundRows(start + 100, side, seam, 0, 1);
+            seam.CopyTo(target, at);
+        }
+        Batch Strip(Vertex[] vertices, bool road)
+        {
+            var mesh = new Mesh(vertices, road ? trailFaces.Value : hillFaces.Value)
             {
                 Maps = road ? car.Stage switch { 1 => asphalt, 2 => mud, _ => roadMap } : bankMap,
-                Material = new PbrMaterial(Vector4.One, 0, .92f),
-                Uv1 = new Vector2[vertices.Count]
+                Material = new PbrMaterial(Vector4.One, 0, road ? .74f : .9f),
+                Uv1 = new Vector2[vertices.Length]
             };
             return new(mesh, MountainOrigin) { Passes = RenderPass.Color, Layers = 4 };
         }
-        return new(pines, Strip(true), Strip(false));
+        return [Strip(path, true), Strip(banks, false)];
     }
 
-    void DistantPass(Scene scene, int first, int last, int near, int far)
+    readonly List<Batch> farBanks = [];
+    void DistantPass(Scene scene, int first, int last, int near, int far, float s, int distanceLimit, float behind, float detail)
     {
+        if (forestStage != car.Stage)
+        {
+            forestRoad.Clear();
+            forestStage = car.Stage;
+        }
+        if (forestRoad.Count > 16)
+            foreach (int cell in forestRoad.Keys)
+                if (cell < first - 1 || cell > last + 1) forestRoad.Remove(cell);
+
+        // Split new work across the preceding cell, well before the meshes
+        // and packed tree instances need to be uploaded to the renderer.
+        float gap = (last + 1) * 100 - s - distanceLimit;
+        if (s > 0 && last < Length / 100 + 1 && gap < 86)
+        {
+            var next = ForestCell(last + 1);
+            if (gap < 59) next.Ground ??= HorizonGround((last + 1) * 100, next.Widths);
+        }
+        bool probe = scene.LiveReflections.Count > 0 && scene.LiveReflections[0].Size == 64;
         for (int i = first; i <= last; i++)
         {
-            var key = (car.Stage, i);
-            if (!landscapeCells.TryGetValue(key, out var land)) landscapeCells[key] = land = Outskirts(100 * i);
-            if (land.Pines.Instances.Length != 0) IncludeScenery(land.Pines);
+            var land = ForestCell(i);
+            var group = GroupFor(land.Pines);
+            if (land.Pines.Instances.Length != 0) IncludeScenery(group, land.Pines.Instances);
+            if (land.Trees != null) DrawStand(land.Trees, i * 100, s, behind, detail, group, probe);
             if (i >= near && i <= far) continue;
-            scene.Batches.Add(land.Trail);
-            scene.Batches.Add(land.Banks);
+            var ground = land.Ground ??= HorizonGround(i * 100, land.Widths);
+            scene.Batches.Add(ground[0]);
+            farBanks.Add(ground[1]);
         }
-        if (landscapeCells.Count < 22) return;
-        foreach (var key in landscapeCells.Keys)
-            if (key.Item1 != car.Stage || key.Item2 < first - 1 || key.Item2 > last + 1)
-                landscapeCells.Remove(key);
+        scene.Batches.AddRange(farBanks);
+        farBanks.Clear();
     }
 }
