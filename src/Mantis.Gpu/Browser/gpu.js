@@ -41,7 +41,7 @@ const drop = id => {
     return true;
 };
 
-let view, offsetWords;
+let view, drawWords;
 const dv = () => {
     const bytes = runtime.localHeapViewU8();
     if (!view || view.buffer !== bytes.buffer) view = new DataView(bytes.buffer);
@@ -924,40 +924,64 @@ const imports = {
     computePassEncoderDispatchWorkgroups: (pass, x, y, z) => get(pass).dispatchWorkgroups(x, y, z),
     computePassEncoderEnd: pass => get(pass).end(),
 
-    renderPassEncoderSetPipeline: (pass, pipeline) => {
-        const target = get(pipeline);
-        if (target instanceof Pending) {
-            compiling.pass = pass;
-            if (!target.failed) compiling.skipped = true;
-            return;
-        }
-        compiling.pass = 0;
-        get(pass).setPipeline(target);
-    },
-    renderPassEncoderSetBindGroup: (pass, index, group, count, offsets) => {
-        if (!count) return get(pass).setBindGroup(index, get(group));
-        // Use the WebGPU typed-array overload instead of allocating one view
-        // per draw. A growing WebAssembly heap replaces its backing buffer.
+    // Synchronous runs from Browser in Native/Gpu.cs. A heap growth replaces
+    // the backing buffer. Use the same view for the dynamic offsets in each run.
+    renderPassEncoderCommands: (pass, words, length) => {
         const heap = runtime.localHeapViewU8().buffer;
-        if (offsetWords?.buffer !== heap) offsetWords = new Uint32Array(heap);
-        get(pass).setBindGroup(index, get(group), offsetWords, offsets >>> 2, count);
+        if (drawWords?.buffer !== heap) drawWords = new Uint32Array(heap);
+        const w = drawWords, encoder = get(pass);
+        let i = words >>> 2;
+        const end = i + length;
+        while (i < end) {
+            switch (w[i++]) {
+                case 1: { // Pipeline
+                    const target = get(w[i++]);
+                    if (target instanceof Pending) {
+                        compiling.pass = pass;
+                        if (!target.failed) compiling.skipped = true;
+                    } else {
+                        compiling.pass = 0;
+                        encoder.setPipeline(target);
+                    }
+                    break;
+                }
+                case 2: { // Bind group and inline dynamic offsets
+                    const index = w[i++], group = get(w[i++]), count = w[i++];
+                    if (count) encoder.setBindGroup(index, group, w, i, count);
+                    else encoder.setBindGroup(index, group);
+                    i += count;
+                    break;
+                }
+                case 3: // Vertex buffer
+                case 4: { // Index buffer
+                    const vertex = w[i - 1] === 3, slot = w[i++], buffer = get(w[i++]);
+                    const offset = w[i] + w[i + 1] * 0x100000000;
+                    const size = w[i + 2] === UNDEFINED32 && w[i + 3] === UNDEFINED32
+                        ? undefined : w[i + 2] + w[i + 3] * 0x100000000;
+                    if (vertex) encoder.setVertexBuffer(slot, buffer, offset, size);
+                    else encoder.setIndexBuffer(buffer, named('IndexFormat', slot), offset, size);
+                    i += 4;
+                    break;
+                }
+                case 5: // Draw
+                    if (compiling.pass !== pass) encoder.draw(w[i], w[i + 1], w[i + 2], w[i + 3]);
+                    i += 4;
+                    break;
+                case 6: // Indexed draw (signed base vertex)
+                    if (compiling.pass !== pass) encoder.drawIndexed(w[i], w[i + 1], w[i + 2], w[i + 3] | 0, w[i + 4]);
+                    i += 5;
+                    break;
+                case 7: // Indexed indirect draw
+                    if (compiling.pass !== pass) encoder.drawIndexedIndirect(get(w[i]), w[i + 1]);
+                    i += 2;
+                    break;
+                default: throw new Error('Unknown WebGPU render pass command');
+            }
+        }
     },
-    renderPassEncoderSetVertexBuffer: (pass, slot, buffer, offset, size) =>
-        get(pass).setVertexBuffer(slot, get(buffer), offset, size < 0 ? undefined : size),
-    renderPassEncoderSetIndexBuffer: (pass, buffer, indexFormat, offset, size) =>
-        get(pass).setIndexBuffer(get(buffer), named('IndexFormat', indexFormat), offset, size < 0 ? undefined : size),
     renderPassEncoderSetViewport: (pass, x, y, width, height, minDepth, maxDepth) =>
         get(pass).setViewport(x, y, width, height, minDepth, maxDepth),
     renderPassEncoderSetScissorRect: (pass, x, y, width, height) => get(pass).setScissorRect(x, y, width, height),
-    renderPassEncoderDraw: (pass, vertices, instances, firstVertex, firstInstance) => {
-        if (compiling.pass !== pass) get(pass).draw(vertices, instances, firstVertex, firstInstance);
-    },
-    renderPassEncoderDrawIndexed: (pass, indices, instances, firstIndex, baseVertex, firstInstance) => {
-        if (compiling.pass !== pass) get(pass).drawIndexed(indices, instances, firstIndex, baseVertex, firstInstance);
-    },
-    renderPassEncoderDrawIndexedIndirect: (pass, buffer, offset) => {
-        if (compiling.pass !== pass) get(pass).drawIndexedIndirect(get(buffer), offset);
-    },
     renderPassEncoderEnd: pass => {
         compiling.pass = 0;
         get(pass).end();

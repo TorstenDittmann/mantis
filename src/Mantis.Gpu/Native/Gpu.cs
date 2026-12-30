@@ -33,14 +33,14 @@ internal static unsafe partial class Gpu
     }
     public static void BindGroupRelease(nint bindGroup)
     {
-        if (IsBrowser) Browser.BindGroupRelease((nint)bindGroup);
+        if (IsBrowser) { Browser.FlushDraws(); Browser.BindGroupRelease(bindGroup); }
         else Wgpu.BindGroupRelease(bindGroup);
     }
     public static void* BufferGetConstMappedRange(nint buffer, nuint offset, nuint size) => Wgpu.BufferGetConstMappedRange(buffer, offset, size);
     public static Future BufferMapAsync(nint buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo callbackInfo) => Wgpu.BufferMapAsync(buffer, mode, offset, size, callbackInfo);
     public static void BufferRelease(nint buffer)
     {
-        if (IsBrowser) Browser.BufferRelease((nint)buffer);
+        if (IsBrowser) { Browser.FlushDraws(); Browser.BufferRelease(buffer); }
         else Wgpu.BufferRelease(buffer);
     }
     public static void BufferUnmap(nint buffer)
@@ -161,57 +161,65 @@ internal static unsafe partial class Gpu
     }
     public static void RenderPassEncoderDraw(nint renderPassEncoder, uint vertexCount, uint instanceCount, uint firstVertex, uint firstInstance)
     {
-        if (IsBrowser) Browser.RenderPassEncoderDraw((nint)renderPassEncoder, (int)vertexCount, (int)instanceCount, (int)firstVertex, (int)firstInstance);
+        if (IsBrowser) Browser.Draw(renderPassEncoder, vertexCount, instanceCount, firstVertex, firstInstance);
         else Wgpu.RenderPassEncoderDraw(renderPassEncoder, vertexCount, instanceCount, firstVertex, firstInstance);
     }
     public static void RenderPassEncoderDrawIndexed(nint renderPassEncoder, uint indexCount, uint instanceCount, uint firstIndex, int baseVertex, uint firstInstance)
     {
-        if (IsBrowser) Browser.RenderPassEncoderDrawIndexed((nint)renderPassEncoder, (int)indexCount, (int)instanceCount, (int)firstIndex, baseVertex, (int)firstInstance);
+        if (IsBrowser) Browser.DrawIndexed(renderPassEncoder, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
         else Wgpu.RenderPassEncoderDrawIndexed(renderPassEncoder, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
     }
     public static void RenderPassEncoderDrawIndexedIndirect(nint pass, nint buffer, uint offset)
     {
-        if (IsBrowser) Browser.RenderPassEncoderDrawIndexedIndirect(pass, buffer, offset);
+        if (IsBrowser) Browser.DrawIndirect(pass, buffer, offset);
         else Wgpu.RenderPassEncoderDrawIndexedIndirect(pass, buffer, offset);
     }
     public static void RenderPassEncoderEnd(nint renderPassEncoder)
     {
-        if (IsBrowser) Browser.RenderPassEncoderEnd((nint)renderPassEncoder);
+        if (IsBrowser) { Browser.FlushDraws(); Browser.RenderPassEncoderEnd(renderPassEncoder); }
         else Wgpu.RenderPassEncoderEnd(renderPassEncoder);
     }
     public static void RenderPassEncoderRelease(nint renderPassEncoder)
     {
-        if (IsBrowser) Browser.RenderPassEncoderRelease((nint)renderPassEncoder);
+        if (IsBrowser) { Browser.FlushDraws(); Browser.RenderPassEncoderRelease(renderPassEncoder); }
         else Wgpu.RenderPassEncoderRelease(renderPassEncoder);
     }
     public static void RenderPassEncoderSetBindGroup(nint renderPassEncoder, uint groupIndex, nint group, nuint dynamicOffsetCount, uint* dynamicOffsets)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetBindGroup((nint)renderPassEncoder, (int)groupIndex, (nint)group, (nint)dynamicOffsetCount, (nint)dynamicOffsets);
+        if (IsBrowser) Browser.SetBindGroup(renderPassEncoder, groupIndex, group, checked((int)dynamicOffsetCount), dynamicOffsets);
         else Wgpu.RenderPassEncoderSetBindGroup(renderPassEncoder, groupIndex, group, dynamicOffsetCount, dynamicOffsets);
     }
     public static void RenderPassEncoderSetIndexBuffer(nint renderPassEncoder, nint buffer, IndexFormat format, ulong offset, ulong size)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetIndexBuffer((nint)renderPassEncoder, (nint)buffer, (int)format, (long)offset, (long)size);
+        if (IsBrowser) Browser.SetBuffer(renderPassEncoder, true, (uint)format, buffer, offset, size);
         else Wgpu.RenderPassEncoderSetIndexBuffer(renderPassEncoder, buffer, format, offset, size);
     }
     public static void RenderPassEncoderSetPipeline(nint renderPassEncoder, nint pipeline)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetPipeline((nint)renderPassEncoder, (nint)pipeline);
+        if (IsBrowser) Browser.SetPipeline(renderPassEncoder, pipeline);
         else Wgpu.RenderPassEncoderSetPipeline(renderPassEncoder, pipeline);
     }
     public static void RenderPassEncoderSetScissorRect(nint renderPassEncoder, uint x, uint y, uint width, uint height)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetScissorRect(renderPassEncoder, (int)x, (int)y, (int)width, (int)height);
+        if (IsBrowser)
+        {
+            Browser.FlushDraws();
+            Browser.RenderPassEncoderSetScissorRect(renderPassEncoder, (int)x, (int)y, (int)width, (int)height);
+        }
         else Wgpu.RenderPassEncoderSetScissorRect(renderPassEncoder, x, y, width, height);
     }
     public static void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, uint slot, nint buffer, ulong offset, ulong size)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetVertexBuffer((nint)renderPassEncoder, (int)slot, (nint)buffer, (long)offset, (long)size);
+        if (IsBrowser) Browser.SetBuffer(renderPassEncoder, false, slot, buffer, offset, size);
         else Wgpu.RenderPassEncoderSetVertexBuffer(renderPassEncoder, slot, buffer, offset, size);
     }
     public static void RenderPassEncoderSetViewport(nint renderPassEncoder, float x, float y, float width, float height, float minDepth, float maxDepth)
     {
-        if (IsBrowser) Browser.RenderPassEncoderSetViewport((nint)renderPassEncoder, x, y, width, height, minDepth, maxDepth);
+        if (IsBrowser)
+        {
+            Browser.FlushDraws();
+            Browser.RenderPassEncoderSetViewport(renderPassEncoder, x, y, width, height, minDepth, maxDepth);
+        }
         else Wgpu.RenderPassEncoderSetViewport(renderPassEncoder, x, y, width, height, minDepth, maxDepth);
     }
     public static void RenderPipelineAddRef(nint renderPipeline)
@@ -221,7 +229,7 @@ internal static unsafe partial class Gpu
     }
     public static void RenderPipelineRelease(nint renderPipeline)
     {
-        if (IsBrowser) Browser.RenderPipelineRelease((nint)renderPipeline);
+        if (IsBrowser) { Browser.FlushDraws(); Browser.RenderPipelineRelease(renderPipeline); }
         else Wgpu.RenderPipelineRelease(renderPipeline);
     }
     public static void SamplerRelease(nint sampler)
@@ -299,6 +307,92 @@ internal static unsafe partial class Browser
 {
     private const string Module = "mantis-gpu";
 
+    // The browser records on the JS thread. Send a run of draws and their state in
+    // one synchronous import. Flush before any immediate pass command or release
+    // of a referenced handle, since gpu.js can reuse handle numbers immediately.
+    // Keep the word order in sync with renderPassEncoderCommands in gpu.js.
+    private static readonly uint[] Words = new uint[4096];
+    private static nint drawPass;
+    private static int used;
+
+    private static int Reserve(nint pass, int length)
+    {
+        if (drawPass != pass || used > Words.Length - length) FlushDraws();
+        drawPass = pass;
+        int at = used;
+        used += length;
+        return at;
+    }
+
+    public static void FlushDraws()
+    {
+        int length = used;
+        if (length == 0) return;
+        used = 0;
+        fixed (uint* words = Words)
+            RenderPassEncoderCommands(drawPass, (nint)words, length);
+    }
+
+    public static void SetPipeline(nint pass, nint pipeline)
+    {
+        int i = Reserve(pass, 2);
+        Words[i] = 1;
+        Words[i + 1] = (uint)pipeline;
+    }
+
+    public static void SetBindGroup(nint pass, uint index, nint group, int count, uint* offsets)
+    {
+        // A stage has at most four offsets, on the caller's stack.
+        if ((uint)count > 4) throw new ArgumentOutOfRangeException(nameof(count));
+        int i = Reserve(pass, 4 + count);
+        Words[i] = 2;
+        Words[i + 1] = index;
+        Words[i + 2] = (uint)group;
+        Words[i + 3] = (uint)count;
+        for (int n = 0; n < count; n++) Words[i + 4 + n] = offsets[n];
+    }
+
+    public static void SetBuffer(nint pass, bool indices, uint slotOrFormat, nint buffer, ulong offset, ulong size)
+    {
+        int i = Reserve(pass, 7);
+        Words[i] = indices ? 4u : 3u;
+        Words[i + 1] = slotOrFormat;
+        Words[i + 2] = (uint)buffer;
+        Words[i + 3] = (uint)offset;
+        Words[i + 4] = (uint)(offset >> 32);
+        Words[i + 5] = (uint)size;
+        Words[i + 6] = (uint)(size >> 32);
+    }
+
+    public static void Draw(nint pass, uint vertices, uint instances, uint firstVertex, uint firstInstance)
+    {
+        int i = Reserve(pass, 5);
+        Words[i] = 5;
+        Words[i + 1] = vertices;
+        Words[i + 2] = instances;
+        Words[i + 3] = firstVertex;
+        Words[i + 4] = firstInstance;
+    }
+
+    public static void DrawIndexed(nint pass, uint indices, uint instances, uint firstIndex, int baseVertex, uint firstInstance)
+    {
+        int i = Reserve(pass, 6);
+        Words[i] = 6;
+        Words[i + 1] = indices;
+        Words[i + 2] = instances;
+        Words[i + 3] = firstIndex;
+        Words[i + 4] = unchecked((uint)baseVertex);
+        Words[i + 5] = firstInstance;
+    }
+
+    public static void DrawIndirect(nint pass, nint buffer, uint offset)
+    {
+        int i = Reserve(pass, 3);
+        Words[i] = 7;
+        Words[i + 1] = (uint)buffer;
+        Words[i + 2] = offset;
+    }
+
     [JSImport("bindGroupLayoutRelease", Module)]
     public static partial void BindGroupLayoutRelease(nint bindGroupLayout);
     [JSImport("bindGroupRelease", Module)]
@@ -361,26 +455,14 @@ internal static unsafe partial class Browser
     public static partial void QueueSubmit(nint queue, nint commandCount, nint commands);
     [JSImport("queueWriteBuffer", Module)]
     public static partial void QueueWriteBuffer(nint queue, nint buffer, [JSMarshalAs<JSType.Number>] long bufferOffset, nint data, nint size);
-    [JSImport("renderPassEncoderDraw", Module)]
-    public static partial void RenderPassEncoderDraw(nint renderPassEncoder, int vertexCount, int instanceCount, int firstVertex, int firstInstance);
-    [JSImport("renderPassEncoderDrawIndexed", Module)]
-    public static partial void RenderPassEncoderDrawIndexed(nint renderPassEncoder, int indexCount, int instanceCount, int firstIndex, int baseVertex, int firstInstance);
-    [JSImport("renderPassEncoderDrawIndexedIndirect", Module)]
-    public static partial void RenderPassEncoderDrawIndexedIndirect(nint pass, nint buffer, [JSMarshalAs<JSType.Number>] long offset);
+    [JSImport("renderPassEncoderCommands", Module)]
+    private static partial void RenderPassEncoderCommands(nint pass, nint words, int length);
     [JSImport("renderPassEncoderEnd", Module)]
     public static partial void RenderPassEncoderEnd(nint renderPassEncoder);
     [JSImport("renderPassEncoderRelease", Module)]
     public static partial void RenderPassEncoderRelease(nint renderPassEncoder);
-    [JSImport("renderPassEncoderSetBindGroup", Module)]
-    public static partial void RenderPassEncoderSetBindGroup(nint renderPassEncoder, int groupIndex, nint group, nint dynamicOffsetCount, nint dynamicOffsets);
-    [JSImport("renderPassEncoderSetIndexBuffer", Module)]
-    public static partial void RenderPassEncoderSetIndexBuffer(nint renderPassEncoder, nint buffer, int format, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
-    [JSImport("renderPassEncoderSetPipeline", Module)]
-    public static partial void RenderPassEncoderSetPipeline(nint renderPassEncoder, nint pipeline);
     [JSImport("renderPassEncoderSetScissorRect", Module)]
     public static partial void RenderPassEncoderSetScissorRect(nint renderPassEncoder, int x, int y, int width, int height);
-    [JSImport("renderPassEncoderSetVertexBuffer", Module)]
-    public static partial void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, int slot, nint buffer, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
     [JSImport("renderPassEncoderSetViewport", Module)]
     public static partial void RenderPassEncoderSetViewport(nint renderPassEncoder, float x, float y, float width, float height, float minDepth, float maxDepth);
     [JSImport("renderPipelineRelease", Module)]

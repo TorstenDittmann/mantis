@@ -339,7 +339,43 @@ public static unsafe partial class Api
         }
     }
 
-    private static nint Handle(object value) => GCHandle.ToIntPtr(GCHandle.Alloc(value));
-    private static T Get<T>(nint handle) where T : class => (T)GCHandle.FromIntPtr(handle).Target!;
-    private static void Free(nint handle) => GCHandle.FromIntPtr(handle).Free();
+    // The browser owns the graphics API on one thread. Give its short-lived
+    // command objects and repeatedly queried resources dense local IDs. These
+    // never cross the JS boundary. Native callbacks still need real GC handles.
+    private static class BrowserObjects
+    {
+        public static object?[] Slots = new object?[512];
+        private static readonly Stack<int> Reusable = [];
+        private static int next = 1; // zero is the null handle
+
+        public static int Add(object value)
+        {
+            if (!Reusable.TryPop(out int index))
+            {
+                index = next++;
+                if (index == Slots.Length) Array.Resize(ref Slots, Slots.Length * 2);
+            }
+            Slots[index] = value;
+            return index;
+        }
+
+        public static void Release(int index)
+        {
+            if (Slots[index] is null) throw new InvalidOperationException("Invalid GPU handle.");
+            Slots[index] = null;
+            Reusable.Push(index);
+        }
+    }
+
+    private static nint Handle(object value) => OperatingSystem.IsBrowser()
+        ? BrowserObjects.Add(value) : GCHandle.ToIntPtr(GCHandle.Alloc(value));
+
+    private static T Get<T>(nint handle) where T : class => OperatingSystem.IsBrowser()
+        ? (T)BrowserObjects.Slots[(int)handle]! : (T)GCHandle.FromIntPtr(handle).Target!;
+
+    private static void Free(nint handle)
+    {
+        if (OperatingSystem.IsBrowser()) BrowserObjects.Release((int)handle);
+        else GCHandle.FromIntPtr(handle).Free();
+    }
 }
