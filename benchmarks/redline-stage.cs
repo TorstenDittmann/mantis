@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed [--profile]] [--discrete] [--corsa|--rain|--hood|--east|--west] [--chase] [--short] [--simulation] [--audio]
+// Usage: dotnet run benchmarks/redline-stage.cs -- artifacts/redline-web [--fixed [--profile]] [--discrete] [--corsa|--rain|--hood|--east|--west] [--chase] [--short] [--simulation] [--audio] [--progress]
 // Steer through a stage in real time. Measure new rendered frames observed by requestAnimationFrame,
 // including stalls after the countdown. These timings do not measure display presentation.
 #:project ../tests/Support/Mantis.TestSupport.csproj
@@ -11,8 +11,8 @@ using Microsoft.Playwright;
 using System.Text.Json;
 
 if (args.Length < 1 || args.Skip(1).Except(["--corsa", "--rain", "--hood", "--east", "--west", "--chase", "--fixed", "--profile",
-    "--discrete", "--short", "--simulation", "--audio"]).Any())
-    throw new ArgumentException("Expected a player directory and optional --corsa --rain --hood --east --west --chase --fixed --profile --discrete --short --simulation --audio.");
+    "--discrete", "--short", "--simulation", "--audio", "--progress"]).Any())
+    throw new ArgumentException("Expected a player directory and optional --corsa --rain --hood --east --west --chase --fixed --profile --discrete --short --simulation --audio --progress.");
 if (args.Count(a => a is "--corsa" or "--rain" or "--hood" or "--east" or "--west") > 1)
     throw new ArgumentException("Select only one stage.");
 int stage = args.Contains("--corsa") ? 1 : args.Contains("--rain") ? 2 : args.Contains("--hood") ? 3 :
@@ -32,6 +32,12 @@ await using var browser = await pw.Chromium.LaunchAsync(new()
 var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 1920, Height = 1080 }, DeviceScaleFactor = 1 });
 page.SetDefaultTimeout(180000);
 var errors = Browser.Errors(page);
+bool progress = args.Contains("--progress");
+if (progress)
+    page.Console += (_, message) =>
+    {
+        if (message.Text.StartsWith("Redline ", StringComparison.Ordinal)) Console.Error.WriteLine(message.Text);
+    };
 await page.AddInitScriptAsync("""
     window.pad = {connected: true, mapping: 'standard', index: 0, axes: [0,0,0,0],
         buttons: Array.from({length: 16}, () => ({value: 0}))};
@@ -100,8 +106,8 @@ async Task<JsonElement?> AudioHealth() =>
     sound ? await page.EvaluateAsync<JsonElement>("() => mantisAudio()") : null;
 var audioBefore = await AudioHealth();
 var result = await page.EvaluateAsync<JsonElement>("""
-    ({limit, line, hood}) => new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(Error('No frames arriving')), limit + 30000);
+    ({limit, line, hood, progress, status}) => new Promise((resolve, reject) => {
+        let audio = status && JSON.parse(status);
         // Corsa Alta samples the lateral offset twice per metre. Mount Hood
         // samples the unwrapped tangent angle once per metre instead.
         const survey = line ? s => {
@@ -122,18 +128,52 @@ var result = await page.EvaluateAsync<JsonElement>("""
         const stick = x => Math.sign(x) * (.18 + .82 * Math.min(1, Math.abs(x)));
         const begin = performance.now(), samples = [], slow = [], cpu = [];
         let last = mantisRenderer.frames, firstDraw, heading, ticks, texturesAtGo, held = false;
-        let bestStation = -1, progressAt = 0;
+        let bestStation = -1, progressAt = 0, stopped = false;
+        // A suspended renderer can leave requestAnimationFrame running with a
+        // frozen frame counter. Detect that even on a 40 minute route timeout.
+        const watchdog = setInterval(() => {
+            if (performance.now() - begin - progressAt < 30000) return;
+            clearInterval(watchdog);
+            stopped = true;
+            reject(Error('No progress for 30 seconds at ' + bestStation.toFixed(1) + ' m'));
+        }, 2000);
+        // One record per kilometre and per audio shortage. Sampling once a
+        // second keeps the mixer status call out of the per-frame hot path.
+        const checkpoints = [], audioEvents = [], runtime = getDotnetRuntime(0);
+        let nextKm = 0, nextAudio = 0, recentGap = 0, recentStation = 0;
+        function checkpoint(now, v) {
+            const s = v.station, elapsedMs = Math.round(now - samples[0]);
+            if (audio && (now >= nextAudio || v.finished)) {
+                const a = mantisAudio();
+                if (a.underruns !== audio.underruns || a.starvedFrames !== audio.starvedFrames)
+                    audioEvents.push({station: Math.round(s), elapsedMs, underruns: a.underruns,
+                        starvedFrames: a.starvedFrames, coveredFrames: a.coveredFrames,
+                        worstRecentMs: +recentGap.toFixed(2), worstRecentStation: Math.round(recentStation)});
+                audio = a;
+                recentGap = 0;
+                nextAudio = now + 1000;
+            }
+            if (s < nextKm && !v.finished) return;
+            const fps = elapsedMs ? +((samples.length - 1) * 1000 / elapsedMs).toFixed(2) : null;
+            const wasmMiB = runtime.localHeapViewF32().buffer.byteLength / 1048576;
+            checkpoints.push({station: Math.round(s), elapsedMs, fps, wasmMiB, impacts: v.impacts,
+                textures: window.mantisAssets?.textures?.applied, underruns: audio?.underruns});
+            if (progress) console.info('Redline ' + JSON.stringify(checkpoints.at(-1)));
+            nextKm += 1000;
+        }
+        // Attribute each gap to the 100 m section where it ended. In addition
+        // to the existing >50 ms trace, retain the worst gap even in otherwise
+        // smooth sections so regular streaming costs are visible.
+        const sections = [];
+        let section;
         function drive() {
+            if (stopped) return;
             const now = performance.now() - begin;
             held ||= mantisRenderer.held;
             if (mantisRenderer.frames !== last) {
                 last = mantisRenderer.frames;
                 const v = vehicle(), s = v.station, u = v.speed;
                 if (s > bestStation + .5) { bestStation = s; progressAt = now; }
-                if (now - progressAt > 30000) {
-                    clearTimeout(timeout);
-                    return reject(Error('No progress for 30 seconds at ' + s + ' m'));
-                }
                 // Follow the centreline with yaw damping. Slow before the tightest bend in sight.
                 const worldHeading = hood ? angle(s) + v.heading : v.heading;
                 const delta = heading == null || ticks === v.timeTicks ? 0 :
@@ -167,16 +207,33 @@ var result = await page.EvaluateAsync<JsonElement>("""
                                 depth:passes.depth?.cpuMs, color:passes.color?.cpuMs,
                                 postProcess:passes.postProcess?.cpuMs});
                     }
-                    if (samples.length && now - samples.at(-1) > 50)
-                        slow.push({ms: +(now - samples.at(-1)).toFixed(2), station: +s.toFixed(2), held});
-                    samples.push(+now.toFixed(2));
+                    const at = +now.toFixed(2);
+                    if (samples.length) {
+                        const ms = at - samples.at(-1);
+                        const from = Math.floor(s / 100) * 100;
+                        if (section?.from !== from) {
+                            section = {from, intervals: 0, over33ms: 0, held: 0, worstMs: 0, station: 0};
+                            sections.push(section);
+                        }
+                        section.intervals++;
+                        if (held) section.held++;
+                        if (ms > 1000 / 30) section.over33ms++;
+                        if (ms > section.worstMs) {
+                            section.worstMs = +ms.toFixed(2);
+                            section.station = +s.toFixed(2);
+                        }
+                        if (ms > recentGap) { recentGap = ms; recentStation = s; }
+                        if (ms > 50) slow.push({ms: +ms.toFixed(2), station: +s.toFixed(2), held});
+                    }
+                    samples.push(at);
+                    if (s >= nextKm || (audio && now >= nextAudio) || v.finished) checkpoint(now, v);
                 }
                 held = false;
                 if (v.finished || now > limit) {
-                    clearTimeout(timeout);
+                    clearInterval(watchdog);
                     // A callback can miss a counter change. Report submissions
                     // over the same interval separately from callback timing.
-                    resolve({samples, slow, cpu, vehicle: v, submissions: last - firstDraw,
+                    resolve({samples, slow, cpu, sections, checkpoints, audioEvents, vehicle: v, submissions: last - firstDraw,
                         texturesAtGo, texturesAtEnd: {...window.mantisAssets?.textures}});
                     return;
                 }
@@ -187,7 +244,7 @@ var result = await page.EvaluateAsync<JsonElement>("""
         drive();
     })
     """, new { limit = args.Contains("--short") ? 22000 : ProjectGame.DriverLimit(stage),
-        line = ProjectGame.DriverSurvey(stage), hood = stage >= 3 });
+        line = ProjectGame.DriverSurvey(stage), hood = stage >= 3, progress, status = audioBefore?.GetRawText() });
 var audioAfter = await AudioHealth();
 var cpu = result.GetProperty("cpu");
 if (profile && cpu.GetArrayLength() == 0) throw new InvalidOperationException("No CPU samples recorded.");
@@ -212,7 +269,9 @@ Console.WriteLine(JsonSerializer.Serialize(new
     submissions, submissionsPerSecond = Math.Round(1000 * submissions / elapsed, 2),
     medianMs = Percentile(.5), p95Ms = Percentile(.95), p99Ms = Percentile(.99), longestMs = Percentile(1),
     over33ms = gaps.Count(x => x > 1000d/30), over100ms = gaps.Count(x => x > 100),
-    vehicle = result.GetProperty("vehicle"), slow = result.GetProperty("slow"), samplesMs = samples, cpu
+    vehicle = result.GetProperty("vehicle"), slow = result.GetProperty("slow"), samplesMs = samples, cpu,
+    sections = result.GetProperty("sections"), checkpoints = result.GetProperty("checkpoints"),
+    audioEvents = result.GetProperty("audioEvents")
 }));
 
 namespace MantisProject

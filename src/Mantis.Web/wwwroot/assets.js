@@ -324,12 +324,17 @@ export function openAssets(site, count, lent) {
         // Short jobs first. On machines with spare cores give large surfaces
         // their own queue so even a 4K road cannot delay a forest of cutouts.
         // Only a single encoding is unambiguous before device selection.
-        warm() {
+        async warm() {
             if (stores) return;
+            try { await index; } catch { return; } // core reports the same failure
             const large = navigator.hardwareConcurrency >= 8 ? openPress(2, true) : restore;
             const entries = [...groups.get('core')?.values() ?? []]
                 .filter(e => e.detail?.encodings.length === 1 && e.detail.encodings[0].pressed)
                 .sort((a, b) => a.detail.width - b.detail.width);
+            // The largest maps take longest to decode. Start them first on
+            // their dedicated workers, keeping the short queue independent.
+            if (large !== restore)
+                entries.sort((a, b) => Number(b.detail.width >= 4096) - Number(a.detail.width >= 4096));
             for (const item of entries) {
                 const entry = item.detail.encodings[0];
                 const decode = item.detail.width >= 2048 ? large : restore;

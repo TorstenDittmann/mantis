@@ -27,12 +27,16 @@ int end = source.IndexOf("\n}", setup, StringComparison.Ordinal);
 Console.WriteLine(await page.EvaluateAsync<string>("""
     async () => {
         const window = {}, params = new URLSearchParams();
-        let enabled, click, pump, seconds, frames, rate;
+        let enabled, click, key, press, pump, seconds, frames, rate, worklet;
         const button = {contains: () => false, setAttribute() {}};
         const $ = () => button;
         const document = {
             querySelector: s => s.includes('audio-tail') || enabled,
-            addEventListener: (name, f) => { if (name === 'click') click = f; }
+            addEventListener(name, f) {
+                if (name === 'click') click = f;
+                if (name === 'keydown') key = f;
+                if (name === 'pointerdown') press = f;
+            }
         };
         const setInterval = f => { pump = f; }, clearInterval = () => {};
         class AudioContext {
@@ -43,6 +47,7 @@ Console.WriteLine(await page.EvaluateAsync<string>("""
             addEventListener() {}
         }
         class AudioWorkletNode {
+            constructor() { worklet = this; }
             port = { postMessage(data) { if (data === 'flush') frames = 0; else frames += data.length / 2; } };
             connect() {}
         }
@@ -54,32 +59,63 @@ Console.WriteLine(await page.EvaluateAsync<string>("""
     """ + source[setup..(end + 2)] + """
         for (rate of [44100, 48000, 96000]) for (enabled of [false, true]) {
             frames = seconds = 0;
+            press = undefined;
             const host = setupAudio(runtime, game);
             click({ isTrusted: true });
             await Promise.resolve();
             await Promise.resolve();
             pump();
-            const base = enabled ? .108 : .08;
+            const base = enabled ? .128 : .08;
             const initial = frames;
             if (Math.abs(frames - rate * base) > 1) throw Error('Wrong initial queue depth');
             if (!enabled) {
-                if (host.impact) throw Error('Non-participating game received a reserve');
+                if (host.impact || press) throw Error('Non-participating game received a reserve');
                 continue;
             }
+            // A timer fired 8 ms ago. Refill even this young queue to cover
+            // a 110 ms road build plus 14 ms of scheduling and dispatch.
             seconds = .008;
+            host.beforeDraw();
+            seconds += .124;
+            if (frames < seconds * rate) throw Error('Road build depleted the queue');
+            pump();
+            for (const action of [press, key]) {
+                const before = frames;
+                action({isTrusted: true, code: 'KeyA'});
+                if (frames !== before) throw Error('Input mixed before Advance');
+                host.beforeDraw();
+                seconds += .156;
+                if (frames < seconds * rate) throw Error('Stage change depleted the queue');
+                pump();
+                if (window.mantisAudio().lead !== base) throw Error('Input reserve stuck');
+            }
+            key({isTrusted: true, code: 'KeyA', repeat: true});
+            press({isTrusted: false});
+            host.beforeDraw();
+            if (window.mantisAudio().lead !== base) throw Error('Repeat or synthetic press armed a reserve');
+            const beforeHit = frames;
             host.impact();
-            if (frames !== initial) throw Error('Re-entered the game during Advance');
+            if (frames !== beforeHit) throw Error('Re-entered the game during Advance');
             host.beforeDraw();
             seconds += .145;
             if (frames < seconds * rate) throw Error('Impact depleted the queue');
-            for (; seconds < 1.1; seconds += .02) pump();
+            if (window.mantisAudio().lead !== .168) throw Error('Impact reserve ended early');
+            for (; seconds < 1.6; seconds += .02) pump();
             if (window.mantisAudio().lead !== base || frames / rate - seconds > base)
                 throw Error('Temporary reserve stuck');
+            worklet.port.onmessage({data:{underruns:1,starved:128,covered:128}});
+            if (window.mantisAudio().lead <= base) throw Error('No response to a worklet underrun');
+            for (let i = 0; i < 260; i++, seconds += .02) pump();
+            if (window.mantisAudio().lead !== base || window.mantisAudio().starvedFrames !== 128)
+                throw Error('Stable playback retained extra lead or lost telemetry');
+            press({isTrusted: true});
             host.impact();
             host.stop();
             if (frames || window.mantisAudio().lead !== base) throw Error('Reserve survived stop');
+            host.beforeDraw();
+            if (window.mantisAudio().lead !== base) throw Error('Pending action survived stop');
         }
-        return 'Verified opt-in, impact, 145 ms stall, drain and stop at three sample rates.';
+        return 'Verified 124 ms road stall, 156 ms stage changes, 145 ms impact, recovery and reset at three rates.';
     }
     """));
 Console.WriteLine(await page.EvaluateAsync<string>("""

@@ -41,7 +41,7 @@ const drop = id => {
     return true;
 };
 
-let view;
+let view, offsetWords;
 const dv = () => {
     const bytes = runtime.localHeapViewU8();
     if (!view || view.buffer !== bytes.buffer) view = new DataView(bytes.buffer);
@@ -935,8 +935,12 @@ const imports = {
         get(pass).setPipeline(target);
     },
     renderPassEncoderSetBindGroup: (pass, index, group, count, offsets) => {
-        const dynamic = count ? new Uint32Array(runtime.localHeapViewU8().buffer, offsets, count) : undefined;
-        get(pass).setBindGroup(index, get(group), dynamic ?? []);
+        if (!count) return get(pass).setBindGroup(index, get(group));
+        // Use the WebGPU typed-array overload instead of allocating one view
+        // per draw. A growing WebAssembly heap replaces its backing buffer.
+        const heap = runtime.localHeapViewU8().buffer;
+        if (offsetWords?.buffer !== heap) offsetWords = new Uint32Array(heap);
+        get(pass).setBindGroup(index, get(group), offsetWords, offsets >>> 2, count);
     },
     renderPassEncoderSetVertexBuffer: (pass, slot, buffer, offset, size) =>
         get(pass).setVertexBuffer(slot, get(buffer), offset, size < 0 ? undefined : size),

@@ -37,13 +37,17 @@ await page.RouteAsync("**/gpu.js", r => r.FulfillAsync(new()
 
         window.openingRecipes = () => {
             const shaders = new Map();
-            // Seed only the two costly atmosphere passes. Starting all the
-            // lighting programs here can stall runtime and asset loading.
-            const entries = [];
-            for (const key of cache.entries.keys()) {
+            // Give the atmosphere priority, then overlap the heaviest lighting
+            // and material programs with building the starting grids. Bound
+            // the queue so it doesn't starve runtime and asset downloads.
+            const weight = key => {
+                const shader = cache.modules.get(JSON.parse(key).fragment?.module)?.code ?? '';
+                return shader.includes('fogMatrices') ? Infinity : shader.length;
+            };
+            const entries = [...cache.entries.keys()].map(key => ({key, size: weight(key)}))
+                .sort((a, b) => b.size - a.size).slice(0, 10).map(item => item.key);
+            for (const key of entries) {
                 const recipe = JSON.parse(key);
-                if (!cache.modules.get(recipe.fragment?.module)?.code.includes('fogMatrices')) continue;
-                entries.push(key);
                 for (const h of [recipe.vertex.module, recipe.fragment?.module])
                     if (h) shaders.set(h, cache.modules.get(h).code);
             }

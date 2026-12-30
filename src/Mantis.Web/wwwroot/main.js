@@ -414,11 +414,12 @@ function setupAudio(runtime, game, external = false) {
     // reports adds 40 ms of lead, up to 240 ms, so a page that keeps stalling trades latency for continuity.
     const tail = !external && !!document.querySelector('canvas[data-audio-tail]');
     // Opt in only for games whose rumble events announce expensive collisions.
-    // Cover ordinary frame jitter separately from the brief panel rebuild.
+    // Leave room for a 110 ms scenery build and a few worklet quanta.
+    // A menu change or panel rebuild gets a separate temporary reserve.
     const impacts = tail && !!document.querySelector('canvas[data-impact-audio]');
-    const trace = params.has('audiotrace'), lead = { min: impacts ? .108 : .08, max: .24, step: .04 };
+    const trace = params.has('audiotrace'), lead = { min: impacts ? .128 : .08, max: .24, step: .04 };
     let context, node, open = false, muted = false, resuming = false, sent = 0, pump = 0, ahead = lead.min;
-    let reserveUntil = 0, reserves = 0;
+    let reserveUntil = 0, reserves = 0, inputPending = false, recoverAt = 0;
     const health = { underruns: 0, starvedFrames: 0, coveredFrames: 0, resyncs: 0 };
 
     function audible() {
@@ -427,6 +428,11 @@ function setupAudio(runtime, game, external = false) {
     function targetLead() {
         return reserveUntil && context.currentTime < reserveUntil ? Math.max(ahead, .168) : ahead;
     }
+    function reserveInput(event) {
+        // A pointer press can select a stage before the click arrives. Only
+        // arm the refill here. Mix the new sounds after the next Advance.
+        if (event.isTrusted && audible()) inputPending = true;
+    }
     function impact() {
         // Called from Advance after the mixer receives the hit. Wait until
         // Advance returns to mix it, even for keyboard players with no pad.
@@ -434,20 +440,25 @@ function setupAudio(runtime, game, external = false) {
         reserveUntil = context.currentTime + .85;
         reserves++;
     }
+    function resetQueue() {
+        sent = reserveUntil = 0;
+        inputPending = false;
+        if (impacts) ahead = lead.min;
+    }
     function sync() {
         if (!open) return;
         const on = audible();
         game.AudioEnable(on);
         if (!on) {
             node.port.postMessage('flush');
-            sent = reserveUntil = 0;
+            resetQueue();
         }
     }
     function stop() {
         if (!open) return;
         game.AudioStop();
         node.port.postMessage('flush');
-        sent = reserveUntil = 0;
+        resetQueue();
     }
     function disable() {
         button.hidden = true;
@@ -465,6 +476,12 @@ function setupAudio(runtime, game, external = false) {
     function mix() {
         if (!audible()) return;
         const rate = context.sampleRate, now = context.currentTime * rate;
+        // Don't let a single expensive menu frame add permanent latency to
+        // a long drive. Drain one step per five seconds of stable playback.
+        if (impacts && ahead > lead.min && context.currentTime >= recoverAt) {
+            ahead = Math.max(lead.min, ahead - lead.step);
+            recoverAt = context.currentTime + 5;
+        }
         // After a stall the queue has drained. Start again from the clock rather than fall behind.
         if (sent < now) {
             if (sent > 0) health.resyncs++;
@@ -483,12 +500,19 @@ function setupAudio(runtime, game, external = false) {
     // After advancing the game, top up an aging queue before encoding GPU
     // commands. Let the temporary reserve drain without dropping samples.
     function beforeDraw() {
-        if (audible() && sent / context.sampleRate - context.currentTime < targetLead() - .012) mix();
+        if (!audible()) return;
+        if (inputPending) {
+            inputPending = false;
+            reserveUntil = Math.max(reserveUntil, context.currentTime + .05);
+        }
+        // Refill even a slightly aged queue on the opt-in path. mix() skips
+        // the crossing to WASM if fewer than 128 samples are needed.
+        if (impacts || sent / context.sampleRate - context.currentTime < targetLead() - .012) mix();
     }
     async function connect(next) {
         open = false;
         context = next;
-        sent = reserveUntil = 0;
+        resetQueue();
         context.addEventListener('statechange', sync);
         const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
         try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
@@ -497,7 +521,10 @@ function setupAudio(runtime, game, external = false) {
         // A new context brings a new worklet whose counts start again from zero.
         const base = { ...health };
         node.port.onmessage = ({ data }) => {
-            if (base.underruns + data.underruns > health.underruns) ahead = Math.min(lead.max, ahead + lead.step);
+            if (base.underruns + data.underruns > health.underruns) {
+                ahead = Math.min(lead.max, ahead + lead.step);
+                recoverAt = context.currentTime + 5;
+            }
             health.underruns = base.underruns + data.underruns;
             health.starvedFrames = base.starvedFrames + data.starved;
             health.coveredFrames = base.coveredFrames + data.covered;
@@ -562,13 +589,17 @@ function setupAudio(runtime, game, external = false) {
     }
     button.hidden = false;
     button.onclick = toggle;
+    if (impacts) document.addEventListener('pointerdown', reserveInput);
     document.addEventListener('click', event => {
         if (!button.contains(event.target)) unlock(event);
     });
     document.addEventListener('keydown', event => {
         if (button.hidden || event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
         if (event.code === 'KeyM') toggle(event);
-        else unlock(event);
+        else {
+            if (impacts) reserveInput(event);
+            unlock(event);
+        }
     });
     document.addEventListener('visibilitychange', sync);
     // Loops follow the ticks. Silence them while playback holds, and the next tick restarts them.
@@ -826,8 +857,10 @@ async function start() {
                 if (!known) known = true, downloads.unknown--;
                 downloads.set('assets/' + file, loaded, total);
             }, stores && new URL(stores, document.baseURI));
-            await opened.core;
+            // Low-priority worker requests can overlap the core download as
+            // soon as its index is known. Core and runtime remain critical.
             if (player && !capturing && !live && canvas.hasAttribute('data-prepare-textures')) opened.warm();
+            await opened.core;
             return opened;
         })();
         // Awaited below, after the runtime. Show a failed download at once.
