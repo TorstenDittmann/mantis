@@ -83,7 +83,7 @@ mantis capture --from lost.json --tick 3100 --out lost.png
 
 A finding of all three players is a `fault`, and of one or two a `warning`. `measurements.firstTime` says how each run ended: `finished`, `defeated`, `lost`, `stuck`, `fell`, `gave up`, `crash`, `time` after ten minutes of play, or `slow` when a run took 40 seconds of real time. The last two are no fault, but the rest of the game is untested.
 
-These players are simple. They see walls, steps and edges in the picture, but no enemy's plan, no puzzle and no hint in a drawing. They fight badly, and in a flat game they learn of a gap by falling into it. So `firstTimeKeepsFailing` is only a warning. When they finish, the way is clear. That does not make the game fun: for that, let a person play.
+These players are simple. They see walls, steps and edges in the picture, and after a while they notice that a boat or a car goes where its bow points. But they know no enemy's plan, no puzzle and no hint in a drawing. They fight badly, and in a flat game they learn of a gap by falling into it. So `firstTimeKeepsFailing` is only a warning. When they finish, the way is clear. That does not make the game fun: for that, let a person play.
 
 ## What each part needs
 
