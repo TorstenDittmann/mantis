@@ -156,6 +156,16 @@ else if (what.StartsWith("meets:"))
         if (game.Tick % 180 == 0) Console.WriteLine($"{game.Tick / 60.0,7:F2}  {id} at {MantisProject.Exact.Far(one.Feet, game.Hunter.Feet):F1} m, {(one.There ? "on the road" : "not there")}, offer {game.Offer?.Text}");
     }
 }
+else if (what.StartsWith("binds:"))
+{
+    // binds:ape puts the first beast of the game on its knees in its den after two seconds, and ties the knot from the eighth on. --lets lets go of it once before that.
+    var game = new ProjectGame { Staged = "ape:den" }; game.Reset(); game.StepCommand(begin); bool lets = args.Contains("--lets"); int pictures = game.Pictures;
+    while (game.Tick < last)
+    {
+        int t = (int)game.Tick; if (t == 120) game.Ape.Health = 0; bool ties = game.Chapter == MantisProject.Chapter.Judge && t > 480 && !(lets && t is > 520 and < 620) && game.Pictures == pictures; game.StepCommand(ties ? new(Held: PlayerButtons.Reload) : default); Hear(game);
+        if (t % 60 == 0) Console.WriteLine($"{t / 60,4}  {game.Chapter} {game.Ape.Mood} tied {game.Bound:F2} pictures {game.Pictures}");
+    }
+}
 else if (what.StartsWith("three:"))
 {
     // three:kill fights the three on the road who ask for the sword. three:kill:heavy holds every cut until it is a heavy one, so that they stagger.
