@@ -33,13 +33,13 @@ internal static class Steps
         if (Over(now)) return w.Fact("mill.paid") == "" ? Soul(w, "miller", "Tell the miller that the pond is quiet, and take your pay [look]") : null;
         switch (now)
         {
-            case "": return w.Fact("mill.terms") == "" ? ("Take the paper of the mill pond from the board [look]", Town.Board(0, 1.50f)) : ("Walk to the mill", Isle.Of("mill").At);
+            case "": return w.Fact("mill.terms") == "" ? ("Take the paper of the mill pond from the board [look]", Town.Board(0, 1.50f)) : ("Go to the mill and ask the miller what is in his pond", Isle.Of("mill").At);
             case "asked": return Soul(w, "miller", "Talk to the miller [look]") ?? ("Knock at the miller's shutter [look]", MillHouse.Board);
             case "signs":
                 if (w.Fact("mill.dusk") == "1") return ("Wait on the log until it gets dark", pond);
                 if (w.Fact("mill.ink") == "" && MillersDaughter.Sign(w) is { } sign) return ($"Look for traces round the pond. {sign.Look} [look]", sign.At);
                 return w.Fact("mill.name") == "" ? ("Open the scroll and write down who lives in the pond [scroll]", log) : ("Sit down on the log and wait for the dusk [look]", log);
-            case "evening": return Far(w.Hunter.Feet, MillHouse.Log) > 25 ? ("Go back to the log by the pond and wait there for the night", log) : ("Stay here until it is dark, and watch the miller's door", MillHouse.Front + new Vector3(0, 1.2f, 0));
+            case "evening": return Far(w.Hunter.Feet, MillHouse.Log) > 25 ? ("Go back to the log by the pond and wait there for the night", log) : ("Stay until it is dark, and watch what the miller carries in", MillHouse.Front + new Vector3(0, 1.2f, 0));
         }
         if (MillersDaughter.Living(w) is not { } k) return ("Go to the pond", MillersDaughter.Bank); var head = k.Head;
         if (now == "dusk" && !k.Hostile && k.Bows == 0)
@@ -50,10 +50,10 @@ internal static class Steps
         }
         if (w.Hunter.Act == Act.Held) return ("It pulls you into the water. Stab it, again and again [fire]", head);
         if (k.Mood == KappaMood.Kneel) return (MillersDaughter.Answers(w) ? "Decide: end it [fire], hold to bind it [scroll], or ask what it wants [look]" : k.Insulted && w.Fact("mill.name") == "kappa" ? "Decide: end it [fire], or hold to bind it [scroll]" : "End it [fire]", head);
-        if (k.Mood is KappaMood.Bow) return (k.Insulted ? "The water runs out of its head. Strike now [fire]" : "It bows, and the water runs out of its head. Let it finish, then strike", head);
+        if (k.Mood is KappaMood.Bow) return (k.Insulted ? "Its head is empty. Strike now [fire]" : "It bows. Let the water run out of its head, then strike", head);
         if (k.Second && !k.Stopped && k.Risen > .3f) return ("The wheel floods the yard. Ram the wedge under it, three times [look]", MillersDaughter.Wheel);
-        if (k.Mood is KappaMood.Dry or KappaMood.Crawl or KappaMood.Fetch or KappaMood.Dip) return ("Its head is empty. Strike before it reaches the water [fire]", head);
-        if (k.Bows == 0 && !k.Insulted) return ("Crouch before it and look at the ground. Then it has to bow too [low]", head);
+        if (k.Mood is KappaMood.Dry or KappaMood.Crawl or KappaMood.Fetch or KappaMood.Dip) return ("Its head is empty. Strike now [fire]", head);
+        if (k.Bows == 0 && !k.Insulted) return ("Bow to it: crouch and look at the ground [low]", head);
         if (MillersDaughter.Calls(w)) return ("Look at it and call it by its name [charm]", head);
         return ("Turn its claws away [guard], step out of its leap [step], and strike at its head [fire]", head);
     }

@@ -205,6 +205,7 @@ public sealed partial class WaterGeometry
         float root = Finest;
         while (root < Distance) root *= 2;
         foreach (var list in _visible) list.Clear();
+        LookOver(eye);
         Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
         int x0 = (int)MathF.Floor(eye.X / root - .5f), z0 = (int)MathF.Floor(eye.Z / root - .5f);
         for (int z = z0; z <= z0 + 1; z++)
@@ -236,7 +237,8 @@ public sealed partial class WaterGeometry
             if (gap > Distance) return;
             float sway = Reach;
             Vector3 low = new(x * size - sway, level - sway, z * size - sway), high = new((x + 1) * size + sway, level + sway, (z + 1) * size + sway);
-            if (!Geometry.Visible(low, high, scene.ViewProjection) || Lowest(x, z, size) > level + sway) return;
+            if (!Geometry.Visible(low, high, scene.ViewProjection) || Lowest(x, z, size) > level + sway
+                || Behind(eye, level + sway, x * size, z * size, size)) return;
             if (size > Finest && gap < SplitRange * size)
             {
                 for (int k = 0; k < 4; k++) Visit(2 * x + (k & 1), 2 * z + (k >> 1), size / 2);
