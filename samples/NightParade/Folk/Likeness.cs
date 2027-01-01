@@ -103,6 +103,9 @@ internal sealed partial class Likeness
         // Mohei has bought a house, his mother is blind, and the child has been in it for longer than the house has had that roof.
         // Two who shovel the snow of Yunomori. He has the forehead of the watchman, and she a face from the coast.
         ["goro"] = (new(.026f, .021f, .018f, .48f), new(.12f, .11f, .10f, .35f), new(.455f, .262f, .165f)), ["tami"] = (new(.020f, .015f, .012f, .40f), new(.09f, .08f, .07f, -.40f), new(.500f, .305f, .205f)),
+        // Those who only pass by, see Passing.
+        ["woodman"] = (new(.036f, .028f, .022f, .50f), new(.26f, .24f, .21f, .30f), new(.445f, .250f, .150f)), ["palmer"] = (new(.10f, .095f, .090f, .50f), new(.58f, .57f, .55f, 1.0f), new(.520f, .330f, .225f)), ["goatgirl"] = (new(.030f, .016f, .010f, .42f), new(.10f, .09f, .08f, -.60f), new(.53f, .325f, .210f)),
+        ["oilman"] = (new(.020f, .016f, .014f, .52f), new(.10f, .09f, .08f, -.20f), new(.500f, .300f, .190f)), ["midwife"] = (new(.055f, .048f, .044f, .46f), new(.48f, .46f, .44f, .55f), new(.505f, .318f, .220f)), ["burner"] = (new(.018f, .015f, .013f, .50f), new(.16f, .15f, .14f, .10f), new(.340f, .195f, .125f)),
         // The aunt of Otama, and a carter who was up at the castle.
         ["aunt"] = (new(.040f, .034f, .030f, .46f), new(.40f, .38f, .36f, .70f), new(.500f, .310f, .212f)), ["carter"] = (new(.030f, .025f, .021f, .50f), new(.20f, .185f, .165f, .40f), new(.430f, .245f, .150f)),
         ["mohei"] = (new(.030f, .024f, .020f, .42f), new(.14f, .13f, .12f, .20f), new(.520f, .325f, .220f)), ["ofuku"] = (new(.070f, .066f, .062f, .46f), new(.66f, .65f, .63f, 1.1f), new(.490f, .305f, .205f)), ["warashi"] = (new(.030f, .040f, .085f, .34f), new(.05f, .045f, .04f, -.60f), new(.52f, .355f, .265f)),
@@ -234,6 +237,9 @@ internal sealed partial class Likeness
         ["tome"] = new(false, .93f, new(.085f, .088f, .092f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
         ["sango"] = new(true, .80f, new(.060f, .085f, .120f, .90f), new(.20f, .22f, .23f, 0), new(2, .030f, 1, 0), new(.17f, .13f, .07f, .84f), .94f, 1.26f, 1.03f, .97f, "shore"),
         ["goro"] = new(true, 1.09f, new(.060f, .085f, .080f, .84f), new(.28f, .25f, .19f, 0), new(1, .030f, .5f, 0), new(.24f, .09f, .04f, .76f), 1.16f, 1.0f, 1.12f, 1.0f), ["tami"] = new(false, 1.0f, new(.215f, .105f, .045f, .82f), new(.40f, .31f, .20f, 0), new(4, .028f, .5f, 0), new(.05f, .075f, .12f, .78f), 1.04f, 1.0f, 1.04f, 1.0f),
+        ["woodman"] = new(true, 1.05f, new(.060f, .105f, .070f, .84f), new(.26f, .30f, .18f, 0), new(1, .030f, .5f, 0), new(.25f, .10f, .03f, .80f), 1.10f, 1.0f, 1.10f, 1.0f), ["palmer"] = new(true, 1.06f, new(.62f, .60f, .55f, .88f), new(.50f, .48f, .44f, 0), new(0, .02f, .5f, 0), new(.10f, .07f, .16f, .80f), .96f, 1.0f, .98f, 1.02f, "road"),
+        ["goatgirl"] = new(false, .76f, new(.300f, .165f, .035f, .84f), new(.50f, .36f, .14f, 0), new(4, .030f, .6f, 0), new(.20f, .035f, .045f, .80f), 1.0f, 1.24f), ["oilman"] = new(true, 1.03f, new(.055f, .085f, .150f, .84f), new(.34f, .33f, .28f, 0), new(3, .032f, .5f, 0), new(.28f, .16f, .04f, .80f), .98f, 1.0f, 1.03f, 1.0f),
+        ["midwife"] = new(false, .98f, new(.130f, .070f, .140f, .84f), new(.34f, .24f, .32f, 0), new(2, .028f, .4f, 0), new(.36f, .30f, .20f, .80f), 1.04f, 1.0f, 1.02f, 1.0f), ["burner"] = new(true, 1.08f, new(.055f, .050f, .046f, .88f), new(.15f, .12f, .09f, 0), new(1, .026f, .9f, 0), new(.20f, .06f, .03f, .84f), 1.08f, 1.0f, 1.08f, 1.02f),
         ["aunt"] = new(false, .97f, new(.150f, .175f, .080f, .84f), new(.40f, .33f, .20f, 0), new(2, .030f, .4f, 0), new(.26f, .085f, .035f, .80f), 1.06f, 1.0f, 1.03f, 1.0f), ["carter"] = new(true, 1.07f, new(.135f, .080f, .050f, .84f), new(.34f, .28f, .19f, 0), new(1, .034f, .5f, 0), new(.045f, .070f, .120f, .80f), 1.14f, 1.0f, 1.12f, 1.0f),
         ["mohei"] = new(true, 1.0f, new(.070f, .085f, .130f, .72f), new(.30f, .27f, .20f, 0), new(3, .020f, .3f, 0), new(.20f, .15f, .06f, .66f), 1.12f, 1.02f, 1.10f, .97f), ["ofuku"] = new(false, .90f, new(.165f, .150f, .175f, .70f), new(.34f, .32f, .30f, 0), new(0, .034f, .2f, 0), new(.11f, .10f, .13f, .72f), 1.0f, 1.04f, 1.02f, .95f), ["warashi"] = new(false, .70f, new(.330f, .030f, .026f, .74f), new(.62f, .50f, .34f, 0), new(4, .034f, .6f, 0), new(.42f, .28f, .07f, .70f), .98f, 1.32f, 1.04f, .96f),
         ["umi"] = new(false, .69f, new(.150f, .060f, .045f, .90f), new(.30f, .24f, .20f, 0), new(4, .030f, 1, 0), new(.060f, .085f, .12f, .84f), .98f, 1.32f, 1.04f, .96f, "shore"),
@@ -270,6 +276,7 @@ internal sealed partial class Likeness
         "mohei" => "denzo", "ofuku" => "toyo", "warashi" => "koyuki",
         "wayfarer" => "oyuki",
         "goro" => "yohei", "tami" => "tazu", "aunt" => "umeno", "carter" => "heita",
+        "woodman" => "yohei", "palmer" => "muneji", "goatgirl" => "koyuki", "oilman" => "shichi", "midwife" => "sen", "burner" => "mosuke",
         "wheel" => "dokai",
         "nure" => "yuki",
         "bride-first" => "tazu", "bride-second" => "haru", "bride-third" => "kinu", "bride-fourth" => "wife",
@@ -537,7 +544,7 @@ internal sealed partial class Likeness
         // Whoever sits down outside keeps the cape on, and it stands on the ground around him.
         if (caped) { var at = Worlds([.. from.Bones]); parts.Add(Winter.Cape(from, at, from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, who.Name, 1.225f - at[from.FindBone("neck")].Translation.Y)); }
         if (!sits && level < 2 && own.Straw is ("" or "rain" or "shore" or "ferry" or "salt" or "road")) parts.AddRange((ragged ? 1 : 2) is var shoes ? Sandals.Under(from, Worlds([.. from.Bones]), Vector3.Lerp(own.Belt.AsVector3(), new(.05f, .02f, .02f), .5f), false).Skip(2 - shoes) : []);
-        if (!sits && who.Name is ("tazu" or "kinu" or "matahachi" or "sakubei" or "jiro" or "sakon" or "yahei" or "rintaro")) Kneed(parts, from, !OfShore(who.Name)); if (Monk(who.Name)) Habit(parts, from, who, sits); if (who.Name is "kasaji" or "sakubei") Towel(parts, from); if (who.Name == "priest") Robed(parts, from); if (own.Straw == "salt") Aproned(parts, from);
+        if (!sits && who.Name is ("tazu" or "woodman" or "oilman" or "burner" or "palmer" or "kinu" or "matahachi" or "sakubei" or "jiro" or "sakon" or "yahei" or "rintaro")) Kneed(parts, from, !OfShore(who.Name)); if (Monk(who.Name)) Habit(parts, from, who, sits); if (who.Name is "kasaji" or "sakubei") Towel(parts, from); if (who.Name == "priest") Robed(parts, from); if (own.Straw == "salt") Aproned(parts, from);
         // What is made of the same stuff is one piece, because every piece costs a draw.
         parts = Joined(parts, from, ("hands", ["left", "right"]), ("cotton", ["sock", "tabi"]), ("belt", ["belt", "knot"]), ("sandal", ["sandal"]));
         // What throws the shadow lies a little below what is seen, or the threads would saw the edge of every fold.
