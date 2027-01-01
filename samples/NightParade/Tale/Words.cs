@@ -107,6 +107,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         bool fight = game.Rival != null; float x = w - 22;
         void Put(string text, float strength = 1) { x -= _ink.Line(text, 0, 0, 7.5f, default, true); _ink.Line(text, x, l - 25, 7.5f, Ink.Paper with { W = .9f * strength }); x -= 13; }
         if (fight && game.Ape.Here && game.Pictures > 0 && game.Called == 0) Put("[scroll] Let the picture out");
+        if (fight && Blade.Called.Of(game).Next(game) is { Length: > 0 } who) Put($"[guard] [scroll] Let {Blade.Called.Name(who)} out");
         if (game.Carried > 0 && game.Chapter == Chapter.Den) Put($"[rope] Bell rope ×{game.Carried}");
         // The papers in the sleeve are only counted when somebody is there, or when one more or one less is in it.
         if (game.Charms > 0 && _paper > 0) Put($"[charm] {(game.Named < 0 ? "Blank paper" : Nature.All[game.Named].Name)} ×{game.Charms}", MathF.Min(1, _paper));

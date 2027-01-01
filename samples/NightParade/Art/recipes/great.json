@@ -67,6 +67,9 @@
     "great_lord": {
       "source": "great/lord.glsl"
     },
+    "great_living": {
+      "source": "great/living.glsl"
+    },
     "great_nurse": {
       "source": "great/nurse.glsl"
     },

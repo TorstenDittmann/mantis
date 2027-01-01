@@ -6,7 +6,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Blade;
 
 /// <summary>What a foe was hit with.</summary>
-internal enum Tool { Blade, Arrow, Fire, Dog, Charm }
+internal enum Tool { Blade, Arrow, Fire, Dog, Charm, Ink }
 
 internal sealed partial class Hunter
 {
@@ -27,7 +27,7 @@ internal sealed partial class Hunter
     {
         if (part < 0 || part >= foe.Body.Length) return; if (Others.Count >= 8) Others.RemoveAt(0); var coat = by is Tool.Charm || by == Tool.Fire && foe.Wears(part) is not (Coat.Paper or Coat.Straw or Coat.Ice) ? Coat.None : foe.Wears(part);
         Others.Add(new(game.Tick, at, Unit(way), force, heavy, foe.Dry, coat, foe, foe.Hard(part), part, Give.On(foe, part, at)) { By = by });
-        if (by is Tool.Arrow or Tool.Dog) game.Cue(Give.Meets(foe, part), at, heavy ? 1.1f : .6f);
+        if (by is Tool.Arrow or Tool.Dog or Tool.Ink) game.Cue(Give.Meets(foe, part), at, heavy ? 1.1f : .6f);
     }
     /// <summary>The dog has its teeth in somebody and pulls: the lowest part that it can reach gives way towards it.</summary>
     internal void Teeth(Foe foe, Vector3 dog, bool first)

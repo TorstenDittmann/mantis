@@ -28,7 +28,11 @@ internal static class Ready
     public static void Ink(Scene scene, Vector3 ahead)
     {
         var at = Matrix4x4.CreateScale(.0001f) * Matrix4x4.CreateTranslation(ahead); int first = scene.Batches.Count; (_bent ??= Kit.Arm.CreatePose(SkinningMode.Gpu)).AddTo(scene, at, Vector4.Zero);
-        for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Mesh = Paint.Inked(scene.Batches[i].Mesh), Passes = RenderPass.Color };
+        int last = scene.Batches.Count; for (int i = first; i < last; i++)
+        {
+            // And whoever comes out of the scroll, in the world and close to the eye.
+            var b = scene.Batches[i]; scene.Batches[i] = b with { Mesh = Paint.Inked(b.Mesh), Passes = RenderPass.Color }; var living = b with { Mesh = Great.LetOut.Inked(b.Mesh) }; scene.Batches.Add(living); scene.Batches.Add(living with { FirstPerson = true, Layers = 1 | Limbs.Layer, Passes = RenderPass.Color });
+        }
         scene.Batches.Add(new(Paint.Inked(Kit.Katana[0].Mesh), [new(at, Vector4.Zero)]) { Passes = RenderPass.Color });
         foreach (var (_, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, [new(at, Vector4.Zero)]) { Layers = 1 | Limbs.Layer });
     }
