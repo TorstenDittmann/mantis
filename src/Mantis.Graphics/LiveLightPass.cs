@@ -186,7 +186,9 @@ public partial class GpuHost
             if (Vector3.DistanceSquared(closest, lamp.Position) >= lamp.Range * lamp.Range) continue;
             _liveLamps[count++] = new()
             {
-                Position = lamp.Position, Range = lamp.Range, Intensity = lamp.Intensity, Spot = lamp.IsAimed ? 1 : 0,
+                Position = lamp.Position, Range = lamp.Range,
+                // Probes are coarser than most pictures, so the lamp shines evenly with its average color.
+                Intensity = lamp.Intensity * (lamp.Pattern?.Mean(lamp) ?? Vector3.One), Spot = lamp.IsAimed ? 1 : 0,
                 Axis = lamp.IsAimed ? Vector3.Normalize(lamp.Direction) : default,
                 Inner = lamp.InnerCosine, Outer = lamp.OuterCosine, Falloff = lamp.OwnFalloff
             };

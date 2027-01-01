@@ -130,7 +130,7 @@ public static class RenderGraph
         FrameResource.AccumulationLayer | FrameResource.ResolvedColor | FrameResource.SplattedColor;
     // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Hi-Z, contact shadows,
     // occlusion and reflections read the camera depth before or during the opaque pass, so they add
-    // the depth prepass. Fog, soft edges, depth of field (Focus) and the accumulation and resolve stages read it afterwards.
+    // the depth prepass. Fog, soft edges, depth of field and lens flares (Focus) and the accumulation and resolve stages read it afterwards.
     private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Prepass = 16, Views = 32, Fog = 64, Refract = 128,
         Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048, Soft = 4096,
         Accumulation = 8192, Splats = 16384;
@@ -141,7 +141,7 @@ public static class RenderGraph
     /// <summary>
     /// True when the camera depth prepass holds every opaque surface rather than only shadow casters:
     /// with an atmosphere, so fog stops at the ground, with depth of field, so the focus blur sees every
-    /// surface, with a resolve function, which reads the depth of every opaque surface, or with a
+    /// surface, with lens flares, with a resolve function, which reads the depth of every opaque surface, or with a
     /// drawable soft transparent batch.
     /// </summary>
     public static bool DepthCoversOpaque(Scene scene)
@@ -157,7 +157,7 @@ public static class RenderGraph
 
     // Those reasons that do not come and go with a batch. Occlusion and reflections need every opaque surface too.
     internal static bool SettingsCoverOpaque(Scene scene) => scene.HierarchicalDepth || scene.Atmosphere != null
-        || scene.DepthOfField != null || scene.AmbientOcclusion != null || scene.Reflections != null || scene.Resolve != null;
+        || scene.DepthOfField != null || scene.LensFlares != null || scene.AmbientOcclusion != null || scene.Reflections != null || scene.Resolve != null;
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -187,12 +187,13 @@ public static class RenderGraph
             if (light.Shadows) shadows++;
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
-        bool dulled = false, extended = false;
+        bool dulled = false, extended = false, patterned = false;
         foreach (ref readonly var light in scene.LocalLights.AsSpan())
         {
             light.Validate();
             dulled |= light.Specular != 1;
             extended |= light.Extended;
+            patterned |= light.Pattern != null;
         }
         if (scene.LocalShadowBudget < 0)
             throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
@@ -315,6 +316,14 @@ public static class RenderGraph
             focus.Validate();
             key |= Focus;
         }
+        if (scene.LensFlares is { } flares)
+        {
+            if (!hdr) throw new ArgumentException("Lens flares require Scene.HdrExposure.");
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Lens flares require Scene.Lighting.");
+            flares.Validate();
+            // They read the same depth, to see what covers a light.
+            key |= Focus;
+        }
         if (scene.MotionBlur is { } blur)
         {
             if (!hdr) throw new ArgumentException("Motion blur requires Scene.HdrExposure.");
@@ -356,7 +365,7 @@ public static class RenderGraph
                 throw new ArgumentOutOfRangeException(nameof(scene.PostTint), "Expected finite RGB values in [0, 1].");
             key |= Post;
         }
-        var checks = BatchChecks.Of(scene, tinted, extended, pooled, hazed, dulled);
+        var checks = BatchChecks.Of(scene, tinted, extended, pooled, hazed, dulled, patterned);
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             if (batch.Resident is { } page)
@@ -392,6 +401,9 @@ public static class RenderGraph
                 if (batch.Mesh.Shading is { Shader.ReadsHairAndSkin: false } hard && (hard.Factors.Scatter != default || hard.Factors.Hair != null))
                     throw new ArgumentException($"Surface '{hard.Shader.Name}' was prepared before surface shaders could read " +
                         "PbrMaterial.Scatter and Hair. Run mantis prepare with the current SDK.");
+                if (batch.Mesh.Shading is { Shader.ReadsClearCoat: false, Factors.ClearCoat: > 0 } bare)
+                    throw new ArgumentException($"Surface '{bare.Shader.Name}' was prepared before surface shaders could read " +
+                        "PbrMaterial.ClearCoat. Run mantis prepare with the current SDK.");
             }
             batch.Lightmap?.Validate(batch);
             if ((batch.Layers & ~LocalLight.AllLayers) != 0)
@@ -410,6 +422,10 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{unlayered.Name}' was prepared before local lights could have layers, a " +
                     "falloff or an area. Run mantis prepare with the current SDK.");
+            if (patterned && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsLampPatterns: false } plain }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{plain.Name}' was prepared before surface shaders could read " +
+                    "LocalLight.Pattern. Run mantis prepare with the current SDK.");
             if (pooled && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsShadowPool: false } fixedAtlas }
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{fixedAtlas.Name}' was prepared before more than four local " +

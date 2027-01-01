@@ -148,6 +148,7 @@ public static class RenderDebug
             FlowXdog = scene.FlowXdog,
             DepthOfField = scene.DepthOfField,
             MotionBlur = scene.MotionBlur,
+            LensFlares = scene.LensFlares,
             Resolve = scene.Resolve,
         };
         // The debug views have no accumulation layer and no splats, which have a color and nothing else to show.
@@ -158,6 +159,7 @@ public static class RenderDebug
         scene.FlowXdog = null;
         scene.DepthOfField = null;
         scene.MotionBlur = null;
+        scene.LensFlares = null;
         scene.HdrExposure = null;
         scene.Lens = null;
         scene.Atmosphere = null;
@@ -177,6 +179,7 @@ public static class RenderDebug
         public FlowXdog? FlowXdog { get; init; }
         public DepthOfField? DepthOfField { get; init; }
         public MotionBlur? MotionBlur { get; init; }
+        public LensFlares? LensFlares { get; init; }
         public ResolveEffect? Resolve { get; init; }
 
         public void Restore(Scene scene)
@@ -186,6 +189,7 @@ public static class RenderDebug
             scene.FlowXdog = FlowXdog;
             scene.DepthOfField = DepthOfField;
             scene.MotionBlur = MotionBlur;
+            scene.LensFlares = LensFlares;
             (scene.Resolve, scene.Debugged) = (Resolve, false);
             scene.HdrExposure = HdrExposure;
             scene.Bloom = Bloom;

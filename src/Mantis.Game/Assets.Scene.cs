@@ -179,7 +179,7 @@ public sealed partial class Assets
 
         // Material extensions read by SceneSlot. Their textures and volume attenuation are not used.
         private static readonly string[] SupportedExtensions =
-            ["KHR_materials_ior", "KHR_materials_transmission", "KHR_materials_volume"];
+            ["KHR_materials_clearcoat", "KHR_materials_ior", "KHR_materials_transmission", "KHR_materials_volume"];
 
         private string[] ExtensionDiagnostics()
         {

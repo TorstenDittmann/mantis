@@ -29,9 +29,11 @@ internal enum UnusedFeatures
     SmokeShadows = 1 << 13,
     LiveReflections = 1 << 14,
     SpecularAntialiasing = 1 << 15,
-    // These two depend on the material of a draw instead of the pass.
+    LampPatterns = 1 << 17,
+    // These depend on the material of a draw instead of the pass.
     Scatter = 1 << 11,
-    Fiber = 1 << 12
+    Fiber = 1 << 12,
+    ClearCoat = 1 << 16
 }
 
 public partial class GpuHost
@@ -162,7 +164,7 @@ public partial class GpuHost
         const int baked = weather + WeatherBuffer.Floats + ReflectionBuffer.Floats, sky = baked + BakedLight.Floats;
         // Cascade splits, texels, depths, view and settings follow the matrices.
         const int view = cascades + 16 * SunShadows.MaxCascades + 32 + 12, settings = view + 4;
-        var unused = UnusedFeatures.Scatter | UnusedFeatures.Fiber;
+        var unused = UnusedFeatures.Scatter | UnusedFeatures.Fiber | UnusedFeatures.ClearCoat;
         if (data[0] <= .5f) unused |= UnusedFeatures.LocalLights;
         if (data[LocalLightBuffer.RefractionFlag] <= .5f) unused |= UnusedFeatures.Transmission;
         if (data[view + 3] < .5f) unused |= UnusedFeatures.Cascades | UnusedFeatures.ContactShadows;
@@ -182,6 +184,7 @@ public partial class GpuHost
         if (data[^LiveReflection.Floats] < .5f) unused |= UnusedFeatures.LiveReflections;
         // The setting decides, not the number of puffs, so a first puff needs no other program.
         if (!_localLights.Smoke.Active) unused |= UnusedFeatures.SmokeShadows;
+        if (_localLights.PatternSlots == 0) unused |= UnusedFeatures.LampPatterns;
         // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
         if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
@@ -197,9 +200,10 @@ public partial class GpuHost
         finally { _liveBit = bit; }
     }
 
-    // Skin and hair need code that no other draw should pay for, so their batches use copies that keep it.
+    // Skin, hair and clear coats need code that no other draw should pay for, so their batches use copies that keep it.
     private static UnusedFeatures MaterialFeatures(PbrMaterial? material) => material is not { } m ? UnusedFeatures.None
-        : m.Hair != null ? UnusedFeatures.Fiber : m.Scatter != default ? UnusedFeatures.Scatter : UnusedFeatures.None;
+        : (m.Hair != null ? UnusedFeatures.Fiber : m.Scatter != default ? UnusedFeatures.Scatter : UnusedFeatures.None)
+            | (m.ClearCoat > 0 ? UnusedFeatures.ClearCoat : UnusedFeatures.None);
 
     // Remember how to rebuild a program with another feature set or sun texture layout.
     private void RegisterSpecializable(nint pipeline, Func<ShaderVariant, nint> create, bool cutsOut = false)
@@ -280,7 +284,8 @@ public partial class GpuHost
 
     // Features that every program with their code tests at run time, so it also draws without them.
     private const UnusedFeatures Tested = UnusedFeatures.CloudShadows | UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
-        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows | UnusedFeatures.LiveReflections;
+        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows | UnusedFeatures.LiveReflections
+        | UnusedFeatures.LampPatterns;
 
     // The opening looks may each need something the others lack. Keep the union of their runtime-tested features,
     // leaving out only what every look disables. The base program fixes the material, target and sample count.

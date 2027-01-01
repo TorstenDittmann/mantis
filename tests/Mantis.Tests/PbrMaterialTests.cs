@@ -106,6 +106,27 @@ public sealed class PbrMaterialTests
     }
 
     [Fact]
+    public void AClearCoatCoversAnySurfaceButHair()
+    {
+        var paint = Copper with { ClearCoat = .8f, ClearCoatRoughness = .1f };
+        RenderGraph.ForScene(Build(paint));
+        Assert.NotEqual(Copper, paint);
+        Assert.NotEqual(paint, paint with { ClearCoatRoughness = .2f });
+        Assert.NotEqual(Copper.GetHashCode(), paint.GetHashCode());
+        // It shares a vector of the draw with hair, which older surfaces read as no hair.
+        Assert.Equal(new Vector4(.8f, .1f, 0, -1), paint.LayerUniform);
+        Assert.Equal(Vector4.Zero, (Copper with { ClearCoatRoughness = .5f }).LayerUniform);
+        foreach (var bad in new[] { paint with { ClearCoat = 1.1f }, paint with { ClearCoat = float.NaN }, paint with { ClearCoatRoughness = -.1f } })
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(Build(bad)));
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(Build(new PbrMaterial(Vector4.One, 0, .3f) { Hair = new HairShading(), ClearCoat = 1 })));
+
+        var old = new SurfaceShader("paint", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}");
+        var scene = Build(Copper);
+        scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = old.CreateMaterial(paint) }, Objects));
+        Assert.Contains("PbrMaterial.ClearCoat", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
+    }
+
+    [Fact]
     public void BrowserAndNativeUniformsPackFiveContiguousVec4s()
     {
         var material = Copper with

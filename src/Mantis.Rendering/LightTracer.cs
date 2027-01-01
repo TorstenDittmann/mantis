@@ -122,6 +122,11 @@ internal sealed class LightTracer
             // Older bakes stay valid.
             if (light.Falloff != 2) hash.Add(light.Falloff);
             if (light.IsArea) hash.Add(new Vector3(light.Size, 1)).Add(light.Up);
+            if (light.Pattern is { } pattern)
+            {
+                hash.Add(light.Up);
+                pattern.AddTo(hash);
+            }
             var key = hash.Finish();
             // Four lamps on a quarter of the surface each stand for an area light.
             var (side, rise) = light.IsArea ? light.Halves() : default;
@@ -517,9 +522,11 @@ internal sealed class LightTracer
                 amount *= s * s * (3 - 2 * s);
             }
             if (amount <= 0) continue;
+            var color = light.Intensity;
+            if (light.Pattern != null && (color *= light.Pattern.Toward(light, -l)) == default) continue;
             bool blocked = Trace(p, l, d, true, out var hit);
             voxels?.Mark(p, l, blocked ? hit.T : d);
-            if (!blocked) sum += light.Intensity * amount;
+            if (!blocked) sum += color * amount;
         }
         return sum;
     }

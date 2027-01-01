@@ -63,8 +63,26 @@ public readonly record struct LocalLight
     public bool IsArea { get; private init; }
     /// <summary>Width and height of an area light in world units.</summary>
     public Vector2 Size { get; init; }
-    /// <summary>The direction an area light's height runs along, as far as it lies in the light's plane.</summary>
+    /// <summary>
+    /// The direction an area light's height runs along, as far as it lies in the light's plane. For a light with a
+    /// <see cref="Pattern"/>, the way up in the pattern. Zero stands for world Y, or Z where the light runs along Y.
+    /// </summary>
     public Vector3 Up { get; init; }
+    /// <summary>
+    /// A picture that a spotlight or point light throws, or how bright a measured lamp is in each direction. Null, the
+    /// default, shines evenly. A point light with a pattern points along <see cref="Direction"/>, or down without one.
+    /// </summary>
+    public LampPattern? Pattern { get; init; }
+    /// <summary>
+    /// Scale for the flare that this light makes in the lens when it shines at the camera, for
+    /// <see cref="Scene.LensFlares"/>. Zero, the default, makes none. One is a lens with good coating.
+    /// </summary>
+    public float Flare { get; init; }
+    /// <summary>
+    /// World units from <see cref="Position"/> to the edge of the bulb, for the flare. Whatever covers a part of that disk
+    /// dims the flare by as much. Surfaces that stand no further in front of the light, such as its own glass, do not count.
+    /// </summary>
+    public float FlareRadius { get; init; } = .05f;
 
     /// <summary>A light with the default scales. Prefer <see cref="Point"/> and <see cref="Spot"/>.</summary>
     public LocalLight() { }
@@ -107,7 +125,7 @@ public readonly record struct LocalLight
     // The exponent of the squared distance on top of the inverse square.
     internal float OwnFalloff => 1 - .5f * Falloff;
     // Three more texels in LocalLightBuffer.
-    internal bool Extended => IsArea || Layers != AllLayers || Falloff != 2;
+    internal bool Extended => IsArea || Pattern != null || Layers != AllLayers || Falloff != 2;
 
     // Half of the width and half of the height as world vectors.
     internal (Vector3 Side, Vector3 Rise) Halves()
@@ -115,6 +133,15 @@ public readonly record struct LocalLight
         var side = Vector3.Normalize(Vector3.Cross(Up, Direction));
         var rise = Vector3.Normalize(Vector3.Cross(Direction, side));
         return (side * (.5f * Size.X), rise * (.5f * Size.Y));
+    }
+
+    // The direction that a pattern points in, then its right and its top as someone at the light sees them.
+    internal (Vector3 Axis, Vector3 Right, Vector3 Rise) PatternAxes()
+    {
+        var axis = Direction == Vector3.Zero ? -Vector3.UnitY : Vector3.Normalize(Direction);
+        var up = Up != Vector3.Zero ? Up : MathF.Abs(axis.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
+        var right = Vector3.Normalize(Vector3.Cross(axis, up));
+        return (axis, right, Vector3.Cross(right, axis));
     }
 
     internal bool Casts => Shadows && Intensity != Vector3.Zero;
@@ -136,6 +163,19 @@ public readonly record struct LocalLight
             throw new ArgumentOutOfRangeException(nameof(Falloff), "Expected a falloff from 0 to 4.");
         if (!(Near >= 0 && Near < Range))
             throw new ArgumentOutOfRangeException(nameof(Near), "Expected a near distance from zero to below the range.");
+        if (!(Flare is >= 0 and <= 1000))
+            throw new ArgumentOutOfRangeException(nameof(Flare), "Expected a flare scale in [0, 1000].");
+        if (!(FlareRadius is > 0 and <= 1000))
+            throw new ArgumentOutOfRangeException(nameof(FlareRadius), "Expected a flare radius in (0, 1000] world units.");
+        if (Pattern != null)
+        {
+            if (IsArea) throw new ArgumentException("An area light takes no pattern. Use a point light or a spotlight.");
+            if (!float.IsFinite(Direction.LengthSquared()) || !float.IsFinite(Up.LengthSquared()))
+                throw new ArgumentException("Expected a finite direction and up direction for a lamp pattern.");
+            var axis = Direction == Vector3.Zero ? -Vector3.UnitY : Direction;
+            if (Up != Vector3.Zero && !(Vector3.Cross(Up, axis).LengthSquared() > 1e-8f * Up.LengthSquared() * axis.LengthSquared()))
+                throw new ArgumentException("Expected an up direction that does not run along the direction of a lamp pattern.");
+        }
         if (IsArea)
         {
             if (!float.IsFinite(Direction.LengthSquared()) || Direction.LengthSquared() < 1e-8f)
@@ -158,8 +198,8 @@ public readonly record struct LocalLight
 /// Reusable light data shared by native and browser hosts. Update after validating a scene.
 /// <see cref="Data"/> is a small uniform block: a header, the cluster grid, then the first 24 shadow matrices.
 /// <see cref="Texels"/> is an RGBA32F texture <see cref="TextureWidth"/> texels wide. It holds four texels per light,
-/// four per tile of the shadow atlas while any light has a shadow, three more per light while any has layers, a falloff or
-/// a surface of its own, one (first, count) range per cluster packed two to
+/// four per tile of the shadow atlas while any light has a shadow, three more per light while any has layers, a falloff,
+/// a surface or a pattern of its own, one (first, count) range per cluster packed two to
 /// a texel, then light indices packed four to a texel.
 /// </summary>
 /// <param name="shadows">
@@ -205,6 +245,13 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     // lampGlow visits individual clusters (0), all lights (1), or per-tile masks at this texel (>1).
     internal int FogSelection { get; private set; }
     internal int FogCandidates { get; private set; }
+    // The patterns of this frame's lamps. One keeps its place while lamps use it, so hosts upload it once.
+    internal LampPattern.Tile?[] Patterns { get; } = new LampPattern.Tile?[LampPattern.Limit];
+    private readonly bool[] _patternUsed = new bool[LampPattern.Limit];
+    private readonly List<(int Texel, int Slot)> _patternPlaces = [];
+    /// <summary>Places for patterns up to the last one in use.</summary>
+    internal int PatternSlots { get; private set; }
+
     /// <summary>CPU milliseconds spent in the last <see cref="Update(Scene, Matrix4x4, Vector3)"/>.</summary>
     public double BuildMs { get; private set; }
 
@@ -282,6 +329,7 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         else Data[1] = -1;
         VisibleLights = Assignments = TextureRows = PeakClusterLights = Overflow = 0;
         FogSelection = FogCandidates = 0;
+        FindPatterns(lights);
         if (lights.Length == 0) return;
 
         int matrixTexels = ShadowFaces == 0 ? 0 : 4 * Columns * ShadowRows;
@@ -302,6 +350,13 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         {
             ref readonly var light = ref lights[i];
             var axis = light.IsAimed ? Vector3.Normalize(light.Direction) : Vector3.Zero;
+            var (right, tile) = (Vector3.Zero, light.Pattern?.For(light));
+            if (tile != null)
+            {
+                (axis, right, _) = light.PatternAxes();
+                // A picture reaches the edge of the cone.
+                if (!tile.Around) right /= MathF.Tan(light.OuterAngle);
+            }
             // 0 is a point light and 1 a spotlight. Lights with more texels step one further out, to -1 and 2.
             int smoke = Smoke.MapOf(i);
             texels[4 * i] = new(light.Position, light.Range);
@@ -311,10 +366,15 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
             texels[4 * i + 3] = new(light.InnerCosine, _shadows.Setting(i), (light.Layers & 1) != 0 ? light.Scatter : 0, light.Specular);
             if (!extended) continue;
             var (side, rise) = light.IsArea ? light.Halves() : default;
-            texels[moreStart + 3 * i] = new(light.Layers, light.OwnFalloff, light.IsArea ? light.Size.X * light.Size.Y : 0, smoke + 1);
+            texels[moreStart + 3 * i] = new(light.Layers, light.OwnFalloff, light.IsArea ? light.Size.X * light.Size.Y : tile != null ? -1 : 0, smoke + 1);
             var span = smoke >= 0 ? Smoke.Span(smoke) : default;
             texels[moreStart + 3 * i + 1] = new(side, span.Start);
             texels[moreStart + 3 * i + 2] = new(rise, span.Scale);
+            if (tile == null) continue;
+            // The host knows where the patterns stand in its texture. See PlacePatterns.
+            texels[moreStart + 3 * i + 1] = new(right, span.Start);
+            texels[moreStart + 3 * i + 2] = new(0, 0, tile.Kind, span.Scale);
+            _patternPlaces.Add((moreStart + 3 * i + 2, Array.IndexOf(Patterns, tile)));
         }
 
         // Measure the distance once for both slice endpoints and the tile tests.
@@ -404,6 +464,38 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         FogSelection = 1;
         if (Lights > 64 && _hasCones && _places && scene.Atmosphere is { LocalLights: > 0 } fog)
             BuildFogMasks(lights, eye, fog.Distance, indexStart + (Assignments + 3) / 4);
+    }
+
+    private void FindPatterns(ReadOnlySpan<LocalLight> lights)
+    {
+        _patternPlaces.Clear();
+        Array.Clear(_patternUsed);
+        foreach (ref readonly var light in lights)
+            if (light.Pattern?.For(light) is { } known && Array.IndexOf(Patterns, known) is var place and >= 0) _patternUsed[place] = true;
+        for (int i = 0; i < Patterns.Length; i++)
+            if (!_patternUsed[i]) Patterns[i] = null;
+        foreach (ref readonly var light in lights)
+        {
+            if (light.Pattern?.For(light) is not { } tile || Array.IndexOf(Patterns, tile) >= 0) continue;
+            int free = Array.IndexOf(Patterns, null);
+            if (free < 0) throw new ArgumentException($"The lamps of a scene accept at most {LampPattern.Limit} different patterns.");
+            Patterns[free] = tile;
+        }
+        PatternSlots = Array.FindLastIndex(Patterns, static t => t != null) + 1;
+    }
+
+    /// <summary>Two patterns stand above each other, and pairs beside each other.</summary>
+    internal static (int Column, int Row) PatternPlace(int slot) => (slot / 2 * LampPattern.TileWidth, slot % 2 * LampPattern.Side);
+
+    /// <summary>Tell the lamps where their patterns stand, once the host knows the first column.</summary>
+    internal void PlacePatterns(int column)
+    {
+        var texels = MemoryMarshal.Cast<float, Vector4>(Texels.AsSpan());
+        foreach (var (texel, slot) in _patternPlaces)
+        {
+            var (x, y) = PatternPlace(slot);
+            texels[texel] = texels[texel] with { X = column + x, Y = y };
+        }
     }
 
     // Each RGBA32F channel represents 24 bits exactly, so 96 lamps fit in one texel per tile.

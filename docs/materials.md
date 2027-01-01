@@ -78,6 +78,30 @@ The leaves in front of a crown shade those behind them. `TranslucencyDepth` is t
 
 Mapped double-sided materials turn their normal towards the eye, so both faces of a leaf card work. Without maps, the normal decides which side is lit. The effect is for thin surfaces. Thicker ones need other models: see [skin and hair](hair-fur-skin.md), also for wax and marble, and [transmission](surface-maps.md#refract-through-glass) for glass.
 
+## Cover paint with a clear coat
+
+Car paint, varnished wood and glazed tiles have a second glossy layer. Give the material a clear coat with a roughness of its own:
+
+```csharp
+var paint = new PbrMaterial(new(.19f, .006f, .012f, 1), .8f, .45f)
+{
+    ClearCoat = 1,             // How much of the surface it covers, 0 to 1
+    ClearCoatRoughness = .05f  // Fresh lacquer
+};
+```
+
+The coat reflects the sun, lamps, area lights, the environment, probes and live reflections on top of the paint. Like glass it returns 4% of the light from straight ahead and more at a slant. The paint below gets only what the coat lets through, so the surface never returns more light than arrives. Zero is the default, and materials without a coat run a shader without it.
+
+- The coat follows the shape of the mesh. A normal map or a [surface function](surface-shaders.md) that changes `s.normal` shapes the paint alone, such as metal flakes under a smooth layer.
+- A surface function can set `s.clearCoat` and `s.clearCoatRoughness` for each pixel when the factors have a `ClearCoat` above zero.
+- Snow covers the coat. Hair cannot have one.
+- Screen reflections follow the roughness of the coat. [Impostors](impostors.md) keep the paint and lose the coat.
+- A [glTF scene](gltf.md) brings the two factors of `KHR_materials_clearcoat`.
+
+![The same flake paint with lacquer above and without it below](lacquer-coat.jpg)
+
+[Lacquer](../samples/Lacquer) shows a sports car whose clear coat you can switch off. `dotnet run tests/coat-pattern-flare-smoke.cs` compares coated balls with a reference that adds up the light from every direction.
+
 ## Inspect without graphics
 
 ```sh
