@@ -231,6 +231,7 @@ internal sealed class Sarugami : Foe
         cost = MathF.Min(cost, (Mood == Rite.Dizzy ? Reels : Ashamed ? Most * 1.25f : Most) - _bled); if (!Ashamed) cost = MathF.Min(cost, Health - 46); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
         Health = 0; Go(Rite.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.3f); Says("“Say it. Please. Somebody must still know it.”", 260); return cost;
     }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Cloth; public override Blade.Drift? Drifts => Blade.Drift.Blossom; public override float Recoils => .9f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (Open) { float cost = force * .55f * (part is Head_ or Chest ? 1.2f : 1); Hurt[part] += cost; _w.Cue("flesh", at, .7f); return MathF.Max(.1f, Lose(cost)); }

@@ -102,6 +102,7 @@ internal static partial class Round
             if (Mood != Moods.Strikes || _hit) return; var h = w.Hunter; var (at, _, reach, parry, hurts, how) = Blow; if (Ticks < at || Ticks > at + 4 || h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); if (Length(to) > reach || Length(to) > .5f && Dot(Unit(to), Ahead) < .5f) return;
             _hit = true; if (Meets()) return; var answer = h.Struck(hurts, Feet, parry, how); var on = h.Eyes + Scale(h.Ahead, .6f); if (answer == Answer.Parried) { Go(Moods.Open); Ticks = -30; if (Who.Kind == Kind.Kasa) { Who.Act = "wide"; w.Cue("silk-tightens", on, 1); w.Cue("paper", on, 1.2f); } w.Cue(Sounds, on, 1); } else if (answer == Answer.Hit) { ring.Hurt(); w.Cue(Who.Kind == Kind.Lamp ? "breath" : Sounds, on, 1); }
         }
+        public override Blade.Coat Wears(int part) => Who.Kind switch { Kind.Kasa or Kind.Lamp => Blade.Coat.Paper, Kind.Doll => Blade.Coat.Straw, Kind.Armour => Blade.Coat.Plate, _ => Blade.Coat.Cloth };
         public override float Wound(int part, float force, Vector3 at, string how)
         {
             if (!Up) return 0; var a = Who;

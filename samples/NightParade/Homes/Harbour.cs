@@ -18,9 +18,9 @@ internal static class Harbour
     private static readonly Look Cloth = new("canvas", new Wear(.05f, 0) { Both = true, Uneven = .3f, Tint = new(.78f, .76f, .72f, .30f), Thin = new(.40f, .38f, .34f) });
 
     /// <summary>Where each hut stands, how it is turned, of which kind it is and how large.</summary>
-    private static readonly (float X, float Z, float Turn, int Kind, float Size)[] Huts = [(30, -53, 2.75f, 2, 1), (42, -46, 3.45f, 0, 1.04f), (7, -71, .30f, 0, 1), (-5, -77, -.20f, 1, 1.12f), (-26, -63.5f, .55f, 1, 1), (-43, -67, -.15f, 2, 1.1f)];
-    private static readonly (float X, float Z, int Kind)[] Flags = [(3.9f, -38.4f, 0), (-4.4f, -39.2f, 1), (28.5f, -60.5f, 1), (-26.8f, -41.8f, 2)];
-    private static readonly Vector2 Light = new(31, -34.5f);
+    internal static readonly (float X, float Z, float Turn, int Kind, float Size)[] Huts = [(30, -53, 2.75f, 2, 1), (42, -46, 3.45f, 0, 1.04f), (7, -71, .30f, 0, 1), (-5, -77, -.20f, 1, 1.12f), (-26, -63.5f, .55f, 1, 1), (-43, -67, -.15f, 2, 1.1f)];
+    internal static readonly (float X, float Z, int Kind)[] Flags = [(3.9f, -38.4f, 0), (-4.4f, -39.2f, 1), (28.5f, -60.5f, 1), (-26.8f, -41.8f, 2)];
+    internal static readonly Vector2 Light = new(31, -34.5f);
     private const float Grand = 1.5f, Foot = 2.7f, Deck = 8.6f, Lamp = Deck + 1.25f, Floor = .9f;
 
     private static Vector3 On(float x, float z, float up = 0) { var p = Amagaura.On(x, 0, z); return p with { Y = Ground.Height(p.X, p.Z) + up }; }
@@ -126,7 +126,7 @@ internal static class Harbour
     // ---------------------------------------------------------------- fish that dry
 
     /// <summary>Where the frames stand on which squid and flat fish dry, and how they are turned.</summary>
-    private static readonly (float X, float Z, float Turn)[] Racks = [(23, -45, .2f), (22, -40.5f, .3f), (-14, -59.5f, .1f), (-31, -56, -.3f)];
+    internal static readonly (float X, float Z, float Turn)[] Racks = [(23, -45, .2f), (22, -40.5f, .3f), (-14, -59.5f, .1f), (-31, -56, -.3f)];
     private static readonly House Rack = new("harbour-rack", (m, fine, _) =>
     {
         int k = 0; foreach (float x in (float[])[-2.6f, 0, 2.6f]) foreach (int s in (int[])[-1, 1]) m.Log(Post, new(x, -.3f, s * .75f), new(x + .04f, 2.35f, -s * .16f), .055f, .045f, default, new Vector3(.9f + .3f * Dice(++k, 14)), .05f, 6);

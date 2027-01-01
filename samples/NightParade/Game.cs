@@ -110,7 +110,7 @@ public sealed partial class ProjectGame : MenuGame
         Homes.ThreeYards.Forget(this);
         White.Neighbours.Forget(this);
         // A clock that still stands at the hour of the game before would count a night that nobody has played.
-        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Blade.Lessons.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
+        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Blade.LastCut.Forget(this); Blade.Lessons.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
@@ -252,7 +252,7 @@ public sealed partial class ProjectGame : MenuGame
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
-        Blade.Room.Keep(this);
+        Blade.Room.Keep(this); Blade.LastCut.Tick(this);
         if (Chapter != Chapter.Litter && Ape.Here && Ape.Mood is Mood.Reel or Mood.Stalk or Mood.Evade or Mood.Harried) Hunter.Yield(Ape.Head);
         Dog.Tick();
         Fly();
@@ -316,7 +316,7 @@ public sealed partial class ProjectGame : MenuGame
         if (foe != Ape)
         {
             float cost = Running?.Met(this, foe, which, force, at) == true ? 0 : foe.Wound(which, force, at, "blade");
-            Stop(heavy ? 7 : cost > 9 ? 6 : 4); Jolt(Hard, heavy ? .6f : .28f, Scale(Cutting, heavy ? .035f : .018f));
+            Cue(Blade.Give.Meets(foe, which), at, heavy ? 1.5f : .7f); bool hard = foe.Hard(which); Stop(hard ? heavy ? 9 : 6 : heavy ? 8 : cost > 9 ? 6 : 4); Jolt(Hard, heavy ? .6f : .28f, Scale(Cutting, heavy ? .035f : .018f));
             return;
         }
         var part = (Part)which;
