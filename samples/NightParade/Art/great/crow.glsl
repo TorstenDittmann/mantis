@@ -14,8 +14,8 @@ void surface(inout Surface s, SurfaceInput i) {
         // Black horn. The ridge is worn to a grey line, and the point to the colour of bone.
         c = mix(vec3(.012, .012, .020), vec3(.085, .085, .110), smoothstep(.45, 1., up) * .8 + .25 * big); c = mix(c, vec3(.420, .330, .220), smoothstep(.72, .98, x) * .75); rough = .32; open = mix(.4, 1., open);
     } else {
-        // Old skin, pale as wax, violet in the folds. Round eyes and beak it is as black as his feathers.
-        c = mix(mix(vec3(.170, .115, .130), vec3(.320, .240, .210), smoothstep(.1, .7, open)), vec3(.500, .400, .325), up * .75 * open + .15 * (big - .5)); c = mix(c, mix(vec3(.018, .015, .026), vec3(.060, .050, .072), up), smoothstep(.40, .60, x));
+        // Old skin, burnt by wind and sun so that it stands out from the pale sand below him, violet in the folds. Round eyes and beak it is as black as his feathers.
+        c = mix(mix(vec3(.130, .070, .085), vec3(.215, .125, .105), smoothstep(.1, .7, open)), vec3(.245, .135, .098), up * .75 * open + .15 * (big - .5)); c = mix(c, mix(vec3(.018, .015, .026), vec3(.060, .050, .072), up), smoothstep(.40, .60, x));
     }
     s.baseColor = c * mix(vec3(.45, .38, .52), vec3(1.), smoothstep(0., .6, open)); s.roughness = rough; s.occlusion = mix(.40, 1., open); s.snow = 0.; s.alpha = 1.;
 }

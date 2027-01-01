@@ -57,7 +57,7 @@ internal static partial class All
         Tea,
         Temple,
         Travellers,
-        Lane, Beach, Snowed, Marked, Waded, Dimmed, Argued, Tenth_, Emptied, Bowed, Sacks,
+        Lane, Beach, Snowed, Marked, Waded, Dimmed, Pasted, Argued, Tenth_, Emptied, Bowed, Sacks,
         After, Letter, Sixtieth, Shoes,
         Umbrellas,
         Under,
@@ -71,6 +71,7 @@ internal static partial class All
         Harbour, Tower,
         Strandways,
         Boiler,
+        Kamakura,
         Wreck, Kite,
     ];
 

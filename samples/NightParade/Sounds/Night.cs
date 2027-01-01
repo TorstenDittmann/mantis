@@ -15,14 +15,14 @@ internal sealed class Night
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
     private SeededRandom _dice = new(11, 5); private int _tick, _owl, _tree, _twig, _stag, _creak, _house; private float _insects = 1, _bells = 1, _air, _self, _dark;
 
-    private float _street, _thaw; private readonly Wilds _wilds = new(); private readonly Narrows _narrows = new(); private readonly Shores _shores = new(); private readonly Resting _signs = new(); private readonly Hands _hands = new(); private readonly Streets _streets = new(); private readonly Roads _roads = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new(); private readonly Coast.Calm _coast = new();
+    private float _street, _thaw; private readonly Wilds _wilds = new(); private readonly Narrows _narrows = new(); private readonly Shores _shores = new(); private readonly Nine _nine = new(); private readonly Resting _signs = new(); private readonly Hands _hands = new(); private readonly Streets _streets = new(); private readonly Roads _roads = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new(); private readonly Coast.Calm _coast = new();
 
     /// <summary>At the marsh the rain stops, and nothing takes its place: no wind, no bird, no water. One hears oneself, and what knocks.</summary>
     private float _marsh;
     /// <summary>How far one is under the hill, in the hall of roots, where the ground beats.</summary>
     private float _hill; private double _beat;
 
-    public void Reset() { (_marsh, _hill, _beat, _street, _thaw) = (0, 0, 0, 0, 0); _wilds.Reset(); _narrows.Reset(); _shores.Reset(); _signs.Reset(); _hands.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak, _house) = (0, 300, 700, 420, 1500, 100, 500); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
+    public void Reset() { (_marsh, _hill, _beat, _street, _thaw) = (0, 0, 0, 0, 0); _wilds.Reset(); _narrows.Reset(); _shores.Reset(); _nine.Reset(); _signs.Reset(); _hands.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak, _house) = (0, 300, 700, 420, 1500, 100, 500); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
 
     /// <summary>A point around the player that is no closer than this. The angle is free.</summary>
     private Vector3 Around(ProjectGame w, float from, float to, float up)
@@ -46,7 +46,7 @@ internal sealed class Night
         // In the litter they come back sooner and closer than anywhere else, so that one believes them.
         bool gone = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && far > 9; if (gone) { _insects += (2.4f - _insects) * .006f; _bells += (2.2f - _bells) * .005f; }
         else { To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); } To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
-        _coast.Tick(w); Now.AddRange(_coast.Now); _narrows.Tick(w); Now.AddRange(_narrows.Now); _shores.Tick(w); Now.AddRange(_shores.Now); _hands.Tick(w); Now.AddRange(_hands.Now); _wilds.Quiet = _coast.Still; _wilds.Tick(w, MathF.Min(1, _insects) * (1 - .9f * _coast.Still)); Now.AddRange(_wilds.Now); if (_marsh < .5f) { _signs.Tick(w, _wilds.Sea); Now.AddRange(_signs.Now); } _streets.Tick(w); Now.AddRange(_streets.Now); _roads.Tick(w); Now.AddRange(_roads.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); _day.Tick(w, Math.Clamp((far - 12) / 12, 0, 1)); Now.AddRange(_day.Now); _bearers.Tick(w); Now.AddRange(_bearers.Now); bool autumn = Skies.Year.At(w, Isle.At(w.Hunter.Feet)) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
+        _coast.Tick(w); Now.AddRange(_coast.Now); _narrows.Tick(w); Now.AddRange(_narrows.Now); _shores.Tick(w); Now.AddRange(_shores.Now); _nine.Tick(w); Now.AddRange(_nine.Now); _hands.Tick(w); Now.AddRange(_hands.Now); _wilds.Quiet = _coast.Still; _wilds.Tick(w, MathF.Min(1, _insects) * (1 - .9f * _coast.Still)); Now.AddRange(_wilds.Now); if (_marsh < .5f) { _signs.Tick(w, _wilds.Sea); Now.AddRange(_signs.Now); } _streets.Tick(w); Now.AddRange(_streets.Now); _roads.Tick(w); Now.AddRange(_roads.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); _day.Tick(w, Math.Clamp((far - 12) / 12, 0, 1)); Now.AddRange(_day.Now); _bearers.Tick(w); Now.AddRange(_bearers.Now); bool autumn = Skies.Year.At(w, Isle.At(w.Hunter.Feet)) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
         if (_narrows.Cave > .3f || Hounds.Whiteout.Blows(w) > .3f || Blade.Saddle.Blows(w) > .2f || Pass.ColdWater.Calm(w) > .3f || Stands(w) > .3f || dread > .4f) calm = wild = false;
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(2200, 6600); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }
         if (calm && wild && --_tree <= 0) { _tree = _dice.Next(900, 2100); Now.Add(("trunk", Around(w, 14, 34, 9), _dice.Range(.5f, 1))); }
@@ -86,7 +86,7 @@ internal sealed class Night
         bool autumn = Skies.Year.At(w, Isle.At(w.Hunter.Feet)) == Region.Red;
         _wilds.Loops(w, rooms, (name, volume) => Bed(name, volume * quiet, cut), (name, at, volume, near, range) => At(name, at, volume * (1 - .8f * _narrows.Cave), near, range)); _streets.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _roads.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); Pass.ColdWater.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _wheel.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _day.Loops((name, volume) => Bed(name, volume * (.35f + .65f * open), cut), (name, at, volume, near, range) => At(name, at, volume * open, near, range), w);
         if (_street > .01f) Bed("bed_still_street", .5f * _street * (.4f + .6f * open), cut);
-        _hands.Loops(w, At); _signs.Loops(w, _wilds.Sea, At); _narrows.Loops(w, (name, volume) => Bed(name, volume), At); _shores.Loops(w, At);
+        _hands.Loops(w, At); _signs.Loops(w, _wilds.Sea, At); _narrows.Loops(w, (name, volume) => Bed(name, volume), At); _shores.Loops(w, At); _nine.Loops(At);
         // Under the boards of the boat goes the sea. What stands on them goes from side to side, and it is louder the less time one has.
         if (Coast.Skiff.Of(w) is { Aboard: true } skiff) { At("bed_hull", w.Hunter.Feet, .4f, 2.5f, 20); if (skiff.Full > .02f) At("bed_bilge", w.Hunter.Feet, .10f + .70f * MathF.Sqrt(Math.Min(1, skiff.Full / .8f)), 2.5f, 20); }
         // The ice has gone, and every roof of the castle says so.
