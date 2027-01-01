@@ -93,7 +93,7 @@ internal sealed partial class Kappa : Foe
                 if (Motion.Full < .30f) { Go(KappaMood.Fetch); break; }
                 if (Second && !Stopped && Risen > .3f && Depth(Feet) > .12f && ++_dives > 70) { Go(KappaMood.Under); _w.Cue("splash", Feet, .7f); break; }
                 if (Ticks % 130 == 0 && _dice.Chance(.5f)) _side = -_side;
-                float off = 1.7f * Blinks; way = Unit(Scale(Right(toward), .8f * _side) + Scale(toward, far > 3.4f + off ? 1.1f : far < 2.3f + off ? -1 : 0)); speed = far > 6 ? 2.6f : far < 2.3f + off ? 1.7f : 1.25f; face = far < 6;
+                float off = 1.7f * Blinks; way = Unit(Scale(Right(toward), .8f * _side) + Scale(toward, far > 3.4f + off ? 1.1f : far < 2.3f + off ? -1 : 0)); speed = far > 6 ? 2.6f : off > 0 && far < 2.3f + off ? 1.7f : 1.25f; face = far < 6;
                 if (Blinks < .5f && --_wait <= 0) Choose(far);
                 break;
             case KappaMood.Sumo: if (Ticks == 81) { _w.Cue("kappa-fall", Feet, .7f); _w.Quake(Feet, .35f); } if (Ticks == 6) First("push"); if (Ticks > 104) { Go(KappaMood.Push); _way = toward; } break;
