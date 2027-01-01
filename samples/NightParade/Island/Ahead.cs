@@ -39,14 +39,14 @@ internal static class Ahead
     }
 
     /// <summary>The places of one kind of tree, for a shape that is this wide and this tall, and those that somebody chose by hand. Together they cost one draw where two lists cost two.</summary>
-    public static ScatterSource Places(int kind, float radius, float height, Func<ScatterPoint, ScatterPoint> more, bool stone = false, PlacedPlant[]? own = null, int shape = -1)
+    public static ScatterSource Places(int kind, float radius, float height, Func<ScatterPoint, ScatterPoint> more, bool stone = false, PlacedPlant[]? own = null, int shape = -1, Func<float, float, float, float, float>? turns = null)
     {
         if (Made.Value is not { } made) return shape >= Forest.Giant ? new PlacedPlants([]) : Forest.Of(kind, radius, height, more);
         return new PlacedPlants([.. own ?? [], .. (kind < Forest.Giant ? made.Trees.Take(Forest.Giant).SelectMany(t => t) : made.Trees[kind]).Where(t => shape < 0 || Shape(t) == shape).Select(t =>
         {
             float r = (float)t.Radius, tall = (float)t.Height / height * radius / r, rank = t.Rank / 65535f; Vector3 tint = new((float)t.Red, (float)t.Green, (float)t.Blue);
             if (stone) (tall, tint) = more(new ScatterPoint(new(t.X, 0, t.Z), Vector3.UnitY, 0, r, rank) { Stretch = tall }) is var p ? (p.Stretch, p.Tint) : default;
-            return new PlacedPlant(t.X, t.Z) { Height = t.Foot / Fine + Low, Turn = t.Turn / 65536f, Scale = r / radius, Stretch = tall, Rank = rank, Tint = tint, Rotation = stone ? null : Homes.LongWind.Leans(t.X, t.Z, t.Turn / 65536f) ?? Leans(t, kind, shape) };
+            return new PlacedPlant(t.X, t.Z) { Height = t.Foot / Fine + Low, Turn = turns?.Invoke(t.X, t.Z, r / radius, t.Turn / 65536f) ?? t.Turn / 65536f, Scale = r / radius, Stretch = tall, Rank = rank, Tint = tint, Rotation = stone ? null : Homes.LongWind.Leans(t.X, t.Z, t.Turn / 65536f) ?? Leans(t, kind, shape) };
         })]);
     }
 
