@@ -22,7 +22,7 @@ internal sealed record Grade(float Temperature, float Tint, float Contrast, floa
 internal sealed record Focus(float FocusDistance, float FocusRange, float Radius);
 internal sealed record Shot(string Name, int Width, int Height, float Stops, float Light, float Time, int CameraShot,
     float CameraX, float MoverX, Auto? Auto, Grade? Grade, Focus? Focus, float? Shutter, bool Temporal, bool Bloom,
-    bool Motion, int Repeat);
+    bool Motion, int Repeat, bool? Ink, float InkStrength);
 internal sealed record Study(float FieldOfView, Quad[] Quads, Shot[] Shots);
 internal sealed record Report(string Name, string[] Effects, int Count, long Bytes, double Ms);
 
@@ -95,6 +95,7 @@ internal static partial class Program
         World.MotionBlur = shot.Shutter is { } s ? new MotionBlur(s) : null;
         World.Temporal = shot.Temporal ? new TemporalAntialiasing() : null;
         World.Bloom = shot.Bloom ? new Bloom() : null;
+        World.FlowXdog = shot.Ink is { } preserve ? new FlowXdog(Strength: shot.InkStrength, PreserveColor: preserve) : null;
         return World;
     }
 

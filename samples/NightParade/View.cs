@@ -39,7 +39,10 @@ public sealed partial class ProjectGame
         {
             var h = game.Hunter; float turns = blend; if (game.Frozen) blend = 1;
             var feet = Vector3.Lerp(h.FeetBefore, h.Feet, blend);
-            float eye = float.Lerp(h.EyeBefore, h.Eye, blend), yaw = (float)double.Lerp(h.YawBefore, h.Yaw, turns), pitch = (float)double.Lerp(h.PitchBefore, h.Pitch, turns);
+            float eye = float.Lerp(h.EyeBefore, h.Eye, blend);
+            // Looking up at a hook can replace the heading outright, even across ±pi.
+            float yaw = (float)(h.YawBefore + Math.IEEERemainder(h.Yaw - h.YawBefore, Math.Tau) * turns);
+            float pitch = (float)Math.Clamp(double.Lerp(h.PitchBefore, h.Pitch, turns), -1.45, 1.45);
             bool title = game.Stage == Stage.Title;
             var eyes = feet + new Vector3(0, eye, 0);
             // Between two ticks both ends count: where the eyes and the beast were, and where they are. With only one of them the view shakes.
@@ -59,16 +62,30 @@ public sealed partial class ProjectGame
                 float tip = h.Tipped(h.Ticks - 1 + blend); float up_ = tip * MathF.Max(0, .30f - .8f * MathF.Max(0, pitch)); var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Roll = pose.Roll + tip * .30f, Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, up_)) };
             }
             bool studio = Show.Eye != null || Show.Thing != null;
+            if (!studio && !title)
+            {
+                // Leave room for the second hand and the edge of the sword on square screens.
+                float extra = Math.Clamp((1.5f - aspect) * .35f, 0, .22f);
+                pose = pose with { FieldOfView = pose.FieldOfView + extra };
+            }
             if (Show.Eye is { } own) pose = new(own.Eye, own.Target, own.Degrees * MathF.PI / 180);
             else if (Show.Thing != null) { float turn = time * .6f; pose = new(new(4 * MathF.Sin(turn), 1.6f, 4 * MathF.Cos(turn)), new(0, 1, 0), .8f); }
 
             // A jump of the eyes is a cut, and what was drawn before it says nothing about what comes now.
             var looks = Vector3.Normalize(pose.Target - pose.Eye); float leaps = Vector3.Distance(_was, pose.Eye);
-            if (leaps > 12 || leaps > 1.2f && Vector3.Dot(looks, _looked) < .5f) _cuts++; _looked = looks; Hounds.Stock.Sweep(); Backstage.Look(Vector3.Distance(_was, pose.Eye) > 60); _was = pose.Eye;
+            float facing = Vector3.Dot(looks, _looked);
+            if (leaps > 12 || leaps > 1.2f && facing < .5f || facing < -.1f) _cuts++;
+            _looked = looks;
+            Hounds.Stock.Sweep();
+            Backstage.Look(leaps > 60);
+            _was = pose.Eye;
             Scene.ViewProjection = pose.ViewProjection(aspect, .05f, Air.Far);
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();
-            var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
+            var front = looks;
+            var vertical = MathF.Abs(front.Y) > .9999f ? Vector3.UnitZ : Vector3.UnitY;
+            var right = Vector3.Normalize(Vector3.Cross(front, vertical));
+            var up = Vector3.Cross(right, front);
             _canvas.Begin(pose.Eye, front, blend, time, turns); Folk.Needed.Begin(game); Folk.Tempers.World = game;
             Later.Come(game); _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)

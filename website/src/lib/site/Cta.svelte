@@ -8,7 +8,7 @@
     <div class="cb">
       <img src={picture("wild-ridge")} alt="" loading="lazy" />
       <div>
-        <h2>Start with the beta</h2>
+        <h2>Start with Mantis</h2>
         <p>
           Free and open source. Runs on Windows, macOS and Linux, and exports to
           the browser.

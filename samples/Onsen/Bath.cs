@@ -55,7 +55,7 @@ internal sealed class Bath
         float away = ProjectGame.Away(seconds), drift = .16f * Sin(seconds * .21f);
         var near = new Vector3(.47f * Sin(drift + .10f), .035f, .47f * Cos(drift + .10f));
         var far = new Vector3(.55f, .42f, 3.6f);
-        return new(HeldEye ?? Vector3.Lerp(near, far, away), Vector3.Lerp(new(0, -.022f, .01f), new(0, -.05f, -.5f), away), float.Lerp(.46f, .42f, away));
+        return new(HeldEye ?? Vector3.Lerp(near, far, away), Vector3.Lerp(new(0, -.018f, .01f), new(0, -.05f, -.5f), away), float.Lerp(.48f, .42f, away));
     }
 
     public static int DetailAt(float distance)
@@ -68,6 +68,8 @@ internal sealed class Bath
     public Scene Draw(float seconds, float aspect, Vector3 sway)
     {
         var camera = Camera(seconds);
+        if (aspect < 1)
+            camera = camera with { FieldOfView = 2 * Atan(Tan(camera.FieldOfView / 2) / Max(.5f, aspect)) };
         float behind = HeldLight ?? ProjectGame.Behind(seconds);
         // Around the left side, and a little lower at the end, so that it shines through the ears and the ruff.
         float around = float.Lerp(.75f, PI + .42f, behind);
@@ -85,25 +87,37 @@ internal sealed class Bath
         _scene.SunLight = Vector3.Lerp(new(1.25f, 1.08f, .88f), new(1.55f, 1.2f, .86f), behind);
         _scene.LocalLights =
         [
-            // A cool light from the side that the key leaves dark, and a soft one near the camera.
+            // Give the eyes a little more sky bounce as the warm key moves behind the ears.
             LocalLight.Point(new(-.75f, .25f, .25f), new Vector3(.40f, .52f, .74f) * .62f, 3),
-            LocalLight.Point(new(.35f, .15f, .9f), new Vector3(.9f, .75f, .6f) * .17f, 3)
+            LocalLight.Point(new(.35f, .15f, .9f), Vector3.Lerp(new Vector3(.9f, .75f, .6f) * .17f,
+                new(.31f, .36f, .44f), behind), 3)
         ];
-        _scene.DepthOfField = new(Vector3.Distance(camera.Eye, new(0, 0, .045f)), .09f, .010f * (1 - away) + .0005f);
+        // Follow the plane of the eyes as the bather turns and breathes.
+        float breath = .0022f * Sin(seconds * 1.6f);
+        var angles = ProjectGame.Head(seconds);
+        var eyes = Vector3.Transform(Monkey.LeftEye with { X = 0 }, CreateFromYawPitchRoll(angles.X, angles.Y, angles.Z));
+        _scene.DepthOfField = new(Vector3.Distance(camera.Eye, eyes + Vector3.UnitY * breath), .09f, .010f * (1 - away) + .0005f);
 
-        Bather(CreateTranslation(0, .0022f * Sin(seconds * 1.6f), 0), seconds, camera.Eye, shadow: true);
+        Bather(CreateTranslation(0, breath, 0), seconds, camera.Eye, shadow: true);
         for (int i = 0; i < Troop.Length; i++)
-            Bather(CreateScale(Troop[i].Size) * CreateRotationY(Troop[i].Turn) * CreateTranslation(Troop[i].At), seconds + 3.7f * i + 1.3f, camera.Eye, shadow: away > 0);
+            Bather(CreateScale(Troop[i].Size) * CreateRotationY(Troop[i].Turn) * CreateTranslation(Troop[i].At),
+                seconds + 3.7f * i + 1.3f, camera.Eye, shadow: away > 0, repeat: true);
         _scene.Batches.Add(new(_water, [new(Identity, Vector4.One)]) { Passes = RenderPass.Color });
         _scene.Batches.Add(new(_snow, [new(Identity, Vector4.One)]) { Passes = RenderPass.Color });
         return _scene;
     }
 
-    private void Bather(Matrix4x4 place, float seconds, Vector3 eye, bool shadow)
+    private void Bather(Matrix4x4 place, float seconds, Vector3 eye, bool shadow, bool repeat = false)
     {
         int level = HeldDetail is { } held ? (int)held : DetailAt(Vector3.Distance(eye, place.Translation));
         var look = _monkey.Levels[level];
-        var turn = ProjectGame.Head(seconds % 25);
+        // The staggered background performances cross the 25-second boundary
+        // during the pullback. Ease each animal back into its starting pose.
+        float phase = repeat ? seconds % 25 : seconds;
+        var turn = ProjectGame.Head(phase);
+        float glance = Math.Clamp(ProjectGame.Head(phase + .14f).X - turn.X, -.09f, .09f);
+        if (repeat)
+            turn = Vector3.Lerp(turn, ProjectGame.Head(0), ProjectGame.Ease(23.6f, 25, phase));
         var head = CreateRotationZ(turn.Z) * CreateRotationX(turn.Y) * CreateRotationY(turn.X) * place;
         var body = CreateRotationY(turn.X * .12f) * place;
 
@@ -113,16 +127,28 @@ internal sealed class Bath
         Fur(look.BodyFur, look.BodyShadow, body);
         Add(look.HeadHair, head);
         Add(look.BodyHair, body);
-        float shut = ProjectGame.Lids(seconds % 25);
+        float shut = ProjectGame.Lids(phase);
         foreach (int side in (int[])[1, -1])
         {
             var socket = CreateTranslation(Monkey.LeftEye with { X = Monkey.LeftEye.X * side }) * head;
             // The eyes lead the head a little and rest on the viewer.
-            var gaze = CreateRotationY(-.35f * turn.X - side * .05f) * CreateRotationX(-.3f * turn.Y);
+            var gaze = CreateRotationY(-.35f * turn.X - side * .05f + glance) * CreateRotationX(-.3f * turn.Y);
             Add(_monkey.Eye, gaze * socket);
+            if (!repeat && shut < .75f)
+            {
+                // A sliver of cold sky reflects on the cornea. Follow the
+                // half-angle, just inside the lid so a blink occludes it.
+                var center = socket.Translation;
+                var view = Vector3.Normalize(eye - center);
+                var half = Vector3.Normalize(view + Vector3.Normalize(new Vector3(-.4f, .22f, 1)));
+                var glint = CreateTranslation(center + half * (Monkey.EyeSize * 1.026f));
+                _scene.Batches.Add(new(_monkey.Catchlight, [new(glint, Vector4.One)]) { Passes = RenderPass.Color });
+            }
             // The upper lid closes most of the way. The lower lid is the same shell upside down.
-            Add(_monkey.Lid, CreateRotationX(float.Lerp(-.30f, .16f, shut)) * CreateRotationZ(side * -.10f) * socket);
-            Add(_monkey.Lid, CreateRotationZ(PI) * CreateRotationX(float.Lerp(.40f, .20f, shut)) * CreateRotationZ(side * -.05f) * socket);
+            // Close on a common seam to keep the iris from showing through at the corners.
+            var seam = CreateRotationZ(side * -.075f) * socket;
+            Add(_monkey.Lid, CreateRotationX(float.Lerp(-.34f, .206f, shut)) * seam);
+            Add(_monkey.Lid, CreateRotationZ(PI) * CreateRotationX(float.Lerp(.40f, .194f, shut)) * seam);
         }
 
         void Add(Mesh mesh, in Matrix4x4 at, float alpha = 1) =>

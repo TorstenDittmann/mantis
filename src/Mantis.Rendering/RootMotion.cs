@@ -87,7 +87,9 @@ public sealed class RootMotion
         double first = Math.Floor(from), last = Math.Floor(to);
         var end = At((float)((to - last) * Duration));
         var step = At((float)((from - first) * Duration)).Inverse();
-        for (double cycle = first; cycle < last; cycle++) step = step.Then(Cycle);
+        // Beyond 2^53 adding one to the absolute time can round back to the same double.
+        int cycles = (int)(last - first);
+        for (int cycle = 0; cycle < cycles; cycle++) step = step.Then(Cycle);
         return step.Then(end);
     }
 

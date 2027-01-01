@@ -137,10 +137,21 @@ Dictionary<int, Rgb> Verify(string folder, JsonNode[] results, string? output, s
         var (mode, data) = (frames[i], results[i]);
         var rgb = RenderProbe.Frame(data, host == "webgl", Path.Combine(folder, $"{i}.png"), output, $"{host}-{quality}-{i:00}");
         Check.That(rgb.Width == 192 && rgb.Height == 96, (host, i));
-        Check.That((int)data["textures"]! == (mode == Empty ? 0 : 1), (host, i, data.ToJsonString()));
+        Check.That((int)data["textures"]!["renderTextures"]! == (mode == Empty ? 0 : 1), (host, i, data.ToJsonString()));
         if (host == "sdl")
-            Check.That(((int)data["samples"]! > 1) == (quality == "cinematic"), (i, data.ToJsonString()));
+            Check.That(((int)data["quality"]!["samples"]! > 1) == (quality == "cinematic"), (i, data.ToJsonString()));
         var viewing = mode is not (Keep or Empty);
+        var passes = data["passes"]!.AsObject();
+        foreach (var counter in new[] { "drawCalls", "triangles" })
+            Check.Equal((long)data[counter]!, passes.Sum(p => (long?)p.Value?[counter] ?? 0));
+        var lights = data["localLights"]!;
+        var views = lights["viewBytes"]!.AsArray();
+        Check.Equal(viewing ? 1 : 0, views.Count);
+        Check.Equal(0, lights["reflectionBytes"]!.AsArray().Count);
+        int main = (int)lights["mainBytes"]!, total = (int)lights["bytes"]!;
+        Check.Equal(main + views.Sum(v => (int)v!), total);
+        Check.That(total <= (long)data["transfers"]!["textureBytes"]!, (host, i, lights));
+        if (mode != Lit) Check.Equal(0, total);
         var stages = data["stages"]!.AsArray().Select(s => ((string)s!).ToLowerInvariant()).ToList();
         Check.That(stages.Contains("views") == viewing, (host, i, data.ToJsonString()));
         if (viewing)
@@ -148,11 +159,13 @@ Dictionary<int, Rgb> Verify(string folder, JsonNode[] results, string? output, s
             Check.That(stages.IndexOf("shadow") < stages.IndexOf("views") && stages.IndexOf("views") < stages.IndexOf("opaque"), (host, i, string.Join(",", stages)));
             // The checkered card and the lens pass. Each view skips the monitor that samples it. SELF draws only
             // the lens pass: its view sees nothing but the monitor, and culling drops the card outside the view.
-            Check.That((int)data["views"]! == (mode == Self ? 1 : 2), (host, i, data.ToJsonString()));
+            Check.That((int)passes["views"]!["drawCalls"]! == (mode == Self ? 1 : 2), (host, i, data.ToJsonString()));
         }
         if (mode == Lit)
         {
             // A red point light in front of the card reaches the view through its own clusters.
+            // Both cameras upload the light record. Only the view needs the cluster indices.
+            Check.That(main > 0 && (int)views[0]! > main, (host, i, lights));
             // The card has a diffuse base here, so only red rises, most near the center.
             var (r, g, _) = rgb.Pixel(Left + 29, Top + 34); // A dark blue cell next to the light.
             var plain = Expected(Left + 29, Top + 34, Plain);

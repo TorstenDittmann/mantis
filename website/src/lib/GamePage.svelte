@@ -1,14 +1,14 @@
 <script lang="ts">
   import Game from "#lib/Game.svelte";
-  import type { Scene } from "#lib/scenes.ts";
-  let { scene }: { scene: Extract<Scene, { controls: unknown }> } = $props();
+  import type { GameScene } from "#lib/scenes.ts";
+  let { scene }: { scene: GameScene } = $props();
 </script>
 
 <Game
   name={scene.name}
   path={"games/" + scene.name}
   image={scene.poster}
-  clip={scene.clip}
+  clip={"clip" in scene ? scene.clip : undefined}
   alt={scene.alt}
   computer={scene.computer}
 />

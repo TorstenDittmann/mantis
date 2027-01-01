@@ -148,7 +148,7 @@ public sealed partial class CharacterCapsule
         Velocity = own + _carrier;
         Recover(seconds);
         var step = Mode == TraversalMode.Walking ? Walk(input, seconds) : Hold(input, seconds);
-        Press(seconds);
+        Press();
         Follow();
         return step;
     }
@@ -218,14 +218,15 @@ public sealed partial class CharacterCapsule
     }
 
     // The weight rests on whatever carries the character. A body that sleeps under it already bears it.
-    private void Press(float seconds)
+    private void Press()
     {
         if (_ground < 0 || !_world.IsHere(_ground) || _world[_ground] is not { Motion: RigidMotion.Dynamic } body) return;
-        if (body.Sleeping && !float.IsInfinity(_loaded.X) && Length(_anchor - _loaded) < .05f) return;
+        bool same = !float.IsInfinity(_loaded.X) && Length(_anchor - _loaded) < .05f;
+        if (body.Sleeping && same) return;
         // More than its own weight again would throw a light body down faster than anything falls.
         float weight = MathF.Min(_mass, 1.5f * body.Mass) * _settings.Climb.Gravity;
         _world.ApplyForce(_ground, new(0, -weight, 0), _anchorAt);
-        if (Length(_anchor - _loaded) is not < .05f) _loaded = _anchor;
+        if (!same) _loaded = _anchor;
     }
 
     // ---- Walking.
@@ -372,7 +373,7 @@ public sealed partial class CharacterCapsule
                 side = RigidMath.Normalize(side);
                 float into = Dot(side, along);
                 // Pushing into a slope that is too steep must not lead up it.
-                if (into < 0 && walks && Dot(side, along) < -1e-6f * length) plane = side;
+                if (walks && into < -1e-6f * length) plane = side;
                 else if (into < 0 && hit.Normal.Y > 0)
                 {
                     along -= Scale(side, into);
@@ -431,6 +432,7 @@ public sealed partial class CharacterCapsule
     // Push the bodies in the way and take the velocity that they leave.
     private void Meet(float seconds, bool walks)
     {
+        if (_hitCount == 0) return;
         for (int i = 0; i < _hitCount; i++)
         {
             var hit = _hits[i];
@@ -440,13 +442,24 @@ public sealed partial class CharacterCapsule
             if (known || !(closing > 0)) continue;
             Shove(hit.Body, hit.Point, hit.Plane, closing, walks ? _settings.Push * _mass * _settings.Climb.Gravity * seconds : float.PositiveInfinity);
         }
+        // A shove can change every contact on that body. Sample after all shoves,
+        // keeping the original hits intact in case Drop has to process them again.
+        Span<Vector3> moving = stackalloc Vector3[MaxHits];
+        for (int i = 0; i < _hitCount; i++)
+            moving[i] = _world.VelocityAt(_hits[i].Body, _hits[i].Point);
         var velocity = Velocity;
         for (int round = 0; round < 4; round++)
+        {
+            bool changed = false;
             for (int i = 0; i < _hitCount; i++)
             {
-                float closing = -Dot(_hits[i].Plane, velocity - _world.VelocityAt(_hits[i].Body, _hits[i].Point));
-                if (closing > 0) velocity += Scale(_hits[i].Plane, closing);
+                float closing = -Dot(_hits[i].Plane, velocity - moving[i]);
+                if (!(closing > 0)) continue;
+                velocity += Scale(_hits[i].Plane, closing);
+                changed = true;
             }
+            if (!changed) break;
+        }
         Velocity = velocity;
     }
 
@@ -527,13 +540,20 @@ public sealed partial class CharacterCapsule
         _world.TouchMover(Core(core, Feet, 0), _settings.Radius, Skin, View with { Light = 0 }, _touches);
         if (_touches.Count == 0) return;
         float light = _settings.KickShare * _mass;
+        int kept = 0;
         for (int i = 0; i < _touches.Count; i++)
         {
             var touch = _touches[i];
+            // Keep the same order, even for a sleeping light body that needs no impulse.
+            bool dynamicBody = _world.MoverMass(touch.Body, out float mass);
+            bool kicked = dynamicBody && mass < light;
+            if (!kicked)
+            {
+                if (kept != i) _touches[kept] = touch;
+                kept++;
+            }
+            if (!dynamicBody) continue;
             if (touch.Gap >= .5f * Skin && touch.Body == _ground || _world.IsStill(touch.Body) && touch.Gap > -Skin) continue;
-            var body = _world[touch.Body];
-            if (body.Motion != RigidMotion.Dynamic) continue;
-            bool kicked = body.Mass < light;
             var normal = touch.Normal;
             var moving = _world.VelocityAt(touch.Body, touch.Point);
             float toward = Dot(moving, normal), closing = toward - Dot(Velocity, normal);
@@ -546,7 +566,8 @@ public sealed partial class CharacterCapsule
             _world.ApplyImpulse(touch.Body, Scale(normal, -impulse), touch.Point);
             if (!kicked && touch.Body != _ground) Velocity += Scale(normal, impulse / _mass);
         }
-        _touches.RemoveAll(t => _world[t.Body] is { Motion: RigidMotion.Dynamic } b && b.Mass < light);
+        if (kept != _touches.Count) _touches.RemoveRange(kept, _touches.Count - kept);
+        if (kept == 0) return;
         var along = Vector3.Zero;
         for (int round = 0; round < 12; round++)
         {

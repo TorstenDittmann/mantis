@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Mantis.Core;
 
 /// <summary>Why a sight check passed or failed. Checks run in this order and stop at the first failure.</summary>
-public enum SightResult { Seen, OutOfRange, OutsideView, Occluded }
+public enum SightResult { NotChecked, Seen, OutOfRange, OutsideView, Occluded }
 
 /// <summary>A view cone. Range is in metres. HalfAngle is in radians from the forward direction, up to π.</summary>
 public readonly record struct SightCone
@@ -23,7 +23,7 @@ public readonly record struct SightCone
 /// <summary>
 /// The observation behind a sight check: the distance and angle off the forward direction to the target,
 /// and for <see cref="SightResult.Occluded"/> the index of the first blocking box and where the line meets it.
-/// <see cref="Occluder"/> is -1 when nothing blocks the line.
+/// <see cref="Occluder"/> is -1 when nothing blocks the line. A default value was never checked and has seen nothing.
 /// </summary>
 public readonly record struct Sighting(SightResult Result, float Distance, float Angle, int Occluder, Vector3 Point)
 {

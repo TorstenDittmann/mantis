@@ -13,7 +13,7 @@ internal sealed partial class Reef
     private static readonly Mesh Dust = Grid(4, 4, (u, v) => new(2 * u - 1, v * 2 - 1, 0),
         p => new(1, 1, 1, Pow(Max(0, 1 - p.Length()), 1.7f)));
     private readonly List<Instance> _moving = new(640);
-    private readonly Swarm _shoal = new(), _shafts = new(), _plankton = new();
+    private readonly Swarm _shafts = new(), _plankton = new();
 
     // A school can gain or lose a few members at the edge of the frame. Share the
     // large buffer across those views and keep a small tail of exactly the right size.
@@ -39,9 +39,36 @@ internal sealed partial class Reef
         }
     }
 
+    // Share four stroke phases across the schools. A travelling wave starts
+    // behind the gill and reaches the tail and the tip of the dorsal streamer.
+    private sealed class Shoal(Mesh rest)
+    {
+        private readonly Mesh _mesh = new(rest.Vertices.ToArray(), rest.Indices);
+        private readonly Swarm _swarm = new();
+        public readonly List<Instance> Members = [];
+
+        public void Draw(Scene scene, float phase)
+        {
+            if (Members.Count == 0) return;
+            var source = rest.Vertices;
+            var posed = _mesh.Vertices;
+            for (int i = 0; i < source.Length; i++)
+            {
+                var (p, n, tint, uv) = source[i];
+                float t = Max(0, .15f - p.X);
+                var (s, c) = SinCos(phase - 4 * t);
+                p.Z += .29f * t * t * s;
+                n.X += n.Z * .58f * t * (s - 2 * t * c);
+                posed[i] = new(p, n == default ? n : Vector3.Normalize(n), tint, uv);
+            }
+            _mesh.MarkVerticesChanged();
+            _swarm.Draw(scene, _mesh, Members);
+        }
+    }
+
     private void Shoals(Scene scene, Shot shot)
     {
-        _moving.Clear();
+        foreach (var group in _fish) group.Members.Clear();
         for (int j = 0; j < 14; j++)
         {
             int side = j % 3 == 1 ? -1 : 1;
@@ -58,21 +85,22 @@ internal sealed partial class Reef
                 float w = .38f + .93f * Sin(offset * PI);
                 float r = radius + w * Sin(t);
                 var p = new Vector3(r * Cos(a), level + w * Cos(t) + .24f * Sin(i * 1.17f), r * Sin(a));
-                // The longest fin reaches one model unit at a maximum scale of .476.
-                var margin = new Vector3(.5f);
+                var margin = new Vector3(.52f); // Include the bent streamer.
                 if (!Geometry.Visible(p - margin, p + margin, scene.ViewProjection)) continue;
                 float dist = Vector3.Distance(shot.Eye, p);
                 float size = (.205f + .271f * (i * .219f % 1)) * Math.Clamp((dist - 2) / 2, 0, 1);
-                float beat = Sin(shot.Angle * 45 + 3 * i);
-                float yaw = -a - side * PI / 2 + .147f * beat;
-                var model = CreateScale(size) * CreateFromYawPitchRoll(yaw, .27f * beat, .179f * Cos(t))
+                int group = (i + j) % _fish.Length;
+                float beat = Sin(shot.Angle * 45 + Tau * group / _fish.Length);
+                float yaw = -a - side * PI / 2 + .038f * beat;
+                var model = CreateScale(size) * CreateFromYawPitchRoll(yaw, .08f * Cos(t), .12f * Sin(t))
                     * CreateTranslation(p);
                 var color = Vector4.Lerp(tint, Color(0x2897aa), Math.Clamp((dist - 6) / 13, 0, 1));
                 color *= new Vector4(1.46f, 1.49f, 1.56f, 1);
-                if (size > 0) _moving.Add(new(model, color));
+                if (size > 0) _fish[group].Members.Add(new(model, color));
             }
         }
-        _shoal.Draw(scene, _fish, _moving);
+        for (int i = 0; i < _fish.Length; i++)
+            _fish[i].Draw(scene, shot.Angle * 45 + Tau * i / _fish.Length);
     }
 
     private void Water(Scene scene, Shot shot, CameraPose camera, float aspect)

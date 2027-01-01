@@ -36,7 +36,10 @@ internal sealed class SolidMesh
     private void Face(uint a, uint b, uint c)
     {
         Vector3 p = _vertices[(int)a].Position, q = _vertices[(int)b].Position, r = _vertices[(int)c].Position;
-        if (p != q && q != r && r != p) _indices.AddRange([a, b, c]);
+        if (p == q || q == r || r == p) return;
+        _indices.Add(a);
+        _indices.Add(b);
+        _indices.Add(c);
     }
 
     /// <summary>Triangles with corners of their own.</summary>
@@ -49,6 +52,8 @@ internal sealed class SolidMesh
     /// <summary>A sheet of quads. Columns run to the right and rows downward, as seen from outside.</summary>
     public void Grid(int columns, int rows, Func<int, int, (Double3 At, Double3 Normal, Vector2D Uv)> vertex)
     {
+        _vertices.EnsureCapacity(checked(_vertices.Count + columns * rows));
+        _indices.EnsureCapacity(checked(_indices.Count + 6 * (columns - 1) * (rows - 1)));
         uint first = (uint)_vertices.Count;
         for (int j = 0; j < rows; j++)
             for (int i = 0; i < columns; i++)
@@ -68,6 +73,10 @@ internal sealed class SolidMesh
     /// </summary>
     public void Strips(int places, Strip[] strip, Func<int, Strip, (Double3 At, Double3 Normal, Vector2D Uv)> vertex, bool alongFirst = true)
     {
+        int edges = 0;
+        foreach (var point in strip) if (point.Joined) edges++;
+        _vertices.EnsureCapacity(checked(_vertices.Count + places * strip.Length));
+        _indices.EnsureCapacity(checked(_indices.Count + 6 * (places - 1) * edges));
         uint first = (uint)_vertices.Count, count = (uint)strip.Length;
         for (int k = 0; k < places; k++)
             foreach (var p in strip)
@@ -107,15 +116,21 @@ internal sealed class SolidMesh
         // Drop corners that no face uses, such as the extra ones at a pole.
         var place = new int[_vertices.Count];
         foreach (uint i in _indices) place[i] = 1;
-        var vertices = new List<Vertex>();
+        int used = 0;
         for (int i = 0; i < place.Length; i++)
+            if (place[i] != 0) place[i] = ++used;
+        // Most meshes have no unused corners. Copy both lists directly in that case.
+        var indices = _indices.ToArray();
+        Vertex[] vertices;
+        if (used == place.Length) vertices = _vertices.ToArray();
+        else
         {
-            bool used = place[i] == 1;
-            place[i] = used ? vertices.Count : -1;
-            if (used) vertices.Add(_vertices[i]);
+            vertices = new Vertex[used];
+            for (int i = 0; i < place.Length; i++)
+                if (place[i] != 0) vertices[place[i] - 1] = _vertices[i];
+            for (int i = 0; i < indices.Length; i++) indices[i] = (uint)(place[indices[i]] - 1);
         }
-        uint[] indices = [.. _indices.Select(i => (uint)place[i])];
-        var mesh = new Mesh([.. vertices], indices);
+        var mesh = new Mesh(vertices, indices);
         return new(mesh, Tangents(mesh.Vertices, indices));
     }
 

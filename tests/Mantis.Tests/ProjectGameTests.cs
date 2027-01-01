@@ -21,7 +21,8 @@ public sealed class ProjectGameTests
 
         public override JsonObject State => new()
         {
-            ["counter"] = new JsonObject { ["n"] = _count, ["note"] = null }
+            ["counter"] = new JsonObject { ["n"] = _count, ["note"] = null },
+            ["left"] = Seed + 2 - _count, ["name"] = "abacus", ["target"] = null
         };
         protected override void OnReset() => _count = Seed + offset;
         protected override void OnTick(GameInput input)
@@ -79,6 +80,8 @@ public sealed class ProjectGameTests
     [InlineData("counter.note=null", 0)]
     [InlineData("counter.other=null", 1)]
     [InlineData("counter.n=2", 1)]
+    [InlineData("left=1", 0)]
+    [InlineData("target=null", 0)]
     public void CanAssertStateAtAnEvent(string assertion, int expected)
     {
         var (status, data) = Run("--stop", "increment", "--expect", assertion);
@@ -104,6 +107,34 @@ public sealed class ProjectGameTests
         Assert.Throws<InvalidDataException>(() => TraceData.Parse(data.ToJsonString()));
         data["frames"]!.AsArray().RemoveAt(0);
         Assert.Throws<InvalidDataException>(() => TraceData.Parse(data.ToJsonString()));
+    }
+
+    [Fact]
+    public void PlainValuesInStateCanBeRecordedReadAndCompared()
+    {
+        var (_, data) = Run("--trace", "--seed", "3", "--until", "6");
+        var left = Read(data);
+        // The last value differs, and the equal ones before it must not be reported.
+        data["frames"]![4]!["state"]!["target"] = "bead";
+        var difference = ProjectTrace.Difference(left, Read(data))!;
+        Assert.Equal((4, "target", "bead"), ((int)difference["tick"]!, (string)difference["objectId"]!, (string)difference["actual"]!));
+
+        using var output = new StringWriter();
+        Assert.Equal(0, left.Inspect("left", 5, output));
+        var change = JsonNode.Parse(output.ToString())!["lastChange"]!;
+        Assert.Equal((4, 1), ((int)change["tick"]!, (int)change["previous"]!));
+        Assert.Equal(0, left.Inspect("target", 5, TextWriter.Null));
+
+        static ProjectTrace Read(JsonObject data)
+        {
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path, data.ToJsonString());
+                return ProjectTrace.Read(path);
+            }
+            finally { File.Delete(path); }
+        }
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Mantis.Core;
 
@@ -144,6 +145,7 @@ internal sealed class BoxTree
     }
 
     /// <summary>Add the items to a list that holds <paramref name="total"/> already, in no order, and return the new total.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int Find(Vector3 min, Vector3 max, ref int[] found, int total)
     {
         int depth = 0;
@@ -166,11 +168,17 @@ internal sealed class BoxTree
         return Sorted(found, total);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int FindAlong(in BoxSweep path, ref int[] found, int total)
     {
+        if (_count == 0) return total;
+        // For a single-axis translation the enclosing box is exactly the swept volume.
+        var d = path.Delta;
+        if (d.X == 0 ? d.Y == 0 || d.Z == 0 : d.Y == 0 && d.Z == 0)
+            return Find(path.Min, path.Max, ref found, total);
         int depth = 0;
         Span<int> stack = stackalloc int[Deepest];
-        if (_count > 0) stack[depth++] = 0;
+        stack[depth++] = 0;
         while (depth > 0)
         {
             int index = stack[--depth];
@@ -181,6 +189,7 @@ internal sealed class BoxTree
         return total;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Take(int index, Span<int> stack, ref int total, ref int depth, ref int[] found)
     {
         ref readonly var node = ref _nodes[index];
@@ -202,5 +211,5 @@ internal sealed class BoxTree
     }
 
     private static bool Apart(in Node n, Vector3 min, Vector3 max) =>
-        n.Min.X > max.X || n.Max.X < min.X || n.Min.Y > max.Y || n.Max.Y < min.Y || n.Min.Z > max.Z || n.Max.Z < min.Z;
+        Vector3.GreaterThanAny(n.Min, max) || Vector3.LessThanAny(n.Max, min);
 }

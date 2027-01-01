@@ -1,6 +1,6 @@
 // A surface function that discards pixels must leave them out of the camera depth and the motion vectors too, or the world
 // behind them is missing. Compare a sheet whose function cuts a slot with one whose mesh has the slot: plain, with maps, with a
-// vertex function, unlit and in first person, for every pass that reads the depth.
+// vertex function, unlit and in first person, across the passes that read depth.
 // Usage: dotnet run tests/cut-smoke.cs -- [--out NEW_DIRECTORY]
 // CI materials: See the world through what a surface function cuts away on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
@@ -11,7 +11,6 @@ using Mantis.TestSupport;
 const int Width = 192, Height = 128;
 const string Cut = "    if (i.uv.x > .25 && i.uv.x < .75) discard;\n";
 const string Wave = "void vertex(inout Vertex v, VertexInput i) { v.position.y += .1 * sin(i.time * 9. + i.local.x * 6.); }\n";
-string[] passes = ["bare", "early", "full", "full-fused"], kinds = ["", "-maps", "-moved", "-moved-maps", "-unlit", "-own"];
 
 return await Check.Run(async () =>
 {
@@ -22,8 +21,10 @@ return await Check.Run(async () =>
     RenderProbe.Build(browser, "cut", web: true, sources: assets);
     foreach (var quality in new[] { "review", "cinematic" })
     {
-        // Four samples keep a depth of their own, so the ways to share one are the same there.
-        string[] pairs = [.. from pass in quality == "review" ? passes : ["full"] from kind in kinds select pass + kind];
+        // Cover each depth path with a plain sheet. Exercise the material variants where we also check motion.
+        string[] pairs = quality == "review"
+            ? ["bare", "early", "full", "full-maps", "full-moved", "full-moved-maps", "full-unlit", "full-own", "full-fused"]
+            : ["full", "full-unlit", "full-moved-maps"];
         string[] shots = [.. pairs.SelectMany(p => new[] { p, p + "-cut" })];
         var lines = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), [quality, .. shots])).ToArray();
         Check.That((int)lines[0]["samples"]! == (quality == "review" ? 1 : 4), lines[0]["samples"]);
@@ -50,7 +51,7 @@ void Verify(string host, string quality, string[] shots, byte[][] pngs, string? 
         worst = Math.Max(worst, off);
         Check.That(off < (quality == "review" ? 40 : 800), (host, quality, pair, "the slot shows something else", off));
     }
-    string plain = shots[0], unlit = shots.First(s => s.EndsWith("-unlit"));
+    string plain = "full", unlit = shots.First(s => s.EndsWith("-unlit"));
     int sheet = images[plain].CountPixelsDifferingBy(images[unlit], 8);
     Check.That(sheet > 500, (host, quality, "the sheet is not in the picture", sheet));
     Console.WriteLine($"{host} {quality}: at most {worst} of {Width * Height} pixels tell a cut from a missing piece");

@@ -30,15 +30,14 @@ env:
   # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
   SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run, and so does its merge. Main runs one commit at a time: a run that
-# has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
+# Keep the latest merge and the latest commit of each PR. Manual and tagged runs have their own groups.
 # The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
   group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged) && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  # A pull request runs only what its files can affect. Everything runs on main and for a release.
+  # A pull request runs only what its files can affect. All other runs use the same engine checks without a change filter.
   plan:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
@@ -108,47 +107,27 @@ jobs:
     needs: plan
     if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
-    # Every sample adds to the 25 minutes this takes, and a slow runner needs ten more. Without the cache below, the faces
-    # of Night Parade take another 25.
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: jdx/mise-action@v5
         with:
-          install_args: dotnet python rust cargo:naga-cli
+          install_args: dotnet python
       # GitHub is slow with these archives when many jobs ask for them at once.
       - uses: actions/cache@v5
         with:
           path: ~/.nuget/packages/mantis.wgpu-native
           key: wgpu-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
           enableCrossOsArchive: true
-      # Night Parade prepares its own surface shaders, because its assets stay out of Git.
-      - name: Install glslang for the surface shaders of Night Parade
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y glslang-tools
       - run: dotnet build -c Release
-      # Two samples have pictures that the CLI can only convert with it.
       - name: Install Pillow for the CLI's PNG and JPEG conversion
         run: python3 -m pip install Pillow
-      # Night Parade grows its surfaces and faces from numbers. Each tool keeps what it made under a hash of its own source,
-      # so an older cache is safe to use, and only what has changed is made again.
-      - name: Restore what the tools of Night Parade have made
-        id: made
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.cache/parade-foundry
-          key: parade-foundry-${{ hashFiles('samples/NightParade/Art/**/*.cs', 'samples/NightParade/Art/**/*.glsl', 'samples/NightParade/Art/recipes/**') }}
-          restore-keys: parade-foundry-
-      # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
-        run: MANTIS_FOUNDRY_CACHE=$HOME/.cache/parade-foundry dotnet run tests/ci.cs -- headless
-      - name: Keep what they made, also when a check has failed
-        if: always() && steps.made.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ~/.cache/parade-foundry
-          key: ${{ steps.made.outputs.cache-primary-key }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # For the release list in tests/install.cs.
+        run: dotnet run tests/ci.cs -- headless $SINCE
 
   sdk-rebuild:
     needs: plan
@@ -197,10 +176,10 @@ jobs:
           RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
           tag="${RELEASE_TAG:-$(dotnet run tools/release_tag.cs)}"
-          dotnet run tools/beta_kit.cs -- artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
+          dotnet run tools/kit.cs -- artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
           (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
           (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/session
           echo "sha256=$(sha256sum artifacts/kits/*.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Keep the tested ZIP for the release workflow
         if: inputs.release-tag != ''
@@ -221,8 +200,8 @@ jobs:
           path: |
             artifacts/rebuild/report.json
             artifacts/rebuild/SHA256SUMS
-            artifacts/beta-session/session.json
-            artifacts/beta-session/tick-15.png
+            artifacts/session/session.json
+            artifacts/session/tick-15.png
             artifacts/kits/*.sha256
           if-no-files-found: warn
 
@@ -331,7 +310,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -348,6 +327,10 @@ jobs:
         run: |
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
           dotnet run tests/sdk-smoke.cs -- artifacts/packages
+      - name: Install the newest release with the script and with mise, as a new user does
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet run tests/install.cs -- --mise
       - name: Verify Outpost without a display
         run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
       - name: Measure rigid-body contact quality and cost on this runtime

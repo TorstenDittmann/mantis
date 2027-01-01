@@ -146,7 +146,8 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     Check.Equal("mantis-frame-trace/1", (string)trace["format"]!);
     Check.That((int)trace["presented"]! > 5 && (int)trace["ticks"]! >= 45 && (int)trace["poses"]!["unique"]! > 5, trace);
     Check.That((double)trace["phaseMs"]!["simulation"]! >= 0 && trace["slowest"]!.AsArray().Count > 0, trace);
-    Check.That((string)trace["presentTiming"]! == "estimated" && (string)trace["gpuTiming"]! == "unsupported" && trace["unsupported"]!["gpuMs"] is not null, trace);
+    Check.That((string)trace["presentTiming"]! == "estimated" && (string)trace["gpuTiming"]! is "timestamps" or "unsupported", trace);
+    Check.Equal((string)trace["gpuTiming"]! == "unsupported", trace["unsupported"]!["gpuMs"] is not null);
 
     await page.GotoAsync(Url(report) + (string)report["pinned"]!);
     await page.Locator("#after .play").ClickAsync();

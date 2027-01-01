@@ -36,7 +36,8 @@ const qualities = ['auto', 'review', 'standard', 'cinematic'];
  */
 export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false,
     pipelineCache = !capture, resolution = '', playback = false, background = false,
-    hdr = false, smoothEdges = false } = {}) {
+    hdr = false, smoothEdges = false, queueLimit = 2 } = {}) {
+    if (queueLimit !== 1 && queueLimit !== 2) throw new RangeError('Expected queueLimit of 1 or 2.');
     if (!qualities.includes(quality))
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
     const device = await install(runtime, canvas, { pipelineCache, background });
@@ -91,7 +92,7 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
             return { width, height, pixels: Uint8ClampedArray.from(values, v => v * 255), values };
         });
     }
-    // Pages keep at most two frames in flight, so a slow device never builds a backlog. One frame is not enough:
+    // Pages normally keep two frames in flight, so a slow device never builds a backlog. One frame is not enough:
     // Firefox notices finished work only when the next submission polls the device, or on a 100 ms timer, so a
     // page that waits for the last frame before submitting again drops to 10 frames per second.
     const inFlight = new Set();
@@ -110,8 +111,9 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         adapter: adapter || 'WebGPU',
         /** True while the device still works on any frame passed to drawn(). */
         get busy() { return inFlight.size > 0; },
+        queueLimit,
         /** True while the device holds as many frames as a page should queue. Pages skip a draw then. */
-        get behind() { return inFlight.size >= 2; },
+        get behind() { return inFlight.size >= queueLimit; },
         // The premiere bounds its own queue and waits for every submission at cuts and on the final hold.
         get inFlight() { return inFlight.size; },
         idle: () => Promise.all(inFlight),
@@ -195,7 +197,7 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         flushPipelines: flushPipelineCache,
         /**
          * Time the simulation entry points of a .NET game export so the profile
-         * of each frame carries its simulation time and tick. GPU time is measured by the desktop profiler.
+         * of each frame carries its simulation time and tick.
          */
         instrument: host => {
             if (!profile) return host;

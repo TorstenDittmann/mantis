@@ -71,6 +71,8 @@ internal sealed class BuildStamp
             // Captures and notes in a game folder are no part of its build.
             if (!Collect(new(game), files, generated: true, "artifacts")) return null;
             files.RemoveAll(f => f.Extension == ".md");
+            foreach (string name in new[] { "VERSION", "REVISION" })
+                if (new FileInfo(Path.Combine(root, name)) is { Exists: true } metadata) files.Add(metadata);
             foreach (var file in new DirectoryInfo(host).EnumerateFiles())
                 if (file.Name != "build.json") files.Add(file);
             foreach (var project in new DirectoryInfo(Path.Combine(root, "src")).EnumerateDirectories())

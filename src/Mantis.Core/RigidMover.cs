@@ -202,9 +202,14 @@ public sealed partial class RigidWorld
     internal bool RayMover(Vector3 from, Vector3 d, in MoverView view, out MoverContact hit)
     {
         hit = new(-1, 1, 0, default, default);
-        foreach (int i in Along(BoxSweep.Ray(from, d)))
-            if (Blocks(view, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal) && t < hit.Time)
+        int bestPart = -1;
+        foreach (int i in Along(BoxSweep.Ray(from, d), ordered: false))
+            if (Blocks(view, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal, hit.Time)
+                && (t < hit.Time || t == hit.Time && i < bestPart))
+            {
+                bestPart = i;
                 hit = new(_parts[i].Body, t, 0, from + Scale(d, t), normal);
+            }
         foreach (int ground in _grounds)
             if (GroundOf(ground) is { } terrain && Blocks(view, ground) && terrain.Cast(from, d, out float t, out var normal) && t < hit.Time)
                 hit = new(ground, t, 0, from + Scale(d, t), normal);
@@ -230,7 +235,18 @@ public sealed partial class RigidWorld
         return b.InverseMass + Dot(arm, WorldInverseInertia(b).Transform(arm));
     }
 
-    internal bool IsStill(int id) => Get(id) is var b && (b.Motion == RigidMotion.Static || b.Sleeping);
+    internal bool MoverMass(int id, out float mass)
+    {
+        ref readonly var b = ref Get(id);
+        mass = b.Mass;
+        return b.Motion == RigidMotion.Dynamic;
+    }
+
+    internal bool IsStill(int id)
+    {
+        ref readonly var b = ref Get(id);
+        return b.Motion == RigidMotion.Static || b.Sleeping;
+    }
 
     internal bool IsHere(int id) => Contains(id) && !_bodies[id].Disabled;
 }

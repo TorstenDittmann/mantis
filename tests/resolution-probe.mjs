@@ -2,7 +2,7 @@ import { dotnet } from './_framework/dotnet.js';
 import { createRenderer } from './webgpu.js';
 
 // fixed: draw each view at each fixed scale and return the settled frames.
-// cross: measure both views at full scale, then cross the expensive view twice with a budget between them.
+// cross: measure both views at full scale, then cross the expensive view with a budget between them.
 // The page cannot block on the device, so it times each frame until its work is done and reports that to the host.
 export async function run({ mode, width, height, scales, route, layers }) {
     const runtime = await dotnet.create();

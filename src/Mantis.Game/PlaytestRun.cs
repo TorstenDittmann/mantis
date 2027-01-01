@@ -9,7 +9,8 @@ internal sealed class PlaytestRun(bool cinematic)
     /// <summary>How often State is read.</summary>
     public const int Stride = 15;
     private const int StuckSamples = 4 * Game.TicksPerSecond / Stride, QuietTicks = 20 * Game.TicksPerSecond;
-    private static readonly string[] Names = ["player", "hero", "you", "me", "captain", "character", "avatar", "walker", "pilot", "driver", "car", "ship", "boat"];
+    /// <summary>What games call the object that the player moves, the most telling name first.</summary>
+    internal static readonly string[] Names = ["player", "hero", "you", "me", "captain", "character", "avatar", "walker", "pilot", "driver", "car", "ship", "boat"];
 
     private sealed class Track
     {

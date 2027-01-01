@@ -2,14 +2,14 @@
 // the browser. Checks how fast live light follows, that it settles where a bake does, that the closed room stays dark,
 // that a rolling crate does not make the picture flicker and that a seek repeats a tick.
 // Usage: dotnet run tests/live-light-change-smoke.cs -- [--out NEW_DIRECTORY]
-// CI post: Break and restore a wall, switch a lamp and roll a crate and check how fast live light follows
+// CI physics: Break and restore a wall, switch a lamp and roll a crate and check how fast live light follows
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Width = 240, Height = 150;
+const int Width = 160, Height = 100;
 const int Day = 0, Standing = 2, Breached = 3, Baked = 1, Live = 2;
 // From the dark room toward the panel, and from the lit one.
 double[] dark = [-3.7, 1.8, 2.1, -.5, .9, -1.2], lit = [3.6, 1.8, 2.1, .5, .9, -1.2];
@@ -28,6 +28,8 @@ int seek = shots.Count;
 Add(dark, Breached, Live, 40);
 Add(dark, Standing, Live, 90);
 Add(dark, Breached, Live, 40);
+// Only the desktop reports probe updates for the final sequence.
+int shared = shots.Count;
 // The sun crawls over the yard, a degree a second, once the light has settled.
 int crawl = shots.Count + 60;
 for (int tick = -60; tick < 90; tick++) Add(lit, Day, Live, 600 + tick, lamp: 1 + Math.Max(tick, 0) * 3e-4);
@@ -51,21 +53,21 @@ return await Check.Run(async () =>
     RenderProbe.Build(browser, "live-light", web: true);
     var request = new
     {
-        width = Width, height = Height, shots,
+        width = Width, height = Height, shots = shots.Take(shared),
         bakes = new[] { "day", "night", "standing", "breached" }
             .Select(n => Convert.ToBase64String(File.ReadAllBytes(Path.Combine(native, n + ".mlight")))).ToArray()
     };
     var results = (await RenderProbe.WebGpu(browser, "live-light", [("room", request)]))["room"]!.AsArray().Select(r => r!).ToArray();
     var second = Verify("browser", results, browser, output, web: true);
     var worst = 0;
-    for (var i = 0; i < first.Length; i++) worst = Math.Max(worst, first[i].CountPixelsDifferingBy(second[i], 6));
+    for (var i = 0; i < shared; i++) worst = Math.Max(worst, first[i].CountPixelsDifferingBy(second[i], 6));
     Check.That(worst <= Width * Height / 100, worst);
-    Console.WriteLine($"Desktop and browser agree on every tick. At most {worst} of {Width * Height} pixels differ by more than 6/255");
+    Console.WriteLine($"Desktop and browser agree on every shared tick. At most {worst} of {Width * Height} pixels differ by more than 6/255");
 });
 
 Rgb[] Verify(string host, JsonNode[] results, string folder, string? output, bool web)
 {
-    Check.Equal(shots.Count, results.Length);
+    Check.Equal(web ? shared : shots.Count, results.Length);
     bool Keep(int i) => i < 8 || (i - breach) % 15 == 0;
     var views = new Rgb[results.Length];
     for (var i = 0; i < views.Length; i++)

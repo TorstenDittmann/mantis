@@ -32,6 +32,7 @@ public sealed class LiveReflection
         if (size is not (32 or 64 or 128 or 256))
             throw new ArgumentOutOfRangeException(nameof(size), "Expected 32, 64, 128 or 256 pixels.");
         (Center, Extents, Blend, Size) = (center, extents, blend, size);
+        Block = MeasureBlock();
         for (int face = 0; face < 6; face++) _cameras[face] = Camera(face);
     }
 
@@ -40,6 +41,7 @@ public sealed class LiveReflection
         if (size is not (256 or 512 or 1024 or 2048))
             throw new ArgumentOutOfRangeException(nameof(size), "Expected 256, 512, 1024 or 2048 pixels.");
         (IsFloor, Size) = (floor, size);
+        Block = MeasureBlock();
     }
 
     /// <summary>
@@ -189,14 +191,12 @@ public sealed class LiveReflection
     // A floor has a picture for each halving down to the smallest side.
     internal int Levels => IsFloor ? BitOperations.Log2((uint)Size) - 2 : 6;
     internal static int Side(int size, int level) => Math.Max(size >> level, SmallestSide);
-    internal (int Width, int Height) Block
+    internal (int Width, int Height) Block { get; }
+    private (int Width, int Height) MeasureBlock()
     {
-        get
-        {
-            int height = 0;
-            for (int level = 0; level < Levels; level++) height += Side(Size, level) + 2;
-            return (((IsFloor ? 1 : 6) * (Size + 2) + 31) & ~31, height);
-        }
+        int height = 0;
+        for (int level = 0; level < Levels; level++) height += Side(Size, level) + 2;
+        return (((IsFloor ? 1 : 6) * (Size + 2) + 31) & ~31, height);
     }
 
     // The uniform block: the number of probes, then for each its center and blend, its extents and intensity, and its
@@ -286,6 +286,21 @@ internal sealed class LiveReflectionPlan
     public IReadOnlyList<Turn> Turns => _turns;
     /// <summary>The most frames for which a face in use has shown something in an earlier place.</summary>
     public int Age { get; private set; }
+
+    // Pending turns belong to a probe, even if list order changes its priority.
+    internal void Reorder(ReadOnlySpan<LiveReflection> previous, ReadOnlySpan<LiveReflection> current)
+    {
+        Span<State> saved = stackalloc State[Faces];
+        _faces.CopyTo(saved);
+        Array.Clear(_faces);
+        for (int i = 0; i < current.Length; i++)
+            for (int j = 0; j < previous.Length; j++)
+                if (ReferenceEquals(current[i], previous[j]))
+                {
+                    saved.Slice(j * 6, 6).CopyTo(_faces.AsSpan(i * 6));
+                    break;
+                }
+    }
 
     /// <summary>
     /// Plan one frame. One turn goes to the scenery that was drawn longest ago, and the others to the faces with changes

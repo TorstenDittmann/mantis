@@ -122,7 +122,7 @@ internal static class Tokowa
     /// <summary>Where somebody is at an hour. It follows from the hour alone, so that nobody has to be watched while nobody is there.</summary>
     internal static Stand Where(ProjectGame w, string id)
     {
-        float hour = w.Hour; if (id == "denzo" && Answers.Digs(w)) return new(Answers.Digger, Answers.Into, false, Work.None, 0); if (id == "denzo") return new(On(Yard.Kettle.X + 2.35f, Yard.Kettle.Y + .55f), Vector3.Normalize(new Vector3(1, 0, -.25f)), false, Work.Leans, 0);
+        float hour = w.Hour; if (id == "denzo" && Answers.Digs(w)) return new(Answers.Digger, Answers.Into, false, Work.None, 0); if (id == "denzo" && Baskets.Guards(w) is var (by, over)) return new(by, over, false, Work.Leans, 0); if (id == "denzo") return new(On(Yard.Kettle.X + 2.35f, Yard.Kettle.Y + .55f), Vector3.Normalize(new Vector3(1, 0, -.25f)), false, Work.Leans, 0);
         var (place, ahead, does, way, seat, after) = Posts[id]; const float Seconds = 150;
         if (id == "kume")
         {

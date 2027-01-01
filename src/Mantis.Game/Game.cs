@@ -47,6 +47,11 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// <summary>Override when completion can also mean defeat.</summary>
     public virtual bool Succeeded => IsComplete;
     public virtual string ActionLabel => "Use";
+    /// <summary>
+    /// What the picture tells the player to do now, or null while it says nothing. Draw your goal line and marker from this.
+    /// mantis playtest sends players through the game who know only this, and reports where they get lost. See docs/playtest.md.
+    /// </summary>
+    public virtual PlayerGoal? CurrentGoal => null;
     /// <summary>Optional host-only sound feedback. Return cached clips to keep gameplay allocation-free.</summary>
     public virtual SoundClip? SoundFor(GameEvent item) => null;
     /// <summary>

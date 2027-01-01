@@ -67,7 +67,11 @@ public sealed class RainSplashes
         float drip = DripRate * MathF.Max(weather.Rain, .4f * weather.Wetness * weather.Wetness);
         if (drip > .01f && Drip(map, drip, eye, time) is { } dripped)
             scene.Batches.Add(_dripBatch with { Bounds = dripped });
-        else if (drip <= .01f) _edges.Clear();
+        else if (drip <= .01f)
+        {
+            _edges.Clear();
+            _edgesOf = default;
+        }
     }
 
     private BatchBounds? Splash(RainMap map, float rain, Vector3 eye, float time)

@@ -54,6 +54,32 @@ public sealed class FrameTraceTests
     }
 
     [Fact]
+    public void RecentFramesKeepStageAndPhaseNamesAndGroupTheFogSlots()
+    {
+        var run = new Run();
+        var phases = Enum.GetValues<FramePhase>();
+        run.Frame(phases: [.. phases.Select(p => (p, 1d))]);
+        var ticks = Enumerable.Repeat(1000UL, Mantis.Gpu.Api.GPUTimingSlotCount).ToArray();
+        run.Trace.Gpu(0, ticks, 1000);
+        var frame = run.Json()["recentFrames"]![0]!;
+        foreach (var phase in phases)
+        {
+            string key = JsonNamingPolicy.CamelCase.ConvertName(phase.ToString());
+            Assert.Equal(1d, frame["phaseMs"]![key]!.GetValue<double>(), 3);
+        }
+        var stages = frame["gpuStageMs"]!.AsObject();
+        Assert.Equal(ticks.Length - 2, stages.Count);
+        for (int i = 0; i < ticks.Length; i++)
+        {
+            if (i is FrameTrace.FogMarch or FrameTrace.FogResolve) continue;
+            string key = JsonNamingPolicy.CamelCase.ConvertName(((Mantis.Rendering.FrameStage)i).ToString());
+            Assert.Equal(i == (int)Mantis.Rendering.FrameStage.Atmosphere ? 3d : 1d, stages[key]!.GetValue<double>());
+        }
+        Assert.Equal(1d, frame["fogGpuMs"]!["march"]!.GetValue<double>());
+        Assert.Equal(1d, frame["fogGpuMs"]!["resolve"]!.GetValue<double>());
+    }
+
+    [Fact]
     public void AStallKeepsItsCauseAndNeighborsAfterThousandsOfLaterFrames()
     {
         var run = new Run();
@@ -90,6 +116,24 @@ public sealed class FrameTraceTests
         run.Typical(50);
         var worst = run.Json()["slowest"]![0]!;
         Assert.Equal((50, cause, part), ((int)worst["frame"]!, (string)worst["cause"]!, (string)worst["part"]!));
+    }
+
+    [Fact]
+    public void FogDetailKeepsOtherAtmospherePassesAndCountsEachPassOnce()
+    {
+        var run = new Run();
+        run.Typical(2);
+        var ticks = new ulong[Mantis.Gpu.Api.GPUTimingSlotCount];
+        Assert.DoesNotContain((Mantis.Rendering.FrameStage)FrameTrace.FogResolve, Enum.GetValues<Mantis.Rendering.FrameStage>());
+        ticks[(int)Mantis.Rendering.FrameStage.Atmosphere] = 1000;
+        ticks[FrameTrace.FogMarch] = 5000;
+        ticks[FrameTrace.FogResolve] = 2000;
+        run.Trace.Gpu(1, ticks, 1000);
+        var frame = run.Json()["recentFrames"]![1]!;
+        Assert.Equal(8, (double)frame["gpuMs"]!);
+        Assert.Equal(8, (double)frame["gpuStageMs"]!["atmosphere"]!);
+        Assert.Equal(5, (double)frame["fogGpuMs"]!["march"]!);
+        Assert.Equal(2, (double)frame["fogGpuMs"]!["resolve"]!);
     }
 
     [Fact]

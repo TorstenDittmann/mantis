@@ -14,7 +14,11 @@ public static class Browser
         : ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader"];
 
     /// <summary>Start Chromium with WebGPU, or the browser in CHROMIUM_PATH. Without it, Playwright's own Chromium is installed on first use.</summary>
-    public static async Task<(IPlaywright Playwright, IBrowser Browser)> Launch(params string[] extraArgs)
+    public static Task<(IPlaywright Playwright, IBrowser Browser)> Launch(params string[] extraArgs) =>
+        LaunchWithArgs([.. WebGpuArgs, .. extraArgs]);
+
+    /// <summary>Use exactly these switches, e.g. to benchmark without forcing a software adapter.</summary>
+    public static async Task<(IPlaywright Playwright, IBrowser Browser)> LaunchWithArgs(string[] args)
     {
         var path = Environment.GetEnvironmentVariable("CHROMIUM_PATH");
         if (string.IsNullOrEmpty(path) && Microsoft.Playwright.Program.Main(["install", "chromium"]) != 0)
@@ -23,7 +27,7 @@ public static class Browser
         var browser = await playwright.Chromium.LaunchAsync(new()
         {
             ExecutablePath = string.IsNullOrEmpty(path) ? null : path,
-            Args = [.. WebGpuArgs, .. extraArgs],
+            Args = args,
         });
         return (playwright, browser);
     }
@@ -51,6 +55,20 @@ public static class Browser
         small.replaceSync('.loading main { height: 16px }')
         document.adoptedStyleSheets = [small]
         """);
+
+    /// <summary>Pause at the start for a state replay. Only seek to a preview and read pixels for --out.</summary>
+    public static async Task OpenReplay(IPage page, string url, string[] args, int previewTick, string file)
+    {
+        int output = Array.IndexOf(args, "--out");
+        await page.GotoAsync(output < 0 ? $"{url}?tick=0" : $"{url}?tick={previewTick}&capture=1");
+        await page.WaitForSelectorAsync("body[data-ready], #notice.error");
+        Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
+        if (output >= 0)
+        {
+            var directory = Directory.CreateDirectory(args[output + 1]);
+            File.WriteAllBytes(Path.Combine(directory.FullName, file), await FramePng(page));
+        }
+    }
 
     /// <summary>Ask the page to keep its frames readable. Headless browsers cannot read a WebGPU canvas.</summary>
     public static string Capture(string url)

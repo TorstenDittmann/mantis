@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 
 namespace MantisProject.Blade;
@@ -106,11 +107,24 @@ internal sealed class Limbs
     {
         Vector3 x = -new Vector3(sword.M11, sword.M12, sword.M13), y = new(sword.M21, sword.M22, sword.M23), z = new(sword.M31, sword.M32, sword.M33), o = sword.Translation + y * down; if (left) (x, y, z, o) = (-Flip(x), Flip(y), Flip(z), Flip(o));
         var g = left ? Lower : Higher; var back = x * g.Back.X + z * g.Back.Z; var fingers = x * g.Fingers.X + y * g.Fingers.Y + z * g.Fingers.Z; var turn = Facing(fingers, back); var at = o + back * g.Off - fingers * g.Reach;
-        for (int i = 0; i < Curls.Size; i++) side.Curl[i] = g.Curl[i] + (i is > 0 and < 16 ? .05f * Wring : 0);
+        // Squeeze mostly with the last two fingers. The index guides the blade.
+        for (int i = 0; i < Curls.Size; i++)
+        {
+            float squeeze = i switch { 0 or 16 => 0, < 4 => .025f, < 7 => .018f, < 10 => .04f, _ => .065f };
+            side.Curl[i] = g.Curl[i] + squeeze * Wring;
+        }
         if (left && Off > 0)
         {
-            // The fingers open first, then the hand falls away to the hip.
-            float open = Math.Clamp(Off * 2.5f, 0, 1), go = Off * Off * (3 - 2 * Off); var loose = Curls.Of("loose"); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], loose[i], open);
+            // The thumb clears first. The little finger is the last to let go,
+            // and the first to find the silk when the hand comes back.
+            var loose = Curls.Of("loose");
+            for (int i = 0; i < Curls.Size; i++)
+            {
+                float lag = i is >= 4 and < 16 ? .04f + .035f * ((i - 4) / 3) : 0;
+                float open = Easing.Smooth(Math.Clamp((Off - lag) / .32f, 0, 1));
+                side.Curl[i] = float.Lerp(side.Curl[i], loose[i], open);
+            }
+            float go = Easing.Smooth(Math.Clamp((Off - .15f) / .85f, 0, 1));
             at = Vector3.Lerp(at, new(.34f, -.66f, -.12f), go) + new Vector3(.05f, 0, 0) * MathF.Sin(MathF.PI * go); turn = Quaternion.Slerp(turn, Facing(new(-.1f, -.75f, -.6f), new(1, 0, 0)), go);
         }
         if (left && Hand is { } hand) { at = Vector3.Lerp(at, hand.At, hand.Free); turn = Quaternion.Slerp(turn, hand.Turn, hand.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], hand.Curl[i], hand.Free); }

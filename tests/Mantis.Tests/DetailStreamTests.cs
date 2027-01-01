@@ -60,6 +60,39 @@ public sealed class DetailStreamTests : IDisposable
         new() { Urgency = urgency, Distance = distance, Bytes = bytes, Held = held };
 
     [Fact]
+    public void DetailOrderAndBudgetMatchAStableSortAcrossTheScratchLimit()
+    {
+        var random = new Random(349);
+        foreach (int count in new[] { 0, 1, 2, 16, 127, 128, 129, 256, 2048 })
+        foreach (bool fresh in new[] { false, true })
+        foreach (long budget in new[] { 0L, count * 2L, long.MaxValue })
+        {
+            var entries = new List<DetailEntry>();
+            for (int i = 0; i < count; i++)
+            {
+                float distance = (i % 13) switch { 0 => float.PositiveInfinity, 1 => float.NaN, _ => random.Next(11) };
+                var item = Entry((DetailUrgency)random.Next(5), distance, random.Next(11), random.Next(2));
+                item.Wanted = i % 2 == 0;
+                entries.Add(item);
+            }
+            var expected = entries.OrderBy(e => e.Urgency).ThenBy(e => !fresh && e.Held != 0 ? e.Distance * .8f : e.Distance).ToArray();
+            for (int repeat = 0; repeat < 2; repeat++)
+            {
+                DetailEntry.Choose(entries, budget, fresh);
+                long left = budget;
+                for (int i = 0; i < count; i++)
+                {
+                    var entry = expected[i];
+                    Assert.Same(entry, entries[i]);
+                    bool wanted = entry.Urgency != DetailUrgency.None && entry.Bytes <= left;
+                    Assert.Equal(wanted, entry.Wanted);
+                    if (wanted) left -= entry.Bytes;
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void TheBudgetGoesToWhatIsVisibleAndNear()
     {
         var far = Entry(DetailUrgency.Visible, 30, 40);

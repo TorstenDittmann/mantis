@@ -2,11 +2,11 @@
   import media from "#lib/media.json";
   import Recording from "./Recording.svelte";
   import { watchVisibility } from "./visibility";
-  import type { Scene } from "./scenes";
+  import type { GameScene, Scene } from "./scenes";
   let {
     scene,
   }: {
-    scene: Exclude<Scene, { controls: unknown } | { slug: "bridge-wakes" }>;
+    scene: Exclude<Scene, GameScene | { slug: "bridge-wakes" }>;
   } = $props();
   const manual = $derived(scene.slug === "armor");
   const path = $derived(manual ? "armor" : "films/" + scene.name);

@@ -29,7 +29,7 @@ internal sealed class View : IDisposable
     private readonly List<Batch> _still = [];
     private readonly Stones[] _stones;
     private readonly (string Id, Mesh Mesh, RenderPass Passes)[] _body, _wheel, _axle;
-    private readonly Mesh _lampOn, _puff, _flakes;
+    private readonly Mesh _lampOn, _tailOn, _puff, _flakes;
     private readonly ShaderMaterial _tread;
     private readonly Instruments _instruments = new();
     // The prints in pieces, by their first step, how many they have and whether they fade at their beginning.
@@ -81,6 +81,7 @@ internal sealed class View : IDisposable
         _wheel = Dress("truck", "wheel");
         _axle = Dress("truck", "axle");
         _lampOn = Shade(Scenes.Part("truck", "body-lamp"), Lamp(9));
+        _tailOn = Shade(Scenes.Part("truck", "body-tail"), Lamp(3.5f));
 
         float camp = Land.Height(Ger.X, Ger.Y);
         var here = CreateRotationY(.42f) * CreateTranslation(Ger.X, camp + .1f, Ger.Y);
@@ -161,7 +162,7 @@ internal sealed class View : IDisposable
 
     public Scene Draw(ProjectGame game, float blend, float aspect, double tick, bool wait)
     {
-        var camera = game.Camera(blend);
+        var camera = Film.On ? Film.Camera(game, blend, tick) : game.Camera(blend);
         float progress = game.Progress, seconds = (float)(tick / 60), cold = Land.Smooth((camera.Eye.Z - 400) / 60);
         var sky = Sky.At(Hour(progress), new SkyWeather(Haze: .10f));
         int width = (int)(1080 * aspect);
@@ -188,7 +189,7 @@ internal sealed class View : IDisposable
         Truck(game, blend, sky);
         Prints(game);
         Air(game, camera.Eye, seconds, tick, cold);
-        _instruments.Draw(_scene, game, aspect, tick);
+        if (!Film.On) _instruments.Draw(_scene, game, aspect, tick);
         return _scene;
     }
 
@@ -223,7 +224,11 @@ internal sealed class View : IDisposable
         _globals["soil"] = new(.35f + .45f * Land.Smooth(z / 220), .9f * Land.Smooth((z - 285) / 70) * (1 - .35f * Land.Smooth((z - 480) / 100)), .85f * Land.Smooth((z - 440) / 130), 0);
         bool lit = game.Progress > .52f;
         Instance[] here = [new(frame, new(1, .93f, .78f, 1))];
-        foreach (var (id, mesh, passes) in _body) _scene.Batches.Add(new(lit && id == "body lamp" ? _lampOn : mesh, here) { Passes = passes, Id = id });
+        foreach (var (id, mesh, passes) in _body)
+        {
+            var part = lit ? id switch { "body lamp" => _lampOn, "body tail" => _tailOn, _ => mesh } : mesh;
+            _scene.Batches.Add(new(part, here) { Passes = passes, Id = id });
+        }
         var wheels = new Matrix4x4[game.Vehicle.WheelCount];
         for (int i = 0; i < wheels.Length; i++) wheels[i] = Frame(game.Pose(1 + i, blend));
         foreach (var (id, mesh, passes) in _wheel)
@@ -242,7 +247,12 @@ internal sealed class View : IDisposable
         {
             float power = Land.Smooth((game.Progress - .52f) / .2f);
             foreach (float side in (ReadOnlySpan<float>)[-.73f, .73f])
+            {
                 lights.Add(LocalLight.Spot(Vector3.Transform(new(side, .47f, 2.75f), frame), new Vector3(1, .84f, .60f) * (6 + 60 * power), 60, Vector3.TransformNormal(new(side * .06f, -.085f, 1), frame), .16f, .44f, shadows: side > 0));
+                // A little of the rear lamps' red light catches in the ruts at dusk.
+                lights.Add(LocalLight.Point(Vector3.Transform(new(CopySign(.87f, side), .15f, -2.89f), frame),
+                    new Vector3(.34f, .016f, .006f) * power, 2.2f) with { Specular = 0 });
+            }
         }
         float camp = Land.Height(Ger.X, Ger.Y);
         if (Vector3.Distance(pose.Position, new(Ger.X, camp, Ger.Y)) < 160)
@@ -256,6 +266,21 @@ internal sealed class View : IDisposable
 
     // The prints of the rear tires as strips along the bottom of each rut. A strip comes in pieces, and only the piece with the newest steps
     // changes, because the ground under a print stays as it is once the truck has gone on.
+    // The opening has no tire trail yet. Prepare the same transparent strip in the opening light
+    // while the loading bar is up, without adding a mark to the drive.
+    public Scene WithTirePrints(ProjectGame game, float aspect, double tick)
+    {
+        var scene = Draw(game, 1, aspect, tick, wait: true);
+        var at = game.Vehicle.Body.Position;
+        var side = Vector3.UnitX * (game.Pressure.Width * .5f);
+        var first = new Marks.Step(at, side, 1, 0, Marks.Kind.Sand, false);
+        var last = first with { At = at + Vector3.UnitZ, Along = 1 };
+        if (Strip(game.Terrain, [first, last], 0, 2) is { } strip) scene.Batches.Add(PrintBatch(strip));
+        return scene;
+    }
+
+    private static Batch PrintBatch(Mesh mesh) => new(mesh, _here) { Passes = RenderPass.Transparent, Id = "prints", StaticTransforms = true };
+
     private void Prints(ProjectGame game)
     {
         var marks = game.Marks;
@@ -276,7 +301,7 @@ internal sealed class View : IDisposable
                     _printed.Add(mesh);
                 }
         }
-        foreach (var mesh in _printed) _scene.Batches.Add(new(mesh, _here) { Passes = RenderPass.Transparent, Id = "prints", StaticTransforms = true });
+        foreach (var mesh in _printed) _scene.Batches.Add(PrintBatch(mesh));
     }
 
     private static readonly Instance[] _here = [new(Identity, Vector4.One)];

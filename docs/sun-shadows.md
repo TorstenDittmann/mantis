@@ -33,11 +33,13 @@ Without `SunShadows` the hosts keep the single map in `Lighting.LightViewProject
 
 ## How the cascades stay stable
 
-`SunCascades.Fit` splits the camera frustum by view depth and encloses each slice in a sphere. A sphere has the same size at any camera rotation, so turning the camera never rescales a map. The radius is rounded up to 1/16 unit to absorb rounding noise. The map origin then moves in whole texels in light space. A texel covers the same patch of ground from frame to frame, and edges do not shimmer as the camera moves. Each slice starts early enough to contain the previous cascade's transition band. In that band the shader samples both maps and blends them with a smoothstep.
+`SunCascades.Fit` splits the camera frustum by view depth and encloses each slice in a sphere. The camera's center ray sets the near and far limits. The four corner rays meet each split at the same depth. This keeps the size of a shadow texel steady as the camera turns, even when a close near plane and a distant horizon leave too little precision to locate the far corners accurately.
+
+With `StableTexels`, the fit rounds the near distance to the nearest millimeter for split placement. The first slice still starts at the actual near plane. The fit quantizes the radius in steps of 1/16 unit and moves the map origin in whole texels in light space. Each slice starts early enough to contain the previous cascade's transition band. In that band the shader samples both maps and blends them with a smoothstep.
 
 With `CacheMargin` above zero each map is that much wider than its slice. The scene keeps the last maps and a new fit keeps a map while its slice, with the same filter margin a fresh fit leaves and `CasterReach` toward the sun, still lies inside it. A map that no longer holds its slice is refitted around it as above. A slice that grows as the view widens uses up the same margin. When the view narrows, a map stays until a fresh one would be 15% smaller, so its texels are at most 18% wider than a fresh fit's. A new sun direction, new settings or a view of another shape, as when a window or a split-screen pane is resized, refit every map. The default 0.1 makes texels 10% wider. Reuse one `Scene` across frames to keep maps between them.
 
-The fit is deterministic. The desktop host, the browser host and the CPU culling helpers fit the same maps from the same camera, sun and history. A temporal frame fits the unjittered camera, so the maps the game culled with are the maps the hosts draw. `CascadeBuffer` packs them for both shaders.
+The fit is deterministic. The desktop host, the browser host and the CPU culling helpers fit the same maps from the same camera, sun and history. A temporal frame uses the unjittered camera for both fitting the maps and deciding which cascade lights a point. The screen-space contact test still uses the jittered projection that drew the depth buffer. `CascadeBuffer` packs them for both shaders.
 
 ## Cache static casters
 
@@ -114,8 +116,11 @@ Each cascade draws only the casters inside its own projection. Both hosts test e
 
 `SunShadowTests` cover splits, slice containment, texel snapping under rotation and drift, held maps under a walking and turning camera, validation, static casters, the uniform layout, budgets and cascade culling. The [cross-host test](../tests/cascades-smoke.cs) renders a yard with thin poles and a plate at noon and sunset with two, three and four cascades. It compares floor pixels with an analytic ray cast against the casters. Pixels near shadow edges are skipped. It moves a downward camera one pixel per frame and counts changed pixels with and without texel snapping. It also checks contact shadows, budgets, per-cascade counts, attachment sizes, and desktop against browser. A cached run moves, holds and refits the camera, moves one pole and adds a static caster late. Every frame must match the uncached frame exactly, and it checks which cascades redrew.
 
+The yard test also compares six camera angles at two far clip distances, 80 and 2,000 meters. Shadows end at 40 meters in both renders. The [CPU benchmark](../benchmarks/sun-cascades.cs) turns a fixed lens for 240 frames with `CacheMargin = 0` to expose every fit. Check the four scale-change counts, the largest displacement from the expected slice center, and median nanoseconds per fit.
+
 ```sh
 dotnet run tests/cascades-smoke.cs -- --out artifacts/cascades
+DOTNET_TieredCompilation=0 dotnet run -c Release benchmarks/sun-cascades.cs
 ```
 
 A second scene compares resident CPU draws with uncached depth against GPU shadow lists with tile reuse. It checks full sun depth and colour on both hosts, including edits, streaming, a moving caster, budget fallback, range changes, local lights and the single-map path. It switches between copy and array layouts in fog and checks that removing a moving caster leaves no stale depth. See [resident shadow measurements](progress/2026-12-20-resident-shadows.md) and [layered depth results](progress/2026-12-20-layered-sun-depth.md).

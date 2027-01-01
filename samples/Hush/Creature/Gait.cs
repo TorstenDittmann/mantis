@@ -30,11 +30,18 @@ internal static class Gait
         float low = clings ? -.12f : 0; hips.Y += low; if (clings) { pelvis.Y += .22f; chest.Y += .10f; }
         // Fingers lie flat, roll off at the end of a step and hang while the hand swings.
         static Quaternion Hand(float roll, bool left) { float a = left ? 1 : -1; var fingers = Vector3.Transform(Vector3.Normalize(V(.26f * a, -.04f, 1)), Quaternion.CreateFromAxisAngle(Vector3.UnitX, roll)); return Beast.Hand(fingers, Vector3.Transform(-Vector3.UnitY, Quaternion.CreateFromAxisAngle(Vector3.UnitX, roll)), left); }
-        Vector3 Palm(int i, Span<Vector3> at, Span<float> roll) => at[i] + V(0, .050f + .085f * Sin(Min(roll[i], 1.5f)), -.03f * roll[i]);
+        // Roll off the fingertips. From the centre of the palm to a claw is
+        // about 16 cm, so the heel of the hand has to rise by that arc.
+        static Vector3 Palm(int i, Span<Vector3> at, Span<float> roll)
+        {
+            float a = Min(roll[i], PI / 2);
+            return at[i] + V(0, .039f + .152f * Sin(a), .152f * (1 - Cos(a)));
+        }
+        static float Curl(float angle) => -.055f + .52f * Turn.Smooth(.12f, 1.35f, angle);
         return new()
         {
             Hips = hips, Pelvis = pelvis, Chest = chest, Head = V(0, .12f + .10f * run, 0), PalmL = Palm(0, at, roll), PalmR = Palm(1, at, roll), HandL = Hand(roll[0], true), HandR = Hand(roll[1], false), ElbowL = .92f - .35f * run, ElbowR = .92f - .35f * run,
-            SoleL = new(at[2], .42f * (1 - run), .45f + .75f * roll[2]), SoleR = new(at[3], -.42f * (1 - run), .45f + .75f * roll[3]), Jaw = .18f + .10f * run + .05f * breath, GripL = -.12f + .5f * roll[0], GripR = -.12f + .5f * roll[1],
+            SoleL = new(at[2], .42f * (1 - run), .45f + .75f * roll[2]), SoleR = new(at[3], -.42f * (1 - run), .45f + .75f * roll[3]), Jaw = .18f + .10f * run + .05f * breath, GripL = Curl(roll[0]), GripR = Curl(roll[1]),
         };
     }
 

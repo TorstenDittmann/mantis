@@ -18,8 +18,8 @@ internal static class PlaytestCommand
 
     public static int Run(string[] args, Game.Game game, TextWriter output)
     {
-        string? from = null;
-        int seed = 0, moments = 12;
+        string? from = null, files = null;
+        int seed = 0, moments = 12, players = FirstTimer.Players;
         int? until = null;
         for (int i = 0; i < args.Length; i += 2)
         {
@@ -31,6 +31,8 @@ internal static class PlaytestCommand
                 case "--seed": seed = Number(); break;
                 case "--until": until = Number(); break;
                 case "--pictures": moments = Number(); break;
+                case "--players": players = Number(); break;
+                case "--files": files = args[i + 1]; break;
                 default: throw new ArgumentException($"Unknown playtest option '{args[i]}'.");
             }
         }
@@ -120,6 +122,12 @@ internal static class PlaytestCommand
                 }));
         }
 
+        // Last, because they play the same game object in their own way.
+        string? unable = "Not asked for, because players is 0.";
+        var first = players > 0 ? FirstTimer.Run(game, players, Math.Min(until ?? int.MaxValue, FirstTimer.MostTicks), files, faults, out unable) : null;
+        var skipped = new JsonArray();
+        if (first == null) skipped.Add((JsonNode)new JsonObject { ["part"] = "firstTime", ["reason"] = unable });
+
         output.WriteLine(new JsonObject
         {
             ["scenario"] = game.Title, ["build"] = game.Build, ["runId"] = runId, ["seed"] = game.Seed, ["ticks"] = reached,
@@ -128,8 +136,9 @@ internal static class PlaytestCommand
             ["measurements"] = new JsonObject
             {
                 ["tickMs"] = new JsonObject { ["median"] = At(.5), ["p99"] = At(.99), ["worst"] = At(1) },
-                ["scenes"] = scenes, ["sound"] = heard, ["run"] = played
+                ["scenes"] = scenes, ["sound"] = heard, ["run"] = played, ["firstTime"] = first
             },
+            ["skipped"] = skipped,
             ["faults"] = new JsonArray([.. faults.Select(f => f.ToJson())])
         }.ToJsonString());
         return 0;
@@ -188,7 +197,7 @@ internal static class PlaytestCommand
             faults.Add(new("facesInward", share >= .02 ? PlaytestFault.Fault : PlaytestFault.Warning, tick,
                 FormattableString.Invariant($"{name} shows its back in {100 * share:0.0}% of the picture. Backs are not drawn, so one looks through it."),
                 "Turn its triangles around: swap two indices of each, or flip the normals and the winding in the modeling tool. "
-                    + "Make the material double sided only for thin things such as leaves and cloth. If the camera is inside it on purpose, ignore this.",
+                    + "Make the material double sided only for thin things such as leaves and cloth. If it covers most of the picture, the camera is probably inside of it: keep the camera out of walls and objects.",
                 Where(facing, share, seen)));
         foreach (var (name, (share, tick, facing, away, seen)) in averted.Where(a => a.Value.Share > 0 && a.Value.Away > .8 * a.Value.Seen).OrderByDescending(t => t.Value.Share).Take(6))
             faults.Add(new("normalsInward", PlaytestFault.Warning, tick,

@@ -204,12 +204,14 @@ public sealed class TileCollider
                         if (side < 0)
                         {
                             // Pieces of one tile share inner edges.
-                            if (!shape.Parts.Any(other => HasEdge(other, b, a))) lines.Add(new(At(x, y, a), At(x, y, b), false));
+                            if (!HasEdge(shape.Parts, b, a)) lines.Add(new(At(x, y, a), At(x, y, b), false));
                             continue;
                         }
                         // Take away what the neighbor covers.
                         var (nx, ny) = side switch { 0 => (x, y - 1), 1 => (x + 1, y), 2 => (x, y + 1), _ => (x - 1, y) };
-                        Cover(ShapeAt(nx, ny), side, covered);
+                        var neighbor = ShapeAt(nx, ny);
+                        if (neighbor == TileShape.Solid) continue;
+                        Cover(neighbor, side, covered);
                         bool across = side is 0 or 2;
                         float from = across ? a.X : a.Y, to = across ? b.X : b.Y;
                         Subtract(MathF.Min(from, to), MathF.Max(from, to), covered, open);
@@ -228,10 +230,11 @@ public sealed class TileCollider
 
     private TileShape? ShapeAt(int x, int y) => Inside(x, y) ? _shapes[(y - Top) * Width + x - Left] : null;
 
-    private static bool HasEdge(Vector2[] part, Vector2 a, Vector2 b)
+    private static bool HasEdge(Vector2[][] parts, Vector2 a, Vector2 b)
     {
-        for (int i = 0; i < part.Length; i++)
-            if (part[i] == a && part[(i + 1) % part.Length] == b) return true;
+        foreach (var part in parts)
+            for (int i = 0; i < part.Length; i++)
+                if (part[i] == a && part[(i + 1) % part.Length] == b) return true;
         return false;
     }
 
@@ -271,9 +274,16 @@ public sealed class TileCollider
     // Follow the outline from line to line and merge what goes straight on.
     private static TileEdge[] Join(List<Line> lines)
     {
-        var starts = new Dictionary<(Vector2, bool), List<int>>();
-        for (int i = 0; i < lines.Count; i++)
-            (CollectionsMarshal.GetValueRefOrAddDefault(starts, (lines[i].A, lines[i].Ledge), out _) ??= []).Add(i);
+        // Most corners start just one line. Chain equal starts in the original line order
+        // so a tie in the turn below still chooses the first one.
+        var starts = new Dictionary<(Vector2, bool), int>(lines.Count);
+        var same = new int[lines.Count];
+        for (int i = lines.Count - 1; i >= 0; i--)
+        {
+            ref int first = ref CollectionsMarshal.GetValueRefOrAddDefault(starts, (lines[i].A, lines[i].Ledge), out bool known);
+            same[i] = known ? first : -1;
+            first = i;
+        }
         var next = new int[lines.Count];
         var before = new int[lines.Count];
         Array.Fill(next, -1);
@@ -284,7 +294,7 @@ public sealed class TileCollider
             if (!starts.TryGetValue((line.B, line.Ledge), out var after)) continue;
             // Where two solids touch at a corner, stay with this one: take the sharpest turn to the right.
             float best = float.NegativeInfinity;
-            foreach (int j in after)
+            for (int j = after; j >= 0; j = same[j])
             {
                 if (j == i) continue;
                 Vector2 d = line.B - line.A, e = lines[j].B - lines[j].A;

@@ -1,4 +1,5 @@
 // Check tools/route_check.cs with a simulated CLI. No GPU, project or display required.
+// CI export: Check route recording and regression diagnostics with a simulated CLI
 // Usage: dotnet run tests/route-check.cs
 #:project Support/Mantis.TestSupport.csproj
 #:project ../tools/Support/Mantis.Tools.csproj
@@ -54,6 +55,14 @@ void Unchanged(string work)
     // Three segments: two frames, three frames, one frame; each with the frame and two debug channels.
     var segments = record["segments"]!.AsArray();
     Check.Equal(3, segments.Count);
+    var costs = segments[0]!["benchmark"]!;
+    Check.Equal(38, (int)costs["p99Ms"]!);
+    Check.Equal(10, (int)costs["worstTick"]!);
+    Check.Equal(500, (int)costs["totalLocalLightBytes"]!);
+    Check.Equal(1024, (int)costs["totalTransfers"]!["stagingBytes"]!);
+    Check.Equal(new string('a', 40), (string)costs["sourceRevision"]!);
+    Check.That(costs["peakWorkingSetBytes"] is null && (string?)costs["peakWorkingSetReason"] == "No process peak", costs);
+    Check.That(costs["gpuStageSamples"] is null, costs);
     Check.That(segments.Select(s => s!["channels"]!["frame"]!["frames"]!.AsArray().Count).SequenceEqual([2, 3, 1]), segments);
     Check.That(segments.All(s => s!["channels"]!.AsObject().Select(p => p.Key).SequenceEqual(["frame", "shadows", "direct"])), segments);
     // Benchmarks measure exactly each segment's ticks.
@@ -329,10 +338,14 @@ static class Fake
         {
             ["scenario"] = "Fixture", ["tick"] = tick + frames, ["state"] = new JsonObject { ["tick"] = tick + frames }, ["driver"] = Driver,
             ["build"] = "b", ["stages"] = new JsonArray([.. stages.Select(s => (JsonNode)s.Key)]),
+            ["sourceRevision"] = new string('a', 40),
             ["measurements"] = new JsonObject
             {
                 ["frames"] = frames, ["gpuStatus"] = "timestamps", ["medianMs"] = 30, ["p95Ms"] = 32, ["worstMs"] = 40, ["firstFrameMs"] = 90,
-                ["peakWorkingSetBytes"] = 1 << 28, ["gpuStages"] = stages, ["lastFrame"] = new JsonObject { ["passes"] = passes },
+                ["p99Ms"] = 38, ["worstTick"] = tick + frames, ["totalLocalLightBytes"] = 500,
+                ["totalTransfers"] = new JsonObject { ["stagingBytes"] = 1024 },
+                ["peakWorkingSetBytes"] = null, ["peakWorkingSetReason"] = "No process peak",
+                ["gpuStages"] = stages, ["lastFrame"] = new JsonObject { ["passes"] = passes },
             },
         }.ToJsonString());
     }

@@ -54,9 +54,17 @@ public sealed class TerrainMaterials
             throw new ArgumentException("The first material lies everywhere and takes no rules.", nameof(layers));
         _layers = layers.ToArray();
         Layers = Array.AsReadOnly(_layers);
+        ParallelMasks = _layers.All(static layer => layer.Mask == null);
     }
 
     public IReadOnlyList<TerrainMaterial> Layers { get; }
+
+    /// <summary>
+    /// Allow the renderer to build several tiles' weight maps concurrently. Enable only when every mask
+    /// is safe to call on worker threads and gives the same result regardless of call order. Defaults
+    /// to true for materials without masks and false otherwise. Gameplay queries stay on the calling thread.
+    /// </summary>
+    public bool ParallelMasks { get; init; }
 
     /// <summary>The share of each material, in order. Shares add up to 1. Slope is rise over run.</summary>
     public Vector4 Blend(float x, float z, float height, float slope)

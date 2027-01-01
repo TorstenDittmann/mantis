@@ -26,6 +26,8 @@ internal sealed class View
     private readonly Scene _scene = new();
     private readonly DetailStream _details = new() { Ahead = 12 };
     private readonly SkinPose _pose = Climber.Model.CreatePose(SkinningMode.Gpu);
+    private readonly Bone[] _pulling = new Bone[Climber.Model.Bones.Count];
+    private readonly float[] _pullShapes = new float[Climber.Model.Morphs.Count];
     private readonly List<(string Name, Mesh Mesh, RenderPass Passes)> _figure;
     private readonly (ClothMesh Cut, Mesh Mesh)[] _cloths;
     private readonly (ClothMesh Cut, Mesh Mesh) _flag;
@@ -157,6 +159,13 @@ internal sealed class View
         _started = true;
         var sky = Sky.At(game.Hour);
         float seconds = (float)(tick / 60), away = Vector3.Distance(camera.Eye, climber.Head);
+        bool close = camera.FieldOfView < .5f;
+        // The portrait needs room on both sides of her face. Keep the wall and the next hold in
+        // sight when the shoulder camera retracts against a boulder.
+        float lens = Tan(.5f * camera.FieldOfView);
+        float narrow = Math.Clamp(1.1f / aspect, 1, 1.55f);
+        float tight = Math.Clamp((camera.FieldOfView - .5f) / .3f, 0, 1) * Math.Clamp((2.5f - away) / 1.5f, 0, 1);
+        camera = camera with { FieldOfView = 2 * Atan(lens * narrow * (1 + .32f * tight * tight)) };
         _scene.Batches.Clear();
         _scene.ViewProjection = camera.ViewProjection(aspect, .08f, Far);
         _scene.CameraShot = shot;
@@ -183,7 +192,6 @@ internal sealed class View
             return new(Pow(light.X, 1 / 2.2f), Pow(light.Y, 1 / 2.2f), Pow(light.Z, 1 / 2.2f));
         }
 
-        bool close = camera.FieldOfView < .5f;
         _scene.SunShadows = new SunShadows { Cascades = 4, Distance = close ? 60 : 110, Resolution = 2048, Softness = .03f, CasterReach = 90, ContactLength = 0 };
         _scene.AmbientOcclusion = new(close ? .25f : .7f, 1.1f, 8) { HalfResolution = !close };
         _scene.Atmosphere = new() { Density = .035f, Height = Peak.Clouds + 1, Falloff = .16f, Anisotropy = .68f, Distance = 260, SunIntensity = 1.2f, HalfResolution = true };
@@ -337,7 +345,16 @@ internal sealed class View
 
     private void Climbing(ProjectGame game, Moment m, WindField wind, CameraPose camera, float away, float blend)
     {
-        _pose.Blend(m.Before, m.After, m.ShapesBefore, m.ShapesAfter, blend);
+        float grip = game.GripOnLine(blend);
+        if (grip > 0)
+        {
+            // The extra curl is drawn after IK, without moving the anchors of the simulated coat.
+            for (int i = 0; i < _pulling.Length; i++) _pulling[i] = Bone.Lerp(m.Before[i], m.After[i], blend);
+            Grip.CurlOnLine(_pulling, game.PullAt(blend), grip);
+            for (int i = 0; i < _pullShapes.Length; i++) _pullShapes[i] = float.Lerp(m.ShapesBefore[i], m.ShapesAfter[i], blend);
+            _pose.SetLocal(_pulling, _pullShapes);
+        }
+        else _pose.Blend(m.Before, m.After, m.ShapesBefore, m.ShapesAfter, blend);
         Instance[] here = [new(m.Place, Vector4.One)];
         foreach (var (name, mesh, passes) in _figure)
             if (away < 9 || name is not ("brows" or "lashes" or "teeth")) _scene.Batches.Add(new(mesh, here) { Passes = passes, Id = "climber" });
@@ -354,7 +371,11 @@ internal sealed class View
         // The halyard: down the pole on her side, from the pulley to the flag and to her hands.
         var pole = ProjectGame.Pole;
         float top = ProjectGame.PoleHeight - .06f;
-        _scene.Batches.Add(new(_line, [Rope(pole + new Vector3(0, .1f, .08f), pole + new Vector3(0, top, .045f)), Rope(pole + new Vector3(-.035f, .1f, 0), pole + new Vector3(-.03f, top, 0))]) { Id = "halyard" });
+        // Keep the hauling strand inside the grip through the full pull. Only the section above
+        // the highest grip angles back into the pulley.
+        var guide = pole + new Vector3(0, 1.8f, .08f);
+        _scene.Batches.Add(new(_line, [Rope(pole + new Vector3(0, .1f, .08f), guide), Rope(guide, pole + new Vector3(0, top, .045f)),
+            Rope(pole + new Vector3(-.035f, .1f, 0), pole + new Vector3(-.03f, top, 0))]) { Id = "halyard" });
 
         static Instance Rope(Vector3 from, Vector3 to)
         {
@@ -386,6 +407,7 @@ internal sealed class View
         float w = _hud.Width, h = _hud.Height;
         if (_words?.Text != _shownHint) _words = (_shownHint, TextLayout.Create(_shownHint, new(_type, 8) { LetterSpacing = 1.1f }));
         float x = w / 2 - _words.Value.Layout.Width / 2;
+        _hud.Panel(new(x - 9, h - 29, _words.Value.Layout.Width + 18, 18), new(new(.025f, .033f, .044f, .65f * _hintLight), Radius: 3));
         _hud.Text(_words.Value.Layout, x + .4f, h - 24.4f, new(0, 0, 0, .5f * _hintLight));
         _hud.Text(_words.Value.Layout, x, h - 25, new(.98f, .95f, .89f, .92f * _hintLight));
         _hud.AppendTo(_scene);

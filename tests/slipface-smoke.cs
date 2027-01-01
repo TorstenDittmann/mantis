@@ -1,7 +1,6 @@
 // LAND-05. Drive Slipface's truck across the dunes, the lake and the pass, then again in the web export. The states must match
 // in WebAssembly, with the digests of every rut and of all bodies. Compare two pictures with the desktop.
 // Usage: dotnet run tests/slipface-smoke.cs [-- --out DIR]
-// CI motion (Slipface): Drive Slipface's truck to the camp and match every rut in WebAssembly and on the desktop
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

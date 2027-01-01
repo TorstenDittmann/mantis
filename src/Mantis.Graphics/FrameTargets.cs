@@ -27,6 +27,13 @@ public partial class GpuHost
     public int LocalLightCount => _localLights.Lights;
     /// <summary>Light records and cluster lists copied this frame. Not part of <see cref="UploadedBytes"/>.</summary>
     public int LocalLightBytes { get; private set; }
+    public int MainLightBytes { get; private set; }
+    private readonly List<int> _viewLightBytes = [], _reflectionLightBytes = [], _paneLightBytes = [];
+    /// <summary>Light payloads in camera order and updated reflection face order.</summary>
+    public IReadOnlyList<int> ViewLightBytes => _viewLightBytes;
+    public IReadOnlyList<int> ReflectionLightBytes => _reflectionLightBytes;
+    /// <summary>Each split-screen pane's total, including its views and reflections.</summary>
+    public IReadOnlyList<int> PaneLightBytes => _paneLightBytes;
     /// <summary>Point lights use six shadow faces, spotlights one, disabled sources none.</summary>
     public int LocalShadowFaces => _localLights.ShadowFaces;
 
@@ -44,7 +51,7 @@ public partial class GpuHost
     public int TargetReleases { get; private set; }
 
     /// <summary>RGBA8 atlas payload. Excludes any internal driver copies.</summary>
-    public long AtlasBytes => _texture?.Pixels.LongLength ?? 0;
+    public long AtlasBytes => _texture is { } atlas ? 4L * atlas.Width * atlas.Height : 0;
     /// <summary>Logical size of live RGBA8, RGBA16F and D32 attachments, excluding padding.</summary>
     public long TargetBytes
     {
@@ -56,7 +63,7 @@ public partial class GpuHost
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
-            return _spareBytes + pixels * bytesPerPixel + ViewBytes + LiveReflectionBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
+            return _spareBytes + pixels * bytesPerPixel + ViewBytes + LiveReflectionBytes + SunTargetBytes + BloomBytes + FlareBytes + TemporalBytes + EffectBytes + ReflectionBytes
                 + AccumulationBytes + SplatTargetBytes + OutputBytes + PictureBytes + AtmosphereBytes
                 + LocalAtlasBytes + _panes.Sum(static pane => pane.TargetBytes);
         }
@@ -148,6 +155,7 @@ public partial class GpuHost
         if (_cutoutPipeline != 0) ReleasePipeline(_cutoutPipeline);
         _cutoutPipeline = 0;
         ReleaseCulled(_cutoutCulled);
+        ReleaseCulled(_shadowCulled);
         ReleaseLocalAtlas();
         ReleaseLightData(_lightData);
         if (_noLightData != 0) ReleaseGPUTexture(_device, _noLightData);
@@ -226,6 +234,7 @@ public partial class GpuHost
             _refractionShape = (RenderWidth, RenderHeight, _worldFormat);
         }
         PrepareBloom(plan.Has(FrameStage.PostProcess) ? scene.Bloom : null);
+        PrepareFlares(scene);
 
         bool lit = plan.Has(FrameStage.Shadow);
         if (lit) EnsureLighting();

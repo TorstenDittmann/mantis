@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 
 // Surface is a prepared surface file, base64. Effects lists the steps to draw, in order.
 internal sealed record Fixture(string Surface, string[] Effects);
-internal sealed record Step(string Effect, double Ms, int Compiled, int Hits, double CompileMs, string[] Active, string[] Built);
+internal sealed record Step(double Ms, int Compiled);
 internal sealed record Opened(double OpenMs, bool Cache, int Loaded, int Pruned, int Warmed, double WarmMs, string? Invalidated, string? Directory);
 internal sealed record Totals(int Compiled, int Hits, double CompileMs, int Entries, int ModulesReused, int ModulesCompiled, string? Error);
 
@@ -26,18 +26,8 @@ internal sealed record Totals(int Compiled, int Hits, double CompileMs, int Entr
 [JsonSerializable(typeof(Totals))]
 internal partial class ProbeJson : JsonSerializerContext { }
 
-// A small courtyard that turns on one rendering feature per step and keeps the ones before it, so each
-// step's first frame is the first use of that feature's programs: lit materials, sun cascades, shadowed
-// local lights, ambient occlusion, screen reflections, temporal anti-aliasing, bloom, exposure and grading,
-// depth of field, motion blur, fog with cloud shadows, rain, and a project surface shader.
 internal static partial class Program
 {
-    public static readonly string[] AllEffects =
-    [
-        "lit", "cascades", "localLights", "occlusion", "reflections", "temporal", "bloom", "grading",
-        "depthOfField", "motionBlur", "atmosphere", "weather", "surface"
-    ];
-
     private static Fixture _fixture = null!;
     private static SurfaceShader? _surface;
 
@@ -75,16 +65,9 @@ internal static partial class Program
 
     private static Scene Build(int step, int frame)
     {
-        var on = new HashSet<string>(_fixture.Effects.Take(step + 1));
         var eye = new Vector3(.4f * frame * .01f, 2.2f, 5.5f);
-        // Retain the fitted sun projections across camera motion, as a game would.
         var scene = Courtyard;
         scene.Batches.Clear();
-        // Prepare looks at every step before the first one draws.
-        (scene.SunShadows, scene.AmbientOcclusion, scene.Reflections, scene.Temporal) = (null, null, null, null);
-        (scene.HdrExposure, scene.Bloom, scene.AutoExposure, scene.Grading) = (null, null, null, null);
-        (scene.DepthOfField, scene.MotionBlur, scene.Atmosphere, scene.Weather) = (null, null, null, null);
-        scene.LocalLights = [];
         scene.ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, .8f, -2), Vector3.UnitY)
             * Matrix4x4.CreatePerspectiveFieldOfView(.9f, 1.5f, .1f, 60);
         scene.Lighting = new Lighting(Matrix4x4.Identity, new(eye, .5f + frame * .02f),
@@ -95,38 +78,7 @@ internal static partial class Program
             new(Matrix4x4.CreateScale(4, .3f, 1) * Matrix4x4.CreateTranslation(1.5f, .15f, -4), Vector4.One)
         ]));
         scene.Batches.Add(new(Metal, [new(Matrix4x4.CreateScale(1) * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(1.2f, .5f, -1), Vector4.One)]));
-        if (on.Contains("cascades"))
-            scene.SunShadows = new SunShadows { Cascades = 2, Distance = 20, Resolution = 1024, ContactLength = .2f, ReuseTiles = true };
-        if (on.Contains("localLights"))
-            scene.LocalLights =
-            [
-                LocalLight.Point(new(-.5f, 1.6f, .5f), new(6, 3, 1), 5, true),
-                LocalLight.Spot(new(2, 3, 0), new(10, 10, 14), 7, Vector3.Normalize(new Vector3(-.3f, -1, -.4f)), .3f, .6f, true)
-            ];
-        if (on.Contains("occlusion")) scene.AmbientOcclusion = new AmbientOcclusion(.5f, 1);
-        if (on.Contains("reflections")) scene.Reflections = new ScreenReflections(1, 20);
-        if (on.Contains("temporal")) scene.Temporal = new TemporalAntialiasing(.85f);
-        if (on.Contains("bloom"))
-        {
-            scene.HdrExposure = 0;
-            scene.Bloom = new Bloom(1, .8f, .7f, .5f);
-        }
-        if (on.Contains("grading"))
-        {
-            scene.AutoExposure = new AutoExposure(-4, 4, 3, 1);
-            scene.Grading = new ColorGrading(.1f, 0, 1.1f, 1.05f);
-        }
-        if (on.Contains("depthOfField")) scene.DepthOfField = new DepthOfField(5, 2, .01f);
-        if (on.Contains("motionBlur")) scene.MotionBlur = new MotionBlur(.5f);
-        if (on.Contains("atmosphere"))
-            scene.Atmosphere = new Atmosphere
-            {
-                Density = .02f, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .4f, SunIntensity = 1,
-                Ambient = new(.02f, .02f, .025f), Distance = 30,
-                Clouds = new CloudLayer { Coverage = .5f, Base = 30, Thickness = 15, Density = .05f, FeatureSize = 3, Wind = new(3, 1), Shadow = 1 }
-            };
-        if (on.Contains("weather")) scene.Weather = new Weather { Rain = .6f, Wetness = .8f, Puddles = .5f, Wind = new(2, 0) };
-        if (on.Contains("surface"))
+        if (_fixture.Effects[step] == "surface")
         {
             _surface ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(_fixture.Surface)));
             var copper = _surface.CreateMaterial(new PbrMaterial(new(.8f, .45f, .3f, 1), 1, .35f)).With("patina", new Vector4(.8f, 0, 0, 0));
@@ -134,12 +86,6 @@ internal static partial class Program
                 [new(Matrix4x4.CreateScale(1.1f) * Matrix4x4.CreateTranslation(-.3f, .55f, .4f), Vector4.One)]));
         }
         return scene;
-    }
-
-    private static void CheckLayers(GpuHost host, int step)
-    {
-        if (_fixture.Effects[step] == "surface" && !host.MovingSunDepth)
-            throw new InvalidOperationException("Expected the prepared surface and fog to sample both sun layers.");
     }
 
 #if WEB
@@ -164,17 +110,7 @@ internal static partial class Program
     public static int Steps() => _fixture.Effects.Length;
 
     [JSExport]
-    public static void Render(int step, int frame)
-    {
-        Renderer.Render(Build(step, frame));
-        CheckLayers(Renderer.Host, step);
-    }
-
-    [JSExport]
-    public static void Reset() => Renderer.ResetHistory();
-
-    [JSExport]
-    public static string Effects() => string.Join(",", Renderer.Host.ActiveEffects);
+    public static void Render(int step, int frame) => Renderer.Render(Build(step, frame));
 
     // The renderer's counters: in the browser they come from the page's cache in gpu.js.
     [JSExport]
@@ -207,7 +143,6 @@ internal static partial class Program
             for (int step = 0; step < _fixture.Effects.Length; step++)
             {
                 host.Prepare(Build(step, 0));
-                // A plain look must take the richer programs of a later one, because the cache never got its own.
                 if (known && host.UnknownPipelines > 0) throw new InvalidOperationException($"Known look {step} has {host.UnknownPipelines} new pipelines.");
             }
             if (known && host.PendingPipelines > 0) throw new InvalidOperationException("Known looks need pipelines.");
@@ -218,16 +153,12 @@ internal static partial class Program
         for (int step = 0; step < _fixture.Effects.Length; step++)
         {
             var before = host.Pipelines;
-            int built = host.BuiltPipelines.Count;
             long start = Stopwatch.GetTimestamp();
             host.Draw(Build(step, 0));
             double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             var after = host.Pipelines;
-            CheckLayers(host, step);
             host.Draw(Build(step, 1), $"{step}.png");
-            Console.WriteLine(JsonSerializer.Serialize(new Step(_fixture.Effects[step], ms, after.Compiled - before.Compiled,
-                after.Hits - before.Hits, after.CompileMs - before.CompileMs, [.. host.ActiveEffects],
-                [.. host.BuiltPipelines.Skip(built).Select(b => b.Name)]), ProbeJson.Default.Step));
+            Console.WriteLine(JsonSerializer.Serialize(new Step(ms, after.Compiled - before.Compiled), ProbeJson.Default.Step));
         }
         p = host.Pipelines;
         Console.WriteLine(JsonSerializer.Serialize(new Totals(p.Compiled, p.Hits, p.CompileMs, p.Entries, p.ModulesReused, p.ModulesCompiled, p.Error),

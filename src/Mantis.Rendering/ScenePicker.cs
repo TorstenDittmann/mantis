@@ -383,6 +383,26 @@ public static partial class ScenePicker
             return (e.Draw, e.Instance, false, Vector3.Dot(world, away) > .3f);
         }
 
+        /// <summary>The nearest surface that is drawn at a pixel, in a walk over solid draws.</summary>
+        public (Vector3 At, bool Level)? Standing(int pixel)
+        {
+            for (int i = 0; i < _worldCount[pixel]; i++)
+            {
+                var e = _world[pixel * Slots + i];
+                if (e.Kind != Accepted) continue;
+                var batch = _scene.Batches[e.Draw];
+                var vertices = batch.Mesh.Skin?.Deformed() ?? batch.Mesh.Vertices;
+                var model = batch.Instances[e.Instance].Model;
+                if (batch.Resident != null) model.M44 = 1;
+                Vector3 Corner(int n) => Vector3.Transform(vertices[batch.Mesh.Indices[3 * e.Triangle + n]].Position, model);
+                var (origin, direction) = Ray(WorldStage, _left + pixel % _columns, _top + pixel / _columns);
+                var at = origin + e.T * direction;
+                var up = Vector3.Cross(Corner(1) - Corner(0), Corner(2) - Corner(0));
+                return (new((float)at.X, (float)at.Y, (float)at.Z), MathF.Abs(up.Y) > .7f * up.Length());
+            }
+            return null;
+        }
+
         public (Vector3D Origin, Vector3D Direction) Ray(int stage, int x, int y)
         {
             if (stage == OverlayStage || !_cameraValid) return Compute(stage, x, y);

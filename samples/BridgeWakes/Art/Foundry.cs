@@ -184,6 +184,46 @@ internal sealed class Model(bool districts = false)
     }
     public void Tube(Finish f, Vector3 color, Vector3 a, Vector3 b, float radius, int n = 10) =>
         Loft(f, color, Abs(Unit(b - a).Y) > .9f ? X : Y, n, (a, radius, radius), (b, radius, radius));
+
+    // Turn the section planes with a bending spine. Width follows the projected
+    // cross axis (the handlebar for a glove), depth wraps around the grip.
+    public void BentLoft(Finish finish, Vector3 color, Vector3 across, int sides,
+        params (Vector3 Center, float Width, float Depth, float Shade)[] sections)
+    {
+        var part = Group(finish, sections[0].Center);
+        uint first = (uint)part.Points.Count;
+        int lastRow = sections.Length - 1;
+        var points = new Vector3[sections.Length, sides];
+        for (int j = 0; j <= lastRow; j++)
+        {
+            var section = sections[j];
+            var way = Unit(sections[Math.Min(j + 1, lastRow)].Center - sections[Math.Max(0, j - 1)].Center);
+            var depth = Unit(Vector3.Cross(way, across));
+            var wide = Vector3.Cross(depth, way);
+            for (int i = 0; i < sides; i++)
+            {
+                var (sin, cos) = SinCos(Tau * i / sides);
+                points[j, i] = section.Center + wide * (section.Width * cos) + depth * (section.Depth * sin);
+            }
+        }
+        float length = 0;
+        for (int j = 0; j <= lastRow; j++)
+        {
+            if (j > 0) length += Vector3.Distance(sections[j - 1].Center, sections[j].Center);
+            for (int i = 0; i <= sides; i++)
+            {
+                int col = i % sides;
+                var around = points[j, (col + 1) % sides] - points[j, (col + sides - 1) % sides];
+                var along = points[Math.Min(j + 1, lastRow), col] - points[Math.Max(0, j - 1), col];
+                var normal = Unit(Vector3.Cross(around, along));
+                float u = Tau * sections[0].Width * i / sides;
+                part.Points.Add(new(points[j, col], normal, new(color * sections[j].Shade, 1), new Vector2(u, length) * 5));
+                if (i == sides || j == lastRow) continue;
+                uint a = first + (uint)(j * (sides + 1) + i), b = a + (uint)sides + 1;
+                part.Faces.AddRange([a, a + 1, b, b, a + 1, b + 1]);
+            }
+        }
+    }
     public void Oval(Finish f, Vector3 color, Vector3 p, Vector3 size, int n = 20)
     {
         int rows = Math.Max(n / 2, 6);

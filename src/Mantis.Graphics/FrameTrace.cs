@@ -53,6 +53,8 @@ public sealed class FrameTrace
     public const int Moments = 8, Around = 8;
     // GPU results trail their frame by at most this many frames, so a slow moment is copied out this much later.
     private const int GpuDelay = 12;
+    // FrameStage occupies slots 1 through 14. Only detailed half-resolution traces split the two passes.
+    internal const int FogMarch = 0, FogResolve = 15;
 
     internal enum Result : byte { Presented, Offscreen, Missed, Skipped, Held }
 
@@ -123,6 +125,7 @@ public sealed class FrameTrace
 
     /// <summary>The frame being recorded, counted from 0. The first covers everything up to the end of the first draw.</summary>
     public long Frame => _now.Id;
+    internal long CurrentTick => _now.Tick;
 
     /// <summary>
     /// Time from now on belongs to <paramref name="phase"/>. Hosts mark their own phases. A game with its own loop
@@ -353,7 +356,15 @@ public sealed class FrameTrace
         return ("unresolved", null);
     }
 
-    private static string Name<T>(T value) where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+    // Reuse the JSON keys across frames. Slot zero and unused slots keep their numeric names.
+    private static readonly string[] PhaseNames = Enumerable.Range(0, PhaseCount)
+        .Select(i => JsonNamingPolicy.CamelCase.ConvertName(((FramePhase)i).ToString())).ToArray();
+    private static readonly string[] ResultNames = Enum.GetNames<Result>().Select(JsonNamingPolicy.CamelCase.ConvertName).ToArray();
+    private static readonly string[] StageNames = Enumerable.Range(0, GPUTimingSlotCount)
+        .Select(i => JsonNamingPolicy.CamelCase.ConvertName(((FrameStage)i).ToString())).ToArray();
+    private static string Name(FramePhase phase) => PhaseNames[(int)phase];
+    private static string Name(Result result) => ResultNames[(int)result];
+    internal static string Name(FrameStage stage) => StageNames[(int)stage];
 
     /// <summary>The summary fields of the trace, without its frames, into the current JSON object.</summary>
     internal void WriteSummary(Utf8JsonWriter json)
@@ -492,9 +503,21 @@ public sealed class FrameTrace
         {
             Number(json, "gpuMs", GpuMs(frame));
             json.WriteStartObject("gpuStageMs");
-            for (int i = 0; i < GPUTimingSlotCount; i++)
-                if (frame.Gpu[i] > 0) Number(json, Name((FrameStage)i), frame.Gpu[i] * _gpuTickNs / 1e6);
+            ulong march = frame.Gpu[FogMarch], resolve = frame.Gpu[FogResolve];
+            for (int i = 1; i < FogResolve; i++)
+            {
+                ulong ticks = frame.Gpu[i];
+                if (i == (int)FrameStage.Atmosphere) ticks += march + resolve;
+                if (ticks > 0) Number(json, Name((FrameStage)i), ticks * _gpuTickNs / 1e6);
+            }
             json.WriteEndObject();
+            if (march + resolve > 0)
+            {
+                json.WriteStartObject("fogGpuMs");
+                Number(json, "march", march * _gpuTickNs / 1e6);
+                Number(json, "resolve", resolve * _gpuTickNs / 1e6);
+                json.WriteEndObject();
+            }
         }
         else json.WriteNull("gpuMs");
         json.WriteEndObject();
@@ -673,6 +696,7 @@ public partial class GpuHost
             WritePipelines(json);
             WriteStartup(json);
             _trace.WriteSlowest(json, frames: true);
+            _trace.WriteRecent(json, FrameTrace.Recent);
             json.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
@@ -686,7 +710,7 @@ public partial class GpuHost
         if (_window != null && !browser) json.WriteBoolean("vsync", Vsync); else json.WriteNull("vsync");
         Number(json, "maxFps", MaxFrameRate > 0 ? MaxFrameRate : null);
         json.WriteString("presentTiming", _window == null ? "none" : "estimated");
-        string gpu = browser || _gpuTimingTried && !_gpuTiming ? "unsupported" : !_trace.Detailed || !_gpuTiming ? "off"
+        string gpu = _gpuTimingTried && !_gpuTiming ? "unsupported" : !_trace.Detailed || !_gpuTiming ? "off"
             : GetGPUTickNanoseconds(_device) > 0 ? "timestamps" : "calibrating";
         json.WriteString("gpuTiming", gpu);
         json.WriteStartObject("unsupported");
@@ -696,7 +720,7 @@ public partial class GpuHost
         if (_window != null && _window.RefreshRate == null)
             json.WriteString("refreshHz", browser ? "A page is not told the display's refresh rate." : "The window system reported no refresh rate.");
         if (gpu == "unsupported")
-            json.WriteString("gpuMs", browser ? "The browser host does not request timestamp queries." : "This device has no timestamp queries.");
+            json.WriteString("gpuMs", browser ? "This browser or its adapter has no timestamp queries." : "This device has no timestamp queries.");
         if (browser)
         {
             json.WriteString("acquireAndPresent", "The page's compositor presents after the draw, outside the frame's own phases.");

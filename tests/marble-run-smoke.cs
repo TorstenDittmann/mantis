@@ -2,7 +2,6 @@
 // Then replay the recorded race in WebAssembly and compare every tick, rigid bodies included. The web run needs the
 // wasm-tools workload and a browser.
 // Usage: dotnet run tests/marble-run-smoke.cs [-- --headless | --out DIR]
-// CI post (MarbleRun): Race the marbles from forty starts and match every tick in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/MarbleRun/Game.csproj
 #:property PublishAot=false
@@ -45,11 +44,7 @@ return await Check.Run(async () =>
     var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 960, Height = 540 } });
     page.SetDefaultTimeout(600000);
     var errors = Browser.Errors(page);
-    await page.GotoAsync($"{server.Url}?tick=1130&capture=1");
-    await page.WaitForSelectorAsync("body[data-ready], #notice.error");
-    Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
-    var picture = await Browser.Frame(page);
-    if (args is ["--out", var output]) File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(output).FullName, "marble-run-web.png"), picture.Png());
+    await Browser.OpenReplay(page, server.Url, args, 1130, "marble-run-web.png");
     var seen = JsonNode.Parse(await page.EvaluateAsync<string>("""
         async last => {
             const runtime = getDotnetRuntime(0)

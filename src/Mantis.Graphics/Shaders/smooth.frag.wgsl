@@ -16,7 +16,6 @@ const RELATIVE = 0.125;
 const ABSOLUTE = 0.03125;
 // How much of a single bright or dark pixel to blend away.
 const SUBPIXEL = 0.75;
-const STEPS = 12;
 
 fn brightness(color: vec3<f32>) -> f32 { return dot(color, vec3<f32>(0.299, 0.587, 0.114)); }
 
@@ -26,6 +25,25 @@ fn near(texel: vec2<i32>, x: i32, y: i32) -> f32 {
 }
 
 fn at(uv: vec2<f32>) -> f32 { return brightness(textureSampleLevel(picture, pictureSampler, uv, 0.0).rgb); }
+
+// Test a group of fixed distances in parallel. The first offset that leaves the
+// edge wins. If none leaves it, keep the last offset for the next group.
+fn probe(start: vec2<f32>, step: vec2<f32>, middle: f32, slope: f32, d: vec4<f32>) -> vec2<f32> {
+    let delta = vec4<f32>(at(start + step * d.x), at(start + step * d.y),
+                          at(start + step * d.z), at(start + step * d.w)) - middle;
+    let end = abs(delta) >= vec4<f32>(slope);
+    let last = select(vec2<f32>(d.w, delta.w), vec2<f32>(d.z, delta.z), end.z);
+    let rest = select(last, vec2<f32>(d.y, delta.y), end.y);
+    return select(rest, vec2<f32>(d.x, delta.x), end.x);
+}
+
+fn follow(start: vec2<f32>, step: vec2<f32>, middle: f32, slope: f32) -> vec2<f32> {
+    let nearEnd = probe(start, step, middle, slope, vec4<f32>(1.0, 2.0, 3.0, 4.0));
+    if (abs(nearEnd.y) >= slope) { return nearEnd; }
+    let midEnd = probe(start, step, middle, slope, vec4<f32>(5.0, 6.5, 8.5, 10.5));
+    if (abs(midEnd.y) >= slope) { return midEnd; }
+    return probe(start, step, middle, slope, vec4<f32>(12.5, 14.5, 18.5, 26.5));
+}
 
 @fragment
 fn main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
@@ -64,29 +82,12 @@ fn main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     // Walk both ways on the line between the two rows until the brightness leaves that of the edge.
     let uv = position.xy * size;
     let start = uv + across * 0.5;
-    var strides = array<f32, STEPS>(1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 2.0, 4.0, 8.0);
-    var back = 0.0;
-    var ahead = 0.0;
-    var backEnd = 0.0;
-    var aheadEnd = 0.0;
-    var backDone = false;
-    var aheadDone = false;
-    for (var i = 0; i < STEPS && !(backDone && aheadDone); i++) {
-        if (!backDone) {
-            back += strides[i];
-            backEnd = at(start - along * back) - middle;
-            backDone = abs(backEnd) >= slope;
-        }
-        if (!aheadDone) {
-            ahead += strides[i];
-            aheadEnd = at(start + along * ahead) - middle;
-            aheadDone = abs(aheadEnd) >= slope;
-        }
-    }
+    let back = follow(start, -along, middle, slope);
+    let ahead = follow(start, along, middle, slope);
     // Only the side of the edge that ends here moves over it.
-    let nearer = select(aheadEnd, backEnd, back < ahead);
+    let nearer = select(ahead.y, back.y, back.x < ahead.x);
     let moves = (nearer < 0.0) != (m < middle);
-    let reach = select(0.0, 0.5 - min(back, ahead) / (back + ahead), moves);
+    let reach = select(0.0, 0.5 - min(back.x, ahead.x) / (back.x + ahead.x), moves);
     let offset = max(reach, speck * speck * SUBPIXEL);
     return vec4<f32>(textureSampleLevel(picture, pictureSampler, uv + across * offset, 0.0).rgb, center.a);
 }

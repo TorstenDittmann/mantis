@@ -21,12 +21,25 @@ internal sealed class Shape
     }
 
     /// <summary>The same with a normal and a color for each end, for shapes that bend from <c>ab</c> to <c>cd</c>.</summary>
-    public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 near, Vector3 far, Vector4 color, Vector4 farColor)
+    public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 near, Vector3 far, Vector4 color, Vector4 farColor, Vector4 uv = default)
     {
         uint first = (uint)_vertices.Count;
-        _vertices.AddRange([new(a, near, color, default), new(b, near, color, default), new(c, far, farColor, default), new(d, far, farColor, default)]);
-        if (Vector3.Cross(b - a, c - a).LengthSquared() > 1e-12f) _indices.AddRange([first, first + 1, first + 2]);
-        if (Vector3.Cross(c - a, d - a).LengthSquared() > 1e-12f) _indices.AddRange([first, first + 2, first + 3]);
+        // The kerbs and painted markings use just the clean shoulder of the asphalt.
+        // A constant UV leaves the anisotropic footprint undefined on these faces.
+        if (uv == default) uv = new(.01f, .01f, .11f, .1f);
+        _vertices.AddRange([new(a, near, color, new(uv.X, uv.Y)), new(b, near, color, new(uv.Z, uv.Y)),
+            new(c, far, farColor, new(uv.Z, uv.W)), new(d, far, farColor, new(uv.X, uv.W))]);
+        // Deck strips keep a continuous UV direction around banks and loops. Wind their
+        // triangles toward the supplied surface normals so the mapped faces stay visible.
+        Triangle(1, 2, Vector3.Cross(b - a, c - a), near);
+        Triangle(2, 3, Vector3.Cross(c - a, d - a), far);
+
+        void Triangle(uint i, uint j, Vector3 cross, Vector3 normal)
+        {
+            if (cross.LengthSquared() < 1e-12f) return;
+            if (Vector3.Dot(cross, normal) < 0) (i, j) = (j, i);
+            _indices.AddRange([first, first + i, first + j]);
+        }
     }
 
     public void Box(Vector3 center, Vector3 size, Vector4 color, Matrix4x4? turn = null)
@@ -77,5 +90,10 @@ internal sealed class Shape
         }
     }
 
-    public Mesh Mesh(PbrMaterial material) => new([.. _vertices], [.. _indices]) { Material = material };
+    public Mesh Mesh(PbrMaterial material, TextureMap? texture = null) => new([.. _vertices], [.. _indices])
+    {
+        Material = material,
+        Maps = texture == null ? null : new(texture),
+        Uv1 = texture == null ? null : new Vector2[_vertices.Count]
+    };
 }

@@ -11,7 +11,8 @@ namespace Mantis.Native;
 /// loops that should be audible, then calls <see cref="EndTick"/>. The same <see cref="AudioPlayer"/> as the
 /// generated hosts places, filters, prioritises and steals voices, and <see cref="NativeAudio"/> opens the device
 /// on the first voice and hands commands to its callback under the device's lock. A <see cref="LoopHost"/>
-/// creates one as <see cref="LoopHost.Audio"/>. Headless audio never opens a device or decodes a clip.
+/// creates one as <see cref="LoopHost.Audio"/>. Headless audio never opens a device, and decodes a clip only for
+/// a recording, which it mixes tick by tick.
 /// Use it on the thread that runs the loop.
 /// </summary>
 public sealed class LoopAudio : IDisposable
@@ -24,6 +25,12 @@ public sealed class LoopAudio : IDisposable
     private bool _muted, _held, _disposed;
     private long _ticks;
     private int _rumbles;
+    // A headless recording: the mixer that stands in for the device's while it runs, and its share of one tick.
+    private SoundMixer? _mix;
+    private WaveRecorder? _recorder;
+    private float[] _block = [];
+    private long _recordedTicks;
+    private int _pastFaults;
     internal Func<Rumble, bool>? RumbleTarget;
 
     /// <summary>
@@ -36,8 +43,6 @@ public sealed class LoopAudio : IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
-        if (headless && options.RecordAudio != null)
-            throw new ArgumentException("Headless audio mixes nothing to record. Drop --record-audio or open a window.");
         Headless = headless;
         TicksPerSecond = options.TicksPerSecond;
         _tracePath = options.AudioTrace;
@@ -82,10 +87,10 @@ public sealed class LoopAudio : IDisposable
     /// <summary>The audio driver once a voice opened the device, such as pulseaudio or dummy. Null headless or without a device.</summary>
     public string? Driver => _device?.Driver;
     /// <summary>Errors that silenced a voice, bypassed an effect or stopped a recording instead of ending the game.</summary>
-    public int Faults => _device?.Faults ?? 0;
+    public int Faults => _device?.Faults ?? _pastFaults + (_mix?.Faults ?? 0);
     internal NativeAudio? Device => _device;
-    /// <summary>The device's mixing rate. Zero headless.</summary>
-    public int SampleRate => _device?.SampleRate ?? 0;
+    /// <summary>The mixing rate of the device or of a headless recording. Zero headless without one.</summary>
+    public int SampleRate => _device?.SampleRate ?? _mix?.SampleRate ?? 0;
 
     /// <summary>
     /// Silence every voice and refuse new ones. Loops come back on the first tick after unmuting, from their start
@@ -100,6 +105,7 @@ public sealed class LoopAudio : IDisposable
             _muted = value;
             if (_device != null && _device.Muted != value) _device.ToggleMute();
             _voices?.SetMuted(value);
+            if (value) _mix?.Stop();
         }
     }
 
@@ -144,6 +150,7 @@ public sealed class LoopAudio : IDisposable
             _sounds.Clear();
             Loops.Clear();
         }
+        MixTick();
         _held = false;
         _ticks++;
     }
@@ -161,6 +168,7 @@ public sealed class LoopAudio : IDisposable
         if (_held) return;
         _held = true;
         _device?.HoldLoops();
+        _mix?.HoldLoops();
         _voices?.HoldLoops();
     }
 
@@ -171,18 +179,56 @@ public sealed class LoopAudio : IDisposable
         _sounds.Clear();
         Loops.Clear();
         _device?.Stop();
+        _mix?.Stop();
         _voices?.Stop();
     }
 
-    /// <summary>Write everything the device plays from now on to a new 32-bit float stereo WAV file.</summary>
+    /// <summary>
+    /// Write everything the device plays from now on to a new 32-bit float stereo WAV file. Headless audio has no
+    /// device, so each <see cref="EndTick"/> mixes one tick of sound at 48 kHz instead. The file then lasts exactly
+    /// as long as the ticks it covers, however long they took to simulate and draw.
+    /// </summary>
     public void Record(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_device == null) throw new InvalidOperationException("Headless audio mixes nothing to record.");
-        _device.Record(path);
+        if (_device != null)
+        {
+            _device.Record(path);
+            return;
+        }
+        var recorder = WaveRecorder.Create(path, NativeAudio.DefaultRate);
+        StopRecording();
+        _recorder = recorder;
+        _mix = new SoundMixer(NativeAudio.DefaultRate) { Capture = recorder };
+        _mix.Configure(Mixer);
+        _recordedTicks = 0;
+        _voices!.Attach(_mix, 1.0 / TicksPerSecond);
     }
 
-    public void StopRecording() => _device?.StopRecording();
+    public void StopRecording()
+    {
+        _device?.StopRecording();
+        if (_mix == null) return;
+        // The mixer lets go of a recording that failed, such as on a full disk. Finishing it can fail again.
+        bool failed = _mix.Capture == null;
+        _voices!.Detach();
+        _pastFaults += _mix.Faults;
+        _mix = null;
+        try { _recorder?.Dispose(); }
+        catch (IOException) when (failed) { }
+        _recorder = null;
+    }
+
+    // Tick rates that do not divide the sample rate take a frame more in some ticks, so the file never drifts.
+    private void MixTick()
+    {
+        if (_mix == null) return;
+        long from = _recordedTicks * _mix.SampleRate / TicksPerSecond;
+        long to = ++_recordedTicks * _mix.SampleRate / TicksPerSecond;
+        int samples = (int)(to - from) * 2;
+        if (_block.Length < samples) _block = new float[samples];
+        _mix.Mix(_block.AsSpan(0, samples));
+    }
 
     /// <summary>Counters for receipts and tests. A traced run adds a hash of every voice command.</summary>
     public JsonObject Report()
@@ -215,19 +261,22 @@ public sealed class LoopAudio : IDisposable
             trace["log"] = _voices.Log.DeepClone();
             File.WriteAllText(_tracePath, trace.ToJsonString() + Environment.NewLine);
         }
+        StopRecording();
         _device?.Dispose();
     }
 }
 
 /// <summary>
 /// Follows voices by their clip lengths and the tick clock instead of a device, and forwards each command to
-/// the device when there is one. A one-shot ends once its frames have played at its pitch. It never reads
-/// samples, so headless runs never decode. With logging it records each start, stop and hold and hashes every
-/// command, rounded, so a headless and a windowed run of the same input can be compared.
+/// the device or the mixer of a headless recording when there is one. A one-shot ends once its frames have played
+/// at its pitch. It never reads samples, so headless runs without a recording never decode. With logging it records
+/// each start, stop and hold and hashes every command, rounded, so a headless and a windowed run of the same input
+/// can be compared.
 /// </summary>
-internal sealed class VirtualVoices(IAudioHost? device, bool logging) : IAudioHost
+internal sealed class VirtualVoices(IAudioHost? output, bool logging) : IAudioHost
 {
-    private record struct Voice(bool Active, bool Loop, double Remaining, float Pitch, int Frames);
+    private record struct Voice(bool Active, bool Loop, double Remaining, int Offset, double Played, VoiceMix Mix, SoundClip Clip);
+    private IAudioHost? _output = output;
     private readonly Voice[] _voices = new Voice[AudioPlayer.SlotCount];
     private bool _muted;
     private ulong _hash = 14695981039346656037;
@@ -242,6 +291,27 @@ internal sealed class VirtualVoices(IAudioHost? device, bool logging) : IAudioHo
     public ulong CommandHash => _hash;
     private readonly HashSet<SoundClip> _decoded = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>
+    /// Forward commands to a recording's mixer from now on. Voices already playing join it where they have got to,
+    /// one tick after the last <see cref="Advance"/>.
+    /// </summary>
+    public void Attach(IAudioHost output, double tick)
+    {
+        _output = output;
+        for (int i = 0; i < _voices.Length; i++)
+        {
+            var voice = _voices[i];
+            if (!voice.Active) continue;
+            var clip = voice.Clip;
+            double frame = Math.Round(voice.Offset + (voice.Played + tick * voice.Mix.Pitch) * clip.Rate);
+            if (voice.Loop && frame >= clip.LoopEnd)
+                frame = clip.LoopStart + (frame - clip.LoopStart) % (clip.LoopEnd - clip.LoopStart);
+            if (frame < clip.Frames) output.Start(i, clip, voice.Loop, voice.Mix, (int)frame);
+        }
+    }
+
+    public void Detach() => _output = null;
+
     public void SetMuted(bool muted)
     {
         _muted = muted;
@@ -252,8 +322,8 @@ internal sealed class VirtualVoices(IAudioHost? device, bool logging) : IAudioHo
     public bool Start(int slot, SoundClip clip, bool loop, VoiceMix mix, int offset)
     {
         if (_muted || (uint)slot >= (uint)_voices.Length) return false;
-        device?.Start(slot, clip, loop, mix, offset);
-        _voices[slot] = new(true, loop, (double)(clip.Frames - offset) / clip.Rate, mix.Pitch, clip.Frames);
+        _output?.Start(slot, clip, loop, mix, offset);
+        _voices[slot] = new(true, loop, (double)(clip.Frames - offset) / clip.Rate, offset, 0, mix, clip);
         if (logging)
         {
             _decoded.Add(clip);
@@ -269,25 +339,25 @@ internal sealed class VirtualVoices(IAudioHost? device, bool logging) : IAudioHo
     public bool Update(int slot, VoiceMix mix)
     {
         if ((uint)slot >= (uint)_voices.Length || !_voices[slot].Active) return false;
-        device?.Update(slot, mix);
-        _voices[slot].Pitch = mix.Pitch;
+        _output?.Update(slot, mix);
+        _voices[slot].Mix = mix;
         if (logging) Mix("update", slot, mix);
         return true;
     }
 
     public void Stop(int slot)
     {
-        device?.Stop(slot);
+        _output?.Stop(slot);
         if ((uint)slot >= (uint)_voices.Length || !_voices[slot].Active) return;
         if (logging)
         {
             Mix("stop", slot, default);
-            Log.Add((JsonNode)new JsonArray("stop", slot, _voices[slot].Frames));
+            Log.Add((JsonNode)new JsonArray("stop", slot, _voices[slot].Clip.Frames));
         }
         _voices[slot] = default;
     }
 
-    public void Configure(AudioMixer settings) => device?.Configure(settings);
+    public void Configure(AudioMixer settings) => _output?.Configure(settings);
 
     /// <summary>Let a tick of time pass: one-shots that reach their end are over.</summary>
     public void Advance(double seconds)
@@ -295,8 +365,10 @@ internal sealed class VirtualVoices(IAudioHost? device, bool logging) : IAudioHo
         for (int i = 0; i < _voices.Length; i++)
         {
             ref var voice = ref _voices[i];
-            if (!voice.Active || voice.Loop) continue;
-            voice.Remaining -= seconds * voice.Pitch;
+            if (!voice.Active) continue;
+            voice.Played += seconds * voice.Mix.Pitch;
+            if (voice.Loop) continue;
+            voice.Remaining -= seconds * voice.Mix.Pitch;
             if (voice.Remaining <= 0) voice = default;
         }
     }

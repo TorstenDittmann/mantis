@@ -407,10 +407,12 @@ public sealed class ReflectionBuffer
         bool same = ReferenceEquals(fixedParts, _extendedFrom) && live.Count == _extendedSizes.Count;
         for (int i = 0; same && i < live.Count; i++) same = live[i].Block == _extendedSizes[i];
         if (same) return _extended;
+        // A rejected layout must not give the previous image a new cache key.
+        var extended = Extend(fixedParts, live, scene.Environment.Value.Map.Size + 2);
         _extendedFrom = fixedParts;
         _extendedSizes.Clear();
         foreach (var probe in live) _extendedSizes.Add(probe.Block);
-        return _extended = Extend(fixedParts, live, scene.Environment.Value.Map.Size + 2);
+        return _extended = extended;
     }
 
     // Stack the live reflections below or beside everything else, whichever takes less room.
@@ -470,17 +472,21 @@ public sealed class ReflectionBuffer
         bool same = _atlas != null && ReferenceEquals(map, _atlasEnvironment) && kept && probes.Count == _atlasProbes.Count;
         for (int i = 0; same && i < probes.Count; i++) same = ReferenceEquals(probes[i].Map, _atlasProbes[i]);
         if (same) return _atlas;
+        EnvironmentAtlas atlas;
+        if (shared) atlas = Share(map, probes, Block());
+        else if (probes.Count == 0) atlas = new EnvironmentAtlas(map.Pixels, map.Width, map.Height, 1);
+        else
+        {
+            var pixels = new Half[map.Pixels.Length * (probes.Count + 1)];
+            map.Pixels.CopyTo(pixels, 0);
+            for (int i = 0; i < probes.Count; i++) probes[i].Map.Pixels.CopyTo(pixels, map.Pixels.Length * (i + 1));
+            atlas = new EnvironmentAtlas(pixels, map.Width, map.Height * (probes.Count + 1), probes.Count + 1);
+        }
         _atlasEnvironment = map;
         _atlasBlock = live != null ? live.Size : scene.BakedLight;
         _atlasProbes.Clear();
         foreach (var probe in probes) _atlasProbes.Add(probe.Map);
-        if (shared) return _atlas = Share(map, probes, Block());
-        if (probes.Count == 0)
-            return _atlas = new EnvironmentAtlas(map.Pixels, map.Width, map.Height, 1);
-        var pixels = new Half[map.Pixels.Length * (probes.Count + 1)];
-        map.Pixels.CopyTo(pixels, 0);
-        for (int i = 0; i < probes.Count; i++) probes[i].Map.Pixels.CopyTo(pixels, map.Pixels.Length * (i + 1));
-        return _atlas = new EnvironmentAtlas(pixels, map.Width, map.Height * (probes.Count + 1), probes.Count + 1);
+        return _atlas = atlas;
 
         (Half[] Pixels, int Width, int Height) Block() => live is { Size: var (w, h) }
             ? (new Half[w * h * 4], w, h) : (scene.BakedLight!.Pixels, scene.BakedLight.Width, scene.BakedLight.Height);

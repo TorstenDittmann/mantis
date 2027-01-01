@@ -1,0 +1,61 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "1b55b7d99cea58ba5e12a1442880c8e81eacfe7472a9a8533192e9a5db8867bb",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original Mantis scene, MIT. Shader primitives adapted from vgpu.sh (MIT). Shared images and taxi from The Metropolis, CC0.",
+  "dependencies": {
+    "fall.glsl": {
+      "sha256": "1073e47344fad61cd6697a3796b0a1a45d1e4480589d966b67ec4513c1d01a27",
+      "bytes": 227,
+      "license": null
+    },
+    "front.glsl": {
+      "sha256": "301589eb6b8331595f07d6985af46470f9312624b39b5d18009602bb10e1f89c",
+      "bytes": 1435,
+      "license": null
+    },
+    "glass.glsl": {
+      "sha256": "0db548717f6b0c06a2f66a485bd491c7b03c68736da63fe8f5a65fd4c0348e2d",
+      "bytes": 1654,
+      "license": null
+    },
+    "poster.glsl": {
+      "sha256": "7c4d6ba31b55bd446be56c523eaa20bc597025f0488ed6141fec1d217082683e",
+      "bytes": 202,
+      "license": null
+    },
+    "rain.glsl": {
+      "sha256": "8ae53813a26ba9c34f92984144ac85a3d1bcc1b8af85332aab4c3133227da7b1",
+      "bytes": 167,
+      "license": null
+    },
+    "road.glsl": {
+      "sha256": "f07ecb557cd636c39fc6abb5954d34c4ba2278de30578a59513e511f6f276d28",
+      "bytes": 1900,
+      "license": null
+    },
+    "steam.glsl": {
+      "sha256": "8b7ed08939318a52ac46ff02fc9ac7a83b2dd46aab7776c575e1268a9dcdbf38",
+      "bytes": 782,
+      "license": null
+    },
+    "taxi.glsl": {
+      "sha256": "f7d7a7085ae3d18e747fd9aabf2f9b5ef95389ce14ad9a0bb7e1d5b2fa981289",
+      "bytes": 1270,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/3e830b098a331187a75eb9f1f4a0cf990eeba6dacb43d2e99f581b9d0d7a6ccf.surface": "b5b3b39943fc010f3680059f3a2a60ac28b1af0c97afbf5e0822109b0fe90690",
+    "Prepared/594871dfc45fca0b022da03bc31c6e8f987a598ed128e9141f56765afc9a0e1c.surface": "bc8da2c3a0fd9a879353331f5717f3a4ba32b20526256d028bcaffa7c89d6d34",
+    "Prepared/959f0faace388783b7fc97ef0ba0ed07f4cb09a10ae1c8ac3112ac24424fa463.surface": "97802b77fd2c333d108e4ab16f88400d341e44bccfec0fbd3b467662793a5aab",
+    "Prepared/b6e413613f99bc5f042fcc4e229783b2c8459e560173a49ba6a1ef7d25df9a8d.surface": "85486591416a29bf9b9e1617324d127697bebe2c46572b4fe320d84d90651653",
+    "Prepared/dbd5ceb3002717f821e4f1bbc7f201ee8e305247340fe07f3935cb58657123f9.surface": "830746dbc8714e07c89e2b8c5ddab91a3a97da7cb174f8d5b4d42994321cf159",
+    "Prepared/e449dbc84cf8197922a5a7e4c629ae49bd999304533b7c2feec3a4a41219d882.surface": "7d2cff4654523df19b1ee569c68787d876fd73fc25534d4a7948a8b3b53c349b",
+    "Prepared/ed4f57c19c5419a9733da46cf19fe8ea40986d66e11a68cfb1066168b40495f7.surface": "8a20f68c2047ada17e4d9b6016fb3d115a08e4bb5355a9b0abad09acd51a8388",
+    "manifest.json": "ee0e3f42af804636180f64617bf271b8fdc7adf7a365ba10d64cdd213f9d7679"
+  },
+  "toolVersion": "0.4",
+  "target": "universal"
+}

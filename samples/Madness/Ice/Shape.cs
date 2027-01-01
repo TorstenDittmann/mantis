@@ -39,7 +39,9 @@ internal sealed class Shape
     /// <summary>A spar, a pipe or a rope along points. The radius may change from one end (0) to the other (1).</summary>
     public void Tube(ReadOnlySpan<Vector3> path, Func<float, float> radius, int sides = 8, bool caps = true, float lay = 0)
     {
-        var way = Vector3.Normalize(path[^1] - path[0]); var side = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .8f ? Vector3.UnitX : Vector3.UnitY)); float along = 0; uint first = (uint)_points.Count;
+        // A ring ends where it begins, so its first piece gives the direction.
+        var span = path[^1] - path[0]; if (span.LengthSquared() < 1e-8f) span = path[1] - path[0];
+        var way = Vector3.Normalize(span); var side = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .8f ? Vector3.UnitX : Vector3.UnitY)); float along = 0; uint first = (uint)_points.Count;
         for (int i = 0; i < path.Length; i++)
         {
             var ahead = Vector3.Normalize(path[Math.Min(path.Length - 1, i + 1)] - path[Math.Max(0, i - 1)]); side = Vector3.Normalize(side - ahead * Vector3.Dot(side, ahead)); var up = Vector3.Cross(ahead, side); if (i > 0) along += Vector3.Distance(path[i], path[i - 1]); float r = radius(i / (float)(path.Length - 1));

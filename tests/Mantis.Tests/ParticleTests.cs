@@ -9,6 +9,26 @@ namespace Mantis.Tests;
 
 public sealed class ParticleTests
 {
+    [Fact]
+    public void SparsePuffsClearSortedSlotsAfterWrapAndRewind()
+    {
+        var effect = new ParticleEffect { Capacity = 64, Rate = 32, Lifetime = 4, Look = ParticleLook.Puff };
+        var emitter = new ParticleEmitter(effect, 7, Vector3.Zero, 0);
+        foreach (float time in new[] { 3f, .125f, .25f, 2f })
+        {
+            emitter.Advance(time);
+            var scene = new Scene { Lighting = new Lighting() };
+            emitter.Draw(scene);
+            var batch = Assert.Single(scene.Batches);
+            int alive = Math.Min(64, (int)(time * 32));
+            Assert.Equal(alive, emitter.Alive(time));
+            Assert.Equal(alive, emitter.Particles(time).Count());
+            Assert.All(batch.Instances.Take(alive), instance => Assert.NotEqual(default, instance));
+            Assert.All(batch.Instances.Skip(alive), instance => Assert.Equal(default, instance));
+            Assert.All(batch.Data!.Skip(alive), value => Assert.Equal(Vector4.Zero, value));
+        }
+    }
+
     private static readonly ParticleEffect Sparks = new()
     {
         Capacity = 512, Rate = 200, Duration = 1, Bursts = [new(0, 64)], Lifetime = new(.6f, 1.2f),

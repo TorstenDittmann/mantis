@@ -28,10 +28,10 @@ internal static class Dusk
     }
 
     private static bool Quiet(ProjectGame w) => w.Chapter == Chapter.Free && w.Running == null && !Tale.Quiet.Here(w);
-    /// <summary>Where somebody eats just now.</summary>
+    /// <summary>Where somebody eats just now. As long as the village is afraid nobody eats outside.</summary>
     public static Vector3? Seat(ProjectGame w, string who)
     {
-        foreach (var m in Meals) if (m.Who == who && w.Hour > m.From && w.Hour < m.To && !w.Wetted && !Tale.Bride.Waits(w) && Quiet(w)) { var (at, out_) = Mat(m.Mat); return Ground.On(at + Scale(Right(out_), m.Side)); }
+        foreach (var m in Meals) if (m.Who == who && w.Hour > m.From && w.Hour < m.To && !w.Wetted && !Tale.Bride.Waits(w) && !Marked.Fears(w) && Quiet(w)) { var (at, out_) = Mat(m.Mat); return Ground.On(at + Scale(Right(out_), m.Side)); }
         return null;
     }
     public static bool Eats(ProjectGame w, Soul soul) => Seat(w, soul.Id) is { } at && Far(soul.Feet, at) < .35f;

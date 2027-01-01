@@ -94,6 +94,7 @@ public sealed class MotionDatabase
 
         int[] feet = [.. features.Feet.Select(model.FindBone)];
         int hips = model.FindBone(features.Hips);
+        int[] velocityBones = [.. feet, hips];
         _pathStart = 6 * feet.Length + 3;
         Dimensions = _pathStart + 4 * Horizons.Length;
         _stride = (Dimensions + 3) / 4;
@@ -114,10 +115,10 @@ public sealed class MotionDatabase
                 var row = raw.AsSpan((source.First + i) * Dimensions, Dimensions);
                 int d = 0;
                 foreach (int foot in feet) Put(row, ref d, now.Position[foot]);
-                Pose(source, from, local, space, now);
+                if (from != time) Pose(source, from, local, space, now);
                 Pose(source, from + Step, local, space, next);
                 var step = Travel(source, from, from + Step);
-                foreach (int bone in (int[])[.. feet, hips])
+                foreach (int bone in velocityBones)
                 {
                     var p = next.Position[bone];
                     var moved = RootStep.Rotate(new(p.X, p.Z), step.Turn) + step.Move;
@@ -231,6 +232,8 @@ public sealed class MotionDatabase
         float rate = 1 / window;
         // Short steps follow the arc of a turn.
         const float Slice = 1 / 30f;
+        // Bound the work like RootMotion.Between. At large times a float can stop advancing by Slice.
+        if (beyond > 1_000_000 * Slice) throw new ArgumentOutOfRangeException(nameof(to), "Too many steps beyond the clip.");
         for (float t = 0; t < beyond; t += Slice)
         {
             float s = MathF.Min(Slice, beyond - t) * rate;

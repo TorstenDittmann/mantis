@@ -63,8 +63,26 @@ public readonly record struct LocalLight
     public bool IsArea { get; private init; }
     /// <summary>Width and height of an area light in world units.</summary>
     public Vector2 Size { get; init; }
-    /// <summary>The direction an area light's height runs along, as far as it lies in the light's plane.</summary>
+    /// <summary>
+    /// The direction an area light's height runs along, as far as it lies in the light's plane. For a light with a
+    /// <see cref="Pattern"/>, the way up in the pattern. Zero stands for world Y, or Z where the light runs along Y.
+    /// </summary>
     public Vector3 Up { get; init; }
+    /// <summary>
+    /// A picture that a spotlight or point light throws, or how bright a measured lamp is in each direction. Null, the
+    /// default, shines evenly. A point light with a pattern points along <see cref="Direction"/>, or down without one.
+    /// </summary>
+    public LampPattern? Pattern { get; init; }
+    /// <summary>
+    /// Scale for the flare that this light makes in the lens when it shines at the camera, for
+    /// <see cref="Scene.LensFlares"/>. Zero, the default, makes none. One is a lens with good coating.
+    /// </summary>
+    public float Flare { get; init; }
+    /// <summary>
+    /// World units from <see cref="Position"/> to the edge of the bulb, for the flare. Whatever covers a part of that disk
+    /// dims the flare by as much. Surfaces that stand no further in front of the light, such as its own glass, do not count.
+    /// </summary>
+    public float FlareRadius { get; init; } = .05f;
 
     /// <summary>A light with the default scales. Prefer <see cref="Point"/> and <see cref="Spot"/>.</summary>
     public LocalLight() { }
@@ -107,7 +125,7 @@ public readonly record struct LocalLight
     // The exponent of the squared distance on top of the inverse square.
     internal float OwnFalloff => 1 - .5f * Falloff;
     // Three more texels in LocalLightBuffer.
-    internal bool Extended => IsArea || Layers != AllLayers || Falloff != 2;
+    internal bool Extended => IsArea || Pattern != null || Layers != AllLayers || Falloff != 2;
 
     // Half of the width and half of the height as world vectors.
     internal (Vector3 Side, Vector3 Rise) Halves()
@@ -115,6 +133,15 @@ public readonly record struct LocalLight
         var side = Vector3.Normalize(Vector3.Cross(Up, Direction));
         var rise = Vector3.Normalize(Vector3.Cross(Direction, side));
         return (side * (.5f * Size.X), rise * (.5f * Size.Y));
+    }
+
+    // The direction that a pattern points in, then its right and its top as someone at the light sees them.
+    internal (Vector3 Axis, Vector3 Right, Vector3 Rise) PatternAxes()
+    {
+        var axis = Direction == Vector3.Zero ? -Vector3.UnitY : Vector3.Normalize(Direction);
+        var up = Up != Vector3.Zero ? Up : MathF.Abs(axis.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
+        var right = Vector3.Normalize(Vector3.Cross(axis, up));
+        return (axis, right, Vector3.Cross(right, axis));
     }
 
     internal bool Casts => Shadows && Intensity != Vector3.Zero;
@@ -136,6 +163,19 @@ public readonly record struct LocalLight
             throw new ArgumentOutOfRangeException(nameof(Falloff), "Expected a falloff from 0 to 4.");
         if (!(Near >= 0 && Near < Range))
             throw new ArgumentOutOfRangeException(nameof(Near), "Expected a near distance from zero to below the range.");
+        if (!(Flare is >= 0 and <= 1000))
+            throw new ArgumentOutOfRangeException(nameof(Flare), "Expected a flare scale in [0, 1000].");
+        if (!(FlareRadius is > 0 and <= 1000))
+            throw new ArgumentOutOfRangeException(nameof(FlareRadius), "Expected a flare radius in (0, 1000] world units.");
+        if (Pattern != null)
+        {
+            if (IsArea) throw new ArgumentException("An area light takes no pattern. Use a point light or a spotlight.");
+            if (!float.IsFinite(Direction.LengthSquared()) || !float.IsFinite(Up.LengthSquared()))
+                throw new ArgumentException("Expected a finite direction and up direction for a lamp pattern.");
+            var axis = Direction == Vector3.Zero ? -Vector3.UnitY : Direction;
+            if (Up != Vector3.Zero && !(Vector3.Cross(Up, axis).LengthSquared() > 1e-8f * Up.LengthSquared() * axis.LengthSquared()))
+                throw new ArgumentException("Expected an up direction that does not run along the direction of a lamp pattern.");
+        }
         if (IsArea)
         {
             if (!float.IsFinite(Direction.LengthSquared()) || Direction.LengthSquared() < 1e-8f)
@@ -158,8 +198,8 @@ public readonly record struct LocalLight
 /// Reusable light data shared by native and browser hosts. Update after validating a scene.
 /// <see cref="Data"/> is a small uniform block: a header, the cluster grid, then the first 24 shadow matrices.
 /// <see cref="Texels"/> is an RGBA32F texture <see cref="TextureWidth"/> texels wide. It holds four texels per light,
-/// four per tile of the shadow atlas while any light has a shadow, three more per light while any has layers, a falloff or
-/// a surface of its own, one (first, count) range per cluster packed two to
+/// four per tile of the shadow atlas while any light has a shadow, three more per light while any has layers, a falloff,
+/// a surface or a pattern of its own, one (first, count) range per cluster packed two to
 /// a texel, then light indices packed four to a texel.
 /// </summary>
 /// <param name="shadows">
@@ -202,19 +242,30 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     /// keeping its lowest light indices, so nonzero values mean some pixels miss light.
     /// </summary>
     public int Overflow { get; private set; }
+    // lampGlow visits individual clusters (0), all lights (1), or per-tile masks at this texel (>1).
+    internal int FogSelection { get; private set; }
+    internal int FogCandidates { get; private set; }
+    // The patterns of this frame's lamps. One keeps its place while lamps use it, so hosts upload it once.
+    internal LampPattern.Tile?[] Patterns { get; } = new LampPattern.Tile?[LampPattern.Limit];
+    private readonly bool[] _patternUsed = new bool[LampPattern.Limit];
+    private readonly List<(int Texel, int Slot)> _patternPlaces = [];
+    /// <summary>Places for patterns up to the last one in use.</summary>
+    internal int PatternSlots { get; private set; }
+
     /// <summary>CPU milliseconds spent in the last <see cref="Update(Scene, Matrix4x4, Vector3)"/>.</summary>
     public double BuildMs { get; private set; }
 
     private readonly int[] _counts = new int[Clusters];
-    private readonly int[] _first = new int[Clusters];
-    private readonly int[] _ends = new int[Clusters];
-    private (int X0, int X1, int Y0, int Y1, int S0, int S1)[] _bounds = [];
+    // One bit per light in each cluster. One 64-light plane at a time keeps adjacent tiles together.
+    private ulong[] _members = [];
+    private float[] _distances = [];
+    private Matrix4x4 _coneView;
+    private Vector3 _coneEye;
+    private bool _hasCones;
     // Per tile: the unit axis of the cone through its corner rays, and the cone's half angle.
     private readonly Vector3[] _corners = new Vector3[(TilesX + 1) * (TilesY + 1)];
     private readonly (Vector3 Axis, float Angle, float Cos, float Sin)[] _cones =
         new (Vector3, float, float, float)[TilesX * TilesY];
-    // Per light and slice: the reach plus a margin, with its cosine and sine, so tile tests need no arc cosine.
-    private float[] _reach = [], _reachCos = [], _reachSin = [];
     private readonly LocalShadowSlots _shadows = shadows?._shadows ?? new();
     private readonly bool _places = shadows == null;
     /// <summary>The smoke in front of the sun and the shadowed lights. Other cameras share the main one's.</summary>
@@ -249,7 +300,7 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     }
 
     // The last component of the third header vector. Camera views draw without an opaque copy.
-    private const int RefractionFlag = 11;
+    internal const int RefractionFlag = 11;
 
     /// <summary>Build the clusters for another camera, such as a <see cref="CameraView"/>.</summary>
     public void Update(Scene scene, Matrix4x4 viewProjection, Vector3 eye)
@@ -277,6 +328,8 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         }
         else Data[1] = -1;
         VisibleLights = Assignments = TextureRows = PeakClusterLights = Overflow = 0;
+        FogSelection = FogCandidates = 0;
+        FindPatterns(lights);
         if (lights.Length == 0) return;
 
         int matrixTexels = ShadowFaces == 0 ? 0 : 4 * Columns * ShadowRows;
@@ -297,6 +350,13 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         {
             ref readonly var light = ref lights[i];
             var axis = light.IsAimed ? Vector3.Normalize(light.Direction) : Vector3.Zero;
+            var (right, tile) = (Vector3.Zero, light.Pattern?.For(light));
+            if (tile != null)
+            {
+                (axis, right, _) = light.PatternAxes();
+                // A picture reaches the edge of the cone.
+                if (!tile.Around) right /= MathF.Tan(light.OuterAngle);
+            }
             // 0 is a point light and 1 a spotlight. Lights with more texels step one further out, to -1 and 2.
             int smoke = Smoke.MapOf(i);
             texels[4 * i] = new(light.Position, light.Range);
@@ -306,21 +366,29 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
             texels[4 * i + 3] = new(light.InnerCosine, _shadows.Setting(i), (light.Layers & 1) != 0 ? light.Scatter : 0, light.Specular);
             if (!extended) continue;
             var (side, rise) = light.IsArea ? light.Halves() : default;
-            texels[moreStart + 3 * i] = new(light.Layers, light.OwnFalloff, light.IsArea ? light.Size.X * light.Size.Y : 0, smoke + 1);
+            texels[moreStart + 3 * i] = new(light.Layers, light.OwnFalloff, light.IsArea ? light.Size.X * light.Size.Y : tile != null ? -1 : 0, smoke + 1);
             var span = smoke >= 0 ? Smoke.Span(smoke) : default;
             texels[moreStart + 3 * i + 1] = new(side, span.Start);
             texels[moreStart + 3 * i + 2] = new(rise, span.Scale);
+            if (tile == null) continue;
+            // The host knows where the patterns stand in its texture. See PlacePatterns.
+            texels[moreStart + 3 * i + 1] = new(right, span.Start);
+            texels[moreStart + 3 * i + 2] = new(0, 0, tile.Kind, span.Scale);
+            _patternPlaces.Add((moreStart + 3 * i + 2, Array.IndexOf(Patterns, tile)));
         }
 
-        float far = 0;
-        foreach (ref readonly var light in lights.AsSpan())
-            if (light.Intensity != Vector3.Zero)
-                far = MathF.Max(far, Vector3.Distance(light.Position, eye) + light.Range);
-        // Exponential slices from near to the farthest lit point. Pixels beyond it receive no local light.
-        float closest = far;
-        foreach (ref readonly var light in lights.AsSpan())
-            if (light.Intensity != Vector3.Zero)
-                closest = MathF.Min(closest, Vector3.Distance(light.Position, eye) - light.Range);
+        // Measure the distance once for both slice endpoints and the tile tests.
+        if (_distances.Length < lights.Length) _distances = new float[LocalLight.Limit];
+        float far = 0, closest = float.PositiveInfinity;
+        for (int i = 0; i < lights.Length; i++)
+        {
+            ref readonly var light = ref lights[i];
+            if (light.Intensity == Vector3.Zero) continue;
+            float distance = _distances[i] = Vector3.Distance(light.Position, eye);
+            far = MathF.Max(far, distance + light.Range);
+            closest = MathF.Min(closest, distance - light.Range);
+        }
+        closest = MathF.Min(closest, far);
         // No light reaches nearer than the closest sphere, so the first slice can start there.
         float near = MathF.Max(MathF.Max(1e-3f, far / 1000), closest), scale = far > near ? Slices / MathF.Log(far / near) : 0;
         Data[4] = TilesX;
@@ -331,92 +399,178 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         Data[9] = scale;
         Data[10] = indexStart;
 
-        Array.Clear(_counts);
-        if (_bounds.Length < lights.Length) _bounds = new (int, int, int, int, int, int)[LocalLight.Limit];
-        if (_reach.Length < lights.Length * Slices)
+        int planes = (lights.Length + 63) / 64;
+        int words = planes * Clusters;
+        if (_members.Length < words)
+            _members = new ulong[(int)BitOperations.RoundUpToPowerOf2((uint)planes) * Clusters];
+        else Array.Clear(_members, 0, words);
+        if (!_hasCones || _coneView != viewProjection || _coneEye != eye)
         {
-            _reach = new float[LocalLight.Limit * Slices];
-            _reachCos = new float[LocalLight.Limit * Slices];
-            _reachSin = new float[LocalLight.Limit * Slices];
+            _hasCones = Cones(viewProjection, eye);
+            _coneView = viewProjection;
+            _coneEye = eye;
         }
-        bool cones = Cones(viewProjection, eye);
         for (int i = 0; i < lights.Length; i++)
         {
             ref readonly var light = ref lights[i];
-            _bounds[i] = (0, -1, 0, -1, 0, -1);
             if (light.Intensity == Vector3.Zero || scale == 0) continue;
-            float distance = Vector3.Distance(light.Position, eye);
+            float distance = _distances[i];
             // Widen both ends slightly so CPU and GPU rounding cannot drop a boundary pixel.
             int s0 = Slice(MathF.Max(0, distance - light.Range) * .999f, near, scale);
             int s1 = Math.Min(Slices - 1, Slice((distance + light.Range) * 1.001f, near, scale));
             if (!ScreenBounds(light.Position, light.Range, distance, viewProjection, out var min, out var max)) continue;
             int x0 = Tile(min.X, TilesX), x1 = Tile(max.X, TilesX);
             int y0 = Tile(min.Y, TilesY), y1 = Tile(max.Y, TilesY);
-            _bounds[i] = (x0, x1, y0, y1, s0, s1);
+            int plane = (i >> 6) * Clusters;
+            ulong bit = 1UL << (i & 63);
             VisibleLights++;
             var direction = distance > 0 ? (light.Position - eye) / distance : Vector3.Zero;
             for (int s = s0; s <= s1; s++)
             {
-                int at = i * Slices + s;
-                float reach = cones && distance > 0 ? Reach(distance, light.Range, s, near, scale) : MathF.PI;
+                float reach = _hasCones && distance > 0 ? Reach(distance, light.Range, s, near, scale) : MathF.PI;
                 // Widen by two milliradians so CPU and GPU rounding cannot drop a boundary pixel.
-                _reach[at] = reach >= MathF.PI ? MathF.PI : reach + 2e-3f;
-                (_reachSin[at], _reachCos[at]) = MathF.SinCos(_reach[at]);
+                reach += 2e-3f;
+                bool all = reach >= MathF.PI;
+                var (sin, cos) = all ? (0f, 0f) : MathF.SinCos(reach);
+                int start = plane + s * TilesX * TilesY;
                 for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
-                    if (Covers(direction, at, x, y))
-                        _counts[(s * TilesY + y) * TilesX + x]++;
+                {
+                    int tile = y * TilesX + x;
+                    if (all || Covers(direction, tile, reach, sin, cos)) _members[start + tile] |= bit;
+                }
             }
         }
-        int limit = Limit(indexStart);
-        for (int c = 0; c < Clusters; c++)
-        {
-            PeakClusterLights = Math.Max(PeakClusterLights, _counts[c]);
-            int kept = Math.Min(_counts[c], limit);
-            Overflow += _counts[c] - kept;
-            _first[c] = Assignments;
-            _ends[c] = Assignments + kept;
-            Assignments += kept;
-            _counts[c] = kept;
-        }
+        CountMembers(words, indexStart);
         Reserve(indexStart + (Assignments + 3) / 4);
         var ranges = Texels.AsSpan(4 * headerStart, 2 * Clusters);
         var indices = Texels.AsSpan(4 * indexStart, Assignments);
+        // Enumerate low bits first, including when a full texture truncates a list mid-word.
+        int next = 0;
         for (int c = 0; c < Clusters; c++)
         {
-            ranges[2 * c] = _first[c];
+            ranges[2 * c] = next;
             ranges[2 * c + 1] = _counts[c];
-            _counts[c] = _first[c];
+            int end = next + _counts[c];
+            for (int word = 0; next < end; word++)
+                for (ulong mask = _members[c + word * Clusters]; mask != 0 && next < end; mask &= mask - 1)
+                    indices[next++] = word * 64 + BitOperations.TrailingZeroCount(mask);
         }
-        // Ascending light order within each cluster keeps both hosts' sums identical.
-        for (int i = 0; i < lights.Length; i++)
+
+        // A truncated grid must keep testing the cluster where the ray enters the sphere.
+        // Sparse grids also keep their early exit at the surface's distance.
+        const int tiles = TilesX * TilesY;
+        if (Overflow != 0 || Lights > 64 && Assignments <= tiles * Lights) return;
+        FogSelection = 1;
+        if (Lights > 64 && _hasCones && _places && scene.Atmosphere is { LocalLights: > 0 } fog)
+            BuildFogMasks(lights, eye, fog.Distance, indexStart + (Assignments + 3) / 4);
+    }
+
+    private void FindPatterns(ReadOnlySpan<LocalLight> lights)
+    {
+        _patternPlaces.Clear();
+        Array.Clear(_patternUsed);
+        foreach (ref readonly var light in lights)
+            if (light.Pattern?.For(light) is { } known && Array.IndexOf(Patterns, known) is var place and >= 0) _patternUsed[place] = true;
+        for (int i = 0; i < Patterns.Length; i++)
+            if (!_patternUsed[i]) Patterns[i] = null;
+        foreach (ref readonly var light in lights)
         {
-            var (x0, x1, y0, y1, s0, s1) = _bounds[i];
-            var offset = lights[i].Position - eye;
-            float distance = offset.Length();
-            var direction = distance > 0 ? offset / distance : Vector3.Zero;
-            for (int s = s0; s <= s1; s++)
-            for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++)
-            {
-                int c = (s * TilesY + y) * TilesX + x;
-                if (_counts[c] < _ends[c] && Covers(direction, i * Slices + s, x, y))
-                    indices[_counts[c]++] = i;
-            }
+            if (light.Pattern?.For(light) is not { } tile || Array.IndexOf(Patterns, tile) >= 0) continue;
+            int free = Array.IndexOf(Patterns, null);
+            if (free < 0) throw new ArgumentException($"The lamps of a scene accept at most {LampPattern.Limit} different patterns.");
+            Patterns[free] = tile;
+        }
+        PatternSlots = Array.FindLastIndex(Patterns, static t => t != null) + 1;
+    }
+
+    /// <summary>Two patterns stand above each other, and pairs beside each other.</summary>
+    internal static (int Column, int Row) PatternPlace(int slot) => (slot / 2 * LampPattern.TileWidth, slot % 2 * LampPattern.Side);
+
+    /// <summary>Tell the lamps where their patterns stand, once the host knows the first column.</summary>
+    internal void PlacePatterns(int column)
+    {
+        var texels = MemoryMarshal.Cast<float, Vector4>(Texels.AsSpan());
+        foreach (var (texel, slot) in _patternPlaces)
+        {
+            var (x, y) = PatternPlace(slot);
+            texels[texel] = texels[texel] with { X = column + x, Y = y };
         }
     }
 
-    // The longest list every cluster may keep so that all of them fit MaxTextureRows.
-    private int Limit(int indexStart)
+    // Each RGBA32F channel represents 24 bits exactly, so 96 lamps fit in one texel per tile.
+    // Keep the indices in scene order, including gaps for lamps that don't scatter.
+    private void BuildFogMasks(ReadOnlySpan<LocalLight> lights, Vector3 eye, float limit, int start)
     {
-        long capacity = 4L * (MaxTextureRows * TextureWidth - indexStart), total = 0;
-        int peak = 0;
-        foreach (int count in _counts)
+        const int tiles = TilesX * TilesY;
+        int end = start + tiles * ((Lights + 95) / 96);
+        if (end > MaxTextureRows * TextureWidth) return;
+        int rows = TextureRows;
+        Reserve(end);
+        var masks = Texels.AsSpan(4 * start, 4 * (end - start));
+        masks.Clear();
+        int count = 0;
+        for (int i = 0; i < lights.Length; i++)
         {
-            total += count;
-            peak = Math.Max(peak, count);
+            ref readonly var light = ref lights[i];
+            if (light.Intensity == Vector3.Zero || light.Scatter == 0 || (light.Layers & 1) == 0) continue;
+            var delta = light.Position - eye;
+            float distance = delta.Length();
+            if (distance - light.Range > limit * 1.001f) continue;
+            // The whole ray starts at the eye, even before the near plane. Bound the sphere by its tangent
+            // cone with the same angular margin as the clusters. A sphere around the eye reaches all tiles.
+            bool all = distance <= light.Range;
+            var direction = all ? Vector3.Zero : delta / distance;
+            var (sin, cos) = MathF.SinCos(all ? 0 : MathF.Asin(light.Range / distance) + .002f);
+            int first = i / 96 * tiles * 4 + i / 24 % 4;
+            int bit = 1 << (i % 24);
+            for (int tile = 0; tile < tiles; tile++)
+            {
+                var cone = _cones[tile];
+                if (!all && Vector3.Dot(direction, cone.Axis) < cone.Cos * cos - cone.Sin * sin) continue;
+                masks[first + 4 * tile] += bit;
+                count++;
+            }
         }
-        if (total <= capacity) return peak;
+        // With little to cull the extra fetch and bit scans would only slow the direct loop.
+        if (count * 4 > 3 * tiles * Lights)
+        {
+            TextureRows = rows;
+            return;
+        }
+        FogSelection = start;
+        FogCandidates = count;
+    }
+
+    private void CountMembers(int words, int indexStart)
+    {
+        // For a single plane, count each cluster and track the peak and total in one pass.
+        int peak = 0, total = 0;
+        if (words == Clusters)
+        {
+            for (int c = 0; c < Clusters; c++)
+            {
+                int count = _counts[c] = BitOperations.PopCount(_members[c]);
+                total += count;
+                peak = Math.Max(peak, count);
+            }
+        }
+        else
+        {
+            for (int c = 0; c < Clusters; c++) _counts[c] = BitOperations.PopCount(_members[c]);
+            for (int start = Clusters; start < words; start += Clusters)
+                for (int c = 0; c < Clusters; c++) _counts[c] += BitOperations.PopCount(_members[start + c]);
+            foreach (int count in _counts)
+            {
+                total += count;
+                peak = Math.Max(peak, count);
+            }
+        }
+        PeakClusterLights = peak;
+        Assignments = total;
+        int capacity = 4 * (MaxTextureRows * TextureWidth - indexStart);
+        if (total <= capacity) return;
+        // Find the longest common cap that keeps all the lists within MaxTextureRows.
         int low = 0, high = peak;
         while (low < high)
         {
@@ -426,7 +580,13 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
             if (sum <= capacity) low = middle;
             else high = middle - 1;
         }
-        return low;
+        Assignments = 0;
+        for (int c = 0; c < Clusters; c++)
+        {
+            _counts[c] = Math.Min(_counts[c], low);
+            Assignments += _counts[c];
+        }
+        Overflow = total - Assignments;
     }
 
     // Build a cone per screen tile when every tile corner ray starts at the eye.
@@ -487,13 +647,11 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
 
     // The angle between the light's direction and the tile's axis is at most the tile's half angle plus the
     // light's reach. Compare cosines: cos(between) >= cos(angle + reach) while angle + reach stays under pi.
-    private bool Covers(Vector3 direction, int at, int x, int y)
+    private bool Covers(Vector3 direction, int tile, float reach, float reachSin, float reachCos)
     {
-        float reach = _reach[at];
-        if (reach >= MathF.PI) return true;
-        var (axis, angle, cos, sin) = _cones[y * TilesX + x];
+        var (axis, angle, cos, sin) = _cones[tile];
         if (angle + reach >= MathF.PI) return true;
-        return Vector3.Dot(axis, direction) >= cos * _reachCos[at] - sin * _reachSin[at];
+        return Vector3.Dot(axis, direction) >= cos * reachCos - sin * reachSin;
     }
 
     private void Reserve(int texels)

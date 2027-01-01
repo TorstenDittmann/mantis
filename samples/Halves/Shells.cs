@@ -65,11 +65,12 @@ internal static class Shells
     {
         float y = height * (1 - v), r = width(1 - v);
         var p = new Vector3(Cos(a) * r, y, Sin(a) * r);
-        float leaves = .3f * (SeededNoise.Fractal(p * new Vector3(6.5f, 4, 6.5f), 4, seed, .6f) + .1f);
+        // Broad upward sprays give a readable silhouette. Reserve the small detail for color.
+        float leaves = .22f * SeededNoise.Fractal(p * new Vector3(2.4f, 1.8f, 2.4f), 3, seed, .42f);
         return p * new Vector3(1 + leaves, 1, 1 + leaves);
     }, p =>
     {
-        float tone = SeededNoise.Fractal(p * 9, 3, seed + 1) * .5f + .5f;
-        return Vector3.Lerp(new(.01f, .028f, .011f), new(.05f, .095f, .034f), Math.Clamp(tone, 0, 1));
+        float tone = SeededNoise.Fractal(p * 9, 3, seed + 1) * .6f + .24f + .43f * p.Y / height;
+        return Vector3.Lerp(new(.007f, .026f, .023f), new(.069f, .135f, .056f), Math.Clamp(tone, 0, 1));
     });
 }

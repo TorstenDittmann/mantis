@@ -5,7 +5,6 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
-using System.Text.Json;
 using Mantis.Native;
 #endif
 
@@ -136,12 +135,7 @@ internal static partial class Program
                 var plan = host.LastPlan;
                 if (plan.Has(FrameStage.Views) != host.LastTimings.ViewsMs.HasValue)
                     throw new InvalidOperationException("View timing does not match the plan.");
-                Console.WriteLine(JsonSerializer.Serialize(new
-                {
-                    textures = host.RenderTextures, stages = plan.Stages.ToArray().Select(s => s.ToString()),
-                    views = host.PassStats(FrameStage.Views).DrawCalls, samples = host.LitSamples,
-                    targets = host.TargetCount
-                }));
+                Console.WriteLine(host.ProfileJson());
             }
         }
         if (host.TargetCount != 0) throw new InvalidOperationException("Render textures survived disposal.");

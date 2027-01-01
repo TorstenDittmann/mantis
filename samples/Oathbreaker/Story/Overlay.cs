@@ -13,7 +13,8 @@ internal sealed class Overlay
 {
     private static readonly Vector3 Bone = new(.93f, .88f, .78f), Ash = new(.66f, .63f, .58f), Brass = new(.80f, .62f, .34f), Blood = new(.62f, .06f, .045f), Pale = new(.86f, .55f, .44f);
 
-    private readonly Hud _hud = new(1280, 720);
+    private readonly Hud _pages = new(1280, 720), _fight;
+    private Hud _hud;
     private readonly Typeface _text, _italic, _capitals;
     private readonly UiTexture _name = Letters.Bake(), _edge = Letters.Edge(), _shade = Letters.Shade(), _wing = Wing.Bake();
     private readonly Dictionary<(string, float, int, float, TextAlign, float), TextLayout> _layouts = [];
@@ -22,6 +23,8 @@ internal sealed class Overlay
 
     public Overlay()
     {
+        _hud = _pages;
+        _fight = new(720, 720, glyphs: _pages.Glyphs);
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
         (_text, _italic, _capitals) = (new(assets.Font("story_text")), new(assets.Font("story_italic")), new(assets.Font("story_capitals")));
     }
@@ -31,6 +34,9 @@ internal sealed class Overlay
 
     public void Draw(Scene scene, float aspect, Tale tale, float blend, Photo photo)
     {
+        // The fixed-width menu pages and film titles have their own layout.
+        // Combat instructions need to remain legible on a phone.
+        _hud = tale.Phase == Phase.Play && !photo.Open && !tale.Paused && tale.Cutscene == null ? _fight : _pages;
         _hud.Begin(aspect); _t = (tale.Clock - 1 + blend) / 60;
         if (photo.Open) { Flying(tale, photo.Help); _hud.AppendTo(scene); return; }
         if (tale.Phase == Phase.Title) Title(tale);
@@ -213,7 +219,8 @@ internal sealed class Overlay
         if (tale.Lesson is { } lesson)
         {
             float alpha = Rise(0, 24, tale.Clock - tale.LessonSince), wide = KeyWide(tale.Pad ? lesson.PadKeys : lesson.Keys), x = W / 2 + 178, y = H * .62f; float text = Lay(lesson.Text, 23, Plain).Width;
-            // Beside the knight, where the eye already is in a fight.
+            // Beside the knight where there is room, below the duel on a narrow screen.
+            if (x + wide + text + 40 > W) { x = (W - wide - text - 14) / 2; y = H * .70f; }
             Shade(x + (text + wide) / 2, y, (text + wide) * 2, 90, .45f * alpha); Key(x, y, tale.Pad ? lesson.PadKeys : lesson.Keys, alpha); Say(x + wide + 14, y - 15, lesson.Text, 23, Bone, alpha);
             Hair(x + (text + wide) / 2, y + 23, (text + wide) * .6f, Brass, .8f * alpha);
         }
@@ -225,7 +232,7 @@ internal sealed class Overlay
     {
         if (tale.Reading is not { } page) return;
         float alpha = Rise(0, 26, tale.Clock - tale.ReadingSince), y = H * .36f; Fill(new(.004f, .006f, .01f), .52f * alpha); Shade(W / 2, y + 50, 1200, 420, .6f * alpha);
-        Say(W / 2, y - 42, page.Where, 22, Brass, alpha, .5f, Capitals, .08f); Hair(W / 2, y, 170, Brass, .85f * alpha, true); Say(W / 2, y + 18, page.Text, 31, Bone, alpha, .5f, Italic, 0, 900);
+        Say(W / 2, y - 42, page.Where, 22, Brass, alpha, .5f, Capitals, .08f); Hair(W / 2, y, 170, Brass, .85f * alpha, true); Say(W / 2, y + 18, page.Text, 31, Bone, alpha, .5f, Italic, 0, Min(900, W - 90));
         Prompt(W / 2, H * .8f, tale.Pad ? "Y" : "F", "Go on", .8f * alpha, 19);
     }
 
@@ -237,7 +244,7 @@ internal sealed class Overlay
         float most = tale.Cutscene != null ? 820 : 600; var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, most);
         // Two lines of the same length read better than one line and a leftover word.
         if (words.Height > 40) for (float less = most - 20; less > 200 && Lay(line.Text, 25, Plain, 0, TextAlign.Center, less) is var next && next.Height <= words.Height + 1; less -= 20) (words, most) = (next, less);
-        float y = H - (tale.Cutscene != null ? 22 : 58) - words.Height;
+        float y = H - (tale.Cutscene != null ? 22 : W < 1200 ? 135 : 58) - words.Height;
         Shade(W / 2, y + words.Height / 2 - 6, words.Width * 1.5f + 160, words.Height + 90, .5f * alpha); Say(W / 2, y - 25, line.Who, 17, Brass, .95f * alpha, .5f, Capitals, .08f); Say(W / 2, y, line.Text, 25, Bone, alpha, .5f, width: most);
     }
 

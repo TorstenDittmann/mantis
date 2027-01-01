@@ -824,6 +824,7 @@ async function start() {
     // hdr=1 and smooth-edges=1 are MANTIS_HDR and MANTIS_SMOOTH_EDGES on the desktop.
     const hdr = params.get('hdr') === '1', smoothEdges = params.get('smooth-edges') === '1';
     const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused, hdr, smoothEdges,
+        queueLimit: params.get('queue-limit') === '1' ? 1 : 2,
         // A capture waits for each frame instead, so every frame it reads is complete.
         background: !capture });
     window.mantisRenderer = stats;

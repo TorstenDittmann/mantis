@@ -20,6 +20,49 @@ public sealed class PbrMaterialTests
     }
 
     [Fact]
+    public void ReusingValidatedFactorsStillChecksTheCurrentSceneAndBatch()
+    {
+        var scene = Build(Copper);
+        var batch = scene.Batches[0];
+        RenderGraph.ForScene(scene);
+        scene.Lighting = null;
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.Lighting = new Lighting();
+        scene.Batches.Add(batch with { Passes = RenderPass.Overlay });
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.Batches.RemoveAt(1);
+        scene.Batches[0] = batch with { Data = new Vector4[2] };
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.Batches[0] = batch;
+        Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Opaque));
+
+        var invalid = Build(Copper with { Metallic = 2 });
+        for (int i = 0; i < 2; i++)
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(invalid));
+    }
+
+    [Fact]
+    public void PackedRegionValidityFollowsTheCurrentAtlasSize()
+    {
+        var scene = Build(Copper with { Region = new(0, 0, .5f, 1) });
+        var wide = new Atlas(8, 4, new byte[128]);
+        scene.Texture = wide;
+        RenderGraph.ForScene(scene);
+        scene.Texture = new Atlas(6, 4, new byte[96]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        scene.Texture = new Atlas(8, 3, new byte[96]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        scene.Texture = new Atlas(8, 8, new byte[256]);
+        RenderGraph.ForScene(scene);
+        scene.Texture = wide;
+        RenderGraph.ForScene(scene);
+
+        var empty = Build(Copper with { Region = new(0, 0, 1, 1) });
+        empty.Texture = new Atlas(0, 0, []);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(empty));
+    }
+
+    [Fact]
     public void TranslucencyStaysBetweenZeroAndOne()
     {
         RenderGraph.ForScene(Build(Copper with { Translucency = new(1, .5f, 0), TranslucencyDepth = 2 }));
@@ -60,6 +103,27 @@ public sealed class PbrMaterialTests
             scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = old.CreateMaterial(factors) }, Objects));
             Assert.Contains("mantis prepare", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
         }
+    }
+
+    [Fact]
+    public void AClearCoatCoversAnySurfaceButHair()
+    {
+        var paint = Copper with { ClearCoat = .8f, ClearCoatRoughness = .1f };
+        RenderGraph.ForScene(Build(paint));
+        Assert.NotEqual(Copper, paint);
+        Assert.NotEqual(paint, paint with { ClearCoatRoughness = .2f });
+        Assert.NotEqual(Copper.GetHashCode(), paint.GetHashCode());
+        // It shares a vector of the draw with hair, which older surfaces read as no hair.
+        Assert.Equal(new Vector4(.8f, .1f, 0, -1), paint.LayerUniform);
+        Assert.Equal(Vector4.Zero, (Copper with { ClearCoatRoughness = .5f }).LayerUniform);
+        foreach (var bad in new[] { paint with { ClearCoat = 1.1f }, paint with { ClearCoat = float.NaN }, paint with { ClearCoatRoughness = -.1f } })
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(Build(bad)));
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(Build(new PbrMaterial(Vector4.One, 0, .3f) { Hair = new HairShading(), ClearCoat = 1 })));
+
+        var old = new SurfaceShader("paint", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}");
+        var scene = Build(Copper);
+        scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = old.CreateMaterial(paint) }, Objects));
+        Assert.Contains("PbrMaterial.ClearCoat", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
     }
 
     [Fact]

@@ -7,16 +7,17 @@
 ## Prepare a version
 
 1. Review the commit to ship. Use a commit that includes the release workflow. Restrict tag creation and changes to trusted maintainers using a GitHub ruleset for `v*`.
-2. Set the [tool version](../src/Mantis.Cli/Mantis.Cli.csproj) and update the [kit guide](beta-start.md), [upgrade instructions](beta-compatibility.md), [feedback example](beta-feedback.md) and [project guide](projects.md) for this version. Check the versioned download name, install command, compatibility claims and migration steps. Update the scope and known issues before moving to a stable release.
+2. Change two files. Set `<Version>` in the [tool project](../src/Mantis.Cli/Mantis.Cli.csproj), and add a section for it at the top of the [changes](changes.md): the date, a few lines on what is new, a picture for the website and whatever an existing game has to do. The website takes its version and its list of releases from there. No other page names the current version, and building the kit fails if the two files disagree.
+   When the first or second number of the version changes, prepared assets have to be made again. Run `dotnet run tests/prepared-assets-smoke.cs -- --update` for the samples.
 3. Run `dotnet run tools/release_tag.cs` from the checkout to print the expected tag. Pass a candidate tag as the argument to validate it. A tag must exactly match the tool version with a leading lowercase v. Numeric fields use no leading zeros.
 
 | Tag form | Example | GitHub result |
 | --- | --- | --- |
-| `vX.Y.Z-beta.N` | `v0.4.0-beta.1` | Prerelease, excluded from Latest |
-| `vX.Y.Z-rc.N` | `v0.4.0-rc.1` | Prerelease, excluded from Latest |
-| `vX.Y.Z` | `v0.4.0` | Published release with GitHub's default Latest selection |
+| `vX.Y.Z-beta.N` | `v1.0.0-beta.1` | Prerelease, excluded from Latest |
+| `vX.Y.Z-rc.N` | `v1.0.0-rc.1` | Prerelease, excluded from Latest |
+| `vX.Y.Z` | `v1.0.0` | Published release with GitHub's default Latest selection |
 
-The [beta.2 record](beta-2-record.md) shows the first complete tag, publishing and independent rebuild cycle.
+The [beta.2 record](progress/2026-12-17-beta-2-record.md) shows the first complete tag, publishing and independent rebuild cycle.
 
 ## Rehearse without publishing
 
@@ -26,7 +27,7 @@ Once the workflow is on the default branch, select **Actions → Release → Run
 - The [visual workflow](../.github/workflows/visuals.yml) runs the same rendering, native and browser checks used for development.
 - Open the Release run and download the `mantis-sdk-<attempt>` artifact. Extract the outer Actions archive. The inner ZIP and its SHA-256 file are the release assets. Check the digest against the job summary. The source identity is part of the package, so a merge commit or another SDK patch can produce different hashes.
 
-For a local check, use the .NET 11 SDK and Bash on Linux. Run `dotnet run tests/release.cs` and `dotnet run tests/reproducibility.cs`. The release tests run the actual verification and publishing shell steps against a simulated GitHub CLI. Follow the [kit build instructions](maintainers.md#developer-beta) for a complete local rebuild.
+For a local check, use the .NET 11 SDK and Bash on Linux. Run `dotnet run tests/release.cs` and `dotnet run tests/reproducibility.cs`. The release tests run the actual verification and publishing shell steps against a simulated GitHub CLI. Follow the [kit build instructions](maintainers.md#build-the-kit) for a complete local rebuild.
 
 ## Publish
 
@@ -38,7 +39,7 @@ git tag -a "$tag" -m "Mantis $tag" HEAD &&
 git push origin "refs/tags/$tag"
 ```
 
-After both workflows succeed, the release job downloads the tested artifact by ID and checks its SHA-256 again. It verifies the remote tag still resolves to the tested commit and refuses to overwrite an existing release. GitHub generates notes and attaches `Mantis-<version>.zip` and `Mantis-<version>.zip.sha256`. The ZIP includes the normalized .NET tool, installation and compatibility guides, license, notice inventory, source commit and internal checksums. The kits are unsigned.
+After both workflows succeed, the release job downloads the tested artifact by ID and checks its SHA-256 again. It verifies the remote tag still resolves to the tested commit and refuses to overwrite an existing release. GitHub generates notes and attaches `Mantis-<version>.zip` and `Mantis-<version>.zip.sha256`. The ZIP includes the normalized .NET tool, installation and upgrade guides, license, notice inventory, source commit and internal checksums. The kits are unsigned.
 
 ## Recover from a failure
 

@@ -131,14 +131,16 @@ public static class TileBenchmark
             p99Microseconds = Median(t => t.P99Microseconds),
             gcPauseMilliseconds = Median(t => t.GcPauseMilliseconds)
         };
-        report["version"] = build.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var version = build.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        report["version"] = version;
+        report["sourceRevision"] = BuildRevision.Parse(version);
         report["buildId"] = build.ManifestModule.ModuleVersionId;
         report["coreBuildId"] = typeof(Mantis.Core.Simulation<,,>).Module.ModuleVersionId;
         report["warmup"] = JsonSerializer.SerializeToNode(warmup, json);
         report["trials"] = JsonSerializer.SerializeToNode(trials, json);
         report["median"] = JsonSerializer.SerializeToNode(median, json);
         report["meetsThroughputTarget"] = actors == 100 ? median.ticksPerSecond >= Target : (bool?)null;
-        report["peakWorkingSetBytes"] = process.PeakWorkingSet64;
+        PeakMemory.Record(report);
         var comparison = baseline == null ? null : Compare(actors, previousRate, median.ticksPerSecond);
         if (comparison != null)
             report["comparison"] = JsonSerializer.SerializeToNode(comparison, json);

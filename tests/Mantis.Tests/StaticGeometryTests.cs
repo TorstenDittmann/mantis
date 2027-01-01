@@ -92,6 +92,110 @@ public class StaticGeometryTests
     }
 
     [Fact]
+    public void SplitDataFollowsItsTransformIncludingChangesWhileHidden()
+    {
+        Instance[] items = [At(20), At(0), At(21), At(.2f)];
+        Vector4[] data = [new(1), new(2), new(3), new(4)];
+        var batch = new Batch(Geometry.Cube, items) { Data = data, Passes = RenderPass.Color };
+        var geometry = new StaticGeometry([batch], 2);
+        var scene = new Scene();
+        Batch Show(float x)
+        {
+            scene.Batches.Clear();
+            scene.ViewProjection = Matrix4x4.CreateTranslation(-x, 0, 0);
+            geometry.AppendVisible(scene);
+            RenderGraph.ForScene(scene);
+            return Assert.Single(scene.Batches);
+        }
+
+        var near = Show(0);
+        Assert.Equal(new[] { items[1], items[3] }, near.Instances);
+        Assert.Equal(new[] { data[1], data[3] }, near.Data);
+        var far = Show(20);
+        Assert.Equal(new[] { items[2], items[0] }, far.Instances);
+        Assert.Equal(new[] { data[2], data[0] }, far.Data);
+        Assert.Equal(new[] { new Vector4(1), new(2), new(3), new(4) }, data);
+        data[0] = new(99);
+        data[3] = new(55);
+        InstanceData.MarkChanged(data);
+        Assert.Same(near.Data, Show(0).Data);
+        Assert.Equal(new[] { data[1], data[3] }, near.Data);
+        Assert.Equal(1ul, InstanceData.RevisionOf(near.Data!));
+        Assert.Equal(0ul, InstanceData.RevisionOf(far.Data!));
+        Assert.Same(far.Data, Show(20).Data);
+        Assert.Equal(new[] { data[2], data[0] }, far.Data);
+        Assert.Equal(1ul, InstanceData.RevisionOf(far.Data!));
+        scene.Batches.Clear();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        geometry.AppendVisible(scene);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, bytes);
+        Assert.Equal(1ul, InstanceData.RevisionOf(far.Data!));
+        Assert.Throws<ArgumentException>(() => new StaticGeometry([batch with { Data = [Vector4.One] }], 2));
+        scene.Batches.Clear();
+        new StaticGeometry([batch]).AppendVisible(scene);
+        Assert.Same(data, Assert.Single(scene.Batches).Data);
+    }
+
+    [Fact]
+    public void SwitchingVisibleClustersNeverReusesAnotherClustersPose()
+    {
+        var geometry = new StaticGeometry([new Batch(Geometry.Cube, [At(0), At(20)])], 1);
+        var scene = new Scene();
+        var history = new TemporalHistory();
+        foreach (int x in new[] { 0, 20, 0 })
+        {
+            scene.Batches.Clear();
+            scene.ViewProjection = Matrix4x4.CreateTranslation(-x, 0, 0);
+            geometry.AppendVisible(scene);
+            Assert.Equal(At(x), Assert.Single(Assert.Single(scene.Batches).Instances));
+            history.Begin(scene, 128, 128, 0);
+            Assert.Null(Assert.Single(history.ReplacedInstances));
+            history.End(true);
+        }
+    }
+
+    [Fact]
+    public void ExplicitVertexBoundsAndOverlayAreIndependentOfTransformBounds()
+    {
+        var moved = new Batch(Geometry.Cube, [At(20), At(22)]) { Bounds = new(Vector3.Zero, Vector3.One) };
+        var scene = new Scene();
+        new StaticGeometry([moved], 1).AppendVisible(scene);
+        Assert.Equal(2, scene.Batches.Count);
+        scene.Batches.Clear();
+        new StaticGeometry([moved]).AppendVisible(scene);
+        Assert.Same(moved.Instances, Assert.Single(scene.Batches).Instances);
+
+        scene.Batches.Clear();
+        scene.ViewProjection = Matrix4x4.CreateTranslation(20, 0, 0);
+        var overlay = new Batch(Geometry.Cube, [.. Enumerable.Range(0, 20).Select(i => At(i % 2 == 0 ? .3f : -.3f))])
+            { Passes = RenderPass.Color | RenderPass.Overlay };
+        new StaticGeometry([overlay], 1).AppendVisible(scene);
+        Assert.Equal(overlay.Instances, scene.Batches.SelectMany(b => b.Instances));
+        Assert.All(scene.Batches, b => Assert.Equal(RenderPass.Overlay, b.Passes));
+    }
+
+    [Fact]
+    public void CameraOnlyTreeKeepsOrderAcrossEnclosedPartialAndRejectedGroups()
+    {
+        var input = Enumerable.Range(-80, 160).Select(i =>
+            new Batch(Geometry.Cube, [At(i / 4f)]) { Passes = RenderPass.Color }).ToArray();
+        var world = new StaticGeometry(input);
+        var scene = new Scene();
+        foreach (var scale in new[] { .01f, .06f, .2f, 1f, 5f })
+        {
+            scene.ViewProjection = Matrix4x4.CreateScale(scale, 1, 1);
+            scene.Batches.Clear();
+            scene.Batches.Add(input[0]);
+            world.AppendVisible(scene);
+            var separate = new Scene { ViewProjection = scene.ViewProjection };
+            separate.Batches.Add(input[0]);
+            foreach (var b in input) new StaticGeometry([b]).AppendVisible(separate);
+            Assert.Equal(separate.Batches, scene.Batches);
+        }
+    }
+
+    [Fact]
     public void BoundsIncludeOffCenterMeshAfterNonUniformScaleAndRotation()
     {
         var original = Geometry.Cube;

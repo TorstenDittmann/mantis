@@ -288,7 +288,30 @@ internal static class RigidCollision
     {
         int best = 0;
         float most = float.NegativeInfinity;
-        for (int f = 0; f < reference.Normals.Length; f++)
+        int f = 0;
+        var normals = reference.Normals;
+        // Project each vertex onto four faces at once. Preserve the scalar dot order,
+        // then visit the four results in order for ties and the first separating plane.
+        if (Vector128.IsHardwareAccelerated)
+        {
+            for (; f + 3 < normals.Length; f += 4)
+            {
+                Vector3 a = normals[f], b = normals[f + 1], c = normals[f + 2], d = normals[f + 3];
+                var x = Vector128.Create(a.X, b.X, c.X, d.X);
+                var y = Vector128.Create(a.Y, b.Y, c.Y, d.Y);
+                var z = Vector128.Create(a.Z, b.Z, c.Z, d.Z);
+                var min = Vector128.Create(float.PositiveInfinity);
+                foreach (var v in other.Vertices)
+                    min = Vector128.Min(min, x * v.X + y * v.Y + z * v.Z);
+                for (int lane = 0; lane < 4; lane++)
+                {
+                    float s = min[lane] - reference.Offsets[f + lane];
+                    if (s > most) (most, best) = (s, f + lane);
+                    if (s > limit) return (best, most);
+                }
+            }
+        }
+        for (; f < normals.Length; f++)
         {
             var n = reference.Normals[f];
             float support = float.PositiveInfinity;
@@ -311,7 +334,10 @@ internal static class RigidCollision
         var edgesB = hullB.Edges;
         // Two edges can only touch when their arcs cross on the sphere of normals. Few pairs do, so four at a time are tested.
         int lanes = (edgesB.Length + 3) / 4;
-        Span<GaussArcs> arcs = lanes <= 32 ? stackalloc GaussArcs[lanes] : new GaussArcs[lanes];
+        // An uncut hull with V vertices has at most 3V - 6 edges (33 groups for
+        // an ellipsoid). Bound the stack even for larger hulls produced by cuts.
+        const int maxGroups = (3 * ConvexHull.MaxVertices - 6 + 3) / 4;
+        Span<GaussArcs> arcs = lanes <= maxGroups ? stackalloc GaussArcs[lanes] : new GaussArcs[lanes];
         arcs.Clear();
         for (int j = 0; j < edgesB.Length; j++)
         {

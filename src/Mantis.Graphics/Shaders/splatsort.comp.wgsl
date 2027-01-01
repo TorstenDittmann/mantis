@@ -2,11 +2,11 @@
 // keys count their digits, sums over all tiles say where each digit of a tile goes, and the tiles move their keys there.
 struct Round { count: u32, tiles: u32, shift: u32, pad: u32 }
 @group(0) @binding(0) var<storage, read> round: Round;
-@group(0) @binding(1) var<storage, read> keys: array<u32>;
+@group(0) @binding(1) var<storage, read> keys: array<vec4u>;
 // count
 @group(0) @binding(2) var<storage, read_write> counts: array<u32>;
 // scatter
-@group(0) @binding(2) var<storage, read> values: array<u32>;
+@group(0) @binding(2) var<storage, read> values: array<vec4u>;
 @group(0) @binding(3) var<storage, read> starts: array<u32>;
 @group(0) @binding(4) var<storage, read_write> keysOut: array<u32>;
 @group(0) @binding(5) var<storage, read_write> valuesOut: array<u32>;
@@ -14,7 +14,6 @@ struct Round { count: u32, tiles: u32, shift: u32, pad: u32 }
 @group(0) @binding(1) var<storage, read_write> digits: array<u32>;
 @group(0) @binding(2) var<storage, read_write> sums: array<u32>;
 
-const each = 16u;
 // The native library leaves workgroup memory as it was, so the counters start at zero by hand.
 var<workgroup> bins: array<atomic<u32>, 16>;
 
@@ -22,9 +21,10 @@ var<workgroup> bins: array<atomic<u32>, 16>;
 fn count(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
     if (lane < 16u) { atomicStore(&bins[lane], 0u); }
     workgroupBarrier();
-    let first = (group.x * 64u + lane) * each;
-    for (var i = first; i < min(first + each, round.count); i++) {
-        atomicAdd(&bins[(keys[i] >> round.shift) & 15u], 1u);
+    let first = group.x * 256u;
+    for (var i = first + lane; i < min(first + 256u, round.count / 4u); i += 64u) {
+        let digit = (keys[i] >> vec4u(round.shift)) & vec4u(15u);
+        for (var j = 0u; j < 4u; j++) { atomicAdd(&bins[digit[j]], 1u); }
     }
     workgroupBarrier();
     if (lane < 16u) { counts[lane * round.tiles + group.x] = atomicLoad(&bins[lane]); }
@@ -68,32 +68,50 @@ fn spread(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
         if ((lane & step) != 0u) { scan[lane] += scan[(lane & ~(2u * step - 1u)) + step - 1u]; }
     }
     workgroupBarrier();
-    if (at < 16u * round.tiles) { digits[at] = sums[group.x] + scan[lane] - own; }
+    // The first group starts at zero even if a larger frame left data in sums.
+    var base = 0u;
+    if (group.x != 0u) { base = sums[group.x]; }
+    if (at < 16u * round.tiles) { digits[at] = base + scan[lane] - own; }
 }
 
-var<workgroup> before: array<array<u32, 16>, 64>;
+// Adjacent lanes work on four consecutive keys each. Two 16-bit counters share a word:
+// even a tile of 1024 equal keys cannot carry into the other half. Keep lanes contiguous.
+var<workgroup> before: array<array<u32, 256>, 8>;
 
-@compute @workgroup_size(64)
+@compute @workgroup_size(256)
 fn scatter(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
-    let first = (group.x * 64u + lane) * each;
-    let end = min(first + each, round.count);
-    var own: array<u32, 16>;
-    for (var i = first; i < end; i++) { own[(keys[i] >> round.shift) & 15u]++; }
-    before[lane] = own;
-    // Afterwards a row holds the digits of all lanes up to its own.
-    for (var step = 1u; step < 64u; step <<= 1u) {
+    let at = group.x * 256u + lane;
+    // The host submits whole 256-splat blocks, including padding in the last block.
+    let activeLane = at * 4u < round.count;
+    var key = vec4u(0u);
+    if (activeLane) { key = keys[at]; }
+    let digit = (key >> vec4u(round.shift)) & vec4u(15u);
+    for (var d = 0u; d < 8u; d++) { before[d][lane] = 0u; }
+    if (activeLane) {
+        for (var i = 0u; i < 4u; i++) {
+            before[digit[i] >> 1u][lane] += 1u << ((digit[i] & 1u) * 16u);
+        }
+    }
+    for (var step = 1u; step < 256u; step <<= 1u) {
         workgroupBarrier();
         if ((lane & step) != 0u) {
             let left = (lane & ~(2u * step - 1u)) + step - 1u;
-            for (var d = 0u; d < 16u; d++) { before[lane][d] += before[left][d]; }
+            for (var d = 0u; d < 8u; d++) { before[d][lane] += before[d][left]; }
         }
     }
     workgroupBarrier();
-    for (var d = 0u; d < 16u; d++) { own[d] = starts[d * round.tiles + group.x] + before[lane][d] - own[d]; }
-    for (var i = first; i < end; i++) {
-        let digit = (keys[i] >> round.shift) & 15u;
-        keysOut[own[digit]] = keys[i];
-        valuesOut[own[digit]] = values[i];
-        own[digit]++;
+    if (!activeLane) { return; }
+    let value = values[at];
+    for (var i = 0u; i < 4u; i++) {
+        let d = digit[i];
+        var dest = starts[d * round.tiles + group.x];
+        if (lane > 0u) {
+            dest += (before[d >> 1u][lane - 1u] >> ((d & 1u) * 16u)) & 65535u;
+        }
+        // Stable order within the lane, including a run of equal keys across a lane boundary.
+        for (var j = 0u; j < i; j++) { dest += u32(digit[j] == d); }
+        // After the last four bits, projection only reads the sorted values.
+        if (round.shift != 12u) { keysOut[dest] = key[i]; }
+        valuesOut[dest] = value[i];
     }
 }
