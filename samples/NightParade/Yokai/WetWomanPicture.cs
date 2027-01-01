@@ -246,7 +246,7 @@ internal sealed class WetWomanPicture
         _old.Clear(); for (int i = 0; i < WetWoman.Others.Length; i++) { var p = WetWoman.Others[i]; if (!canvas.Sees(p, .5f, 45)) continue; var at = Matrix4x4.CreateRotationX(.4f * (Dice(i, 6020) - .5f)) * Matrix4x4.CreateRotationY(Tau * Dice(i, 6021)) * Matrix4x4.CreateTranslation(Ground.On(p, .012f)); _old.Add(new(at, new(1, 1, 0, 0))); if (i % 2 == 0) Guards.Draw(canvas, Matrix4x4.CreateRotationY(3 * i) * Matrix4x4.CreateTranslation(Ground.On(p + new Vector3(.24f, 0, .12f), .004f)), copy: i); }
         if (_old.Count > 0) canvas.Scene.Batches.Add(new(Old.Value, [.. _old]) { Id = "wet-others", Passes = RenderPass.Color });
         if (n.Lies_ is { } lies) { var turn = Matrix4x4.CreateRotationY(1.1f) * Matrix4x4.CreateTranslation(Ground.On(lies, .062f)); Lay(canvas, turn, n.Chipped ? 1 : Turned(n.Walked), "wet-child"); if (n.Walked > 3) Reaches(canvas, turn, 999, n.Chipped ? 1 : Turned(n.Walked), 1, false); if (lost && n.Stone) Guards.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(Ground.On(lies + new Vector3(.05f, 0, .20f), .006f)), moves: true, copy: 90); }
-        if (n.Mood is Wets.Away or Wets.Gone && !n.Ending || n.Sunk >= .999f) return; All.GetValue(w, _ => new()).Show_(canvas, w, n, t);
+        if (n.Mood is Wets.Away or Wets.Gone && !n.Ending || n.Sunk >= .999f) return; int first = canvas.Scene.Batches.Count; All.GetValue(w, _ => new()).Show_(canvas, w, n, t); Blade.Give.Sway(canvas, w, n, first); Blade.Paint.Outline(canvas, w, n, first);
     }
     private void Show_(Canvas canvas, ProjectGame w, WetWoman n, float t)
     {

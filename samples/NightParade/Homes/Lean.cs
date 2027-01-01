@@ -78,6 +78,6 @@ internal static class Lean
                 foreach (var p in (ReadOnlySpan<Vector3>)[a, b, c]) { uint best = at[p][0]; float most = float.NegativeInfinity; foreach (uint k in at[p]) if (Vector3.Dot(less.Vertices[(int)k].Normal, up) is var d && d > most) (best, most) = (k, d); all.Add(Put(best)); }
             }
         }
-        return new([.. made], [.. all]) { Shading = mesh.Shading, Material = mesh.Material, Maps = mesh.Maps, Surface = mesh.Surface };
+        return mesh.Shading != null ? new([.. made], [.. all]) { Shading = mesh.Shading } : new([.. made], [.. all]) { Material = mesh.Material, Maps = mesh.Maps, Surface = mesh.Surface };
     }
 }

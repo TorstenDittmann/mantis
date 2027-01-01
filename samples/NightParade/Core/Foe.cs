@@ -39,6 +39,8 @@ internal abstract class Foe(int bones)
     public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
     /// <summary>How far its body gives way to a cut, see <see cref="Blade.Give"/>. 1 is a man, less is heavier, and 0 is for whoever bends by themselves.</summary>
     public virtual float Recoils => 1;
+    /// <summary>Whether a cut in this part is seen for a while. Not where the blade went into an open mouth.</summary>
+    public virtual bool Scars(int part) => true;
     /// <summary>What lies about where it falls and flies up at the last blow, see <see cref="Blade.LastCut"/>. Null for whoever is not the end of a hunt.</summary>
     public virtual Blade.Drift? Drifts => null;
     /// <summary>The middle of the ring in which that flies up, on the ground or on the water, and how far from it the body reaches.</summary>
@@ -47,6 +49,8 @@ internal abstract class Foe(int bones)
     public virtual void AtLast() { }
     /// <summary>It is so large that the eyes of whoever stands close would be inside it. Then it is kept out of them, see <see cref="Blade.Room"/>.</summary>
     public virtual bool Fills => false;
+    /// <summary>How far the eyes stay from its skin when it <see cref="Fills"/> the picture.</summary>
+    public virtual float Apart => Blade.Room.Skin;
     /// <summary>What strikes: a hand, a blade, a jaw. For the tests that ask whether one can see it come, see Art/rounds.cs -- view.</summary>
     public virtual Vector3 Striker => Head;
     /// <summary>In how many ticks a blow that has begun is there, or -1 while none is on its way. Whoever has the half second (<see cref="Blade.HalfSecond"/>) knows it 30 ticks before.</summary>
