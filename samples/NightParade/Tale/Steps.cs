@@ -53,11 +53,12 @@ internal static class Steps
             if (up && w.Dog.Mood == Hounds.Dogs.Taken && ape.Prey is { } dog) return At("ape.fight", "[dog] It has your dog. Go below it and call", dog);
             bool paper = w.Charms > 0 && w.Named >= 0 && w.Paper is null or { Gone: true };
             if (up) return At("ape.fight", paper ? "[charm] Throw the paper with its name, that brings it down" : "[guard] Turn its stone back, that brings it down", ape.Head);
-            if (ape.Open && !ape.Calmed) return At("ape.fight", "[fire] Cut now, it stands open", ape.Heart); if (paper && !ape.Calmed) return At("ape.fight", "[charm] Throw the paper with its name at it", ape.Heart);
+            // Said until the first one has flown. After that somebody knows it, and a line that changes with every blow is read by nobody.
+            if (paper && w.Charms >= 3 && !ape.Calmed) return At("ape.fight", "[charm] Throw the paper with its name at it", ape.Heart);
         }
         // Cornered it asks for the three tricks one after the other, and nothing else brings it down.
         if (!up && ape.Calmed && !ape.Finished && w.Hunter.Act != Act.Held) return At("ape.fight" + ape.Asked, ape.Asked switch { 0 => "It asks with one arm. [guard] Turn it away", 1 => "It asks with both arms. [step] Step aside", 2 => "It opens its arms. [thrust] Thrust into them, before they close", _ => "Its last blow. [guard] Turn it away, and [fire] strike at once" }, ape.Heart, "Cuts between its questions hurt it, and do not end it");
-        if (!up && w.Hunter.Act != Act.Held) return At("ape.fight", "[guard] One arm: turn it away. [step] Both arms: step aside", ape.Heart, "Cut it when it has missed you. [dog] The dog holds it for you");
+        if (!up && w.Hunter.Act != Act.Held) return At("ape.fight", "[guard] One arm: turn it away. [step] Both arms: step aside. [fire] Then cut", ape.Heart, "[fire] Cut it when it has missed you. [dog] The dog holds it for you");
         // Up in the trees between the false trail and the den: the dog listens, sooner when you stand still, and only what it has found has a mark (GoalMark shows this one in the middle of the picture too).
         if (up && w.Chapter == Chapter.Ambush) 
         {

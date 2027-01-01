@@ -171,6 +171,8 @@ internal static class Harbour
     /// <summary>The wall beside the door of each hut, at the height of the eyes. See Folk/Bailed.cs.</summary>
     public static Matrix4x4[] Doors => _doors ??= [.. Huts.Select(h => Matrix4x4.CreateTranslation(new Vector3(h.Kind == 0 ? -2.45f : h.Kind == 1 ? 1.72f : 1.12f, Floor + 1.22f, Sizes[h.Kind].Z + .07f)) * Set(On(h.X, h.Z), h.Turn, h.Size))];
     private static Matrix4x4[]? _doors;
+    /// <summary>The ground before the steps of a hut. Z goes away from it.</summary>
+    public static Matrix4x4 Yard(int hut) { var h = Huts[hut]; return Matrix4x4.CreateTranslation(h.Kind == 0 ? .9f : h.Kind == 1 ? -1.0f : 1.4f, 0, Sizes[h.Kind].Z + 2.7f) * Set(On(h.X, h.Z), h.Turn, h.Size); }
 
     public static IEnumerable<Action> Parts() { foreach (var one in (House[])[.. Made, .. Panes, Tower, Bright, Fish, Rack, Mast, .. Banner]) yield return () => { while (one.Ahead()) { } }; }
 

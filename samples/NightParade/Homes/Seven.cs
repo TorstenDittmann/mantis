@@ -148,7 +148,7 @@ internal static class Seven
     }
     public static void Solids(Plan plan) { for (int i = 0; i < 7; i++) { var (at, turn) = Spots.Value[i]; plan.Box(at, new(.5f, 1.4f, .5f), turn, new(1, 1, 1, 0)); } }
 
-    private static readonly House[] Built = [.. Enumerable.Range(0, 7).Select(i => new House("lantern-of-stone-" + i, (m, fine, _) => One(m, fine, i), 2) { Plain = 26, Casts = 0b0111 })];
+    private static readonly House[] Built = [.. Enumerable.Range(0, 7).Select(i => new House("lantern-of-stone-" + i, (m, fine, _) => One(m, fine, i), 2) { Plain = 12, Casts = 0b0111 })];
     private static float Sky(float hour) => hour is > 17 or < 8.4f ? 1 : 0;
 
     public static void Draw(Canvas canvas, ProjectGame game)

@@ -15,6 +15,21 @@ internal static class LordPose
         return p with { WristR = guard - blade * .080f - edge * .085f - palm * .030f, WristL = guard - blade * .330f - edge * .085f + palm * .030f, AlongR = edge, AlongL = edge, PalmR = palm, PalmL = -palm, CurlR = .92f, CurlL = .92f };
     }
 
+    /// <summary>A piece of the way from one pose to another. The sword turns round the hands at a pace that one can follow: mixed like the rest, it would jump to the other side in a single moment when it has to go from low to high.</summary>
+    public static SatoriPose Toward(in SatoriPose was, in SatoriPose to, float t, float most = .17f)
+    {
+        var p = SatoriPose.Mix(was, to, t); if (!Both(was, out var a, out var from) || !Both(to, out var b, out var goal)) return p;
+        float apart = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(a, b)), 0, 1)), turn = t >= .5f ? t : MathF.Min(t, most / MathF.Max(.001f, apart)); var q = Quaternion.Slerp(a, b, turn);
+        return Held(p, Vector3.Lerp(from, goal, t), Vector3.Transform(Vector3.UnitX, q), Vector3.Transform(Vector3.UnitY, q));
+    }
+    /// <summary>How the sword lies, X to the point and Y to the edge, and where its guard is, when both hands are on the hilt.</summary>
+    private static bool Both(in SatoriPose p, out Quaternion lies, out Vector3 guard)
+    {
+        (lies, guard) = (Quaternion.Identity, default); if (Vector3.Distance(p.AlongL, p.AlongR) > .05f || Vector3.Distance(p.PalmL, -p.PalmR) > .05f || p.AlongR.LengthSquared() < .01f) return false;
+        var edge = Vector3.Normalize(p.AlongR); var palm = Vector3.Normalize(p.PalmR - edge * Vector3.Dot(p.PalmR, edge)); var blade = Vector3.Cross(edge, palm); guard = p.WristR + blade * .080f + edge * .085f + palm * .030f;
+        lies = Quaternion.CreateFromRotationMatrix(new(blade.X, blade.Y, blade.Z, 0, edge.X, edge.Y, edge.Z, 0, palm.X, palm.Y, palm.Z, 0, 0, 0, 0, 1)); return true;
+    }
+
     /// <summary>He stands with the sword before him, its point low.</summary>
     public static readonly SatoriPose Stand = Held(SatoriPose.Stand with { Twist = 0, Hips = new(0, .860f, .050f), Waist = new(0, 1, -.02f), Spine = new(0, 1, -.08f), Front = new(0, -.10f, -1), Tilt = 0, ElbowL = new(-1, -.35f, .2f), ElbowR = new(1, -.35f, .2f), KneeL = new(-.30f, 0, -1), KneeR = new(.30f, 0, -1), FootL = new(-.255f, 0, -.110f), FootR = new(.270f, 0, .150f), TurnL = .25f, TurnR = .60f, Mouth = 0, Lids = 1 }, new(.050f, .990f, -.400f), new(-.10f, -.40f, -1), new(0, -1, .1f));
     /// <summary>The sword high over his head.</summary>
