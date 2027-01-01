@@ -11,7 +11,7 @@ namespace MantisProject.Island;
 /// between Amagaura and the ferry, carps of cloth between the tea and the silk, a wheel for the wind above Tokowa, a stair of stone lanterns out of Yunomori and a man of snow on its other road.
 /// Two of them stand between two places, so that both ways lead to them.
 /// </summary>
-internal static class Landmarks
+internal static partial class Landmarks
 {
     private const int Crow = 0, Gate = 1, Carps = 2, Wheel = 3, Lamp = 4, Snow = 5;
     private static readonly (Vector2 At, float Clear)[] Spots = [(new(-305, -194), 9), (new(-222.4f, 421.8f), 8), (new(-885, 617), 12), (new(-1504, 441), 11), (new(-1296, -341), 12), (new(-1533, -181), 9)];
@@ -163,7 +163,7 @@ internal static class Landmarks
         Arm(1, new(2.0f, 3.4f, .3f), new(4.3f, 5.2f, .9f)); Arm(-1, new(-2.0f, 3.4f, .3f), new(-4.1f, 4.4f, 1.0f));
     }, 5) { Plain = 70, Casts = 0b0111 };
 
-    public static IEnumerable<Action> Parts() { foreach (var house in (House[])[Straw, Bars, .. Body, Eye, Pole, Blades, Cane, Toro, Man, Afar.Lantern]) yield return () => { while (house.Ahead()) { } }; }
+    public static IEnumerable<Action> Parts() { foreach (var house in (House[])[Straw, Bars, .. Body, Eye, Pole, Blades, Cane, Toro, Man, Afar.Lantern, Hide, Likeness, Strings, Streamer, Bib]) yield return () => { while (house.Ahead()) { } }; }
 
     // ---------------------------------------------------------------- the picture
 
@@ -179,13 +179,14 @@ internal static class Landmarks
         void Shine(Vector3 at, float strong, float round) { if (dark <= 0) return; float wide = Math.Clamp((Vector3.Distance(canvas.Eye, at) - 40) / 120, 0, 1); canvas.Lights.Add(LocalLight.Point(at, warm * (strong * dark * (.35f + 1.4f * wide)), round * (1 + .5f * wide), false) with { Falloff = 1.4f, Scatter = .3f + .5f * wide }); }
         void Hang(Vector3 at, float size, int copy) { if (Vector3.Distance(canvas.Eye, at) > 260) return; Afar.Lantern.Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(.05f * MathF.Sin(t * .8f + copy)) * Matrix4x4.CreateRotationZ(.05f * MathF.Sin(t * .7f + copy * 2)) * Matrix4x4.CreateTranslation(at), RenderPass.Color, false, 100 + copy, .3f + 1.5f * dark); if (dark > 0 && Wayside.Burning(canvas, at - new Vector3(0, .55f * size, 0), .42f * size, .010f, 1.5f * dark, copy) is { } one) _lit.Add(one); }
 
-        if (Seen(Crow, 14, 600)) { var at = Stands(Crow, Toward(Crow, 0)); Straw.Draw(canvas, at); Hang(Vector3.Transform(new(4.7f, 8.3f, .3f), at), 2.2f, 0); Shine(Vector3.Transform(new(3.4f, 8.4f, 3.4f), at), 15, 17); }
+        if (Seen(Crow, 14, 600)) { var at = Stands(Crow, Toward(Crow, 0)); Straw.Draw(canvas, at); Worn(w)?.Draw(canvas, at); Hang(Vector3.Transform(new(4.7f, 8.3f, .3f), at), 2.2f, 0); Shine(Vector3.Transform(new(3.4f, 8.4f, 3.4f), at), 15, 17); }
         if (Seen(Gate, 15, 700)) { var at = Stands(Gate, MathF.Atan2(-Across.Y, Across.X), Tall); Bars.Draw(canvas, at); foreach (int s in (int[])[-1, 1]) Hang(Vector3.Transform(new(s * 2.9f, 6.35f, .1f), at), 2.2f, 2 + s); foreach (int s in (int[])[-1, 1]) Shine(Vector3.Transform(new(0, 6.2f, s * 2.6f), at), 13, 17); }
         if (Seen(Carps, 30, 800))
         {
-            Pole.Draw(canvas, Stands(Carps, .4f)); foreach (var list in _links) list.Clear(); _eyes.Clear(); float blows = 2.75f + .20f * MathF.Sin(t * .23f), high = Mast - 1.3f;
+            Pole.Draw(canvas, Stands(Carps, .4f)); foreach (var list in _links) list.Clear(); _eyes.Clear(); int flying = Flying(w); float blows = 2.75f + .20f * MathF.Sin(t * .23f), high = Mast - 1.3f;
             for (int i = 0; i < Fishes.Length; i++)
             {
+                if (i >= flying) break;
                 var (color, size) = Fishes[i]; high -= 1.45f * size; var joint = foot[Carps] + new Vector3(0, high, 0); high -= 1.35f * size; float rate = 2.1f + .25f * i;
                 for (int k = 0; k < Links; k++)
                 {
@@ -193,7 +194,7 @@ internal static class Landmarks
                     if (k == 0) joint += way * (.75f * size); var at = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(hang) * Matrix4x4.CreateRotationY(turn - MathF.PI / 2) * Matrix4x4.CreateTranslation(joint); _links[k].Add(new(at, new Vector4(color, 1))); if (k == 0) _eyes.Add(new(at, Vector4.One)); joint += way * (Long * size * .985f);
                 }
             }
-            for (int k = 0; k < Links; k++) Body[k].Many(canvas, [.. _links[k]], "fly"); Eye.Many(canvas, [.. _eyes], "fly"); Hang(foot[Carps] + new Vector3(.5f, 4.4f, -.3f), 1.5f, 5); Shine(foot[Carps] + new Vector3(2.5f, 12, -6), 26, 30); Shine(foot[Carps] + new Vector3(0, 21, -6), 16, 24);
+            if (flying > Fishes.Length) Streams(canvas, foot[Carps], blows); for (int k = 0; k < Links; k++) Body[k].Many(canvas, [.. _links[k]], "fly"); Eye.Many(canvas, [.. _eyes], "fly"); Hang(foot[Carps] + new Vector3(.5f, 4.4f, -.3f), 1.5f, 5); Shine(foot[Carps] + new Vector3(2.5f, 12, -6), 26, 30); Shine(foot[Carps] + new Vector3(0, 21, -6), 16, 24);
         }
         if (Seen(Wheel, 14, 600))
         {
@@ -201,12 +202,12 @@ internal static class Landmarks
             for (int i = 0; i < (near ? all.Length : 1); i++) { var (at, size, turn, color) = all[i]; float gust = t * 1.3f + .9f * MathF.Sin(t * .31f + i) + .4f * MathF.Sin(t * .83f + i * 2); var stand = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(look + turn) * Matrix4x4.CreateTranslation(at); if (i == 0) Cane.Draw(canvas, stand); else _canes.Add(new(stand, Vector4.One)); _wheels.Add(new(Matrix4x4.CreateRotationZ(-gust * (i == 0 ? .7f : 1.6f) / MathF.Sqrt(size) + i) * Matrix4x4.CreateTranslation(0, Stick, .17f) * stand, new Vector4(Papers[color], 1))); }
             Blades.Many(canvas, [.. _wheels], "turn"); if (_canes.Count > 0) Cane.Many(canvas, [.. _canes], "stand"); var to = new Vector3(MathF.Sin(look), 0, MathF.Cos(look)); Hang(foot[Wheel] + to * .5f + new Vector3(0, 4.9f, 0), 1.7f, 6); Shine(foot[Wheel] + to * 3.4f + new Vector3(0, 6.2f, 0), 15, 17);
         }
-        void Lit(Vector3 at, float size, float yaw, int copy, float reach)
+        void Lit(Vector3 at, float size, float yaw, int copy, float reach, bool burns = true)
         {
-            if (!canvas.Sees(at + new Vector3(0, size, 0), size * 1.6f, reach)) return; Toro.Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(at), copy: copy, light: .3f + 1.7f * dark); if (dark <= 0) return; var flame = at + new Vector3(0, 1.72f * size, 0); if (Wayside.Burning(canvas, flame, .34f * size, .012f, 1.7f * dark, 20 + copy) is { } one) _lit.Add(one);
+            if (!canvas.Sees(at + new Vector3(0, size, 0), size * 1.6f, reach)) return; Toro.Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(at), copy: copy, light: burns ? .3f + 1.7f * dark : .12f); if (burns && copy > 0) Bib.Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(Down) * Matrix4x4.CreateTranslation(at), copy: copy); if (dark <= 0 || !burns) return; var flame = at + new Vector3(0, 1.72f * size, 0); if (Wayside.Burning(canvas, flame, .34f * size, .012f, 1.7f * dark, 20 + copy) is { } one) _lit.Add(one);
             if (size > 1.5f) { foreach (int s in (int[])[-1, 1]) Shine(flame + new Vector3(-2.6f, .4f, 2.2f * s), 11, 17); } else if (Vector3.Distance(canvas.Eye, at) < 170) canvas.Lights.Add(LocalLight.Point(flame + new Vector3(0, .25f, 0), warm * (2.6f * dark), 9, false) with { Falloff = 1.4f });
         }
-        Lit(foot[Lamp], Large, .3f, 0, 600); for (int i = 0; i < Small.Value.Length; i++) Lit(Small.Value[i], .95f + .15f * Dice(i, 41), Dice(i, 42), 1 + i, 260);
+        Lit(foot[Lamp], Large, .3f, 0, 600); for (int i = 0; i < Small.Value.Length; i++) Lit(Small.Value[i], .95f + .15f * Dice(i, 41), Dice(i, 42), 1 + i, 260, i < Burning(w));
         if (Seen(Snow, 9, 600)) { var at = Stands(Snow, Toward(Snow, 7)); Man.Draw(canvas, at); Hang(Vector3.Transform(new(4.35f, 5.0f, .95f), at), 2.1f, 7); Shine(Vector3.Transform(new(3.6f, 5.2f, 3.8f), at), 16, 18); }
         Wayside.Flames(canvas, _lit, "sign-flames");
     }
@@ -215,7 +216,7 @@ internal static class Landmarks
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free) yield break; var from = w.Hunter.Feet; var foot = Foot.Value;
+        if (w.Chapter != Chapter.Free) yield break; var from = w.Hunter.Feet; var foot = Foot.Value; if (News(w, from) is { } news) yield return news;
         for (int i = 0; i < foot.Length; i++)
         {
             string id = "sign." + i; if (Far(from, foot[i]) > 7 || w.Fact(id) != "") continue; var at = i == Gate ? foot[i] + new Vector3(Across.X * Half * Tall, 0, Across.Y * Half * Tall) : foot[i]; float off = i switch { Crow => .4f, Gate => .9f, Carps => .75f, Wheel => .2f, Lamp => 2.0f, _ => 2.7f }; var to = Flat(from - at); if (to.X * to.X + to.Z * to.Z < .01f) to = new(1, 0, 0); at += Scale(Unit(to), off) + new Vector3(0, 1.25f, 0); if (Far(from, at) > 4) continue;
@@ -223,7 +224,7 @@ internal static class Landmarks
             {
                 Crow => ("Look up into his face", "cloth", "Someone has written the face with letters. Below the hem hang small wooden tags: the names of all who helped to stuff him."),
                 Gate => ("Lay a hand on the post", "wood", "The paint is fresh. Behind it the road looks as it did before, only quieter."),
-                Carps => ("Read the board at the mast", "wood", "“One for each child of the tea and of the silk. The small green one was born in the rain.”"),
+                Carps => ("Read the board at the mast", "wood", "“One for each night on which nobody was fetched. Ropes are in the box.”"),
                 Wheel => ("Blow against a small wheel", "cloth", "It turns, and all the others turn with it, and then the great one."),
                 Lamp => ("Warm your hands at the light", "stone", "Every evening somebody climbs up here with oil. The steps in the snow go up, and none come down."),
                 _ => ("Set his scarf right", "cloth", "It is warm on the inside."),
@@ -232,10 +233,10 @@ internal static class Landmarks
         }
     }
 
-    /// <summary>sign:crow, sign:gate, sign:carps, sign:wheel, sign:lamp and sign:snow, some steps before each of them.</summary>
+    /// <summary>sign:crow, sign:gate, sign:carps, sign:wheel, sign:lamp and sign:snow, some steps before each of them. With sign:crow:killed, bound or settled, sign:carps:6 and sign:lamp:4 as they are after that.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        int i = Math.Max(0, Array.IndexOf(["crow", "gate", "carps", "wheel", "lamp", "snow"], words.Length > 1 ? words[1] : "crow")); var eye = Eyes.First(e => e.Spot == i).Eye; var to = eye - Spots[i].At; to /= MathF.Sqrt(to.X * to.X + to.Y * to.Y); float far = i == Carps ? 30 : 19;
+        Set(w, words); int i = Math.Max(0, Array.IndexOf(["crow", "gate", "carps", "wheel", "lamp", "snow"], words.Length > 1 ? words[1] : "crow")); var eye = Eyes.First(e => e.Spot == i).Eye; var to = eye - Spots[i].At; to /= MathF.Sqrt(to.X * to.X + to.Y * to.Y); float far = i == Carps ? 30 : 19;
         return (Ground.On(Foot.Value[i] + new Vector3(to.X * far, 0, to.Y * far)), Math.Atan2(to.X, to.Y));
     }
 }

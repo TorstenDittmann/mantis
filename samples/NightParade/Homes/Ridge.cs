@@ -107,7 +107,9 @@ internal static class Ridge
         m.Turned(rings ? Looks.Brass : Rusty, new(0, y - .062f, 0), [new(.0355f, .001f), new(.0375f, 0), new(.0385f, .004f), new(.0325f, .016f), new(.0285f, .040f), new(.0215f, .056f), new(.0100f, .062f), new(0, .063f)], rings ? new(1.05f, .92f, .70f) : null, sides); m.Turned(rings ? Looks.Brass : Rusty, new(0, y - .062f, 0), [new(0, .056f), new(.018f, .050f), new(.0255f, .036f), new(.030f, .014f), new(.0355f, .001f)], new(.28f, .22f, .18f), sides);
         if (rings) { m.Tube(Looks.Hemp, [new(0, y - .004f, 0), new(0, y - .070f, 0)], _ => .0014f, null, 5); m.Stone(Looks.Iron, new(0, y - .068f, 0), new(.013f, .017f, .013f), 0, .2f, null, 10); } return m.Done();
     }
-    private static readonly Lazy<Mesh[]> Dumb = new(() => Bell(false)), Living = new(() => Bell(true)), Strip = new(() =>
+    /// <summary>The same as a plain cone without a cord. From some steps away it is as large as a dab of the brush, and its shadow always is.</summary>
+    private static Mesh[] Small() { var m = new Maker(); m.Turned(Rusty, new(0, -.207f, 0), [new(.016f, .020f), new(.0375f, .001f), new(.0290f, .040f), new(.0110f, .064f), new(0, .078f)], null, 6); return m.Done(); }
+    private static readonly Lazy<Mesh[]> Cones = new(Small), Dumb = new(() => Bell(false)), Living = new(() => Bell(true)), Strip = new(() =>
     {
         // The wind takes hold of a strip of paper, and the paper of the tongue. Somebody ties on a new one each year.
         var m = new Maker(); m.Tube(Looks.Red, [new(0, 0, 0), new(0, -.055f, 0)], _ => .0012f, null, 5); m.Sheet(Looks.Sheet, (u, v) => new((u - .5f) * .044f, -.052f - v * .19f, .010f * Sin(v * 4.4f) + .004f * Sin(u * 5 + v * 3)), 4, 14, Vector3.UnitZ, (u, v) => new(u * .05f, v * .2f), (_, v) => new(1.0f, .96f - .05f * v, .84f, 1)); Brushed.Scrawl(m, new(-.011f, -.068f, .0075f), new(.022f, 0, 0), new(0, -.026f, .0015f), 77, 4, .13f); return m.Done();
@@ -146,7 +148,7 @@ internal static class Ridge
 
     // ---------------------------------------------------------------- the place
 
-    private static readonly House Benches = new("ridge-bench", (m, fine, _) => Bench(m, fine), 2) { Plain = 40 }, Poles = new("ridge-pole", (m, fine, _) => Pole(m, fine), 4) { Plain = 60 }, Heaps = new("ridge-cairn", (m, fine, _) => Cairn(m, fine), 2) { Plain = 45 };
+    private static readonly House Benches = new("ridge-bench", (m, fine, _) => Bench(m, fine), 2) { Plain = 40 }, Poles = new("ridge-pole", (m, fine, _) => Pole(m, fine), 4) { Plain = 30 }, Heaps = new("ridge-cairn", (m, fine, _) => Cairn(m, fine), 2) { Plain = 12 };
 
     /// <summary>Nothing grows where people sit, hold on to a pole or look for a stone.</summary>
     public static bool Tended(Vector3 p)
@@ -178,7 +180,7 @@ internal static class Ridge
             var m = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(a) * Matrix4x4.CreateRotationX(b) * Matrix4x4.CreateTranslation(Mast.Value + at); if (i == Tongue) { one = m; swing = a; } else hang[n++] = new(m, new Vector4(new Vector3(.75f + .5f * Dice(i + 3200)), 1));
         }
         void Add(Mesh[] meshes, Instance[] all, string id, RenderPass passes) { for (int k = 0; k < meshes.Length; k++) canvas.Scene.Batches.Add(new(meshes[k], all) { Id = "ridge-" + id + k, Passes = passes, ShadowCascades = 0b0011 }); }
-        Add(Dumb.Value, hang, "bells", far < 40 ? RenderPass.Both : RenderPass.Color); if (far > 60) return; Add(Living.Value, [new(one, Vector4.One)], "bell", RenderPass.Both);
+        Add(far < 6 ? Dumb.Value : Cones.Value, hang, "bells", RenderPass.Color); if (far < 24) foreach (var cone in Cones.Value) canvas.Scene.Batches.Add(new(cone, hang) { Id = "ridge-cones", Passes = RenderPass.Shadow, ShadowCascades = 0b0001 }); if (far > 60) return; Add(Living.Value, [new(one, Vector4.One)], "bell", RenderPass.Both);
         var paper = Vector3.Transform(new(0, -.215f, 0), one); Add(Strip.Value, [new(Matrix4x4.CreateRotationY(.5f + .9f * Sin(t * 1.3f) + .5f * Sin(t * 3.1f)) * Matrix4x4.CreateRotationZ(swing * 1.6f + .30f + .22f * Sin(t * 2.2f) + .09f * Sin(t * 7.3f)) * Matrix4x4.CreateTranslation(paper), Vector4.One)], "strip", RenderPass.Both);
     }
 }

@@ -90,6 +90,42 @@ public sealed class WaterGeometryTests
     }
 
     [Fact]
+    public void HillsHideTheSeaBehindThemAndNothingThatOneSees()
+    {
+        // A valley on an island, with a gap in the hills toward +X.
+        static float Ground(float x, float z)
+        {
+            float far = MathF.Sqrt(x * x + z * z), hill = 60 * MathF.Exp(-MathF.Pow((far - 260) / 70, 2)), gap = MathF.Exp(-MathF.Pow(MathF.Atan2(z, x) / .35f, 2));
+            return far > 420 ? -12 : 6 + hill * (1 - gap) - 18 * Math.Clamp((far - 330) / 90, 0, 1);
+        }
+        var bed = new WaterBed(new(-700, -700), 1400, Ground, 512);
+        var water = new Water(0, default, bed);
+        var (all, some) = (new WaterGeometry(water), new WaterGeometry(water) { HiddenByGround = true });
+        int dropped = 0;
+        foreach (var eye in new Vector3[] { new(0, 9, 0), new(90, 12, -60), new(-215, 50, 0), new(0, 120, 0), new(0, 2, 0) })
+        {
+            Scene before = Look(eye), after = Look(eye);
+            all.Append(before);
+            some.Append(after);
+            var (every, kept) = (Places(before), Places(after));
+            Assert.Subset(every, kept);
+            dropped += every.Count - kept.Count;
+            // Below the ground nothing is known.
+            if (eye.Y < Ground(eye.X, eye.Z)) Assert.Equal(every.Count, kept.Count);
+            foreach (var tile in every.Except(kept))
+                for (int i = 0; i <= 24; i++)
+                    for (int k = 0; k <= 24; k++)
+                    {
+                        var at = new Vector3(tile.X + tile.Size * i / 24, 0, tile.Z + tile.Size * k / 24);
+                        Assert.Contains(Enumerable.Range(1, 1200), n => Vector3.Lerp(eye, at, n / 1201f) is var p && MathF.Abs(p.X) < 700 && MathF.Abs(p.Z) < 700 && Ground(p.X, p.Z) > p.Y);
+                    }
+        }
+        Assert.True(dropped > 40, $"{dropped}");
+
+        static HashSet<(float X, float Z, float Size)> Places(Scene scene) => [.. Tiles(scene).SelectMany(b => b.Instances).Where(i => i.Model.M11 > 1).Select(i => (i.Model.M41, i.Model.M43, i.Model.M11))];
+    }
+
+    [Fact]
     public void ACameraInAPitBelowTheSeaStaysDry()
     {
         var eye = new Vector3(-30, -3, 0);
