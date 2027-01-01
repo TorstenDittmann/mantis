@@ -200,7 +200,7 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
             {
                 bool last = q == count - 1; float s = last ? level > 0 ? .10f : .42f : .24f + .24f * q; int side = q % 2 == 0 ? 1 : -1; Vector3 at = b.At(s), ahead = Vector3.Normalize(b.At(s + .04f) - at), right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)), up = Vector3.Cross(right, ahead);
                 float fan = last ? .12f * dice.Around() : side * dice.Between(.50f, .95f), hang = last ? -.04f : -dice.Between(.10f, .40f) * (1 - .7f * b.High), roll = dice.Around() * .55f; var way = Vector3.Normalize(ahead * Cos(fan) + right * Sin(fan) + up * hang); var flat = Vector3.Normalize(Vector3.Cross(way, up)); var face = Vector3.Cross(flat, way);
-                float size = l * (level > 0 ? 1.1f : last ? .80f : dice.Between(.70f, .95f)) + (Young ? .06f : .16f); Card(shape, at - way * size * .06f, way, flat * Cos(roll) + face * Sin(roll), size, Flats[(int)(dice.Next() * 1.99f)], 1, .16f * size, p => Light(p, b.High));
+                float size = l * (level > 0 ? 1.1f : last ? .80f : dice.Between(.70f, .95f)) + (Young ? .06f : .16f); Card(shape, at - way * size * .06f, way, flat * Cos(roll) + face * Sin(roll), size, Flats[(int)(dice.Next() * 1.99f)], 1, .16f * size, p => Light(p, b.High), level == 0);
             }
         }
         // The leader at the very top.
@@ -209,9 +209,23 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
     }
 
     /// <summary>A card that is cut close to its spray, so that few empty pixels are drawn, and that bends under its weight.</summary>
-    internal static void Card(Shape shape, Vector3 root, Vector3 way, Vector3 across, float length, Vector4 cut, int parts, float droop, Func<Vector3, (Vector3 Out, float Open)> light)
+    /// <param name="close">Six corners instead of four for a card that does not bend: two triangles more, and a fifth less to look at.</param>
+    internal static void Card(Shape shape, Vector3 root, Vector3 way, Vector3 across, float length, Vector4 cut, int parts, float droop, Func<Vector3, (Vector3 Out, float Open)> light, bool close = false)
     {
         float ratio = (cut.Y - cut.X) / (cut.W - cut.Z), wide = length * ratio, middle = (cut.X + cut.Y) / 2, half = (cut.Y - cut.X) / 2; var normal = Vector3.Normalize(Vector3.Cross(way, across)); uint a = 0, b = 0;
+        if (parts < 3 && Cuts.Of.TryGetValue(cut, out var trim))
+        {
+            // The light is asked at the same points as along a whole card, and lies between them in a line.
+            Span<(Vector3 Normal, float Open)> lit = stackalloc (Vector3, float)[parts + 1]; for (int j = 0; j <= parts; j++) { float t = (float)j / parts; var (outward, open) = light(root + way * length * t - new Vector3(0, droop * t * t, 0)); lit[j] = (Vector3.Normalize(outward + normal * (Vector3.Dot(normal, outward) < 0 ? -.55f : .55f)), open * (.62f + .38f * t)); }
+            var ring = parts == 2 || close ? trim.Six : trim.Four; uint first = (uint)shape.Points;
+            foreach (var uv in ring)
+            {
+                float t = (cut.W - uv.Y) / (cut.W - cut.Z), on = Math.Clamp(t, 0, 1) * parts; int j = Math.Min((int)on, parts - 1); float o = float.Lerp(lit[j].Open, lit[j + 1].Open, on - j), sags = parts == 1 ? t : t * t;
+                shape.Point(root + way * length * t + across * (wide * .5f * (uv.X - middle) / half) - new Vector3(0, droop * sags, 0), Vector3.Normalize(Vector3.Lerp(lit[j].Normal, lit[j + 1].Normal, on - j)), new(o, o, o, 1), uv);
+            }
+            shape.Face(first, first + 2, first + 1); shape.Face(first, first + 3, first + 2); if (ring.Length == 6) { shape.Face(first, first + 5, first + 3); shape.Face(first + 3, first + 5, first + 4); }
+            return;
+        }
         for (int j = 0; j <= parts; j++)
         {
             float t = (float)j / parts, w = parts == 1 ? 1 : j == 0 ? .42f : j == parts ? .86f : 1; var at = root + way * length * t - new Vector3(0, droop * t * t, 0); Vector3 l = at - across * wide * .5f * w, r = at + across * wide * .5f * w; float v = float.Lerp(cut.W, cut.Z, t);
