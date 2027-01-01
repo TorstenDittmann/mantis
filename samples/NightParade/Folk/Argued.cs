@@ -45,11 +45,10 @@ internal static class Argued
         };
     }
 
-    /// <summary>Whether the broom of somebody can be heard, if he has one: not while he whispers, and not while he waits in a row.</summary>
+    /// <summary>Whether the broom of somebody can be heard, if he has one: not while he whispers. After the ending the yard has a sound of its own, and it comes from Sound.</summary>
     public static bool Sweeps(ProjectGame w, int who)
     {
-        string mood = Mood(w); if (mood == Bound) return Array.IndexOf(Rows, who) < 0; if (mood != Before) return true;
-        foreach (var (one, other, at, _) in Whisper) if (who == one || who == other) return Exact.Far(w.Hunter.Feet, LongWind.Home.On(at.X, at.Y, at.Z)) < 7.5f; return true;
+        if (Mood(w) != Before) return false; foreach (var (one, other, at, _) in Whisper) if (who == one || who == other) return Exact.Far(w.Hunter.Feet, LongWind.Home.On(at.X, at.Y, at.Z)) < 7.5f; return true;
     }
 
     /// <summary>What the head, the hands and the broom of somebody do by day. Look is a place in the yard.</summary>
@@ -116,7 +115,7 @@ internal static class Argued
     // ---------------------------------------------------------------- what lies there
 
     // They stick in the snow at a slant, or it would lie on them as on everything that is flat.
-    private static readonly House Leaf = new("argued-leaves", (m, _, _) => { for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .19f * Sqrt(i); m.At = Matrix4x4.CreateRotationX(.80f + .35f * Dice(i + 30)) * Matrix4x4.CreateRotationY(i * 2.1f) * Matrix4x4.CreateTranslation(Cos(a) * r, .035f, Sin(a) * r); Ruin.Leaf(m, default, i * 1.9f, .072f + .022f * Dice(i), i * 3); } m.At = Matrix4x4.Identity; }, 1) { Throws = false };
+    private static readonly House Leaf = new("argued-leaves", (m, _, _) => { for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .19f * Sqrt(i); m.At = Matrix4x4.CreateRotationX(.98f + .30f * Dice(i + 30)) * Matrix4x4.CreateRotationY(i * 2.1f) * Matrix4x4.CreateTranslation(Cos(a) * r, .035f, Sin(a) * r); Ruin.Leaf(m, default, i * 1.9f, .072f + .022f * Dice(i), i * 3); } m.At = Matrix4x4.Identity; }, 1) { Throws = false };
     private static float Dice(int k) => Maker.Dice(k, 2811);
     /// <summary>Nobody has been after the leaves for some days. They lie where the wind has left them: round the feet of things, and along the walls.</summary>
     public static void Draw(Canvas canvas, ProjectGame w, Matrix4x4 place)
