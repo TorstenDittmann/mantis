@@ -14,7 +14,7 @@ internal static class Marked
     /// <summary>Whether the village still waits for him.</summary>
     public static bool Fears(ProjectGame w) => Tale.Givers.Fears(w, "momiji") == "ape";
     private static bool Free(ProjectGame w) => Lane.Free(w) && !Tale.Quiet.Here(w);
-    public static bool Plays(ProjectGame w) => Answers.How(w, "ape") != "" && !Fears(w) && Free(w) && w.Hour is > 7.6f and < 17.6f;
+    public static bool Plays(ProjectGame w) => Answers.How(w, "ape") != "" && !Fears(w) && Free(w) && !Waded.Has(w) && w.Hour is > 7.6f and < 17.6f;
 
     private static Vector3 On(Vector2 at) => Momiji.On(at.X, at.Y);
     private static Matrix4x4 Set(Vector2 at, float quarters) => Matrix4x4.CreateRotationY(Momiji.Toward(quarters)) * Matrix4x4.CreateTranslation(On(at));
