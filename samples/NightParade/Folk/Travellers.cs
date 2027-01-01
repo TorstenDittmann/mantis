@@ -113,7 +113,7 @@ internal static partial class Travellers
         public float S, Pace, Aside; public Vector3 Feet, Was, Ahead; public bool Back, There;
         /// <summary>For how long they stand still, and whether they look at the hunter then.</summary>
         public int Stops; public bool Looks, Sits, Shy;
-        public string Text = ""; /* Whether somebody has just gone by. */ public bool Passed; public int Since; public int Beside, /* For how many ticks it is that they have noticed the hunter. */ Met; public bool Said; public Walker? With; public float Goal = -1;
+        public string Text = ""; /* Whether somebody has just gone by. */ public bool Passed; public int Since; public int Beside, /* For how many ticks it is that they have noticed the hunter. */ Met; public bool Said; public Walker? With; /* What walks at her side. */ public Creature? Goat; public int Eats; public float Goal = -1;
         public Vector3 Mouth => Feet + new Vector3(0, 1.42f, 0);
     }
     private sealed class Now { public readonly Walker[] Walkers = [.. All.Select(g => new Walker(g))]; public float Hour = -1; }

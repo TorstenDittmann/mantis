@@ -125,7 +125,7 @@ internal static partial class Travellers
     private static readonly HashSet<string> Asked = []; private static readonly Queue<Action> Parts = []; private static int _pictures;
     private static IEnumerable<Action> Made(string id)
     {
-        House[] own = id switch { "tazu" => [Salt, Way, More], "jiro" => [Salt, Way], "kinu" => [Drawers], "matahachi" => [Post], "oyuki" => [Cakes, Book, Branch], _ => Loads(id) }; foreach (var h in own) yield return () => { while (h.Ahead()) { } };
+        House[] own = id switch { "tazu" => [Salt, Way, More], "jiro" => [Salt, Way], "kinu" => [Drawers], "matahachi" => [Post], "oyuki" => [Cakes, Book, Branch], _ => Loads(id) }; foreach (var h in own) yield return () => { while (h.Ahead()) { } }; if (id == "goatgirl") yield return () => Hounds.Pelts.Ahead(Hounds.Kin.Goat);
         foreach (var part in People.Ahead(id is "matahachi" or "oyuki" or "midwife" or "oilman" or "goatgirl" ? [(Body(id), Likeness.Kind.Out, false)] : [(id, Likeness.Kind.Out, false), (id, Likeness.Kind.Out, true)])) yield return part;
     }
     public static void Draw(Canvas canvas, ProjectGame w)

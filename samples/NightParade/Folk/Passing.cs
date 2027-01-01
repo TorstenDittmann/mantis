@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Rendering;
+using MantisProject.Hounds;
 using MantisProject.Homes;
 using static System.MathF;
 using static MantisProject.Homes.Things;
@@ -44,8 +45,16 @@ internal static partial class Travellers
     private static float Berth(ProjectGame w, Walker a, float near) => a.Way.Plain && near < 13 ? Last(w) switch { "" => 1.0f, "bound" => 1.5f, _ => 0 } : 0;
     private static void Passes(ProjectGame w, Walker a, float near)
     {
-        string how = Last(w); var to = Exact.Flat(w.Hunter.Feet - a.Feet); bool before = Exact.Dot(Exact.Unit(to), a.Ahead) > .2f; if (near > 30) a.Met = 0; if (a.Met > 0) a.Met++;
+        string how = Last(w); var to = Exact.Flat(w.Hunter.Feet - a.Feet); bool before = Exact.Dot(Exact.Unit(to), a.Ahead) > .2f; if (a.Way.Id == "goatgirl") Leads(w, a); if (near > 30) a.Met = 0; if (a.Met > 0) a.Met++;
         if (a.Met == 0 && !a.Sits && before && near < (how == "settled" ? 11 : how == "bound" ? 7 : 5.5f)) { a.Met = 1; if (how == "killed") (a.Stops, a.Looks) = (200, true); }
+    }
+    /// <summary>The goat goes where she goes, one and a half metres behind her. Now and then it finds something at the edge of the road, and then she waits. Nobody leads anybody there.</summary>
+    private static void Leads(ProjectGame w, Walker a)
+    {
+        var side = Exact.Scale(Exact.Right(a.Ahead), a.Aside >= 0 ? .55f : -.55f); var place = a.Feet - Exact.Scale(a.Ahead, 1.35f) + side; if (a.Goat == null) { a.Goat = new(Kin.Goat, 3); a.Goat.Place(Ground.On(place), a.Ahead); }
+        var goat = a.Goat; if (Exact.Far(goat.Feet, a.Feet) > 6) goat.Place(Ground.On(place), a.Ahead); goat.Begin(); int turn = w.Tick % 1500; if (turn == 0) a.Eats = 430; if (a.Eats > 0) a.Eats--; bool eats = a.Eats > 0; float far = Exact.Far(goat.Feet, a.Feet);
+        goat.Graze = Exact.Mix(goat.Graze, eats && goat.Pace < .1f ? 1 : 0, .04f); goat.Watch = !eats && Exact.Far(goat.Feet, w.Hunter.Feet) < 6 ? w.Hunter.Eyes : null;
+        if (eats) { if (a.Eats > 400) goat.Walk(Ground.On(place + side), .8f); else goat.Halt(); if (far > 1.9f) a.Stops = Math.Max(a.Stops, 12); } else if (a.Pace > .05f || far > 2.1f) goat.Walk(Ground.On(place), Math.Clamp(a.Pace + (far - 1.45f) * 1.1f, .25f, 2.2f)); else goat.Halt(); goat.Settle(w, false);
     }
     /// <summary>A hand that goes up and comes down again, or a back that bends. Both begin slowly.</summary>
     private static float Ease(float t, float up, float stays, float down) { float s = t < up ? t / up : t < up + stays ? 1 : 1 - (t - up - stays) / down; s = Math.Clamp(s, 0, 1); return s * s * (3 - 2 * s); }
@@ -94,7 +103,15 @@ internal static partial class Travellers
 
     // ---------------------------------------------------------------- the picture
 
-    private static House[] Loads(string id) => id switch { "woodman" => [Wood, Way], "burner" => [Coal], "oilman" => [Tubs, Tub], "palmer" => [Staff, Bundle], "midwife" => [Cloth], _ => [] };
+    private static readonly House Line_ = new("road-goat-rope", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .0075f, new(1.0f, .82f, .55f), 5), 3);
+    /// <summary>A rope that hangs between a hand and a neck. It is two metres long, and what is not needed sags.</summary>
+    private static void Rope(Canvas canvas, Vector3 from, Vector3 to)
+    {
+        float far = Vector3.Distance(from, to), sag = MathF.Min(.30f * Sqrt(MathF.Max(.02f, 2 - far)), .38f); const int Many = 7; var all = new Instance[Many]; Vector3 At(int i) { float t = i / (float)Many; return Vector3.Lerp(from, to, t) - new Vector3(0, sag * 4 * t * (1 - t), 0); }
+        for (int i = 0; i < Many; i++) { Vector3 p = At(i), z = At(i + 1) - p, x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, z)), y = Vector3.Normalize(Vector3.Cross(z, x)); all[i] = new(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, p.X, p.Y, p.Z, 1), Vector4.One); }
+        Line_.Many(canvas, all, "hangs");
+    }
+    private static House[] Loads(string id) => id switch { "woodman" => [Wood, Way], "burner" => [Coal], "oilman" => [Tubs, Tub], "palmer" => [Staff, Bundle], "midwife" => [Cloth], "goatgirl" => [Line_], _ => [] };
     private static void Plainly(Canvas canvas, ProjectGame? w, Walker a, Vector3 feet, float off)
     {
         string id = a.Way.Id; string how = w == null ? "" : Last(w); float t = a.Met > 0 ? (a.Met + canvas.Blend) / 60f : 99; bool dark = Dark(w), speaks = w != null && a.Text != "" && w.VoiceTicks > 0 && w.Voice == a.Text;
@@ -115,6 +132,7 @@ internal static partial class Travellers
         {
             case "woodman": (a.Back ? Way : Wood).Draw(canvas, back, moves: true); break;
             case "burner": Coal.Draw(canvas, back, moves: true); break;
+            case "goatgirl": if (a.Goat is { } goat) { goat.Draw(canvas); Rope(canvas, People.Tools(id).Right.Translation, canvas.Between(goat.Before, goat.Feet) + goat.Ahead * .20f + new Vector3(0, .56f, 0)); } break;
             case "midwife": Cloth.Draw(canvas, back, moves: true); break;
             case "palmer": Bundle.Draw(canvas, back, moves: true); var fist = People.Tools(id).Right.Translation; Staff.Draw(canvas, Matrix4x4.CreateRotationX(.05f * goes) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(fist with { Y = feet.Y + .05f * MathF.Max(0, goes) } - a.Ahead * (.05f * goes)), moves: true); break;
             case "oilman":
