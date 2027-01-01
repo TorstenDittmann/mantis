@@ -78,7 +78,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (game.Charms != _papers) { if (_papers >= 0) _paper = 5; _papers = game.Charms; }
         _paper = Math.Clamp(game.Rival != null || game.Chapter == Chapter.Den ? MathF.Max(_paper, 2) : _paper - pass, 0, 5);
         if (free && !choice && !h.Seated) Tools(w, l);
-        if (game.Bound > 0) _ink.Stroke(w / 2 - 60, l * .56f, 120, 9, game.Bound, Ink.Vermilion);
+        // How far a knot is tied one sees in the ink on the scroll, see Great.Binding.
         if (game.Arrived is { } place && now - game.ArrivedAt is >= 0 and < 300 and var since) Arrival(place, since);
         else if (Heard.Newest(game) is ({ } told, >= 0 and < 280 and var ago)) Mentioned(told, ago);
         hud.AppendTo(scene);
