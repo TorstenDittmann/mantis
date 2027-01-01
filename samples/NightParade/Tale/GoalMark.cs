@@ -10,7 +10,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
 {
-    private Goal? _goal; private float _shown, _line, _x = float.NaN, _y; private readonly HashSet<string> _told = []; private float _hint; private string _hints = "";
+    private Goal? _goal; private float _shown, _line, _x = float.NaN, _y; private readonly HashSet<string> _told = []; private float _hint; private string _hints = ""; private string _next = ""; private long _nextAt;
     /// <summary>In a fight the line above already says which key helps. Then nobody says it again below, and while a blow comes nobody says another one there.</summary>
     internal static bool Has(ProjectGame w, string text)
     {
@@ -21,9 +21,16 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     /// <summary>The mark goes ahead of one on the road by so many metres, and stops at the goal.</summary>
     internal const float Leads = 38;
 
+    /// <summary>What is true for less than half a second is never written: nobody can read it, and it takes away the line that was there. What is asked at once comes at once.</summary>
+    private bool Stays(Goal goal)
+    {
+        if (_goal == null || goal.Do == _goal.Do) { _next = ""; return true; }
+        if (goal.Do != _next || game.Tick < _nextAt) (_next, _nextAt) = (goal.Do, game.Tick); return game.Tick - _nextAt >= 24 || game.MayStab || game.Hunter.Act == Act.Held;
+    }
+
     public void Draw(float w, float l, float pass, float time)
     {
-        var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || Great.Promise.Quiet(game) || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
+        var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || Great.Promise.Quiet(game) || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (!Stays(goal)) goal = _goal!; if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
         _shown = Math.Clamp(_shown + (quiet ? -5 : 2.5f) * pass, 0, 1); _line = Math.Clamp(_line + pass * 3, 0, 1); if (_shown <= 0 || _goal == null) return;
         Says(w, pass); if (_goal.At is { } at) { Way(w, l, time); Mark(w, l, at, pass, time); }
     }
@@ -46,8 +53,10 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     private string Hint(Goal g)
     {
         // Each way of doing something is told when it is needed for the first time, and then only to somebody who does not get on.
-        float left = Goals.Left(game); string kind = game.Rival is { Hostile: true } ? "" : g.At != null && left > 60 ? "road" : g.Do.StartsWith("[scroll]") ? "scroll" : g.Do.StartsWith("[look]") && left < 8 ? "hand" : "";
+        float left = Goals.Left(game); string kind = game.Rival is { Hostile: true } ? "" : g.At != null && left > 60 ? "road" : g.Do.StartsWith("[scroll]") ? "scroll" : g.Do.StartsWith("[look]") && (left < 8 || g.Id == "sixty.paper") ? "hand" : "";
         bool first = kind != "" && !_told.Contains(kind); if (first && Goals.Age(game) > 60 * 14) _told.Add(kind); bool stands = Goals.Stands(game) > 60 * 60; if (!first && !stands) return ""; if (stands && g.Plain != "") return g.Plain;
+        // The very first step of all, for somebody who does not know yet how one walks.
+        if (first && g.Id == "sixty.paper") return "[move] Walk to the dog. Look at the paper and press [look]";
         return kind switch
         {
             "road" when !first && Hounds.Onward.Goal(game) != null => "Whistle [dog], and your dog runs ahead on the way",

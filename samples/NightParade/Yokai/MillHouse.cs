@@ -71,37 +71,37 @@ internal static class MillHouse
 
     // ---------------------------------------------------------------- the evening
 
-    /// <summary>One evening in about eighty seconds. The sun runs until the afternoon is late, and then it slows down.</summary>
+    /// <summary>One evening in about a minute. The sun runs until the afternoon is late, and then it slows down.</summary>
     internal static IEnumerable<Func<bool>> Evening(ProjectGame w)
     {
         Forget(w); var n = Of(w); var miller = n.Miller = Somebody(w, "miller", Inside); var girl = n.Girl = Somebody(w, "suzu", On(3.2f, 6.4f)); n.From = w.Hour; girl.Sits = true;
-        yield return () => n.Age > 330;
+        yield return () => n.Age > 150;
         for (int i = 0; i < Things; i++)
         {
             var (x, z, inX, inZ) = Stands[i]; var at = On(x, z); var beside = On(x + (i < 2 ? .15f : -.10f), z + .72f);
-            yield return Far(miller.Feet, Front) > 1.6f && i == 0 ? Go(miller, 1.25f, On(Middle + 1, 5.9f), beside) : Go(miller, 1.25f, beside); miller.Look = at; yield return Wait(18);
+            yield return Far(miller.Feet, Front) > 1.6f && i == 0 ? Go(miller, 1.6f, On(Middle + 1, 5.9f), beside) : Go(miller, 1.6f, beside); miller.Look = at; yield return Wait(18);
             yield return Bows(miller, .75f, 6, 24); n.Holds = i; miller.Holds = true; w.Cue("wood", at, .45f);
             // Each time he looks at the water, and each time a little longer.
-            miller.Look = MillPond.Middle; yield return Wait(55 + 22 * i);
-            yield return Go(miller, 1.35f, On(Middle, 4.6f), On(Middle, 2.9f), Inside); n.Holds = -1; n.In = i + 1; miller.Holds = false; w.Cue("wood", On(inX, inZ), .30f); if (i == 2) girl.Sits = false; yield return Wait(34);
-            if (i < Things - 1) yield return Go(miller, 1.35f, On(Middle, 2.9f), On(Middle, 4.5f));
+            miller.Look = MillPond.Middle; yield return Wait(45 + 20 * i);
+            yield return Go(miller, 1.7f, On(Middle, 4.6f), On(Middle, 2.9f), Inside); n.Holds = -1; n.In = i + 1; miller.Holds = false; w.Cue("wood", On(inX, inZ), .30f); if (i == 2) girl.Sits = false; yield return Wait(34);
+            if (i < Things - 1) yield return Go(miller, 1.7f, On(Middle, 2.9f), On(Middle, 4.5f));
         }
         // Now only she stands there.
-        yield return Go(girl, 1.1f, On(-.2f, 6.0f), Front); girl.Look = MillPond.Middle;
-        yield return Go(miller, .9f, On(-3.35f, 2.9f), On(-3.05f, 4.0f)); miller.Look = girl.Feet; yield return Wait(70); girl.Look = miller.Feet; yield return Wait(170); miller.Look = MillPond.Middle; yield return Wait(70);
-        yield return Go(miller, .9f, On(Middle, 2.9f), Inside);
+        yield return Go(girl, 1.3f, On(-.2f, 6.0f), Front); girl.Look = MillPond.Middle;
+        yield return Go(miller, 1.15f, On(-3.35f, 2.9f), On(-3.05f, 4.0f)); miller.Look = girl.Feet; yield return Wait(70); girl.Look = miller.Feet; yield return Wait(120); miller.Look = MillPond.Middle; yield return Wait(70);
+        yield return Go(miller, 1.15f, On(Middle, 2.9f), Inside);
         // He does not shut anybody in, and waits until one is out.
         yield return () => { bool in_ = Doorway(w.Hunter.Feet); miller.Look = w.Hunter.Feet; return !in_; };
-        n.Shuts = true; w.Cue("door", Board, .8f); yield return () => n.Shut >= 1; w.Cue("wood", Board, .5f); girl.Look = MillPond.Middle; yield return Wait(110);
-        n.Dark = true; w.Cue("breath", Board, .3f); yield return Wait(150); n.Turns = true; yield return Wait(190);
+        n.Shuts = true; w.Cue("door", Board, .8f); yield return () => n.Shut >= 1; w.Cue("wood", Board, .5f); girl.Look = MillPond.Middle; yield return Wait(80);
+        n.Dark = true; w.Cue("breath", Board, .3f); yield return Wait(100); n.Turns = true; yield return Wait(110);
         yield return Go(girl, .85f, On(Middle - .3f, 6.2f), Corner, Clear, MillersDaughter.Bank); yield return () => w.Hour >= 20.05f;
     }
     /// <summary>The hour during that evening. It never goes back.</summary>
     private static void Sun(ProjectGame w, Now n)
     {
         n.Age++; if (n.From < 0 || w.Hour > 20.05f && n.From >= 5) return; float first = Math.Max(n.From, 16.7f), most = n.Dark ? 20.06f : 19.5f;
-        w.Hour = n.Age < 420 && n.From < 16.7f ? Math.Max(w.Hour > 20.06f ? 0 : w.Hour, Mix(n.From, first, Easing.Smooth(n.Age / 420f))) : Math.Max(w.Hour, Math.Min(most, Mix(first, 20.06f, Math.Clamp((n.Age - 420) / 4300f, 0, 1))));
-        if (n.Dark && w.Hour < 20.05f) w.Hour = Math.Min(20.06f, w.Hour + .0012f);
+        w.Hour = n.Age < 420 && n.From < 16.7f ? Math.Max(w.Hour > 20.06f ? 0 : w.Hour, Mix(n.From, first, Easing.Smooth(n.Age / 420f))) : Math.Max(w.Hour, Math.Min(most, Mix(first, 20.06f, Math.Clamp((n.Age - 420) / 3300f, 0, 1))));
+        if (n.Dark && w.Hour < 20.05f) w.Hour = Math.Min(20.06f, w.Hour + .0022f);
     }
     private static bool Doorway(Vector3 p) { var (x, z) = In(p); return MathF.Abs(x - Middle) < 1.2f && MathF.Abs(z - 3.6f) < 1.0f; }
     /// <summary>A point as metres along the front and out of the middle of the house.</summary>

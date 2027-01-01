@@ -261,6 +261,7 @@ internal static class Goals
     private static bool Ended(ProjectGame w, string id) => w.Fact("hunt." + id) is "killed" or "bound" or "settled";
     private static Goal? First(ProjectGame w)
     {
+        if (Sixtieth.Next(w) is { } paper) return paper;
         if (Bride.Waits(w)) return w.Fact("ape.terms") == ""
             ? new("bride.board", "[look] Take the paper about the bride from the board in Momiji", Town.Board(-.16f, 1.62f)) { Place = "momiji", Plain = "The board stands on the left in the street. Look at the paper in its middle and press [look]" }
             : new("bride.ride", "[look] Get into the red litter in the street", Bride.Stands + new Vector3(0, .9f, 0)) { Place = "momiji", Plain = "The litter stands in the middle of the street, behind the board" };
