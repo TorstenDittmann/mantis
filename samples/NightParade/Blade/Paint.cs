@@ -80,11 +80,11 @@ internal static class Paint
 
     /// <summary>The splash where a blade landed.</summary>
     /// <param name="age">Ticks since then.</param>
-    public static void Splashes(Canvas canvas, in Landed b, float age)
+    public static void Splashes(Canvas canvas, in Landed b, float age, float large = 1)
     {
         if (age is < 0 or >= Splash || b.Force < 3) return; var seen = canvas.Eye - b.At; float far = seen.Length(); if (far < .05f) return; seen /= far;
         // It is there at once, stands for a moment, and runs out into its fingers. From very near it is smaller, so that the one who was hit stays in sight.
-        float grown = 1 - MathF.Pow(1 - MathF.Min(1, (age + 1) / 4), 3), dry = Math.Clamp((age - 5) / (Splash - 5), 0, 1), size = (b.Heavy ? .62f : .50f) * Math.Clamp(far / 1.3f, .55f, 1.5f) * grown; int which = (int)(b.Tick % 3);
+        float grown = 1 - MathF.Pow(1 - MathF.Min(1, (age + 1) / 4), 3), dry = Math.Clamp((age - 5) / (Splash - 5), 0, 1), size = large * (b.Heavy ? .62f : .50f) * Math.Clamp(far / 1.3f, .55f, 1.5f) * grown; int which = (int)(b.Tick % 3);
         float near = MathF.Min(.30f, far * .3f), comes = b.Who?.Fills == true ? MathF.Min(.95f, far * .55f) : near; size *= (far - comes) / (far - near);
         // A great one has jaws, sleeves and gills before the place that was hit. There it comes farther towards the eyes, and looks as large as before.
         var at = b.At + seen * comes; var way = b.Way; var back = new Vector4(b.Ink.X * .30f, b.Ink.Y * .30f, b.Ink.Z * .34f, 1); var front = new Vector4(b.Ink * 1.25f, 1); float thin = 1 - dry * dry;
@@ -96,7 +96,7 @@ internal static class Paint
     /// <param name="first">The first of the batches they are made of.</param>
     public static void Outline(Canvas canvas, ProjectGame game, Foe foe, int first)
     {
-        if (game.Hunter.Blows is not { Count: > 0 } all || all[^1].Who != foe) return; var b = all[^1]; if (game.Tick - b.Tick + canvas.Turns is < 0 or >= 6) return; int last = canvas.Scene.Batches.Count; float wide = (b.Heavy ? .050f : .036f) * Math.Clamp(Vector3.Distance(canvas.Eye, b.At) / 1.5f, .6f, 4);
+        if (game.Hunter.Latest(foe) is not { } b) return; if (game.Tick - b.Tick + canvas.Turns is < 0 or >= 6) return; int last = canvas.Scene.Batches.Count; float wide = (b.Heavy ? .050f : .036f) * Math.Clamp(Vector3.Distance(canvas.Eye, b.At) / 1.5f, .6f, 4);
         for (int i = first; i < last; i++)
         {
             var batch = canvas.Scene.Batches[i]; if ((batch.Passes & RenderPass.Color) == 0 || batch.Mesh.Stored != null || batch.Mesh.Shading?.Shader.Vertex != null) continue;

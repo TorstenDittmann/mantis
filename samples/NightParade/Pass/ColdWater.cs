@@ -220,7 +220,9 @@ internal sealed class ColdWater : Hunt
         if (step == "knock") return ("Stay on the bench and be quiet", Bench); if (step != "fight" || n.Guest is not { } g) return null;
         if (g.Mood == GuestMood.Kneels) return w.Fact("water.sign.comb") == "" ? ("[look] Take what lies in the drain of the bath", comb.At()) : Right_(w) ? ("Decide what happens to her", g.Heart) : ("[scroll] Hold: cross out the name and write another", g.Heart);
         // Two lines for each half of the fight and no more: whoever is hunted cannot read a new one every second.
-        bool holds = g.Mood is GuestMood.Holds or GuestMood.Bitten;
+        bool holds = g.Mood is GuestMood.Holds or GuestMood.Bitten; if (holds && g.Has == "lamp") return ("[fire] Strike while she holds your light", g.Heart);
+        // Only a light that stands near her on the ground calls her. One that hangs, or was left on another road, is no help here.
+        if (w.Hunter.Lamp is { Yours: false, Lit: true, Hung: false, Where: LampAt.Ground } light && Far(light.At, g.Feet) < 14 && n.Stone == null && !holds && g.Mood != GuestMood.Freezes) return ("[low] Hold your breath, and she goes to your light", g.Heart);
         if (g.Second)
         {
             // Nothing is warm any more but a breath: the longer it was held, the longer she reaches into it.

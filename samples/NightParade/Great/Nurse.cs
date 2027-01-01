@@ -43,7 +43,7 @@ internal sealed class Nurse : Foe
         }
     }
     /// <summary>For the tests.</summary>
-    public int Cuts, Held, Blows; private Vector3 _from, _faced = new(0, 0, 1), _goes; private bool _met; private int _calls, _still;
+    public int Cuts, Held, Blows; private Vector3 _from, _faced = new(0, 0, 1), _goes; private bool _met; private int _calls, _still, _burnt = -1; private bool _scorched;
     /// <summary>In the grave.</summary>
     public bool Down; public float Gone_;
 
@@ -76,6 +76,7 @@ internal sealed class Nurse : Foe
         // ---- What grows. Two at a time, later more. Whoever cannot give any more has nothing left that grows.
         bool learns = Mood == Care.Sleeps; int most = learns || !fights || Spent || Mood == Care.Feeds ? 0 : Patient ? 2 : Late ? Nights > 2 ? 6 : 5 : Health < 74 ? 4 : 3, out_ = Roots_.Count(r => r.Mood is not (Creeps.Waits or Creeps.Withers)); foreach (var r in Roots_) { r.Turned = Mood == Care.Feeds; bool was = r.Mood == Creeps.Waits, holds = r.Mood == Creeps.Holds; r.Tick(Dark, Late && !Patient ? 1.40f : .92f, out_ < most, Patient); if (was && r.Alive) { out_++; if (Late && !Patient) Across(r)?.Begins(); } if (!holds && r.Mood == Creeps.Holds) Held++; r.Calm = learns; r.Keen = Late && !Patient; if (!fights && !learns && r.Alive) r.Dies(false); }
         if (h.JustSwung && (fights || learns)) { Creeper? best = null; int at = -1; float least = 9; foreach (var r in Roots_) { int k = r.Meets(); if (k >= 0 && Far(r.Line[k], h.Feet) < least) (best, at, least) = (r, k, Far(r.Line[k], h.Feet)); } if (best != null) Severs(best, at); }
+        if (fights) foreach (var r in Roots_) if (r.Catches() is >= 0 and var burns) Severs(r, burns, true);
         // ---- She herself.
         switch (Mood)
         {
@@ -87,11 +88,11 @@ internal sealed class Nurse : Foe
             // She lets go of the wall.
             case Care.Lets: if (Ticks == 24) { _w.Cue("roots-tear", Feet, 1.4f); _w.Quake(Feet, .5f); } if (Ticks == 60) { Feet = Roots.Bed(0, -7.4f); _from = Feet; } if (!Dark) { Go(Care.Stands); _w.Speak("“It is late,” she says. “I am going to bed.”", 320); } break;
             case Care.Stands:
-                if (Gift.Now(this)) { Go(Care.Feeds); Gift.Begins(this); break; } Turn(h.Feet, seen); if (Dark && !seen) Goes(); if (AtEdge) { Go(Care.Stops); Dark = false; foreach (var r in Roots_) r.Dies(false); _w.Cue("sap-beats", Roots.Middle, 1); break; }
+                if (Gift.Now(this)) { Go(Care.Feeds); Gift.Begins(this); break; } Turn(h.Feet, seen); if (Nights >= 2 && !Dark && !Spent && Ticks > 30 && h.Lamp.Yours && !h.Lamp.Taken) _w.Once("Her roots are dry wood. [lamp] Hold up your light and [fire] throw it.", 260); if (Dark && !seen) Goes(); if (AtEdge) { Go(Care.Stops); Dark = false; foreach (var r in Roots_) r.Dies(false); _w.Cue("sap-beats", Roots.Middle, 1); break; }
                 if (!Spent && Far(h.Feet, Feet) < 2.3f && !seen && Ticks > 40 && h.Act is not (Act.Down or Act.Thrown)) { Go(Care.Sweeps); _w.Cue("roots-grow", Heart, 1.2f); } break;
             case Care.Feeds: if (!Gift.Tick(this, Ticks, seen)) { Turns = 1; Go(Care.Stands); } break;
             case Care.Sweeps: if (seen && Ticks < Winds) { Ticks--; if (++_calls > 200) { _calls = 0; Go(Care.Stands); } break; } if (Ticks > Winds + Blow + 40) Go(Care.Stands); break;
-            case Care.Reels: if (Ticks > (Patient ? 110 : 74)) Go(Care.Stands); break;
+            case Care.Reels: if (Ticks > (_scorched ? 150 : Patient ? 110 : 74)) Go(Care.Stands); break;
             case Care.Stops: Turn(Roots.Grave, seen); break;
         }
         // Face to face one would see only her cloth. She gives way for nobody, so the hunter does.
@@ -103,9 +104,9 @@ internal sealed class Nurse : Foe
     private Creeper? Front(int side) => Roots_.Where(r => r.Mood == Creeps.Waits).OrderByDescending(r => side * Dot(Unit(Flat(Roots.Foot(r.Gap, .5f) - _w.Hunter.Feet)), Unit(Flat(_w.Hunter.Sight)))).FirstOrDefault();
     /// <summary>In the second half they come in pairs from opposite sides, so that whoever turns to one calls the other.</summary>
     private Creeper? Across(Creeper one) { var way = Unit(Flat(Roots.Foot(one.Gap, .5f) - Roots.Middle)); Creeper? best = null; float least = -.2f; foreach (var r in Roots_) if (r.Mood == Creeps.Waits && Dot(Unit(Flat(Roots.Foot(r.Gap, .5f) - Roots.Middle)), way) is var d && d < least) (best, least) = (r, d); return best; }
-    private void Severs(Creeper r, int at)
+    private void Severs(Creeper r, int at, bool fire = false)
     {
-        float cost = r.Worth * (r.Mood == Creeps.Holds ? .4f : Patient ? 1.4f : 1); /* It has drunk from you, and she has that already. */ r.Cut(at); Cuts++; _still = 0; _w.Stop(cost > 6 ? 4 : 2); if (cost < 2.5f) { _w.Once("It was short. It has cost her nothing, and it will come back.", 300); return; }
+        float cost = r.Worth * (r.Mood == Creeps.Holds ? .4f : Patient ? 1.4f : 1); /* It has drunk from you, and she has that already. */ if (fire) { cost *= 1.6f; _w.Once("The fire runs along the root to where it came from.", 200); } r.Cut(at, fire); Cuts++; _still = 0; _w.Stop(cost > 6 ? 4 : 2); if (cost < 2.5f) { _w.Once("It was short. It has cost her nothing, and it will come back.", 300); return; }
         Roots.Of(_w).Flinch = 40; if (!Late) Health = MathF.Max(50, Health - cost); else { Health -= cost * .62f; if (Health <= 0) { Health = 0; Spent = true; foreach (var o in Roots_) o.Dies(false); _w.Tell("Nothing grows any more.", 260); } } _w.Once("All that it had grown came out of her.", 300);
     }
 
@@ -128,13 +129,16 @@ internal sealed class Nurse : Foe
     public override void Touch()
     {
         var h = _w.Hunter; if (_met) return; bool wall = Mood == Care.Reaches, room = Mood == Care.Sweeps; int hits = wall ? Reach : Winds; if (!wall && !room || Ticks < hits || Ticks > hits + Blow) return; var to = Flat(h.Feet - Feet); if (Length(to) > (wall ? 3.0f : 2.55f) || Dot(Unit(to), Ahead) < .35f) return;
-        var a = h.Struck(wall ? 13 : 16, Feet, true, wall ? "nurse.hand" : "nurse.sweep"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried && room) Go(Care.Reels);
+        var a = h.Struck(wall ? 13 : 16, Feet, true, wall ? "nurse.hand" : "nurse.sweep"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried && room) { Go(Care.Reels); _scorched = false; }
     }
 
     public override Blade.Coat Wears(int part) => Blade.Coat.Wood; public override Blade.Drift? Drifts => Blade.Drift.Earth; public override float Recoils => .9f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
-        if (!Hostile) return 0; _w.Cue("roots-cut", at, .7f); Hurt[part] += force; if (Mood == Care.Reels && Late && !Spent) { float cost = MathF.Min(force * .4f, 9); Health = MathF.Max(1, Health - cost); return cost; }
+        if (!Hostile) return 0;
+        // She is wood, and dry. Oil that burns on her she tears off with both hands, once in each darkness, and that long she stands open.
+        if (how == "fire") { _w.Cue("roots-tear", at, 1); Hurt[part] += force; Roots.Of(_w).Flinch = 40; bool first = _burnt != Nights; _burnt = Nights; if (!first || Spent) return .1f; float burns = force * .7f; Health = MathF.Max(Late ? 1 : 50, Health - burns); if (Late && Mood is Care.Stands or Care.Sweeps) { Go(Care.Reels); _scorched = true; _w.Once("She tears at the fire with both hands. Now.", 160); } return burns; }
+        _w.Cue("roots-cut", at, .7f); Hurt[part] += force; if (Mood == Care.Reels && Late && !Spent) { float cost = MathF.Min(force * .4f, 9); Health = MathF.Max(1, Health - cost); return cost; }
         _w.Once("The cut has closed again while you looked at it.", 300); return .1f;
     }
 
@@ -163,7 +167,7 @@ internal sealed class Nurse : Foe
             case Care.Stands: p = Nights % 2 == 0 ? NursePose.Walk : NursePose.Stand; p.Front = _goes == Edge || Spent ? Gaze(Roots.Grave + new Vector3(0, .3f, 0)) : Gaze(h.Eyes); p.Tilt = .16f * MathF.Sin(Nights * 2.3f); float s = Nights % 2 == 0 ? 1 : -1; p.FootL.Z -= .10f * s; p.FootR.Z += .10f * s; quick = Dark ? .5f : .25f; break;
             case Care.Sweeps: float draw = S(t / Winds), hit = S((t - Winds + 3) / 6), home = S((t - Winds - 14) / 26); p = NursePose.Stand; p.Front = Gaze(h.Eyes); p.WristR = Vector3.Lerp(Vector3.Lerp(new(.46f, 1.34f, .10f), new(-.42f, .92f, -.46f), hit), p.WristR, home); p.AlongR = Vector3.Lerp(new(.5f, .7f, .2f), new(-.9f, -.1f, -.5f), hit); p.Twist = (.55f * draw * (1 - hit) - .65f * hit) * (1 - home); p.Spine = new(.10f * draw * (1 - hit), 1, .05f - .40f * hit * (1 - home)); quick = hit > .05f ? .55f : .13f; shut = .1f; break;
             case Care.Feeds: float gives = S((t - 8) / 44), stride = SinCos(Gift.Walked * 7.4f).Sin * (t > NurseGift.Asks ? 1 : 0); p = NursePose.Stand; p.Front = Gaze(h.Eyes); p.Tilt = .20f; p.Spine = new(.03f, 1, -.18f - .10f * gives); p.WristR = Vector3.Lerp(p.WristR, new(.270f, 1.130f, -.470f), gives); p.AlongR = Vector3.Lerp(p.AlongR, new(-.10f, -.42f, -1), gives); p.PalmR = Vector3.Lerp(p.PalmR, NursePose.Gives.PalmR, gives); p.ElbowR = NursePose.Gives.ElbowR; p.CurlR = .34f; p.FootL.Z -= .13f * stride; p.FootR.Z += .13f * stride; quick = .22f; shut = .12f; smile = .8f; break;
-            case Care.Reels: float push = S(t / 8) * (1 - S((t - 40) / 30)); p = NursePose.Stand; p.Spine = new(.12f, 1, .34f * push - .15f); p.Front = new(.2f, .25f, -1); p.WristL = new(-.44f, 1.05f, -.05f); p.WristR = new(.47f, 1.12f, .02f); quick = .3f; shut = .6f; break;
+            case Care.Reels: float push = _scorched ? .55f * S(t / 8) * (1 - S((t - 118) / 30)) * (1 + .35f * MathF.Sin(t * .42f)) : S(t / 8) * (1 - S((t - 40) / 30)); p = NursePose.Stand; p.Spine = new(.12f, 1, .34f * push - .15f); p.Front = new(.2f, .25f, -1); p.WristL = new(-.44f, 1.05f, -.05f); p.WristR = new(.47f, 1.12f, .02f); quick = .3f; shut = .6f; break;
             case Care.Stops: p = NursePose.Looks; quick = .5f; shut = .55f; smile = .85f; break;
             case Care.Falls: float sink = S(t / 80); p = NursePose.Looks; p.Hips = Vector3.Lerp(p.Hips, new(0, .20f, .12f), sink); p.Spine = Vector3.Lerp(p.Spine, new(.2f, .35f, -1), sink); p.Waist = Vector3.Lerp(p.Waist, new(.05f, .7f, -1), sink); p.Front = new(0, -1, -.3f); p.KneeL = new(-.5f, .4f, -1); p.KneeR = new(.5f, .3f, -1); quick = .12f; shut = 1; Gone_ = MathF.Min(1, Gone_ + .008f); break;
             case Care.Lies: p = NursePose.Stand; p.Spine = new(0, 1, .02f); p.Front = new(.25f, -.10f, -1); p.WristL = new(-.090f, 1.020f, -.150f); p.WristR = new(.080f, .980f, -.165f); p.AlongL = new(.9f, .2f, -.1f); p.AlongR = new(-.9f, .15f, -.1f); p.PalmL = p.PalmR = new(0, 0, 1); quick = 1; shut = 1; smile = 1; break;

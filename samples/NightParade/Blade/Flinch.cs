@@ -23,10 +23,10 @@ internal readonly record struct Flinch(float Head, float Hand, float Step, Vecto
 
     public static Flinch Of(Canvas canvas, ProjectGame game, Foe foe, float tall = 1)
     {
-        var blows = game.Hunter.Blows; for (int i = blows.Count - 1; i >= 0; i--)
+        if (game.Hunter.Latest(foe) is { } b && !(b.Hard && !b.Heavy))
         {
-            var b = blows[i]; if (b.Who != foe || b.Hard && !b.Heavy) continue; float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Lasts) return default; static float Ease(float x) => Easing.Smooth(Math.Clamp(x, 0, 1));
-            float much = b.Heavy ? 1 : .5f; var ahead = Vector3.Normalize(foe.Ahead with { Y = 0 } + new Vector3(0, 0, 1e-5f)); var left = -Exact.Right(ahead); var away = (b.At - game.Hunter.Eyes) with { Y = 0 };
+            float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Lasts) return default; static float Ease(float x) => Easing.Smooth(Math.Clamp(x, 0, 1));
+            float much = b.Heavy ? 1 : .5f; var ahead = Vector3.Normalize(foe.Ahead with { Y = 0 } + new Vector3(0, 0, 1e-5f)); var left = -Exact.Right(ahead); var away = b.By == Tool.Blade ? (b.At - game.Hunter.Eyes) with { Y = 0 } : default;
             var way = b.Way with { Y = 0 } + (away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : -ahead) * .75f; way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : -ahead;
             // The place on the body, as it was when the steel was there. A cut in the leg or the head does not pull the hand there, it stays at the ribs.
             float side = Math.Clamp(b.On.X / tall, -.13f, .13f), up = Math.Clamp((b.At.Y - foe.Feet.Y) / tall, .86f, 1.16f);

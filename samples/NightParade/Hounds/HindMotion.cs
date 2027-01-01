@@ -26,6 +26,8 @@ internal sealed class HindMotion
 
     private struct Hoof { public Vector3 Down, From, At; public float Step; public bool Air; }
     private readonly Hoof[] _hooves = new Hoof[4]; private readonly float[] _ears = new float[2];
+    /// <summary>How far down her mouth is, from 0 to 1, in this tick and in the one before.</summary>
+    public float Grazed => _graze; public float GrazedBefore { get; private set; }
     private bool _started; private int _tick; private float _speed, _phase, _go, _graze, _alert, _flight, _look, _up, _stamp, _skid;
     private static readonly float[] Walks = [.75f, .25f, .5f, 0], Bounds = [.42f, .50f, 0, .07f];
     private static float Turned(float a) => a - Round(a / Tau) * Tau;
@@ -36,7 +38,7 @@ internal sealed class HindMotion
 
     public void Tick(HindIntent it, Func<Vector3, Vector3> floor)
     {
-        _tick++; Landed.Clear(); Bones.CopyTo(Before.AsSpan()); PlaceBefore = Place; bool jumped = !_started || Vector3.Distance(it.Feet, Place.At) > 1.5f; _started = true;
+        _tick++; GrazedBefore = _graze; Landed.Clear(); Bones.CopyTo(Before.AsSpan()); PlaceBefore = Place; bool jumped = !_started || Vector3.Distance(it.Feet, Place.At) > 1.5f; _started = true;
         var moved = jumped ? default : it.Feet - Place.At; Place = (it.Feet, it.Yaw); if (jumped) PlaceBefore = Place;
         float time = _tick / 60f, pace = new Vector2(moved.X, moved.Z).Length() * 60; void To(ref float x, float want, float share) => x = jumped ? want : x + (want - x) * share;
         To(ref _skid, it.Skid, .22f); if (it.Skid > .1f) pace = 0;

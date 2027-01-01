@@ -118,7 +118,7 @@ public sealed partial class ProjectGame
                 game.Running?.Draw(game, _canvas); Tale.Round.Moon(_canvas, game, first); Weight.Of("contract", Scene);
             }
             Great.Binding.Draw(_canvas, game, right, up, front); Weight.Of("binding", Scene);
-            Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); LastCut.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
+            Blood.Draw(_canvas, game); Ablaze.Draw(_canvas, game); Tufts.Draw(_canvas, game); LastCut.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) { Cats.Draw(game, _canvas); Weight.Part("Cats", Scene); Vixen.Draw(game, _canvas); Weight.Part("Vixen", Scene); Tarn.Draw(game, _canvas); Weight.Part("Tarn", Scene); Kuzuha.Draw(game, _canvas); Weight.Part("Kuzuha", Scene); Coldfire.Draw(game, _canvas); Weight.Part("Coldfire", Scene); Whiteout.Draw(game, _canvas); Weight.Part("Whiteout", Scene); Roadside.Draw(game, _canvas); Weight.Part("Roadside", Scene); Company.Draw(game, _canvas); Weight.Part("Company", Scene); } Weight.Of("dog", Scene);
             SwimShape.Draw(_canvas, game); RopeShape.Draw(_canvas, game); Shoal.Draw(game, _canvas); if (!Pass.Roots.Under(pose.Eye)) _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas); Waters.Mirrors(Scene, pose.Eye);
             _air.Finish(_canvas, game); SwimShape.Sky(_canvas, game); Weight.Of("water and air", Scene);

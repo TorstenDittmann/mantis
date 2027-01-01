@@ -34,7 +34,7 @@ internal static class Goals
     /// <summary>Whether the player wants to see any of it. The menu turns it off.</summary>
     internal static bool Shown = true;
 
-    private sealed class Now { public int Drills; public long Drilled = -99999; public Goal? Goal; public long At = -999, Since, Done; public string Did = "", Before = ""; public long Opened; public float Best = 1e9f, Foe = 1e9f; public List<Vector3> Way = []; public Vector3 To; public int Leg; public long Laid; public string Chose = "", Lies = ""; public long Looked = -999; public readonly Dictionary<string, int> Turns = []; public Vector3? Out; public readonly HashSet<string> Left = []; public string Meets = "", Sees = ""; public long Met, SeenAt; public string Story = ""; public long Told; public readonly Dictionary<string, long> Spent = []; public long Shut = -1; public float Until; public readonly Dictionary<string, int> Had = []; public string Step = ""; }
+    private sealed class Now { public long Tried = -99999; public int Drills; public long Drilled = -99999; public Goal? Goal; public long At = -999, Since, Done; public string Did = "", Before = ""; public long Opened; public float Best = 1e9f, Foe = 1e9f; public List<Vector3> Way = []; public Vector3 To; public int Leg; public long Laid; public string Chose = "", Lies = ""; public long Looked = -999; public readonly Dictionary<string, int> Turns = []; public Vector3? Out; public readonly HashSet<string> Left = []; public string Meets = "", Sees = ""; public long Met, SeenAt; public string Story = ""; public long Told; public readonly Dictionary<string, long> Spent = []; public long Shut = -1; public float Until; public readonly Dictionary<string, int> Had = []; public string Step = ""; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>A game begins. Whoever goes on with a saved one is told in one sentence where they were.</summary>
@@ -206,6 +206,8 @@ internal static class Goals
     private static Goal? Open(ProjectGame w)
     {
         if (Wanted(w) is { } wanted) return wanted; if (Picked(w) is { } picked) return picked; if (First(w) is { } first) return first;
+        // What the hands have just learnt is tried out first, close by.
+        var mine = Of(w); int went = (int)Math.Min(12, w.Tick - mine.Tried); mine.Tried = w.Tick; if (Tried.Next(w, went) is { } tries) return tries;
         if (w.Fact("parade.end") == "" && (Eve.Cut(w) || Eve.Called(w))) return Hut(w);
         if (Homes.TwoHares.Next(w) is { } hare) return Put(w, "hares", hare)! with { Near = true };
         // A story of the land that one has begun and still stands beside.
