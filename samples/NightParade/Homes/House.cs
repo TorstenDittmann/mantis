@@ -12,6 +12,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     internal static System.Collections.Concurrent.ConcurrentBag<(string Id, string What, double Ms, int Thousands)>? Took;
     /// <summary>From this distance on all its looks lie on one picture, so that it is one mesh instead of one for each look. Its shadow always is, when it has a plain copy.</summary>
     public float Joined = radius + 20;
+    /// <summary>For a copy that is never seen from nearer than so many metres: its one mesh has no more corners than one tells apart from there.</summary>
+    public float From;
     // Places that are still far away are made beside the game, so each copy is behind one reference, and all behind one lock.
     private sealed record Copy((Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Meshes);
     private Copy? _plain, _joined, _whole, _made;
@@ -21,7 +23,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         if (Volatile.Read(ref copy) is { } was) return was.Meshes;
         lock (this)
         {
-            if (copy is { } now) return now.Meshes; long began = System.Diagnostics.Stopwatch.GetTimestamp(); Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); var ready = new Copy((shell.Done(far, casts), fine.Done(far, casts), inside.Done(far, casts))); foreach (var mesh in (Mesh[])[.. ready.Meshes.Shell, .. ready.Meshes.Fine, .. ready.Meshes.Inside]) if (casts || far) mesh.CompressCpuCopy(); else mesh.DropCpuCopy(); Volatile.Write(ref copy, ready); if (Weight.Took != null) Weight.Waited(id + " " + what, began);
+            if (copy is { } now) return now.Meshes; long began = System.Diagnostics.Stopwatch.GetTimestamp(); Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); Mesh[] Ready(Maker m) { var all = m.Done(far, casts); return far && From > 0 ? [.. all.Select(one => Lean.Distant(one, From))] : all; } var ready = new Copy((Ready(shell), Ready(fine), Ready(inside))); foreach (var mesh in (Mesh[])[.. ready.Meshes.Shell, .. ready.Meshes.Fine, .. ready.Meshes.Inside]) if (casts || far) mesh.CompressCpuCopy(); else mesh.DropCpuCopy(); Volatile.Write(ref copy, ready); if (Weight.Took != null) Weight.Waited(id + " " + what, began);
             Took?.Add((id, what, System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds, (shell.Triangles + fine.Triangles + inside.Triangles) / 1000));
             if (Show.Stage != null) Console.Error.WriteLine($"{id}, {what}: {shell.Triangles / 1000}k triangles outside, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside, {ready.Meshes.Shell.Length + ready.Meshes.Fine.Length + ready.Meshes.Inside.Length} draws"); return ready.Meshes;
         }
