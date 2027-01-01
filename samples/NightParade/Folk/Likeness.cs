@@ -109,6 +109,9 @@ internal sealed partial class Likeness
         ["mosuke"] = (new(.050f, .046f, .042f, .50f), new(.48f, .47f, .44f, .60f), new(.390f, .222f, .138f)),
         ["tazu"] = (new(.022f, .018f, .015f, .46f), new(.36f, .35f, .33f, .22f), new(.395f, .220f, .132f)),
         ["kinu"] = (new(.014f, .011f, .010f, .38f), new(.10f, .09f, .08f, -.60f), new(.485f, .300f, .200f)),
+        // The brides of four autumns, whom nobody has seen since. The sun has not reached them for a while.
+        ["bride-first"] = (new(.022f, .018f, .015f, .46f), new(.36f, .35f, .33f, .10f), new(.500f, .330f, .245f)), ["bride-second"] = (new(.016f, .011f, .008f, .40f), new(.10f, .09f, .08f, -.60f), new(.520f, .345f, .255f)),
+        ["bride-third"] = (new(.014f, .011f, .010f, .38f), new(.10f, .09f, .08f, -.60f), new(.550f, .365f, .270f)), ["bride-fourth"] = (new(.020f, .013f, .009f, .44f), new(.10f, .09f, .08f, -.60f), new(.560f, .370f, .275f)),
         ["doan"] = (new(.030f, .027f, .024f, .50f), new(.46f, .45f, .43f, .60f), new(.440f, .262f, .168f)),
         ["ine"] = (new(.080f, .076f, .070f, .44f), new(.64f, .63f, .60f, 1.12f), new(.500f, .322f, .220f)),
         ["sakon"] = (new(.021f, .017f, .014f, .40f), new(.42f, .41f, .39f, .34f), new(.435f, .272f, .184f)),
@@ -139,6 +142,11 @@ internal sealed partial class Likeness
         ["oyuki"] = new(false, .92f, default, default, default, new(.045f, .050f, .075f, .74f)),
         // The white one that was sewn for the bride of this year, over red, as a bride wears it.
         ["chiyo"] = new(false, 1.02f, new(.49f, .458f, .400f, .60f), new(.58f, .555f, .50f, 0), new(3, .040f, .10f, .55f), new(.52f, .49f, .44f, .60f)),
+        // Those before her. The white has lain in the forest with them.
+        ["bride-first"] = new(false, 1.03f, new(.30f, .285f, .25f, .60f), new(.42f, .40f, .36f, 0), new(3, .040f, .10f, .55f), new(.36f, .34f, .30f, .60f), 1.05f, 1, 1, 1, "bride"),
+        ["bride-second"] = new(false, .99f, new(.33f, .31f, .275f, .60f), new(.42f, .40f, .36f, 0), new(3, .040f, .10f, .55f), new(.36f, .34f, .30f, .60f), 1.0f, 1, 1, 1, "bride"),
+        ["bride-third"] = new(false, .97f, new(.35f, .33f, .29f, .60f), new(.42f, .40f, .36f, 0), new(3, .040f, .10f, .55f), new(.36f, .34f, .30f, .60f), .96f, 1, 1, 1, "bride"),
+        ["bride-fourth"] = new(false, 1.00f, new(.37f, .35f, .305f, .60f), new(.42f, .40f, .36f, 0), new(3, .040f, .10f, .55f), new(.36f, .34f, .30f, .60f), .97f, 1, 1, 1, "bride"),
         ["tadasuke"] = new(true, 1.10f, new(.030f, .024f, .022f, .66f), new(.060f, .050f, .042f, 0), new(1, .010f, .15f, 0), new(.10f, .085f, .070f, .70f), 1.1f, 1f, 0.985f, 1.05f),
         ["genzo"] = new(true, 1.11f, new(.032f, .045f, .078f, .84f), new(.05f, .065f, .10f, 0), new(0, .02f, 1, 0), new(.050f, .038f, .028f, .80f), 1.15f, 0.97f, 1.035f, 1f),
         ["otama"] = new(false, 1.03f, new(.185f, .075f, .038f, .74f), new(.095f, .042f, .028f, 0), new(2, .026f, .35f, 0), new(.045f, .055f, .040f, .70f), 1.07f, 1f, 1.055f, 0.975f),
@@ -264,6 +272,7 @@ internal sealed partial class Likeness
         "goro" => "yohei", "tami" => "tazu", "aunt" => "umeno", "carter" => "heita",
         "wheel" => "dokai",
         "nure" => "yuki",
+        "bride-first" => "tazu", "bride-second" => "haru", "bride-third" => "kinu", "bride-fourth" => "wife",
         "nurse" => "ine",
         _ => name
     };
@@ -323,6 +332,7 @@ internal sealed partial class Likeness
         if (wet && Bathers.ContainsKey(who.Name)) parts.RemoveAll(p => p.Name == "throat");
         int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); if (!Shorn(who.Name) && who.Name is not ("monk" or "front" or "washer")) foreach (var hair in Combed(who, level, wet)) parts.Add(new(hair.Shading == who.Veil ? "veil" : "hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
         if (kind == Kind.Bathing) parts.AddRange(Bathed(who, from, head, rest, level)); if (kind == Kind.Out && Outfits[who.Name].Straw is ("hat" or "hood" or "ferry" or "salt" or "road") && who.Name != "tenzo") parts.Add(Outfits[who.Name].Straw != "hood" ? Winter.Hat(head, rest, level, Outfits[who.Name].Straw == "ferry" ? .295f : .245f) : Winter.Hood(head, rest, level));
+        if (kind == Kind.Out && Outfits[who.Name].Straw == "bride") parts.Add(Winter.Silk(head, rest, level));
         if (kind != Kind.Bathing && (OfShore(who.Name) || who.Name == "priest")) parts.AddRange(Tied(who, from, head, rest, level));
         // A comb, a pin and a cord, whose colours lie in the model.
         foreach (var worn in Rig($"folk_{who.Made}_hair").Parts.Skip(1).Where(p => !p.Name.StartsWith("helm", StringComparison.Ordinal) && (level < 2 || p.Name == "scarf"))) { var small = level == 0 ? worn.Mesh : MeshReducer.Simplify(new Mesh(worn.Mesh.Vertices, worn.Mesh.Indices), (worn.Name, level) switch { ("scarf", 1) => 2600, ("scarf", _) => 500, _ => 500 }); int on = worn.Name == "scarf" ? from.FindBone("neck") : head; Matrix4x4.Invert(Worlds([.. from.Bones])[on], out var still); parts.Add(new(worn.Name, worn.Name == "scarf" ? new Mesh(small.Vertices, small.Indices) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.150f, .052f, .022f, .93f)).With("other", new Vector4(.105f, .040f, .020f, 0)).With("cut", new Vector4(0, .02f, .5f, 0)) } : new Mesh(small.Vertices, small.Indices) { Material = Lacquer }, [on], [still], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), small.Vertices.Length)], [])); }
@@ -523,7 +533,7 @@ internal sealed partial class Likeness
         Vertex[] Fresh(SkinPart part, Vertex[] now) => Young(from, part, now, who.Name);
         foreach (var part in from.Parts.Where(p => p.Name != "tail")) parts.Add(Wear(from, part, m => new(Fresh(part, Tucked(part.Name, m)), Shown(part.Name, m)) { Shading = part.Name switch { "silk" => silk, "belt" or "knot" => belt, "cord" => cord, "shirt" => under, "sock" or "tabi" => cotton, "comb" => wood, _ => who.Flesh } }));
         if (ragged) Ragged(parts, from, who); else if (shore) Shore(parts, from, who, sits); if (tied) { int i = parts.FindIndex(p => p.Name == "silk"); parts[i] = Hitched(parts[i], from, .22f); } if (!sits && !ragged && Built(who) is { Short: > 0 } legs) Calves(parts, from, who, joints, legs.Leg, who.Name == "genzo" ? new(.030f, .034f, .052f, .9f) : new(.052f, .060f, .095f, .9f), legs.Wound); if (Built(who) is { Apron: true } && !ragged && !sits) Aproned(parts, from, true);
-        if (own.Straw is not ("" or "shore" or "salt" or "road") && !sits && who.Name != "kinu") { if (own.Straw is not ("rain" or "ferry")) parts.AddRange(Winter.Boots(from, Worlds([.. from.Bones]), level)); parts.Add(Winter.Cape(from, Worlds([.. from.Bones]), from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, name_: who.Name, low: own.Straw == "ferry" ? -.08f : 0, gap: own.Straw == "ferry" ? 1.12f : .07f)); }
+        if (own.Straw is not ("" or "shore" or "salt" or "road" or "bride") && !sits && who.Name != "kinu") { if (own.Straw is not ("rain" or "ferry")) parts.AddRange(Winter.Boots(from, Worlds([.. from.Bones]), level)); parts.Add(Winter.Cape(from, Worlds([.. from.Bones]), from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, name_: who.Name, low: own.Straw == "ferry" ? -.08f : 0, gap: own.Straw == "ferry" ? 1.12f : .07f)); }
         // Whoever sits down outside keeps the cape on, and it stands on the ground around him.
         if (caped) { var at = Worlds([.. from.Bones]); parts.Add(Winter.Cape(from, at, from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, who.Name, 1.225f - at[from.FindBone("neck")].Translation.Y)); }
         if (!sits && level < 2 && own.Straw is ("" or "rain" or "shore" or "ferry" or "salt" or "road")) parts.AddRange((ragged ? 1 : 2) is var shoes ? Sandals.Under(from, Worlds([.. from.Bones]), Vector3.Lerp(own.Belt.AsVector3(), new(.05f, .02f, .02f), .5f), false).Skip(2 - shoes) : []);
