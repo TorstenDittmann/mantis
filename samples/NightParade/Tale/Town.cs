@@ -160,7 +160,7 @@ internal sealed class Homecoming : Hunt
         {
             if (n.Sits < 0 && !n.Open && w.Dog.Mood is not Hounds.Dogs.Away && Far(w.Dog.Feet, w.Hunter.Feet) < 14) yield return new("home.dog", old.Feet + new Vector3(0, 1.0f, 0), "Send the dog to her side", g => { Of(g).Sits = 0; g.Cue("pant", g.Dog.Feet, .5f); }) { Reach = 3.2f };
             else if (n.Shut && n.Knocks < 2) yield return new("home.again", Town.Knock(true), n.Knocks == 0 ? "Knock once more" : "Knock again, and louder", g => { Of(g).Knocks++; g.Cue("knock", Town.Suma, Of(g).Knocks == 1 ? .8f : 1.3f); }) { Reach = 3.0f };
-            else if (n.Open && !n.Arm) yield return new("home.arm", old.Feet + new Vector3(0, 1.0f, 0), "Hold out your arm to her for the step", g => { Of(g).Arm = true; g.Cue("cloth", g.Hunter.Eyes, .6f); }) { Reach = 3.0f };
+            else if (n.Open && !n.Arm) yield return new("home.arm", old.Feet + new Vector3(0, 1.0f, 0), "Hold out your arm to her for the step", g => { Of(g).Arm = true; g.Cue("cloth", g.Hunter.Eyes, .6f); g.Cue("arm-out", old.Feet + new Vector3(0, 1, 0), .8f); }) { Reach = 3.0f };
             yield break;
         }
         if (!n.With) { yield return new("home.with", old.Feet + new Vector3(0, 1.35f, 0), "Walk with her", g => Of(g).With = true) { Reach = 2.8f }; yield break; }

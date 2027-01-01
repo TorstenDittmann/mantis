@@ -31,6 +31,6 @@ internal static class Jobs
     /// <summary>The one that the goal leads to now, chosen or not.</summary>
     internal static string Leads(ProjectGame w) { if (Want(w) is { Length: > 0 } want) return want; string id = Goals.Current(w)?.Id ?? ""; if (id.StartsWith("bride.")) return "ape"; return id.StartsWith("open.") && Known.ContainsKey(id[5..]) ? id[5..] : id.Split('.')[0]; }
     /// <summary>Choose it, or leave it again. Somebody who has pointed at a place on the map before wants this now.</summary>
-    internal static void Choose(ProjectGame w, string id) { w.Facts.Remove("goal.pick"); if (Want(w) == id) w.Facts.Remove("goal.want"); else w.Facts["goal.want"] = id; Goals.Again(w); w.Cue("brush", w.Hunter.Eyes, .6f); }
+    internal static void Choose(ProjectGame w, string id) { w.Facts.Remove("goal.pick"); bool takes = Want(w) != id; if (takes) w.Facts["goal.want"] = id; else w.Facts.Remove("goal.want"); Goals.Again(w); w.Cue("brush", w.Hunter.Eyes, .6f); if (takes) w.Cue("contract-taken", w.Hunter.Eyes, .8f); }
     internal static string When((float From, float To)? hours) => hours switch { null => "at any hour", { From: > 14 and < 17.6f } => "in the evening", { From: > 17.5f } => "by night", _ => "by day" };
 }
