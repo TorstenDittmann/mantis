@@ -59,6 +59,7 @@ public sealed partial class ProjectGame
         ("guidepost:board@9", false, [20]),
         ("hunt:parade:row:wet@23.4", true, [200]),
         ("hunt:parade:place@23.4", true, [200, 700]),
+        ("tower:head@20", false, [30]),
         ("hunt:parade:dark:large@4.1", true, [328]),
         ("left:shed@15", false, [20]),
         ("hunt:bath:knock@21.8", true, [60, 330]),

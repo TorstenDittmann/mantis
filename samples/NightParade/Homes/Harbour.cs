@@ -21,7 +21,14 @@ internal static class Harbour
     internal static readonly (float X, float Z, float Turn, int Kind, float Size)[] Huts = [(30, -53, 2.75f, 2, 1), (42, -46, 3.45f, 0, 1.04f), (7, -71, .30f, 0, 1), (-5, -77, -.20f, 1, 1.12f), (-26, -63.5f, .55f, 1, 1), (-43, -67, -.15f, 2, 1.1f)];
     internal static readonly (float X, float Z, int Kind)[] Flags = [(3.9f, -38.4f, 0), (-4.4f, -39.2f, 1), (28.5f, -60.5f, 1), (-26.8f, -41.8f, 2)];
     internal static readonly Vector2 Light = new(31, -34.5f);
-    private const float Grand = 1.5f, Foot = 2.7f, Deck = 8.6f, Lamp = Deck + 1.25f, Floor = .9f;
+    internal const float Grand = 1.5f, Foot = 2.7f, Deck = 8.6f; private const float Lamp = Deck + 1.25f, Floor = .9f;
+
+    /// <summary>A point of the tower in the world. X runs to the left of who looks out to sea, Z out to sea, and Y from the ground up, all before it was made larger.</summary>
+    internal static Vector3 Up(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), _tower.Value);
+    private static readonly Lazy<Matrix4x4> _tower = new(() => Set(On(Light.X, Light.Y), 0, Grand));
+    /// <summary>Where its lamp hangs, and how bright it is now, from 0 to 1.</summary>
+    internal static Vector3 LampAt => Up(0, Lamp, 0);
+    internal static float Lit(ProjectGame w) => LightTower.Burns(w) * Dark(w.Hour);
 
     private static Vector3 On(float x, float z, float up = 0) { var p = Amagaura.On(x, 0, z); return p with { Y = Ground.Height(p.X, p.Z) + up }; }
     private static Matrix4x4 Set(Vector3 at, float turn, float size = 1) => Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(Amagaura.Turn + turn) * Matrix4x4.CreateTranslation(at);
@@ -82,7 +89,7 @@ internal static class Harbour
             foreach (int s in (int[])[-1, 1]) m.Log(Post, T(new(s * Half(high), high, Half(high))), T(new(-s * Half(Deck) * .9f, Deck, Half(Deck))), .07f, .06f, default, Tone(), .04f, 6);
             foreach (float x in (float[])[-1, 0, 1]) m.Timber(Post, T(new(x * .9f, Deck - .75f, Half(Deck) - .1f)), T(new(x * 1.7f, Deck, 1.78f)), .10f, .12f, null, Tone());
             // The rail of the gallery.
-            foreach (float y in (float[])[.45f, .85f]) m.Log(Post, T(new(-1.98f, Deck + y, 1.78f)), T(new(1.98f, Deck + y, 1.78f)), .045f, .04f, default, Tone(1, .3f), .03f, 6); for (int i = 0; i < 4; i++) m.Timber(Post, T(new(-1.78f + i * 1.187f, Deck, 1.78f)), T(new(-1.78f + i * 1.187f, Deck + .95f, 1.78f)), .10f, .10f, null, Tone());
+            foreach (float y in (float[])[.45f, .85f]) if (side != 2) m.Log(Post, T(new(-1.98f, Deck + y, 1.78f)), T(new(1.98f, Deck + y, 1.78f)), .045f, .04f, default, Tone(1, .3f), .03f, 6); else foreach (int s in (int[])[-1, 1]) m.Log(Post, T(new(s * 1.98f, Deck + y, 1.78f)), T(new(s * .56f, Deck + y, 1.78f)), .045f, .04f, default, Tone(1, .3f), .03f, 6); for (int i = 0; i < 4; i++) m.Timber(Post, T(new(-1.78f + i * 1.187f, Deck, 1.78f)), T(new(-1.78f + i * 1.187f, Deck + .95f, 1.78f)), .10f, .10f, null, Tone());
             // The room of the light: bars before paper.
             for (int i = 0; i < 5; i++) m.Timber(Post, T(new(-.95f + i * .475f, Deck, .95f)), T(new(-.95f + i * .475f, Deck + 2.35f, .95f)), i is 0 or 4 ? .17f : .06f, i is 0 or 4 ? .17f : .08f, T(Vector3.UnitX), new(.75f)); foreach (float y in (float[])[.12f, 1.2f, 2.28f]) m.Timber(Post, T(new(-1, Deck + y, .97f)), T(new(1, Deck + y, .97f)), y == 1.2f ? .06f : .16f, .09f, Vector3.UnitY, new(.75f));
             // A roof that is much too large, with corners that point up.
@@ -92,11 +99,16 @@ internal static class Harbour
             m.Log(Post, Roof(0, .02f) + new Vector3(0, .05f, 0), Roof(0, .96f) + new Vector3(0, .05f, 0), .085f, .07f, new(0, -.24f, 0), new(.9f), .03f, 7);
         }
         m.Box(Post, new(3.9f, .13f, 3.9f), new Vector3(0, Deck, 0), new(1.05f)); m.Turned(Looks.Iron, new(0, Deck + 4.9f, 0), [new(.26f, 0), new(.16f, .14f), new(.05f, .24f), new(.035f, 1.0f), new(0, 1.02f)], null, 8);
-        foreach (int s in (int[])[-1, 1]) m.Log(Post, new(s * .24f, Foot, -Half(Foot) - .40f), new(s * .24f, Deck + .9f, -Half(Deck) - .72f), .045f, .04f, default, Tone(1, .3f), .03f, 6); for (int i = 0; i < 17; i++) { float t = (i + .5f) / 17; var p = Vector3.Lerp(new(0, Foot, -Half(Foot) - .40f), new(0, Deck + .5f, -Half(Deck) - .71f), t); m.Log(Post, p - new Vector3(.27f, 0, 0), p + new Vector3(.27f, 0, 0), .028f, .028f, default, Tone(1, .3f), .03f, 5); }
+        // The ladder stands free before the wall and ends where the rail is open.
+        foreach (int s in (int[])[-1, 1]) { m.Log(Post, new(s * .24f, Foot - .2f, Rungs), new(s * .24f, Deck + .95f, Rungs), .050f, .045f, default, Tone(1, .3f), .03f, 7); foreach (float y in (float[])[4.4f, 6.4f]) m.Timber(Post, new(s * .24f, y, Rungs), new(s * .24f, y, -Half(y)), .06f, .06f, null, Tone()); } for (int i = 0; i < 25; i++) { float y = Foot + .16f + i * Rung; m.Log(Post, new(-.28f, y, Rungs), new(.28f, y, Rungs), .026f, .026f, default, Tone(1, .3f), .03f, 6); }
+        // A rope across the gap in the rail, for whoever walks there in the dark.
+        m.Cord(Looks.Rope, .022f, new Vector3(-.60f, Deck + .80f, -1.78f), new Vector3(0, Deck + .62f, -1.80f), new Vector3(.60f, Deck + .80f, -1.78f));
         // Steps up the stone, cut into its lee side.
         for (int i = 0; i < 9; i++) { float y = .30f * i; m.Slab(Looks.Granite, new(0, y - .5f, -Slope(y) - .22f), new(1.25f, 1.0f, .75f), 0, Tone(.75f, .3f)); }
         for (int i = 0; i < 6; i++) { float a = 2.2f * i + .6f; m.Stone(Looks.Field, new(Cos(a) * 4.3f, .1f, Sin(a) * 4.1f), new Vector3(1.3f, .9f, 1.1f) * (.6f + .7f * Dice(i, 11)), a, .7f, new(.55f, .57f, .60f), 10); }
     }, 12) { Plain = 70, Joined = 34 };
+    /// <summary>Where the ladder stands, and how far one rung is from the next.</summary>
+    internal const float Rungs = -2.03f, Rung = .235f;
     private static float Floor_(float x) => MathF.Floor(x);
     private static readonly House Bright = new("harbour-light", (m, _, _) => { for (int i = 0; i < 4; i++) { var turn = Matrix4x4.CreateRotationY(i * PI / 2); Vector3 T(Vector3 p) => Vector3.TransformNormal(p, turn); m.Flat(Looks.Glow, T(new(-.92f, Deck + .1f, .90f)), T(new(1.84f, 0, 0)), new(0, 2.2f, 0), T(Vector3.UnitZ)); } }, 1.4f) { Throws = false };
     /// <summary>A fish of iron on the roof that swims against the wind.</summary>
@@ -142,7 +154,10 @@ internal static class Harbour
     public static void Solids(Plan plan)
     {
         var none = new Vector4(1, 1, 1, 0); foreach (var (x, z, turn, kind, size) in Huts) { var (X, Z, wall) = Sizes[kind]; var at = On(x, z); plan.Box(at - new Vector3(0, 1, 0), new Vector3(2 * X + .3f, Floor + wall + (kind == 0 ? 3.4f : 4.4f), 2 * Z + .3f) * new Vector3(size, 1, size), Amagaura.Turn + turn, none); var step = Vector3.Transform(new(0, 0, Z + .75f), Set(at, turn, size)); plan.Box(step with { Y = at.Y - 1 }, new(2 * X * size, 1 + Floor * size, 1.15f * size), Amagaura.Turn + turn, none); }
-        var foot = On(Light.X, Light.Y); plan.Box(foot - new Vector3(0, 1.5f, 0), new(5.6f * Grand, 1.5f + Foot * Grand, 5.6f * Grand), Amagaura.Turn, none); plan.Box(foot, new(3.6f * Grand, 13, 3.6f * Grand), Amagaura.Turn, none); foreach (var (x, z, _) in Flags) plan.Post(On(x, z), .2f, 9); foreach (var (x, z, turn) in Racks) plan.Box(On(x, z, -.3f), new(5.6f, 2.6f, 1.2f), Amagaura.Turn + turn, none);
+        var foot = On(Light.X, Light.Y); plan.Box(foot - new Vector3(0, 1.5f, 0), new(5.6f * Grand, 1.5f + Foot * Grand, 5.6f * Grand), Amagaura.Turn, none); plan.Box(foot, new(3.0f * Grand, Deck * Grand - .4f, 3.0f * Grand), Amagaura.Turn, none);
+        // Up there: the boards of the gallery, the room of the lamp, and the rail, open where the ladder ends.
+        plan.Box(Up(0, Deck - .10f, 0), new(3.9f * Grand, .165f * Grand, 3.9f * Grand), Amagaura.Turn, none); plan.Box(Up(0, Deck, 0), new(2.0f * Grand, 3.6f, 2.0f * Grand), Amagaura.Turn, none);
+        foreach (int s in (int[])[-1, 1]) { plan.Box(Up(s * 1.80f, Deck, 0), new(.12f, 1.35f, 3.8f * Grand), Amagaura.Turn, none); plan.Box(Up(s * 1.24f, Deck, -1.80f), new(1.24f * Grand, 1.35f, .12f), Amagaura.Turn, none); } plan.Box(Up(0, Deck, 1.80f), new(3.8f * Grand, 1.35f, .12f), Amagaura.Turn, none); plan.Box(Up(0, Deck, -1.84f), new(1.3f * Grand, 1.35f, .10f), Amagaura.Turn, none); foreach (var (x, z, _) in Flags) plan.Post(On(x, z), .2f, 9); foreach (var (x, z, turn) in Racks) plan.Box(On(x, z, -.3f), new(5.6f, 2.6f, 1.2f), Amagaura.Turn + turn, none);
     }
     public static bool Bare(Vector3 p) { var o = p - Amagaura.On(0, 0, 0); if (o.X * o.X + o.Z * o.Z > 130 * 130) return false; foreach (var h in Huts) if (Exact.Far(p, Amagaura.On(h.X, 0, h.Z)) < 3.4f) return true; return Exact.Far(p, Amagaura.On(Light.X, 0, Light.Y)) < 6.8f; }
     /// <summary>Nothing taller than grass stands around the houses, nor before the tower on the side where the road from Momiji comes over the rise.</summary>
@@ -181,8 +196,8 @@ internal static class Harbour
             var foot = On(x, z); if (!canvas.Sees(foot + new Vector3(0, 5, 0), 6, 380)) continue; float blow = 2.3f + .22f * Sin(t * .7f + x) + .10f * Sin(t * 1.9f + z); var at = Matrix4x4.CreateScale(1.25f) * Matrix4x4.CreateRotationY(blow) * Matrix4x4.CreateTranslation(foot); Mast.Draw(canvas, at, moves: true, copy: (int)x + 60); (tied ? Folk.Bailed.Furled : Banner[kind]).Draw(canvas, at, moves: true, copy: (int)x + 60);
         }
         var base_ = On(Light.X, Light.Y); if (!canvas.Sees(base_ + new Vector3(0, 10, 0), 14, 560)) return; var tower = Set(base_, 0, Grand); Tower.Draw(canvas, tower); Fish.Draw(canvas, Matrix4x4.CreateScale(Grand) * Matrix4x4.CreateRotationY(.8f + .5f * Sin(t * .23f) + .15f * Sin(t * 1.1f)) * Matrix4x4.CreateTranslation(base_ + new Vector3(0, (Deck + 6.4f) * Grand, 0)), RenderPass.Color, moves: true);
-        Bright.Draw(canvas, tower, RenderPass.Color, light: .25f + .55f * dark); if (dark <= 0) return; var flame = base_ + new Vector3(0, Lamp * Grand, 0); float near = Vector3.Distance(canvas.Eye, flame), wide = Math.Clamp((near - 40) / 120, 0, 1), flicker = 1 + .05f * Sin(t * 6.1f) + .04f * Sin(t * 15.7f);
-        var to = Exact.Unit(Exact.Flat(canvas.Eye - flame)); if (Island.Wayside.Burning(canvas, flame + to * 1.3f, 1.5f, .020f, 1.7f * dark * flicker, 77) is { } one) { _lit.Add(one); Island.Wayside.Flames(canvas, _lit, "harbour-flame"); }
+        dark = Lit(w); Bright.Draw(canvas, tower, RenderPass.Color, light: .25f + .55f * dark); LightTower.Draw(canvas, w); if (dark <= 0) return; var flame = base_ + new Vector3(0, Lamp * Grand, 0); float near = Vector3.Distance(canvas.Eye, flame), wide = Math.Clamp((near - 40) / 120, 0, 1), flicker = 1 + .05f * Sin(t * 6.1f) + .04f * Sin(t * 15.7f);
+        var to = Exact.Unit(Exact.Flat(canvas.Eye - flame)); if (near > 7 && Island.Wayside.Burning(canvas, flame + to * 1.3f, 1.5f, .020f, 1.7f * dark * flicker, 77) is { } one) { _lit.Add(one); Island.Wayside.Flames(canvas, _lit, "harbour-flame"); }
         // Its light lies on its own roof and gallery, and on the stones at its foot.
         canvas.Lights.Add(LocalLight.Point(flame + to * 3.8f + new Vector3(0, .7f, 0), warm * ((7 + 13 * wide) * dark * flicker), 26 + 14 * wide, false) with { Falloff = 1.4f, Scatter = .35f + .5f * wide });
     }
