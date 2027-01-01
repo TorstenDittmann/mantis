@@ -11,6 +11,7 @@ using Bone = Mantis.Rendering.Bone;
 /// A hind of the Japanese deer in her autumn coat, 80 centimetres at the withers: a deep chest on thin legs, a long neck, ears like spoons and
 /// large dark eyes. Red brown with pale dabs in rows, a pale throat and a white mirror behind. She looks north (-Z), her left side is at -X.
 /// A serow stands on the same bones with a shorter neck, but has a body of its own: a shaggy block with a pale ruff and two horns.
+/// A goat of a farm has the short neck of a serow, and is the opposite of it: white and bony, all belly, with thin horns, ears that stand out to the sides and a beard.
 /// </summary>
 internal static class HindBody
 {
@@ -63,9 +64,9 @@ internal static class HindBody
         return c;
     }
 
-    private static Clay Head(bool serow)
+    private static Clay Head(float fat)
     {
-        float fat = serow ? 1.30f : 1; var c = new Clay { Loose = _ => .016f }; var flow = Vector3.Normalize(new(0, .12f, 1));
+        var c = new Clay { Loose = _ => .016f }; var flow = Vector3.Normalize(new(0, .12f, 1));
         c.Egg(Skull, new(0, 1.142f, -.552f), new(.0530f, .0500f, .0720f), .02f, flow).Rod(Throat, new(0, 1.055f, -.505f), Nape + new Vector3(0, -.015f, -.010f), .054f, .048f, .85f, .05f, Vector3.Normalize(new(0, -.9f, .4f)))
         // A long straight bridge, that narrows and ends in a broad soft nose.
          .Rod(Skull, new(0, 1.146f, -.610f), new(0, 1.100f, -.735f), .0270f, .0170f * fat, 1.05f, .02f, flow).Rod(Skull, new(0, 1.108f, -.600f), new(0, 1.083f, -.730f), .0330f * (1 + (fat - 1) * .4f), .0185f * fat, .80f, .02f, flow);
@@ -121,10 +122,10 @@ internal static class HindBody
     }
 
     /// <summary>An ear like a shell, 15 centimetres long: rolled up to a tube where it begins, open and thin above.</summary>
-    private static Vector3 Leaf(int side, float u, float v, int inside, bool serow = false)
+    private static Vector3 Leaf(int side, float u, float v, int inside, bool serow = false, bool goat = false)
     {
-        float large = serow ? .70f : 1.24f, half = .0330f * Pow(Sin(PI * Pow(Min(1, v * .915f + .075f), .86f)), .66f), wrap = float.Lerp(2.25f, .80f, Smooth(0, .62f, v)), r = half / Sin(Min(wrap, 1.35f)) * (wrap > 1.35f ? .92f : 1); var (sn, cs) = SinCos((u * 2 - 1) * wrap); float thin = inside == 1 ? .0026f * Smooth(1, .93f, v) * Smooth(0, .06f, Min(u, 1 - u)) : 0;
-        var p = new Vector3((r - thin) * sn, -.014f + v * .150f, (r - thin) * cs - r * .55f + .010f * v * v - .010f * v); p = Vector3.Transform(p, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.50f)) * large; return Side(EarAt + p + (serow ? new Vector3(.012f, -.010f, .006f) : default), side);
+        float large = goat ? .92f : serow ? .70f : 1.24f, half = .0330f * Pow(Sin(PI * Pow(Min(1, v * .915f + .075f), .86f)), .66f), wrap = float.Lerp(2.25f, .80f, Smooth(0, .62f, v)), r = half / Sin(Min(wrap, 1.35f)) * (wrap > 1.35f ? .92f : 1); var (sn, cs) = SinCos((u * 2 - 1) * wrap); float thin = inside == 1 ? .0026f * Smooth(1, .93f, v) * Smooth(0, .06f, Min(u, 1 - u)) : 0;
+        var p = new Vector3((r - thin) * sn, -.014f + v * .150f, (r - thin) * cs - r * .55f + .010f * v * v - .010f * v); p = Vector3.Transform(p, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.50f)) * large; if (goat) p = Vector3.Transform(p, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -.62f)); return Side(EarAt + p + (serow ? new Vector3(.012f, -.010f, .006f) : default), side);
     }
 
     // ---- The serow: neither goat nor deer. A block on short legs, nearly black below, with a pale ruff and two horns
@@ -135,10 +136,12 @@ internal static class HindBody
     public static Vector3 Shrunk(int bone) => bone == Throat ? Low * (Vector3.Dot(Bend - Withers, Up) / Up.LengthSquared()) : OnSkull(bone) ? Low : default;
     public static readonly Frame Short = new(Frame.Rest, b => At(b) * Matrix4x4.CreateTranslation(Shrunk(b)), _ => .30f, p => p);
     /// <summary>The bones of a hind as those of a serow.</summary>
-    public static void Shorten(Bone[] from, Bone[] to)
+    /// <param name="reach">How much of the lost length a goat finds again when it stretches its neck down to the grass.</param>
+    public static void Shorten(Bone[] from, Bone[] to, float reach = 0)
     {
-        Quaternion Turned(int b) => from[b].Rotation * Quaternion.Conjugate(Bind[b].Turn); var low = Vector3.Transform(Shrunk(Throat), Turned(Neck)); var high = low + Vector3.Transform(Shrunk(Skull) - Shrunk(Throat), Turned(Throat));
+        Quaternion Turned(int b) => from[b].Rotation * Quaternion.Conjugate(Bind[b].Turn); float keep = 1 - reach, tall = (1 - Shorter * keep) / (1 - Shorter); var low = Vector3.Transform(Shrunk(Throat), Turned(Neck)) * keep; var high = low + Vector3.Transform(Shrunk(Skull) - Shrunk(Throat), Turned(Throat)) * keep;
         for (int b = 0; b < from.Length; b++) to[b] = b == Throat ? from[b] with { Translation = from[b].Translation + low } : OnSkull(b) ? from[b] with { Translation = from[b].Translation + high } : from[b];
+        if (reach > 0) foreach (int b in (int[])[Neck, Throat]) to[b] = to[b] with { Scale = to[b].Scale * new Vector3(1, tall, 1) };
     }
 
     private static Clay Block()
@@ -159,6 +162,36 @@ internal static class HindBody
         }
         return c;
     }
+    // ---- The goat: a barrel hung between narrow shoulders and hips that one sees
+
+    private static Clay Nanny()
+    {
+        var c = new Clay { Loose = p => float.Lerp(.012f, .034f, Smooth(.42f, .60f, p.Y)) }; Vector3 bend = Bend + Shrunk(Throat), nape = Nape + Low;
+        // The belly is the lowest and the widest place, and the back runs level to a croup that falls.
+        c.Egg(Chest, new(0, .610f, -.180f), new(.106f, .165f, .215f), .06f, Back).Egg(Chest, new(0, .610f, -.320f), new(.074f, .112f, .078f), .06f, Down).Egg(Loin, new(0, .595f, .075f), new(.142f, .158f, .215f), .08f, Back).Egg(Pelvis, new(0, .670f, .320f), new(.108f, .110f, .145f), .07f, Back)
+         .Rod(Chest, new(0, .765f, -.290f), new(0, .745f, -.10f), .036f, .030f, .8f, .06f, Back).Rod(Loin, new(0, .745f, -.10f), new(0, .745f, .16f), .030f, .032f, .8f, .06f, Back).Rod(Pelvis, new(0, .745f, .16f), new(0, .735f, .36f), .034f, .032f, .9f, .06f, Back)
+         .Rod(Neck, new(0, .675f, -.285f), bend, .104f, .064f, .66f, .07f, Vector3.Normalize(new(0, -.8f, .5f))).Rod(Throat, bend, nape + new Vector3(0, -.015f, -.010f), .064f, .050f, .78f, .05f, Vector3.Normalize(new(0, -.95f, .3f)));
+        for (int e = 0; e < 2; e++) for (int l = 0; l < 2; l++)
+        {
+            var j = Joints[l]; int bone = Leg + (l * 2 + e) * 4; Vector3 J(int k) => Side(j[k], e);
+            if (l == 0) c.Rod(Chest, Side(new(.066f, .735f, -.255f), e), J(0), .044f, .056f, .58f, .05f, Down).Rod(bone, J(0), J(1), .054f, .042f, .70f, .05f, Down).Rod(bone + 1, J(1), J(2), .0440f, .0230f, .88f, .035f, Down);
+            // The bone of the hip stands out under the skin, and the thigh is flat.
+            else c.Egg(Pelvis, Side(new(.080f, .728f, .235f), e), new(.022f, .022f, .030f), .035f, Down).Rod(Pelvis, J(0), Vector3.Lerp(J(0), J(1), .4f), .090f, .078f, .54f, .07f, Down).Rod(bone, Vector3.Lerp(J(0), J(1), .4f), J(1), .074f, .050f, .56f, .07f, Down).Rod(bone + 1, J(1), J(2), .0500f, .0225f, .78f, .04f, Down);
+            // Knees like knots on thin legs.
+            c.Egg(bone + 1, J(2), new(.0265f, .034f, .0280f), .014f, Down).Rod(bone + 2, J(2), J(3), .0180f, .0170f, .95f, .012f, Down).Egg(bone + 2, J(3), new(.0230f, .0240f, .0250f), .012f, Down);
+            for (int t = -1; t < 2; t += 2) c.Rod(bone + 3, J(3) + new Vector3(t * .009f, -.010f, -.002f), J(4) + new Vector3(t * .0125f, .021f, .010f), .0170f, .0190f, .85f, .006f, Down);
+        }
+        return c;
+    }
+    /// <summary>x: from white to brown. y: dark, for the line down the nose only. One large patch over the back that hangs lower on the left, and one over an ear: whoever has one goat knows it by these.</summary>
+    private static Vector3 Patched(Vector3 p)
+    {
+        float n = Cloud(p * 7) - .5f; var q = p - Low;
+        if (SerowHead(p)) return new(Smooth(.62f, .38f, Vector3.Distance(q * new Vector3(1, .8f, .8f), new Vector3(.055f, 1.160f, -.540f) * new Vector3(1, .8f, .8f)) / .105f + n * .5f), 0, 1);
+        float back = new Vector2((p.Z - .10f) / .215f, (p.Y - .790f) / (p.X < 0 ? .225f : .120f)).Length() + n * .55f; return new(Smooth(1.04f, .96f, back), 0, 1);
+    }
+    private static float Short_(Vector3 p, Vector3 n) => SerowHead(p) ? Fur(p - Low, n) : p.Y < .045f ? 0 : float.Lerp(.005f, .013f, Smooth(.36f, .56f, p.Y));
+
     private static bool SerowHead(Vector3 p) => OnHead(p - Low);
     /// <summary>x: from bone to smoke. y: soot, along the back, on the legs and over the face.</summary>
     private static Vector3 Smoke(Vector3 p)
@@ -183,17 +216,18 @@ internal static class HindBody
         ("shade", new(.0280f, .0240f, .0420f, 0, 0, 0, 0, 0))
     ];
 
-    public static SkinPart[] Cast(DogBody.Detail d, bool serow = false)
+    public static SkinPart[] Cast(DogBody.Detail d, bool serow = false, bool goat = false)
     {
+        serow |= goat; // Both stand on the short bones and have horns.
         // The head is made where a hind has hers. The trunk of a serow is made where it stands, and its head comes down to it.
-        var low_ = serow ? Low : default; var trunk = serow ? Block() : Trunk(); var head = Head(serow).Move(low_); var chops = Chops().Move(low_); bool shade = d.Shells == 0; const float knee = .45f; bool Front(Vector3 p) => p.Y - low_.Y > 1.045f && p.Z - low_.Z < -.485f;
+        var low_ = serow ? Low : default; var trunk = goat ? Nanny() : serow ? Block() : Trunk(); var head = Head(goat ? 1.12f : serow ? 1.30f : 1).Move(low_); var chops = Chops().Move(low_); bool shade = d.Shells == 0; const float knee = .45f; bool Front(Vector3 p) => p.Y - low_.Y > 1.045f && p.Z - low_.Z < -.485f;
         // Everything of the head is known by where it lies in a hind, so that both have their eyes, lips and nose in one place.
         Vector3 Down_(Vector3 p) => p + low_; // Across a slope a small head on a thin neck is lost, so there both are larger than they are.
-        Vector3 Broad(Vector3 p) => !serow ? d.Thin < 3 ? p : (p with { X = p.X * (1 + .30f * Smooth(.80f, .92f, p.Y)) }) + (p - Nape) * .22f * Smooth(1.02f, 1.10f, p.Y) :  p.Y > .84f && p.Z < -.36f ? p with { X = p.X * (1 + .16f * Smooth(-.385f, -.45f, p.Z)) } : p;
-        var body = new Flesh { At = At, Thin = d.Thin, Last = Broad }; Func<Vector3, Vector3> coat = serow ? Smoke : Coat; Func<Vector3, Vector3, float> fur = serow ? Shag : Fur;
+        Vector3 Broad(Vector3 p) => !serow ? d.Thin < 3 ? p : (p with { X = p.X * (1 + .30f * Smooth(.80f, .92f, p.Y)) }) + (p - Nape) * .22f * Smooth(1.02f, 1.10f, p.Y) : goat ? p : p.Y > .84f && p.Z < -.36f ? p with { X = p.X * (1 + .16f * Smooth(-.385f, -.45f, p.Z)) } : p;
+        var body = new Flesh { At = At, Thin = d.Thin, Last = Broad }; Func<Vector3, Vector3> coat = goat ? Patched : serow ? Smoke : Coat; Func<Vector3, Vector3, float> fur = goat ? Short_ : serow ? Shag : Fur;
         var high = trunk.Skin(d.Coat, p => p.Y > knee - d.Coat * 1.6f); var low = trunk.Skin(d.Paw > 0 ? d.Paw : d.Cell, p => p.Y < knee); var face = head.Skin(d.Face, Front); var chin = chops.Skin(d.Face);
         Vector4 Painted_(Vector3 p, Vector3 n) { var c = coat(p); return new(c.X, c.Y, p.Y < (serow ? .052f : .044f) ? 6 : 0, 1); }
-        if (shade) { foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Painted.Wide(piece, .4f, fur), Painted_); body.Clay(head, face, Painted_); for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Down_(Leaf(side, u, v, 0, serow)), (_, _) => new(Ear + side, 1), (_, _, _) => new(1, serow ? .5f : 0, 0, 1)); if (serow) Horn(s); } return [body.Part("body", null!)]; }
+        if (shade) { foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Painted.Wide(piece, .4f, fur), Painted_); body.Clay(head, face, Painted_); for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Down_(Leaf(side, u, v, 0, serow, goat)), (_, _) => new(Ear + side, 1), (_, _, _) => new(1, serow ? .5f : 0, 0, 1)); if (serow) Horn(s); } return [body.Part("body", null!)]; }
         foreach (var (piece, share) in ((Hide, float)[])[(high, .62f), (low, .5f)]) body.Hung(trunk, Painted.Wide(piece, share, fur), piece.At, Painted_, Painted.Metres);
         body.Hung(head, Painted.Wide(face, .5f, fur), face.At, (p, n) => { var c = coat(p); p -= low_; float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)); return new(c.X, c.Y, Smooth(1.06f, .98f, Snub(p)), (.25f + .75f * Smooth(1.00f, 1.08f, Snub(p))) * (.12f + .88f * Smooth(.0180f, .0215f, eye)) * (1 - .8f * Smooth(1.0740f, 1.0710f, p.Y) * Smooth(-.660f, -.680f, p.Z))); }, p => new(p.X, p.Y + p.Z * .7f));
         body.Clay(chops, chin, (p, n) => new(coat(p).X, 0, 0, 1 - .8f * Smooth(1.0690f, 1.0720f, p.Y - low_.Y)));
@@ -207,20 +241,22 @@ internal static class HindBody
             {
                 var (sn, cs) = SinCos(u * Tau * -to); float ex = .0138f * cs, ey = (sn > 0 ? .0098f : .0080f) * sn * (1 - .30f * cs * cs), wide = 1 + v * .85f; var flat = x * ex * wide + y * ey * wide; float r = EyeSize * 1.045f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
                 if (v < .01f) return on; var skinned = head.Onto(on); var off = skinned - on; if (off.Length() > .0045f) skinned = on + off * (.0045f / off.Length()); var lid = Vector3.Lerp(on + out_ * .0014f * Sin(v * PI), skinned - out_ * .0008f, Smooth(.3f, 1, v)) - eye; float deep = lid.Length() / (EyeSize * 1.06f); return eye + (deep < 1 ? lid / deep : lid);
-            }, (_, _) => new(Skull, 1), (u, v, p) => new(.95f, .3f, 0, .12f + .88f * Smooth(.12f, .75f, v)), false);
-            body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.028f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.8f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
-            for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(14, 12, false, (u, v) => Down_(Leaf(side, u, v, inner, serow)), (_, _) => new(Ear + side, 1), (u, v, p) => new(inner == 0 || Abs(u - .5f) > .40f ? 1 : 0, inner == 0 && v > .72f ? .8f : 0, 0, inner == 0 ? 1 : .50f + .50f * Smooth(.05f, .55f, v)), (side == 0) == (inner == 0)); }
+            }, (_, _) => new(Skull, 1), (u, v, p) => new(goat ? side : .95f, goat ? 0 : .3f, 0, .12f + .88f * Smooth(.12f, .75f, v)), false);
+            body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.028f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(goat ? side : .8f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
+            for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(14, 12, false, (u, v) => Down_(Leaf(side, u, v, inner, serow, goat)), (_, _) => new(Ear + side, 1), (u, v, p) => goat ? new(side, 0, inner == 0 ? 0 : 9, inner == 0 ? 1 : .50f + .50f * Smooth(.05f, .55f, v)) : new(inner == 0 || Abs(u - .5f) > .40f ? 1 : 0, inner == 0 && v > .72f ? .8f : 0, 0, inner == 0 ? 1 : .50f + .50f * Smooth(.05f, .55f, v)), (side == 0) == (inner == 0)); }
             if (serow) Horn(s);
         }
         var taken = new List<(Vector3 At, float Room)>(); Vector3 Along(Vector3 p, Vector3 n, Vector3 flow) => Lie(p - low_, n, flow);
-        new Painted.Tufts(serow ? Mane : Tuft, fur, Along, coat).Grow(body, trunk, high, d.Locks * (serow ? 2 : 1), .34f, taken); if (serow) new Painted.Tufts(Beard, fur, Along, coat).Grow(body, head, face, d.Locks, .3f, taken);
+        new Painted.Tufts(goat ? Fringe : serow ? Mane : Tuft, fur, Along, coat).Grow(body, trunk, high, d.Locks * (serow ? 2 : 1), .34f, taken); if (goat) Chin_(); else if (serow) new Painted.Tufts(Beard, fur, Along, coat).Grow(body, head, face, d.Locks, .3f, taken);
         // Dabs in three rows are left from summer, each one touch of a small brush.
         if (!serow) for (int e = 0; e < 2; e++) for (int row = 0; row < 3; row++) for (int k = 0; k < 8 - row; k++)
         {
             float a = Mantis.Core.SeededNoise.At(k, row + 3), b = Mantis.Core.SeededNoise.At(k + 40, row); var on = trunk.Onto(Side(new(.14f, .715f - row * .050f + .014f * a, -.235f + row * .035f + k * .076f + .028f * b), e)); var n = trunk.Normal(on); var (hold, flow) = trunk.At(on); var lie = Vector3.Normalize(flow - n * Vector3.Dot(flow, n));
             Painted.Stroke(body, on + n * (fur(on, n) * .62f - .006f), lie, n, .040f + .012f * a, .024f + .005f * b, 0, .002f, hold, new(.42f, 0, 0), .5f + .4f * a);
         }
-        // The tail is five strokes: white below, dark above. That of a serow is a dark stub.
+        // The tail is five strokes: white below, dark above. That of a serow is a dark stub, and a goat carries hers up.
+        if (goat) for (int t = 0; t < 5; t++) { float a = (t - 2) * .30f; var way = Vector3.Normalize(new Vector3(Sin(a) * .6f, .80f - .10f * Abs(t - 2), .62f)); var out_ = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitX)); if (out_.Z < 0) out_ = -out_; Painted.Stroke(body, TailAt + new Vector3(Sin(a) * .012f, -.050f, -.006f), way, out_, .120f, .040f, .10f, .012f, new(Tail, 1), default, t * .19f); }
+        else
         for (int t = 0; t < 5; t++)
         {
             float a = (t - 2) * .42f; bool top = t == 2; float length = serow ? .085f : top ? .135f : .120f; var way = Vector3.Normalize(new Vector3(Sin(a) * .55f, -1, .30f - .10f * Abs(t - 2)));
@@ -250,6 +286,25 @@ internal static class HindBody
             if (p.Y > .765f && x < .060f) return (.090f, .044f, .10f);
             return default;
         }
+        // A goat is smooth. Only the breast, the ridge, the edge of the belly and the breeches break her outline.
+        static (float, float, float) Fringe(Vector3 p, Vector3 n)
+        {
+            float x = Abs(p.X);
+            if (p.Z < -.28f && p.Y is > .48f and < .76f && n.Z < -.35f && x < .045f) return (.050f, .032f, .07f);
+            if (p.Y > .745f && x < .030f && p.Z is > -.36f and < .36f) return (.064f, .034f, .12f);
+            if (n.Y < -.55f && p.Y > .40f && x < .090f && p.Z is > -.24f and < .24f) return (.060f, .034f, .16f);
+            if (p.Z > .33f && p.Y is > .48f and < .66f && n.Z > .25f) return (.062f, .034f, .20f);
+            return default;
+        }
+        // The beard hangs on the jaw and goes up and down while she chews.
+        void Chin_()
+        {
+            for (int k = 0; k < 5; k++)
+            {
+                float a = (k - 2) * .5f; var way = Vector3.Normalize(new Vector3(Sin(a) * .22f, -1, .16f + .10f * (k % 2))); var out_ = Vector3.Normalize(new Vector3(Sin(a), 0, -Cos(a))); out_ = Vector3.Normalize(out_ - way * Vector3.Dot(out_, way));
+                Painted.Stroke(body, new Vector3(Sin(a) * .008f, 1.062f, -.676f + .010f * (k % 2)) + low_, way, out_, .128f - .018f * Abs(k - 2), .030f, .06f, .006f, new(Jaw, 1), default, k * .23f);
+            }
+        }
         static (float, float, float) Beard(Vector3 p, Vector3 n)
         {
             p -= Low; float x = Abs(p.X); if (p.Y > 1.170f && x < .030f && p.Z > -.610f) return (.050f, .028f, .20f);
@@ -258,10 +313,10 @@ internal static class HindBody
         // Two horns a little longer than they are, bent back, with rings where they begin. They are the outline of a serow.
         void Horn(int s)
         {
-            float to = s == 0 ? -1 : 1; Vector3 Core(float t) => new Vector3(to * (.026f + .020f * t), 1.172f + .168f * t, -.578f + .030f * t + .072f * t * t) + low_;
+            float to = s == 0 ? -1 : 1; Vector3 Core(float t) => (goat ? new Vector3(to * (.022f + .034f * t + .020f * t * t), 1.170f + .215f * t - .050f * t * t, -.580f + .030f * t + .150f * t * t) : new Vector3(to * (.026f + .020f * t), 1.172f + .168f * t, -.578f + .030f * t + .072f * t * t)) + low_;
             body.Sheet(9, 12, true, (u, v) =>
             {
-                var up = Vector3.Normalize(Core(v + .01f) - Core(v - .01f)); var x = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitZ)); var y = Vector3.Cross(x, up); var (sn, cs) = SinCos(u * Tau); float r = (.0235f * Pow(1 - v, .75f) + .0010f) * (1 + .10f * Sin(v * 34) * (1 - v)); return Core(v) + (x * cs + y * sn) * r;
+                var up = Vector3.Normalize(Core(v + .01f) - Core(v - .01f)); var x = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitZ)); var y = Vector3.Cross(x, up); var (sn, cs) = SinCos(u * Tau); float r = ((goat ? .0165f : .0235f) * Pow(1 - v, .75f) + .0010f) * (1 + .10f * Sin(v * 34) * (1 - v)); return Core(v) + (x * cs + y * sn) * r;
             }, (_, _) => new(Skull, 1), (_, _, _) => new(0, 0, 6, 1));
         }
     }

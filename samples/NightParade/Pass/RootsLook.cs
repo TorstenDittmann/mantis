@@ -192,6 +192,19 @@ internal static partial class Roots
     {
         var (foot, limbs) = Branch.Value; int n = 0; foreach (var line in limbs) { float l = Vector3.Distance(line[0], line[^1]), r = .010f + .034f * l * l / 3.2f; var here = line.Select(p => p - foot).ToArray(); m.Tube(Wood, here, t => r * (1.1f - .75f * t), new(.9f, .1f, 1), 7); if (!blossoms || l > 1.5f) continue; int many = (int)(l * 46); for (int i = 0; i < many; i++) { float t = (.12f + .88f * Dice(n, 53)) * 7.99f; var p = Vector3.Lerp(here[(int)t], here[(int)t + 1], t - (int)t); var o = Vector3.Normalize(new Vector3(Dice(n, 54) - .5f, Dice(n, 55) - .35f, Dice(n, 56) - .5f)); Flower(m, p + o * .030f, o, .021f + .008f * Dice(n, 57), n++); } }
     }, 2.2f);
+    // One root has grown free from pillar to pillar, below the roof. A rope goes over it, and only from a rope one reaches the nineteen threads.
+    private static readonly Lazy<Vector3[]> Across = new(() => [.. Enumerable.Range(0, 13).Select(i => { float t = -.14f + 1.28f * i / 12f; var p = Vector3.Lerp(Pillars![2], Pillars[1], t); p.Z -= .55f * Sin(PI * t); return p with { Y = Min(Roof(p.X, p.Z) - .50f, 4.05f) - .85f * Pow(Abs(2 * t - 1), 3) + .06f * Sin(t * 9) }; })]);
+    internal static Blade.Beam Bough => new("bough", Middle + Across.Value[6] + new Vector3(0, .15f, 0), Vector3.Normalize(Across.Value[7] - Across.Value[5]), .15f, "the root under the roof");
+    internal static Vector3 Tied => Middle + Across.Value[8] - new Vector3(0, .2f, 0);
+    private static readonly House Crosses = new("pass-roots-across", (m, _, _) =>
+    {
+        var line = Across.Value; m.Tube(Wood, line, t => .15f + .10f * Pow(Abs(2 * t - 1), 2), new(.9f, .15f, 0), 12, (t, a) => 1 + .10f * Sin(a * 3 + t * 11), 5);
+        for (int i = 0; i < 19; i++)
+        {
+            float t = 7.0f + i * .115f; var p = Vector3.Lerp(line[(int)t], line[(int)t + 1], t - (int)t); var on = Vector3.Normalize(line[(int)t + 1] - line[(int)t]); var x = Vector3.Normalize(Vector3.Cross(on, Vector3.UnitY)); var y = Vector3.Cross(x, on); float a = i * 2.1f, r = .185f, l = .10f + .12f * Dice(i, 62);
+            m.Tube(Petal, [.. Enumerable.Range(0, 11).Select(k => p + (x * Cos(k * Tau / 10) + y * Sin(k * Tau / 10)) * r)], _ => .007f, new(1, .95f, .82f), 4); m.Tube(Petal, [p - y * r, p - y * (r + l * .5f) + on * (.02f * Sin(a)), p - y * (r + l) + on * (.035f * Sin(a)) + x * (.03f * Cos(a))], _ => .006f, new(1, .95f, .82f), 4);
+        }
+    }, 2);
     private static readonly House Blossom = Sprig(true), Bare_ = Sprig(false), Fallen = new("pass-roots-fallen", (m, _, _) => { var (foot, _) = Branch.Value; for (int i = 0; i < 900; i++) { float a = Dice(i, 58) * Tau, r = 2.8f * Pow(Dice(i, 59), .7f); var p = foot + new Vector3(-.9f + r * Cos(a), 0, .6f + r * Sin(a)); if (Touch(p with { Y = Land + 7 }, -Vector3.UnitY, 9) is not { } hit) continue; float b = Dice(i, 60) * 6, z = .011f + .005f * Dice(i, 61); Vector3 x = Vector3.Normalize(Vector3.Cross(hit.Out, new(Cos(b), .1f, Sin(b)))) * z, y = Vector3.Cross(hit.Out, x) * 1.3f; m.Quad(Petal, hit.At - x + hit.Out * .006f - foot, hit.At - y + hit.Out * .004f - foot, hit.At + x + hit.Out * .007f - foot, hit.At + y + hit.Out * .004f - foot, hit.Out, new(1, .95f, .96f, 1), default, new(.01f, 0), new(.01f, .01f), new(0, .01f)); } }, 4) { Throws = false };
 
     // ---------------------------------------------------------------- the picture
@@ -206,7 +219,7 @@ internal static partial class Roots
 
     /// <summary>The earth that lies in the grave while somebody fills it.</summary>
     internal static readonly House Fills = new("pass-roots-fills", (m, _, _) => { int c = m.Coarse ? 1 : 3; m.Sheet(Dug, (u, v) => { float a = u * Tau, k = Cos(a), l = Sin(a), box = 1 / Pow(Pow(Abs(k), 6) + Pow(Abs(l), 6), 1 / 6f), x = 1.02f * v * k * box, z = 1.78f * v * l * box; return new(x, .10f * Maker.Wave(x * 2.2f, z * 1.9f, 3351) + .025f * Maker.Wave(x * 10, z * 10, 3352), z); }, 40 * c, 14 * c, Vector3.UnitY, (u, v) => new(Cos(u * Tau) * v * 1.1f, Sin(u * Tau) * v * 1.9f), (_, _) => new(new Vector3(1.05f), 1)); }, 3);
-    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; if (!RootsAhead.Ready) { yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; } foreach (var one in (House[])[Hill, Blossom, Heaped, Stuck, Winds, Full, Room.House, Veins, .. Shoots, .. Rails, Thread, Fills]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
+    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; if (!RootsAhead.Ready) { yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; } foreach (var one in (House[])[Hill, Blossom, Crosses, Heaped, Stuck, Winds, Full, Room.House, Veins, .. Shoots, .. Rails, Thread, Fills]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
@@ -218,6 +231,7 @@ internal static partial class Roots
             Heaped.Draw(canvas, Matrix4x4.CreateScale(1, 1 - .78f * much, 1) * here, moves: true); if (much > .74f) Full.Draw(canvas, Matrix4x4.CreateScale(1, (much - .74f) / .26f, 1) * here, moves: true);
         }
         else Heaped.Draw(canvas, here);
+        Crosses.Draw(canvas, here);
         if (buries == null) { Stuck.Draw(canvas, Buried(w) ? Matrix4x4.CreateTranslation(0, -.20f, 0) * here : here); if (w.Fact("promise.spade") == "" && !Buried(w)) Winds.Draw(canvas, here); } var (told, since) = Great.Promise.Told(w, canvas.Blend); Great.RootsPicture.Blooms(canvas, told, since, since > 999 ? told : Great.Promise.Many[Math.Max(0, Array.IndexOf(Great.Promise.Many, told) - 1)], Buried(w) ? glow * .6f : glow); if (canvas.Scene.Globals is { } shared) shared["sap"] = new(glow * (.04f + .9f * beat), 0, 0, 0); Great.RootsPicture.Ground(canvas, here); Veins.Draw(canvas, here, RenderPass.Color, light: glow * (.05f + .85f * beat));
         // The morning mist lies in every hollow of the land, but not under a roof of roots.
         var p = canvas.Eye - middle; float under = Abs(p.X) < 18 && p.Z is > -13 and < 16 && p.Y < Land + 1.6f && Seen(p.X, p.Z) is var q && q.Edge < .6f ? S(8, 13, Min(q.Room, Min(q.Hollow, q.Sides)) < q.Down ? 20 : q.Along) : 0; if (under > 0 && canvas.Scene.Atmosphere is { } air) canvas.Scene.Atmosphere = air with { Density = air.Density * (1 - .75f * under), SunIntensity = air.SunIntensity * (1 - under), Mist = under > .98f || air.Mist is not { } mist ? null : mist with { Density = mist.Density * (1 - under) } };
