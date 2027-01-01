@@ -121,7 +121,7 @@ public sealed partial class ProjectGame
         {
             if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to); if (Noticed != null && far < 9 && h.When?.Invoke(this) != false) Noticed.Add(h);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
-            float straight = Dot(Unit(to), Hunter.Sight) + (Tale.Goals.Asks(this, h.At) ? .1f : 0); // What the mark stands on comes before what hangs beside it.
+            float straight = Dot(Unit(to), Hunter.Sight); straight += Tale.Goals.Asks(this, h.At) ? .1f : straight > .985f ? .09f : 0; // What the mark stands on comes before what hangs beside it, unless one looks straight at that.
             if (straight > near) (best, near) = (h, straight);
         }
         foreach (var h in Everything()) Try(h);

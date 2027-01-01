@@ -246,7 +246,7 @@ internal sealed class Lend : Hunt
         {
             // It comes up slowly, still full, and nothing in it moves but the hands. If one has sunk it, it goes the same way back.
             float up = Easing.Smooth(Math.Clamp((n.Kneels + canvas.Blend) / 200f, 0, 1)); if (Step_(w) == "after") up = 1 - Easing.Smooth(Math.Clamp((n.Ticks - 30) / 260f, 0, 1)); if (up <= 0) return;
-            var old = Matrix4x4.CreateRotationZ(.05f * MathF.Sin(t * .5f)) * Matrix4x4.CreateRotationY(.10f) * Matrix4x4.CreateTranslation(2.35f, -.42f - 1.7f * (1 - up), .2f) * boat; Old.Draw(canvas, old, moves: true); if (up > .5f) Water(canvas, old, .56f); Sit(old, up, skiff.To(new(0, 1, 0)), false);
+            var old = Matrix4x4.CreateRotationZ(.05f * MathF.Sin(t * .5f)) * Matrix4x4.CreateRotationY(.10f) * Matrix4x4.CreateTranslation(2.35f, -.42f - 1.7f * (1 - up), .2f) * boat; int first = canvas.Scene.Batches.Count; Old.Draw(canvas, old, moves: true); if (up > .5f) Water(canvas, old, .56f); Sit(old, up, skiff.To(new(0, 1, 0)), false); if (Step_(w) == "fight") Great.Binding.Keep(canvas, w, n, [.. ((float[])[-3.0f, 0, 2.9f]).Select(z => (Vector3.Transform(new(0, .55f, z), old), .55f))], first);
         }
         if (n.Lights >= 0)
         {
