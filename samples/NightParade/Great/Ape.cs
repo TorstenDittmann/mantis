@@ -480,6 +480,7 @@ internal sealed partial class Ape : Foe
 
     public override bool Hard(int part) => (Part)part == Part.Head;
     public override Blade.Coat Wears(int part) => (Part)part == Part.Head ? Blade.Coat.Mane : Blade.Coat.Hair;
+    public override float Recoils => 0;
     public override float Wound(int part, float force, Vector3 at, string how) => Wound((Part)part, force, at, how);
     public float Wound(Part part, float force, Vector3 at, string how)
     {

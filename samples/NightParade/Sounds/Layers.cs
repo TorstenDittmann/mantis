@@ -90,6 +90,8 @@ internal static class Layers
         On("hair", new Layer("hair_cut", 1, 2.2f, 26) { Priority = 5, Vary = .05f }, new Layer("hair_cut", 1, 2.2f, 26) { Priority = 5, Vary = .05f, Pitch = .86f, After = .014f });
         On("stem", new Layer("stem_cut", 1, 2.6f, 40) { Priority = 5, Vary = .04f }, new Layer("stem_cut", 1, 2.6f, 40) { Priority = 4, Vary = .04f, Pitch = .9f }, new Layer("leaves", .8f, 2, 26) { After = .22f }, new Layer("stem_falls", .8f, 2.6f, 36) { After = .45f, Vary = .05f }, new Layer("leaves", .6f, 2, 26) { After = .95f, Pitch = .9f });
         On("bone", new Layer("cut_bone", 1.15f, 3.5f, 45) { Priority = 5, Close = true, Parts = .85f }, new Layer("cut_edge", .6f, 2.5f, 30) { Priority = 4, Pitch = 1.1f }, new Layer("cut_weight", .8f, 3, 40) { Priority = 4, Dry = true, Close = true, Pitch = 1.25f, Hush = .8f }, new Layer("cut_wet", .3f, 1.6f, 18) { After = .07f, Priority = 3 });
+        // The last blow of a hunt: the weight of it, one beat of one's own heart, and else nothing for a second.
+        On("last-blow", new Layer("stab_weight", 1) { Close = true, Dry = true, Priority = 5, Alone = 1.35f }, new Layer("sub", .9f) { Close = true, Dry = true, Priority = 5, Alone = 1.35f }, new Layer("heart", .55f) { Close = true, Dry = true, Priority = 5, After = .75f, Alone = .1f });
         On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Close = true, Alone = .85f }, new Layer("stab_weight", 1, 3, 40) { Priority = 5, Close = true, Alone = .85f }, new Layer("heart", .5f) { After = .36f, Close = true, Alone = .1f });
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));

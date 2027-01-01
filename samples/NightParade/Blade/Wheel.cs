@@ -103,6 +103,7 @@ internal sealed class Wheel(ProjectGame w) : Foe(3)
     private void Off(float tip, float aside) { Tip += tip; Feet = Feet + Scale(Right(Ahead), _side * aside); Ahead = Unit(Ahead + Scale(Right(Ahead), _side * .35f)); Speed *= .55f; Passes++; if (Tip >= 1) Go(Rolls.Falls); else Go(Rolls.Passes); }
     private void Sparks(Vector3 at) => Struck_ = (Age, at);
 
+    public override Blade.Coat Wears(int part) => Blade.Coat.Wood; public override float Recoils => .5f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Stands) return 0; Sparks(at);

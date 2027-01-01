@@ -211,6 +211,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         }
     }
 
+    public override Blade.Coat Wears(int part) => part == Shaft ? Blade.Coat.Wood : Blade.Coat.Plate;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Stands) return 0; Struck_ = (Age, at); w.Cue("wood", at, .7f);

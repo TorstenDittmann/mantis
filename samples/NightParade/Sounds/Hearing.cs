@@ -84,7 +84,7 @@ public sealed partial class ProjectGame
         Waits = 0; if (text.Length == 0 || Takes.Get(Voices.Family(Voices.Worn(this, text))) is not { } clip) return; var mouth = Voices.Mouth(this, text); if (mouth is { } from && text.StartsWith("“That is not what I saw") && Length(from - Hunter.Eyes) > 1.1f) mouth = Hunter.Eyes + Vector3.Normalize(from - Hunter.Eyes) * 1.1f;
         float wall = mouth is { } at ? Running is Tale.Homecoming && Tale.Homecoming.Behind(this, text) != null ? .55f : _rooms.Between(this, at) : 0; var sound = new SpatialSound(clip, mouth, mouth == null ? .7f : 1, 5, 60, AudioGroup.Dialogue, 1) { Priority = 6, Occlusion = .5f * wall, DistanceLowPass = 5000 };
         // Nobody begins while the last sentence is still in the air, unless it lasts too long.
-        int wait = Math.Clamp(_spoken - _ear + 12, 0, 150);
+        int wait = Math.Clamp(_spoken - _ear + 12, 0, 150); if (Blade.LastCut.Since(this) < 90) wait = Math.Max(wait, _hold + 8);
         // What has only one throat cries first and speaks after it. While a foe speaks the world makes room for it.
         bool beast = mouth is { } lips && Foes.Any(f => f is Yokai.Kappa k && Length(k.Head - lips) < .6f); if (beast && _breath > _ear) wait = Math.Max(wait, Math.Min(100, _breath - _ear + 6));
         // So does a false voice: whoever does not hear it cannot fall for it.
