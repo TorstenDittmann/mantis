@@ -93,8 +93,8 @@ internal sealed partial class Kappa : Foe
                 if (Motion.Full < .30f) { Go(KappaMood.Fetch); break; }
                 if (Second && !Stopped && Risen > .3f && Depth(Feet) > .12f && ++_dives > 70) { Go(KappaMood.Under); _w.Cue("splash", Feet, .7f); break; }
                 if (Ticks % 130 == 0 && _dice.Chance(.5f)) _side = -_side;
-                way = Unit(Scale(Right(toward), .8f * _side) + Scale(toward, far > 3.4f ? 1.1f : far < 2.3f ? -1 : 0)); speed = far > 6 ? 2.6f : 1.25f; face = far < 6;
-                if (--_wait <= 0) Choose(far);
+                float off = 1.7f * Blinks; way = Unit(Scale(Right(toward), .8f * _side) + Scale(toward, far > 3.4f + off ? 1.1f : far < 2.3f + off ? -1 : 0)); speed = far > 6 ? 2.6f : far < 2.3f + off ? 1.7f : 1.25f; face = far < 6;
+                if (Blinks < .5f && --_wait <= 0) Choose(far);
                 break;
             case KappaMood.Sumo: if (Ticks == 81) { _w.Cue("kappa-fall", Feet, .7f); _w.Quake(Feet, .35f); } if (Ticks == 6) First("push"); if (Ticks > 104) { Go(KappaMood.Push); _way = toward; } break;
             case KappaMood.Push:
@@ -173,7 +173,7 @@ internal sealed partial class Kappa : Foe
 
     private (string Act, int Since) Pose() => Mood switch
     {
-        KappaMood.Lurk => ("lurk", Ticks), KappaMood.Rise when _act != null => (_act, Ticks - _acts), KappaMood.Rise => (Ticks is > 100 and < 210 ? "nod" : Ticks is > 330 and < 560 ? "mind" : Ticks is > 640 and < 800 ? "scratch" : "stand", Ticks is > 100 and < 210 ? Ticks - 100 : Ticks is > 330 and < 560 ? Ticks - 330 : Ticks > 640 ? Ticks - 640 : Ticks), KappaMood.Stalk => (Far(Feet, _w.Hunter.Feet) > 6 ? "mind" : "stalk", Ticks), KappaMood.Sumo => ("sumo", Ticks), KappaMood.Push => ("push", Ticks), KappaMood.Swipe => ("swipe", Ticks), KappaMood.Reach => ("reach", Ticks),
+        KappaMood.Lurk => ("lurk", Ticks), KappaMood.Rise when _act != null => (_act, Ticks - _acts), KappaMood.Rise => (Ticks is > 100 and < 210 ? "nod" : Ticks is > 330 and < 560 ? "mind" : Ticks is > 640 and < 800 ? "scratch" : "stand", Ticks is > 100 and < 210 ? Ticks - 100 : Ticks is > 330 and < 560 ? Ticks - 330 : Ticks > 640 ? Ticks - 640 : Ticks), KappaMood.Stalk when Blinks > .3f => ("shade", Ticks), KappaMood.Stalk => (Far(Feet, _w.Hunter.Feet) > 6 ? "mind" : "stalk", Ticks), KappaMood.Sumo => ("sumo", Ticks), KappaMood.Push => ("push", Ticks), KappaMood.Swipe => ("swipe", Ticks), KappaMood.Reach => ("reach", Ticks),
         KappaMood.Drag => ("reach", 44), KappaMood.Leap => ("leap", Ticks), KappaMood.Bow => ("bow", Ticks), KappaMood.Nod => ("nod", Ticks), KappaMood.Dry => ("dry", Ticks), KappaMood.Crawl => (_spell > 24 ? "shell" : "dry", Ticks), KappaMood.Fetch => ("stalk", Ticks), KappaMood.Dip => ("dip", Ticks), KappaMood.Hurt or KappaMood.Bitten => ("hurt", Math.Min(Ticks, Mood == KappaMood.Bitten ? 14 : 60)),
         KappaMood.Under => ("shell", Ticks), KappaMood.Stumble => ("dry", Ticks), KappaMood.Flood => (Ticks > 40 ? "sumo" : "stalk", Ticks > 40 ? Ticks - 40 : Ticks), KappaMood.Kneel => (Ticks > 200 ? "plead" : "dry", Ticks), _ => ("dead", Ticks)
     };
@@ -209,6 +209,10 @@ internal sealed partial class Kappa : Foe
         if (answer == Answer.Parried) { if (Visiting) Reply = true; Staggered(); return; }
         if (answer == Answer.Hit) { if (Visiting) Reply = false; _w.Cue("kappa-fall", h.Feet, .6f); if (Mood == KappaMood.Push) for (int i = 0; i < 6; i++) h.Shove(Scale(_way, .16f)); }
     }
+    /// <summary>It is a beast of dark water. On land it goes back from a raised lantern and holds a hand before its eyes, and from under the water they shine back.</summary>
+    public override Blade.Minds Minds => Visiting || Mood is KappaMood.Under or KappaMood.Kneel or KappaMood.Dead ? Blade.Minds.Stares : Blade.Minds.Shrinks;
+    public override void Lit() { if (Mood != KappaMood.Stalk) return; _w.Cue("kappa-whine", Head, .6f); _w.Once("It holds a hand before its eyes. It does not like the light.", 200); }
+    private float Blinks => Mood == KappaMood.Stalk ? Blade.Raised.On(_w, this) : 0;
     public override bool Heeds => !Visiting && Soon > 0 && Mood != KappaMood.Leap;
     public override void Startles(Vector3 at) { Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); Go(KappaMood.Stumble); Ticks = 10; }
     private void Staggered() { Motion.Jolt(Scale(Ahead, -.17f)); Go(KappaMood.Stumble); _w.Cue("splash", Head, .7f); }
@@ -246,7 +250,7 @@ internal sealed partial class Kappa : Foe
     public override bool Bite() { if (Visiting || Mood is not (KappaMood.Stalk or KappaMood.Fetch or KappaMood.Crawl) || _bites > 2) return false; _bites++; Go(KappaMood.Bitten); return true; }
     public override void Gnaw() { Health = Math.Max(Second ? 1 : 51, Health - 1.2f); Motion.Jolt(Scale(Right(Ahead), _side * .075f)); }
 
-    public override void Draw(Canvas canvas) { if (!canvas.Sees(Feet, 2, 140)) return; KappaPicture.Of(Motion).Draw(canvas, Motion, Age, Risen); }
+    public override void Draw(Canvas canvas) { if (!canvas.Sees(Feet, 2, 140)) return; KappaPicture.Of(Motion).Draw(canvas, Motion, Age, Risen, Blade.Raised.Shown(canvas, _w, this) * (Mood == KappaMood.Under ? 1 : .7f), Mood == KappaMood.Under ? MillPond.Level + Risen + .02f : -99); }
 }
 
 /// <summary>The picture of one kappa. It follows the ticks by itself, so that a game without a picture never builds it.</summary>
@@ -255,9 +259,12 @@ internal sealed class KappaPicture
     private static readonly ConditionalWeakTable<KappaMotion, KappaPicture> All = [];
     public static KappaPicture Of(KappaMotion k) => All.GetValue(k, _ => new());
     private readonly KappaShape _shape = new(); private int _age = -1;
-    public void Draw(Canvas canvas, KappaMotion motion, int age, float risen)
+    public void Draw(Canvas canvas, KappaMotion motion, int age, float risen, float shines = 0, float floats = -99)
     {
         if (age < _age) _age = age - 1; for (int i = Math.Min(3, age - _age); i > 0; i--) { _shape.Tick(motion.Now); _shape.Pour(motion.Before, motion.Now, p => UnderDam.Within(p) ? MillPond.Level + (UnderDam.Dry(p) ? UnderDam.Floor : 0) : Math.Max(Ground.Height(p.X, p.Z), MillPond.Depth(p, risen) > 0 ? MillPond.Level + risen : -99)); }
         _age = age; _shape.Draw(canvas.Scene, canvas.Eye, motion.Before, motion.Now, canvas.Blend, UnderDam.Within(canvas.Eye) ? .45f : .8f);
+        // Under the water there is nothing of it but its back, and two lights that go along beside you.
+        if (shines > 0 && floats > -90) { var heart = canvas.Between(motion.Before.Skull, motion.Now.Skull); var aside = Vector3.Normalize(Vector3.Cross(canvas.Eye - heart, Vector3.UnitY)) * .105f; foreach (int s in (int[])[-1, 1]) Blade.Raised.Gleams(canvas, (heart + aside * s) with { Y = floats }, .040f * shines); }
+        else if (shines > 0) foreach (var eye in KappaShape.Eyes(motion.Before, motion.Now, canvas.Blend)) if (Vector3.Dot(eye.Way, Vector3.Normalize(canvas.Eye - eye.At)) > .05f) Blade.Raised.Gleams(canvas, eye.At, .027f * shines);
     }
 }
