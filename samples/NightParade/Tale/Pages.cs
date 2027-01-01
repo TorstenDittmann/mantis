@@ -99,17 +99,19 @@ internal sealed class Pages(ProjectGame game, Ink ink)
     private void Works(float mx, float my)
     {
         var all = Jobs.Of(game); float left = mx - _wide, top = my - _high, wide = _wide * 2; if (all.Length == 0) { const string None = "Nobody asks for a hunter now."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
-        const float Row = 13.2f; float names = left + 16, way = left + wide * .47f, pay = left + wide * .61f, hard = left + wide * .78f, foot = my + _high - 40; int room = (int)((foot - top - 16) / Row), focus = Math.Clamp(game.Worked, 0, all.Length - 1), from = Math.Clamp(focus - room / 2, 0, Math.Max(0, all.Length - room));
+        const float Row = 13.2f; float names = left + 16, way = left + wide * .47f, pay = left + wide * .61f, hard = left + wide * .76f, state = left + wide * .90f, foot = my + _high - 40; int room = (int)((foot - top - 16) / Row), focus = Math.Clamp(game.Worked, 0, all.Length - 1), from = Math.Clamp(focus - room / 2, 0, Math.Max(0, all.Length - room));
         foreach (var (said, x) in ((string, float)[])[("Contract", names), ("Way", way), ("Pay", pay), ("Danger", hard)]) ink.Write(said, x, top, 7.6f, In(Pale));
         Hud.Fill(new(left, top + 12, wide, .6f), In(Pale, .5f)); string want = Jobs.Want(game), leads = Jobs.Leads(game);
+        // Where one is now stands out before one has read a word.
         for (int i = from; i < Math.Min(all.Length, from + room); i++)
         {
-            var r = all[i]; bool here = i == focus; float y = top + 16 + (i - from) * Row; var color = here ? Red : Ink.Black; float far = Exact.Far(r.At, game.Hunter.Feet);
+            var r = all[i]; if (r.Id == leads) Hud.Fill(new(left, top + 14.5f + (i - from) * Row, wide, Row - 1), In(Ink.Vermilion, .13f)); bool here = i == focus; float y = top + 16 + (i - from) * Row; var color = here ? Red : Ink.Black; float far = Exact.Far(r.At, game.Hunter.Feet);
             if (here) ink.Stroke(left + 2, y + 10.5f, wide * .95f, 2.4f, 1, In(Ink.Vermilion, .45f)); if (r.Id == leads) Hud.Image(new(left + 2, y + 1.5f, 8.5f, 8.5f), r.Id == want ? Strokes.Stamp : Strokes.Dot, tint: In(Ink.Vermilion));
             ink.Write(r.Title, names, y, 9.4f, In(color)); ink.Write(far < 1000 ? $"{MathF.Round(far / 10) * 10:0} m" : $"{far / 1000:0.0} km", way, y, 9, In(color)); ink.Write(r.Pay, pay, y, 9, In(color, r.Pay.Any(char.IsDigit) ? 1 : .6f));
+            if (r.Id == leads || r.Begun) ink.Write(r.Id == leads ? "now" : "waits", state, y, 9, In(r.Id == leads ? Red : Ink.Black, r.Id == leads ? 1 : .6f)); if (r.Danger == 0) { ink.Write("?", hard, y, 9, In(color, .6f)); continue; }
             for (int k = 0; k < 4; k++) Hud.Image(new(hard + k * 9, y + 2.5f, 6.5f, 6.5f), Strokes.Dot, tint: In(k < r.Danger ? Ink.Black : Pale, k < r.Danger ? .9f : .18f));
         }
-        var now = all[focus]; Hud.Fill(new(left, foot + 2, wide, .6f), In(Pale, .5f)); string open = now.Begun ? "You have begun this. It waits for you." : "You can leave it again at any time, and do another one first.";
+        var now = all[focus]; Hud.Fill(new(left, foot + 2, wide, .6f), In(Pale, .5f)); string open = now.Id == leads ? "You are on this one now. You can leave it at any time." : now.Begun ? "You have begun this. It waits for you." : "You can leave it again at any time, and do another one first.";
         ink.Write($"{now.Do}, {Jobs.When(now.Hours)}.", left + 2, foot + 6, 9.6f, In(Red), wide); ink.Write(open, left + 2, foot + 21, 8.6f, In(Ink.Black, .85f), wide);
     }
 
