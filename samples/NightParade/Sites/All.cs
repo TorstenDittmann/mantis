@@ -25,7 +25,7 @@ internal static partial class All
         Hares, Reasons,
         Icefall,
         WindStonesSite,
-        Ladle,
+        Ladle, LampRow,
         Keel, Tarry, Bowl, Tags, Below, Topmast, Blown, Carps,
         Row,
         DryStep, Net, Line, Cave,

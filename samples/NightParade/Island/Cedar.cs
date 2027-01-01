@@ -30,7 +30,7 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
     public bool Bones => Name == "cedar-dead";
 
     /// <summary>Where the middle of the trunk stands at a height. Nothing that grows is quite straight.</summary>
-    private Vector3 Core(float y) { float t = y / Height; return new(.020f * Height * Sin(t * 2.6f + Seed) * t, y, .016f * Height * Sin(t * 3.4f + Seed * 2) * t); }
+    internal Vector3 Core(float y) { float t = y / Height; return new(.020f * Height * Sin(t * 2.6f + Seed) * t, y, .016f * Height * Sin(t * 3.4f + Seed * 2) * t); }
 
     private float Thick(float y, float around)
     {
@@ -207,13 +207,15 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
             var dice = new Dice(b.Seed); float least = Young ? .22f : .55f, l = Max(b.Length, least), wide = Young ? .8f : 1; if (level == 2 && b.Seed % 2 == 1) continue; int curtains = 1; if (level == 2) l *= 1.45f;
             for (int q = 0; q < curtains; q++)
             {
-                var cut = Hangs[(int)(dice.Next() * 1.99f)]; var side = new Vector3(-b.Way.Z, 0, b.Way.X); float tilt = (q == 0 ? 1 : -1) * dice.Between(.10f, .55f), long_ = Max(1.14f, least / b.Length) * dice.Between(.92f, 1.10f), w = l * long_ * (cut.Y - cut.X) / (cut.W - cut.Z) * wide * 1.30f * (1 - .35f * b.High); int parts = level == 0 ? 2 : 1; uint p0 = 0, q0 = 0;
-                for (int j = 0; j <= parts; j++)
+                var cut = Hangs[(int)(dice.Next() * 1.99f)]; var side = new Vector3(-b.Way.Z, 0, b.Way.X); float tilt = (q == 0 ? 1 : -1) * dice.Between(.10f, .55f), long_ = Max(1.14f, least / b.Length) * dice.Between(.92f, 1.10f), w = l * long_ * (cut.Y - cut.X) / (cut.W - cut.Z) * wide * 1.30f * (1 - .35f * b.High); var down = Vector3.Normalize(new Vector3(0, -Cos(tilt), 0) + side * Sin(tilt));
+                // The curtain follows its branch, and is cut close to the needles: six corners near by, four further away.
+                var ring = level == 0 ? Cuts.Of[cut].Six : Cuts.Of[cut].Four; uint first = (uint)shape.Points;
+                foreach (var uv in ring)
                 {
-                    float t = (float)j / parts, s = float.Lerp(.02f, long_, t); var at = b.At(Min(s, 1)) + b.Way * Max(s - 1, 0) * b.Length; var down = Vector3.Normalize(new Vector3(0, -Cos(tilt), 0) + side * Sin(tilt)); Vector3 above = at - down * w * .20f, below = at + down * w * .80f; float v = float.Lerp(cut.W, cut.Z, t);
-                    uint Put(Vector3 p, float u) { var (outward, open) = Light(p, b.High); return shape.Point(p, Vector3.Normalize(outward + side * .35f * Sign(tilt)), new(open, open, open, 1), new(u, v)); }
-                    uint c = Put(above, cut.X), d = Put(below, cut.Y); if (j > 0) { shape.Face(p0, q0, c); shape.Face(q0, d, c); } (p0, q0) = (c, d);
+                    float s = float.Lerp(.02f, long_, (cut.W - uv.Y) / (cut.W - cut.Z)); var p = b.At(Math.Clamp(s, 0, 1)) + b.Way * (s - Math.Clamp(s, 0, 1)) * b.Length + down * w * ((uv.X - cut.X) / (cut.Y - cut.X) - .20f);
+                    var (outward, open) = Light(p, b.High); shape.Point(p, Vector3.Normalize(outward + side * .35f * Sign(tilt)), new(open, open, open, 1), uv);
                 }
+                for (uint k = 2; k < ring.Length; k++) shape.Face(first, first + k, first + k - 1);
             }
             int count = level == 0 ? 3 : 1;
             for (int q = 0; q < count; q++)
