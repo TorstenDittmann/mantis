@@ -94,6 +94,8 @@ internal abstract class Foe(int bones)
     public virtual void Anew(int ticks) { }
     /// <summary>It is thrown down, and lies as it lies in its own fight when somebody does that to it.</summary>
     public virtual void Topples(Vector3 at) => Startles(at);
+    /// <summary>It is in the air, and whoever gets hold of it brings it down.</summary>
+    public virtual bool Airborne => false;
     /// <summary>For so many ticks somebody holds it: it does nothing and nobody is hurt by it. And for so many ticks it has no guard: whatever it does, steel bites as if it were <see cref="Open"/>. Every foe says so in its own Open.</summary>
     public int Seized, Unguarded;
     /// <summary>One tick of it, unless it is held.</summary>

@@ -45,7 +45,7 @@ internal sealed class Called
     {
         var h = w.Hunter; Before = At; if (w.Rival is { Hostile: true }) _quiet = 0; else if (++_quiet > 480) _spent = false; var scroll = h.Bow.Owned ? PlayerButtons.Reload : PlayerButtons.Reload | PlayerButtons.Inventory;
         // A broken guard gives more than one opening does.
-        if (_broken is { Unguarded: > 0 } bare) { if (bare.Unguarded % 50 == 0) bare.Anew(0); } else _broken = null;
+        if (_broken is { Unguarded: > 0 } bare) { if (bare.Unguarded % 36 == 0) bare.Anew(0); } else _broken = null;
         if (Ticks < 0)
         {
             if ((input.Held & PlayerButtons.Aim) == 0 || (input.Pressed & scroll) == 0 || h.Act is not (Act.Ready or Act.Recover) || Next(w) is not { Length: > 0 } who) return input;
@@ -68,11 +68,11 @@ internal sealed class Called
     {
         // The ape from above, the kappa from below, and the fire against the middle.
         var goal = Who switch { "ape" => foe.Head, "kappa" => foe.Feet + new Vector3(0, .35f, 0), "giant" => foe.Heart - new Vector3(0, .3f, 0), "monkey" => foe.Head, _ => foe.Heart }; int part = 0; float best = 99; Vector3 on = goal; for (int i = 0; i < foe.Body.Length; i++) { var (s, _, d) = Closest(foe.Body[i].A, foe.Body[i].B, goal, goal); if (d - foe.Body[i].Radius < best) (best, part, on) = (d - foe.Body[i].Radius, i, Mix(foe.Body[i].A, foe.Body[i].B, s)); }
-        on += Scale(Unit(From + new Vector3(0, 1, 0) - on), foe.Body[part].Radius); float force = Who switch { "ape" => 18, "kappa" => 12, "lantern" => 14, "giant" => 10, _ => 7 }; var (by, how) = Who == "lantern" ? (Tool.Fire, "fire") : (Tool.Ink, "picture"); Met = true; Meets++;
+        on += Scale(Unit(From + new Vector3(0, 1, 0) - on), foe.Body[part].Radius); float force = Who switch { "ape" => 18, "kappa" => 12, "lantern" => 14, "giant" => 15, "monkey" => 12, _ => 7 }; var (by, how) = Who == "lantern" ? (Tool.Fire, "fire") : (Tool.Ink, "picture"); Met = true; Meets++;
         // Whoever was open stays open, and nothing of what the blade may take from them is gone.
         bool open = foe.Open; foe.Unguarded = Math.Max(foe.Unguarded, 1); foe.Anew(open ? Lands_ : 0); float cost = foe.Wound(part, force, on, how); foe.Anew(0); if (foe.Unguarded == 1) foe.Unguarded = 0;
         if (cost > 0) w.Hunter.Touches(foe, part, on, Who == "ape" ? Ahead + new Vector3(0, -1, 0) : Who == "kappa" ? Scale(Ahead, -1) : Ahead, force, true, by);
-        if (foe.Hostile) switch (Who)
+        if (foe.Hostile && foe.Airborne && Who is "ape" or "kappa" or "giant" or "monkey") foe.Topples(At); else if (foe.Hostile) switch (Who)
         {
             case "giant": (foe.Unguarded, _broken) = (Broken, foe); w.Cue("opening", on, 1); break;
             case "satori": _sees = w.Tick + Shown; w.Cue("half-seen", w.Hunter.Eyes, .8f); break;
