@@ -107,7 +107,7 @@ internal static class SnowHouse
         Put(m, new(-.45f, .505f, -1.10f), -.1f, q => { q.Box(Looks.Smoked, new(.52f, .03f, .32f), new Vector3(0, .016f, 0), null, .006f); foreach (float x in (float[])[-.15f, .02f, .17f]) Put(q, new(x, .03f, .02f * x), 0, b => Bowl(b, Looks.Bowl, .070f, .060f, new(1.1f, .5f, .35f))); }); Put(m, new(.10f, .49f, -1.16f), .4f, q => Jar(q, .30f));
         // Over it hangs the name of whom the house belongs to: the one in the water. It is written by somebody who has just learnt to.
         m.Sheet(Looks.Sheet, (u, v) => new((u - .5f) * .34f - .05f, 1.62f - v * .78f, -1.20f - .11f * v * v + .012f * Sin(v * 6)), 2, 6, Vector3.UnitZ, (u, v) => new(u * .34f, v * .78f), (_, v) => new(new Vector3(1.25f, 1.18f, 1.02f) * (1 - .08f * v), 1)); m.Bamboo(Looks.Bamboo, new(-.25f, 1.63f, -1.20f), new(.15f, 1.63f, -1.20f), .014f, null, 6);
-        Brushed.Write(m, "水", new(-.18f, 1.57f, -1.185f), new(.27f, 0, 0), new(0, -.30f, -.012f), .29f, .062f); Brushed.Write(m, "神", new(-.19f, 1.22f, -1.205f), new(.27f, 0, 0), new(0, -.30f, -.05f), .29f, .055f);
+        Brushed.Write(m, "水", new(-.18f, 1.57f, -1.185f), new(.27f, 0, 0), new(0, -.30f, -.012f), .13f); Brushed.Write(m, "神", new(-.19f, 1.22f, -1.205f), new(.27f, 0, 0), new(0, -.30f, -.05f), .11f);
         // Outside the shovel that has made all this, a tub for more snow, and the sandals of whoever is at home again.
         Put(m, new(1.22f, .02f, 2.02f), -.5f, Yunomori.Shovel, -.20f, 0, 1.15f); Put(m, new(-1.40f, .02f, 2.28f), .4f, q => Tub(q, .25f, .32f, true)); foreach (int s in (int[])[-1, 1]) { int e = s; Put(m, new(-.86f + .07f * e, .05f, 2.42f), PI / 2 + .15f * e, q => Sandal(q, .17f)); }
     }, 2.4f) { Casts = 0b0001 };
