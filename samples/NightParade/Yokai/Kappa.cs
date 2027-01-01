@@ -264,7 +264,7 @@ internal sealed class KappaPicture
         if (age < _age) _age = age - 1; for (int i = Math.Min(3, age - _age); i > 0; i--) { _shape.Tick(motion.Now); _shape.Pour(motion.Before, motion.Now, p => UnderDam.Within(p) ? MillPond.Level + (UnderDam.Dry(p) ? UnderDam.Floor : 0) : Math.Max(Ground.Height(p.X, p.Z), MillPond.Depth(p, risen) > 0 ? MillPond.Level + risen : -99)); }
         _age = age; _shape.Draw(canvas.Scene, canvas.Eye, motion.Before, motion.Now, canvas.Blend, UnderDam.Within(canvas.Eye) ? .45f : .8f);
         // Under the water there is nothing of it but its back, and two lights that go along beside you.
-        if (shines > 0 && floats > -90) { var heart = canvas.Between(motion.Before.Skull, motion.Now.Skull); var aside = Vector3.Normalize(Vector3.Cross(canvas.Eye - heart, Vector3.UnitY)) * .105f; foreach (int s in (int[])[-1, 1]) Blade.Raised.Gleams(canvas, (heart + aside * s) with { Y = floats }, .040f * shines); }
+        if (shines > 0 && floats > -90) { var heart = canvas.Between(motion.Before.Skull, motion.Now.Skull); var aside = Vector3.Normalize(Vector3.Cross(canvas.Eye - heart, Vector3.UnitY)) * .105f; foreach (int s in (int[])[-1, 1]) Blade.Raised.Gleams(canvas, (heart + aside * s) with { Y = floats }, .055f * shines); }
         else if (shines > 0) foreach (var eye in KappaShape.Eyes(motion.Before, motion.Now, canvas.Blend)) if (Vector3.Dot(eye.Way, Vector3.Normalize(canvas.Eye - eye.At)) > .05f) Blade.Raised.Gleams(canvas, eye.At, .027f * shines);
     }
 }

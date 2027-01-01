@@ -64,7 +64,7 @@ internal sealed class Raised
     {
         const int Many = 14; var v = new List<Vertex> { new(default, Vector3.UnitZ, Vector4.One, default) }; var f = new List<uint>();
         for (int i = 0; i < Many; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / Many); v.Add(new(new(c, s, 0), Vector3.UnitZ, Vector4.One, default)); f.AddRange([0, (uint)i + 1, (uint)(i + 1) % Many + 1]); }
-        return new([.. v], [.. f]) { Material = new(new Vector4(.02f, .03f, .02f, 1), 0, 1, new Vector3(1.5f, 2.1f, .62f)) };
+        return new([.. v], [.. f]) { Material = new(new Vector4(.02f, .03f, .02f, 1), 0, 1, new Vector3(.80f, 1.15f, .13f)) };
     }
     /// <summary>An eye that throws the light back, as those of a cat do. It faces the flame, so one sees it best from beside the lantern.</summary>
     public static void Gleams(Canvas canvas, Vector3 eye, float wide)
