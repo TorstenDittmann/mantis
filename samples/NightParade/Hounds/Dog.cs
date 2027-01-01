@@ -234,7 +234,7 @@ internal sealed class Dog(ProjectGame game)
                 Eye = foe.Feet; goal = foe.Feet; want = 10.5f;
                 if (Far(Feet, foe.Feet) < 1.25f)
                 {
-                    if (foe.Bite()) { _bit = Flat(Feet - foe.Feet); _tricks = 0; Bites++; Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
+                    if (foe.Bite()) { _bit = Flat(Feet - foe.Feet); hunter.Teeth(foe, Feet, true); _tricks = 0; Bites++; Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
                 }
                 else if (Ticks > 150) Go(Dogs.Fight);
                 break;
@@ -255,7 +255,7 @@ internal sealed class Dog(ProjectGame game)
                 if (foe == null) { Go(Dogs.Heel); break; }
                 Feet = Ground.On(foe.Feet + Heel(foe)); Eye = foe.Feet;
                 if (Ticks % 28 == 0) game.Cue("snarl", Feet, .8f);
-                if (Ticks % 40 == 20) foe.Gnaw();
+                if (Ticks % 40 == 20) { foe.Gnaw(); hunter.Teeth(foe, Feet, false); }
                 if (!foe.Bitten) Shaken();
                 break;
             case Dogs.Taken:
