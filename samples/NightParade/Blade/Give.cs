@@ -44,12 +44,13 @@ internal static class Give
     // The cut itself: one dark stroke in the colour of what runs out, along the way of the steel. It moves with the bone that was hit and closes slowly.
     private static void Mark(Canvas canvas, ProjectGame game, Foe foe)
     {
+        var tilt = Tilt(canvas, game, foe);
         foreach (var b in game.Hunter.Blows)
         {
-            if (b.Who != foe || b.Part < 0 || b.Part >= foe.Body.Length) continue; float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Stays) continue;
+            if (b.Who != foe || b.Part < 0 || b.Part >= foe.Body.Length || !foe.Scars(b.Part)) continue; float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Stays) continue;
             // Whoever kneels down folds up, and a cut in a fold is not seen any more.
             float left = foe.Health > 0 ? 1 : 1 - age / 12; if (left <= 0) continue;
-            var ahead = Vector3.Normalize(foe.Ahead with { Y = 0 }); var bone = foe.Body[b.Part].A; if (b.Part < foe.Before.Length) bone = canvas.Between(foe.Before[b.Part].A, bone); var at = bone + (Exact.Right(ahead) * b.On.X + ahead * b.On.Z) * .8f + new Vector3(0, b.On.Y, 0);
+            var ahead = Vector3.Normalize(foe.Ahead with { Y = 0 }); var bone = foe.Body[b.Part].A; if (b.Part < foe.Before.Length) bone = canvas.Between(foe.Before[b.Part].A, bone); var at = bone + (Exact.Right(ahead) * b.On.X + ahead * b.On.Z) * .8f + new Vector3(0, b.On.Y, 0); if (tilt is { } gives) at = Vector3.Transform(at, gives);
             var seen = canvas.Eye - at; float far = seen.Length(); if (far is < .2f or > 12) continue; seen /= far; float closes = MathF.Sqrt(1 - age / Stays) * left, long_ = (b.Heavy ? .46f : .27f) * (b.Hard ? .55f : 1), wide = (b.Heavy ? .080f : .048f) * closes;
             // A torn edge, pale like bare canvas, and what is behind it. Without the edge a red cut is lost on a red robe.
             at += seen * MathF.Min(.35f, far * .20f); float fits = Math.Clamp((foe.Head.Y - foe.Feet.Y) / 3.2f, .42f, 1), slant = MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(Vector3.Dot(b.Way, seen), 2)));
@@ -63,7 +64,13 @@ internal static class Give
     /// <param name="first">The first of the batches that it is made of.</param>
     public static void Lean(Canvas canvas, ProjectGame game, Foe foe, int first)
     {
-        if (foe != game.Ape) Mark(canvas, game, foe); if (foe.Recoils <= 0) return; var push = Vector3.Zero;
+        if (foe != game.Ape) Mark(canvas, game, foe); Sway(canvas, game, foe, first);
+    }
+
+    /// <summary>How far and where a foe gives way just now, level with the ground. Nothing for most of the time.</summary>
+    public static Vector3 Push(Canvas canvas, ProjectGame game, Foe foe)
+    {
+        if (foe.Recoils <= 0) return default; var push = Vector3.Zero;
         foreach (var b in game.Hunter.Blows)
         {
             if (b.Who != foe) continue; float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Lasts) continue;
@@ -71,10 +78,23 @@ internal static class Give
             var away = b.At - game.Hunter.Eyes; var way = b.Way with { Y = 0 } * 1.0f + Vector3.Normalize(away with { Y = 0 } + new Vector3(0, 0, .001f)) * .75f; if (way.LengthSquared() < .01f) continue;
             push += Vector3.Normalize(way) * (Way(age, b.Hard) * (b.Hard ? .30f : 1) * (b.Heavy ? 1 : .55f));
         }
-        float much = push.Length(); if (much < .002f) return; much = MathF.Min(much, 1.3f); push = Vector3.Normalize(push);
+        float much = push.Length(); return much < .002f ? default : push * (MathF.Min(much, 1.3f) / much * foe.Recoils);
+    }
+
+    /// <summary>The same as a matrix, for everything that the foe is made of.</summary>
+    public static Matrix4x4? Tilt(Canvas canvas, ProjectGame game, Foe foe)
+    {
+        var push = Push(canvas, game, foe); float much = push.Length(); if (much < .001f) return null; push /= much;
         // Who stands leans about their feet. What lies long on the ground is only pushed aside, or its far end would leave the ground.
-        float tall = MathF.Max(.4f, foe.Head.Y - foe.Feet.Y); bool stands = tall > .9f; var lean = stands ? Matrix4x4.CreateTranslation(-foe.Feet) * Matrix4x4.CreateFromAxisAngle(Vector3.Cross(Vector3.UnitY, push), .27f * much * foe.Recoils) * Matrix4x4.CreateTranslation(foe.Feet) : Matrix4x4.Identity;
-        lean *= Matrix4x4.CreateTranslation(push * ((stands ? .10f : .16f) * much * foe.Recoils));
+        float tall = MathF.Max(.4f, foe.Head.Y - foe.Feet.Y); bool stands = tall > .9f; var lean = stands ? Matrix4x4.CreateTranslation(-foe.Feet) * Matrix4x4.CreateFromAxisAngle(Vector3.Cross(Vector3.UnitY, push), .27f * much) * Matrix4x4.CreateTranslation(foe.Feet) : Matrix4x4.Identity;
+        lean *= Matrix4x4.CreateTranslation(push * ((stands ? .10f : .16f) * much));
+        return lean;
+    }
+
+    /// <summary>Only the giving way, for whoever is drawn with the rest of their contract and not by <see cref="Foe.Draw"/>.</summary>
+    public static void Sway(Canvas canvas, ProjectGame game, Foe foe, int first)
+    {
+        if (Tilt(canvas, game, foe) is not { } lean) return;
         for (int i = first; i < canvas.Scene.Batches.Count; i++) { var batch = canvas.Scene.Batches[i]; if (batch.FirstPerson) continue; canvas.Scene.Batches[i] = batch with { Instances = [.. batch.Instances.Select(o => o with { Model = o.Model * lean })] }; }
     }
 }

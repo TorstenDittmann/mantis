@@ -259,7 +259,7 @@ internal sealed class Nozuchi : Foe
         }
     }
     public override bool Hard(int part) => Mood != Blind.Stunned;
-    public override Blade.Coat Wears(int part) => Mood == Blind.Stunned ? Blade.Coat.None : Blade.Coat.Shell; public override Blade.Drift? Drifts => Blade.Drift.Bamboo; public override float Recoils => .8f;
+    public override Blade.Coat Wears(int part) => Mood == Blind.Stunned ? Blade.Coat.None : Blade.Coat.Shell; public override bool Scars(int part) => part > 1 || Gape < .25f; public override Blade.Drift? Drifts => Blade.Drift.Bamboo; public override float Recoils => .8f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is Blind.Dead or Blind.Bound or Blind.Sleeps) return 0; float cost = force * (Mood == Blind.Stunned ? 1.1f : .22f); Health -= cost; Hurt[part] += cost; if (Health <= 0) { Dies(); return cost; }

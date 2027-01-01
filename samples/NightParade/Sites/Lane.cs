@@ -11,6 +11,9 @@ internal static partial class All
         Emptied = new("bailed") { At = () => Coast.Amagaura.On(0, 0, -20), Reach = 330, Ahead = 220, Parts = Folk.Bailed.Parts, Draw = Folk.Bailed.Draw, Stage = Folk.Bailed.Stage },
         // What Momiji shows of the great ape, from the road on.
         Marked = new("marked") { At = () => Homes.Momiji.On(59, 0), Reach = 230, Ahead = 220, Parts = Folk.Marked.Parts, Draw = Folk.Marked.Draw, Stage = Folk.Marked.Stage },
+        // What it shows of the pond, at the channel in the street, and of the light on the road to the mill.
+        Waded = new("waded") { At = () => Homes.Momiji.On(40, 0), Reach = 180, Ahead = 200, Parts = Folk.Waded.Parts, Tick = Folk.Waded.Tick, Forget = Folk.Waded.Forget, Draw = Folk.Waded.Draw, Stage = Folk.Waded.Stage },
+        Dimmed = new("dimmed") { At = () => Yokai.Walker.At(100), Reach = 300, Ahead = 220, Parts = Folk.Dimmed.Parts, Draw = Folk.Dimmed.Draw, Stage = Folk.Dimmed.Stage },
         Snowed = new("snowed") { At = () => Pass.BathYard.On(12, -6), Reach = 240, Ahead = 180, Parts = Folk.Shovelled.Parts, Tick = Folk.Shovelled.Tick, Forget = Folk.Shovelled.Forget, Draw = Folk.Shovelled.Draw, Stage = Folk.Shovelled.Stage },
         // What people do there since a great contract has come to its end.
         Bowed = new("bowed") { At = () => Great.Shrine.Middle, Reach = 110, Ahead = 180, Parts = Folk.Answers.OrchardParts, Draw = Folk.Answers.Orchard },

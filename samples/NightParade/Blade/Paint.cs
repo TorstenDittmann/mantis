@@ -85,7 +85,9 @@ internal static class Paint
         if (age is < 0 or >= Splash || b.Force < 3) return; var seen = canvas.Eye - b.At; float far = seen.Length(); if (far < .05f) return; seen /= far;
         // It is there at once, stands for a moment, and runs out into its fingers. From very near it is smaller, so that the one who was hit stays in sight.
         float grown = 1 - MathF.Pow(1 - MathF.Min(1, (age + 1) / 4), 3), dry = Math.Clamp((age - 5) / (Splash - 5), 0, 1), size = (b.Heavy ? .62f : .50f) * Math.Clamp(far / 1.3f, .55f, 1.5f) * grown; int which = (int)(b.Tick % 3);
-        var at = b.At + seen * MathF.Min(.30f, far * .3f); var way = b.Way; var back = new Vector4(b.Ink.X * .30f, b.Ink.Y * .30f, b.Ink.Z * .34f, 1); var front = new Vector4(b.Ink * 1.25f, 1); float thin = 1 - dry * dry;
+        float near = MathF.Min(.30f, far * .3f), comes = b.Who?.Fills == true ? MathF.Min(.95f, far * .55f) : near; size *= (far - comes) / (far - near);
+        // A great one has jaws, sleeves and gills before the place that was hit. There it comes farther towards the eyes, and looks as large as before.
+        var at = b.At + seen * comes; var way = b.Way; var back = new Vector4(b.Ink.X * .30f, b.Ink.Y * .30f, b.Ink.Z * .34f, 1); var front = new Vector4(b.Ink * 1.25f, 1); float thin = 1 - dry * dry;
         canvas.Scene.Batches.Add(new(Blots[which], [new(Facing(at + way * (.10f * dry * size), seen, way, size * 1.12f * thin, size * (1.12f + .25f * dry)), back)]) { Id = "splash", Passes = RenderPass.Color });
         if (dry < .8f) canvas.Scene.Batches.Add(new(Blots[(which + 1) % 3], [new(Facing(at + seen * .012f - way * (.05f * size), seen, way, size * .60f * (thin - .2f * dry), size * (.70f - .1f * dry)), front)]) { Id = "splash", Passes = RenderPass.Color });
     }
