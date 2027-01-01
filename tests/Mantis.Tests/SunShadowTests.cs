@@ -84,6 +84,72 @@ public sealed class SunShadowTests
         }
     }
 
+    [Theory]
+    [InlineData(.05f, 500)]
+    [InlineData(.035f, 1000)]
+    [InlineData(.01f, 2000)]
+    public void TurningWithADistantHorizonKeepsTheSameShadowGrid(float near, float far)
+    {
+        var settings = new SunShadows { CacheMargin = 0 };
+        var eye = new Vector3(431, 12, -687);
+        var grid = new float[settings.Cascades];
+        for (int i = 0; i < 240; i++)
+        {
+            float yaw = i * .005f;
+            var pose = new CameraPose(eye, eye + new Vector3(MathF.Sin(yaw), -.1f, -MathF.Cos(yaw)), 1.2f, .3f);
+            var camera = pose.ViewProjection(16f / 9, near, far);
+            var forward = Vector3.Normalize(pose.Target - eye);
+            Assert.InRange(Vector3.Distance(forward, SunCascades.Forward(camera)), 0, 1e-5f);
+            var maps = Fit(camera, eye, settings);
+            for (int j = 0; j < maps.Length; j++)
+            {
+                var map = maps[j];
+                if (i == 0) grid[j] = map.Texel;
+                Assert.Equal(grid[j], map.Texel);
+                var center = eye + forward * ((map.Near + map.Far) / 2);
+                Assert.InRange(Vector3.Distance(map.Center, center), 0, .001f);
+            }
+        }
+    }
+
+    [Fact]
+    public void OrthographicSlicesKeepTheirWidthAndStopAtTheFarPlane()
+    {
+        var eye = new Vector3(3, 4, 5);
+        var camera = Matrix4x4.CreateLookAt(eye, eye - Vector3.UnitZ, Vector3.UnitY)
+            * Matrix4x4.CreateOrthographicOffCenter(-2, 4, -1, 3, .5f, 20);
+        var settings = new SunShadows { StableTexels = false, CacheMargin = 0 };
+        var maps = Fit(camera, eye, settings);
+        Assert.Equal(20, maps[^1].Far, 4);
+        foreach (var map in maps)
+        {
+            var center = eye + new Vector3(1, 1, -(map.Near + map.Far) / 2);
+            Assert.InRange(Vector3.Distance(center, map.Center), 0, 1e-5f);
+            Assert.Equal(new Vector3(3, 2, (map.Far - map.Near) / 2).Length(), map.Radius, 4);
+        }
+    }
+
+    [Fact]
+    public void TemporalJitterOnlyMovesTheCameraMatricesInTheCascadeBuffer()
+    {
+        var eye = new Vector3(0, 2, 5);
+        var camera = Camera(eye, Vector3.Zero);
+        var scene = new Scene
+        {
+            ViewProjection = camera, SunShadows = new SunShadows { CacheMargin = 0 },
+            Lighting = new Lighting(Matrix4x4.Identity, new(eye, 0), new(Sunset, 1), default, default)
+        };
+        var buffer = new CascadeBuffer();
+        buffer.Update(scene);
+        var first = buffer.Data.ToArray();
+        scene.ViewProjection = TemporalAntialiasing.Jittered(camera, new(.25f, -.5f), 320, 180);
+        buffer.Update(scene, camera);
+        Assert.Equal(first[..64], buffer.Data[..64]);
+        Assert.Equal(first[96..], buffer.Data[96..]);
+        Assert.Equal(ReversedDepth.Of(scene.ViewProjection), buffer.Matrix(5));
+        Assert.NotEqual(ReversedDepth.Of(camera), buffer.Matrix(5));
+    }
+
     [Fact]
     public void UnstableTexelsDriftWithTheCamera()
     {

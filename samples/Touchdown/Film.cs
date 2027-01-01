@@ -56,14 +56,26 @@ public sealed class Film
         if (Now is not { } set) return new() { ClearColor = Vector4.UnitW, ViewProjection = new CameraPose(Vector3.UnitZ, Vector3.Zero, 1).ViewProjection(aspect, .08f, 9000) };
         float t = set.Now(blend); var (eye, aim, fov) = set.Camera(t);
         if (Environment.GetEnvironmentVariable("TOUCHDOWN_EYE") is { } cam) { var f = cam.Split(',').Select(float.Parse).ToArray(); eye = new(f[0], f[1], f[2]); aim = new(f[3], f[4], f[5]); fov = f[6]; }
-        // The operator stands in the same wind.
-        float gust = set.Storm.Wind(eye, t).Length() / 60; var shake = new Vector3(Forms.Noise(seconds * 5, 1, 1) - .5f, Forms.Noise(seconds * 6, 2, 2) - .5f, 0) * (.012f + .020f * gust) + new Vector3(Forms.Noise(seconds * 1.1f, 3, 3) - .5f, Forms.Noise(seconds * .9f, 4, 4) - .5f, 0) * .02f;
-        var ahead = Vector3.Normalize(aim - eye); var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); aim = eye + ahead + right * shake.X + Vector3.UnitY * shake.Y;
+        else
+        {
+            // Keep the framing override locked. On the moving shots, brace
+            // against sudden gusts so the operator can keep following debris.
+            float gust = Min(1, set.Storm.Wind(eye, t).Length() / 75);
+            var flutter = new Vector2(Forms.Noise(seconds * 4, 1, 1), Forms.Noise(seconds * 5, 2, 2)) - new Vector2(.5f);
+            var drift = new Vector2(Forms.Noise(seconds * 1.1f, 3, 3), Forms.Noise(seconds * .9f, 4, 4)) - new Vector2(.5f);
+            var shake = flutter * (.006f + .014f * gust) + drift * .015f;
+            var ahead = Vector3.Normalize(aim - eye);
+            var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
+            aim = eye + ahead + right * shake.X + Vector3.Cross(right, ahead) * shake.Y;
+            // Preserve room for the truck and the train on portrait screens.
+            if (aspect < 1.3f)
+                fov = Min(100, 360 / PI * Atan(Tan(fov * PI / 360) * 1.3f / aspect));
+        }
         _scene.Batches.Clear(); _scene.ViewProjection = new CameraPose(eye, aim, fov * PI / 180).ViewProjection(aspect, .2f, 9000); _scene.CameraShot = Index;
         _sky.Apply(_scene, eye, seconds, set.Storm, t, set.Weather, set.Bolt, set.Power);
         set.Eye = eye; set.Draw(_scene, blend);
         _scene.SunShadows = new() { Cascades = 4, Distance = 170, Resolution = 2048, Softness = .22f, CasterReach = 90, ContactLength = .5f };
-        _scene.AmbientOcclusion = new(1.1f, 1.7f); _scene.Reflections = new(1, 70, 0, .6f, .5f); _scene.Temporal = new(.9f); _scene.MotionBlur = new(.42f);
+        _scene.AmbientOcclusion = new(1.1f, 1.7f); _scene.Reflections = new(1, 70, 0, .6f, .5f); _scene.Temporal = new(.9f); _scene.MotionBlur = new(.28f);
         _scene.HdrExposure = .75f; _scene.PostTint = new(Fade(seconds * 60)); _scene.Bloom = new Bloom(1.4f, .22f);
         _scene.Grading = new(-.03f, -.03f, 1.2f, .92f) { Lift = new(.004f, .007f, .008f) };
         return _scene;

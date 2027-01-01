@@ -206,7 +206,7 @@ void main() {
     cardEye.w = farDepth(viewProjection);
     // Leaves show their pale side where a gust passes, so it crosses a far wood as a wave.
     instanceTint = tint.rgb;
-    float gleam = impostorSway.w < 0. ? -1. - impostorSway.w : impostorSway.w;
+    float gleam = floor(impostorSway.w / 4.) / 255.;
     if (gleam > 0.) instanceTint *= 1. + gleam * (2. * windGust(m[3].xyz, TIME) - 1.);
     cardWorld = p;
     // The rest of the instance's transform, for the point that a pixel finds behind or before the card.

@@ -5,7 +5,9 @@ namespace Mantis.Cli;
 
 internal sealed partial class AssetPrep
 {
-    private static readonly string ToolVersion = Command.PackageVersion;
+    // Prepared files stay current through patch releases, so only the first two numbers count, as in 0.4. A patch release
+    // must not change what preparation writes. When it has to, raise the filter of that kind of asset, such as MeshFilter.
+    private static readonly string ToolVersion = string.Join('.', Command.PackageVersion.Split('.', '-')[..2]);
 
     private static (bool Check, bool Rebuild, string Target) Options(string[] options)
     {

@@ -172,15 +172,17 @@ internal sealed partial class WebRenderer : IDisposable
         if (host.Windowed) host.FollowWindow();
         else if (CanvasWidth() > 0 && CanvasHeight() > 0) host.Resize(CanvasWidth(), CanvasHeight());
         var camera = scene.ViewProjection;
+        long before = _profiling ? GC.GetAllocatedBytesForCurrentThread() : 0;
         host.Draw(scene);
+        long allocated = _profiling ? GC.GetAllocatedBytesForCurrentThread() - before : 0;
         if (!host.Windowed) Frame(Mantis.Gpu.Api.GetGPUTextureNative(host.OutputTexture), host.Width, host.Height, host.HdrOutputStatus == "active");
-        if (_profiling) Profile(WithCamera(host.ProfileJson(), camera));
+        if (_profiling) Profile(WithCamera(host.ProfileJson(), camera, allocated));
     }
 
     // The scene's camera, in the desktop profile's row order, so tests can compare views between frames and hosts.
-    private static string WithCamera(string json, System.Numerics.Matrix4x4 m)
+    private static string WithCamera(string json, System.Numerics.Matrix4x4 m, long allocated)
     {
-        var text = new System.Text.StringBuilder("{\"viewProjection\":[");
+        var text = new System.Text.StringBuilder("{\"recordAllocatedBytes\":").Append(allocated).Append(",\"viewProjection\":[");
         float[] values = [m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24,
             m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44];
         for (int i = 0; i < values.Length; i++)

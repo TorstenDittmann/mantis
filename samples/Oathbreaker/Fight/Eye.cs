@@ -18,6 +18,15 @@ internal sealed class Eye
     public float Yaw { get; private set; }
     public float Pitch { get; private set; }
     public CameraPose Pose { get; private set; }
+    /// <summary>Keep both fighters in view when the screen is narrower than the duel.</summary>
+    public static CameraPose ForScreen(CameraPose pose, float aspect)
+    {
+        if (aspect >= 1.5f) return pose;
+        // Preserve the horizontal field down to a tablet in portrait. On a phone, limit the
+        // vertical field to about 81 degrees at rest so the knight still fills a third of the height.
+        float half = Tan(pose.FieldOfView * .5f) * Min(1.9f, 1.5f / aspect);
+        return pose with { FieldOfView = 2 * Atan(half) };
+    }
     /// <summary>How near the camera stands. Very near, the knight should fade out of the way.</summary>
     public float Reach => _reach;
 
@@ -179,11 +188,15 @@ internal sealed class Eye
             var was = Vector3.Transform(_stood, turned); var gap = eye - _pivot - was; float jump = gap.Length();
             if (jump > .16f)
             {
-                var line = _pivot + was + gap * ((.16f + .25f * (jump - .16f)) / jump) - pivot; float whole = line.Length(); if (whole > .05f && _walls(pivot, line / whole, whole, .04f) >= whole - .001f) eye = pivot + line;
+                var line = _pivot + was + gap * ((.16f + .25f * (jump - .16f)) / jump) - pivot;
+                float whole = line.Length();
+                // The smoothed position needs the same clearance as the initial
+                // sweep, including at the edge of a pillar.
+                if (whole > .05f && _walls(pivot, line / whole, whole, Skin) >= whole - .001f) eye = pivot + line;
             }
         }
         _stood = Vector3.Transform(eye - _pivot, Quaternion.Conjugate(turned)); _cut = false;
-        var push = _push.Value; float length = push.Length(); if (length > 1e-4f) eye += push / length * Clamp(_walls(eye, push / length, length, .05f), length);
+        var push = _push.Value; float length = push.Length(); if (length > 1e-4f) eye += push / length * Clamp(_walls(eye, push / length, length, .12f), length);
         // With a lock it keeps looking at the same point between both, however far a wall has pushed it in.
         if (_locked > .001f)
         {

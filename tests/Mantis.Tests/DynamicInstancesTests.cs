@@ -35,6 +35,70 @@ public sealed class DynamicInstancesTests
         Assert.Same(first.Instances, buffer.Bind(Geometry.Cube).Instances);
     }
 
+    [Theory]
+    [InlineData(128, 254, 128, 128)]
+    [InlineData(129, 254, 128, 382)]
+    [InlineData(512, 1, 1, 512)]
+    [InlineData(513, 1, 1, 576)]
+    public void SparseChangesStayLocalAcrossBothLimits(int edits, int stride, int copies, int selected)
+    {
+        var buffer = new DynamicInstances(512 * 512);
+        var batch = buffer.Bind(Geometry.Cube);
+        InstanceBlocks.Of(batch);
+        ulong revision = buffer.Revision;
+        for (int i = 0; i < edits; i++) buffer[i * stride] = At(i);
+        var ranges = new InstanceRange[128];
+        Assert.Equal(copies, buffer.ChangesSince(revision, ranges));
+        Assert.Equal(selected, ranges.Take(copies).Sum(r => r.Count));
+        Assert.Equal(stride == 1 ? (edits + 63) / 64 : edits, InstanceBlocks.Of(batch).MeasuredBlocks);
+    }
+
+    [Fact]
+    public void AlternatingAndSkippedReadersReconstructTheEntireBufferAfterOverflow()
+    {
+        const int count = 32_771; // A partial last block.
+        var buffer = new DynamicInstances(count);
+        var current = buffer.Bind(Geometry.Cube).Instances;
+        var copies = new[] { new Instance[count], new Instance[count], new Instance[count] };
+        ulong[] revisions = [0, 0, 0];
+        var ranges = new InstanceRange[128];
+        for (int frame = 0; frame < 15; frame++)
+        {
+            if (frame % 3 == 0)
+                for (int i = 0; i < 513; i++) buffer[count - 1] = At(i + frame);
+            else
+                for (int i = 0; i < 129; i++) buffer[i * 254 + frame] = At(frame);
+            Apply(frame % 2);
+            if (frame % 7 == 0) Apply(2);
+        }
+
+        void Apply(int reader)
+        {
+            int runs = buffer.ChangesSince(revisions[reader], ranges);
+            int end = 0;
+            foreach (var (start, length) in ranges.AsSpan(0, runs))
+            {
+                Assert.True(start >= end && length > 0);
+                current.AsSpan(start, length).CopyTo(copies[reader].AsSpan(start));
+                end = start + length;
+            }
+            Assert.True(current.AsSpan().SequenceEqual(copies[reader]));
+            revisions[reader] = buffer.Revision;
+            Assert.Equal(0, buffer.ChangesSince(revisions[reader], ranges));
+        }
+    }
+
+    [Fact]
+    public void OverflowBridgesTheSmallestGapsEvenWhenTheyComeFirst()
+    {
+        var buffer = new DynamicInstances(4096);
+        ulong revision = buffer.Revision;
+        foreach (int index in new[] { 90, 4, 1000, 7, 2 }) buffer[index] = At(index);
+        var ranges = new InstanceRange[3];
+        Assert.Equal(3, buffer.ChangesSince(revision, ranges));
+        Assert.Equal([new InstanceRange(2, 6), new(90, 1), new(1000, 1)], ranges);
+    }
+
     [Fact]
     public void FixedCapacityDoesNotRequireATemporaryArray()
     {

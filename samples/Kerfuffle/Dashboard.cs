@@ -50,30 +50,35 @@ internal sealed class Dashboard(Font font)
         var align = right ? TextAlign.Right : TextAlign.Left;
 
         if (played) Say(hud, X(12), 8, Racers.Names[player], 12, color, align);
-        if (kart.Home == 0)
+        if (kart.Home == 0 && game.Tick >= ProjectGame.Countdown)
         {
-            Say(hud, X(12), bottom - 42, Places[kart.Rank], 44, color, align);
+            Say(hud, X(12), bottom - 35, Places[kart.Rank], 36, color, align);
             Say(hud, X(12), 21, $"LAP {game.LapOf(player)}/{ProjectGame.Laps}", 16, Ink, align);
 
             // Peas, and how far a slide is charged.
             for (int i = 0; i < ProjectGame.Handful; i++)
             {
-                var at = new Vector2(X(108 + i * 17), bottom - 20);
-                Circle(hud, at, 8, Shade);
-                if (i < kart.Peas) Circle(hud, at, 6, Pea);
+                var at = new Vector2(X(85 + i * 15), bottom - 18);
+                Circle(hud, at, 7, Shade);
+                if (i < kart.Peas) Circle(hud, at, 5.5f, Pea);
             }
-            float left = right ? X(150) : 100;
-            hud.Panel(new(left, bottom - 7, 50, 7), new(Shade, default, 0, 3.5f));
+            float left = right ? X(122) : 78;
+            hud.Panel(new(left, bottom - 7, 44, 7), new(Shade, default, 0, 3.5f));
             float full = kart.Slide != 0 ? kart.Charge : kart.Push / (float)ProjectGame.PushTicks;
-            if (full > .06f) hud.Panel(new(left + 1, bottom - 6, 48 * Math.Min(1, full), 5), new(kart.Slide == 0 || kart.Charge > .4f ? new(1, .4f, .7f, 1) : Ink, default, 0, 2.5f));
+            if (full > .06f) hud.Panel(new(left + 1, bottom - 6, 42 * Math.Min(1, full), 5), new(kart.Slide == 0 || kart.Charge > .4f ? new(1, .4f, .7f, 1) : Ink, default, 0, 2.5f));
         }
 
         if (game.Tick < ProjectGame.Countdown + 45)
         {
             float left = (ProjectGame.Countdown - game.Tick) / 60f, beat = left - MathF.Floor(left);
-            if (left <= 0) Say(hud, middle, 58, "GO!", 52, Pea, TextAlign.Center);
-            else Say(hud, middle, bottom - 11, "JUMP  SLIDE IN A BEND     FIRE  ROLL A PEA", 8, Ink, TextAlign.Center);
-            if (left is > 0 and <= 3) Say(hud, middle, 62 - 8 * beat, $"{(int)MathF.Ceiling(left)}", 46 + 14 * beat, Ink, TextAlign.Center);
+            if (left <= 0) Say(hud, middle, 43, "GO!", 44, Pea, TextAlign.Center);
+            else
+            {
+                // Keep the controls clear of the rear wheels and the shared map.
+                Say(hud, X(12), 24, "HOLD JUMP TO SLIDE", 9, Ink, align);
+                Say(hud, X(12), 35, "FIRE TO ROLL A PEA", 9, Pea, align);
+            }
+            if (left is > 0 and <= 3) Say(hud, middle, 45 - 7 * beat, $"{(int)MathF.Ceiling(left)}", 38 + 10 * beat, Ink, TextAlign.Center);
         }
         else if (kart.Home > 0)
         {
@@ -112,7 +117,7 @@ internal sealed class Dashboard(Font font)
         if (players == 3)
         {
             // The free quarter has room for a large map and the order.
-            Map(hud, game, new(w / 2 + 10, h / 2 + 12), h / 2 - 22, blend, 4.5f);
+            Map(hud, game, new(w / 2 + 10, h / 2 + 12), MathF.Min(h / 2 - 22, w / 2 - 152), blend, 4.5f);
             for (int i = 0; i < ProjectGame.Field; i++)
             {
                 int rank = game.Karts[i].Rank;
@@ -128,7 +133,8 @@ internal sealed class Dashboard(Font font)
             var at = players switch { 4 => new Vector2(w / 2 - size / 2, h / 2 - size / 2), 2 => new(w - size - 14, h / 2 - size / 2), _ => new(w - size - 14, 14) };
             hud.Panel(new(at.X - 6, at.Y - 6, size + 12, size + 12), new(new(.03f, .05f, .02f, .78f), new(1, .97f, .88f, .55f), 1.2f, 16));
             Map(hud, game, at, size, blend, 2.6f);
-            if (players < 4 && !game.Over && (game.Tick < 600 || game.Tick % 900 < 240)) Join(hud, players == 1 ? w - 14 : w / 2, players == 1 ? 124 : h - 28, players == 1 ? TextAlign.Right : TextAlign.Center);
+            if (players < 4 && !game.Over && (game.Tick < 600 || game.Tick % 900 < 240))
+                Join(hud, w - 14, players == 1 ? 124 : h / 2 - size / 2 - 28, TextAlign.Right);
         }
         hud.AppendTo(frame);
     }

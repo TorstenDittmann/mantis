@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 string[] modes = ["empty", "mesh", "impostor"];
-string[] woods = ["wood-mesh", "wood-simple", "wood-card", "wood-simple-early", "wood-card-early"];
+string[] woods = ["wood-simple", "wood-card", "wood-simple-early", "wood-card-early"];
 string[] views = ["front", "back", "above", "snow", "night", "sway"];
 
 return await Check.Run(async () =>
@@ -21,12 +21,12 @@ return await Check.Run(async () =>
     RenderProbe.Build(native, "impostor", web: false);
     RenderProbe.Build(browser, "impostor", web: true);
     var lines = ByMode(modes, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), modes)));
-    // A wood of 2,400 trees. Times vary between machines, so only the triangles are checked.
+    // Compare the same 2,400 trees with and without an early depth pass.
     var wood = ByMode(woods, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), woods))).ToDictionary(m => m.Key, m => m.Value[0]);
     var stands = new Dictionary<string, Rgb>();
     foreach (var (mode, report) in wood)
     {
-        Console.WriteLine($"desktop {mode}: {Triangles(report)} triangles, {(double)report["ms"]!:0.0} ms on {report["driver"]}");
+        Console.WriteLine($"desktop {mode}: {Triangles(report)} triangles");
         stands[mode] = RenderProbe.Frame(report, false, Path.Combine(native, $"{mode}.png"), output, mode);
     }
     // With the camera depth drawn first, a tree behind another one costs no light. That must not change the picture.
@@ -119,6 +119,19 @@ return await Check.Run(async () =>
                 }
             return count;
         }
+        // Without its highlight a glossy card against the sun loses white light, as much of each color.
+        double[] lost = [0, 0, 0];
+        int dull = 0;
+        for (int y = 0; y < shots["empty"][1].Height; y++)
+            for (int x = 0; x < shots["empty"][1].Width; x++)
+            {
+                if (shots["impostor"][22].Pixel(x, y) == shots["empty"][1].Pixel(x, y) || shots["impostor"][23].Pixel(x, y) == shots["empty"][1].Pixel(x, y)) continue;
+                var (shiny, plain) = (Light(shots["impostor"][22].Pixel(x, y)), Light(shots["impostor"][23].Pixel(x, y)));
+                for (int c = 0; c < 3; c++) lost[c] += shiny[c] - plain[c];
+                dull++;
+            }
+        Console.WriteLine($"{host} highlight: cards without it are darker by {lost[0] / dull:0.0000}, {lost[1] / dull:0.0000} and {lost[2] / dull:0.0000}");
+        Check.That(dull > 2500 && lost.Min() / dull > .003 && lost.Max() < 2 * lost.Min(), (host, "the share of the highlight", dull, lost[0] / dull, lost[2] / dull));
         // Fog before the hedge ends at its leaves, in the camera depth too. With the depth of the sky it hides them.
         double[] dim = [Contrast("mesh"), Contrast("impostor")];
         Console.WriteLine($"{host} fog: the hedge stands out by {dim[0]:0.0} as meshes and {dim[1]:0.0} as impostors");

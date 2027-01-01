@@ -49,6 +49,10 @@ public sealed class RoomClient<T> : IDisposable where T : struct
     /// <param name="lead">Ticks that commands should arrive before their deadline. More hides more jitter and shows corrections later.</param>
     public RoomClient(Invitation invitation, TransportPolicy policy, IStateCodec<T> codec, NetworkStep<T> step,
         NetworkGuess<T>? guess = null, int lead = 3)
+        : this(invitation, policy, codec, step, guess, lead, Task.Delay) { }
+
+    internal RoomClient(Invitation invitation, TransportPolicy policy, IStateCodec<T> codec, NetworkStep<T> step,
+        NetworkGuess<T>? guess, int lead, Func<int, CancellationToken, Task> retryDelay)
     {
         policy.Validate();
         if (lead is < 1 or > 30) throw new ArgumentOutOfRangeException(nameof(lead));
@@ -58,7 +62,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
         _step = step ?? throw new ArgumentNullException(nameof(step));
         _guess = guess;
         _lead = lead;
-        Completion = ConnectAsync();
+        Completion = ConnectAsync(retryDelay);
     }
 
     public RoomStatus Status { get { lock (_gate) return _status; } }
@@ -193,7 +197,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
         };
     }
 
-    private async Task ConnectAsync()
+    private async Task ConnectAsync(Func<int, CancellationToken, Task> retryDelay)
     {
         var token = _closed.Token;
         int failures = 0;
@@ -227,7 +231,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
             }
             try
             {
-                await Task.Delay(Math.Min(4000, 125 << failures), token).ConfigureAwait(false);
+                await retryDelay(Math.Min(4000, 125 << failures), token).ConfigureAwait(false);
                 // A page in the background does not tick and would only time out again. Join once the game runs.
                 await _ticked.WaitAsync(0, token).ConfigureAwait(false);
                 await _ticked.WaitAsync(token).ConfigureAwait(false);

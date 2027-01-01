@@ -25,6 +25,23 @@ const clips = Object.fromEntries(
     }),
 );
 
+// docs/changes.md is the one list of releases. Its first entry is the version that the site names.
+const releases = readFileSync("../docs/changes.md", "utf8")
+  .replace(/\r/g, "")
+  .split(/^## /m)
+  .slice(1)
+  .map((entry) => {
+    const [version, date] = entry.split("\n\n");
+    const news = entry.split("\n### ")[0];
+    const picture = news.match(/<!-- picture: ([\w-]+), (.+?) -->/);
+    return {
+      version,
+      date,
+      items: [...news.matchAll(/^- (.+)$/gm)].map(([, item]) => item),
+      ...(picture && { picture: { name: picture[1], alt: picture[2] } }),
+    };
+  });
+
 export default defineConfig({
   plugins: [
     sveltekit({
@@ -33,5 +50,8 @@ export default defineConfig({
       paths: { origin: "https://mantis.torsten.work" },
     }),
   ],
-  define: { __CLIPS__: JSON.stringify(clips) },
+  define: {
+    __CLIPS__: JSON.stringify(clips),
+    __RELEASES__: JSON.stringify(releases),
+  },
 });

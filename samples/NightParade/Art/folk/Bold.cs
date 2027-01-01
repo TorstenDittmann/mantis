@@ -186,7 +186,8 @@ static class Bold
         // The nose is a block with four planes, as one learns to draw it: a lit back, a side in shadow, a side in half light, and the dark underside with its shade on the lip.
         // The light comes from the same side on everybody, a little from above.
         float tip = -36 + up, side = m.X, mild = Age(who) < 15 ? .72f : who.Beard > 0 || who.Folds > .5f ? 1 : .80f, down = Clamp01((6 - y) / (6 - tip)), back = Mix(3.4f, 4.6f * Mix(1, w, .5f), down), wing = Mix(8.5f, 15.5f * w, down * down); var deep = who.Tone * new Vector3(.50f, .32f, .36f);
-        float along = Smooth(12, 2, y) * Smooth(tip - 12, tip - 7, y), dark = along * Smooth(-back + 1.1f, -back - 1.1f, side) * Smooth(-wing - 3.4f, -wing + .6f, side), half_ = along * Smooth(back - 1.2f, back + 1.6f, side) * Smooth(wing + 3.5f, wing - 1, side);
+        float along = Smooth(12, 2, y) * Smooth(tip - 12, tip - 7, y), // The edge of the shadow swings in at the bridge and out round the tip, and fades toward the brow.
+              edge = back - 1.0f * Sin(PI * down) + 3.0f * w * Pow(down, 5), dark = along * Mix(1, Smooth(9, -8, y), mild < 1 ? 1 : .45f) * Smooth(-edge + 1.1f, -edge - 1.1f, side) * Smooth(-wing - 3.4f, -wing + .6f, side), half_ = along * Smooth(back - 1.2f, back + 1.6f, side) * Smooth(wing + 3.5f, wing - 1, side);
         Lay(blood, front * (.34f + .20f * who.Flush) * Spot(at, 5 * w, tip, 11 * w, 9)); Lay(deep, front * mild * dark * Mix(.80f, .58f, down)); Lay(shade, front * half_ * Mix(.42f, .20f, down)); Lay(light * 1.10f, front * .78f * along * Smooth(back + .4f, back - 1.0f, Abs(side)) * Smooth(tip - 7, tip - 1, y)); Lay(light * 1.35f, front * .70f * Spot(P(side, y), 1.0f, tip + 1.5f, 3.4f, 3.0f));
         // The wing is a small round of its own, with a line behind it.
         Lay(deep, front * .55f * Wash(at, 1.5f, .55f, .9f, P(11.5f * w, tip - 1), P(15.6f * w, tip - 6), P(14.2f * w, tip - 11.5f)));

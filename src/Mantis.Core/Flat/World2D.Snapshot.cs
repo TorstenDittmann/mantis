@@ -44,13 +44,17 @@ public sealed partial class World2D
             _parts.RemoveRange(parts, _parts.Count - parts);
             _order.RemoveAll(i => i >= parts);
             _grounds.RemoveAll(id => id >= count);
-            _triggers.RemoveAll(id => id >= count);
         }
         Transfer(new(null, reader), CollectionsMarshal.AsSpan(_bodies));
         _triggerEvents.Clear();
         _groundRevisions.Clear();
-        // The order of equal keys is settled by the index, so sorting starts from any order.
-        for (int i = 0; i < _bodies.Count; i++) PoseParts(i);
+        // A trigger removed since this save is live again. Rebuild the list in pair order.
+        _triggers.Clear();
+        for (int i = 0; i < _bodies.Count; i++)
+        {
+            if (_bodies[i] is { Trigger: true, Removed: false }) _triggers.Add(i);
+            PoseParts(i);
+        }
     }
 
     private static ulong Hash(ReadOnlySpan<byte> data)

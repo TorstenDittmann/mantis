@@ -76,6 +76,9 @@ internal static class Astray
         _ => stands ? does == "behind" ? "fear" : does == "there" ? "danger" : "harks" : does == "behind" ? "fear" : null
     };
 
+    /// <summary>Whether somebody who follows the dog goes through here. No tree stands so close to that way: the branches of a spruce begin below the eyes, and one would see nothing but them.</summary>
+    public static bool Follows(Vector3 p, float room = 2.4f) { foreach (var l in All) { var a = l.Way[0]; if (Ground.SegmentFar(p, a, l.Way[^1]) > MathF.Abs(l.Bend) * 1.5f + 3) continue; foreach (var q in l.Way) if (Far(q, p) < room) return true; } return false; }
+
     /// <summary>Where one stands at the start of a way, and looks along it.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, Lead l, string[] words)
     {

@@ -4,7 +4,6 @@
 // control at once and the camera still never jumps. On the desktop and in Chromium, compare the same ticks.
 // The browser plays an interpreted build up to the close-up, which takes several minutes.
 // Usage: dotnet run tests/expedition-smoke.cs [-- --headless | --out NEW_DIRECTORY]
-// CI headless -- --headless: Climb The Expedition headless, take over its close-up and try four more lines up the cliff
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -12,7 +11,7 @@ using Mantis.TestSupport;
 
 const int Width = 640, Height = 360, Bars = 97, End = 6953;
 // The ridge at sunrise and her face.
-int[] shots = [1400, 4720];
+int[] shots = [1400, 5171];
 
 return await Check.Run(async () =>
 {
@@ -108,6 +107,13 @@ static JsonArray Headless(string project, string folder)
     Check.That(new[] { "strain", "wonder", "smile" }.All(faces.Contains), string.Join(' ', faces));
     foreach (var (shape, least) in new[] { ("smile", .4), ("wonder", .3), ("blink", .8), ("strain", .3) })
         Check.That(Enumerable.Range(0, End + 1).Max(t => Num(State(frames, t), "face", shape)) > least, shape);
+    int sunrise = Enumerable.Range(0, End).First(t => Mode(frames, t) == "scene");
+    double Face(int offset, string name) => Num(State(frames, sunrise + offset), "face", name);
+    Check.That(Face(136, "blink") > .95 && Face(136, "down") == 0, "glare blink");
+    Check.That(Face(246, "blink") < .1 && Face(246, "down") > .1, "lids follow the downward glance");
+    Check.That(Face(500, "smile") > Face(500, "smileRight") + .05, "asymmetric smile");
+    var jaw = Enumerable.Range(480, 100).Select(t => Face(t, "jaw")).ToArray();
+    Check.That(jaw.Max() - jaw.Min() > .02, "breathing continues through the smile");
     Console.WriteLine($"Feet slip {slip * 1000:0} mm and stay within {gap * 100:0.0} cm of the ground in {planted} contacts, hands and boots within {hold * 1000:0} mm of their holds, and the body at most {inside * 100:0.0} cm in the rock");
     Console.WriteLine($"The skirt goes at most {legs * 1000:0} mm into her legs on foot and {creases * 100:0.0} cm on the wall");
     Console.WriteLine($"At most {stretch:P1} of a garment's edges stretch by half, and the camera moves at most {step * 100:0} cm and {turn:0.000} rad in a tick without a cut");

@@ -10,12 +10,13 @@ internal sealed class AgentTools(string workspace)
 
     private sealed record Field(string Type, string Description, bool Required = false, object[]? Choices = null)
     {
-        public object Schema => Choices is null
+        public object Schema => Type == "array" ? new { type = Type, description = Description, items = new { type = "object" } } : Choices is null
             ? new { type = Type, description = Description }
             : new { type = Type, description = Description, @enum = Choices };
 
         public bool Accepts(JsonNode? value)
         {
+            if (Type == "array") return value is JsonArray { Count: > 0 } list && list.All(i => i is JsonObject);
             if (value is not JsonValue item)
                 return false;
             return Type switch
@@ -45,11 +46,11 @@ internal sealed class AgentTools(string workspace)
     {
         ["docs"] = new("Look up what Mantis can do and how, in the guides and examples of the installed version. Use it before writing "
             + "a system yourself: movement, physics, AI, animation, lighting, weather, water, sound, menus, saves and more may exist already. "
-            + "Give search for a question, topic to read a guide, section or example, or nothing for the whole list.", new()
+            + "Give search for a question, topic to read a guide, section or example, or the name of a class for its members and comments, or nothing for the whole list.", new()
         {
             ["search"] = new("string", "Words to look for, e.g. climb a ledge."),
-            ["topic"] = new("string", "A name from the list or a search, e.g. physics, physics#joints or example-walk."),
-            ["all"] = new("boolean", "Return a long guide whole instead of its introduction and list of sections.")
+            ["topic"] = new("string", "A name from the list or a search, e.g. physics, physics#joints or example-walk, or a type or member, e.g. CharacterCapsule or CameraDirector.Turn."),
+            ["all"] = new("boolean", "Return a long guide whole instead of its introduction and list of sections, or a type with whole comments.")
         }),
         ["run"] = new("Run the selected game headlessly. Save a trace and return its runId and a compact summary.", new()
         {
@@ -61,6 +62,24 @@ internal sealed class AgentTools(string workspace)
             ["expectComplete"] = new("boolean", "Fail if the game does not complete."),
             ["segmented"] = new("boolean", "Write an indexed directory for long runs. For native review and inspection only."),
             ["expect"] = new("string", "Expected field at the stop tick, e.g. mission.extracted=true."),
+            ["noBuild"] = NoBuild
+        }),
+        ["play"] = new("Play the game as a player does, a few steps at a time: walk to an object or a point, look at it, press buttons. "
+            + "Returns the new state, what each step did, the events and a picture, with a runId. Pass that runId to go on from there, with tick to branch off earlier. "
+            + "Use it to try a change, to find out whether a place can be reached, and to record the game's replay with saveAs instead of writing inputs by hand.", new()
+        {
+            ["steps"] = new("array", "Steps in order, each with: walkTo (ID of an object in State, or {x,y,z}) with within (distance, default 0.5); lookAt (same); "
+                + "move [right, forward] from -1 to 1; turn [right, up] in degrees over the step; hold and press (lists of jump, sprint, crouch, prone, aim, fire, interact, "
+                + "reload, vault, use, pause, inventory); ticks (60 a second; limit of a walk); until (event that ends the step). "
+                + "A game with simple inputs takes input (north, east, south, west, use, none) and ticks. "
+                + "Example: [{\"press\":[\"jump\"]},{\"walkTo\":\"key\",\"hold\":[\"sprint\"]},{\"press\":[\"interact\"],\"until\":\"taken\"}]."),
+            ["stepsFrom"] = new("string", "Instead of steps: play the steps of a file from saveAs again, for example after the level has changed."),
+            ["runId"] = RunId with { Required = false, Description = "Go on from this run. Leave it out to begin a new game." },
+            ["tick"] = Tick with { Description = "Branch off at this tick of runId. Defaults to its end." },
+            ["seed"] = Seed with { Description = "Random seed for a new game." },
+            ["object"] = new("string", "ID of the object in State that the player moves, if the tool cannot tell."),
+            ["saveAs"] = new("string", "Also write the whole run from tick 0 to this project file, e.g. Assets/replay.json, for RecordedPlay.Commands(this) in the game and for run's replay."),
+            ["picture"] = new("boolean", "Return a picture of the last tick. Defaults to true. Needs a graphics device."),
             ["noBuild"] = NoBuild
         }),
         ["step"] = new("Read a saved trace from the given tick and return the new state and intervening events.", new()
@@ -148,12 +167,13 @@ internal sealed class AgentTools(string workspace)
             ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
             ["delete"] = new("boolean", "Delete the named bookmark.")
         }),
-        ["playtest"] = new("Play the game and look for faults: crashes, flicker, black or frozen pictures, surfaces facing the wrong way, broken sound, slow ticks and frames, a stuck player and long stretches without an event. Returns the faults with their tick and evidence, and one sheet of pictures over time as an image. Takes minutes on a large game.", new()
+        ["playtest"] = new("Play the game and look for faults: crashes, flicker, black or frozen pictures, surfaces facing the wrong way, broken sound, slow ticks and frames, a stuck player and long stretches without an event. Players who know only the game's CurrentGoal also try it for the first time and report where they get lost. Returns the faults with their tick and evidence, and one sheet of pictures over time as an image. Takes minutes on a large game.", new()
         {
             ["runId"] = RunId with { Required = false, Description = "Play a saved run. Defaults to the game's own replay." },
             ["seed"] = Seed,
             ["until"] = new("integer", "Last tick to play. Defaults to the whole replay."),
             ["pictures"] = new("integer", "Pictures on the sheet, 2 to 48. Defaults to 12."),
+            ["players"] = new("integer", "How many players try the game for the first time, 0 to 8. Defaults to 3."),
             ["quality"] = Quality,
             ["web"] = new("boolean", "Also export the web page and load it in an installed Chromium browser as a player does, with its loading step. Slow."),
             ["noBuild"] = NoBuild
@@ -247,7 +267,7 @@ internal sealed class AgentTools(string workspace)
 
         var command = new List<string> { name };
         string id = Guid.NewGuid().ToString("N");
-        using var staging = name == "run" ? new StagedRun(Artifact("runs", id, ".tmp")) : null;
+        using var staging = name is "run" or "play" ? new StagedRun(Artifact("runs", id, ".tmp")) : null;
         string? pending = null;
         bool segmented = name == "run" && args["segmented"]?.GetValue<bool>() == true;
         switch (name)
@@ -272,6 +292,19 @@ internal sealed class AgentTools(string workspace)
                     command.AddRange(["--replay", ReplayFile(replay.ToString())]);
                 if (args["verify"]?.GetValue<bool>() == true) command.Add("--verify");
                 if (args["expectComplete"]?.GetValue<bool>() == true) command.Add("--expect-complete");
+                break;
+            case "play":
+                if (args.ContainsKey("steps") == args.ContainsKey("stepsFrom")) throw new ArgumentException("Give steps, or stepsFrom with a file.");
+                pending = staging!.Destination;
+                string steps = args["stepsFrom"] is { } again ? ReplayFile(again.ToString()) : pending + "-steps";
+                if (args["steps"] is { } list) File.WriteAllText(steps, list.ToJsonString());
+                command.AddRange(["--steps", steps, "--save", pending]);
+                if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
+                Option("tick");
+                Option("seed");
+                Option("object");
+                if (args["saveAs"] is { } route) command.AddRange(["--route", RouteFile(route.ToString())]);
+                if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
                 break;
             case "step":
                 command.AddRange(["--from", Trace("runId")]);
@@ -346,6 +379,7 @@ internal sealed class AgentTools(string workspace)
                 Option("seed");
                 Option("until");
                 Option("pictures");
+                Option("players");
                 Option("quality");
                 if (args["web"]?.GetValue<bool>() == true) command.Add("--web");
                 if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
@@ -434,6 +468,12 @@ internal sealed class AgentTools(string workspace)
             if (segmented) Directory.Move(pending, Artifact("runs", runId.ToString(), ".segments"));
             else File.Move(pending, Artifact("runs", runId.ToString(), ".json"));
         }
+        if (name == "play" && status == 0 && args["picture"]?.GetValue<bool>() != false)
+        {
+            // The steps are played and saved. A machine without a graphics device still gets that.
+            try { data["captureId"] = Call("capture", new() { ["runId"] = data["runId"]!.ToString(), ["tick"] = data["tick"]!.GetValue<int>() }, token).Data["captureId"]?.ToString(); }
+            catch (Exception e) when (e is ArgumentException or IOException) { data["picture"] = "None: " + e.Message; }
+        }
         if (name == "capture" && status == 0) data["captureId"] = id;
         if (name == "export_web" && status == 0) data["webId"] = id;
         if (name == "pick" && status == 0 && data["map"] != null)
@@ -499,6 +539,17 @@ internal sealed class AgentTools(string workspace)
             throw new ArgumentException($"Invalid identifier for {group}.");
         string file = CheckedPath("artifacts", "agent", group, id + suffix);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        return file;
+    }
+
+    // The one tool that writes where a game keeps its files. It never replaces anything else than an earlier route.
+    private string RouteFile(string relative)
+    {
+        if (!relative.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Path.IsPathRooted(relative))
+            throw new ArgumentException("saveAs is a workspace-relative .json file, e.g. Assets/replay.json.");
+        string file = CheckedPath(relative.Split('/', '\\'));
+        if (!Directory.Exists(Path.GetDirectoryName(file))) throw new ArgumentException($"There is no folder for {relative}.");
+        if (File.Exists(file)) Mantis.Game.RecordedPlay.Parse(File.ReadAllText(file));
         return file;
     }
 

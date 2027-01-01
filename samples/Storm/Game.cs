@@ -123,6 +123,12 @@ public sealed partial class ProjectGame : CommandGame
         Story();
         Walls();
         Move(command);
+        // Keep the weight of the tools in the tick state so a seek, a headless run
+        // and any number of draws between ticks all produce the same movement.
+        var turn = new Vector2(Sea.Wrap(Now.Walker.Yaw - Before.Walker.Yaw), Now.Walker.Pitch - Before.Walker.Pitch);
+        Now.LookLag = Before.Walker.Area == Now.Walker.Area
+            ? Vector2.Clamp(Before.LookLag * .81f + turn, new(-.36f), new(.36f)) : default;
+        Now.Press = Math.Clamp(Before.Press + (Now.Spraying ? .105f : -.064f), 0, 1);
         Weather();
     }
 
@@ -231,6 +237,7 @@ public sealed partial class ProjectGame : CommandGame
                 break;
             case Reach.Bottle:
                 now.Armed = true;
+                now.BottleAt = now.Clock;
                 Emit(new("take", "extinguisher"));
                 break;
             case Reach.GoOut: (now.To, now.Cut) = (Stage.Cold, 60); break;

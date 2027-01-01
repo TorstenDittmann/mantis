@@ -43,6 +43,10 @@ public sealed partial class SurfaceShader
     internal bool ReadsTranslucency { get; }
     // PbrMaterial.Scatter and Hair, from the draw block.
     internal bool ReadsHairAndSkin { get; }
+    // PbrMaterial.ClearCoat, which shares a vector of the draw block with Hair.
+    internal bool ReadsClearCoat { get; }
+    // LocalLight.Pattern.
+    internal bool ReadsLampPatterns { get; }
     // Batch.Layers, from the draw block, and LocalLight's layers, falloff and area lights.
     internal bool ReadsLightLayers { get; }
 
@@ -91,6 +95,9 @@ public sealed partial class SurfaceShader
         ReadsHazeColors = wgsl.Contains("hazeColors", StringComparison.Ordinal);
         ReadsTranslucency = unlit || wgsl.Contains("drawThin", StringComparison.Ordinal);
         ReadsHairAndSkin = unlit || wgsl.Contains("drawScatter", StringComparison.Ordinal);
+        // The constants keep their names, unlike most functions and variables.
+        ReadsClearCoat = unlit || wgsl.Contains("NO_CLEAR_COAT", StringComparison.Ordinal);
+        ReadsLampPatterns = unlit || wgsl.Contains("NO_LAMP_PATTERNS", StringComparison.Ordinal);
         ReadsLightLayers = unlit || wgsl.Contains("drawLayers", StringComparison.Ordinal);
         ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
         ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);

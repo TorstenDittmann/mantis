@@ -49,7 +49,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     private Vector2 _lag, _lagBefore;
     private int _markId;
     private Vector3 _feetBefore, _feet;
-    private float _deckBefore, _deckY, _bobBefore, _bob, _eyeBefore;
+    private float _deckBefore, _deckY, _bobBefore, _bob, _eyeBefore, _fallBefore;
     private bool _record;
 
     public override string Title => "Deepglow";
@@ -165,7 +165,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         while (_queued < _queue.Count && Far(_queue[_queued]) < 5) Ground.Load(_queue[_queued++]);
         if (again) Emit(new("started", "run"));
         Run_++;
-        (_yawBefore, _pitchBefore, _lag, _lagBefore) = (_yaw, _pitch, default, default);
+        (_yawBefore, _pitchBefore, _lag, _lagBefore, _fallBefore) = (_yaw, _pitch, default, default, 0);
     }
 
     private static float Far(GroundChunk chunk) => new Vector2((chunk.X + .5f) * 16 * Cave.Cell, (chunk.Z + .5f) * 16 * Cave.Cell).Length();
@@ -211,10 +211,18 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         if (_phase == Phase.Over && Since > 90 && (input.Pressed & (PlayerButtons.Fire | PlayerButtons.Interact | PlayerButtons.Jump)) != 0) { Begin(true); Listen(); return; }
         (_yawBefore, _pitchBefore) = (_yaw, _pitch);
         _yaw = input.AbsoluteLook ? input.LookX : _yaw + input.LookX;
+        // An absolute heading can cross ±pi. Use the same short turn for
+        // the interpolated view and the sideways drag of the pick.
+        if (input.AbsoluteLook) _yawBefore = _yaw - Math.IEEERemainder(_yaw - _yawBefore, Math.Tau);
         _pitch = Math.Clamp(input.AbsoluteLook ? input.LookY : _pitch + input.LookY, -1.45, 1.45);
         _lagBefore = _lag;
         _lag = new(Math.Clamp(_lag.X * .84f + (float)(_yaw - _yawBefore) * .35f, -.16f, .16f), Math.Clamp(_lag.Y * .84f + (float)(_pitch - _pitchBefore) * .35f, -.16f, .16f));
         Load(_phase == Phase.Ride ? 1 : 2);
+        // A hit stop holds the current pose instead of repeating the previous footstep.
+        _feetBefore = _feet;
+        _bobBefore = _bob;
+        _eyeBefore = _eyeOffset;
+        _fallBefore = _fall;
         for (int i = 0; i < _clock.Ticks; i++) Step(input);
         Look();
         Listen();
@@ -222,9 +230,6 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
 
     private void Step(PlayerCommand input)
     {
-        _feetBefore = _feet;
-        _bobBefore = _bob;
-        _eyeBefore = _eyeOffset;
         if (_phase == Phase.Play) _playTicks++;
         Lift();
         Move(input);

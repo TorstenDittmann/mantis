@@ -27,7 +27,7 @@ public readonly record struct NavSurface(Vector2 Min, Vector2 Max, float Height,
 }
 
 /// <summary>
-/// The shortest route over the XZ plane, from the start to the end. When the goal cannot be reached,
+/// The shortest route over the XZ plane. The first of its points is the start itself, so walk toward the second one. When the goal cannot be reached,
 /// Complete is false and the route ends at the reachable point closest to it. Length includes the cost of the links.
 /// </summary>
 public sealed record NavPath(IReadOnlyList<Vector3> Points, float Length, bool Complete)

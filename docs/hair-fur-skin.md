@@ -108,6 +108,34 @@ Five characters who keep turning their heads in the wind took this long per tick
 
 The cost grows with the number of guides and their points, not with the strands. Drawing uses one batch and one draw for each head.
 
+### Draw your own guides
+
+`HairRibbons` draws flat ribbons around guides that the game moves itself, with a solver of its own or a formula. The graphics card builds every vertex, so a draw uploads 16 bytes for each point of a guide however many ribbons follow it.
+
+```csharp
+// Constructor. Six ribbons around each of 112 guides with 24 points.
+_hair = new HairRibbons(112, 24, 6, look, (guide, ribbon, point) =>
+{
+    float v = point / 23f;
+    var side = new Vector3(MathF.Sin(ribbon), 0, MathF.Cos(ribbon));
+    return new(side * .01f, side, .002f * (1 - .9f * v), new(ribbon, v))
+    {
+        First = new(side * .004f, ribbon * 2.2f + 14 * v) // Each ribbon trembles at its own phase.
+    };
+});
+
+// Draw. The points of the first guide from its root on, then those of the next one.
+_hair.Pose(points, chest, first: -3.4f * time);
+scene.Add(_hair.Mesh, Matrix4x4.Identity, Vector4.One);
+```
+
+- **Waves.** `First` and `Second` add `Reach * sin(Phase + angle)` to a place, with the two angles you pass to `Pose`.
+- **Placement.** It takes the points to the world and may turn, shift and scale evenly. Draw the mesh at the identity then.
+- **Surface shaders.** Pass a prepared surface as `shading`. Its function reads the direction of the hair in the world from `i.color.xyz`.
+- **Compare.** `Expand()` returns the same ribbons built on the CPU, for a reference picture.
+
+[First Light](../samples/FirstLight) draws its horsehair this way. It uploads 43 KB for each draw instead of 1.5 MB of vertices.
+
 ## Fur
 
 `FurShells` stacks copies of a surface with holes between the hairs. Use it for short, dense coats, and add strands from `HairStrands` on top where the outline shows.
@@ -155,4 +183,4 @@ The factors of a [surface shader](surface-shaders.md) take the same settings, an
 - Reflection probes and the environment light hair softly, without the glow from behind.
 - [Impostors](impostors.md) keep neither setting.
 
-The hair model follows Marschner et al., "Light Scattering from Human Hair Fibers" (2003), with the fits of Karis, "Physically Based Hair Shading in Unreal" (2016). `dotnet run tests/hair-skin-smoke.cs` compares both models with a scalar reference on the desktop and in Chromium. `HairMotionTests` and `dotnet run tests/hair-motion-smoke.cs` cover a fast turn, a teleport, a long rest, saved states and the match between both.
+The hair model follows Marschner et al., "Light Scattering from Human Hair Fibers" (2003), with the fits of Karis, "Physically Based Hair Shading in Unreal" (2016). `dotnet run tests/hair-skin-smoke.cs` compares both models with a scalar reference on the desktop and in Chromium. `HairMotionTests` and `dotnet run tests/hair-motion-smoke.cs` cover a fast turn, a teleport, a long rest, saved states and the match between both. `HairRibbonsTests` and `dotnet run tests/skinning-smoke.cs` compare ribbons with their CPU reference.

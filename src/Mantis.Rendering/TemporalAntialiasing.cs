@@ -18,6 +18,13 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
     public float JitterScale { get; init; } = 1;
 
     /// <summary>
+    /// At native resolution, clip stale colors more strongly for flashes and transparent effects
+    /// without motion vectors. Can increase shimmer on subpixel details. Upscaling already reacts
+    /// to brightness changes separately.
+    /// </summary>
+    public bool Reactive { get; init; }
+
+    /// <summary>
     /// Write motion vectors together with the camera's depth, so the opaque geometry is drawn once less. It takes effect
     /// in single-sample scenes that draw depth first and changes rounding at moving edges.
     /// See docs/temporal-antialiasing.md#share-camera-depth.

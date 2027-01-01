@@ -1,0 +1,7 @@
+{
+  "surfaces": {
+    "paint": { "source": "paint.glsl", "parameters": { "paint": [0.19, 0.006, 0.012, 1] } },
+    "room": { "source": "room.glsl", "parameters": { "glow": [0, 0, 0, 0] } }
+  },
+  "license": "Original surface functions for Lacquer, MIT"
+}

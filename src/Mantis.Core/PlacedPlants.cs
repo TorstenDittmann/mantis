@@ -64,20 +64,28 @@ public sealed class PlacedPlants : ScatterSource
             { Stretch = p.Stretch, Depth = p.Depth, Rotation = p.Rotation, Tint = p.Tint, Value = p.Value };
     }
 
-    private protected override void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
-        List<ScatterPoint> points, CancellationToken stop)
+    private protected override bool Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
+        ref ScatterBuffer points, CancellationToken stop, ref ScatterCursor cursor)
     {
         // No plant lies beyond the extent, so a rectangle that does costs nothing.
         int cx0 = Key(Math.Max(x0, -Terrain.MaxExtent)), cx1 = Key(Math.Min(x1, Terrain.MaxExtent));
         int cz0 = Key(Math.Max(z0, -Terrain.MaxExtent)), cz1 = Key(Math.Min(z1, Terrain.MaxExtent));
-        for (int cz = cz0; cz <= cz1; cz++)
+        for (int cz = cursor.Z ?? cz0; cz <= cz1; cz++)
         {
             stop.ThrowIfCancellationRequested();
-            for (int cx = cx0; cx <= cx1; cx++)
+            for (int cx = cursor.X ?? cx0; cx <= cx1; cx++)
             {
-                if (!_cells.TryGetValue((cx, cz), out var list)) continue;
-                foreach (int i in list)
+                cursor.X = null;
+                if (!_cells.TryGetValue((cx, cz), out var list))
                 {
+                    if (!cursor.Visit(cx, cz)) return false;
+                    continue;
+                }
+                for (int index = cursor.Index; index < list.Count; index++)
+                {
+                    if (!cursor.Visit(cx, cz, index)) return false;
+                    cursor.Index = 0;
+                    int i = list[index];
                     ref readonly var p = ref _plants[i];
                     if (!(p.X >= x0 && p.X < x1 && p.Z >= z0 && p.Z < z1)) continue;
                     Ground(terrain, samples, cell, p.X, p.Z, out float height, out var gradient);
@@ -85,5 +93,6 @@ public sealed class PlacedPlants : ScatterSource
                 }
             }
         }
+        return true;
     }
 }

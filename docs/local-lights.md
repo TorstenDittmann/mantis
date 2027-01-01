@@ -89,6 +89,12 @@ Two is the default. At 1 the light at 40 meters is 1/40 of that at one meter ins
 
 A shadowed light hundreds of units away needs `Near`, the distance below which nothing casts its shadow. Set it just short of the first caster, so that the shadow stays fine enough in depth. [Lightning bolts](weather.md#lightning-bolts) do this.
 
+## Put a light inside its lamp
+
+A light in the middle of a flame or a glass is shut in by it: the mesh casts the shadow, and nothing around is lit. Give the flame and the glass a layer of their own and leave it out of `ShadowLayers`, as shown [below](#choose-what-a-light-reaches). Someone who stands right next to a lamp gets very bright, because the light grows with the square of the distance. Put the light a little above the flame, lower `Falloff`, or give people their own weaker light through `Layers`.
+
+How bright a lamp looks also depends on the exposure. `HdrExposure` is in stops, so 1 doubles the light and 0 leaves it. A `DaySky` sets it from the hour, and an intensity that fits a night scene with a fixed exposure burns white at dusk. Choose the hour first and the lamps after it, or hold the exposure down with [`Frame.Gain`](day-night.md#limits).
+
 ## Choose what a light reaches
 
 `Batch.Layers` puts a batch in one or more of sixteen layers, one bit each. Layer 1 is the default. `LocalLight.Layers` says which layers the light reaches, and `LocalLight.ShadowLayers` which layers cast into its shadow. Both are all layers by default.
@@ -126,6 +132,32 @@ Nearby surfaces get soft light from the whole rectangle, and smooth ones mirror 
 - Live light takes it for a wide spotlight with a soft edge, and hair and skin for a light from its average direction. A light bake samples four points on it.
 
 An area light costs more per pixel than a point light. Use it where the shape shows.
+
+## Shape the light of a lamp
+
+Real lamps are brighter in some directions than in others. A `LampPattern` tells how much light a point light or spotlight sends each way:
+
+```csharp
+var slats = LampPattern.FromPicture(atlas, scale: .7f);          // Blinds, a slide or a wire cage
+var washer = LampPattern.FromIes(text, "wall-washer");           // A measured lamp from its maker
+var beam = LampPattern.FromProfile((down, around) => MathF.Exp(-down * down / .1f));
+
+lamp = LocalLight.Spot(position, color, 12, -Vector3.UnitY, .9f, 1) with { Pattern = slats, Up = Vector3.UnitX };
+```
+
+Surfaces, [fog](atmosphere.md), [live light](live-light.md) and [light bakes](baked-light.md) all take it. Make a pattern once while loading and share it between lamps.
+
+- **Pictures** tint and block light. White passes all of it. A spotlight throws the picture along its direction with the top toward `Up`. At `scale: 1` its edges touch the cone and the cone cuts the corners. A point light wears the picture like a lampshade.
+- **IES files** hold measurements that lamp makers publish. Mantis reads type C photometry from ANSI/IES LM-63 files, which covers almost all of them. Angle 0 points along `Direction`, and the horizontal angle 0 to `Up`. `Candela` gives the measured peak.
+- **Profiles** come from a function of the angle away from the direction and the angle around it, both in radians.
+- `Intensity` applies to the brightest direction of a profile and to white in a picture.
+- `Direction` also turns a point light with a pattern. It points down when it is zero. Direction and `Up` must not be parallel.
+- One scene can show `LampPattern.Limit` (16) different patterns at a time. Each takes 1.6 MB of GPU memory in the light texture, and a lamp with a pattern costs up to two more groups of texture reads per pixel. Area lights take none.
+- Far away a pattern fades to a coarser version, so it does not shimmer. Live light uses the average color of a pattern.
+
+A pattern shapes the light inside the cone of a spotlight and does not replace its shadow. Something in front of the lamp still blocks it.
+
+[Lacquer](../samples/Lacquer) has one of each: window blinds, a wire basket, a measured wall washer and the low beam of a headlamp. `dotnet run tests/coat-pattern-flare-smoke.cs` compares floors and fog below such lamps with a calculated picture.
 
 ## Budget shadows
 
@@ -169,6 +201,7 @@ dotnet run tests/local-lights-smoke.cs -- --out artifacts/courtyard-probe
 dotnet run tests/many-lights-smoke.cs -- --out artifacts/hall-probe
 dotnet run tests/shadow-pool-smoke.cs -- --out artifacts/street-probe
 dotnet run tests/area-lights-smoke.cs -- --out artifacts/area-probe
+dotnet run tests/coat-pattern-flare-smoke.cs -- --out artifacts/pattern-probe
 ```
 
 Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.cs) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps. The [street fixture](../tests/shadow-pool-fixture.cs) lights a night street with 30 lamps that all ask for a shadow. It breaks and rebuilds a wall, moves a cart and a lamp, changes the budget and moves the camera. The [test](../tests/shadow-pool-smoke.cs) checks how many projections each step redraws, and that every frame matches one reached from the other direction with nothing kept. The [area lights test](../tests/area-lights-smoke.cs) compares rectangles over a floor with the sum of 2,400 small lamps, and checks layers, casters and falloff.

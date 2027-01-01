@@ -14,7 +14,7 @@ internal sealed class View
     /// <summary>Sunset was forty minutes ago. The lamps do most of the work, and the sky is still blue.</summary>
     private static readonly DaySky.Frame Evening = Sky.At(18.72);
     private const float Stops = .85f;
-    private static readonly Vector3 Amber = new(.5f, .2f, .008f), White = new(.76f, .77f, .76f), Red = new(.36f, .02f, .02f), Silver = new(.42f, .44f, .46f);
+    private static readonly Vector3 Amber = new(.42f, .128f, .006f), White = new(.76f, .77f, .76f), Red = new(.36f, .02f, .02f), Silver = new(.42f, .44f, .46f);
     /// <summary>The model, the radius of its wheels and its paint, in the order of <see cref="Street.Cars"/>.</summary>
     private static readonly (string Name, float Wheel, Vector3 Paint)[] Makes =
         [("city-taxi", .32f, Amber), ("suv", .36f, White), ("hatchback", .32f, Red), ("estate-car", .33f, Silver), ("hatchback", .32f, White)];
@@ -26,6 +26,7 @@ internal sealed class View
     private readonly List<Batch> _fixed = [];
     private readonly Figure[] _figures;
     private readonly Vehicle[] _vehicles;
+    private readonly Mesh _taxiTrim = TaxiTrim(wheel: false), _rim = TaxiTrim(wheel: true);
     private readonly List<LocalLight> _lights = [];
     private readonly float _shine;
 
@@ -50,6 +51,20 @@ internal sealed class View
         var cars = assets.Surface("cars");
         var models = Makes.Select(m => m.Name).Distinct().ToDictionary(n => n, n => new Vehicle(n, cars));
         _vehicles = [.. Makes.Select(m => models[m.Name])];
+        // The two stalks are part of the taxi's imported body. Keep their
+        // feet on the fenders while bringing the mirror housings outboard.
+        foreach (ref var v in _vehicles[0].Body[0].Vertices.AsSpan())
+        {
+            var p = v.Position;
+            if (p.Z < 1.6f || p.Z > 1.8f || p.Y < .86f) continue;
+            var foot = new Vector3(CopySign(.73f, p.X), .84f, 1.706f);
+            var scale = new Vector3(1.55f, 1.35f, 1.75f);
+            p = foot + (p - foot) * scale;
+            p.X += CopySign(.54f * (p.Y - foot.Y), p.X);
+            var normal = v.Normal / scale;
+            normal.Y -= CopySign(.54f, p.X) * normal.X;
+            v = v with { Position = p, Normal = Vector3.Normalize(normal), Color = new(p, v.Color.W) };
+        }
         // The reduced models hold a few triangles without any area.
         foreach (var levels in _figures.Select(f => f.Levels).Concat(models.Values.SelectMany(v => new[] { v.Body, v.Wheel }))) levels[0] = Geometry.RemoveDegenerateTriangles(levels[0]);
 
@@ -168,12 +183,92 @@ internal sealed class View
         foreach (int s in (int[])[-1, 1]) kit.Pipe("bronze", new(s * 6.2f, Street.Step, front + .5f), new(s * 6.2f, y + .1f, front + .5f), .11f, bronze, 24);
     }
 
+    // The taxi stops broadside to the camera. Fit the enamel checks and
+    // recessed handles to its doors and the vents to its plain steel rims.
+    // Merge each set once so the reflected view adds only two draws.
+    private static Mesh TaxiTrim(bool wheel)
+    {
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        var dark = new Vector4(.007f, .009f, .012f, 1);
+        var chrome = new Vector4(.42f, .45f, .48f, 1);
+        void Part(Vector3 size, Vector4 tint, Matrix4x4 frame)
+        {
+            uint start = (uint)vertices.Count;
+            foreach (var v in Geometry.Cube.Vertices)
+                vertices.Add(v with
+                {
+                    Position = Vector3.Transform(v.Position * size, frame),
+                    Normal = Vector3.TransformNormal(v.Normal, frame),
+                    Color = tint
+                });
+            foreach (uint i in Geometry.Cube.Indices) indices.Add(start + i);
+        }
+        void Plate(Vector3 center, Vector3 size, Vector4 tint, float angle = 0) =>
+            Part(size, tint, CreateTranslation(center) * CreateRotationX(angle));
+        void Seal(Vector3 a, Vector3 b, float width, Vector4 tint) =>
+            Part(new(width, .018f, Vector3.Distance(a, b)), tint,
+                CreateWorld((a + b) * .5f, Vector3.Normalize(b - a), Vector3.UnitX));
+        if (wheel)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                float a = i * Tau / 10;
+                Plate(new(.094f, .127f, 0), new(.006f, .049f, .036f), dark, a);
+                if (i % 2 == 0)
+                    Plate(new(.097f, .065f, 0), new(.014f, .018f, .018f), chrome, a);
+            }
+        }
+        else
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                // Black weatherstrips follow the sloped pillars and meet a
+                // chrome rain channel across the base of the two windows.
+                Vector3 Point(float x, float y, float z) => new(x * side, y, z);
+                Seal(Point(.851f, 1.005f, .433f), Point(.725f, 1.386f, .047f), .026f, dark);
+                Seal(Point(.725f, 1.386f, .047f), Point(.725f, 1.386f, -1.028f), .02f, dark);
+                Seal(Point(.725f, 1.386f, -1.028f), Point(.851f, 1.005f, -1.198f), .025f, dark);
+                Seal(Point(.851f, 1.005f, -.493f), Point(.725f, 1.386f, -.493f), .052f, dark);
+                Plate(Point(.85f, .992f, -.382f), new(.016f, .015f, 1.68f), chrome);
+                // Wrap the front and rear light clusters over the corners.
+                Plate(Point(.837f, .717f, -2.215f), new(.035f, .138f, .174f), dark);
+                Plate(Point(.857f, .699f, -2.215f), new(.012f, .078f, .166f), new(.95f, .008f, .006f, 1));
+                Plate(Point(.857f, .759f, -2.215f), new(.012f, .031f, .166f), new(1, .2f, .005f, 1));
+                Plate(Point(.835f, .683f, 2.204f), new(.038f, .078f, .134f), chrome);
+                Plate(Point(.857f, .683f, 2.204f), new(.01f, .046f, .124f), new(.94f, .2f, .005f, 1));
+                Plate(new(.848f * side, .764f, 0), new(.006f, .136f, 3.64f), dark);
+                for (int i = 0; i < 54; i++)
+                    Plate(new(.852f * side, .734f + .06f * (i % 2), (i - 26.5f) * .066f),
+                        new(.004f, .06f, .066f), new(.67f, .65f, .58f, 1));
+                foreach (float z in new[] { -.99f, -.06f })
+                {
+                    Plate(new(.848f * side, .897f, z), new(.011f, .046f, .174f), dark);
+                    Plate(new(.858f * side, .907f, z), new(.015f, .021f, .147f), chrome);
+                }
+            }
+        }
+        return new([.. vertices], [.. indices]) { Material = new(Vector4.One, .4f, .34f) };
+    }
+
     // ---- Every picture
 
     public Scene Draw(double tick, CameraPose camera, float aspect, bool live, float ink)
     {
         float seconds = (float)(tick / 60);
         _scene.Batches.Clear();
+        if (aspect < 1.2f)
+        {
+            // Widen around the top edge of the shot as the camera dips.
+            // Otherwise the real taxi reappears above its reflection.
+            float fov = 2 * Atan(Tan(camera.FieldOfView / 2) * 1.2f / Max(.7f, aspect));
+            float dip = Math.Clamp((Street.Pitch(tick) - .05f) / .278f, 0, 1);
+            var forward = Vector3.Normalize(camera.Target - camera.Eye);
+            var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
+            float tilt = Min(.5f * dip * (fov - camera.FieldOfView), Asin(forward.Y) + 1.42f);
+            var aim = Vector3.TransformNormal(forward, CreateFromAxisAngle(right, -tilt));
+            camera = camera with { Target = camera.Eye + aim, FieldOfView = fov };
+        }
         _scene.ViewProjection = camera.ViewProjection(aspect, .1f, 400);
         _scene.Lighting = new(Lighting.DirectionalShadow(camera.Eye, Evening.LightDirection, 40), new(camera.Eye, seconds), new(Evening.LightDirection, 1), default, default);
         // Eyes and cameras adapt to the dark stone.
@@ -192,11 +287,30 @@ internal sealed class View
             Vector4 color = new(paint, car.Lamps);
             _scene.Batches.Add(new(_vehicles[i].Body[0], [new(place, color)]) { Id = "traffic" });
             float turn = car.Rolled / radius % Tau;
-            _scene.Batches.Add(new(_vehicles[i].Wheel[0], [.. _vehicles[i].Wheels.Select(w => new Instance(CreateRotationX(w.M11 < 0 ? -turn : turn) * w * place, color))]) { Id = "traffic" });
+            var wheels = _vehicles[i].Wheels;
+            Matrix4x4 Roll(Matrix4x4 w) => CreateRotationX(w.M11 < 0 ? -turn : turn) * w * place;
+            _scene.Batches.Add(new(_vehicles[i].Wheel[0], [.. wheels.Select(w => new Instance(Roll(w), color))]) { Id = "traffic" });
+            if (i == 0)
+            {
+                _scene.Batches.Add(new(_taxiTrim, [new(place, Vector4.One)]) { Id = "traffic" });
+                _scene.Batches.Add(new(_rim, [.. wheels.Select(w => new Instance(Roll(w), Vector4.One))]) { Id = "traffic" });
+            }
             if (Abs(car.X) > 30) continue;
             Vector3 ahead = new(car.Way, 0, 0);
-            lights.Add(LocalLight.Spot(new Vector3(car.X, .68f, car.Z) + ahead * 2.35f, new Vector3(1, .93f, .8f) * 60 * _shine, 18, ahead + new Vector3(0, -.12f, 0), .25f, .6f) with { Specular = .5f });
-            lights.Add(LocalLight.Point(new Vector3(car.X, .7f, car.Z) - ahead * 2.7f, new Vector3(1, .05f, .02f) * ((car.Lamps & 1) != 0 ? 5 : 1) * _shine, 4) with { Specular = .5f });
+            // Split the taxi lights across the body so the wet pavement
+            // catches two pools. Match the indicators in cars.glsl.
+            int pairs = i == 0 ? 2 : 1;
+            for (int j = 0; j < pairs; j++)
+            {
+                float side = pairs == 1 ? 0 : j == 0 ? 1 : -1;
+                var at = new Vector3(car.X, .68f, car.Z + .69f * side);
+                var rear = new Vector3(1, .05f, .02f) * ((car.Lamps & 1) != 0 ? 5 : 1);
+                if ((car.Lamps & (j == 0 ? 2 : 4)) != 0 && seconds * 1.4f % 1 >= .5f)
+                    rear += new Vector3(5, 1.65f, .1f);
+                lights.Add(LocalLight.Spot(at + ahead * 2.35f, new Vector3(1, .93f, .8f) * (60 * _shine / pairs),
+                    18, ahead + new Vector3(0, -.12f, 0), .25f, .6f) with { Specular = .5f });
+                lights.Add(LocalLight.Point(at - ahead * 2.7f, rear * (_shine / pairs), 4) with { Specular = .5f });
+            }
         }
         _scene.LocalLights = [.. lights];
 

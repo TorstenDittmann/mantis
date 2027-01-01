@@ -2,6 +2,8 @@
 
 What a Mantis game needs, and what has been tried on real devices. "Seen working" names the exact machine in a [hardware record](#hardware-seen-working). Everything else follows from what .NET, wgpu-native and the browsers support, and has not been checked on a device.
 
+Building a game needs a stable .NET 11 SDK. A runtime alone is not enough. Headless checks, replays and exports need neither a browser nor a graphics card.
+
 ## Desktop
 
 | | Needs | Seen working on a device | Checked in CI only |

@@ -16,7 +16,7 @@ public static class Command
           mantis --version
           mantis doctor [--project DIR] [--json]
           mantis new DIR [--template duck-rescue|first-person|third-person|platformer|top-down|driving] [--title NAME]
-          mantis docs [GUIDE[#SECTION] | search WORDS] [--all] [--json]
+          mantis docs [GUIDE[#SECTION] | TYPE[.MEMBER] | search WORDS] [--all] [--json]
           mantis prepare --project DIR [--target universal|web|desktop|phone] [--check | --rebuild]
           mantis finishes --project DIR [--target desktop|web|phone] [--size N] [--check]
           mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
@@ -27,7 +27,7 @@ public static class Command
                       [--width N] [--height N] [--bookmark NAME] (--x X --y Y | --map FILE) [--no-build]
           mantis bookmark --project DIR [NAME --tick N [--view 2d|3d] [--yaw R] [--width N --height N] | NAME --delete]
           mantis run --project DIR [--seed N] [--until TICK] [--stop EVENT] [--replay FILE]
-                     [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT.FIELD=JSON]
+                     [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT[.FIELD]=JSON]
                      [--json | --trace] [--no-build]
           mantis benchmark --project DIR --headless
           mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic] [--windowed] [--trace FILE.json]
@@ -39,6 +39,8 @@ public static class Command
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
                       [--player N] [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
                       [--trace FILE.json] [--draw VIEWS] [--join INVITATION]
+          mantis play --project DIR --steps FILE|JSON [--from TRACE [--tick N]] [--seed N] [--object ID]
+                      [--save PATH] [--route FILE]
           mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE] [--pass NAME]
                           [--audio FILE.wav] [--draw VIEWS]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
@@ -58,10 +60,13 @@ public static class Command
         Only build projects you trust. Trace commands work without project source.
 
         Runs replay the game's own inputs, or with --replay a JSON array of {"tick":30,"input":"use"} entries.
-        docs               List, search and read the guides and examples of this version, without a network.
+        docs               List, search and read the guides, examples and classes of this version, without a network.
         --bind             Move a command game control, e.g. KeyW=KeyI. Use reset to restore defaults.
         --join             Enter an online room with the invitation its server printed.
         --swap             Exchange two assigned controls, e.g. PadSouth=PadWest.
+        --steps            Play without a window: walk to places, look at things and press buttons, e.g.
+                           '[{"walkTo":"door"},{"press":["interact"]}]'. Goes on from the end of --from and prints
+                           what happened. --route writes a file for run --replay and the game. See docs agent-play.
         --player N         Whose controls --bind and --swap change in a game for several players. Defaults to 1.
         --watch            Prepare edits to Art/ and Assets/ and reload them at the running tick.
                            Prints one JSON line per reload. Failed edits keep the last good version.
@@ -87,7 +92,8 @@ public static class Command
         --force            Trace everything again, without the cache in obj/.
         playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
                            facing the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
-                           pictures over time. --web also loads the exported page. Returns 1 when it finds a fault.
+                           pictures over time. Three players who know only the goal that the game shows also try it,
+                           or as many as --players says. --web also loads the exported page. Returns 1 when it finds a fault.
         prepare            Pack assets for universal (default), web, desktop or phone. --check returns 1 for stale outputs.
                            --rebuild replaces generated files that no longer match their receipt.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,

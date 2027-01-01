@@ -313,7 +313,9 @@ internal sealed class View
         for (int i = 0; i < 28; i++)
         {
             float a = Tau * i / 28;
-            iron.Block(new Vector3(Cos(a), 0, Sin(a)) * (r + .08f), new(.26f, h * 2 - .02f, .3f), .03f, .02f, new(Bronze * .9f, 1), i, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -a));
+            var radial = new Vector3(Cos(a), 0, Sin(a));
+            iron.Block(radial * (r + .08f), new(.26f, h * 2 - .02f, .3f), .03f, .02f, new(Bronze * .9f, 1), i, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -a));
+            iron.Lathe(radial * (r - .17f) + Vector3.UnitY * h, Vector3.UnitY, 10, p => new(p < 2 ? Iron : Bronze * 1.3f, 1), 1, (.055f, -.01f), (.055f, .003f), (.04f, .005f), (.038f, .02f), (0, .022f));
         }
         for (int i = 0; i < 8; i++)
         {
@@ -321,6 +323,7 @@ internal sealed class View
             iron.Block(new Vector3(Cos(a), 0, Sin(a)) * (r / 2), new(r - .3f, h * 2 - .012f, .2f), .02f, .01f, new(Bronze * .75f, 1), 40 + i, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -a));
         }
         iron.Lathe(default, Vector3.UnitY, 40, _ => new(Bronze, 1), 1, (0, -h - .3f), (.16f, -h - .3f), (.16f, -h), (.5f, -h), (.52f, h - .02f), (.5f, h), (.3f, h + .004f), (0, h + .004f));
+        iron.Lathe(Vector3.UnitY * h, Vector3.UnitY, 12, p => new(p == 2 ? Bronze * 1.3f : Iron, 1), 1, (.24f, 0), (.235f, .022f), (.19f, .032f), (.14f, .032f), (.14f, .052f), (0, .052f));
         // Boards fill the gaps between the spokes.
         float inner = r - .33f, wide = .27f;
         int boards = (int)(2 * inner / wide);
@@ -337,7 +340,13 @@ internal sealed class View
         float seconds = Max(0, game.Tick - 1 + blend) / 60f;
         var tower = game.Tower;
         var camera = game.Shaking.Apply(game.Camera.PoseAt(blend), blend);
-        _scene.ViewProjection = camera.ViewProjection(aspect, .08f, 700);
+        var placement = game.Figure.PlacementAt(blend);
+        // Ease out to a wider angle between the tower walls. Measure from the interpolated
+        // body so a moving camera cannot pass through the pack between ticks.
+        float distance = Vector3.Distance(camera.Eye, placement.Translation + Vector3.UnitY * 1.2f);
+        float near = Easing.Smooth(Math.Clamp((3.6f - distance) / 2.5f, 0, 1));
+        camera = camera with { FieldOfView = camera.FieldOfView + .24f * near };
+        _scene.ViewProjection = camera.ViewProjection(aspect, .05f, 700);
         _scene.CameraShot = game.Camera.Shot;
         _scene.Atmosphere ??= new Atmosphere { Density = .017f, Height = 0, Falloff = .05f, Distance = 70, Anisotropy = .68f, SunIntensity = 1.1f, Ambient = new(.035f, .04f, .05f), HalfResolution = true };
         _scene.Batches.Clear();
@@ -355,12 +364,10 @@ internal sealed class View
         var figure = game.Figure;
         for (int i = 0; i < _bones.Length; i++) _bones[i] = Bone.Lerp(figure.Before[i], figure.Now[i], blend);
         _pose.SetLocal(_bones);
-        // A camera that is pushed in close would look into the figure.
-        if (game.Camera.Reach > .9f)
-        {
-            _person[0] = new(figure.PlacementAt(blend), Vector4.One);
-            _scene.Batches.Add(_person.Bind(_pose.Mesh));
-        }
+        // When the camera backs against the body its shadow stays on the stone.
+        _person[0] = new(placement, Vector4.One);
+        var person = _person.Bind(_pose.Mesh);
+        _scene.Batches.Add(distance > .9f ? person : person with { Passes = RenderPass.Shadow });
         _effects.Draw(_scene, game, seconds);
         _scene.SortTransparent(camera.Eye);
         _interface.Draw(_scene, game, aspect);

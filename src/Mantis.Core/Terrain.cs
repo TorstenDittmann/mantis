@@ -266,7 +266,11 @@ public sealed partial class Terrain
     /// Borrow the heights of a tile until the next change: 35 × 35 samples, X fastest, starting one sample before
     /// its low corner. Empty for a tile that is not resident.
     /// </summary>
-    public ReadOnlySpan<float> Samples(TerrainTile tile) => _tiles.GetValueOrDefault(tile)?.Heights;
+    public ReadOnlySpan<float> Samples(TerrainTile tile) => BorrowSamples(tile).Span;
+
+    // For a parallel loop that joins before the simulation resumes. Jobs that outlive
+    // the call must still copy the samples, since edits and eviction can reuse them.
+    internal ReadOnlyMemory<float> BorrowSamples(TerrainTile tile) => _tiles.GetValueOrDefault(tile)?.Heights;
 
     /// <summary>Lowest and highest sample of a resident tile, or zeros.</summary>
     public (float Low, float High) Range(TerrainTile tile) => _tiles.TryGetValue(tile, out var data) ? (data.Min, data.Max) : default;

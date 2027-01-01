@@ -18,7 +18,7 @@ return await Check.Run(() =>
         var created = project.Json("new", project.Folder, "--template", template, "--title", title);
         Check.Equal(title, (string?)created["title"]);
         Check.Equal(template, (string?)created["template"]);
-        foreach (string file in (string[])["AGENTS.md", "README.md", "Game.csproj", ".gitignore", "Assets/manifest.json"])
+        foreach (string file in (string[])["AGENTS.md", "README.md", "Game.csproj", ".gitignore", ".mcp.json", ".codex/config.toml", "Assets/manifest.json"])
             Check.That(File.Exists(Path.Combine(project.Folder, file)), $"{template} has no {file}");
         Check.That(Directory.EnumerateFiles(Path.Combine(project.Folder, "Assets"), "*", SearchOption.AllDirectories).Count() == 1, "Templates come without asset files");
         Check.That(!File.Exists(Path.Combine(project.Folder, "kit.txt")), "The list of shared files belongs to the engine");

@@ -40,7 +40,7 @@ export const pages = {
     title: "Get started · Mantis",
     headline: "Get started",
     description:
-      "Install the free Mantis beta with the .NET 11 SDK, create a small playable C# game from the terminal and connect your coding agent to it.",
+      "Install Mantis for free with the .NET 11 SDK, create a small playable C# game from the terminal and connect your coding agent to it.",
   },
   open: {
     title: "Open source · Mantis",
@@ -59,6 +59,60 @@ export const pages = {
     headline: "Spanbreaker",
     description:
       "Race five riders over a bridge while the machine under it tears the road apart. A free motorcycle racing game for the browser, made with Mantis.",
+  },
+  hush: {
+    title: "Hush, a stealth horror game in the browser · Mantis",
+    headline: "Hush",
+    description:
+      "Men with lanterns break into a dark house, and you are the creature on its ceilings. A free stealth horror game for the browser, made with Mantis.",
+  },
+  kerfuffle: {
+    title: "Kerfuffle, a kart race for four in the browser · Mantis",
+    headline: "Kerfuffle",
+    description:
+      "A kart race through a vegetable garden for one to four players at one screen. A free racing game for the browser, made with Mantis.",
+  },
+  switchback: {
+    title: "Switchback, a stunt race in the browser · Mantis",
+    headline: "Switchback",
+    description:
+      "Race a stunt car over jumps, a spiral and a loop, and turn back time after a mistake. A free racing game for the browser, made with Mantis.",
+  },
+  holdfast: {
+    title: "Holdfast, a climbing game in the browser · Mantis",
+    headline: "Holdfast",
+    description:
+      "Climb to the bell of a clock tower while it falls apart under you. A free climbing game for the browser, made with Mantis.",
+  },
+  deepglow: {
+    title: "Deepglow, a mining game in the browser · Mantis",
+    headline: "Deepglow",
+    description:
+      "Dig through a glowing cave, find the three hearts of the mountain and ride back up into the light. A free mining game for the browser, made with Mantis.",
+  },
+  slipface: {
+    title: "Slipface, a truck driving game in the browser · Mantis",
+    headline: "Slipface",
+    description:
+      "Drive an old truck over dunes, a drying lake and a snowy pass, where the ground gives way under the wheels. A free game for the browser, made with Mantis.",
+  },
+  emberdeep: {
+    title: "Emberdeep, a 2D platformer in the browser · Mantis",
+    headline: "Emberdeep",
+    description:
+      "Carry a torch through a mine that has gone dark and light six braziers before it burns out. A free 2D platformer for the browser, made with Mantis.",
+  },
+  halves: {
+    title: "Halves, a cutting game in the browser · Mantis",
+    headline: "Halves",
+    description:
+      "Cut fruit, statues and a stone gate exactly in half with one sword. A free game for the browser that takes a minute to play, made with Mantis.",
+  },
+  gloop: {
+    title: "Gloop, a jelly platformer in the browser · Mantis",
+    headline: "Gloop",
+    description:
+      "Squeeze a raspberry jelly through old copper pipes and onto a plate. A free soft body platformer for the browser, made with Mantis.",
   },
   "bridge-wakes": {
     title: "The Bridge Wakes, a real-time film · Mantis",

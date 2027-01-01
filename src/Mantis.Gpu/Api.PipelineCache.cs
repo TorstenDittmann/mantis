@@ -103,9 +103,8 @@ public static unsafe partial class Api
         public bool Deferred, Dirty;
         // The build of the game whose looks were all prepared with what this cache holds.
         public string? Looks;
-        // Pipelines that another one replaced before anybody compiled them, by the hash of their recipe, and what the
-        // renderer noted about the other one.
-        public readonly Dictionary<string, int> Replaced = [];
+        // What the renderer noted about the pipelines of those looks.
+        public Dictionary<string, int[]> Notes = [];
         public string Shaders => Path.Combine(Directory, "shaders");
         public string Index => Path.Combine(Directory, "index.json");
     }
@@ -257,12 +256,7 @@ public static unsafe partial class Api
     /// </summary>
     public static bool KnowsGPULooks(nint device, string build)
     {
-        if (Get<Device>(device).Cache is not { } cache || cache.Looks != build)
-        {
-            // All looks come again now and find out anew what replaces what.
-            Get<Device>(device).Cache?.Replaced.Clear();
-            return false;
-        }
+        if (Get<Device>(device).Cache is not { } cache || cache.Looks != build) return false;
         // Opening the cache made everything a session older. What the last session used, or kept like this, has an age of one.
         foreach (var entry in cache.Entries.Values)
             if (entry.Idle == 1) entry.Idle = 0;
@@ -270,14 +264,26 @@ public static unsafe partial class Api
         return true;
     }
 
-    /// <summary>Remember that every look of this <paramref name="build"/> has been prepared and built.</summary>
-    public static void RememberGPULooks(nint device, string build)
+    /// <summary>
+    /// Remember that every look of this <paramref name="build"/> has been prepared and built, with <paramref name="notes"/>
+    /// about the pipelines for <see cref="GetGPULookNotes"/> of the next session.
+    /// </summary>
+    public static void RememberGPULooks(nint device, string build, Dictionary<string, int[]>? notes = null)
     {
         if (Get<Device>(device).Cache is not { } cache) return;
         cache.Looks = build;
+        cache.Notes = notes ?? [];
         cache.Dirty = true;
         FlushGPUPipelineCache(device);
     }
+
+    /// <summary>The notes that came with the looks an earlier session remembered.</summary>
+    public static IReadOnlyDictionary<string, int[]> GetGPULookNotes(nint device) =>
+        Get<Device>(device).Cache?.Notes ?? (IReadOnlyDictionary<string, int[]>)new Dictionary<string, int[]>();
+
+    /// <summary>A name for what a pipeline draws with, its shaders and state, that is the same in every session. Null without a cache.</summary>
+    public static string? GetGPUPipelineRecipe(nint pipeline) =>
+        Get<Pipeline>(pipeline).Recipe is { } recipe ? Convert.ToHexString(SHA256.HashData(recipe).AsSpan(0, 16)) : null;
 
     /// <summary>Write the cache index if pipelines were recorded or used since the last write. Cheap otherwise.</summary>
     public static void FlushGPUPipelineCache(nint device)
@@ -293,10 +299,15 @@ public static unsafe partial class Api
                 json.WriteNumber("format", RecipeFormat);
                 json.WriteString("driver", cache.Driver);
                 if (cache.Looks != null) json.WriteString("looks", cache.Looks);
-                if (cache.Replaced.Count > 0)
+                if (cache.Notes.Count > 0)
                 {
-                    json.WriteStartObject("replaced");
-                    foreach (var (recipe, note) in cache.Replaced) json.WriteNumber(recipe, note);
+                    json.WriteStartObject("notes");
+                    foreach (var (name, values) in cache.Notes)
+                    {
+                        json.WriteStartArray(name);
+                        foreach (int value in values) json.WriteNumberValue(value);
+                        json.WriteEndArray();
+                    }
                     json.WriteEndObject();
                 }
                 json.WriteStartArray("entries");
@@ -423,8 +434,8 @@ public static unsafe partial class Api
                 return;
             }
             if (root.TryGetProperty("looks", out var looks)) cache.Looks = looks.GetString();
-            if (root.TryGetProperty("replaced", out var replaced))
-                foreach (var one in replaced.EnumerateObject()) cache.Replaced[one.Name] = one.Value.GetInt32();
+            if (root.TryGetProperty("notes", out var notes))
+                foreach (var note in notes.EnumerateObject()) cache.Notes[note.Name] = [.. note.Value.EnumerateArray().Select(v => v.GetInt32())];
             foreach (var item in root.GetProperty("entries").EnumerateArray())
             {
                 cache.Entries[item.GetProperty("key").GetString()!] = new CacheEntry
@@ -442,7 +453,7 @@ public static unsafe partial class Api
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             cache.Entries.Clear();
-            cache.Replaced.Clear();
+            cache.Notes.Clear();
             cache.Looks = null;
             counters.Invalidated = "unreadable";
         }
@@ -688,10 +699,10 @@ public static unsafe partial class Api
         }
         var (vertexLayout, fragmentLayout, layout) = Layouts(pipeline, fragmentSignature, vertexSignature);
         double fragmentMs = 0;
-        nint vertexModule = LoadVertexModule(pipeline, LayoutOf(vertexSignature), out double vertexMs);
+        nint vertexModule = LoadVertexModule(pipeline, vertexSignature, out double vertexMs);
         nint fragmentModule = vertexModule == 0 ? 0 : LoadModule(device, pipeline.Fragment, out fragmentMs);
         long start = Stopwatch.GetTimestamp();
-        nint handle = fragmentModule == 0 ? 0 : Compile(pipeline, layout, LayoutOf(vertexSignature), vertexModule, fragmentModule);
+        nint handle = fragmentModule == 0 ? 0 : Compile(pipeline, layout, vertexSignature, vertexModule, fragmentModule);
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         if (vertexModule != 0) W.ShaderModuleRelease(vertexModule);
         if (fragmentModule != 0) W.ShaderModuleRelease(fragmentModule);
@@ -700,7 +711,8 @@ public static unsafe partial class Api
         if (handle == 0) return null;
         CountFirstUse(device.Pipelines, ms);
         Record(pipeline, fragmentSignature, vertexSignature, ms + modules, prepared: false);
-        return new Variant { Handle = handle, VertexTextures = vertexLayout, FragmentTextures = fragmentLayout };
+        return new Variant { Handle = handle, VertexTextures = vertexLayout, FragmentTextures = fragmentLayout,
+            BuildNumber = device.Pipelines.Builds.Count };
     }
 
     private static void CountFirstUse(PipelineCounters counters, double ms)
@@ -714,7 +726,10 @@ public static unsafe partial class Api
     // Report a pipeline this run compiled and remember its recipe for the next one.
     private static void Record(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature, double ms, bool prepared)
     {
-        pipeline.Device.Pipelines.Builds.Add(new(pipeline.Info.Name ?? "unnamed", ms, prepared));
+        pipeline.Device.Pipelines.Builds.Add(new(pipeline.Info.Name ?? "unnamed", ms, prepared)
+        {
+            FragmentSignature = fragmentSignature, VertexSignature = vertexSignature
+        });
         if (pipeline.Device.Cache is not { } cache || pipeline.Recipe == null) return;
         string key = Key(pipeline.Recipe, fragmentSignature, vertexSignature);
         // A deferred warm-up skips a recipe compiled here.

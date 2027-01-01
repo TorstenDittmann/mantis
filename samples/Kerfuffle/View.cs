@@ -17,10 +17,10 @@ internal sealed class View
 
     private readonly Garden _garden;
     private readonly Mesh _petals = Garden.Petals(), _tomato, _pea, _shell, _peas, _wing, _spark;
-    private readonly (Mesh Shell, Mesh Trim, Mesh Metal, Mesh Driver, Mesh Wheel)[] _karts = [.. Enumerable.Range(0, ProjectGame.Field).Select(i =>
+    private readonly (Mesh Shell, Mesh Trim, Mesh Metal, Mesh Driver, Mesh Wheel, Racers.Steering Steering)[] _karts = [.. Enumerable.Range(0, ProjectGame.Field).Select(i =>
     {
-        var (shell, trim, metal, driver) = Racers.Build(i);
-        return (shell, trim, metal, driver, Racers.Wheel(i));
+        var (shell, trim, metal, driver, steering) = Racers.Build(i);
+        return (shell, trim, metal, driver, Racers.Wheel(i), steering);
     })];
     private readonly DynamicInstances[] _bodies = [.. Enumerable.Range(0, ProjectGame.Field).Select(_ => new DynamicInstances(1))],
         _drivers = [.. Enumerable.Range(0, ProjectGame.Field).Select(_ => new DynamicInstances(1))], _wheels = [.. Enumerable.Range(0, ProjectGame.Field).Select(_ => new DynamicInstances(4))];
@@ -100,15 +100,20 @@ internal sealed class View
             }
             Invert(Frame(game.Pose(i * 5, blend)), out var still);
             _bodies[i][0] = new(frame, Vector4.One);
-            float lean = kart.Steer + kart.Slide * .5f, bob = MathF.Sin(seconds * 23 + i) * .008f;
-            _drivers[i][0] = new(CreateRotationZ(-lean * .16f) * CreateRotationY(-lean * .28f) * CreateTranslation(Racers.Hips + new Vector3(0, bob, 0)) * frame, Vector4.One);
+            // Steer eases in and out, even when a slide ends in a single tick.
+            float lean = kart.Steer;
+            float bob = MathF.Sin(seconds * 23 + i) * .007f;
+            float tuck = .11f * Easing.Smooth(kart.Push / 18f);
+            var upper = CreateRotationX(tuck) * CreateRotationZ(lean * .2f) * CreateRotationY(-lean * .24f) * CreateTranslation(0, bob, 0);
+            _drivers[i][0] = new(upper * CreateTranslation(Racers.Hips) * frame, Vector4.One);
             for (int w = 0; w < 4; w++)
                 _wheels[i][w] = new((KartDesign.Design.Wheels[w].Position.X < 0 ? CreateRotationY(MathF.PI) : Identity) * Frame(game.Pose(i * 5 + 1 + w, blend)) * still * frame, Vector4.One);
-            var (shell, trim, metal, driver, wheel) = _karts[i];
+            var (shell, trim, metal, driver, wheel, steering) = _karts[i];
             _moving.Add(_bodies[i].Bind(shell));
             _moving.Add(_bodies[i].Bind(trim));
             _moving.Add(_bodies[i].Bind(metal));
             _moving.Add(_drivers[i].Bind(driver));
+            steering.Append(_moving, _bodies[i], frame, upper, lean);
             _moving.Add(_wheels[i].Bind(wheel));
             if (kart.Push > 0)
                 foreach (int side in (ReadOnlySpan<int>)[-1, 1])
@@ -169,12 +174,14 @@ internal sealed class View
         var look = Vector3.Normalize(Vector3.Lerp(kart.LookBefore, kart.Look, blend));
         float speed = Track.Size(game.Vehicle(player).Body.Velocity);
         // A wide pane needs a smaller angle from top to bottom, or its sides are stretched.
-        float field = (aspect > 2.4f ? .66f : .86f) + .0045f * speed;
+        float wide = Easing.Smooth((aspect - 1.9f) / 1.5f);
+        float field = .86f - .20f * wide + .0045f * MathF.Min(speed, 42);
         var flat = Vector3.Normalize(look with { Y = look.Y * .7f });
-        var eye = body.Position - flat * (aspect > 2.4f ? 5.7f : 5) + new Vector3(0, 2.15f, 0);
+        // Leave space below the rear tires even at the narrowest countdown field of view.
+        var eye = body.Position - flat * (5.2f + wide) + new Vector3(0, 2.12f - .12f * wide, 0);
         // Not into the soil.
         eye.Y = MathF.Max(eye.Y, 1.2f);
-        var target = body.Position + flat * 4.5f + new Vector3(0, .75f, 0);
+        var target = body.Position + flat * 4.5f + new Vector3(0, .65f - .23f * wide, 0);
         if (Vector3.Distance(eye, _eyes[player]) > 8) _cuts[player]++;
         _eyes[player] = eye;
 

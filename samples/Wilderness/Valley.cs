@@ -39,7 +39,7 @@ internal static class Valley
         new TerrainMaterial("needles"),
         new TerrainMaterial("moss", Mask: (x, z) => Math.Clamp(1.15f - Shade(x, z) * 1.3f + Groves.Height(x * 2.3f, z * 2.3f) * .35f, 0, 1)),
         new TerrainMaterial("rock", Slope: TerrainBand.Above(1.05f, .35f)),
-        new TerrainMaterial("trail", Mask: (x, z) => Trail.Coverage(x, z) * .95f));
+        new TerrainMaterial("trail", Mask: (x, z) => Trail.Coverage(x, z) * .95f)) { ParallelMasks = true };
 
     public static float Height(float x, float z) => Trail.Shape(x, z, Wild(x, z));
 
@@ -65,10 +65,17 @@ internal static class Valley
     /// <summary>1 in closed forest, 0 in the open: in the clearing and above the trees.</summary>
     public static float Shade(float x, float z)
     {
-        float edge = Vector2.Distance(new(x, z), Clearing) + Edges.Height(x, z) - ClearingSize;
-        float up = South(x, z);
-        float crest = Smooth((MathF.Abs(up) - 27 + Edges.Height(x, z) * .8f) / 22);
-        return Smooth(edge / 7 + .5f) * crest;
+        // A gradient component is at most one. Interpolating the four dots and scaling
+        // by 1.5 bounds each octave by 3, so |Edges| <= 9 and |Hills| <= 50.75.
+        // Outside these margins both smooth steps have already saturated.
+        float distance = Vector2.Distance(new(x, z), Clearing);
+        bool forest = distance > ClearingSize + 13;
+        bool below = MathF.Abs(z + 264) > 120;
+        if (forest && below) return 1;
+        float noise = Edges.Height(x, z);
+        float edge = forest ? 1 : Smooth((distance + noise - ClearingSize) / 7 + .5f);
+        if (below || edge == 0) return edge;
+        return edge * Smooth((MathF.Abs(South(x, z)) - 27 + noise * .8f) / 22);
     }
 
     public static float Room(float x, float z, float from) => Trail.Nearest(x, z, out float distance, out _) ? Math.Clamp((distance - from) * 2, 0, 1) : 1;

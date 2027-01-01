@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     private const int Nearest = 9728;
-    private const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3, Textured = 4;
+    private const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3, Textured = 4, InkScreen = 5;
     private static ScreenShader? _shader, _textured;
     private static readonly RenderTexture Feed = new(64, 64);
     private static readonly byte[][] Quadrants = [[200, 40, 30], [30, 180, 60], [40, 70, 210], [230, 170, 40]];
@@ -104,6 +104,11 @@ internal static partial class Program
             case ViewScreen:
                 scene.Views.Add(camera with { Lens = new Lens(8) { Screen = Effect(effects, 0), Time = time } });
                 break;
+            case InkScreen:
+                // Zero sharpness makes white paper everywhere. Both direct and neighbor reads should see it.
+                scene.HdrExposure = 0;
+                scene.FlowXdog = new FlowXdog(Sharpness: 0);
+                goto case MainScreen;
             case MainScreen:
                 // 96 output rows in 6 lens rows give 16 pixel blocks.
                 scene.Views.Add(camera);

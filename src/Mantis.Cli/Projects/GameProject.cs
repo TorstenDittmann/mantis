@@ -91,6 +91,7 @@ internal sealed partial class GameProject
                 else File.Copy(from, to);
             }
             File.WriteAllText(Path.Combine(stage, ".gitignore"), "bin/\nobj/\nartifacts/\nMantis.local.props\n");
+            Connect(stage);
             if (root == InstalledSdk.Source)
                 root = Path.Combine(dir.FullName, Path.GetRelativePath(stage, InstalledSdk.Prepare(stage)));
             InstalledSdk.Hint(root).Save(Path.Combine(stage, "Mantis.local.props"));
@@ -102,6 +103,34 @@ internal sealed partial class GameProject
         }
         output.WriteLine(JsonSerializer.Serialize(new { title, template, directory = dir.FullName, entry = "Game.cs" }));
         return 0;
+    }
+
+    /// <summary>
+    /// The settings with which a coding agent that opens the project finds the tools: .mcp.json for Claude Code and
+    /// .codex/config.toml for Codex. They name the command and no path, so they work for everyone who has the project.
+    /// The first build and a playtest take longer than the minute that Codex waits by itself.
+    /// </summary>
+    private static void Connect(string project)
+    {
+        File.WriteAllText(Path.Combine(project, ".mcp.json"), """
+            {
+              "mcpServers": {
+                "mantis": {
+                  "command": "mantis",
+                  "args": ["mcp", "--project", "."]
+                }
+              }
+            }
+
+            """.ReplaceLineEndings("\n"));
+        Directory.CreateDirectory(Path.Combine(project, ".codex"));
+        File.WriteAllText(Path.Combine(project, ".codex", "config.toml"), """
+            [mcp_servers.mantis]
+            command = "mantis"
+            args = ["mcp", "--project", "."]
+            tool_timeout_sec = 600
+
+            """.ReplaceLineEndings("\n"));
     }
 
     /// <summary>
@@ -207,6 +236,9 @@ internal sealed partial class GameProject
             if (status != 0) return status;
             return project.Export(export, output, error, token);
         }
+        // Steps are played without a window. The run and the route are the only things they write.
+        if (args[0] == "play" && args.Contains("--steps"))
+            return project.Invoke("headless", args, output, error, token);
         if (args[0] is "play" or "capture" or "sequence" || (args[0] == "benchmark" && !args.Contains("--headless")))
             Finishes.Ensure(path, "desktop", token);
         if (args[0] == "play" && args.Contains("--watch"))
@@ -319,7 +351,7 @@ internal sealed partial class GameProject
         return project ?? throw new IOException($"Missing {target} host template.");
     }
 
-    private string Build(string target, ref string[] args, CancellationToken token)
+    private string Build(string target, ref string[] args, TextWriter error, CancellationToken token)
     {
         string project = Prepare(target);
         int skip = Array.IndexOf(args, "--no-build");
@@ -345,7 +377,20 @@ internal sealed partial class GameProject
         string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", _owned == null ? Framework : OwnedHost.Framework(_owned),
             (_owned == null ? Path.GetFileNameWithoutExtension(project) : Executable) + ".dll");
         if (!File.Exists(dll)) throw new ArgumentException($"Build the {target} host before using --no-build.");
+        // run builds the headless host and capture the desktop one, so the last build of one can be older than that of the other.
+        if (skip >= 0 && _owned == null && Edited(dll))
+            error.WriteLine($"The game has changed since its {target} host was built, so this is the older game. Leave out --no-build (noBuild) to see the change.");
         return dll;
+    }
+
+    private bool Edited(string dll)
+    {
+        // Below the folder of the host: bin/Release/net11.0/Host.dll.
+        string stamp = Path.Combine(Path.GetDirectoryName(dll)!, "..", "..", "..", "build.json");
+        var built = File.GetLastWriteTimeUtc(File.Exists(stamp) ? stamp : dll);
+        IEnumerable<string> Files(string folder) => Directory.EnumerateFiles(folder)
+            .Concat(Directory.EnumerateDirectories(folder).Where(d => Path.GetFileName(d) is var name && !name.StartsWith('.') && name is not ("obj" or "bin" or "artifacts")).SelectMany(Files));
+        return Files(_path).Any(f => (f.EndsWith(".cs", StringComparison.Ordinal) || f.StartsWith(Path.Combine(_path, "Assets"), StringComparison.Ordinal)) && File.GetLastWriteTimeUtc(f) > built);
     }
 
     /// <summary>
@@ -357,7 +402,7 @@ internal sealed partial class GameProject
         int captures = Array.IndexOf(args, "--reload-captures");
         if (captures >= 0 && captures + 1 < args.Length)
             args[captures + 1] = Path.GetFullPath(args[captures + 1]);
-        string dll = Build("desktop", ref args, token);
+        string dll = Build("desktop", ref args, error, token);
         var watch = new AssetWatch(_path);
         var start = new System.Diagnostics.ProcessStartInfo("dotnet")
         {
@@ -393,7 +438,7 @@ internal sealed partial class GameProject
 
     private int Invoke(string target, string[] args, TextWriter output, TextWriter error, CancellationToken token)
     {
-        string dll = Build(target, ref args, token);
+        string dll = Build(target, ref args, error, token);
         // Only interrupt hosts with no side effects or request-local staging.
         var result = Hosts.Launch([dll, .. args], token: target == "headless" || args[0] == "benchmark" ? token : default);
         if (result.Output.Length > 0) output.Write(result.Output);

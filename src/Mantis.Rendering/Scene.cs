@@ -25,6 +25,8 @@ public sealed class Mesh
     // array, and its weak key lets the last mesh release its storage normally.
     private readonly GeometryStore<Vertex> _vertices;
     private readonly GeometryStore<uint>? _indices;
+    // Projection marks this mesh only. Variants over the same arrays still sort like ordinary meshes.
+    internal bool ProjectedDecal { get; init; }
 
     public Mesh(Vertex[] vertices, uint[] indices)
     {
@@ -55,6 +57,24 @@ public sealed class Mesh
     /// With Shading set, this reports the shader material's factors.
     /// </summary>
     public PbrMaterial? Material { get => Shading?.Factors ?? _material; init => _material = value; }
+
+    internal bool HasMaterial => _material.HasValue || Shading != null;
+
+    // Factors and the choice of separate maps are immutable. Packed regions also depend on
+    // both atlas dimensions. Publish them together because workers can share this mesh.
+    // Zero means unchecked, -1 means no atlas region. Valid packed regions need positive sizes.
+    private long _checkedSize;
+    internal void ValidateFactors(Atlas atlas)
+    {
+        long previous = Volatile.Read(ref _checkedSize);
+        if (previous == -1) return;
+        long size = ((long)atlas.Width << 32) | (uint)atlas.Height;
+        if (previous != 0 && previous == size) return;
+        var material = Material!.Value;
+        material.Validate(atlas, Maps != null);
+        Volatile.Write(ref _checkedSize, material.Region.HasValue ? size : -1);
+    }
+
     /// <summary>
     /// Optional project surface shader instance. It replaces Material for lighting. Wrap the same
     /// vertex and index arrays in several meshes to draw different instances without copying geometry.
@@ -344,7 +364,11 @@ public sealed class Atlas
 
     public int Width { get; }
     public int Height { get; }
-    public byte[] Pixels => Prepared is null ? _pixels! : _pixels ??= Prepared.Fallback.Level(0).ToArray();
+    /// <summary>RGBA8 rows from the top. After <see cref="DropCpuCopy"/> this can load the image again.</summary>
+    public byte[] Pixels => Volatile.Read(ref _pixels) ?? (_dropped != null ? _dropped.Read()
+        : Prepared is null ? null! : _pixels = Prepared.Fallback.Level(0).ToArray());
+    // Whether there are pixels for the whole size, without reading them again.
+    internal bool Complete => Prepared != null || _dropped != null || _pixels?.LongLength == Width * Height * 4L;
     public PreparedTexture? Prepared { get; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
@@ -380,8 +404,55 @@ public sealed class Atlas
         Changes.Mark(region);
     }
 
+    private DroppedImage? _dropped;
+    private bool _released;
+
+    /// <summary>
+    /// Give up the pixels, and every encoding of a prepared image. The renderer lets go of them once the image is on the
+    /// graphics card as a material texture. Whatever reads them later, such as picking through a cutout, light baking or
+    /// the next upload after the image left the scene, gets them from <paramref name="reload"/>. Call it on images that
+    /// only materials draw. The memory is only freed when the game holds no reference to the arrays either.
+    /// </summary>
+    /// <param name="reload">
+    /// Reads the image again and returns a new one with the same size, encodings and bytes. It can run on any thread, also
+    /// in the middle of a draw, so it should be quick. The result stays for a few seconds.
+    /// </param>
+    public void DropCpuCopy(Func<Atlas> reload)
+    {
+        ArgumentNullException.ThrowIfNull(reload);
+        if (Feed != null) throw new InvalidOperationException("A render texture has no CPU copy to drop.");
+        if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and keeps its pixel.");
+        if (!Complete) throw new InvalidOperationException("The image must have one RGBA8 pixel per texel.");
+        Func<byte[]> read;
+        if (Prepared is { } prepared)
+        {
+            prepared.Drop(() => reload().Prepared ?? throw new InvalidOperationException("Reloading a prepared image returned one without its encodings."));
+            read = () => prepared.Fallback.Level(0).ToArray();
+        }
+        else read = () => reload() is var again && ReferenceEquals(again, this) ? throw SameImage()
+            : again.Width == Width && again.Height == Height ? again.Pixels
+            : throw new InvalidOperationException($"Reloading an image returned {again.Width} × {again.Height} texels instead of {Width} × {Height}.");
+        if (_dropped != null) _dropped.Reload = read;
+        else _dropped = new(checked(Width * Height * 4), read);
+    }
+
+    internal static InvalidOperationException SameImage() =>
+        new("The reload function returned the image that gave up its pixels. It must read a new one.");
+
+    /// <summary>Whether <see cref="DropCpuCopy"/> was called and the bytes are still here.</summary>
+    internal bool Releasable => _dropped != null && !_released;
+
+    internal void Release()
+    {
+        if (_dropped == null) return;
+        _released = true;
+        Volatile.Write(ref _pixels, null);
+        Prepared?.Release();
+    }
+
     private void CheckMutable()
     {
+        if (_dropped != null) throw new InvalidOperationException("DropCpuCopy gave up these pixels, so they cannot change. Use a new image.");
         if (Prepared != null) throw new InvalidOperationException("A prepared image cannot change. Create an Atlas from RGBA8 pixels.");
         if (Feed != null) throw new InvalidOperationException("Hosts draw a render texture. Its pixels cannot change.");
         if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and cannot change.");
@@ -546,6 +617,11 @@ public sealed class Scene
     /// Legacy display-color surfaces ignore it.
     /// </summary>
     public Vector3 SunLight { get; set; } = Vector3.One;
+    /// <summary>
+    /// Broaden subpixel highlights from the sun and local lights on glossy physical materials.
+    /// Uses the variation of the interpolated or mapped normal across a pixel. Off by default.
+    /// </summary>
+    public bool SpecularAntialiasing { get; set; }
     /// <summary>
     /// Display color of the haze away from the sun, a pale blue by default. The haze shades from the color in
     /// <see cref="Lighting.Haze"/> toward the sun to 74% of this one. Set it to that color for the same haze all round.
@@ -762,8 +838,15 @@ public sealed class Scene
     /// value. Requires HdrExposure. See docs/post-effects.md#automatic-exposure.
     /// </summary>
     public AutoExposure? AutoExposure { get; set; }
+    /// <summary>
+    /// Optional flares of bright lights in the lens, for the sun and lamps with <see cref="LocalLight.Flare"/>. Requires
+    /// HdrExposure and Lighting. See docs/post-effects.md#lens-flares.
+    /// </summary>
+    public LensFlares? LensFlares { get; set; }
     /// <summary>Optional white balance, contrast, saturation, lift, gamma and gain. Requires HdrExposure.</summary>
     public ColorGrading? Grading { get; set; }
+    /// <summary>Optional flow-guided ink lines after grading. Requires HdrExposure.</summary>
+    public FlowXdog? FlowXdog { get; set; }
     /// <summary>Optional focus blur by view depth. Requires HdrExposure. See docs/post-effects.md#depth-of-field.</summary>
     public DepthOfField? DepthOfField { get; set; }
     /// <summary>Optional blur along screen motion. Requires HdrExposure. See docs/post-effects.md#motion-blur.</summary>

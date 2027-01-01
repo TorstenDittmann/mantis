@@ -19,8 +19,8 @@ internal sealed class AirModel
 
     private readonly float _mie;
     private readonly Vector3 _albedo;
-    private readonly Vector3[] _transmittance = new Vector3[TransmittanceWidth * TransmittanceHeight];
-    private readonly Vector3[] _multiple = new Vector3[ScatterWidth * ScatterHeight];
+    private Vector3[] _transmittance = [];
+    private Vector3[] _multiple = [];
 
     /// <param name="haze">Extra haze in [0, 1]. Zero is clear air and one a dense haze with twenty times its particles.</param>
     /// <param name="albedo">Color of the ground, which lights the air from below.</param>
@@ -29,6 +29,8 @@ internal sealed class AirModel
     /// <summary>Fill the tables that <see cref="Look"/> reads, one piece per step. <see cref="Through"/> works without them.</summary>
     public IEnumerable<int> Build()
     {
+        _transmittance = new Vector3[TransmittanceWidth * TransmittanceHeight];
+        _multiple = new Vector3[ScatterWidth * ScatterHeight];
         for (int y = 0; y < TransmittanceHeight; y++)
             for (int x = 0; x < TransmittanceWidth; x++)
             {
@@ -38,14 +40,30 @@ internal sealed class AirModel
                 _transmittance[y * TransmittanceWidth + x] = Through(r, mu);
                 if (x % 64 == 63) yield return 0;
             }
+        var suns = new Vector3[ScatterWidth];
+        for (int x = 0; x < ScatterWidth; x++)
+        {
+            float s = 2f * x / (ScatterWidth - 1) - 1;
+            float mu = s * MathF.Abs(s);
+            suns[x] = new(MathF.Sqrt(MathF.Max(0, 1 - mu * mu)), mu, 0);
+        }
         for (int y = 0; y < ScatterHeight; y++)
-            for (int x = 0; x < ScatterWidth; x++)
+        {
+            float r = Ground + .01f + (Top - Ground - .02f) * y / (ScatterHeight - 1);
+            var again = Vector3.Zero;
+            int first = y * ScatterWidth;
+            // Keep the same number of work pieces per row, advancing every sun
+            // direction by one or two rays in the original summation order.
+            for (int piece = 0; piece < ScatterWidth; piece++)
             {
-                float s = 2f * x / (ScatterWidth - 1) - 1;
-                float r = Ground + .01f + (Top - Ground - .02f) * y / (ScatterHeight - 1);
-                _multiple[y * ScatterWidth + x] = Multiple(r, s * MathF.Abs(s), _albedo);
+                Multiple(r, suns, _multiple.AsSpan(first, ScatterWidth), ref again,
+                    piece * Rays / ScatterWidth, (piece + 1) * Rays / ScatterWidth);
+                if (piece == ScatterWidth - 1)
+                    for (int x = first; x < first + ScatterWidth; x++)
+                        _multiple[x] = _multiple[x] / Rays / (Vector3.One - again / Rays);
                 yield return 0;
             }
+        }
     }
 
     private (Vector3 Rayleigh, float Mie, Vector3 Extinction) Medium(float r)
@@ -101,14 +119,13 @@ internal sealed class AirModel
         .5f + .5f * MathF.Sign(mu) * MathF.Sqrt(MathF.Abs(mu)), (r - Ground - .01f) / (Top - Ground - .02f));
 
     // Light that arrives after two or more scattering events, per unit of scattering, taken as even in all directions.
-    private Vector3 Multiple(float r, float sunMu, Vector3 albedo)
+    private const int Rays = 48;
+    private void Multiple(float r, ReadOnlySpan<Vector3> suns, Span<Vector3> second, ref Vector3 again, int first, int end)
     {
-        const int rays = 48, steps = 12;
-        var sun = new Vector3(MathF.Sqrt(MathF.Max(0, 1 - sunMu * sunMu)), sunMu, 0);
-        Vector3 second = default, again = default;
-        for (int i = 0; i < rays; i++)
+        const int steps = 12;
+        for (int i = first; i < end; i++)
         {
-            float mu = 1 - (2 * i + 1f) / rays;
+            float mu = 1 - (2 * i + 1f) / Rays;
             var (sin, cos) = MathF.SinCos(i * 2.3999632f);
             var ray = new Vector3(MathF.Sqrt(1 - mu * mu) * cos, mu, MathF.Sqrt(1 - mu * mu) * sin);
             float ground = ToGround(r, mu), length = MathF.Min(ground, ToTop(r, mu)), dt = length / steps;
@@ -121,18 +138,21 @@ internal sealed class AirModel
                 var scatter = rayleigh + new Vector3(mie);
                 var step = Exp(-extinction * dt);
                 var share = through * scatter * (Vector3.One - step) / Vector3.Max(extinction, new(1e-9f));
-                second += share * Direct(rp, Vector3.Dot(p, sun) / rp) * .25f;   // π × the even phase 1 / 4π
+                for (int x = 0; x < suns.Length; x++)
+                    second[x] += share * Direct(rp, Vector3.Dot(p, suns[x]) / rp) * .25f;   // π × the even phase 1 / 4π
                 again += share;
                 through *= step;
             }
             if (ground < float.PositiveInfinity)
             {
                 var p = Vector3.Normalize(new Vector3(0, r, 0) + ray * length);
-                float nl = Vector3.Dot(p, sun);
-                if (nl > 0) second += through * albedo * nl * Direct(Ground + .01f, nl);
+                for (int x = 0; x < suns.Length; x++)
+                {
+                    float nl = Vector3.Dot(p, suns[x]);
+                    if (nl > 0) second[x] += through * _albedo * nl * Direct(Ground + .01f, nl);
+                }
             }
         }
-        return second / rays / (Vector3.One - again / rays);
     }
 
     /// <summary>

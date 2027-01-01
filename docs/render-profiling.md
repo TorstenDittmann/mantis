@@ -39,9 +39,12 @@ The native benchmark reports the first frame separately, draws five more warmup 
 | `sceneMs` | Game draw code constructing the scene on the CPU |
 | `submissionMs` | CPU resource management, uploads, command recording and submission |
 | `uploadMs` | CPU preparation and recording of uploads within submission |
-| `passes.shadow`, `passes.color`, `passes.transparent`, `passes.postProcess`, `passes.overlay` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. |
+| `passes.*` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. This includes depth, camera views, motion, occlusion, splats, accumulation, resolve and atmosphere when active. Accumulation includes resolve. |
 | `waitMs` | Time blocked waiting for the offscreen queue to become idle |
-| `gpuStages` | GPU milliseconds of every planned stage's render passes, averaged over the frames that reported them, including stages with no entry under `passes` such as `occlusion`, `motion` and `resolve`. `compute` is what runs outside render passes: culling, the depth pyramid and skinning. A pass counts only its time after the previous pass ended, so the stages and `gpuBetweenMs` add up to the frame's GPU span |
+| `worstTick` | Simulation tick of the first occurrence of the longest measured frame |
+| `gpuStageSamples` | Distinct measured source frames per stage. Repeated polls and warmup draws are excluded. A short run can end before the last results arrive. |
+| `totalLocalLightBytes` | Logical bytes of light records and cluster lists. Separate from the existing geometry counter `totalUploadBytes`. Neither measures physical queue traffic. |
+| `gpuStages` | GPU milliseconds of each stage's render passes, averaged over the frames that reported them. `compute` covers work outside render passes such as culling, the depth pyramid and skinning. A pass counts only its time after the previous pass ended, so the stages and `gpuBetweenMs` add up to the frame's GPU span |
 | `gpuBetweenMs` | GPU milliseconds between the first and the last timed pass in which none ran: copies outside passes, barriers and waits. Null until a frame had every timestamp |
 | `gpuOverlaps` | GPU milliseconds of each stage's passes that ran before the previous pass ended. `gpuStages` leaves them out. If a stage grows after an earlier one got cheaper and its overlap shrinks by as much, its own work did not change. A stage of many small passes adds the wait of each, so its overlap can exceed the frame |
 | `gpuLoss` | Share of the timed frames, from 0 to 1, in which a pass of the stage lacked a GPU timestamp. The stage's time comes from the other frames, and is null when there were none. Do not add up `gpuStages` when a stage is null |
@@ -50,7 +53,7 @@ The native benchmark reports the first frame separately, draws five more warmup 
 
 The total frame includes the wait. Do not add pass times or upload time to submission time. Queue waits include synchronization and cannot establish GPU execution time.
 
-On a device with WebGPU timestamp queries, the desktop host times every pass while it profiles: each pass writes a timestamp at its start and end, attributed to its frame stage. Once the GPU has finished the frame, a second small command buffer copies them into a mapped buffer. Metal can return an old or empty end for the last pass when [the frame's own command buffer reads them](https://github.com/gfx-rs/wgpu/issues/11237). The results arrive a few frames later, so measuring never waits for the GPU, and each frame reports times from a recent earlier frame. Compute passes are timed the same way and count as `compute`. Copies outside passes are not timed on their own. `gpuBetweenMs` holds them, with every other pause between passes. Metal sometimes leaves a timestamp out. That stage then keeps its last complete time, and other stages of the frame still count. `gpuLoss` is the share of frames in which that happened. Tile-based GPUs such as Apple's begin a pass while earlier passes still shade, so each pass counts only the time after the previous pass ended. Otherwise a chain of post-processing passes would count the same wait once per pass. wgpu-native does not say how long a tick is, so the host calibrates it: over at least half a second of frames, the GPU ticks between the first passes of two frames are compared with the CPU time between their submissions. `gpuTickNs` is the result, 1 where the backend counts nanoseconds. `gpuStatus` is `timestamps` once times arrive, `calibrating` while a profile is too short to fix the tick, and `unsupported` when the device has no timestamp queries. Then `gpuMs` is null and `gpuReason` says why. Benchmark at least 60 frames for GPU times.
+On a device with WebGPU timestamp queries, the desktop host times every pass while it profiles: each pass writes a timestamp at its start and end, attributed to its frame stage. Once the GPU has finished the frame, a second small command buffer copies them into a mapped buffer. Metal can return an old or empty end for the last pass when [the frame's own command buffer reads them](https://github.com/gfx-rs/wgpu/issues/11237). The results arrive a few frames later, so measuring never waits for the GPU, and each frame reports times from a recent earlier frame. Compute passes are timed the same way and count as `compute`. Copies outside passes are not timed on their own. `gpuBetweenMs` holds them, with every other pause between passes. Metal sometimes leaves a timestamp out. That stage then reports null. Other complete stages of the same frame still count. `gpuLoss` is the share of frames in which that happened. Tile-based GPUs such as Apple's begin a pass while earlier passes still shade, so each pass counts only the time after the previous pass ended. Otherwise a chain of post-processing passes would count the same wait once per pass. wgpu-native does not say how long a tick is, so the host calibrates it: over at least half a second of frames, the GPU ticks between the first passes of two frames are compared with the CPU time between their submissions. `gpuTickNs` is the result, 1 where the backend counts nanoseconds. `gpuStatus` is `timestamps` once times arrive, `calibrating` while a profile is too short to fix the tick, and `unsupported` when the device has no timestamp queries. Then `gpuMs` is null and `gpuReason` says why. Benchmark at least 60 frames for GPU times.
 
 For a macOS window, the native renderer allows three outstanding frame submissions. It waits for
 the oldest before recording a fourth, even when the window is covered and Metal offers no drawable.
@@ -92,7 +95,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `hdrOutput`, `hdrOutputReason`, `hdrHeadroom` | Whether the frame went to an [HDR screen](hdr.md#show-highlights-on-an-hdr-screen), why not, and how many times brighter than white it could get. |
 | `motionInDepthPass` | True when the [camera depth pass](temporal-antialiasing.md#share-camera-depth) also writes motion. Count the work under depth. The logical motion stage then submits zero draws. |
 | `separateMotion` | Why the camera depth pass could not write motion although the game asked for it, with the batch to blame. Absent when it could. |
-| `skinnedParts`, `skinnedVertices`, `skinsCulled`, `skinBytes` | [GPU skins](animation.md#skin-on-the-gpu) deformed this frame and their vertices, changed skins that no pass could see and were left for later, and the resident deformed vertex buffers, including the previous frame's copy for motion vectors. Bind vertices and weights count in `geometryBytes`. |
+| `skinnedParts`, `skinnedVertices`, `skinsCulled`, `skinBytes` | [GPU skins](animation.md#skin-on-the-gpu) deformed this frame and their vertices, new or changed skins that no pass could see, whose palettes were not uploaded either, and the resident deformed vertex buffers, including the previous frame's copy for motion vectors. Bind vertices and weights count in `geometryBytes`. |
 | `liveLight` | Probes of [live indirect light](live-light.md#what-it-costs), updated ones and their rays this frame, probes that still improve, traced objects and triangles, and buffer bytes. Absent without live light. |
 | `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
 | `textures.atlasBytes` | The live RGBA8 scene atlas. |
@@ -109,6 +112,21 @@ Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual
 
 These sizes describe engine-owned resources. Physical residency and device-wide memory pressure require vendor tools. To inspect the initial plan without a graphics device, run `mantis check --project samples/Glasshouse` or call MCP `check` and read `renderGraph`.
 
+### Follow an upload
+
+Read `measurements.lastFrame.transfers` in CLI and MCP reports or `window.mantisProfile.transfers` in the browser. The native benchmark adds the same counters across measured frames in `measurements.totalTransfers`. These counters describe different steps for the same data. Adding the rows would count some bytes several times.
+
+| Counter | What it measures |
+| --- | --- |
+| `bufferBytes`, `textureBytes` | CPU payloads before padding. Texture sizes count texels or compressed blocks. Uniforms have their own counter. |
+| `stagingBytes`, `stagingChunks` | Used portions of staging buffers, including alignment gaps, padded rows and readback markers. |
+| `uniformBytes`, `uniformWrites` | Bytes and calls for uniform buffers, including alignment and zero-filled slots. |
+| `queueWriteBytes`, `queueWrites` | WebGPU `writeBuffer` bytes and calls. Native staging uses mapped memory, so only uniforms count here. The browser also writes staging chunks through the queue. |
+| `uploadCopyBytes`, `uploadCopies` | Copies from staging to device resources. Buffer copies round up to whole words. Texture copies exclude row padding. A readback completion marker adds four bytes. |
+| `deviceCopyBytes`, `readbackBytes` | Separate counts for copies between GPU resources and payloads read back to the CPU. Timing queries use private buffers outside these counts. |
+
+To find the source of a change, check `instanceUploadBytes` and `paletteUploadBytes` within the logical upload total. Light data is separate. `localLights.mainBytes` covers the main camera, `viewBytes` follows scene camera order and `reflectionBytes` follows updated reflection faces. Each entry in `paneBytes` includes all cameras in that pane. Even a frame with unchanged geometry can write uniforms or update light clusters.
+
 ## Resident draws
 
 [Resident scenes](visibility.md#resident-scenes) expose the following fields when the GPU path is active. `drawCalls` includes every indirect command, even one with zero survivors. A camera page can issue a command for each of depth, colour and motion. `residentCandidates` counts source instances once per page, including mutually exclusive detail levels.
@@ -119,6 +137,10 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 | `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks, draw arguments and hierarchical depth, plus the copies of instances and block records that all pages of a list share. The shared buffers keep room for as many pages as were ever loaded together, which is not included. Source buffers, block records, ancestor ranges and camera data are in `geometryBytes`. |
 | `hierarchicalDepthBytes` | Portion of resident scratch used for the [depth pyramid](visibility.md#hierarchical-depth). Zero when inactive. Eight rounded-up levels plus a 72-byte header use 1,921,100 bytes at 1600 × 900. |
 | `residentVisible` | Number of surviving main-camera instances, or null without readback. |
+| `viewScratchBytes` | Live compact outputs for [secondary cameras](visibility.md#secondary-cameras), included in `residentScratchBytes`. |
+| `viewIndirectDrawCalls` | Indirect commands in the views pass, including empty commands. |
+| `viewVisible` | Instances in secondary indirect draws, counted separately for each camera. Null without native count capture. |
+| `viewCullingMs` | With frame profiling, CPU time selecting secondary resident pages for compaction and finding direct runs. Included in submission time. Shared compute recording is part of upload time. |
 | `shadowScratchBytes` | Portion of resident scratch used for [light lists](visibility.md#resident-shadow-casters). Lists can stay allocated on a cache hit. |
 | `shadowIndirectDrawCalls` | Subset of indirect commands issued to sun and local maps. |
 | `shadowCandidates`, `shadowVisible` | Source and surviving instances for issued indirect shadow draws, counted per light view. The survivor count requires native readback. |
@@ -137,9 +159,22 @@ await page.waitForFunction(() => window.mantisProfile?.tick === 69);
 const report = await page.evaluate(() => window.mantisProfile);
 ```
 
-Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. Browser clocks can round short durations to zero.
+Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. `recordAllocatedBytes` counts allocations on the managed thread during `GpuHost.Draw`, excluding the game’s scene construction, profile serialization and JavaScript heap. Browser clocks can round short durations to zero.
 
-The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. The browser host does not request timestamp queries yet: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
+The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. Omit `profile=1` for regular play.
+
+With `profile=1` the browser times render and compute passes too, if it and the adapter offer `timestamp-query`. Each report carries the newest times that have arrived, usually those of the draw before or a few draws earlier. `gpuSourceFrame` and `gpuSourceTick` name that draw.
+
+| Field | Meaning in the browser |
+| --- | --- |
+| `gpuStatus` | `timestamps` once times arrive, `pending` before that, `unsupported` without timestamp queries |
+| `gpuReason` | Why there are no times, or null |
+| `gpuTimedFrames` | Draws whose timestamps have arrived since the page opened. Up to eight can wait for the GPU, and draws beyond that are not measured |
+| `gpuTickNs` | Always 1, because WebGPU defines timestamps in nanoseconds. Nothing is calibrated |
+| `gpuStages` | Milliseconds per stage, with `compute` for passes outside the plan. Null means not measured. Zero is a measurement |
+| `gpuUnmeasured` | What no timestamp covers: copies. They are part of `gpuBetweenMs`, like other pauses between passes |
+
+Browsers may round timestamps. Chrome rounds them to about 0.1 ms, so a short pass often reports 0. Average many draws, or turn on `chrome://flags/#enable-webgpu-developer-features` while testing for [finer times](https://developer.chrome.com/docs/web-platform/webgpu/developer-features). The page never waits for the times: it draws on and reads them once the GPU has finished. Compare `submissionMs` with and without them in `dotnet run tests/gpu-timing-smoke.cs`, which also checks that every result belongs to the draw it names.
 
 ## Windows on a sleeping display
 
@@ -165,3 +200,17 @@ On First Light's gorge shot (RTX 5050 Laptop, 1280x720, 4x MSAA, 600 frames from
 - [Route checks](route-checks.md) benchmark every segment of a showcase route at two revisions and name the first stage that grew.
 
 See [testing](testing.md) for the host commands.
+
+### Matching a GPU sample to a draw
+
+In a desktop benchmark, read `lastFrame.gpuSourceFrame` and `gpuSourceTick`, or the same fields of the browser's `mantisProfile`, before comparing GPU stages with CPU work. The source frame uses the zero-based trace index. A host that never calls `Trace.Stepped` leaves its tick at zero. Both identifiers are null before calibration. Bit `1 << (int)stage` in `gpuPlanMask` identifies a planned stage on that draw. The same bit in `gpuStageMask` identifies a submitted timestamp query, even if a timestamp was missing. Compute can run outside the plan.
+
+On the Gaslight route, the check saves what each host measured of the same tick under `desktopGpu` and `browserGpu`: status, stages, tick length and the frame on which the result was read. The report counts frames with usable samples independently for each host. Pending and uncalibrated frames have no measured time.
+
+A desktop receipt keeps the native assembly ID in `rendererBuild`. Compare `rendererModules` for individual Native, Graphics and Gpu module IDs, including rebuilds at the same commit. `sourceRevision` identifies the engine commit when known, including the revision supplied by a packaged SDK. Otherwise it is null. The [hardware reference tool](hardware-references.md) accepts matching legacy records and rejects mixed formats.
+
+`peakWorkingSetBytes` measures peak resident process memory. On macOS a missing .NET measurement falls back to the operating system's `getrusage`. If neither sampler returns a positive value, the report gives null and an explanation in `peakWorkingSetReason`. Keep this metric separate from resource sizes and GPU residency.
+
+### Comparing browser queue limits
+
+On an ordinary exported game or film, compare `?queue-limit=1` with `?queue-limit=2` at the same resolution, quality and replay. Two is the default. The embedded premiere uses its own scheduling. Read `window.mantisRenderer.queueLimit`, `inFlight` and `window.mantisFrameTrace()` during playback. Record skipped draws, input latency, memory and frame intervals separately. A draw delayed by the queue must leave simulation progress unchanged.

@@ -2,7 +2,7 @@
 
 Mantis is an open-source **C# game engine for 2D and 3D games**. You write a game as ordinary C# code, and the same code runs on Windows, macOS, Linux and in the browser. There is no editor to install. Everything works from the command line, for you and for coding agents.
 
-![An armored knight in a red cape looks out over a misty, forested gorge](docs/hero.webp)
+![A climber with a red scarf walks across snow toward a cliff that glows in the first sunlight](docs/hero.webp)
 
 *Rendered in real time by Mantis.*
 
@@ -11,7 +11,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 - **Runs without a screen.** Simulate, test and inspect a game on a CPU, on your machine or in CI.
 - **One renderer.** Desktop and browser share a WebGPU renderer written in C#.
 
-[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.12) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
+[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download](https://github.com/TorstenDittmann/mantis/releases/latest) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
 
 ## Features
 
@@ -45,7 +45,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 
 - **Debugging:** deterministic replay, tick-by-tick comparison and frame profiling
 
-The [documentation](docs/README.md) has a guide for each of these. All of them are included in beta.12.
+The [documentation](docs/README.md) has a guide for each of these.
 
 ### Whole games made with it
 
@@ -67,19 +67,30 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 ## Quickstart
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.12), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then the `mantis` command. On macOS and Linux:
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.12
-./tools/mantis new MyGame
-./tools/mantis play --project MyGame --watch
+curl -fsSL https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/TorstenDittmann/mantis/main/install.ps1 | iex
+```
+
+Run it again to update. You can also [install with mise](docs/install.md#install-with-mise), or [paste a prompt](docs/install.md#let-an-agent-set-it-up) that lets a coding agent set everything up. Then create a game and play it.
+
+```sh
+mantis new MyGame
+mantis play --project MyGame --watch
 ```
 
 `new` creates a small playable game in `MyGame/Game.cs`. `play --watch` opens it in a desktop window and reloads assets as you edit them. When it's ready to share, export it.
 
 ```sh
-./tools/mantis export desktop --project MyGame --out desktop
-./tools/mantis export web --project MyGame --out web
+mantis export desktop --project MyGame --out desktop
+mantis export web --project MyGame --out web
 ```
 
 ## How it works
@@ -100,19 +111,17 @@ Hosts drive that class. The desktop and browser players feed it live input, and 
 
 ## Test and debug by tick
 
-Record a run, change the code and record it again. `compare` finds the first tick where the two differ and exits with code 1. For example, change `RescueRange` from 1 to 2 in the starter game between these two runs.
+Record a run, change the code and record it again. `compare` finds the first tick where the two differ and exits with code 1. In [Touchdown](samples/Touchdown), for example, two numbers in `Crossing.cs` set how much wind the grain elevator can take.
 
 ```sh
-./tools/mantis run --project MyGame --verify --save before.json
-./tools/mantis run --project MyGame --verify --save after.json
-./tools/mantis compare before.json after.json
+mantis run --project MyGame --verify --save before.json
+mantis run --project MyGame --verify --save after.json
+mantis compare before.json after.json
 ```
 
-`mantis review` puts both runs side by side on one timeline.
+![The same tornado in Touchdown before and after a code change. The grain elevator falls in one run and stands in the other, and mantis compare names tick 243](docs/tick-review.webp)
 
-![Two runs of the starter game at tick 15. The first misses the duck and the second rescues it](docs/tick-review.webp)
-
-`mantis inspect after.json duck-1 --tick 15` shows that object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/beta-start.md#connect-an-agent) to try it.
+`mantis review` puts both runs side by side on one timeline. `mantis inspect after.json OBJECT --tick 243` shows an object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/install.md#connect-an-agent) to try it.
 
 ## Use the CLI
 
@@ -124,6 +133,6 @@ mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
 mantis run --project samples/Outpost --verify --expect-complete
 ```
 
-[Documentation](docs/README.md) · [Samples](samples) · [Beta compatibility](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
+[Documentation](docs/README.md) · [Samples](samples) · [Changes](docs/changes.md) · [Report a problem](docs/feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
 
 Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md), and so do [The Storm](samples/Storm/ASSETS.md) and [The Metropolis](samples/Metropolis/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.

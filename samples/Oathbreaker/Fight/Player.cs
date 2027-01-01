@@ -165,7 +165,7 @@ internal sealed class Bodies
     private const float Near = 6, Middle = 14, Shaded = 38, Seen = 75;
 
     /// <summary>Everybody, seen from a point. The full model is only for those close to it, and shadows never need it.</summary>
-    public void Draw(Scene scene, World world, float blend, Vector3? eye = null)
+    public void Draw(Scene scene, World world, float blend, Vector3? eye = null, bool playing = false)
     {
         if (_poses.Count > 0 && !_poses.ContainsKey(world.Hero)) _poses.Clear();
         foreach (var fighter in world.Fighters)
@@ -179,13 +179,24 @@ internal sealed class Bodies
                 })];
             // The lord casts no shadow of his own, see Shade.
             bool shades = far < Shaded && !Shade.Leads(fighter);
+            // Under an arch the camera can end up inside the helmet or mantle.
+            // Keep the shadow in the room, without showing the inside of the suit.
+            bool inside = playing && fighter == world.Hero && eye is { } camera
+                && (NearJoint(Rig.Head, camera, .29f) || NearJoint(Rig.Chest, camera, .40f));
+            bool NearJoint(int joint, Vector3 point, float radius)
+            {
+                var at = Vector3.Lerp(fighter.JointBefore(joint).Position, fighter.Joint(joint).Position, blend);
+                return Vector3.DistanceSquared(point, at) < radius * radius;
+            }
             foreach (var (whole, mid, last) in poses)
             {
                 void Show(SkinPose pose, RenderPass passes) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); Add(scene, pose, place, new(1, 1, 1, 1 - fighter.Ash), passes); }
+                if (inside) { if (shades) Show(last, RenderPass.Shadow); continue; }
                 var chosen = far < Near ? whole : far < Middle ? mid : last;
                 var seen = Shown(fighter.Ash);
                 if (chosen == last && shades && seen == RenderPass.Color) Show(last, RenderPass.Both); else { Show(chosen, seen); if (shades && seen == RenderPass.Color) Show(last, RenderPass.Shadow); }
             }
+            if (inside) continue;
             if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend, far < Near, fighter.Ash);
             Flask.Draw(scene, fighter, blend);
         }

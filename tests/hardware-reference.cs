@@ -18,6 +18,8 @@ var tests = new (string Name, Action<string> Body)[]
     ("metadata and integrity", MetadataAndIntegrity),
     ("physical and review gates", PhysicalAndReviewGates),
     ("profile and capture command", ProfileAndCaptureCommand),
+    ("renderer and source compatibility", RendererCompatibility),
+    ("process peak availability", ProcessPeakAvailability),
 };
 return await Check.Run(() =>
 {
@@ -212,6 +214,9 @@ void ProfileAndCaptureCommand(string work)
     var bad = benchmark.DeepClone().AsObject();
     bad["tick"] = 29;
     Record(work, Base, benchmark: bad, code: 2, error: "Benchmark mismatch");
+    var differentRenderer = benchmark.DeepClone().AsObject();
+    differentRenderer["rendererModules"] = new JsonObject { ["gpu"] = Guid.NewGuid().ToString() };
+    Record(work, Base, benchmark: differentRenderer, code: 2, error: "Benchmark rendererModules mismatch");
     var camera = benchmark["measurements"]!["lastFrame"]!["viewProjection"]!.AsArray();
     camera[0] = 2;
     Record(work, other, benchmark: benchmark);
@@ -248,4 +253,78 @@ void ProfileAndCaptureCommand(string work)
     var delta = Cli(["compare", Base, matched, "--diagnostic", 0, 0, 0, 0])!["measurementDelta"]!;
     Check.Equal(32, (int)delta["geometryBytes"]!);
     Check.Equal(0, (int)delta["peakWorkingSetBytes"]!);
+}
+
+void RendererCompatibility(string work)
+{
+    var frame = Receipt("frame.png");
+    frame["rendererModules"] = new JsonObject
+    {
+        ["native"] = frame["rendererBuild"]!.DeepClone(),
+        ["graphics"] = Guid.NewGuid().ToString(), ["gpu"] = Guid.NewGuid().ToString(),
+    };
+    frame["sourceRevision"] = new string('a', 40);
+    string Base = Path.Combine(work, "base"), other = Path.Combine(work, "other");
+    var summary = Record(work, Base, changes: frame, benchmark: Profile(frame))!;
+    Check.That(JsonNode.DeepEquals(frame["rendererModules"], summary["frame"]!["rendererModules"]));
+    Check.Equal(new string('a', 40), (string?)summary["frame"]!["sourceRevision"]);
+    object[] compare = ["compare", Base, other, "--diagnostic", 0, 0, 0, 0];
+    Record(work, other, ["--os", "Fixture OS 2"], changes: frame, benchmark: Profile(frame));
+    Cli(compare, 2, "os");
+    Cli([.. compare, "--cross-device"]);
+    foreach (var key in new[] { "graphics", "gpu", "sourceRevision" })
+    {
+        var changed = frame.DeepClone().AsObject();
+        if (key == "sourceRevision")
+            changed[key] = new string('b', 64);
+        else
+            changed["rendererModules"]![key] = Guid.NewGuid().ToString();
+        var field = key == "sourceRevision" ? key : "rendererModules";
+        var path = Path.Combine(work, key);
+        Record(work, path, changes: frame, benchmark: Profile(changed), code: 2, error: field);
+        Record(work, path, changes: changed, benchmark: Profile(changed));
+        Cli(["compare", Base, path, "--diagnostic", 0, 0, 0, 0, "--cross-device"], 2, field);
+    }
+    var invalid = Path.Combine(work, "invalid");
+    foreach (var key in new[] { "native", "graphics", "gpu" })
+    {
+        var broken = frame.DeepClone().AsObject();
+        broken["rendererModules"]![key] = key == "native" ? Guid.NewGuid().ToString() : null;
+        Record(work, invalid, changes: broken, code: 2, error: "Invalid rendererModules");
+    }
+    frame["sourceRevision"] = "bad";
+    Record(work, invalid, changes: frame, code: 2, error: "Invalid sourceRevision");
+    frame["sourceRevision"] = null;
+    var unknown = Path.Combine(work, "unknown");
+    Record(work, unknown, changes: frame);
+    Cli(["compare", unknown, unknown, "--diagnostic", 0, 0, 0, 0]);
+    frame.Remove("sourceRevision");
+    var legacy = Path.Combine(work, "legacy");
+    Record(work, legacy, changes: frame);
+    Cli(["compare", unknown, legacy, "--diagnostic", 0, 0, 0, 0], 2, "sourceRevision");
+}
+
+void ProcessPeakAvailability(string work)
+{
+    string measured = Path.Combine(work, "measured"), missing = Path.Combine(work, "missing");
+    var benchmark = Profile(Receipt("frame.png"));
+    var m = benchmark["measurements"]!.AsObject();
+    Record(work, measured, benchmark: benchmark);
+    void Invalid() => Record(work, missing, benchmark: benchmark, code: 2, error: "peakWorkingSetBytes");
+    m["peakWorkingSetReason"] = "unexpected";
+    Invalid();
+    m.Remove("peakWorkingSetReason");
+    m["peakWorkingSetBytes"] = 0;
+    Invalid();
+    m.Remove("peakWorkingSetBytes");
+    Invalid();
+    m["peakWorkingSetBytes"] = null;
+    Invalid();
+    m["peakWorkingSetReason"] = "No process peak.";
+    Record(work, missing, benchmark: benchmark);
+    Cli(["compare", measured, missing, "--diagnostic", 0, 0, 0, 0], 2, "availability mismatch");
+    Cli(["compare", missing, measured, "--diagnostic", 0, 0, 0, 0], 2, "availability mismatch");
+    var result = Cli(["compare", missing, missing, "--diagnostic", 0, 0, 0, 0])!;
+    Check.Equal("No process peak.", (string?)result["reference"]!["profile"]!["peakWorkingSetReason"]);
+    Check.That(result["measurementDelta"]!.AsObject().TryGetPropertyValue("peakWorkingSetBytes", out var delta) && delta is null);
 }

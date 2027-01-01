@@ -236,6 +236,15 @@ internal static class Collision2D
     public static float Distance(ReadOnlySpan<Vector2> a, ReadOnlySpan<Vector2> na, float ra, ReadOnlySpan<Vector2> b, ReadOnlySpan<Vector2> nb, float rb,
         out Vector2 normal, out Vector2 onA)
     {
+        if (a.Length == 1 && b.Length == 1)
+        {
+            // Circles have no faces. Both nearest-point searches would give the two centers.
+            var delta = b[0] - a[0];
+            float length = Math2D.Length(delta);
+            normal = length > 1e-6f ? Math2D.Scale(delta, 1 / length) : new(0, -1);
+            onA = a[0] + Math2D.Scale(normal, ra);
+            return length - (ra + rb);
+        }
         float sa = Widest(a, na, b, out int fa), sb = Widest(b, nb, a, out int fb), round = ra + rb;
         if (MathF.Max(sa, sb) <= 0 && (na.Length > 0 || nb.Length > 0))
         {

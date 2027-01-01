@@ -3,10 +3,10 @@
 // off the broken span, pause, restart and change the level. Check that loading prepares every shader of the race.
 // Usage: dotnet run tests/spanbreaker-smoke.cs [-- --headless] [--out DIR]
 // --headless leaves out the shader check and the browser.
-// CI export (Spanbreaker): Race Spanbreaker in WebAssembly, crash and fall off the bridge
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
+using System.Numerics;
 using System.Runtime.Loader;
 using System.Text.Json.Nodes;
 using Mantis.Core;
@@ -90,7 +90,23 @@ return await Check.Run(async () =>
     var rain = start.Batches.Single(b => b.Id == "rain");
     Check.That(rain.Instances.Length is > 0 and < 5600 && rain.Instances.Any(i => i.Color.W > .1f), "only visible rain should reach the race camera");
     Console.WriteLine($"Started without a camera cut and submitted {rain.Instances.Length} rain instances.");
-    Ride(blind, 10, Hold(0, 1));
+    // Cycle through far and helmet view. Both grips must fit below the road and a
+    // look back must restore the complete rider. Keep the same ten ticks of throttle.
+    Ride(blind, 2, Hold(0, 1, pressed: PlayerButtons.Vault));
+    Ride(blind, 2, Hold(0, 1, pressed: PlayerButtons.Vault));
+    var inside = blind.Draw(true, 16f / 9, 0, 1);
+    Check.That(inside.Batches.Any(b => b.Id == "rider") && !inside.Batches.Any(b => b.Id == "helmet"), "the helmet hid the gloves");
+    var projection = inside.Batches.First(b => b.Id == "rider").Instances[0].Model * inside.ViewProjection;
+    foreach (int side in new[] { -1, 1 })
+    {
+        // Grip position in bike space from BridgeWakes/Stunt.cs.
+        var point = Vector4.Transform(new Vector4(1.102f, .634f, .331f * side, 1), projection);
+        Check.That(point.W > 0 && side * point.X / point.W is > .1f and < .95f && point.Y / point.W is > -.95f and < -.25f, (side, point));
+    }
+    Ride(blind, 2, Hold(0, 1, held: PlayerButtons.Crouch));
+    Check.That(blind.Draw(true, 16f / 9, 0, 1).Batches.Any(b => b.Id == "helmet"), "look back lost the rider");
+    Ride(blind, 2, Hold(0, 1));
+    Ride(blind, 2, Hold(0, 1, pressed: PlayerButtons.Vault));
     Ride(blind, 1100, Hold(0, 1), heard);
     Ride(blind, 400, Hold(1, 1), heard);
     Check.That((int)blind.State["crashes"]! > 0 && heard.IsSupersetOf(["scrape", "crash", "respawn"]), blind.State.ToJsonString());
@@ -157,12 +173,7 @@ return await Check.Run(async () =>
     page.SetDefaultTimeout(600000);
     var errors = Browser.Errors(page);
     int look = Array.FindIndex(states, s => (int)s["lap"]! == 3 && (double)s["x"]! > -60);
-    await page.GotoAsync($"{server.Url}?tick={look}&capture=1");
-    await page.WaitForSelectorAsync("body[data-ready], #notice.error");
-    Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
-    var picture = await Browser.Frame(page);
-    int output = Array.IndexOf(args, "--out");
-    if (output >= 0) File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(args[output + 1]).FullName, "leap.png"), picture.Png());
+    await Browser.OpenReplay(page, server.Url, args, look, "leap.png");
     var web = JsonNode.Parse(await page.EvaluateAsync<string>("""
         async last => {
             const runtime = getDotnetRuntime(0)

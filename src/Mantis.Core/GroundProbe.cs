@@ -32,7 +32,8 @@ public static partial class Physics3D
         }
         if (terrain is not null && terrain.FindSurface(point.X, point.Z, out float surface, out var normal) &&
             surface >= low && surface <= high && surface > best.Height) best = new(surface, normal);
-        bool found = best.Height >= low;
+        // A finite point minus a finite distance can still overflow to negative infinity.
+        bool found = best.Height > float.NegativeInfinity;
         hit = found ? best : default;
         return found;
     }

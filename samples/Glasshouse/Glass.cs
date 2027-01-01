@@ -34,7 +34,10 @@ internal sealed partial class Conservatory
             float radius = Sqrt(u * u + v * v);
             float alpha = tile switch
             {
-                Tile.Glass => .58f + .17f * v + (diagonal is > .30f and < .5f or > .55f and < .59f ? .34f : 0),
+                // Narrow refracted streaks soften towards the middle of each pane.
+                Tile.Glass => .45f + .16f * v + .19f * Pow(Max(Abs(u), Abs(v)), 7)
+                    + .28f * Exp(-86 * (diagonal - .4f) * (diagonal - .4f))
+                    + .16f * Exp(-730 * (diagonal - .57f) * (diagonal - .57f)),
                 Tile.Glow => Pow(Max(0, 1 - radius), 3.5f),
                 Tile.Shaft => (1 - Abs(v)) * Pow(1 - u * u, 3) * (.78f + .22f * Sin(u * 14)),
                 _ => Max(0, 1 - radius) * (.734f + .19f * Sin(u * 8 + v * 4) + .069f * Cos(23 * u - 6 * v))
@@ -103,8 +106,9 @@ internal sealed partial class Conservatory
         for (int i = 0; i < _pollen.Length; i++)
         {
             float a = i * 2.4f + shot.Phase;
-            var p = _pollen[i] + new Vector3(.58f * Sin(a), .37f * Cos(a), .5f * Cos(a));
-            Glow(p, .047f + .022f * Sin(2 * a), Rgb(0xffef8b, .7f + .29f * Cos(3 * a)));
+            var p = _pollen[i] + new Vector3(.51f * Sin(a), .27f * Cos(a) + .08f * Sin(3 * a + i), .46f * Cos(a + i));
+            float visible = Math.Clamp((Dot(p - shot.Eye, forward) - .45f) * 1.4f, 0, 1);
+            Glow(p, .043f + .018f * Sin(2 * a), Rgb(0xffef8b, visible * (.64f + .28f * Cos(3 * a))));
         }
         for (int i = 0; i < MistBanks; i++)
         {

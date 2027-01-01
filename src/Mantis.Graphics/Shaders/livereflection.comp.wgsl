@@ -93,15 +93,30 @@ fn halve(level: u32, id: vec2u) {
     let middle = (vec2f(vec2i(id) - 1) + 0.5) * f32(before) / f32(s);
     var weights = array<f32, 3>(1.0, 0.73, 0.28);
     var sum = vec4f(0.0);
+    // Horizontal taps land half way between texels. Five adjacent pairs share
+    // six columns. Clamp odd and even columns separately so taps past an edge
+    // still average the same two border texels, in alternating order.
+    let center = i32(middle.x);
+    let even = vec3u(clamp(vec3i(center) + vec3i(-1, 1, 3), vec3i(0), vec3i(i32(before))));
+    let odd = vec3u(clamp(vec3i(center) + vec3i(-2, 0, 2), vec3i(1), vec3i(i32(before) + 1)));
+    let row = top(level - 1u);
     for (var y = -2; y <= 2; y++) {
-        for (var x = -2; x <= 2; x++) {
-            let at = clamp(middle + vec2f(f32(x), 1.6 * f32(y)) + 0.5, vec2f(0.5), vec2f(f32(before) + 0.5));
-            let low = vec2u(at);
-            let part = at - vec2f(low);
-            let first = vec2u(0u, top(level - 1u)) + low;
-            sum += weights[abs(x)] * weights[abs(y)] * mix(mix(load(first), load(first + vec2u(1u, 0u)), part.x),
-                mix(load(first + vec2u(0u, 1u)), load(first + vec2u(1u, 1u)), part.x), part.y);
-        }
+        let at = clamp(middle.y + 1.6 * f32(y) + 0.5, 0.5, f32(before) + 0.5);
+        let a = row + u32(at);
+        let b = a + 1u;
+        let part = fract(at);
+        let a0 = load(vec2u(odd.x, a));  let b0 = load(vec2u(odd.x, b));
+        let a1 = load(vec2u(even.x, a)); let b1 = load(vec2u(even.x, b));
+        let a2 = load(vec2u(odd.y, a));  let b2 = load(vec2u(odd.y, b));
+        let a3 = load(vec2u(even.y, a)); let b3 = load(vec2u(even.y, b));
+        let a4 = load(vec2u(odd.z, a));  let b4 = load(vec2u(odd.z, b));
+        let a5 = load(vec2u(even.z, a)); let b5 = load(vec2u(even.z, b));
+        let w = weights[abs(y)];
+        sum += 0.28 * w * mix(mix(a0, a1, 0.5), mix(b0, b1, 0.5), part);
+        sum += 0.73 * w * mix(mix(a1, a2, 0.5), mix(b1, b2, 0.5), part);
+        sum += w * mix(mix(a2, a3, 0.5), mix(b2, b3, 0.5), part);
+        sum += 0.73 * w * mix(mix(a3, a4, 0.5), mix(b3, b4, 0.5), part);
+        sum += 0.28 * w * mix(mix(a4, a5, 0.5), mix(b4, b5, 0.5), part);
     }
     store(vec2u(id.x, id.y + top(level)), sum / 9.1204);
 }

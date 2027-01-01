@@ -39,6 +39,161 @@ export const scenes = [
     ],
   },
   {
+    slug: "hush",
+    name: "Hush",
+    poster: "public/stills/hush.jpg",
+    alt: "A gaunt creature hangs from the ceiling of a dark library and pulls up a man with a lantern",
+    feature: "Stealth horror game",
+    description:
+      "Men with lanterns break into a dark house, and you are what lives there. A night takes about ten minutes. It is dark and bloody, and it needs a computer with a graphics card.",
+    computer: true,
+    controls: [
+      ["W A S D, mouse", "Crawl on any surface, and look"],
+      ["Shift", "Gallop, fast and loud"],
+      ["Space", "Leap to where you look"],
+      ["Left button", "Take a man, then throw him"],
+      ["F", "Put out a lamp, lift or hang a body, slam a door"],
+      ["R", "Speak with the voice of a dead man"],
+    ],
+  },
+  {
+    slug: "kerfuffle",
+    name: "Kerfuffle",
+    poster: "public/stills/kerfuffle.jpg",
+    alt: "Four karts race through a vegetable garden, each in its own quarter of the screen",
+    feature: "Kart racing game",
+    description:
+      "Race karts around the tomatoes for three laps, alone or with up to three friends at the same screen. Anyone can join in the middle of a lap, on the other half of the keyboard or with a controller.",
+    computer: true,
+    controls: [
+      ["W A S D or arrows", "Throttle, brake and steer"],
+      ["Space or Enter", "Join, slide around a bend"],
+      ["Left or right Shift", "Roll a pea along the track"],
+      ["Tab or [, held", "Leave the race"],
+      ["Controller", "Left stick, south button and right trigger"],
+    ],
+  },
+  {
+    slug: "switchback",
+    name: "Switchback",
+    poster: "public/stills/switchback.jpg",
+    alt: "A stunt car leaps through a ring of fire between two rocks",
+    feature: "Stunt racing game",
+    description:
+      "Race over jumps, a banked spiral and a loop on a deck high above a desert. After a mistake, go back a few seconds and try again.",
+    computer: true,
+    controls: [
+      ["W A S D or arrows", "Throttle, brake and steer"],
+      ["Shift or left button", "Boost, which fills up in the air"],
+      ["Space", "Handbrake, with A or D a barrel roll in the air"],
+      ["C or X, held", "Go back in time"],
+      ["V", "Watch the last seconds again"],
+      ["F", "Stop the world and fly a camera"],
+      ["Backspace", "New race"],
+    ],
+  },
+  {
+    slug: "holdfast",
+    name: "Holdfast",
+    poster: "public/stills/holdfast.jpg",
+    alt: "A climber stands on a turning clock wheel high in a broken stone tower",
+    feature: "Climbing game",
+    description:
+      "Climb to the bell of a clock tower while it falls apart. Most of the way moves under you, and each part comes down once you are past it.",
+    computer: true,
+    controls: [
+      ["W A S D, mouse", "Run and look"],
+      ["Space", "Jump, pull up"],
+      ["F, held", "Take hold of an edge"],
+      ["A and D", "Move along an edge"],
+      ["C", "Walk slowly, let go of an edge"],
+      ["R", "Back to the last safe place"],
+    ],
+  },
+  {
+    slug: "deepglow",
+    name: "Deepglow",
+    poster: "public/stills/deepglow.jpg",
+    alt: "A pick in front of glowing mushrooms, green crystals and warm veins in a cave",
+    feature: "Mining game",
+    description:
+      "Dig through a glowing cave, find the three hearts of the mountain and bring them back to the lift. All of the rock can be dug. It needs a computer with a graphics card.",
+    computer: true,
+    controls: [
+      ["W A S D, mouse", "Walk and look"],
+      ["Shift, Space", "Run, jump"],
+      ["Left button, held", "Dig"],
+      ["Right button, held", "Put rock down"],
+      ["Q", "Throw dynamite"],
+      ["E or F", "Take a heart, pull the lever, fill up on dynamite"],
+    ],
+  },
+  {
+    slug: "slipface",
+    name: "Slipface",
+    clip: "truck",
+    poster: "images/site/truck.webp",
+    alt: "An old truck drives over sand dunes",
+    feature: "Off-road driving game",
+    description:
+      "Drive the last truck of the year over dunes, a drying lake and a snowy pass. Let air out of the tires on sand, and dig when it is stuck. It needs a computer with a graphics card.",
+    computer: true,
+    controls: [
+      ["W A S D, mouse", "Drive and look around"],
+      ["C", "Let air out of the tires"],
+      ["Shift", "Pump them up"],
+      ["E, held", "Dig, while the truck stands"],
+      ["Space", "Handbrake"],
+      ["R", "Back to the last pole"],
+    ],
+  },
+  {
+    slug: "emberdeep",
+    name: "Emberdeep",
+    poster: "public/stills/emberdeep.png",
+    alt: "A keeper with a torch beside a burning brazier in a dark mine",
+    feature: "2D platformer",
+    description:
+      "Carry a torch down through a dark mine, light six braziers and leave by the door before the flame burns out.",
+    computer: true,
+    controls: [
+      ["A and D or arrows", "Walk"],
+      ["Space", "Jump, hold it to jump higher"],
+      ["S", "Drop through a plank"],
+      ["F", "Flare, which scares the gloom for a price in flame"],
+    ],
+  },
+  {
+    slug: "halves",
+    name: "Halves",
+    poster: "public/stills/halves.jpg",
+    alt: "One swing has halved two melons, an orange and an apple above a garden with statues",
+    feature: "Cutting game",
+    description:
+      "One sword against fruit, statues and a stone gate. Cut everything exactly in half. A run takes about a minute.",
+    computer: true,
+    controls: [
+      ["Mouse", "Aim"],
+      ["Left button, held", "Draw the blade across to cut"],
+      ["R", "Start again"],
+    ],
+  },
+  {
+    slug: "gloop",
+    name: "Gloop",
+    poster: "images/site/gloop.webp",
+    alt: "A raspberry jelly with two eyes squeezes through an old copper pipe",
+    feature: "Soft body platformer",
+    description:
+      "Raspberry jelly wants out of the plumbing and onto a plate. It is wider than the pipes, so it has to squeeze. A run takes one to two minutes.",
+    computer: true,
+    controls: [
+      ["W A S D or arrows", "Move, and steer in a pipe"],
+      ["Space, held", "Go soft, and let go on the ground to leap"],
+      ["R", "Start again"],
+    ],
+  },
+  {
     slug: "bridge-wakes",
     name: "The Bridge Wakes",
     poster: "images/bridge/poster.webp",
@@ -63,7 +218,8 @@ export const scenes = [
     alt: "A manta ray glides over the reef",
     poster: "images/Pelagic.webp",
     feature: "Skeletal animation",
-    description: "A reef manta glides over the coral, blending two swim cycles as it turns.",
+    description:
+      "A reef manta glides over the coral, blending two swim cycles as it turns.",
   },
   {
     slug: "ornithopter",
@@ -84,3 +240,4 @@ export const scenes = [
   },
 ] as const;
 export type Scene = (typeof scenes)[number];
+export type GameScene = Extract<Scene, { controls: unknown }>;

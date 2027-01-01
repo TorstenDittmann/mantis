@@ -73,6 +73,58 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void APackedPageLetsGoOfTheArraysItWasFilledFrom()
+    {
+        var world = new ResidentScene();
+        var sources = new List<WeakReference>();
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        int Put(float x)
+        {
+            var cell = Cell(x, 100);
+            sources.Add(new(cell.Instances));
+            return world.Add(cell);
+        }
+        Batch[] Draw()
+        {
+            var scene = new Scene();
+            world.AppendTo(scene);
+            // The boxes of a measured batch last for two pictures.
+            for (int i = 0; i < 3; i++) InstanceBlocks.EndPicture();
+            return [.. scene.Batches];
+        }
+        static float[] X(Batch batch) => [.. batch.Instances.Select(static i => i.Model.M41).Distinct()];
+        int[] cells = [Put(0), Put(1), Put(2)];
+        var before = Draw();
+        GC.Collect();
+        Assert.All(sources, static source => Assert.False(source.IsAlive));
+        // Later packs read what is left from the page before, with the same boxes.
+        Assert.True(world.Remove(cells[1]));
+        cells[1] = Put(4);
+        var after = Draw();
+        Assert.Equal([0, 2, 4], X(after[0]));
+        Assert.Equal(300, after[0].Instances.Length);
+        Assert.Equal([0, 1, 2], X(before[0]));
+        var blocks = after[0].Resident!.Blocks;
+        Assert.Equal([-.5f, -.5f, 1.5f, 1.5f, 3.5f, 3.5f], blocks[..6].ToArray().Select(static b => b.Min.X));
+    }
+
+    [Fact]
+    public void LevelsAreNotSharedWhenTheirArrayWasWrittenBetweenThem()
+    {
+        var world = new ResidentScene();
+        var cell = Cell(1, 3);
+        world.Add(cell);
+        world.AppendTo(new Scene());
+        cell.Instances[1] = Cell(7).Instances[0];
+        world.Add(cell with { Id = "far" });
+        world.Add(Cell(2));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        Assert.Equal([1, 1, 1, 2], scene.Batches[0].Instances.Select(static i => i.Model.M41));
+        Assert.Equal([1, 7, 1], scene.Batches[1].Instances.Select(static i => i.Model.M41));
+    }
+
+    [Fact]
     public void EditsKeepUnaffectedPageBuffersAndInvalidEditsAreAtomic()
     {
         var world = new ResidentScene();
@@ -97,6 +149,98 @@ public sealed class ResidentSceneTests
         Assert.False(world.Remove(a));
         Assert.Throws<ArgumentOutOfRangeException>(() => world.Replace(a, Cell(2)));
         Assert.Equal(1, world.Count);
+    }
+
+    [Fact]
+    public void FoliageLevelsSharePackedPlantsButKeepTheirOwnVisibilityAndEdits()
+    {
+        var world = new ResidentScene();
+        var coarse = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices[..18]);
+        var origin = new BatchBounds(Vector3.Zero, Vector3.Zero);
+        int last = 0;
+        foreach (var cell in new[] { Cell(0), Cell(.25f, 2) })
+        {
+            var fine = cell with { Passes = RenderPass.Color };
+            float[] reaches = [.. Enumerable.Repeat(30f, cell.Instances.Length)];
+            last = world.Add(fine, [new(origin, 0, 10)], reaches, blend: true);
+            world.Add(fine with { Mesh = coarse }, [new(origin, 10)], reaches, blend: true);
+        }
+        var scene = new Scene { Lighting = new Lighting() };
+        world.AppendTo(scene);
+        var near = scene.Batches[0].Resident!;
+        var far = scene.Batches[1].Resident!;
+        Assert.Same(near.Instances, far.Instances);
+        Assert.NotNull(near.Reaches);
+        Assert.Same(near.Reaches, far.Reaches);
+        Assert.NotSame(near.Blocks, far.Blocks);
+        Assert.Same(near.Spans, far.Spans);
+        Assert.Null(near.Spans!.Values);
+        Assert.True(far.MayShow(Matrix4x4.Identity, new(12, 0, 0), default));
+        Assert.NotNull(near.Spans.Values);
+        var runs = new (int First, int Count)[near.MaxRuns];
+        Assert.Equal(1, near.Visible(Matrix4x4.Identity, default, false, runs));
+        Assert.Equal((0, 3), runs[0]);
+        Assert.Equal(0, far.Visible(Matrix4x4.Identity, default, false, runs));
+        Assert.Equal(1, far.Visible(Matrix4x4.Identity, new(12, 0, 0), false, runs));
+
+        Assert.True(world.Remove(last));
+        scene.Batches.Clear();
+        world.AppendTo(scene);
+        Assert.Single(scene.Batches[0].Instances);
+        Assert.Same(far, scene.Batches[1].Resident);
+        Assert.Equal(3, far.Instances.Length);
+        Assert.NotSame(near.Reaches, scene.Batches[0].Resident!.Reaches);
+        Assert.NotSame(near.Spans, scene.Batches[0].Resident!.Spans);
+    }
+
+    [Fact]
+    public void SharedPlantsKeepExplicitBlockBoundsAndDifferentDetailBoxes()
+    {
+        var world = new ResidentScene();
+        var inside = new BatchBounds(Vector3.Zero, Vector3.One);
+        var outside = new BatchBounds(new(5), new(6));
+        var first = Cell(0, 1089) with { Passes = RenderPass.Color, Bounds = inside };
+        var last = Cell(.5f, 67) with { Passes = RenderPass.Color, Bounds = inside };
+        float[] start = [.. Enumerable.Repeat(10f, first.Instances.Length)];
+        float[] end = [.. Enumerable.Repeat(20f, last.Instances.Length)];
+        world.Add(first, [new(inside)], start, blend: false);
+        world.Add(last, [new(inside)], end, blend: false);
+        world.Add(first with { Id = "other", Bounds = outside }, [new(inside)], start, blend: false);
+        world.Add(last with { Id = "other", Bounds = outside }, [new(outside)], end, blend: false);
+        var scene = new Scene { Lighting = new Lighting() };
+        world.AppendTo(scene);
+        var a = scene.Batches[0].Resident!;
+        var b = scene.Batches[1].Resident!;
+        Assert.Same(a.Instances, b.Instances);
+        Assert.Equal(first.Instances.Concat(last.Instances), a.Instances);
+        Assert.Same(a.Reaches, b.Reaches);
+        Assert.NotSame(a.Spans, b.Spans);
+        Assert.All(a.Blocks, block => Assert.Equal(inside, new BatchBounds(block.Min, block.Max)));
+        Assert.All(b.Blocks, block => Assert.Equal(outside, new BatchBounds(block.Min, block.Max)));
+        Assert.True(a.MayShow(Matrix4x4.Identity, default, default));
+        Assert.False(b.MayShow(Matrix4x4.Identity, default, default));
+        Assert.Null(b.Spans!.Values);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SharingPlantsRequiresEveryInstanceAndReachArrayToMatch(bool changeInstances)
+    {
+        var world = new ResidentScene();
+        var first = Cell(0) with { Passes = RenderPass.Color };
+        var last = Cell(.25f) with { Passes = RenderPass.Color };
+        float[] start = [10], end = [20];
+        world.Add(first, [], start, blend: false);
+        world.Add(last, [], end, blend: false);
+        world.Add(first with { Id = "other" }, [], start, blend: false);
+        if (changeInstances) last = last with { Instances = [.. last.Instances] };
+        else end = [.. end];
+        world.Add(last with { Id = "other" }, [], end, blend: false);
+        var scene = new Scene { Lighting = new Lighting() };
+        world.AppendTo(scene);
+        Assert.NotSame(scene.Batches[0].Instances, scene.Batches[1].Instances);
+        Assert.NotSame(scene.Batches[0].Resident!.Reaches, scene.Batches[1].Resident!.Reaches);
     }
 
     [Fact]
@@ -151,8 +295,10 @@ public sealed class ResidentSceneTests
         world.AppendTo(scene);
         var page = scene.Batches[0].Resident!;
         var runs = new (int First, int Count)[page.MaxRuns];
-        // One draw goes over the short gap, but not over the long ones.
         int n = page.Visible(Matrix4x4.Identity, default, true, runs);
+        Assert.Equal([(0, 1), (71, 1), (73, 1)], runs[..n]);
+        // In a mirror one draw goes over the short gap, but not over the long ones.
+        n = page.Visible(Matrix4x4.Identity, default, true, runs, bridge: true);
         Assert.Equal([(0, 1), (71, 3)], runs[..n]);
         Assert.Equal(1, page.Visible(Matrix4x4.Identity, default, false, runs));
         Assert.Equal((0, places.Length), runs[0]);
@@ -162,8 +308,8 @@ public sealed class ResidentSceneTests
         world.Add(new(Geometry.Cube, scene.Batches[0].Instances));
         scene.Batches.Clear();
         world.AppendTo(scene);
-        Assert.Equal(3, scene.Batches[0].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
-        Assert.Equal((144, 1), runs[2]);
+        Assert.Equal(4, scene.Batches[0].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
+        Assert.Equal((144, 1), runs[3]);
     }
 
     [Fact]
@@ -234,6 +380,75 @@ public sealed class ResidentSceneTests
             }
         }
         Assert.True(empty > 50 && shown > 50, $"{empty} left out, {shown} drawn");
+    }
+
+    [Fact]
+    public void WorldDetailCanExcludeAWholePageButKeepsDissolvesAndThresholds()
+    {
+        var box = new BatchBounds(new(-.2f, -.2f, .25f), new(.2f, .2f, .75f));
+        var view = Matrix4x4.Identity;
+        var lod = LodProjection.Create(view, 200, 200, 1);
+        Assert.Equal(.01f, lod.AllowedError(box));
+        var fine = ResidentRange.Detail(box, 0, .009f);
+        var coarse = ResidentRange.Detail(box, .011f);
+        var middle = ResidentRange.Detail(box, .009f, .011f);
+        Assert.False(MayShow(fine));
+        Assert.False(MayShow(coarse));
+        Assert.True(MayShow(middle));
+        Assert.False(MayShow(middle, fine));
+        Assert.False(MayShow(new ResidentRange(box), middle, coarse));
+        Assert.True(MayShow(middle, fine with { Blend = true }));
+        Assert.True(MayShow(ResidentRange.Detail(box, 0, .01f)));
+        Assert.True(MayShow(ResidentRange.Detail(box, .01f)));
+
+        bool MayShow(params ResidentRange[] ranges)
+        {
+            var world = new ResidentScene();
+            world.Add(Cell(0), ranges);
+            var scene = new Scene();
+            world.AppendTo(scene);
+            return Assert.Single(scene.Batches).Resident!.MayShow(view, default, lod);
+        }
+    }
+
+    [Fact]
+    public void OneCellCrossingTheNearPlaneKeepsTheFinePage()
+    {
+        var world = new ResidentScene();
+        var box = new BatchBounds(new(-.2f, -.2f, .25f), new(.2f, .2f, .75f));
+        var crossing = new BatchBounds(-Vector3.One, Vector3.One);
+        world.Add(Cell(0), [ResidentRange.Detail(box, 0, .005f)]);
+        world.Add(Cell(.2f), [ResidentRange.Detail(crossing, 0, .005f)]);
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var page = Assert.Single(scene.Batches).Resident!;
+        var view = Matrix4x4.Identity;
+        var lod = LodProjection.Create(view, 200, 200, 1);
+        Assert.False(page.InRange(page.Blocks[0], default, lod, 0));
+        Assert.True(page.InRange(page.Blocks[1], default, lod, 1));
+        Assert.True(page.MayShow(view, default, lod));
+    }
+
+    [Fact]
+    public void AWorldParentKeepsItsOwnScaleAtLargeCameraOffsets()
+    {
+        var eye = new Vector3(0, 0, 1_000_000);
+        var at = eye - new Vector3(0, 0, 32);
+        var model = Matrix4x4.CreateScale(8, 2, 1) * Matrix4x4.CreateTranslation(at);
+        var view = Matrix4x4.CreateTranslation(-eye) * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, 1, 100);
+        var jittered = TemporalAntialiasing.Jittered(view, new(.25f, -.4f), 200, 200);
+        var lod = LodProjection.Create(view, 200, 200, 1);
+        var world = new ResidentScene();
+        // The projected tolerance is about .04 in local space, .31 in world space.
+        world.Add(new Batch(Geometry.Cube, [new(model, Vector4.One)]),
+            [ResidentRange.Detail(new(-Vector3.One, Vector3.One), 0, .05f, perInstance: true),
+             ResidentRange.Detail(new(at - Vector3.One, at + Vector3.One), .3f, .4f)]);
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var page = Assert.Single(scene.Batches).Resident!;
+        Assert.True(page.InRange(page.Blocks[0], eye, lod, 0));
+        Assert.True(page.MayShow(jittered, eye, lod));
+        Assert.False(page.MayShow(jittered, eye, default));
     }
 
     [Fact]

@@ -255,6 +255,22 @@ internal sealed partial class AssetPrep
 
     private string WindDigest(SurfaceRecipe recipe) => WindFunctions.Digest(Encoding.UTF8.GetString(_inputs[recipe.Vertex!]));
 
+    private readonly SortedDictionary<string, string> _primitives = new(StringComparer.Ordinal);
+
+    private void LinkPrimitives(string path)
+    {
+        var input = _inputs[path];
+        if (input.Length > ShaderTools.MaxSourceBytes || input.AsSpan().IndexOf("vgpu"u8) < 0 || _primitives.ContainsKey(path)) return;
+        string code = VgpuFunctions.For(Encoding.UTF8.GetString(input));
+        if (code.Length != 0) _primitives.Add(path, code);
+    }
+
+    private string ShaderDigest(string path)
+    {
+        string source = _dependencies[path].Sha256;
+        return _primitives.TryGetValue(path, out string? primitives) ? Digest(Encode(new { source, primitives })) : source;
+    }
+
     private Dictionary<string, string> BakeSurfaces(SortedDictionary<string, SurfaceRecipe> surfaces,
         GlobalsRecipe? globals, Metadata? old, CancellationToken token)
     {
@@ -265,13 +281,13 @@ internal sealed partial class AssetPrep
             string hash = Digest(Encode(new
             {
                 SurfaceFilter, template = ShaderTools.TemplateDigest, id,
-                source = _dependencies[recipe.Source].Sha256, recipe.Parameters
+                source = ShaderDigest(recipe.Source), recipe.Parameters
             }));
             // A vertex function adds its source and the vertex templates. Surfaces without one keep their names.
             if (recipe.Vertex != null)
                 hash = Digest(Encode(new
                 {
-                    hash, vertexTemplate = VertexTemplates.Digest, vertex = _dependencies[recipe.Vertex].Sha256
+                    hash, vertexTemplate = VertexTemplates.Digest, vertex = ShaderDigest(recipe.Vertex)
                 }));
             // The engine's wind and season functions are part of the vertex functions that call them.
             if (CallsWind(recipe))
@@ -296,14 +312,16 @@ internal sealed partial class AssetPrep
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
             string defines = string.Concat((recipe.Defines ?? []).Select(name => $"#define MATERIAL_{name} 1\n"));
-            string body = defines + GlobalMacros(globals, true) + TextureDeclarations(recipe.Textures, 10) + ShaderTools.Body(text, names);
+            string body = _primitives.GetValueOrDefault(recipe.Source) + defines + GlobalMacros(globals, true)
+                + TextureDeclarations(recipe.Textures, 10) + ShaderTools.Body(text, names);
             // A material with its own textures draws without SurfaceMaps, whose maps fill those slots.
             var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token, unlit, mapped: recipe.Textures == null);
             SurfaceVertex? vertex = null;
             if (recipe.Vertex != null)
             {
                 string vertexText = ShaderTools.ValidateVertexSource(_inputs[recipe.Vertex], recipe.Vertex);
-                vertex = _shaderTools.CompileVertex(WindFunctions.For(vertexText) + defines + GlobalMacros(globals, false)
+                vertex = _shaderTools.CompileVertex(_primitives.GetValueOrDefault(recipe.Vertex) + WindFunctions.For(vertexText)
+                    + defines + GlobalMacros(globals, false)
                     + VertexTextures(vertexText, Slots(recipe.Textures), Slots(globals?.Textures)) + ShaderTools.Body(vertexText, names),
                     recipe.Vertex, token);
             }
@@ -341,7 +359,7 @@ internal sealed partial class AssetPrep
             string hash = Digest(Encode(new
             {
                 ScreenFilter = filter, template = kind.TemplateDigest, id,
-                source = _dependencies[recipe.Source].Sha256, recipe.Parameters
+                source = ShaderDigest(recipe.Source), recipe.Parameters
             }));
             if (recipe.Textures != null) hash = Digest(Encode(new { hash, recipe.Textures }));
             string name = $"Prepared/{hash}{extension}";
@@ -355,7 +373,8 @@ internal sealed partial class AssetPrep
             string text = ShaderTools.ValidateSource(_inputs[recipe.Source], recipe.Source, kind);
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
-            string body = TextureDeclarations(recipe.Textures, 3) + ShaderTools.Body(text, names, kind);
+            string body = _primitives.GetValueOrDefault(recipe.Source) + TextureDeclarations(recipe.Textures, 3)
+                + ShaderTools.Body(text, names, kind);
             string wgsl = _shaderTools.Compile(body, recipe.Source, kind, token);
             var save = create(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),

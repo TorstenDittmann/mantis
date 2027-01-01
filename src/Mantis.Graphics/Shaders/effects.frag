@@ -27,27 +27,35 @@ ivec2 topDown(int height) {
     return p;
 }
 
-// Read a texel counted from the top left. A macro, because WGSL cannot pass a combined sampler.
-ivec2 fetchCoord(ivec2 p, ivec2 size) {
-    p = clamp(p, ivec2(0), size - 1);
-    return p;
+// Metering only reads in-bounds source pixels.
+float logLight(ivec2 p) {
+    float l = dot(max(texelFetch(effectSource, p, 0).rgb, vec3(0.)), LUMA);
+    return clamp(log2(max(l, 1e-30)), MIN_LOG, MAX_LOG);
 }
-#define fetch(map, p) texelFetch(map, fetchCoord(p, textureSize(map, 0)), 0)
 
 // Step 0: the mean log2 luminance of a 16 x 16 block of the world, and the block's share of
 // covered pixels. The target is the world size divided by 16, rounded up.
 vec4 meterBlock() {
     ivec2 size = textureSize(effectSource, 0);
     ivec2 block = topDown(int(effectMode.y)) * METER_BLOCK;
-    float sum = 0., count = 0.;
-    for (int y = 0; y < METER_BLOCK; y++)
-        for (int x = 0; x < METER_BLOCK; x++) {
-            ivec2 p = block + ivec2(x, y);
-            if (p.x >= size.x || p.y >= size.y) continue;
-            float l = dot(max(fetch(effectSource, p).rgb, vec3(0.)), LUMA);
-            sum += clamp(log2(max(l, 1e-30)), MIN_LOG, MAX_LOG);
-            count += 1.;
+    ivec2 end = min(block + METER_BLOCK, size);
+    float sum = 0.;
+    // Issue independent reads together, keeping the original row-major sum even on partial blocks.
+    for (int y = block.y; y < end.y; y++) {
+        int x = block.x;
+        for (; x + 7 < end.x; x += 8) {
+            sum += logLight(ivec2(x, y));
+            sum += logLight(ivec2(x + 1, y));
+            sum += logLight(ivec2(x + 2, y));
+            sum += logLight(ivec2(x + 3, y));
+            sum += logLight(ivec2(x + 4, y));
+            sum += logLight(ivec2(x + 5, y));
+            sum += logLight(ivec2(x + 6, y));
+            sum += logLight(ivec2(x + 7, y));
         }
+        for (; x < end.x; x++) sum += logLight(ivec2(x, y));
+    }
+    float count = float((end.x - block.x) * (end.y - block.y));
     return vec4(count > 0. ? sum / count : 0., count / float(METER_BLOCK * METER_BLOCK), 0., 1.);
 }
 
@@ -82,7 +90,7 @@ const float SKY_DEPTH = 0.;
 // View depth of a pixel from the camera depth prepass in effectAux. effectData[1] holds the
 // reciprocal-depth row of the inverse view-projection. Background reads as infinitely far.
 float viewDepth(ivec2 p, ivec2 size) {
-    float d = fetch(effectAux, p).r;
+    float d = texelFetch(effectAux, p, 0).r;
     if (d <= SKY_DEPTH) return 1e30;
     vec2 ndc = vec2((float(p.x) + .5) / float(size.x) * 2. - 1., 1. - (float(p.y) + .5) / float(size.y) * 2.);
     float w = dot(effectData[1], vec4(ndc, d, 1.));
@@ -96,6 +104,14 @@ float confusion(float depth) {
     return focus.z * min(max(abs(depth - focus.x) - focus.y, 0.) / max(depth, 1e-4), 1.);
 }
 
+vec4 focusSample(ivec2 p, ivec2 size, float depth, float blur, float soft, vec4 tap) {
+    ivec2 q = clamp(p + ivec2(tap.xy), ivec2(0), size - 1);
+    float d = viewDepth(q, size), b = confusion(d);
+    if (d > depth) b = min(b, 2. * blur);
+    float m = smoothstep(tap.z - soft, tap.z + soft, b);
+    return vec4(texelFetch(effectSource, q, 0).rgb, m);
+}
+
 // Step 2: depth of field as a single gather over a Vogel disk (after Gustafsson's "Bokeh depth of
 // field in a single pass"). A tap counts where its own blur reaches this pixel. Taps behind this
 // pixel may not spread farther than twice its blur, so sharp foreground edges stay sharp.
@@ -103,17 +119,20 @@ vec4 focus() {
     ivec2 size = textureSize(effectSource, 0);
     ivec2 p = topDown(size.y);
     float depth = viewDepth(p, size), blur = confusion(depth);
-    vec4 center = fetch(effectSource, p);
+    vec4 center = texelFetch(effectSource, p, 0);
     vec3 color = center.rgb;
     float total = 1., soft = max(.5, effectData[0].z / 16.);
-    for (int i = 0; i < FOCUS_TAPS; i++) {
-        vec4 tap = effectTaps[i];
-        ivec2 q = clamp(p + ivec2(tap.xy), ivec2(0), size - 1);
-        float d = viewDepth(q, size), b = confusion(d);
-        if (d > depth) b = min(b, 2. * blur);
-        float m = smoothstep(tap.z - soft, tap.z + soft, b);
-        color += mix(color / total, fetch(effectSource, q).rgb, m);
-        total += 1.;
+    // Fetch four taps independently. The running average still depends on every preceding tap.
+    for (int i = 0; i < FOCUS_TAPS; i += 4) {
+        vec4 a = focusSample(p, size, depth, blur, soft, effectTaps[i]);
+        vec4 b = focusSample(p, size, depth, blur, soft, effectTaps[i + 1]);
+        vec4 c = focusSample(p, size, depth, blur, soft, effectTaps[i + 2]);
+        vec4 d = focusSample(p, size, depth, blur, soft, effectTaps[i + 3]);
+        color += mix(color / total, a.rgb, a.a);
+        color += mix(color / (total + 1.), b.rgb, b.a);
+        color += mix(color / (total + 2.), c.rgb, c.a);
+        color += mix(color / (total + 3.), d.rgb, d.a);
+        total += 4.;
     }
     return vec4(color / total, center.a);
 }
@@ -138,7 +157,7 @@ vec4 blurTile(bool rows) {
     for (int k = 0; k < BLUR_TILE; k++) {
         ivec2 p = at + k * stride;
         if (p.x >= size.x || p.y >= size.y) break;
-        vec4 found = fetch(effectAux, p);
+        vec4 found = texelFetch(effectAux, p, 0);
         vec2 v = rows ? streak(found, size) : found.xy;
         float l = dot(v, v);
         if (l > longest) {
@@ -163,18 +182,19 @@ vec4 blurGather() {
     vec2 grow = vec2(size) / vec2(world);
     ivec2 tile = ivec2(vec2(p) / grow) / BLUR_TILE;
     vec2 dominant = vec2(0.);
+    ivec2 last = textureSize(effectExtra, 0) - 1;
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++) {
-            ivec2 t = tile + ivec2(x, y);
-            if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, textureSize(effectExtra, 0)))) continue;
-            vec2 v = fetch(effectExtra, t).xy;
+            // Repeating edge tiles preserves the first maximum in the 3x3 neighborhood.
+            ivec2 t = clamp(tile + ivec2(x, y), ivec2(0), last);
+            vec2 v = texelFetch(effectExtra, t, 0).xy;
             if (dot(v, v) > dot(dominant, dominant)) dominant = v;
         }
-    vec4 center = fetch(effectSource, p);
+    vec4 center = texelFetch(effectSource, p, 0);
     dominant *= grow;
     float reach = length(dominant);
     if (reach < .5) return center;
-    vec4 motion = fetch(effectAux, ivec2((vec2(p) + .5) / grow));
+    vec4 motion = texelFetch(effectAux, clamp(ivec2((vec2(p) + .5) / grow), ivec2(0), world - 1), 0);
     float speed = max(length(streak(motion, world) * grow), .5);
     float depth = motion.w > 0. ? motion.z : 0.;
     float total = 1. / speed;
@@ -182,14 +202,14 @@ vec4 blurGather() {
     for (int i = 0; i < BLUR_TAPS; i++) {
         float t = -1. + (2. * float(i) + 1.) / float(BLUR_TAPS);
         ivec2 q = clamp(p + ivec2(floor(dominant * t + .5)), ivec2(0), size - 1);
-        vec4 m = fetch(effectAux, ivec2((vec2(q) + .5) / grow));
+        vec4 m = texelFetch(effectAux, clamp(ivec2((vec2(q) + .5) / grow), ivec2(0), world - 1), 0);
         float s = max(length(streak(m, world) * grow), .5);
         float d = m.w > 0. ? m.z : 0.;
         float gap = abs(t) * reach;
         float front = d > depth ? 1. : 0., back = d < depth ? 1. : 0.;
         float w = front * cone(gap, s) + back * cone(gap, speed)
             + cylinder(gap, s) * cylinder(gap, speed) * 2.;
-        sum += fetch(effectSource, q).rgb * w;
+        sum += texelFetch(effectSource, q, 0).rgb * w;
         total += w;
     }
     return vec4(sum / total, center.a);

@@ -30,6 +30,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Tick - _still > 60 * 120) { Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: two minutes without a step at {game.Hunter.Feet:0} [{game.Running?.Id} {(game.Running is { } x ? game.Fact("hunt." + x.Id) : "")}] {Now}, {Tale.Goals.Left(game):0} m, offered: {game.Offer?.Id}, foe {game.Foes.FirstOrDefault()}"); _still = game.Tick; _helped = game.Tick + 60 * 100; }
         if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
+        if (goal?.Id == "ape.above" && game.Hunter.Act == Act.Ready) return goal.At is { } eyes ? Look(eyes, default) : default; // Stand still, and keep the eyes on it: it does what the line says, and nothing cleverer.
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
         if (game.Hunter.Bow.Out && game.Rival == null && game.Tick % 40 == 0) return new(Held: Aim, Pressed: Aim); // The bow is put away when nothing is there to shoot at.
         if (game.Chapter is Chapter.Judge || game.Running?.Asks(game) == true && (game.Running.Choices(game) is not { } ends || ends[0].Do.StartsWith("[fire]"))) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;

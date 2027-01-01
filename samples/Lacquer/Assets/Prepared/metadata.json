@@ -1,0 +1,26 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "cb056f3cf504a5394589636a1d7db8e283ce4eb6a55464302afcf66a431d8946",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original surface functions for Lacquer, MIT",
+  "dependencies": {
+    "paint.glsl": {
+      "sha256": "85b3c97eb8a023d16dae7b4baf1ae1919fda3e147aa69541e65bf0fdbda859ba",
+      "bytes": 3229,
+      "license": null
+    },
+    "room.glsl": {
+      "sha256": "141be84713b8b68a614e6980b685c741c61c92c584bd4ab3120850a160f80af2",
+      "bytes": 2962,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/b706de64f11eaa74d624fdb550a4eaa79d9d4bd462ce8ee3273b4f829862b10b.surface": "b8205ee16a01ea05ee93cfc4b63430b11aba83a88271efca63654d23e26c73ef",
+    "Prepared/f5ce1eca6f50d365fefe7193d8ed5df9e80e1fc70291082fd226ced64b21aedc.surface": "9f1baccce40e572090ad88d65f3971fc2f878e95347ca6ac4e2df88ef7a9c266",
+    "manifest.json": "9de1748704d862c2b8d3adcc4c10f9dac915f02961f9afdf169a4b66783f8485"
+  },
+  "toolVersion": "0.4",
+  "target": "universal"
+}

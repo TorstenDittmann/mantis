@@ -51,7 +51,9 @@ public partial class GpuHost
         public string Name => Stored != null ? Stored.Name ?? "a stored mesh" : Image.Image.Stored!.Name ?? "a stored image";
     }
 
-    private readonly Dictionary<object, StoredDetail> _details = [];
+    // Keep one insertion order for meshes and images without boxing image keys at every lookup.
+    private readonly record struct DetailKey(object Source, bool Srgb = false);
+    private readonly Dictionary<DetailKey, StoredDetail> _details = [];
     private readonly List<DetailEntry> _detailOrder = [];
     // Loads that were told to stop. Their memory counts until they have.
     private readonly List<(Task Load, long Bytes)> _stopping = [];
@@ -64,13 +66,14 @@ public partial class GpuHost
 
     private StoredDetail DetailOf(StoredGeometry stored)
     {
-        if (!_details.TryGetValue(stored, out var detail)) _details.Add(stored, detail = new(stored, default));
+        if (!_details.TryGetValue(new(stored), out var detail)) _details.Add(new(stored), detail = new(stored, default));
         return detail;
     }
 
     private StoredDetail DetailOf(ImageKey key)
     {
-        if (!_details.TryGetValue(key, out var detail)) _details.Add(key, detail = new(null, key));
+        var id = new DetailKey(key.Image, key.Srgb);
+        if (!_details.TryGetValue(id, out var detail)) _details.Add(id, detail = new(null, key));
         return detail;
     }
 
@@ -78,6 +81,8 @@ public partial class GpuHost
     private void BeginDetails(Scene scene)
     {
         _swapped.Clear();
+        // A menu may show no stream for minutes, and a stopped load would hold what it read all that time.
+        _stopping.RemoveAll(static s => s.Load.IsCompleted);
         if (scene.Details is not { } stream)
         {
             if (!_preparing) DropDetails();
@@ -98,7 +103,7 @@ public partial class GpuHost
     }
 
     // A waiting frame must not show what only an earlier frame needed.
-    private bool Drawable(StoredGeometry stored, bool fresh) => _details.TryGetValue(stored, out var detail)
+    private bool Drawable(StoredGeometry stored, bool fresh) => _details.TryGetValue(new(stored), out var detail)
         && (detail.Shown != null || detail.Urgent) && (!fresh || detail is { Wanted: true, Urgency: <= DetailUrgency.Near });
 
     private void EndDetails(Scene scene)
@@ -120,7 +125,8 @@ public partial class GpuHost
         if (batch.Resident is not { } page) return stand;
         var pages = StandInPages.GetOrCreateValue(page);
         if (!pages.TryGetValue(mesh, out var copy))
-            pages.Add(mesh, copy = new(page.Owner, stand with { Resident = null }, page.Blocks, page.BlockCount, page.Bounds, page.Occluder, page.Refine, page.Slack, page.Reaches));
+            pages.Add(mesh, copy = new(page.Owner, stand with { Resident = null }, page.Blocks, page.BlockCount,
+                page.Bounds, page.Occluder, page.Refine, page.Slack, page.Reaches, page.Spans));
         return stand with { Resident = copy };
     }
 
@@ -235,8 +241,17 @@ public partial class GpuHost
         // The preview draws without the stream.
         if (levels <= preview.Levels) return 0;
         var (stored, first) = (image.Stored!, image.Stored!.Levels - levels);
-        var format = PreferredEncoding([.. preview.Chains.Select(c => c.Format)], stored.Width, stored.Height);
+        var format = DetailEncoding(preview, stored);
         return PreparedTexture.ChainBytes(format, Math.Max(1, stored.Width >> first), Math.Max(1, stored.Height >> first));
+    }
+
+    // Same preference and fallback as PreferredEncoding, using the full size and the existing preview chains.
+    private TextureFormat DetailEncoding(PreparedTexture preview, StoredLevels stored)
+    {
+        var chains = preview.Chains;
+        for (int i = 0; i < chains.Count; i++)
+            if (Samples(chains[i].Format, false, stored.Width, stored.Height, out _)) return chains[i].Format;
+        return chains[0].Format;
     }
 
     private bool Satisfied(StoredDetail detail, bool now)
@@ -300,7 +315,6 @@ public partial class GpuHost
 
     private long DetailCpu()
     {
-        _stopping.RemoveAll(static s => s.Load.IsCompleted);
         long total = 0;
         foreach (var (_, bytes) in _stopping) total += bytes;
         foreach (var detail in _details.Values)
@@ -364,7 +378,12 @@ public partial class GpuHost
     private void StartDetails(DetailStream stream)
     {
         int busy = 0;
-        foreach (var detail in _details.Values) if (detail.Load != null) busy++;
+        bool unused = false;
+        foreach (var detail in _details.Values)
+        {
+            if (detail.Load != null) busy++;
+            if (detail.Shown != null && !detail.Wanted) unused = true;
+        }
         int limit = OperatingSystem.IsBrowser() ? 1 : stream.Loads;
         foreach (var entry in _detailOrder)
         {
@@ -386,21 +405,33 @@ public partial class GpuHost
             busy++;
         }
         TrimDetails((stream.CpuBytes / _sharers));
-        // A smaller budget takes effect at once.
-        foreach (var entry in _details.Values.Where(d => d.Shown != null && !d.Wanted).OrderBy(static d => d.Used).ToArray())
+        // A smaller budget takes effect at once. Only sort when needed, and charge each departure once.
+        if (!unused) return;
+        long excess = DetailGpu() - DetailBudget(stream);
+        if (excess <= 0) return;
+        foreach (var entry in _details.Values.Where(static d => d.Shown != null && !d.Wanted).OrderBy(static d => d.Used))
         {
-            if (DetailGpu() <= DetailBudget(stream)) break;
+            excess -= entry.ShownBytes;
             Evict(entry);
+            if (excess <= 0) break;
         }
     }
 
     // Load everything this frame draws and hand it to the frame's own upload.
     private void FinishDetails(DetailStream stream, long now)
     {
-        var needed = _detailOrder.Cast<StoredDetail>().Where(d => d is { Wanted: true, Urgency: <= DetailUrgency.Near } && !Satisfied(d, now: true)).ToList();
+        List<StoredDetail>? needed = null;
+        foreach (StoredDetail detail in _detailOrder)
+            if (detail is { Wanted: true, Urgency: <= DetailUrgency.Near } && !Satisfied(detail, now: true))
+                (needed ??= []).Add(detail);
         // What the budget excludes must not show because an earlier frame had room for it.
         foreach (var detail in _details.Values)
             if (detail is { Shown: not null, Stored: null, Wanted: false } && detail.Urgency <= DetailUrgency.Near) Evict(detail);
+        if (needed == null)
+        {
+            TrimDetails(stream.CpuBytes / _sharers);
+            return;
+        }
         foreach (var detail in needed) MakeRoom(detail, DetailBudget(stream));
         foreach (var batch in needed.Chunk(OperatingSystem.IsBrowser() ? 1 : Math.Max(stream.Loads, 4)))
         {
@@ -447,11 +478,12 @@ public partial class GpuHost
         {
             var key = detail.Image;
             var preview = key.Image.Prepared!;
-            var format = PreferredEncoding([.. preview.Chains.Select(c => c.Format)], key.Image.Stored!.Width, key.Image.Stored.Height);
+            var storedLevels = key.Image.Stored!;
+            var format = DetailEncoding(preview, storedLevels);
             work = () =>
             {
-                var (chain, native) = ChooseEncoding(key.Image.Stored.Load(preview, format, levels, stop.Token), key.Srgb);
-                return new([], chain, native, chain.Data.Length, chain.Data.Length, levels);
+                var (chain, native) = ChooseEncoding(storedLevels.Load(preview, format, levels, stop.Token), key.Srgb);
+                return new([], chain, native, chain.Bytes, chain.Bytes, levels);
             };
         }
         if (!OperatingSystem.IsBrowser())
@@ -544,7 +576,7 @@ public partial class GpuHost
     }
 
     // Whether the levels on the GPU are the ones a detail put there.
-    private bool HoldsImage(ImageKey key) => _details.TryGetValue(key, out var detail) && (detail.Shown != null || detail.Next is { Done: true });
+    private bool HoldsImage(ImageKey key) => _details.TryGetValue(new(key.Image, key.Srgb), out var detail) && (detail.Shown != null || detail.Next is { Done: true });
 
     private void CountDetails(DetailStream stream, long now)
     {

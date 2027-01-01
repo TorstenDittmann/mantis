@@ -40,8 +40,6 @@ public sealed partial class RigidWorld
     /// </summary>
     public void SetLayersMeet(int a, int b, bool meet)
     {
-        CheckLayer(a);
-        CheckLayer(b);
         if (LayersMeet(a, b) == meet) return;
         if (meet) (_meets[a], _meets[b]) = (_meets[a] | 1u << b, _meets[b] | 1u << a);
         else
@@ -54,7 +52,12 @@ public sealed partial class RigidWorld
             if (body.Layer == a || body.Layer == b) Wake(ref body);
     }
 
-    public bool LayersMeet(int a, int b) => (_meets[a] & 1u << b) != 0;
+    public bool LayersMeet(int a, int b)
+    {
+        CheckLayer(a);
+        CheckLayer(b);
+        return (_meets[a] & 1u << b) != 0;
+    }
 
     private void FindLayered()
     {

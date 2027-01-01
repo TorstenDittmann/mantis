@@ -49,6 +49,11 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     /// read it, which needs a GPU buffer of its own.
     /// </summary>
     public bool Computed;
+    /// <summary>
+    /// A skin deforms these vertices in a compute pass, which reads the full form. The mesh can be uploaded for a while
+    /// before anything poses it, and may have given up its CPU copy by then.
+    /// </summary>
+    public void Bind() => (Computed, Precision) = (true, GeometryPrecision.Full);
     public void Require(GeometryPrecision precision)
     {
         if (precision > Precision) Precision = precision;

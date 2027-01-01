@@ -21,4 +21,4 @@ Save a run with `--save before.json`, double `WalkSpeed` in `Game.cs`, and save 
 | `Game.cs` | The rules, the controls, the sounds and the picture. Start here. |
 | `Menu.cs` | Title, pause, settings and saving. `Begin`, `Play` and `Keep` in `Game.cs` fill it in. |
 
-The level is a drawing made of letters at the top of `Game.cs`. `Assets/manifest.json` is an empty list for your own files. When the game gets a goal, let `IsComplete` say when it is reached, and change `CommandReplay` so that the recorded run gets there.
+The level is a drawing made of letters at the top of `Game.cs`. `Assets/manifest.json` is an empty list for your own files. When the game gets a goal, show that the player has won first and let `IsComplete` say so a few seconds later, because the window closes when it is true, and change `CommandReplay` so that the recorded run gets there.

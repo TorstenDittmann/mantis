@@ -3,8 +3,8 @@ partial class Film
     const int W = 49, N = 46, Guides = 112, Fibres = 6, Strands = Guides * Fibres, Steps = 24;
     Vector3[] cloth = new Vector3[W * N + Guides * Steps], old = new Vector3[W * N + Guides * Steps];
     Mesh cape;
-    Mesh hair;
-    readonly Vector3[] fibreAxes = new Vector3[Strands * Steps];
+    // Six fibres around each guide. The renderer builds them from the guides' points.
+    HairRibbons hair;
     ModelScene knight;
     ModelPrimitive[] parts;
     Matrix4x4[] bones;
@@ -21,7 +21,7 @@ partial class Film
         if (n.StartsWith("wrist"))
         {
             int side = n[5] == 'L' ? -1 : 1;
-            if (n.Contains("finger") && !n.Contains("plate")) return new(Joint.Fingers, side);
+            if (n.Contains("finger") && !n.Contains("plate") && !n.EndsWith("thumb")) return new(Joint.Fingers, side);
             return new(n.Contains("finger") || n.Contains("mail") ? Joint.Palm : Joint.Wrist, side);
         }
         if (n.StartsWith("hip")) return new(Joint.Thigh, n[3] == 'L' ? -1 : 1);
@@ -57,6 +57,38 @@ partial class Film
         n.Contains("toestrap") || n.Contains("toecounter") || n.Contains("strapcuff") || n.Contains("leathersheath") ? 7 :
         n.Contains("strap") || n.Contains("leather") ? 4 :
         n.Contains("ruby") ? 5 : n.Contains("black") || n.Contains("slit") || n == "skull" ? 6 : 0;
+
+    // Fit each pair of scales and its rivet to the same bent finger. The
+    // shorter outside fingers fold further in. The thumb opposes them from
+    // the palm and stays there when the fingers close.
+    static void Gauntlet(Mesh mesh, string name)
+    {
+        int side = name[5] == 'R' ? 1 : -1;
+        if (name.EndsWith("thumb"))
+        {
+            var turn = CreateRotationZ(.53f * side, V(.251f * side, .73f, -.065f));
+            foreach (ref var v in mesh.Vertices.AsSpan())
+                v = v with { Position = Vector3.Transform(v.Position, turn), Normal = Vector3.TransformNormal(v.Normal, turn) };
+            return;
+        }
+        // The model names each solid by digit, then by joint.
+        int digit = name[name.IndexOfAny(['0', '1', '2', '3'])] - '0';
+        float length = digit switch { 0 => 1.12f, 1 => 1.25f, 2 => 1.15f, _ => .94f };
+        var scale = V(.87f, length, .84f);
+        var knuckle = V(.322f * side, .705f, .034f * digit - .059f);
+        var hinge = knuckle - Y * (.026f * length);
+        foreach (ref var v in mesh.Vertices.AsSpan())
+        {
+            var p = knuckle + (v.Position - knuckle) * scale;
+            float bend = (.37f + .089f * digit) * S(.696f, .64f, v.Position.Y);
+            var curl = CreateRotationZ(-side * bend, hinge);
+            v = v with
+            {
+                Position = Vector3.Transform(p, curl),
+                Normal = Vector3.Normalize(Vector3.TransformNormal(v.Normal / scale, curl))
+            };
+        }
+    }
     [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(parts), nameof(bones), nameof(outsole), nameof(hair), nameof(cape), nameof(knight))]
     void Hero()
     {
@@ -99,6 +131,7 @@ partial class Film
                     vertices[j] = v with { Position = q, Normal = Vector3.Normalize(v.Normal / V(sx, sy, sz)) };
                 }
             }
+            if (n.StartsWith("wrist") && n.Contains("finger") && !n.Contains("plate")) Gauntlet(p.Mesh, n);
             int finish = Lining(n);
             int kind = n.Contains("gold") ? 10 : n.Contains("red") ? 11 : finish > 0 ? 12 : 9;
             if (kind == 12)
@@ -116,11 +149,19 @@ partial class Film
            .Select(g => new Vector2(g.Key, g.Min(v => v.Position.Y))).ToArray();
         BatchArmour();
         cape = Grid(W - 1, N - 1, (u, v) => V(u, v, 0)); kinds[cape] = 13;
-        var strip = Grid(1, Steps - 1, (u, v) => V(u, v, 0));
-        hair = new(new Vertex[Strands * Steps * 2], Enumerable.Range(0, Strands).SelectMany(j => strip.Indices.Select(i => i + (uint)(j * Steps * 2))).ToArray());
-        kinds[hair] = 14;
-        for (int i = 0; i < fibreAxes.Length; i++)
-            fibreAxes[i] = radial(i / Steps * 2.4f + i % Steps / (Steps - 1f) * .61f);
+        hair = new(Guides, Steps, Fibres, MaterialOf(14), (guide, fibre, j) =>
+        {
+            int strand = guide * Fibres + fibre;
+            float v = j / (Steps - 1f);
+            var axis = radial(strand * 2.4f + v * .61f);
+            return new(axis * (.0053f + .007f * v), axis, .0023f * (1 - .89f * v), new(strand, v))
+            {
+                // Each fibre trembles on its own, and the lock sways as one.
+                First = new(axis * .004f, strand * 2.2f + v * 14),
+                Second = new(X * (.009f * v), 12 * v + guide * .34f)
+            };
+        }, ShadingOf(14));
+        kinds[hair.Mesh] = 14;
     }
     static Vector3 Anchor(int x)
     {
@@ -455,6 +496,13 @@ partial class Film
         var cap = CreateRotationX(-.52f * bend, Y * .49f) * thigh;
         return (thigh, shin, target.Boot, cap);
     }
+    // Full detail also builds the hair on the CPU, to compare pictures with.
+    Mesh Hair()
+    {
+        var drawn = FullDetail ? hair.Expand() : hair.Mesh;
+        kinds[drawn] = 14;
+        return drawn;
+    }
     void Pose()
     {
         foreach (var (mesh, i) in armour) AddArmour(mesh, bones[i]);
@@ -464,27 +512,8 @@ partial class Film
             Vector3 dx = cloth[i + (x < W - 1 ? 1 : 0)] - cloth[i - (x > 0 ? 1 : 0)], dy = cloth[i + (j < N - 1 ? W : 0)] - cloth[i - (j > 0 ? W : 0)];
             cape.Vertices[i] = new(Vector3.Transform(cloth[i], chest), Vector3.TransformNormal(Vector3.Normalize(Vector3.Cross(dx, dy)), chest), Vector4.One, new(x / (W - 1f), j / (N - 1f)));
         }
-        // The six fibres of a lock share the simulated tangent and lateral sway.
-        for (int guide = 0; guide < Guides; guide++)
-        for (int j = 0; j < Steps; j++)
-        {
-            float v = j / (Steps - 1f);
-            int knot = W * N + guide * Steps + j;
-            var tangent = Vector3.Normalize(cloth[knot + (j < Steps - 1 ? 1 : 0)] - cloth[knot - (j > 0 ? 1 : 0)] + Y * .00001f);
-            var direction = new Vector4(Vector3.TransformNormal(tangent, chest), 1);
-            var sway = X * (.009f * v * Sin(12 * v + guide * .34f - time * 3.8f));
-            float w = .0023f * (1 - .89f * v);
-            for (int fibre = 0; fibre < Fibres; fibre++)
-            {
-                int strand = guide * Fibres + fibre, i = strand * Steps + j;
-                var axis = fibreAxes[i];
-                var center = cloth[knot] + axis * (.0053f + .007f * v + .004f * Sin(strand * 2.2f + v * 14 - time * 3.41f)) + sway;
-                var normal = Vector3.TransformNormal(Vector3.Normalize(Vector3.Cross(axis, tangent) + Y * 1e-7f), chest);
-                hair.Vertices[i * 2] = new(Vector3.Transform(center - axis * w, chest), normal, direction, new(strand, v));
-                hair.Vertices[i * 2 + 1] = new(Vector3.Transform(center + axis * w, chest), normal, direction, new(strand, v));
-            }
-        }
-        cape.MarkVerticesChanged(); hair.MarkVerticesChanged();
-        scene.Add(Dress(cape), Identity, Vector4.One); scene.Add(Dress(hair), Identity, Vector4.One);
+        hair.Pose(cloth.AsSpan(W * N), chest, -3.41f * time, -3.8f * time);
+        cape.MarkVerticesChanged();
+        scene.Add(Dress(cape), Identity, Vector4.One); scene.Add(Hair(), Identity, Vector4.One);
     }
 }

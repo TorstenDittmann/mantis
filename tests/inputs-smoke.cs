@@ -24,7 +24,8 @@ var sources = new Dictionary<string, string>
 const int Width = 192, Height = 96;
 // The numbers in inputs-fixture.cs.
 double[] wall = [.1, .3, .6], floor = [.8, .2, .1];
-int[] frames = [0, 0];
+// Unsplit control and repeat, spatial split, swap the two data entries, restore.
+int[] frames = [0, 0, 1, 2, 1];
 
 return await Check.Run(async () =>
 {
@@ -61,7 +62,7 @@ static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) 
 static double Distance(double x, double y, double z) => Math.Sqrt(x * x + y * y + (8 - z) * (8 - z));
 
 // The linear color at a pixel, or null within a sixteenth of a unit of an edge.
-static double[]? Expected(int px, int py, double[] wall, double[] floor)
+static double[]? Expected(int px, int py, double[] wall, double[] floor, bool swapped)
 {
     double x = (px + .5) / 32 - 3, y = 1.5 - (py + .5) / 32;
     var column = (int)Math.Floor((x + 3) / .75);
@@ -77,7 +78,7 @@ static double[]? Expected(int px, int py, double[] wall, double[] floor)
         1 => [.. background.Select(c => 1 - Linear(Math.Round(Srgb(c)) / 255))],
         2 => [left ? 0 : 1, Linear(128 / 255.0), left ? 64 / 255.0 : 192 / 255.0],
         3 => [.5, .25, 128 / 255.0],
-        4 => upper ? [1, .1, .6] : [.1, .85, .1],
+        4 => upper != swapped ? [1, .1, .6] : [.1, .85, .1],
         5 => [.1, .1, .1],
         _ => [.5 + x / 12, .3, .5 + y / 6]
     };
@@ -92,7 +93,7 @@ Rgb Verify(string folder, JsonNode[] results, string? output, bool web, string q
     {
         var rgb = RenderProbe.Frame(results[i], web, Path.Combine(folder, $"{quality}-{i}.png"), output, $"{host}-{i:00}");
         Check.That(rgb.Width == Width && rgb.Height == Height, (host, i));
-        if (first != null)
+        if (first != null && frames[i] != 2)
         {
             Check.That(first.SameAs(rgb), (host, i, "repeat changed"));
             continue;
@@ -102,7 +103,7 @@ Rgb Verify(string folder, JsonNode[] results, string? output, bool web, string q
         for (var py = 0; py < Height; py++)
             for (var px = 0; px < Width; px++)
             {
-                if (Expected(px, py, wall, floor) is not { } linear)
+                if (Expected(px, py, wall, floor, frames[i] == 2) is not { } linear)
                     continue;
                 var target = linear.Select(Srgb).ToArray();
                 var (r, g, b) = rgb.Pixel(px, py);
@@ -115,7 +116,7 @@ Rgb Verify(string folder, JsonNode[] results, string? output, bool web, string q
                 count++;
             }
         Console.WriteLine($"{host}: {count} pixels, worst per column {string.Join(" ", worst.Select(w => w.ToString("0.0")))}/255");
-        first = rgb;
+        first ??= rgb;
     }
     return first!;
 }

@@ -9,7 +9,7 @@ namespace MantisProject;
 internal sealed class Interface
 {
     private static readonly Vector4 Ink = new(.93f, .97f, 1, 1), Quiet = new(.86f, .93f, 1, .66f), Gold = new(1, .72f, .32f, 1), Shade = new(.012f, .02f, .035f, .52f), Edge = new(.7f, .85f, 1, .14f);
-    private readonly Hud _hud = new(640, 360);
+    private readonly Hud _hud = new(384, 360);
     private readonly TextStyle _title, _label, _big;
 
     public Interface()
@@ -34,8 +34,12 @@ internal sealed class Interface
                 float shown = Math.Clamp((t - 90) / 60, 0, 1) * Math.Clamp((430 - t) / 60, 0, 1);
                 if (shown > 0)
                 {
-                    Centered(middle, 128, "Deepglow", _big with { Color = Fade(Ink, shown) });
-                    Centered(middle, 184, "Bring three hearts of the mountain up to the light.", _title with { Color = Fade(Ink, shown) });
+                    float y = _hud.Height * .5f - 52;
+                    Centered(middle, y + 2, "Deepglow", _big with { Color = Fade(Shade, shown) });
+                    Centered(middle, y, "Deepglow", _big with { Color = Fade(Ink, shown) });
+                    const string mission = "Bring three hearts of the mountain up to the light.";
+                    Centered(middle, y + 57, mission, _title with { Color = Fade(Shade, shown) });
+                    Centered(middle, y + 56, mission, _title with { Color = Fade(Ink, shown) });
                 }
                 break;
             case Phase.Play:
@@ -48,20 +52,30 @@ internal sealed class Interface
         _hud.AppendTo(scene);
     }
 
+    // On a tall screen the hands meet right where the inventory normally sits.
+    private bool BagAbove => _hud.Height > _hud.Width;
+
     private void Bag(ProjectGame game)
     {
-        float y = _hud.Height - 34, x = 16;
-        void Item(float width, string text, Vector4 color, Vector4 dot)
+        float y = BagAbove ? 14 : _hud.Height - 34, x = 16;
+        void Item(float width, string text, Vector4 color)
         {
-            _hud.Panel(new(x, y, width, 20), new(Shade, Edge, .5f, 4));
-            _hud.Panel(new(x + 7, y + 7, 6, 6), new(dot, default, 0, 3));
-            _hud.Text(x + 18, y + 3.5f, text, _title with { Size = 10.5f, Color = color });
+            _hud.Text(x + 21, y + 3.5f, text, _title with { Size = 10.5f, Color = color });
             x += width + 5;
         }
         float fresh = Math.Clamp(1 - (game.Tick - game.StreakAt) / 40f, 0, 1);
-        Item(76, $"{game.Light} light", Vector4.Lerp(Ink, new(.5f, .85f, 1, 1), fresh), new(.35f, .75f, 1, 1));
-        Item(76, $"{(int)game.RockHeld} rock", game.RockHeld >= ProjectGame.MostRock ? Gold : Ink, new(.62f, .58f, .54f, 1));
-        Item(84, $"{game.Dynamite} dynamite", game.Dynamite == 0 ? Quiet : Ink, new(.85f, .2f, .13f, 1));
+        // Match the silhouettes of the things in the mine, even without colour.
+        _hud.Panel(new(x, y, 252, 20), new(Shade, Edge, .5f, 4));
+        _hud.Polygon([new(x + 6, y + 11), new(x + 13, y + 3), new(x + 16, y + 10), new(x + 9, y + 17)], new(.31f, .76f, 1, 1));
+        _hud.Line(new(x + 13, y + 5), new(x + 10, y + 12), 1, Ink);
+        Item(81, $"{game.Light} light", Vector4.Lerp(Ink, new(.5f, .85f, 1, 1), fresh));
+        _hud.Polygon([new(x + 5, y + 13), new(x + 8, y + 6), new(x + 14, y + 5), new(x + 17, y + 11), new(x + 15, y + 15), new(x + 8, y + 15)], new(.66f, .61f, .55f, 1));
+        _hud.Polygon([new(x + 6, y + 12), new(x + 8, y + 6), new(x + 14, y + 5)], new(.93f, .87f, .77f, 1));
+        Item(70, $"{(int)game.RockHeld} rock", game.RockHeld >= ProjectGame.MostRock ? Gold : Ink);
+        _hud.Line(new(x + 13, y + 7), new(x + 16, y + 4), 1.2f, Gold);
+        _hud.Line(new(x + 8, y + 15), new(x + 13, y + 6), 6, new(.91f, .24f, .15f, 1));
+        _hud.Line(new(x + 8, y + 9), new(x + 13, y + 12), 2, Ink);
+        Item(85, $"{game.Dynamite} dynamite", game.Dynamite == 0 ? Quiet : Ink);
         // One light for each heart.
         float right = _hud.Width - 16;
         _hud.Panel(new(right - 62, y, 62, 20), new(Shade, Edge, .5f, 4));
@@ -100,14 +114,15 @@ internal sealed class Interface
         int placed = game.Placed, carried = game.Carried;
         if (placed == 3) { text = "All three burn. Pull the lever beside the lamp."; }
         else if (carried > 0 && placed + carried == 3) text = "Carry them back to the lift.";
-        Say(40, 420, "Hold the left button to dig. Everything here can be dug.", game.Dug < 6);
-        Say(420, 900, "Hold the right button to put the rock down again. Build steps with it.", game.FillAt < 0);
-        Say(900, 1300, "Q throws dynamite. It breaks what the pick cannot.", game.ThrowAt < 0);
+        Say(40, 420, "Hold left click to dig.", game.Dug < 6);
+        Say(420, 900, "Hold right click to build steps with rock.", game.FillAt < 0);
+        Say(900, 1300, "Press Q to blast through hard rock.", game.ThrowAt < 0);
         Say(1300, 1700, "Warm veins in the rock lead to the hearts.", placed + carried == 0);
         if (text == null || shown <= 0) return;
         float width = 7 * text.Length * .72f + 34;
-        _hud.Panel(new(middle - width / 2, 22, width, 22), new(Fade(Shade, shown), Fade(Edge, shown), .5f, 4));
-        Centered(middle, 27, text, _label with { Color = Fade(Ink, shown) });
+        float y = BagAbove ? 43 : 22;
+        _hud.Panel(new(middle - width / 2, y, width, 22), new(Fade(Shade, shown), Fade(Edge, shown), .5f, 4));
+        Centered(middle, y + 5, text, _label with { Color = Fade(Ink, shown) });
     }
 
     private void Result(ProjectGame game, float middle, float t)

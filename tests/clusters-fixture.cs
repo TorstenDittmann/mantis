@@ -108,26 +108,20 @@ public static partial class Program
     private const long Tight = 1 << 20;
 
     private static View _view = null!;
-    private static int _step, _settle, _quiet;
+    private static int _shot, _settle, _quiet;
 
     private static string? Walk(GpuHost host, Action<bool> draw)
     {
         draw(false);
         _settle++;
         var stats = _view.Stream.Stats;
-        bool rest = Rests.Contains(_step);
         _quiet = stats.Loading != 0 ? 0 : _quiet + 1;
-        if (!rest || !_view.Waits && _quiet < 3 && _settle < 5000)
-        {
-            if (rest) return null;
-            (_step, _settle, _quiet) = (_step + 5, 0, 0);
-            return null;
-        }
+        if (!_view.Waits && _quiet < 3 && _settle < 5000) return null;
         draw(true);
         string report = $$"""
-            {"step":{{_step}},"frames":{{_settle}},"active":{{(stats.Active ? "true" : "false")}},"budget":{{_view.Stream.GpuBytes}},"used":{{stats.UsedBytes}},"pool":{{stats.PoolBytes}},"lists":{{stats.ListBytes}},"details":{{_view.Details.Stats.GpuBytes}},"clusters":{{stats.Clusters}},"triangles":{{(stats.Active ? stats.Triangles : host.Triangles)}},"shadow":{{stats.ShadowTriangles}},"needed":{{stats.Needed}},"missing":{{stats.Missing}},"reads":{{stats.Reads}},"evicted":{{stats.Evicted}}}
+            {"step":{{Rests[_shot]}},"frames":{{_settle}},"active":{{(stats.Active ? "true" : "false")}},"budget":{{_view.Stream.GpuBytes}},"used":{{stats.UsedBytes}},"pool":{{stats.PoolBytes}},"lists":{{stats.ListBytes}},"details":{{_view.Details.Stats.GpuBytes}},"clusters":{{stats.Clusters}},"triangles":{{(stats.Active ? stats.Triangles : host.Triangles)}},"shadow":{{stats.ShadowTriangles}},"needed":{{stats.Needed}},"missing":{{stats.Missing}},"reads":{{stats.Reads}},"evicted":{{stats.Evicted}}}
             """.Trim();
-        (_step, _settle, _quiet) = (_step + 5, 0, 0);
+        (_shot, _settle, _quiet) = (_shot + 1, 0, 0);
         return report;
     }
 
@@ -151,7 +145,7 @@ public static partial class Program
             _view = new(mode);
             Renderer.Render(_view.Warm(1.5f));
         }
-        return Walk(Renderer.Host, _ => Renderer.Render(_view.At(_step, 1.5f))) ?? "";
+        return Walk(Renderer.Host, _ => Renderer.Render(_view.At(Rests[_shot], 1.5f))) ?? "";
     }
 #else
     public static void Main(string[] args)
@@ -162,16 +156,15 @@ public static partial class Program
             Measure(args[1], int.Parse(args[2]), int.Parse(args[3]));
             return;
         }
-        using var host = new NativeHost(480, 320, true, "Clusters", "review");
+        using var host = new NativeHost(192, 128, true, "Clusters", "review");
         Setup(host, args[0], indirect: false);
         _view = new(args[0]);
         host.Draw(_view.Warm(1.5f));
-        for (int shot = 0; shot < Rests.Length;)
+        while (_shot < Rests.Length)
         {
-            string file = $"{args[0]}-{shot}.png";
-            if (Walk(host, save => host.Draw(_view.At(_step, 1.5f), save ? file : null)) is not { } report) continue;
+            string file = $"{args[0]}-{_shot}.png";
+            if (Walk(host, save => host.Draw(_view.At(Rests[_shot], 1.5f), save ? file : null)) is not { } report) continue;
             Console.WriteLine(report);
-            shot++;
         }
     }
 

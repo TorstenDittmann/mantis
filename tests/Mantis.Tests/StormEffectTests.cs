@@ -106,6 +106,28 @@ public sealed class StormEffectTests
             i.Model.M24, new Vector3(i.Model.M21, i.Model.M22, i.Model.M23)))];
 
     [Fact]
+    public void DripsReturnAfterADryFrameAtTheSameEye()
+    {
+        var map = new RainMap(256);
+        var splashes = new RainSplashes();
+        var rain = new Weather { Rain = 1 };
+        var eye = new Vector3(0, 1.7f, 0);
+        var first = Yard(rain, eye, 12, map);
+        splashes.Draw(first);
+        int edges = splashes.Edges;
+        Assert.True(edges > 0);
+        var drops = Drops(first.Batches[^1]);
+        long tiles = map.DrawnTiles;
+        splashes.Draw(Yard(new Weather(), eye, 15, map));
+        Assert.Equal(0, splashes.Edges);
+        var again = Yard(rain, eye, 12, map);
+        splashes.Draw(again);
+        Assert.Equal(tiles, map.DrawnTiles);
+        Assert.Equal(edges, splashes.Edges);
+        Assert.Equal(drops, Drops(again.Batches[^1]));
+    }
+
+    [Fact]
     public void RainSplashesWhereItLands()
     {
         var map = new RainMap(512, .125f);

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
@@ -138,10 +139,10 @@ internal sealed class MorphSet
     }
 
     /// <summary>Move one bind vertex. The normal is not normalized, because skinning does that.</summary>
-    internal void Apply(int vertex, ReadOnlySpan<float> weights, ref Vector3 position, ref Vector3 normal)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal (Vector3 Position, Vector3 Normal) Apply(uint[] table, int vertex, ReadOnlySpan<float> weights, Vector3 position, Vector3 normal)
     {
         var (p, n) = (position, normal);
-        var table = Table;
         for (uint e = table[vertex]; e < table[vertex + 1]; e++)
         {
             var entry = table.AsSpan(_entries + (int)e * Stride, Stride);
@@ -151,9 +152,8 @@ internal sealed class MorphSet
             p += offset[0] * weight;
             n += offset[1] * weight;
         }
-        position = p;
         // A zero normal marks an unlit vertex. Opposing shapes that cancel a normal keep the authored one.
-        if (normal != Vector3.Zero && n.LengthSquared() > 1e-12f) normal = n;
+        return (p, normal != Vector3.Zero && n.LengthSquared() > 1e-12f ? n : normal);
     }
 
     /// <summary>Grow each joint's bind box by what the weighted shapes can add to it.</summary>
@@ -163,8 +163,10 @@ internal sealed class MorphSet
         {
             float weight = weights[r.Shape];
             if (weight == 0) continue;
-            min[r.Joint] += Vector3.Min(r.Min * weight, r.Max * weight);
-            max[r.Joint] += Vector3.Max(r.Min * weight, r.Max * weight);
+            var a = r.Min * weight;
+            var b = r.Max * weight;
+            min[r.Joint] += Vector3.Min(a, b);
+            max[r.Joint] += Vector3.Max(a, b);
         }
     }
 

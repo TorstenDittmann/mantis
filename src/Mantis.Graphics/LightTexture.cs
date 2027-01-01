@@ -11,7 +11,8 @@ public partial class GpuHost
     /// columns. The rain and then the snow heights of a <see cref="RainMap"/> follow, four to a texel, because
     /// mapped materials with their own textures have no sampler slot left for another image. The smoke maps of
     /// <see cref="SmokeShadowBuffer"/>, the map of cloud shadows <see cref="SnowTracks"/> and
-    /// <see cref="GroundMist"/>, two to a texel, come last.
+    /// <see cref="GroundMist"/>, two to a texel, come next. The patterns of lamps
+    /// stand at the end.
     /// </summary>
     private sealed class LightTexture
     {
@@ -23,6 +24,7 @@ public partial class GpuHost
         public long SnowVersion;
         public GroundMist? Mist;
         public int MistColumn;
+        public readonly LampPattern.Tile?[] Patterns = new LampPattern.Tile?[LampPattern.Limit];
     }
 
     private readonly LightTexture _lightData = new();
@@ -60,14 +62,17 @@ public partial class GpuHost
         var snow = _weather.Tracks;
         var mist = _atmosphere.Mist;
         if (rows == 0 && map == null && !smoke.Active && !clouds && snow == null && mist == null) return 0;
-        int width = MistColumn + (mist?.Side ?? 0) / 2;
+        int patternColumn = MistColumn + (mist?.Side ?? 0) / 2, patterns = lights.PatternSlots;
+        int width = patternColumn + (patterns + 1) / 2 * LampPattern.TileWidth;
         int height = Math.Max(Math.Max(rows, map?.Texels ?? 0), Math.Max(smoke.Active ? SmokeShadowBuffer.MaxRows : 0, Math.Max(clouds ? side : 0, Math.Max(snow?.Texels ?? 0, mist?.Side ?? 0))));
+        height = Math.Max(height, Math.Min(patterns, 2) * LampPattern.Side);
         if (width != target.Width || height > target.Rows)
         {
             ReleaseLightData(target);
             (target.Width, target.Rows) = (width, (height + 15) / 16 * 16);
             target.Texture = Texture(target.Width, target.Rows, GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
         }
+        lights.PlacePatterns(patternColumn);
         var pass = Require(BeginGPUCopyPass(commands));
         try
         {
@@ -81,6 +86,13 @@ public partial class GpuHost
             {
                 (target.Mist, target.MistColumn) = (mist, MistColumn);
                 CopyLightData(pass, target, MemoryMarshal.AsBytes(mist.Points), MistColumn, 0, mist.Side / 2, mist.Side);
+            }
+            for (int i = 0; i < patterns; i++)
+            {
+                if (lights.Patterns[i] is not { } tile || ReferenceEquals(target.Patterns[i], tile)) continue;
+                target.Patterns[i] = tile;
+                var (x, y) = LocalLightBuffer.PatternPlace(i);
+                CopyLightData(pass, target, MemoryMarshal.AsBytes(tile.Texels.AsSpan()), patternColumn + x, y, LampPattern.TileWidth, LampPattern.Side);
             }
             var (first, end) = smoke.Rows;
             if (end > first)
@@ -195,5 +207,6 @@ public partial class GpuHost
         target.Map = null;
         target.Snow = null;
         target.Mist = null;
+        Array.Clear(target.Patterns);
     }
 }

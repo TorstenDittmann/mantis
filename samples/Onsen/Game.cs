@@ -55,9 +55,11 @@ public sealed class ProjectGame : Game, ICheckpointableGame
     internal static float Lids(float seconds)
     {
         float shut = .12f;
-        foreach (float at in Blinks) shut = Max(shut, 1 - Ease(.05f, .14f, Abs(seconds - at)));
+        // The upper lid falls faster than it lifts. Hold the seal briefly.
+        foreach (float at in Blinks)
+            shut = Max(shut, Ease(at - .10f, at - .018f, seconds) * Ease(at + .19f, at + .026f, seconds));
         // It dozes off while the light is behind it.
-        return Max(shut, .55f * Ease(12.6f, 14, seconds) * Ease(16.4f, 15.6f, seconds));
+        return Max(shut, .86f * Ease(12.6f, 14, seconds) * Ease(16.4f, 15.6f, seconds));
     }
 
     /// <summary>Where the light stands: 0 in front and 1 behind.</summary>

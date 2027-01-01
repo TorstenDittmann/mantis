@@ -20,7 +20,14 @@ public sealed partial class ProjectGame
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _view ??= new(this);
-        var scene = _view.Draw(this, Spectator ?? (_phase == Phase.Title || Morning > 0 ? Idle(blend) : Shot(blend)), aspect, blend);
+        var camera = Spectator ?? (_phase == Phase.Title || Morning > 0 ? Idle(blend) : Shot(blend));
+        if (Spectator == null && aspect < 1.5f)
+        {
+            // Leave room beside the hunter for the landing point on squarer displays.
+            float extra = Math.Clamp((1.5f - aspect) * .38f, 0, .22f);
+            camera = camera with { FieldOfView = camera.FieldOfView + extra };
+        }
+        var scene = _view.Draw(this, camera, aspect, blend);
         if (Spectator == null) (_interface ??= new()).Draw(scene, this, aspect, blend);
         return scene;
     }
@@ -50,7 +57,22 @@ public sealed partial class ProjectGame
     {
         var (a, b) = (CameraBefore, Camera);
         var eye = Vector3.Lerp(a.Eye, b.Eye, blend);
-        var way = Vector3.Normalize(Vector3.Lerp(a.Way, b.Way, blend));
+        // A fast half-turn can collapse a linear blend to zero or flip the
+        // horizon over a pole. Travel around the horizon along the short arc.
+        float heading = Atan2(a.Way.X, -a.Way.Z);
+        float change = Atan2(b.Way.X, -b.Way.Z) - heading;
+        float yaw = heading + Atan2(Sin(change), Cos(change)) * blend;
+        float pitch = float.Lerp(Asin(Math.Clamp(a.Way.Y, -1, 1)), Asin(Math.Clamp(b.Way.Y, -1, 1)), blend);
+        var way = new Vector3(Sin(yaw) * Cos(pitch), Sin(pitch), -Cos(yaw) * Cos(pitch));
+        // The chord of a wide orbit can cross the hunter. Pull back along
+        // the same aim ray so a turn cannot turn into a one-frame close-up.
+        // Respect low ceilings and the deliberate close shots during a catch.
+        float pull = 1.3f - Vector3.Dot(_focus - eye, way);
+        if (pull > 0 && _stage < .01f && _down < .01f)
+        {
+            float room = _shell.Cast(eye, -way, pull, .17f);
+            eye -= way * Math.Clamp(room, 0, pull);
+        }
         float t = Tick - 1 + blend, roll = 0;
         var right = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY));
         void Shake(float much, float speed)
@@ -69,6 +91,8 @@ public sealed partial class ProjectGame
             eye.Y += .25f * Math.Clamp(d / 3, 0, 1);
             roll += .12f * Math.Clamp(d / 3, 0, 1);
         }
+        // The endpoints can both clear a door jamb while their chord cuts it.
+        eye = _shell.Free(eye, .12f);
         return new(eye, eye + way, float.Lerp(a.Fov, b.Fov, blend), roll);
     }
 
@@ -574,9 +598,10 @@ internal sealed class View
         {
             // A rim on the creature alone, so that its shape never drowns in the room behind it.
             var you = Vector3.Lerp(game.Creature.PlaceBefore.At, game.Creature.Place.At, blend) + game.You.Up * .4f;
-            var side = Vector3.Normalize(Vector3.Cross(back, Vector3.UnitY));
-            lights.Add(LocalLight.Point(you - back * 1.5f + side * .9f + new Vector3(0, 1.1f, 0), new Vector3(.55f, .75f, 1) * 2.2f, 5) with { Scatter = 0, Layers = Skin.Layer });
-            lights.Add(LocalLight.Point(you + back * 1.4f - side * 1.2f + new Vector3(0, .6f, 0), new Vector3(.5f, .62f, .8f) * .3f, 5) with { Scatter = 0, Specular = .3f, Layers = Skin.Layer });
+            var side = Vector3.Normalize(Vector3.Cross(back, Abs(back.Y) < .9999f ? Vector3.UnitY : Vector3.UnitZ));
+            var up = Vector3.Cross(side, back);
+            lights.Add(LocalLight.Point(you - back * 1.5f + side * .9f + up, new Vector3(.49f, .73f, 1) * 2.4f, 5) with { Scatter = 0, Layers = Skin.Layer });
+            lights.Add(LocalLight.Point(you + back * 1.4f - side * 1.2f + up * .6f, new Vector3(.5f, .62f, .8f) * .3f, 5) with { Scatter = 0, Specular = .3f, Layers = Skin.Layer });
         }
         _scene.LocalLights = [.. lights];
     }

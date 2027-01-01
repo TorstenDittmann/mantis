@@ -162,18 +162,18 @@ public sealed partial class LooseGround
     private static readonly (int X, int Z)[] Directions = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
 
     // Material leaves with its share of the packing, so what stays is as dense as before.
-    private static void Take(Block b, int i, int amount)
+    private void Take(Block b, int i, int amount)
     {
         int before = b.Amount[i], after = before - amount;
-        b.Amount[i] = (ushort)after;
+        SetAmount(b, i, (ushort)after);
         b.Packed[i] = (ushort)((long)b.Packed[i] * after / before);
         b.Pressed[i] = (ushort)Math.Max(0, b.Pressed[i] - amount);
         Loosen(b, i, amount);
     }
 
-    private static void Give(Block b, int i, int amount)
+    private void Give(Block b, int i, int amount)
     {
-        b.Amount[i] = (ushort)(b.Amount[i] + amount);
+        SetAmount(b, i, (ushort)(b.Amount[i] + amount));
         b.Pressed[i] = (ushort)Math.Max(0, b.Pressed[i] - amount);
         Loosen(b, i, amount);
     }

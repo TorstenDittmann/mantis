@@ -7,7 +7,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>mantis</ToolCommandName>
     <PackageId>Mantis.Cli.Local</PackageId>
-    <Version>0.4.0-beta.12</Version>
+    <Version>0.4.2</Version>
     <SdkFolder>tools/$(TargetFramework)/any/sdk</SdkFolder>
     <Description>Create, run, review and export Mantis games.</Description>
   </PropertyGroup>
@@ -25,17 +25,22 @@
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/accum.vert" LogicalName="accumulate-template.vert" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/wind.glsl" LogicalName="wind.glsl" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/season.glsl" LogicalName="season.glsl" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/Primitives/*.glsl" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Mantis.Rendering/vgpu-LICENSE.txt" LogicalName="vgpu-LICENSE.txt" />
     <!-- The guides for people who build games, not those about building or releasing the engine. See Guides.cs. -->
     <EmbeddedResource Include="../../docs/*.md" LogicalName="docs/%(Filename)%(Extension)"
-                      Exclude="../../docs/README.md;../../docs/progress.md;../../docs/maintainers.md;../../docs/releases.md;../../docs/reproducibility.md;../../docs/testing.md;../../docs/beta-record.md;../../docs/beta-2-record.md;../../docs/high-end-3d.md;../../docs/hardware-references.md;../../docs/route-checks.md;../../docs/iteration.md" />
+                      Exclude="../../docs/README.md;../../docs/progress.md;../../docs/maintainers.md;../../docs/releases.md;../../docs/reproducibility.md;../../docs/testing.md;../../docs/high-end-3d.md;../../docs/hardware-references.md;../../docs/route-checks.md;../../docs/iteration.md;../../docs/unreal-engine-review.md;../../docs/unreal-game-review.md" />
     <EmbeddedResource Include="../../examples/*.cs" LogicalName="examples/%(Filename)%(Extension)" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
   <!-- The packaged SDK has no CLI project to read its version from. -->
-  <Target Name="WriteSdkVersion" BeforeTargets="GenerateNuspec;_GetPackageFiles">
+  <Target Name="WriteSdkVersion" BeforeTargets="GenerateNuspec;_GetPackageFiles" DependsOnTargets="InitializeSourceControlInformation">
     <WriteLinesToFile File="$(IntermediateOutputPath)VERSION" Lines="$(Version)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)REVISION" Lines="$(SourceRevisionId)" Overwrite="true"
+                      WriteOnlyWhenDifferent="true" Condition="'$(SourceRevisionId)' != ''" />
     <ItemGroup>
       <None Include="$(IntermediateOutputPath)VERSION" Pack="true" PackagePath="$(SdkFolder)/" />
+      <None Include="$(IntermediateOutputPath)REVISION" Pack="true" PackagePath="$(SdkFolder)/" Condition="'$(SourceRevisionId)' != ''" />
     </ItemGroup>
   </Target>
   <!-- Ship the project runtime and host templates without a source checkout,
@@ -51,6 +56,7 @@
     <None Include="../../src/Mantis.Transport/*.cs;../../src/Mantis.Transport/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Transport/" />
     <None Include="../../src/Mantis.Headless/*.cs;../../src/Mantis.Headless/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Headless/" />
     <None Include="../../src/Mantis.Rendering/*.cs;../../src/Mantis.Rendering/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/" />
+    <None Include="../../src/Mantis.Rendering/vgpu-LICENSE.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/" />
     <None Include="../../src/Mantis.Rendering/Particles/*.cs;../../src/Mantis.Rendering/Particles/*.glsl;../../src/Mantis.Rendering/Particles/*.gz" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Particles/" />
     <None Include="../../src/Mantis.Rendering/Faces/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Faces/" />
     <None Include="../../src/Mantis.Rendering/Impacts/*.glsl;../../src/Mantis.Rendering/Impacts/*.gz" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Impacts/" />

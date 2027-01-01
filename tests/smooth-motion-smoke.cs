@@ -1,7 +1,7 @@
 // Draw every sample between two ticks, on the CPU. A picture at blend 0 must continue the previous tick's
 // picture, one at blend 1 must match a whole-tick capture, and one at .5 must differ from both while anything moves.
 // Usage: dotnet run tests/smooth-motion-smoke.cs [-- Sample ...]
-// CI headless -c Release: Check that every showcase moves smoothly between ticks
+// CI headless -c Release -- Outpost: Check motion between ticks at 60, 120 and 144 Hz
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Transport/Mantis.Transport.csproj
 #:property PublishAot=false
