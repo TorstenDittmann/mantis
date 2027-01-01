@@ -14,10 +14,10 @@ internal static class Jobs
     internal sealed record Row(string Id, string Title, string Do, Vector3 At, string Pay, int Danger, (float From, float To)? Hours) { public bool Begun { get; init; } }
     private static readonly Dictionary<string, (string Title, string Pay, int Danger)> Known = new()
     {
-        ["ape"] = ("To sit where the bride sits", "40 mon", 3), ["mill"] = ("The mill pond", "40 mon", 3), ["otama"] = ("A face at the windows", "30 mon", 1),
-        ["satori"] = ("A fire that burns alone", "its strength", 3), ["tengu"] = ("The monastery of the long wind", "its strength", 3), ["sarugami"] = ("The orchard of Tokowa", "paid in fruit", 2),
-        ["lord"] = ("The shut gate in the pass", "its strength", 4), ["roots"] = ("The hall of roots", "its strength", 2), ["temple"] = ("The drowned temple", "its strength", 2),
-        ["water"] = ("The bath of Yunomori", "60 mon", 4), ["seat"] = ("The pier of Amagaura", "40 mon", 1), ["ladle"] = ("What knocks in Amagaura", "nobody pays", 2),
+        ["ape"] = ("To sit where the bride sits", "40 mon", 3), ["mill"] = ("The mill pond", "40 mon, long breath", 3), ["otama"] = ("A face at the windows", "30 mon", 1),
+        ["satori"] = ("A fire that burns alone", "blows felt early", 3), ["tengu"] = ("The monastery of the long wind", "a long leap", 3), ["sarugami"] = ("The orchard of Tokowa", "paid in fruit", 2),
+        ["lord"] = ("The shut gate in the pass", "a stronger guard", 4), ["roots"] = ("The hall of roots", "a climbing rope", 2), ["temple"] = ("The drowned temple", "?", 2),
+        ["water"] = ("The bath of Yunomori", "60 mon, warm hands", 4), ["seat"] = ("The pier of Amagaura", "40 mon", 1), ["ladle"] = ("What knocks in Amagaura", "nobody pays", 2),
         ["board"] = ("New papers on the board", "see there", 0), ["let"] = ("House to let", "20 mon", 1), ["leaves"] = ("Somebody pays with leaves", "30 mon", 2), ["count"] = ("A rat in the loft", "60 mon", 2)
     };
 
@@ -25,7 +25,7 @@ internal static class Jobs
     internal static Row[] Of(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) return []; var feet = w.Hunter.Feet; string runs = w.Running?.Id ?? "";
-        return [.. Goals.Works(w).Where(t => Known.ContainsKey(t.Id)).Select(t => (t, k: Known[t.Id])).Select(x => new Row(x.t.Id, x.k.Title, Goals.Bare(x.t.Do), x.t.At, x.t.Id == "mill" && w.Fact("mill.terms") == "quiet" ? "20 mon" : x.k.Pay, x.k.Danger, x.t.Hours) { Begun = x.t.Id == runs || w.Fact("hunt." + x.t.Id) != "" }).OrderBy(r => Far(r.At, feet))];
+        return [.. Goals.Works(w).Where(t => Known.ContainsKey(t.Id)).Select(t => (t, k: Known[t.Id])).Select(x => new Row(x.t.Id, x.k.Title, Goals.Bare(x.t.Do), x.t.At, x.t.Id == "mill" && w.Fact("mill.terms") == "quiet" ? "20 mon, long breath" : x.k.Pay, x.k.Danger, x.t.Hours) { Begun = x.t.Id == runs || w.Fact("hunt." + x.t.Id) != "" }).OrderBy(r => Far(r.At, feet))];
     }
     internal static string Want(ProjectGame w) => w.Fact("goal.want");
     /// <summary>The one that the goal leads to now, chosen or not.</summary>
