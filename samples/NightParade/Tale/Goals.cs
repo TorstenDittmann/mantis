@@ -133,10 +133,10 @@ internal static class Goals
         (w, id) => Put(w, id, Great.Steps.Next(w, id)), // the great beasts, before the shorter lines of the open island
         Steps.Next,
         // The coast answers after the lines above, which know the way over the boards of the pier and down the stair of the temple.
-        (w, id) => Put(w, id, Coast.Steps.Next(w, id)),
+        (w, id) => Put(w, id, Coast.Steps.Next(w, id)), (w, id) => Put(w, id, Homes.LightTower.Next(w, id)),
     ];
     /// <summary>Stories that nobody pays for. They are asked for when somebody has chosen their place on the map, and when nothing greater is left.</summary>
-    private static readonly string[] Small = ["lantern", "wet", "silk", "gate", "watch", "nobody", "harp", "marsh", "saddle", "sister", "stones", "umbrellas", "salt", "rock", "net", "cave", "ferry", .. Hounds.Steps.Ids.Where(id => id != "fox")];
+    private static readonly string[] Small = ["lantern", "wet", "silk", "gate", "watch", "nobody", "harp", "marsh", "saddle", "sister", "stones", "umbrellas", "salt", "rock", "net", "cave", "ferry", "tower", .. Hounds.Steps.Ids.Where(id => id != "fox")];
     /// <summary>Of these, the leaps over the stones are only for whoever wants them.</summary>
     private static bool Hard(string id) => id is "stones";
     /// <summary>The usual shape of an answer.</summary>

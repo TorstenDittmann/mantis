@@ -12,7 +12,7 @@ namespace MantisProject.Coast;
 internal static class Drift
 {
     private static readonly Look Weed = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.040f, .046f, .022f, 1), 0, .45f) }, Rust = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.120f, .058f, .024f, 1), 0, .6f) };
-    private static readonly Look Shell = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.70f, .60f, .50f, 1), 0, .6f) }, Damp = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.105f, .090f, .080f, 1), 0, .55f) }, Heaped = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.300f, .255f, .200f, 1), 0, 1) };
+    internal static readonly Look Shell = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.70f, .60f, .50f, 1), 0, .6f) }, Damp = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.105f, .090f, .080f, 1), 0, .55f) }, Heaped = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.300f, .255f, .200f, 1), 0, 1) };
     private static readonly Look Grey = new("cedar", new Wear(.7f, .16f, .30f, .5f) { Uneven = 1, Relief = 1.2f, Tint = new(1.15f, 1.12f, 1.08f, 1) });
     private static readonly Vector3 Origin = Amagaura.On(0, 0, -30) with { Y = Isle.Sea };
     private static Vector3 At(float x, float z, float up = 0) { var p = Amagaura.On(x, 0, z); return p with { Y = Ground.Height(p.X, p.Z) + up } - Origin; }
