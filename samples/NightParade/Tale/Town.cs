@@ -96,7 +96,7 @@ internal sealed class Homecoming : Hunt
     public override Step[] Steps { get; } = [new("street", Street)];
     public override bool Ready(ProjectGame w) => w.Fact("hunt.wake") == "none" && w.Hour is > 5.4f and < 19.5f && Far(w.Hunter.Feet, Wake.On(14, 0)) < 26;
 
-    internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Well, Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
+    internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut, Arm, Open; public int Sits = -1, Knocks; public int Well, Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     /// <summary>A new game begins, and nothing of the last one may be left.</summary>
     internal static void Forget(ProjectGame w) { Games.Remove(w); }
@@ -118,12 +118,12 @@ internal sealed class Homecoming : Hunt
             w.Finish(Verdict.None); yield break;
         }
         n.With = false; bool friend = n.Door == "suma"; var door = friend ? Town.Suma : Town.Head; var street = Town.Out(friend); old.Goal = Ground.On(door + Scale(street, 1.3f)); old.Look = door;
-        t = 0; yield return () => ++t > 170; var o = n.Other = new(friend ? "suma" : "tadasuke", 0, 0, false); o.Feet = o.Before = door; o.Ahead = street; o.Look = old.Feet; string leaf = friend ? "door.23" : "door.31"; w.Facts[leaf] = "open"; w.Cue("door", door, .7f);
+        t = 0; yield return () => ++t > 130; var o = n.Other = new(friend ? "suma" : "tadasuke", 0, 0, false); o.Feet = o.Before = door; o.Ahead = street; o.Look = old.Feet; string leaf = friend ? "door.23" : "door.31"; w.Facts[leaf] = "open"; w.Cue("door", door, .7f);
         if (friend)
         {
             // Two old women look at each other. Then the door closes, and what comes after that needs its time.
-            t = 0; yield return () => { o.Look = old.Feet; return ++t > 260; }; n.Other = null; n.Shut = true; w.Facts.Remove(leaf); w.Cue("door", door, 1); t = 0; yield return () => { if (++t == 310) w.Cue("drawer", door, 1); return t > 560; };
-            n.Shut = false; w.Facts[leaf] = "open"; n.Other = o; w.Cue("door", door, .6f); t = 0; yield return () => ++t > 80; w.Speak("“You are late,” says Granny Suma.", 260); t = 0; yield return () => ++t > 240; old.Goal = door; t = 0; yield return () => ++t > 120; n.Old = n.Other = null; w.Facts.Remove(leaf); w.Cue("door", door, .6f);
+            t = 0; yield return () => { o.Look = old.Feet; return ++t > 180; }; n.Other = null; n.Shut = true; w.Facts.Remove(leaf); w.Cue("door", door, 1); t = 0; int late = 0; yield return () => { if (++t == 150) w.Cue("drawer", door, 1); if (n.Knocks == 2) late++; return t > 480 || late > 50; };
+            n.Shut = false; w.Facts[leaf] = "open"; n.Other = o; w.Cue("door", door, .6f); t = 0; yield return () => ++t > 80; n.Open = true; w.Speak("“You are late,” says Granny Suma.", 260); t = 0; yield return () => ++t > 240 || n.Arm && t > 110; n.Arm = true; old.Goal = door; t = 0; yield return () => ++t > 120; n.Old = n.Other = null; w.Facts.Remove(leaf); w.Cue("door", door, .6f);
             w.Facts["oyuki.home"] = "suma"; t = 0; yield return () => ++t > 300; if (Far(w.Hunter.Feet, door) < 9) w.Cue("old-laugh", door, .8f);
         }
         else
@@ -132,7 +132,7 @@ internal sealed class Homecoming : Hunt
             t = 0; yield return () => ++t > 260; n.Other = null; t = 0; yield return () => { if (++t is 60 or 135 or 235) w.Cue("page", door, t == 60 ? 1 : t == 135 ? .9f : .8f); return t > 360; }; n.Other = o; t = 0; yield return () => ++t > 70;
             w.Speak("He steps aside. It takes him a while.", 330); t = 0; yield return () => ++t > 300; old.Goal = door; t = 0; yield return () => ++t > 130; n.Old = n.Other = null; w.Facts.Remove(leaf); w.Cue("door", door, .5f); w.Facts["oyuki.home"] = "headman";
         }
-        t = 0; yield return () => ++t > 200; w.Finish(Verdict.None);
+        if (n.Sits >= 0) w.Dog.Leave(); t = 0; yield return () => ++t > 120; w.Finish(Verdict.None);
     }
 
     public override void Tick(ProjectGame w)
@@ -147,12 +147,22 @@ internal sealed class Homecoming : Hunt
             while (trail.Count > 1 && Far(trail[0], old.Feet) < .6f) trail.RemoveAt(0);
             old.Look = w.Hunter.Feet; old.Goal = Far(old.Feet, w.Hunter.Feet) > 2.3f ? trail[0] : null;
         }
+        // The dog sits down against her, and she bends to it until the door is open.
+        if (n.Sits >= 0 && !n.Arm) { var side = old.Feet + Scale(Right(old.Ahead), .62f); w.Dog.Visit(side, old.Feet, n.Sits > 50); if (w.Dog.Visits) n.Sits++; old.Bow += ((n.Sits > 40 && !n.Open ? .42f : 0) - old.Bow) * .05f; if (n.Sits > 40 && !n.Open) old.Look = w.Dog.Feet; } else if (n.Sits >= 0) { old.Bow *= .94f; w.Dog.Leave(); }
         old.Tick(); if (n.With && Far(old.Feet, w.Hunter.Feet) > 4) old.Feet = Ground.Walk(old.Feet, Scale(old.Ahead, .8f / 60), .22f); n.Other?.Tick();
     }
 
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {
-        var n = Of(w); if (n.Old is not { } old || n.Door != "") yield break;
+        var n = Of(w); if (n.Old is not { } old) yield break;
+        // At the door the hands have something to do, and whoever does it need not wait as long.
+        if (n.Door != "")
+        {
+            if (n.Sits < 0 && !n.Open && w.Dog.Mood is not Hounds.Dogs.Away && Far(w.Dog.Feet, w.Hunter.Feet) < 14) yield return new("home.dog", old.Feet + new Vector3(0, 1.0f, 0), "Send the dog to her side", g => { Of(g).Sits = 0; g.Cue("pant", g.Dog.Feet, .5f); }) { Reach = 3.2f };
+            else if (n.Shut && n.Knocks < 2) yield return new("home.again", Town.Knock(true), n.Knocks == 0 ? "Knock once more" : "Knock again, and louder", g => { Of(g).Knocks++; g.Cue("knock", Town.Suma, Of(g).Knocks == 1 ? .8f : 1.3f); }) { Reach = 3.0f };
+            else if (n.Open && !n.Arm) yield return new("home.arm", old.Feet + new Vector3(0, 1.0f, 0), "Hold out your arm to her for the step", g => { Of(g).Arm = true; g.Cue("cloth", g.Hunter.Eyes, .6f); g.Cue("arm-out", old.Feet + new Vector3(0, 1, 0), .8f); }) { Reach = 3.0f };
+            yield break;
+        }
         if (!n.With) { yield return new("home.with", old.Feet + new Vector3(0, 1.35f, 0), "Walk with her", g => Of(g).With = true) { Reach = 2.8f }; yield break; }
         if (n.Wait > 0) yield break;
         foreach (var (house, _) in Voices) if (!n.Shuts.Contains(house) && Homes.Momiji.Doors.FirstOrDefault(d => d.House == house) is { House: > 0 } d && Far(old.Feet, d.At) < 6) yield return new("home.door." + house, d.At + new Vector3(0, 1.3f, 0) - Scale(d.Out, .2f), "Knock for her", g => { var m = Of(g); m.Shuts.Add(house); m.House = house; m.Wait = 300; g.Cue("knock", d.At + new Vector3(0, 1.3f, 0), .9f); }) { Reach = 2.6f };

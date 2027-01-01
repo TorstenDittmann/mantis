@@ -456,7 +456,7 @@ public sealed partial class ProjectGame : MenuGame
     }
 
     /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
-    internal int Leafed, Spotted;
+    internal int Leafed, Spotted, Worked;
     /// <summary>The contract that has just ended and is painted on the scroll now, and for how long. See <see cref="Tale.Pages"/>.</summary>
     internal string Fresh = ""; internal int FreshTicks; private int _waits;
     /// <summary>A played recording hunts again and again. Whoever really plays goes out into the world.</summary>
@@ -480,7 +480,9 @@ public sealed partial class ProjectGame : MenuGame
     internal void Unroll()
     {
         (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Known(this); Spotted = Math.Max(0, Array.IndexOf(seen, Leaves.Bound(this, seen) ?? seen.MinBy(p => Far(p.At, Hunter.Feet))));
-        if (Leaves.Riddle(this) is { } riddle) (Leafed, Focus) = (Leaves.Names, Math.Clamp(riddle.Written, 0, riddle.Names.Length - 1)); else Leafed = Leaves.Map;
+        if (Leaves.Riddle(this) is { } riddle) (Leafed, Focus) = (Leaves.Names, Math.Clamp(riddle.Written, 0, riddle.Names.Length - 1)); else Leafed = Leaves.Map; Worked = Math.Max(0, Array.FindIndex(Jobs.Of(this), r => r.Id == Jobs.Leads(this)));
+        // The first time that the whole island is open, the scroll opens where one chooses.
+        if (Leafed == Leaves.Map && Chapter == Chapter.Free && Fact("hunt.home") == "none" && Fact("work.seen") == "") { Facts["work.seen"] = "1"; Leafed = Leaves.Work; }
         Cue("paper", Hunter.Eyes, .8f);
     }
     private void Leaf(PlayerCommand input)
@@ -493,11 +495,13 @@ public sealed partial class ProjectGame : MenuGame
             if (Leafed == Leaves.Names && (side == 0 || Focus + side >= 0 && Focus + side < names)) Focus = (Focus + side + down + names) % Math.Max(1, names);
             else if (side != 0) Leafed = Math.Clamp(Leafed + side, riddle == null ? Leaves.Map : Leaves.Names, Leaves.End(this));
             else if (Leafed == Leaves.Map && Leaves.Known(this).Length is > 0 and var places) Spotted = (Spotted + down + places) % places;
+            else if (Leafed == Leaves.Work && Jobs.Of(this).Length is > 0 and var works) { Worked = (Worked + down + works) % works; if (down != 0) Cue("paper", Hunter.Eyes, .3f); }
             if (leaf != Leafed) Cue("paper", Hunter.Eyes, .8f); else if (focus != Focus || spot != Spotted) Cue("paper", Hunter.Eyes, .3f);
         }
         _leaf = go;
         if ((input.Pressed & (Reload | Inventory | Aim | Crouch)) != 0) { Reading = false; Cue("paper", Hunter.Eyes, .5f); return; }
         if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump)) != 0 && Leafed == Leaves.Map && Chapter == Chapter.Free && Leaves.Known(this) is { Length: > 0 } known) Tale.Goals.Picks(this, known[Math.Clamp(Spotted, 0, known.Length - 1)].Id);
+        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump)) != 0 && Leafed == Leaves.Work && Jobs.Of(this) is { Length: > 0 } rows) Jobs.Choose(this, rows[Math.Clamp(Worked, 0, rows.Length - 1)].Id);
         if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) != 0 && Leafed == Leaves.Names && riddle is { Bar: "" }) riddle.Write(Focus);
     }
     internal void Write(int name)
