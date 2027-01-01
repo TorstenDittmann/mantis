@@ -10,6 +10,7 @@ namespace Mantis.Graphics;
 // the bind vertices, weights and shapes once per rig part and the palette and shape weights whenever they change. Before any pass
 // draws, one compute pass deforms each changed part into a vertex buffer owned by its pose, which every
 // pass then binds in place of the bind vertices. See docs/animation.md#gpu-skinning.
+// HairRibbons go through the same pass with a kernel of their own, which builds ribbons around guide points.
 public partial class GpuHost
 {
     private sealed class SkinTarget
@@ -29,7 +30,7 @@ public partial class GpuHost
     private readonly HashSet<GpuSkin> _frameSkinSet = new(ReferenceEqualityComparer.Instance);
     private readonly List<(GpuSkin Skin, SkinTarget Target)> _dispatches = [];
     private readonly HashSet<GpuSkin> _visibleSkins = new(ReferenceEqualityComparer.Instance);
-    private nint _skinPipeline;
+    private nint _skinPipeline, _ribbonPipeline;
     private long _skinFrame;
     private const int SkinGroup = 64, SkinRow = 65535;
 
@@ -127,14 +128,18 @@ public partial class GpuHost
                 target.Moved = true;
             }
 
-            _skinPipeline = _skinPipeline != 0 ? _skinPipeline : Kernel(ShaderText("skin.comp"), "main", 5, 1);
+            foreach (var (skin, _) in _dispatches)
+                if (skin.Ribbons != null && _ribbonPipeline == 0) _ribbonPipeline = Kernel(ShaderText("ribbons.comp"), "main", 5, 1);
+                else if (skin.Ribbons == null && _skinPipeline == 0) _skinPipeline = Kernel(ShaderText("skin.comp"), "main", 5, 1);
             var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));
             try
             {
-                BindGPUComputePipeline(pass, _skinPipeline);
+                nint bound = 0;
                 Span<nint> buffers = stackalloc nint[6];
                 foreach (var (skin, target) in _dispatches)
                 {
+                    nint pipeline = skin.Ribbons != null ? _ribbonPipeline : _skinPipeline;
+                    if (pipeline != bound) BindGPUComputePipeline(pass, bound = pipeline);
                     buffers[0] = _buffers[skin.BindStore].Handle;
                     buffers[1] = _buffers[skin.WeightStore].Handle;
                     buffers[2] = _buffers[skin.Palette].Handle;
@@ -228,10 +233,9 @@ public partial class GpuHost
         _skins.Clear();
         EndSkinFrame();
         SkinBytes = 0;
-        if (pipeline && _skinPipeline != 0)
-        {
-            ReleaseGPUComputePipeline(_device, _skinPipeline);
-            _skinPipeline = 0;
-        }
+        if (!pipeline) return;
+        if (_skinPipeline != 0) ReleaseGPUComputePipeline(_device, _skinPipeline);
+        if (_ribbonPipeline != 0) ReleaseGPUComputePipeline(_device, _ribbonPipeline);
+        _skinPipeline = _ribbonPipeline = 0;
     }
 }

@@ -19,6 +19,7 @@ namespace Mantis.Probe;
 // through six frames under two cached sun cascades, ambient occlusion and temporal anti-aliasing, holds the
 // third frame, and keeps a tenth character far outside every pass. Each character's instance array is reused
 // across frames, so a GPU pose would be kept in the static cascade cache if it were not a moving caster.
+// Each character of "check" also wears a plume of HairRibbons on its head, whose guides swing with the time.
 // "crowd" draws hundreds of independently animated characters and reports their cost.
 internal static partial class Program
 {
@@ -32,7 +33,36 @@ internal static partial class Program
     ], [0, 2, 1, 0, 3, 2]) { Material = new PbrMaterial(new(.45f, .42f, .38f, 1), 0, .85f) };
     private static readonly Instance[] GroundInstance = [new(Matrix4x4.Identity, Vector4.One)];
     private static readonly List<(SkinPose Pose, Instance[] Instances, float Offset)> Characters = [];
+    private static readonly List<(HairRibbons Hair, Vector3[] Points)> Plumes = [];
     private static string _mode = "";
+
+    private const int PlumeGuides = 5, PlumePoints = 10;
+
+    private static HairRibbons BuildPlume() => new(PlumeGuides, PlumePoints, 7,
+        new PbrMaterial(new(.5f, .12f, .08f, 1), 0, .5f), (guide, ribbon, point) =>
+        {
+            float v = point / (PlumePoints - 1f);
+            var (sin, cos) = MathF.SinCos(guide * 2.1f + ribbon * .9f + v);
+            var side = new Vector3(sin, 0, cos);
+            return new(side * (.02f + .05f * v), side, .018f * (1 - .7f * v), new(ribbon / 6f, v))
+            {
+                First = new(side * .02f * v, ribbon * 2.2f + 5 * v), Second = new(new(.05f * v, 0, 0), guide + 3 * v)
+            };
+        });
+
+    // Guides rise from the hat and fall over behind it, in the space of the head.
+    private static void Plume(Scene scene, int i, SkinPose pose, Instance[] instances, float time)
+    {
+        while (Plumes.Count <= i) Plumes.Add((BuildPlume(), new Vector3[PlumeGuides * PlumePoints]));
+        var (hair, points) = Plumes[i];
+        for (int k = 0; k < points.Length; k++)
+        {
+            float v = k % PlumePoints / (PlumePoints - 1f), x = (k / PlumePoints - 2) * .05f;
+            points[k] = new(x * (1 + v) + .12f * v * MathF.Sin(5 * time + 2 * v), .16f + .9f * v - 1.1f * v * v, .1f - .6f * v);
+        }
+        hair.Pose(points, pose.BoneWorld(3), -7 * time, 9 * time);
+        scene.Batches.Add(new(Posed(_mode) ? hair.Mesh : hair.Expand(), instances));
+    }
 
     private static Vertex Point(Vector3 position, Vector3 normal) => new(position, normal, Vector4.One, default);
 
@@ -190,10 +220,12 @@ internal static partial class Program
         };
         scene.Batches.Add(new(Ground, GroundInstance));
         long start = Stopwatch.GetTimestamp();
-        foreach (var (pose, instances, offset) in Characters)
+        for (int i = 0; i < Characters.Count; i++)
         {
+            var (pose, instances, offset) = Characters[i];
             if (mode != "bind") pose.Sample(Clip, time + offset);
             foreach (var mesh in pose.Meshes) scene.Batches.Add(new(mesh, instances));
+            if (check) Plume(scene, i, pose, instances, mode == "bind" ? 0 : time + offset);
         }
         PoseMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         return scene;

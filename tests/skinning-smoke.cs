@@ -1,7 +1,8 @@
 // Check GPU skinning and multi-mesh rigs against the CPU reference on the desktop and in the browser, then
 // measure a crowd of independently animated characters.
 //
-// The fixture draws a three-part rig (two skinned meshes with different palettes and a rigid hat, blending two shapes) deformed on
+// The fixture draws a three-part rig (two skinned meshes with different palettes and a rigid hat, blending two shapes) with a
+// plume of hair ribbons on the hat, deformed on
 // the CPU, deformed in the compute pass, and left at rest. The GPU frames must match the CPU frames through sun
 // cascades with a static cache, the camera depth prepass, ambient occlusion and temporal anti-aliasing, and their
 // motion vectors must agree. Unchanged poses must not be deformed again, and a character outside every pass must
@@ -18,7 +19,8 @@ const int Width = 384, Height = 256, Frames = 6;
 // pixel. Float rounding in the two deformations moves a few edge pixels.
 const int Threshold = 8;
 const double EdgeShare = .004;
-const int Parts = 3, Visible = 9, Characters = 10;
+// The plume counts as a part of its character.
+const int Parts = 4, Visible = 9, Characters = 10;
 string[] modes = ["gpu", "cpu", "bind"];
 
 int crowd = 300;
