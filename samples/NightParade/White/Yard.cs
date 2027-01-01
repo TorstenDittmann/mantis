@@ -45,7 +45,7 @@ internal static class Yard
     internal static float Lawn(float x, float z) { var at = Isle.Of("tokowa").At; float far = new Vector2(x - at.X, z - at.Z).Length(); return Math.Clamp((47 - far) / 4, 0, 1) * 1.4f; }
 
     /// <summary>The cherries between the houses. The oldest stood here before the village. How thick and how flat each one is.</summary>
-    private static readonly (float X, float Z, float Thick, float Tall)[] Grown = [(-1.5f, 13.5f, 1.45f, .74f), (-9.5f, -11.5f, 1.15f, .86f), (21.0f, -6.6f, 1.05f, .90f), (21.6f, 6.6f, .92f, .95f), (-34.0f, -1.5f, 1.2f, .82f), (1.5f, 36.0f, 1.1f, .88f)];
+    private static readonly (float X, float Z, float Thick, float Tall)[] Grown = [(-1.5f, 13.5f, 1.45f, .74f), (-9.5f, -11.5f, 1.15f, .86f), (22.4f, -4.4f, 1.05f, .90f), (21.6f, 6.6f, .92f, .95f), (-34.0f, -1.5f, 1.2f, .82f), (1.5f, 36.0f, 1.1f, .88f)];
 /// <summary>An old cherry has more than one stem. They grow out of one foot and make one crown.</summary>
     internal static PlacedPlant[] Cherries(float radius) => [.. Grown.SelectMany((t, i) => Enumerable.Range(0, t.Thick > 1.1f ? 3 : 2).Select(k =>
     {

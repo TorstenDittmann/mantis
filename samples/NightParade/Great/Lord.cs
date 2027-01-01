@@ -107,6 +107,8 @@ internal sealed class Lord : Foe
             var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Wide); }
         }
         if (Mood is not (Order.Sits or Order.Rises)) Feet = Guard.Beside(Feet, Wide);
+        // You cannot go out by the white door, so he does not stand in it either. He knelt there once where no blade reached him.
+        if (Mood is not (Order.Sits or Order.Rises) && Feet.Z > Castle.Hall.Z + 15) Feet = Feet with { Z = MathF.Max(Castle.Hall.Z + 15, Feet.Z - .08f) };
         Stand(); Shape();
     }
 

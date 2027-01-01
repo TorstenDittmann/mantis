@@ -88,6 +88,8 @@ internal abstract class Foe(int bones)
     public virtual bool Heeds => false;
     /// <summary>The dog goes at it without being told, when it comes near you.</summary>
     public virtual bool Worries => false;
+    /// <summary>How this one answers a lantern that is held up before it, see <see cref="Blade.Raised"/>, and what it does in the moment when the light reaches it.</summary>
+    public virtual Blade.Minds Minds => Blade.Minds.Nothing; public virtual void Lit() { }
     /// <summary>It looks round at this in the middle of its blow, and stands open for less than a second.</summary>
     public virtual void Startles(Vector3 at) { }
     /// <summary>Somebody else has struck while it was open, see <see cref="Blade.Called"/>. So many ticks of its opening come back, and the blade may take from it as much as if nobody had.</summary>

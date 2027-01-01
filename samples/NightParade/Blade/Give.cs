@@ -70,7 +70,7 @@ internal static class Give
     /// <summary>How far and where a foe gives way just now, level with the ground. Nothing for most of the time.</summary>
     public static Vector3 Push(Canvas canvas, ProjectGame game, Foe foe)
     {
-        if (foe.Recoils <= 0) return default; var push = Vector3.Zero;
+        if (foe.Recoils <= 0) return default; var push = Raised.Leans(canvas, game, foe);
         foreach (var b in game.Hunter.Felt)
         {
             if (b.Who != foe) continue; float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Lasts) continue;

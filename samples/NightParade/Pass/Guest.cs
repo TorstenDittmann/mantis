@@ -31,6 +31,9 @@ internal sealed class Guest : Foe
 
     public Guest(ProjectGame w, ColdWater.Now n, int seed) : base(5) { _w = w; _n = n; _dice = new SeededRandom(seed, 21); Health = 100; }
     public override bool Cuttable => false;
+    /// <summary>She is blind, and a flame before her is the sun. Whoever holds it up calls her.</summary>
+    public override Blade.Minds Minds => Mood is GuestMood.Kneels or GuestMood.Drinks or GuestMood.Freezes ? Blade.Minds.Nothing : Blade.Minds.Comes;
+    public override void Lit() { _w.Cue("her-draw", Head, .7f); _w.Once("She turns her face to your light as to the sun.", 200); if (Mood == GuestMood.Seeks) _wait = Math.Min(_wait, 50); }
     public override Vector3 Ink => new(.62f, .74f, .80f); public override bool Here => Mood != GuestMood.Gone;
     public override bool Hostile => Mood is not (GuestMood.Comes or GuestMood.Kneels or GuestMood.Drinks or GuestMood.Gone);
     public override bool Open => Mood is GuestMood.Holds or GuestMood.Bitten;
@@ -65,7 +68,7 @@ internal sealed class Guest : Foe
         (Vector3 At, float Score, string What)? best = null; var h = _w.Hunter;
         void Try(Vector3 at, float warm, string what) { float hides = 1 - .60f * Steam(at) * (1 - _n.Frost), score = warm * hides / (1 + .07f * Far(Flat(at), Flat(Feet))); if (score > .20f && (best is not { } b || score > b.Score)) best = (at, score, what); }
         if (_n.Stone is { } stone) Try(stone + new Vector3(0, .15f, 0), 4, "stone"); if (_n.Carries > 0) Try(Mine, 2.2f, "hunter");
-        var lamp = h.Lamp; if (lamp.Lit && lamp.Where != LampAt.Lost) Try(lamp.Yours ? Mine : lamp.At, lamp.Yours ? 1.1f : 1.5f, lamp.Yours ? "hunter" : "lamp");
+        var lamp = h.Lamp; if (lamp.Lit && lamp.Where != LampAt.Lost) Try(lamp.Yours ? Mine : lamp.At, lamp.Yours ? 1.1f + 1.1f * Blade.Raised.On(_w, this) : 1.5f, lamp.Yours ? "hunter" : "lamp");
         foreach (var (at, warm, _) in Breath.Hanging(_w)) Try(at, warm, "breath");
         if (_dog > 480) Try(_w.Dog.Feet + new Vector3(0, .5f, 0), 1.6f, "dog");
         // A body under winter clothes is warm only from close by. Whoever holds his breath is nearly nobody.

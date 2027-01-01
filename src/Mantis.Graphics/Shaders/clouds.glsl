@@ -45,11 +45,15 @@ float cloudPhase(float g, float c) {
 // Light that the clouds between two distances send to the eye, and the share of the light behind them that passes.
 vec4 marchClouds(vec3 eye, vec3 ray, vec2 span, float offset) {
     vec3 l = dot(SUN.xyz, SUN.xyz) > 1e-12 ? normalize(SUN.xyz) : vec3(0.);
-    float steps = floor(24. + 2. * FOG_LIGHT.z), facing = dot(ray, l);
+    float facing = dot(ray, l);
     vec3 sun = l.y > 0. ? 3.14159265 * FOG_LIGHT.x * SUN_LIGHT * smoothstep(0., .02, l.y) : vec3(0.);
     // Steps grow with the distance, as detail shrinks on screen, and are even where the whole layer is far away. Each is a
     // share of the distance from a point behind the start.
-    float reach = span.y - span.x, ratio = clamp(span.y / max(span.x, .02 * span.y), 1.01, 50.);
+    // A way through little cloud needs fewer: a quarter of a step is the shortest, and it dims what lies behind it by a
+    // twentieth at most and is small beside the heads of a cloud.
+    float reach = span.y - span.x, least = min(.2 / max(CLOUD_LAYER.w, 1e-6), .012 * CLOUD_MOTION.z);
+    float steps = clamp(reach / max(least, 1e-6), 6., floor(24. + 2. * FOG_LIGHT.z));
+    float ratio = clamp(span.y / max(span.x, .02 * span.y), 1.01, 50.);
     float behind = span.x - reach / (ratio - 1.), grow = pow(ratio, 1. / steps) - 1.;
     float t = span.x + offset * (span.x - behind) * grow;
     // Long steps look for clouds. Inside one they are four times shorter, from the last long step in clear air on.
