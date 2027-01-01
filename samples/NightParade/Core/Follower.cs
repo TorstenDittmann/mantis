@@ -31,7 +31,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
         if (goal?.Id == "ape.above" && game.Hunter.Act == Act.Ready) return goal.At is { } eyes ? Look(eyes, default) : default; // Stand still, and keep the eyes on it: it does what the line says, and nothing cleverer.
-        if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
+        if (game.Reading) return Scroll(goal); if (game.Running == null && goal?.Id.StartsWith("open.") == true && Blade.Nights.Of(game).Lost.Mood == Blade.Alone.Drills) return Does(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
         if (game.Hunter.Bow.Out && game.Rival == null && game.Tick % 40 == 0) return new(Held: Aim, Pressed: Aim); // The bow is put away when nothing is there to shoot at.
         if (game.Chapter is Chapter.Judge || game.Running?.Asks(game) == true && (game.Running.Choices(game) is not { } ends || ends[0].Do.StartsWith("[fire]"))) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
         if (goal.Do.StartsWith("Keep still while")) return default; return Does(goal);
@@ -48,14 +48,16 @@ internal sealed class Follower(ProjectGame game, int seed)
 
     private PlayerCommand Does(Tale.Goal goal)
     {
-        var h = game.Hunter; int beat = (int)(game.Tick % 30); int open = goal.Do.IndexOf('['); string key = open >= 0 ? goal.Do[(open + 1)..goal.Do.IndexOf(']')] : ""; PlayerButtons press = key switch { "look" => Interact, "scroll" => Reload, "fire" => Fire, "dog" => Vault, "charm" => Use, "rope" or "lamp" => Prone, "low" => Crouch, _ => goal.Do.Contains(" low") ? Crouch : None };
-        PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch || goal.Do.Contains("Hold") ? c with { Held = c.Held | press, Pressed = goal.Do.Contains("Hold") && game.Tick % 240 == 0 ? press : c.Pressed } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
+        var h = game.Hunter; int beat = (int)(game.Tick % 30); int open = goal.Do.IndexOf('['); string key = open >= 0 ? goal.Do[(open + 1)..goal.Do.IndexOf(']')] : ""; PlayerButtons press = key switch { "look" => Interact, "scroll" => Reload, "fire" => Fire, "dog" => Vault, "charm" => Use, "rope" or "lamp" => Prone, "low" => Crouch, "guard" when goal.Do.Contains("hold ") => Aim, _ => goal.Do.Contains(" low") ? Crouch : None };
+        PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch || goal.Do.Contains("Hold") || key == "guard" && goal.Do.Contains("hold ") ? c with { Held = c.Held | press, Pressed = goal.Do.Contains("Hold") && game.Tick % 240 == 0 ? press : c.Pressed } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
         if (goal.Id == "temple.strike") { bool lifts = Coast.Choir.Of(game).Lifts; if (!lifts) _saw = 0; else if (++_saw == 14) return new(Held: Interact, Pressed: Interact); return default; } // It sees the bell lift.
         if (key == "guard" && Coast.Skiff.Of(game).Aboard) return _hands.Think(); // The boat hook needs hands that see a ladle come up.
         if (Coast.Mine.Of(game) is { Aboard: true } mine) return Sculls(goal, mine, Press);
         if (goal.At is not { } at) return Press(default); float far = Far(at, h.Feet); bool offers = game.Offer != null || game.Near != null;
         var low = goal.Do.Contains(" low") || goal.Do.Contains("Crouch") ? new PlayerCommand(Held: Crouch) : default; // It stays low as long as the line says so.
         if (goal.Id.StartsWith("refuge") && far < 8 && Hounds.Refuge.Of(game) is { Fear: > .3f, Bolted: false }) return Look(at, low); // It sees the ears go up.
+        // Against the wind it stands with its face to it, and it raises the guard as soon as the wind takes its breath.
+        if (goal.Do.Contains("face to the wind") && (far < 1.2f || Blade.Saddle.Comes(game) < 70)) return Look(h.Eyes + Blade.Saddle.Ahead(Blade.Saddle.Stands + 2.6f) * 5, new(Held: Aim));
         // Told to stay, it stays. Told to turn its back, it does.
         if (!goal.Do.Contains(" go ") && new[] { "Stay", "Keep still", "Stand still", "Listen", "Wait" }.Any(x => goal.Do.StartsWith(x)) && far < 30 && (h.Seated || far < (goal.Do.StartsWith("Wait") ? 5 : 10))) return Look(at, press == Crouch ? new(Held: Crouch) : default); if (goal.Do.StartsWith("Turn your back")) return Look(at, default);
         // Whoever sits and is told to go somewhere stands up.
@@ -65,7 +67,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (key == "look" && offers && (far < 4.5f || far < 6.5f && game.Offer != null && Length(game.Offer.At - at) < .06f) && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && !game.Everything().Any(x => Length(x.At - at) < Math.Min(.5f, Length(game.Offer.At - at) - .02f)))) return Look(at, Press(low));
         // What lies lower than the edge one stands on, as a boat beside a pier, is looked at from there for a moment.
         if (key == "look" && !offers && (far < 2.4f && _out.Count == 0 || far < 6 && goal.Do.Contains("into your boat")) && at.Y < h.Eyes.Y - (far < 2.4f ? 2 : .5f) && (game.Tick - _still) % 480 is > 60 and < 240) return Look(at, default);
-        if (far < (goal.Corner ? .25f : key == "look" ? .9f : goal.Person != "" ? 2 : press != None ? goal.Do.Contains("nearer") ? 1.2f : 3.5f : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
+        if (far < (goal.Corner ? .25f : key == "look" ? .9f : goal.Person != "" ? 2 : press != None ? goal.Do.Contains("nearer") || goal.Do.Contains("close in front") ? 1.2f : 3.5f : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
         if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
         var to = Tale.Goals.Turn(game) ?? (far < 5 ? at : Tale.Goals.Ahead(game, 5) ?? at); float left = Tale.Goals.Left(game); if (goal.Id != _to || left < _best - .7f) (_to, _best, _bestAt) = (goal.Id, left, game.Tick); if (game.Tick - _bestAt > 60 * 6 && game.Tick % 60 == 0) { _out = Wanderer.Out(game, far < 14 ? at : Tale.Goals.Ahead(game, 14) ?? at); _outs = 0; _bestAt = game.Tick - 60 * 2; }

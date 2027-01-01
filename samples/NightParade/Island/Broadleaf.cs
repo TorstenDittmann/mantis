@@ -186,12 +186,12 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
             // Seeds of a sunflower from the top down, and each looks up and outward.
             float s = (q + .5f) / count, a = first + q * 2.39996f, far = .74f * Sqrt(s), high_ = .55f - 1.0f * s + .18f * dice.Around(), turn = dice.Next() * Tau; var out_ = new Vector3(Cos(a), 0, Sin(a)); var at = new Vector3(out_.X * far * wide, high_ * tall, out_.Z * far * wide);
             var up = Vector3.Normalize(Vector3.UnitY * (1 - stands * s) + out_ * (stands + .5f * s) + new Vector3(dice.Around(), .3f * dice.Around(), dice.Around()) * .55f); var x = Vector3.Normalize(Vector3.Cross(up, Abs(up.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(x, up); (x, y) = (x * Cos(turn) + y * Sin(turn), y * Cos(turn) - x * Sin(turn));
-            var cut = cuts[(int)(dice.Next() * (cuts.Length - .01f))]; float half = Min(.5f * size * wide, most) * dice.Between(.78f, 1.18f), tone = dice.Between(.88f, 1.12f); uint p = (uint)shape.Points;
+            var cut = cuts[(int)(dice.Next() * (cuts.Length - .01f))]; float half = Min(.5f * size * wide, most) * dice.Between(.78f, 1.18f), tone = dice.Between(.88f, 1.12f); uint p = (uint)shape.Points; var trim = Cuts.Of[cut];
             // Folded along its middle, so that it never vanishes when one looks along it. From afar nobody looks for that.
             for (int j = 0; j < 2; j++) for (int i = 0; i < 3; i += folds ? 1 : 2)
             {
-                float u = i - 1, v = 2 * j - 1; var local = at + (x * u + y * v) * half + up * ((u * v * twist - Abs(u) * .24f) * half); var (outward, open) = light(middle + local, Math.Clamp(local.Y / tall * .5f + .5f, 0, 1)); open *= tone;
-                shape.Point(middle + local, Vector3.Normalize(new Vector3(local.X / wide, local.Y / tall, local.Z / wide) * .8f + outward + up * .35f), new(open, open, open, 1), new(float.Lerp(cut.X, cut.Y, i / 2f), float.Lerp(cut.Z, cut.W, j)));
+                var uv = folds ? trim.Fold[j * 3 + i] : trim.Four[j == 0 ? i / 2 : 3 - i / 2]; float u = (uv.X - cut.X) / (cut.Y - cut.X) * 2 - 1, v = (uv.Y - cut.Z) / (cut.W - cut.Z) * 2 - 1; var local = at + (x * u + y * v) * half + up * ((u * v * twist - (folds ? Abs(u) : 1) * .24f) * half); var (outward, open) = light(middle + local, Math.Clamp(local.Y / tall * .5f + .5f, 0, 1)); open *= tone;
+                shape.Point(middle + local, Vector3.Normalize(new Vector3(local.X / wide, local.Y / tall, local.Z / wide) * .8f + outward + up * .35f), new(open, open, open, 1), uv);
             }
             if (folds) for (uint i = 0; i < 2; i++) { shape.Face(p + i, p + i + 3, p + i + 1); shape.Face(p + i + 1, p + i + 3, p + i + 4); } else { shape.Face(p, p + 2, p + 1); shape.Face(p + 1, p + 2, p + 3); }
         }

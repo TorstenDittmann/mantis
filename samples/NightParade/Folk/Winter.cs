@@ -141,6 +141,20 @@ internal static class Winter
         return new("straw", to.Done(), [head], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), to.At.Count)], []);
     }
 
+    /// <summary>What a bride wears over her hair: one piece of thick white silk, round over the crown and deep over the brow, so that nobody sees her face before the evening.</summary>
+    public static SkinPart Silk(int head, Matrix4x4 undo, int level)
+    {
+        const float High = .082f, Long = .345f; static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+        // From one edge beside the face round the back of the head to the other edge. Over the brow the two edges meet.
+        Vector3 On(float u, float t)
+        {
+            float y = t * Long, opens = 1.02f * Smooth(.118f, .200f, y), a = opens + (Tau - 2 * opens) * u, front = .5f + .5f * Cos(a), r = .156f * Pow(Min(1, t * 2.1f), .48f) * (1 - .20f * Smooth(.55f, 1, t)) + .0035f * Sin(a * 9 + 1) * t;
+            return Crown + new Vector3(Sin(a) * r * .88f, High - y + .012f * front * Smooth(0, .4f, t), Cos(a) * r * 1.02f - .010f + .016f * front * Smooth(.1f, .4f, t));
+        }
+        var to = new Sheaf(); to.Sheet(level switch { 0 => 72, 1 => 36, _ => 18 }, level switch { 0 => 30, 1 => 15, _ => 8 }, On, (u, v) => new Vector3(.40f, .38f, .34f) * (.90f + .10f * Smooth(0, .12f, Min(u, 1 - u))), true);
+        return new("silk", new Mesh([.. to.At], [.. to.Ix]) { Material = new(Vector4.One, 0, .62f) }, [head], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), to.At.Count)], []);
+    }
+
     /// <summary>Boots of plaited straw to the middle of the shin, with a rolled edge.</summary>
     public static IEnumerable<SkinPart> Boots(SkinnedModel body, Matrix4x4[] rest, int level)
     {

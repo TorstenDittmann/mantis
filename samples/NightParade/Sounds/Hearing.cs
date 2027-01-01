@@ -52,7 +52,7 @@ public sealed partial class ProjectGame
         Hounds.Nozuchi.Hear(this, name, at, strength);
         // Whoever stands at the oar goes along with the boat, but does not walk.
         if (name == "foot" && Coast.Mine.Of(this).Aboard) return;
-        (name, strength) = _meets.Of(this, name, at, strength); if (name == "last-blow") { _ended = _ear; _score.Won(); }
+        (name, strength) = _meets.Of(this, name, at, strength); if (name == "last-blow") { _ended = _ear; _score.Won(); } else if (name == "contract-taken") _asked.Taken();
         var layers = Layers.For(name == "foot" ? _rooms.Sole(this) : name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
         // Your own body sounds in your ears, not in front of you.
         float far = Length(at - Hunter.Eyes), wall = -1; 

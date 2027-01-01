@@ -191,6 +191,8 @@ internal sealed partial class Ape : Foe
                 if (_back) { if (Ticks > 28) Go(Mood.Stalk); }
                 else if (Ticks > 20) { if (far < 3.4f) { _combo = 1; Begin(_side > 0 ? Blow.HookLeft : Blow.HookRight); } else Go(Mood.Stalk); }
                 break;
+            // On its knees it turns to the one who beat it.
+            case Mood.Kneel: if (_game.Chapter == Chapter.Judge && Ticks > 4) Face(_game.KneltTo, .045f); break;
             case Mood.Flee: Flee(); break;
             case Mood.Climb: Climb(); break;
             case Mood.Perch: if (Hunts) Haunt(toward, far); else Lurk(toward); break;
