@@ -43,6 +43,7 @@ internal sealed partial class Likeness
         ["genzo"] = (new(.022f, .018f, .015f, .50f), new(.30f, .27f, .235f, .50f), new(.41f, .232f, .142f)),
         ["otama"] = (new(.016f, .012f, .010f, .36f), new(.25f, .24f, .22f, -.05f), new(.55f, .352f, .240f)),
         // The same face in the parade, with as little blood in it as the neck below it.
+        ["late"] = (new(.050f, .046f, .042f, .50f), new(.56f, .55f, .52f, .95f), new(.455f, .280f, .190f)), ["late-child"] = (new(.022f, .014f, .010f, .46f), new(.10f, .09f, .08f, -.60f), new(.51f, .316f, .208f)),
         ["wayfarer"] = (new(.022f, .017f, .014f, .42f), new(.30f, .29f, .275f, .36f), new(.50f, .312f, .208f)),
         ["bloodless"] = (new(.016f, .012f, .010f, .36f), new(.25f, .24f, .22f, -.05f), new(.445f, .372f, .310f)),
         // All of the wet row have one face, and hair that has not been dry for years.
@@ -185,6 +186,9 @@ internal sealed partial class Likeness
         // A robe that was white, and trousers of a blue that one sees only beside the white.
         ["priest"] = new(true, 1.06f, new(.47f, .455f, .42f, .84f), new(.52f, .51f, .48f, 0), new(3, .040f, .06f, 0), new(.17f, .22f, .27f, .82f), .96f, .99f, .95f, 1.05f),
         ["fuki"] = new(false, .90f, new(.050f, .050f, .056f, .92f), new(.115f, .115f, .12f, 0), new(1, .018f, .9f, 0), new(.045f, .040f, .040f, .86f), .90f, 1.0f, 1.0f, .97f, "shore"),
+        // A father and his child from another coast, who come home by the light of Amagaura. Homes.
+        ["late"] = new(true, .99f, new(.040f, .046f, .062f, .90f), new(.10f, .10f, .10f, 0), new(1, .020f, 1, 0), new(.070f, .055f, .040f, .86f), .94f, 1.02f, .97f, 1.03f, "ferry"),
+        ["late-child"] = new(true, .79f, new(.100f, .120f, .135f, .86f), new(.045f, .058f, .085f, 0), new(2, .019f, .9f, 0), new(.12f, .05f, .03f, .80f), 0.94f, 1.27f),
         ["yohei"] = new(true, .99f, new(.040f, .046f, .062f, .90f), new(.10f, .10f, .10f, 0), new(1, .020f, 1, 0), new(.070f, .055f, .040f, .86f), .94f, 1.02f, .97f, 1.03f, "hat"),
         // The maker of umbrellas: cotton that was grey, stiff with glue at the front, and sleeves that never come down.
         ["kasaji"] = new(true, 1.07f, new(.088f, .092f, .082f, .90f), new(.17f, .175f, .15f, 0), new(1, .020f, .9f, 0), new(.16f, .105f, .050f, .86f), .90f, .99f, .94f, 1.05f, "shore"),
@@ -254,6 +258,7 @@ internal sealed partial class Likeness
     {
         "mei" or "sango" => "kichi", "bloodless" => "otama", "drowned" or "frozen" => "heita", "roku" => "jinbei", "tome" => "toyo", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji",
         "front" => "isaku",
+        "late" => "yohei", "late-child" => "kichi",
         "mohei" => "denzo", "ofuku" => "toyo", "warashi" => "koyuki",
         "wayfarer" => "oyuki",
         "goro" => "yohei", "tami" => "tazu", "aunt" => "umeno", "carter" => "heita",
