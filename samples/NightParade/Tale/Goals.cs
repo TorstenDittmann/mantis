@@ -73,6 +73,8 @@ internal static class Goals
         var loft = Homes.Loft.Middle; if (goal is { At: { } far } && h.Feet.Y > Homes.Loft.Foot.Y + .5f && h.Feet.Y < loft.Y + 2 && Far(h.Feet, loft) < 6 && Far(far, loft) > 6 && Homes.Loft.Way(h.Feet, false) is { } down) goal = goal with { At = down + new Vector3(0, .3f, 0), Near = true, Corner = true };
         // And from the hall of the drowned temple by its stair.
         if (goal is { At: { } dry } && Coast.Sunken.In(h.Feet) is { Z: > -14 and < 38, X: > -16 and < 16 } deep && deep.Y < Coast.Sunken.Brim - .6f && Coast.Sunken.In(dry) is var there && (there.Y > Coast.Sunken.Brim - .6f || Length(there) > 60)) goal = goal with { At = Coast.Sunken.On(0, Coast.Sunken.Brim + .9f, 39.6f), Near = true, Corner = true };
+        // Down from the roof of the monastery by its nearest edge. Over the ridge nobody gets, and the mark must not call one there.
+        if (w.Running == null && w.Rival == null && goal is { At: { } below } && Far(below, h.Feet) > 20 && Homes.LongWind.Roof(h.Feet.X, h.Feet.Z) is { } tiles && h.Feet.Y > tiles - 1.5f) goal = goal with { At = Eave(h.Feet), Near = true, Corner = true };
         // Whoever sits in a bath or in a chair first has to get up.
         if (h.Seated && !Coast.Mine.Of(w).Aboard && w.Rival == null && goal is { At: { } off } && Far(off, h.Feet) > 5 && w.Everything().FirstOrDefault(x => (x.Id.EndsWith(".out") || x.Id.EndsWith(".up") || x.Id == "nobody.open") && Far(x.At, h.Feet) < 3.6f && x.When?.Invoke(w) != false) is { } gets) goal = new(gets.Id, "[look] " + gets.Text, gets.At) { Near = true };
         n.Goal = goal; if (goal?.At is not { } at) return; Lays(w, n, at, goal.Near || goal.Corner, goal.Corner);
@@ -80,6 +82,11 @@ internal static class Goals
         float left = Left(w); if (left < n.Best - 6) (n.Best, n.Since) = (left, w.Tick); if (w.Rival is { } foe) { if (foe.Health < n.Foe - 3) (n.Foe, n.Since) = (foe.Health, w.Tick); } if (w.Reading || h.Act == Act.Down) n.Since = w.Tick;
         // A place that one has chosen and reached is no goal any more, unless there is something to do.
         if (w.Fact("goal.pick") is { Length: > 0 } pick && goal.Id == "place." + pick && Far(Isle.Of(pick).At, h.Feet) < Math.Min(14, Isle.Of(pick).Radius)) { w.Facts.Remove("goal.pick"); w.Facts["goal.been." + pick] = "1"; n.Chose = pick; }
+    }
+    private static Vector3 Eave(Vector3 from)
+    {
+        for (float far = 1; far < 24; far += .5f) for (int i = 0; i < 16; i++) { var (x, z) = MathF.SinCos(i * MathF.PI / 8); var p = from + new Vector3(x * far, 0, z * far); if (Homes.LongWind.Roof(p.X, p.Z) == null) return p + new Vector3(x * .8f, 0, z * .8f); }
+        return from;
     }
     internal static string Bare(string text) => text.LastIndexOf(']') is >= 0 and var end && text.StartsWith('[') ? text[(end + 1)..].Trim() : text;
 

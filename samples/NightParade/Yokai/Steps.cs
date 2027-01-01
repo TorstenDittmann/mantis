@@ -33,7 +33,7 @@ internal static class Steps
         if (Over(now)) return w.Fact("mill.paid") == "" ? Soul(w, "miller", "Tell the miller that the pond is quiet, and take your pay [look]") : null;
         switch (now)
         {
-            case "": return w.Fact("mill.terms") == "" ? ("Take the paper of the mill pond from the board [look]", Town.Board(0, 1.50f)) : ("Walk to the mill", Isle.Of("mill").At);
+            case "": return w.Fact("mill.terms") == "" ? ("Take the paper of the mill pond from the board [look]", Town.Board(0, 1.50f)) : ("Go to the mill and ask the miller what is in his pond", Isle.Of("mill").At);
             case "asked": return Soul(w, "miller", "Talk to the miller [look]") ?? ("Knock at the miller's shutter [look]", MillHouse.Board);
             case "signs":
                 if (w.Fact("mill.dusk") == "1") return ("Wait on the log until it gets dark", pond);

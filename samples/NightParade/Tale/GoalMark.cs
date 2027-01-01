@@ -21,6 +21,10 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     /// <summary>The mark goes ahead of one on the road by so many metres, and stops at the goal.</summary>
     internal const float Leads = 38;
 
+    /// <summary>Who has to watch something already sees it. A mark would stand in front of it, and would call them there.</summary>
+    private bool Watches(Vector3 at) => _goal!.Do.StartsWith("Stay until") && Dot(game.Hunter.Sight, Unit(at - game.Hunter.Eyes)) > .8f;
+    private static bool Rests(Goal g) => g.Do.StartsWith("Stay") || g.Do.StartsWith("Listen");
+
     /// <summary>What is true for less than half a second is never written: nobody can read it, and it takes away the line that was there. What is asked at once comes at once.</summary>
     private bool Stays(Goal goal)
     {
@@ -32,7 +36,7 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     {
         var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || Great.Promise.Quiet(game) || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (!Stays(goal)) goal = _goal!; if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
         _shown = Math.Clamp(_shown + (quiet ? -5 : 2.5f) * pass, 0, 1); _line = Math.Clamp(_line + pass * 3, 0, 1); if (_shown <= 0 || _goal == null) return;
-        Says(w, pass); if (_goal.At is { } at) { Way(w, l, time); Mark(w, l, at, pass, time); }
+        Says(w, pass); if (_goal.At is { } at && !Watches(at)) { Way(w, l, time); Mark(w, l, at, pass, time); }
     }
 
     /// <summary>The line. Under it stands how one does it: the first time, and again after a minute in which nothing has gone on.</summary>
@@ -61,7 +65,7 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
         {
             "road" when !first && Hounds.Onward.Goal(game) != null => "Whistle [dog], and your dog runs ahead on the way",
             "road" => "Follow the red drops along the road. [move] Walk ~ [run] Run ~ [scroll] Map", "scroll" => "[scroll] opens and shuts the scroll. [look] writes a name",
-            "hand" => "Stand close to the mark, look at it and press [look]", _ => stands && g.At != null ? "Go to the red mark. It stands exactly where this can be done" : ""
+            "hand" => "Stand close to the mark, look at it and press [look]", _ when stands && Rests(g) => "You are in the right place. It goes on by itself", _ => stands && g.At != null ? "Go to the red mark. It stands exactly where this can be done" : ""
         };
     }
 
