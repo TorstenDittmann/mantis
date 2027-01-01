@@ -120,6 +120,7 @@ public partial class GpuHost
         _uiNeeded.Clear();
         _patches.Clear();
         EndSkinFrame();
+        CollectVisibleSkins(scene, plan);
         BeginResidentFrame();
         GeometryBytes = DepthIndexBytes = 0;
         bool depthGeometry = ReuseDepthVertices && scene.Lighting.HasValue &&
@@ -149,16 +150,24 @@ public partial class GpuHost
                         Queue(attributes, attributes == batch.Data ? InstanceData.RevisionOf(attributes) : 0);
                 }
             }
-            if (mesh.Skin is { } skin)
+            if (mesh.Skin is { } skin && _frameSkinSet.Add(skin))
             {
+                _frameSkins.Add(skin);
                 // The bind vertices above are the input. The palette and the shape weights are all that change per pose.
                 QueueStore(skin.WeightStore, 0);
-                int beforePalette = _direct;
-                Queue(skin.Palette, skin.Revision);
-                PaletteUploadBytes += _direct - beforePalette;
                 QueueStore(skin.MorphStore, 0);
-                Queue(skin.MorphWeights, skin.Morphs ? skin.Revision : 0);
-                QueueSkin(skin);
+                if (NeedsPose(skin))
+                {
+                    int beforePalette = _direct;
+                    Queue(skin.Palette, skin.Revision);
+                    PaletteUploadBytes += _direct - beforePalette;
+                    Queue(skin.MorphWeights, skin.Morphs ? skin.Revision : 0);
+                }
+                else
+                {
+                    KeepBuffer(skin.Palette);
+                    KeepBuffer(skin.MorphWeights);
+                }
             }
             if (batch.Lightmap is { } lightmap && lightmap.Source == _bakedLight)
             {
@@ -505,6 +514,15 @@ public partial class GpuHost
         if (known.Used == _uploads) return false;
         known.Used = _uploads;
         return true;
+    }
+
+    // Hold on to a buffer that no draw reads this frame, with the contents it has.
+    private void KeepBuffer(object key)
+    {
+        ref var known = ref CollectionsMarshal.GetValueRefOrNullRef(_buffers, key);
+        if (Unsafe.IsNullRef(ref known) || known.Used == _uploads) return;
+        known.Used = _uploads;
+        GeometryBytes += known.Bytes;
     }
 
     private bool Uses(object key) => _buffers.TryGetValue(key, out var buffer) ? buffer.Used == _uploads : _visible.Contains(key);

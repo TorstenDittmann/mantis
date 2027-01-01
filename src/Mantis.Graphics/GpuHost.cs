@@ -390,7 +390,7 @@ public partial class GpuHost : IDisposable
             UpdateLiveLight(commands, scene);
             CullResidents(commands);
             UpdateClusters(commands, scene, plan, fitCamera);
-            DeformSkins(commands, scene, plan);
+            DeformSkins(commands);
             ClearNewViewImages(commands);
             // Every vertex function that reads the wind shares this slot for the whole frame.
             PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
