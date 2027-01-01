@@ -30,7 +30,7 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
     public bool Bones => Name == "cedar-dead";
 
     /// <summary>Where the middle of the trunk stands at a height. Nothing that grows is quite straight.</summary>
-    private Vector3 Core(float y) { float t = y / Height; return new(.020f * Height * Sin(t * 2.6f + Seed) * t, y, .016f * Height * Sin(t * 3.4f + Seed * 2) * t); }
+    internal Vector3 Core(float y) { float t = y / Height; return new(.020f * Height * Sin(t * 2.6f + Seed) * t, y, .016f * Height * Sin(t * 3.4f + Seed * 2) * t); }
 
     private float Thick(float y, float around)
     {
