@@ -323,6 +323,40 @@ if (args is ["wayside"])
     foreach (var (r, s0, s1) in ((int, float, float)[])[(4, 840, 965), (8, 550, 612), (8, 720, 782)]) { var p = MantisProject.Hounds.Roadside.On(r, s0, -1.4f); bool stuck = false; for (float s = s0; s < s1; s += .5f) { var to = MantisProject.Hounds.Roadside.On(r, s, -1.2f); for (int i = 0; i < 40 && Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .1f; i++) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); stuck |= Exact.Far(Exact.Flat(p), Exact.Flat(to)) > 1.5f; } Is($"one walks past on road {r}", !stuck); }
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
+if (args is ["denafter"])
+{
+    // The den when one comes back, after each ending: one thing to do, and the answer behind one's back.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+    foreach (string end in (string[])["killed", "bound", "settled"])
+    {
+        Console.WriteLine($"-- {end}"); var g = new ProjectGame { Staged = "denafter:" + end }; g.Reset(); Step(g, 150); var fire = MantisProject.Tale.DenAfter.Fire; var start = g.Hunter.Feet; double yaw = g.Hunter.Yaw; Is(end == "killed" ? "it is cold" : "a fire burns", g.Fire == (end != "killed"));
+        void Put(Vector3 at, Vector3 to) { g.Hunter.Feet = g.Hunter.FeetBefore = Ground.On(at); var d = to - at; g.Hunter.Yaw = Math.Atan2(-d.X, -d.Z); Step(g, 3); } IEnumerable<Handle> Hands() => MantisProject.Tale.DenAfter.Handles(g);
+        bool Use() { var h = Hands().FirstOrDefault(); if (h == null) return false; var d = Exact.Unit(Exact.Flat(h.At - fire)); Put(Exact.Far(h.At, fire) < .5f ? fire + Exact.Scale(Exact.Unit(Exact.Flat(start - fire)), 1.9f) : h.At + Exact.Scale(d, .9f), fire); h = Hands().First(); float far = Vector3.Distance(h.At, g.Hunter.Eyes); Console.WriteLine($"    {h.Id}, {h.Text}, {far:0.0} m"); if (far > h.Reach) return false; h.Use(g); Step(g, 5); return true; }
+        Put(fire + Exact.Scale(Exact.Unit(Exact.Flat(start - fire)), 3), fire); Is("there is something to do", Use()); Step(g, 400); Is("nothing happens while one looks", g.Fact("den.answer") == ""); Put(MantisProject.Hounds.Sling.Mouth + new Vector3(0, 0, 1), MantisProject.Hounds.Sling.Mouth); Step(g, 200); Is("it is answered at the sling", g.Fact("den.answer") == "1");
+        Put(fire + Exact.Scale(Exact.Unit(Exact.Flat(start - fire)), 3), fire); Is(end == "settled" ? "nothing is left for who took" : "something stands there", Use() == (end != "settled")); Is("and that was all", !Hands().Any());
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+if (args is ["lamprow"])
+{
+    // Seven lanterns on an empty road: one lights them alone, shares them, or runs at the one who comes from the other end.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); }
+    ProjectGame New(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); Step(g, 150); return g; }
+    foreach (string way in (string[])["shared", "mine", "runs", "leaves"])
+    {
+        Console.WriteLine($"-- {way}"); var g = New("lamprow:road@20"); void Put(Vector3 at, Vector3 to) { g.Hunter.Feet = g.Hunter.FeetBefore = at; var d = to - g.Hunter.Eyes; g.Hunter.Yaw = Math.Atan2(-d.X, -d.Z); g.Hunter.Pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)); Step(g, 2); }
+        int Whose(int k) => MantisProject.Tale.LampRow.Whose(g, k); Vector3 Lamp(int k) => MantisProject.Tale.LampRow.At(k); Vector3 By(int k) => MantisProject.Hounds.Roadside.On(8, 372 + k * 11, k % 2 == 0 ? 1.5f : -1.5f);
+        void Light(int k) { Put(By(k), Lamp(k) + new Vector3(0, 1, 0)); var h = MantisProject.Tale.LampRow.Handles(g).FirstOrDefault(h => h.Id == "lamprow.light"); float far = h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes); Is($"lantern {k} can be lit from {far:0.0} m", h != null && far < h.Reach); h?.Use(g); Step(g, 200); }
+        Step(g, 60); Light(0); Is("the far end answers", Whose(6) == 2); if (way == "leaves") { Put(MantisProject.Hounds.Roadside.On(8, 180), Lamp(0)); Step(g, 10); Is("all dark again", Enumerable.Range(0, 7).All(k => Whose(k) == 0)); continue; }
+        if (way == "runs") { Put(By(6), Lamp(6)); Step(g, 5); Is("it goes out before one who runs there", Whose(6) == 0); continue; }
+        Light(1); Light(2); Is("three and three", Enumerable.Range(0, 7).Select(Whose).SequenceEqual([1, 1, 1, 0, 2, 2, 2]));
+        if (way == "mine") { Light(3); Is("all burn by one's own hand", g.Fact("lamprow") == "mine"); Console.WriteLine("    " + g.Line); continue; }
+        Put(By(3), Lamp(3) + new Vector3(0, 1, 0)); Step(g, 300); Is("not at once", g.Fact("lamprow") == ""); Step(g, 150); Is("who waits is met", g.Fact("lamprow") == "shared"); var oil = MantisProject.Tale.LampRow.Handles(g).FirstOrDefault(h => h.Id == "lamprow.oil"); Is("a bowl is left", oil != null && Vector3.Distance(oil.At, g.Hunter.Eyes) < oil.Reach); oil?.Use(g); Is("good oil", g.Hunter.Lamp.Rich && !MantisProject.Tale.LampRow.Handles(g).Any());
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["watch"])
 {
     // The last watchman, a night with him: one lies to him, says no, tells the truth, or goes down and answers from the tower. And what is left the evening after.
@@ -2207,7 +2241,7 @@ if (args is ["curve", ..])
 if (args is ["tools", ..])
 {
     // rounds.cs -- tools [runs] [id or id=stage ...]: is it ever worth it to leave the blade? Four players do what stands on the screen. One has only the blade, the others also shoot, throw the lantern, or send the dog, whenever that is possible. Prints the seconds of fighting, the damage, how often one went down, and how often the tool met somebody.
-    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; string[] ids = args.Length > 2 ? args[2..] : ["ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "soldiers=marsh:fight:south@22", "askers=longroads:ask:fight@21", "lost=longroads:fight@22", "wheel=longroads:wheel@21"], hands = ["blade", "bow", "lamp", "hold", "dog", "set"];
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; string[] ids = args.Length > 2 ? args[2..] : ["ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "soldiers=marsh:fight:south@22", "askers=longroads:ask:fight@21", "lost=longroads:fight@22", "wheel=longroads:wheel@21"], hands = ["blade", "bow", "lamp", "hold", "dog", "set", "call"];
     var cost = new (float Hurt, int Falls, int Ticks, int Uses, int Ends)[ids.Length, hands.Length, runs]; var all = from a in Enumerable.Range(0, ids.Length) from b in Enumerable.Range(0, hands.Length) from c in Enumerable.Range(0, runs) select (a, b, c);
     Parallel.ForEach(all, new() { MaxDegreeOfParallelism = 4 }, x =>
     {
@@ -2215,6 +2249,7 @@ if (args is ["tools", ..])
         var pilot = new Pilot(g, seed, .8f); var reads = new MantisProject.Blade.Reader("signs", seed); var guide = x.b == 0 ? null : new MantisProject.Blade.ToolGuide(hands[x.b], false); MantisProject.Blade.Landed? last = null; int bites = 0;
         while (g.Tick < 60 * 60 * (small ? 4 : 25) && over < 60 && g.Falls < 8 && fights < 60 * 60 * 8 && empty < 900)
         {
+            if (x.b == 6 && g.Tick % 60 == 30) foreach (string inside in (string[])["ape", "mill", "lantern"]) if (inside != id) g.Facts["hunt." + inside] = "bound";
             var c = pilot.Think(); var foe = g.Stage == Stage.Play && g.Hunter.Act != Act.Down && !g.Reading ? g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) : null; if (x.b == 1 && g.Stage == Stage.Play && g.Chapter != Chapter.Litter) { if (!g.Hunter.Bow.Owned) g.Hunter.Bow.Give(); if (foe == null && g.Hunter.Bow.Arrows < 7 && g.Tick % 60 == 0) g.Hunter.Bow.Arrows++; }
             if (foe != null) { fights++; empty = 0; c = guide?.Press(g, foe) ?? reads.Press(g, foe); } else if (small && fights > 0) empty++;
             g.StepCommand(c); if (g.Hunter.Others is [.., var now] && !Equals(now, last)) { last = now; if (now.By != MantisProject.Blade.Tool.Dog || now.Heavy) uses++; } if (g.Ape.Here && g.Dog.Turned + g.Dog.Bites > bites) { bites = g.Dog.Turned + g.Dog.Bites; uses++; }

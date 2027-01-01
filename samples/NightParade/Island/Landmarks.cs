@@ -146,7 +146,7 @@ internal static partial class Landmarks
     // ------------------------------ the lanterns of stone
 
     /// <summary>As high as a tall man. The large one is the same, three times.</summary>
-    private static readonly House Toro = new("sign-lamp", (m, _, _) =>
+    internal static readonly House Toro = new("sign-lamp", (m, _, _) =>
     {
         void Six(Look look, float y, Vector3? tint, params Vector2[] rows) => m.Turned(look, new(0, y, 0), rows, tint, 6, null, .015f); var grey = new Vector3(.95f, .97f, 1.05f);
         Six(Looks.Granite, -.8f, grey, new(.62f, 0), new(.62f, .86f), new(.50f, 1.02f), new(.30f, 1.10f)); m.Turned(Looks.Granite, new(0, .22f, 0), [new(.25f, 0), new(.21f, .10f), new(.20f, .45f), new(.25f, .50f), new(.25f, .58f), new(.20f, .63f), new(.21f, 1.0f), new(.26f, 1.08f)], grey, 12); Six(Looks.Granite, 1.28f, grey, new(.26f, 0), new(.50f, .12f), new(.52f, .22f), new(.40f, .25f));

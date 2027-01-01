@@ -550,7 +550,7 @@ internal sealed partial class Ape : Foe
     public override void Stabbed(int count) { Wound(Part.ForeR, 2.2f, Hand(true), "stab"); if (count >= 5) Release(true); }
 
     /// <summary>For the turntable: live one tick of a mood without a mind of its own.</summary>
-    internal void Study(Mood mood, Blow? blow, int ticks, int until)
+    internal void Study(Mood mood, Blow? blow, int ticks, int until, Vector3? watch = null)
     {
         Array.Copy(Body, Before, Bones);
         var old = Feet; (Mood, Blow, Ticks, _until) = (mood, blow, ticks, until);
@@ -561,7 +561,7 @@ internal sealed partial class Ape : Foe
         else if (mood == Mood.Attack && blow is { } b && ticks - Wind(b) is >= 0 and var t) { if (b.Name == "leap") { if (t < b.Strike + b.Recover) Leap(b, t); } else if (t <= b.Strike) Move(Ahead, b.Lunge * 60 / b.Strike); }
         _speed = Far(Feet, old) * 60;
         Pose(.2f);
-        Motion.Tick(this, Hunter.Eyes);
+        Motion.Tick(this, watch ?? Hunter.Eyes);
     }
 
     // ---------------------------------------------------------------- the body

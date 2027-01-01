@@ -30,29 +30,32 @@ internal static class Harbour
     internal static Vector3 LampAt => Up(0, Lamp, 0);
     internal static float Lit(ProjectGame w) => LightTower.Burns(w) * Dark(w.Hour);
 
-    private static Vector3 On(float x, float z, float up = 0) { var p = Amagaura.On(x, 0, z); return p with { Y = Ground.Height(p.X, p.Z) + up }; }
+    internal static Vector3 On(float x, float z, float up = 0) { var p = Amagaura.On(x, 0, z); return p with { Y = Ground.Height(p.X, p.Z) + up }; }
     private static Matrix4x4 Set(Vector3 at, float turn, float size = 1) => Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(Amagaura.Turn + turn) * Matrix4x4.CreateTranslation(at);
     private static float Dice(int k, uint row = 0) => Maker.Dice(k, 5200 + row);
 
     // ---------------------------------------------------------------- the huts
 
-    private static readonly (float X, float Z, float Wall)[] Sizes = [(3.3f, 1.8f, 2.05f), (2.1f, 1.9f, 2.0f), (1.95f, 2.2f, 4.3f)];
-    private static ThatchRoof Reed(int kind) { var (x, z, wall) = Sizes[kind]; float plate = Floor + wall; return new() { Long = x + .95f, Deep = z + 1.0f, Eave = plate + .08f, Ridge = plate + (kind == 0 ? 2.75f : 3.7f), Gable = plate + (kind == 0 ? 1.7f : 2.4f), Top = x - (kind == 0 ? 1.2f : .9f), Hand = .5f, Straw = Shed.Salted }; }
+    internal static readonly (float X, float Z, float Wall)[] Sizes = [(3.3f, 1.8f, 2.05f), (2.1f, 1.9f, 2.0f), (1.95f, 2.2f, 4.3f)];
+    internal static ThatchRoof Reed(int kind) { var (x, z, wall) = Sizes[kind]; float plate = Floor + wall; return new() { Long = x + .95f, Deep = z + 1.0f, Eave = plate + .08f, Ridge = plate + (kind == 0 ? 2.75f : 3.7f), Gable = plate + (kind == 0 ? 1.7f : 2.4f), Top = x - (kind == 0 ? 1.2f : .9f), Hand = .5f, Straw = Shed.Salted }; }
 
     private static readonly House[] Made = [.. Enumerable.Range(0, 3).Select(kind => new House("harbour-hut" + kind, (m, fine, _) => Hut(m, fine, kind), 6) { Plain = 34, Joined = 26 })];
     private static readonly House[] Panes = [.. Enumerable.Range(0, 3).Select(kind => new House("harbour-pane" + kind, (m, _, _) => { foreach (var (x, y, w, h) in Windows(kind)) m.Flat(Looks.Lit, new(x, y, Sizes[kind].Z + .055f), new(w, 0, 0), new(0, h, 0), Vector3.UnitZ); }, 1) { Throws = false })];
-    private static (float X, float Y, float W, float H)[] Windows(int kind) => kind switch { 0 => [(.55f, Floor + .62f, 1.9f, .95f)], 1 => [(-1.65f, Floor + .62f, 1.25f, .95f)], _ => [(-1.25f, Floor + 2.75f, 2.5f, .90f)] };
+    internal static (float X, float Y, float W, float H)[] Windows(int kind) => kind switch { 0 => [(.55f, Floor + .62f, 1.9f, .95f)], 1 => [(-1.65f, Floor + .62f, 1.25f, .95f)], _ => [(-1.25f, Floor + 2.75f, 2.5f, .90f)] };
 
-    private static void Hut(Maker m, Maker fine, int kind)
+    /// <param name="open">Whether one can go in: then the front has a real door and a real window, and the boards of the floor are laid by <see cref="Menders"/>.</param>
+    internal static void Hut(Maker m, Maker fine, int kind, bool open = false)
     {
         var (X, Z, wall) = Sizes[kind]; float plate = Floor + wall; int k = 0; Vector3 Tone(float a = .75f, float b = .5f) => new Vector3(1, .97f, .93f) * (a + b * Dice(++k + kind * 200));
         // Stilts, black as high as the sea ever came, with a cross between them.
         foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 4; i++) { float x = -X + i * 2 * X / 3; m.Log(Tar, new(x + .06f * (Dice(++k) - .5f), -1.3f, s * Z), new(x, Floor, s * Z), .17f, .14f, default, Tone(), .08f, 7); m.Stone(Looks.Field, new(x, .04f, s * Z), new(.72f, .40f, .66f), k, .8f, Tone(.6f, .3f), 7); }
         foreach (int s in (int[])[-1, 1]) m.Log(Tar, new(s * X, .1f, -Z), new(s * X, Floor - .1f, Z), .06f, .05f, default, null, .05f, 6);
-        m.Box(Tar, new(2 * X + .5f, .16f, 2 * Z + .5f), new Vector3(0, Floor - .06f, 0), new(.9f)); m.Box(Post, new(2 * X, .10f, .95f), new Vector3(0, Floor - .02f, Z + .66f), new(1.1f));
+        if (!open) m.Box(Tar, new(2 * X + .5f, .16f, 2 * Z + .5f), new Vector3(0, Floor - .06f, 0), new(.9f)); m.Box(Post, new(2 * X, .10f, .95f), new Vector3(0, Floor - .02f, Z + .66f), new(1.1f));
         // Boards that stand, each of its own width and age, and a rail that holds them.
-        void Side(Vector3 a, Vector3 b, Vector3 out_) { float l = Vector3.Distance(a, b), t = 0; var way = (b - a) / l; while (t < l - .05f) { float w = MathF.Min(.24f + .16f * Dice(++k), l - t); var p = a + way * (t + w / 2) + out_ * .02f * Dice(k, 1); m.Timber(Tar, p with { Y = Floor }, p with { Y = plate - .03f * Dice(k, 2) }, w - .012f, .05f, way, Tone(.62f, .75f), .004f); t += w; } foreach (float y in (float[])[.35f, .97f]) m.Timber(Post, a + out_ * .06f + new Vector3(0, float.Lerp(Floor, plate, y), 0), b + out_ * .06f + new Vector3(0, float.Lerp(Floor, plate, y), 0), .10f, .06f, Vector3.UnitY, Tone()); }
-        Side(new(-X, 0, Z), new(X, 0, Z), Vector3.UnitZ); Side(new(-X, 0, -Z), new(X, 0, -Z), -Vector3.UnitZ); Side(new(X, 0, -Z), new(X, 0, Z), Vector3.UnitX); Side(new(-X, 0, -Z), new(-X, 0, Z), -Vector3.UnitX);
+        float door = kind == 0 ? -1.5f : kind == 1 ? .85f : 0; void Side(Vector3 a, Vector3 b, Vector3 out_, float low = Floor, float high = 0) { bool whole = high == 0; if (whole) high = plate; float l = Vector3.Distance(a, b), t = 0; var way = (b - a) / l; while (t < l - .05f) { float w = MathF.Min(.24f + .16f * Dice(++k), l - t); var p = a + way * (t + w / 2) + out_ * .02f * Dice(k, 1); m.Timber(Tar, p with { Y = low }, p with { Y = high - .03f * Dice(k, 2) }, w - .012f, .05f, way, Tone(.62f, .75f), .004f); t += w; } if (whole) foreach (float y in (float[])[.35f, .97f]) m.Timber(Post, a + out_ * .06f + new Vector3(0, float.Lerp(Floor, plate, y), 0), b + out_ * .06f + new Vector3(0, float.Lerp(Floor, plate, y), 0), .10f, .06f, Vector3.UnitY, Tone()); }
+        if (!open) Side(new(-X, 0, Z), new(X, 0, Z), Vector3.UnitZ);
+        else { var (wx, wy, ww, wh) = Windows(kind)[0]; void Front(float x0, float x1, float low = Floor, float high = 0) => Side(new(x0, 0, Z), new(x1, 0, Z), Vector3.UnitZ, low, high); Front(-X, door - .5f); Front(door - .5f, door + .5f, Floor + 1.88f, plate); Front(door + .5f, wx); Front(wx, wx + ww, Floor, wy); Front(wx, wx + ww, wy + wh, plate); Front(wx + ww, X); }
+        Side(new(-X, 0, -Z), new(X, 0, -Z), -Vector3.UnitZ); Side(new(X, 0, -Z), new(X, 0, Z), Vector3.UnitX); Side(new(-X, 0, -Z), new(-X, 0, Z), -Vector3.UnitX);
         foreach (int a in (int[])[-1, 1]) foreach (int b in (int[])[-1, 1]) m.Timber(Post, new(a * X, Floor, b * Z), new(a * X, plate + .1f, b * Z), .20f, .20f, Vector3.UnitX, Tone(), .006f);
         // The frame of the window, its bars, and the shutter that a stick holds up over it.
         foreach (var (x, y, w, h) in Windows(kind))
@@ -60,7 +63,7 @@ internal static class Harbour
             float z = Z + .08f; foreach (float v in (float[])[y - .05f, y + h + .05f]) m.Timber(Post, new(x - .1f, v, z), new(x + w + .1f, v, z), .11f, .10f, Vector3.UnitY, new(.8f)); int n = (int)(w / .42f); for (int i = 0; i <= n; i++) m.Timber(Post, new(x + w * i / n, y, z), new(x + w * i / n, y + h, z), i is 0 || i == n ? .11f : .055f, .08f, Vector3.UnitX, new(.75f));
             m.Box(Tar, new(w + .25f, .05f, .85f), Matrix4x4.CreateTranslation(0, 0, .42f) * Matrix4x4.CreateRotationX(.42f) * Matrix4x4.CreateTranslation(x + w / 2, y + h + .16f, Z + .06f), new(1.15f)); m.Log(Post, new(x + w * .8f, y, z), new(x + w * .8f, y + h - .15f, Z + .75f), .025f, .02f, default, null, 0, 5);
         }
-        float door = kind == 0 ? -1.5f : kind == 1 ? .85f : 0; m.Box(Looks.Rubbed, new(.95f, 1.78f, .07f), new Vector3(door, Floor + .91f, Z + .06f), new(.55f, .46f, .40f)); foreach (int s in (int[])[-1, 1]) m.Timber(Post, new(door + s * .52f, Floor, Z + .08f), new(door + s * .52f, Floor + 1.88f, Z + .08f), .10f, .10f, Vector3.UnitX, new(.8f)); m.Timber(Post, new(door - .62f, Floor + 1.88f, Z + .08f), new(door + .62f, Floor + 1.88f, Z + .08f), .12f, .12f, Vector3.UnitY, new(.8f));
+        if (!open) m.Box(Looks.Rubbed, new(.95f, 1.78f, .07f), new Vector3(door, Floor + .91f, Z + .06f), new(.55f, .46f, .40f)); foreach (int s in (int[])[-1, 1]) m.Timber(Post, new(door + s * .52f, Floor, Z + .08f), new(door + s * .52f, Floor + 1.88f, Z + .08f), .10f, .10f, Vector3.UnitX, new(.8f)); m.Timber(Post, new(door - .62f, Floor + 1.88f, Z + .08f), new(door + .62f, Floor + 1.88f, Z + .08f), .12f, .12f, Vector3.UnitY, new(.8f));
         for (int i = 0; i < 3; i++) m.Timber(Post, new(door - .5f, Floor - .26f - i * .27f, Z + 1.28f + i * .30f), new(door + .5f, Floor - .26f - i * .27f, Z + 1.28f + i * .30f), .30f, .06f, Vector3.UnitZ, Tone());
         var roof = Reed(kind); roof.Build(m, fine, 60); Shed.Forks(m, fine, roof, 60 + kind * 7);
         // A net dries on the side to the sea, and what a day needs stands before the wall.
@@ -153,7 +156,7 @@ internal static class Harbour
 
     public static void Solids(Plan plan)
     {
-        var none = new Vector4(1, 1, 1, 0); foreach (var (x, z, turn, kind, size) in Huts) { var (X, Z, wall) = Sizes[kind]; var at = On(x, z); plan.Box(at - new Vector3(0, 1, 0), new Vector3(2 * X + .3f, Floor + wall + (kind == 0 ? 3.4f : 4.4f), 2 * Z + .3f) * new Vector3(size, 1, size), Amagaura.Turn + turn, none); var step = Vector3.Transform(new(0, 0, Z + .75f), Set(at, turn, size)); plan.Box(step with { Y = at.Y - 1 }, new(2 * X * size, 1 + Floor * size, 1.15f * size), Amagaura.Turn + turn, none); }
+        var none = new Vector4(1, 1, 1, 0); foreach (var (x, z, turn, kind, size) in Huts.Where((_, i) => i != Menders.Hut)) { var (X, Z, wall) = Sizes[kind]; var at = On(x, z); plan.Box(at - new Vector3(0, 1, 0), new Vector3(2 * X + .3f, Floor + wall + (kind == 0 ? 3.4f : 4.4f), 2 * Z + .3f) * new Vector3(size, 1, size), Amagaura.Turn + turn, none); var step = Vector3.Transform(new(0, 0, Z + .75f), Set(at, turn, size)); plan.Box(step with { Y = at.Y - 1 }, new(2 * X * size, 1 + Floor * size, 1.15f * size), Amagaura.Turn + turn, none); }
         var foot = On(Light.X, Light.Y); plan.Box(foot - new Vector3(0, 1.5f, 0), new(5.6f * Grand, 1.5f + Foot * Grand, 5.6f * Grand), Amagaura.Turn, none); plan.Box(foot, new(3.0f * Grand, Deck * Grand - .4f, 3.0f * Grand), Amagaura.Turn, none);
         // Up there: the boards of the gallery, the room of the lamp, and the rail, open where the ladder ends.
         plan.Box(Up(0, Deck - .10f, 0), new(3.9f * Grand, .165f * Grand, 3.9f * Grand), Amagaura.Turn, none); plan.Box(Up(0, Deck, 0), new(2.0f * Grand, 3.6f, 2.0f * Grand), Amagaura.Turn, none);
@@ -184,7 +187,7 @@ internal static class Harbour
         var mid = Amagaura.On(0, 0, -50); float away = Vector3.Distance(canvas.Eye, mid); if (away > 560 || !canvas.Sees(mid, 70, 560)) return; float t = canvas.Time, dark = Dark(w.Hour); var warm = new Vector3(1, .56f, .24f); _lit.Clear();
         for (int i = 0; i < Huts.Length; i++)
         {
-            var (x, z, turn, kind, size) = Huts[i]; var at = Set(On(x, z), turn, size); if (!canvas.Sees(at.Translation + new Vector3(0, 3, 0), 7, 420)) continue; Made[kind].Draw(canvas, at, copy: i);
+            var (x, z, turn, kind, size) = Huts[i]; var at = Set(On(x, z), turn, size); if (!canvas.Sees(at.Translation + new Vector3(0, 3, 0), 7, 420)) continue; if (i != Menders.Hut) Made[kind].Draw(canvas, at, copy: i); else if (Vector3.Distance(canvas.Eye, at.Translation) < Menders.Real) continue;
             // One goes to bed early, one never.
             float own = Dice(i, 13), burns = i == 3 ? dark : dark * Math.Clamp((21.3f + 2.2f * own - (w.Hour < 12 ? w.Hour + 24 : w.Hour)) * 3, 0, 1); if (w.Hour < 12) burns = MathF.Max(burns, dark * Math.Clamp((w.Hour - 4.4f - own) * 3, 0, 1)); float far = Vector3.Distance(canvas.Eye, at.Translation); if (far > 260) continue;
             Panes[kind].Draw(canvas, at, RenderPass.Color, copy: i, light: .25f + .60f * burns); if (burns <= .02f || far > 90) continue; var (wx, wy, ww, wh) = Windows(kind)[0]; canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new(wx + ww / 2, wy + wh * .4f, Sizes[kind].Z + .9f), at), warm * (.55f * burns * (1 + .04f * Sin(t * 7 + i))), 8, false) with { Falloff = 1.3f, Scatter = .15f });
