@@ -313,6 +313,9 @@ public partial class GpuHost
 
     private nint PreviousBuffer(object current, object? replaced)
     {
+        // A new history has no previous frame. The old contents belong to the shot before it, and the next frame would
+        // compare its own motion with a jump between the two.
+        if (_temporal.Reset) return _buffers[current].Handle;
         if (replaced != null && !ReferenceEquals(replaced, current) && _buffers.TryGetValue(replaced, out var old))
             return old.Handle;
         if (_changedThisFrame.Contains(current) && _previousBuffers.TryGetValue(current, out var copy)) return copy.Handle;

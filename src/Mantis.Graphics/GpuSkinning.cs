@@ -60,7 +60,7 @@ public partial class GpuHost
     {
         if (mesh.Skin is not { } skin) return PreviousBuffer(mesh.VertexStore, null);
         var target = _skins[skin];
-        return target.Moved ? target.Previous : target.Output;
+        return target.Moved && !_temporal.Reset ? target.Previous : target.Output;
     }
 
     private nint SkinBuffer(int size) => Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
