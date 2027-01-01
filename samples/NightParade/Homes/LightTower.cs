@@ -159,10 +159,15 @@ internal static class LightTower
         if (n.Lands && home < 1.2f) { w.Facts["tower.led"] = w.Facts["tower.gift"] = Night(w).ToString(); n.Fast = 0; w.Cue("tower-lands", n.Boat + new Vector3(0, 1.0f, 0), 1); w.Speak("“Home,” says somebody down on the sand.", 300); return; }
         for (int i = 0; i < n.Sea.Length; i++) Swims(w, n, n.Sea[i], i, sea, home);
     }
+    /// <summary>Whether the white rocks of the island of birds stand between the tower and this place. Nobody can light what cannot be seen.</summary>
+    internal static bool Hidden(Vector3 at)
+    {
+        var way = Flat(at - Harbour.LampAt); var rock = Flat(Coast.Birds.Middle - Harbour.LampAt); float far = Length(way), along = Dot(rock, way) / far; return along < far && Length(rock - Scale(way, along / far)) < 15;
+    }
     /// <summary>They come up beside the way, round and black, and look at the tower. The light sends them down. Whoever is left alone takes hold of the stern.</summary>
     private static void Swims(ProjectGame w, Now n, Head one, int i, float sea, float home)
     {
-        if (one.Down) { one.Holds = false; one.Up = MathF.Max(0, one.Up - .022f); if (n.Lands || home < 45 || n.Rowed < 12 + 22 * i || one.Rests-- > 0 || n.Fast < .8f) return; var ahead = new Vector3(MathF.Sin(n.Heads), 0, MathF.Cos(n.Heads)); int side = ((n.Out / 60 + i) & 1) * 2 - 1; var at = n.Boat + Scale(ahead, 13) + Scale(Right(ahead), side * 20); if (Shallow(at, sea) || Ground.Height(at.X, at.Z) > sea - 2) { one.Rests = 60; return; } (one.At, one.Down, one.Lit) = (at with { Y = sea }, false, 0); w.Cue("tower-head", at, .9f); if (w.Fact("tower.heads") == "") { w.Facts["tower.heads"] = "1"; w.Tell("Something puts its head out of the water beside them. Hold the light on it.", 360); } return; }
+        if (one.Down) { one.Holds = false; one.Up = MathF.Max(0, one.Up - .022f); if (n.Lands || home < 45 || n.Rowed < 12 + 22 * i || one.Rests-- > 0 || n.Fast < .8f) return; var ahead = new Vector3(MathF.Sin(n.Heads), 0, MathF.Cos(n.Heads)); int side = ((n.Out / 60 + i) & 1) * 2 - 1; var at = n.Boat + Scale(ahead, 13) + Scale(Right(ahead), side * 20); if (Shallow(at, sea) || Ground.Height(at.X, at.Z) > sea - 2 || Hidden(at)) { one.Rests = 60; return; } (one.At, one.Down, one.Lit) = (at with { Y = sea }, false, 0); w.Cue("tower-head", at, .9f); if (w.Fact("tower.heads") == "") { w.Facts["tower.heads"] = "1"; w.Tell("Something puts its head out of the water beside them. Hold the light on it.", 360); } return; }
         one.Up = MathF.Min(1, one.Up + .008f); var to = Flat(n.Boat - one.At); float far = Length(to); if (far > Grabs) one.At += Scale(Unit(to), 1.5f / 60); else { if (!one.Holds) { one.Holds = true; w.Cue("tower-head", n.Boat, 1); w.Cue("knock", n.Boat, .8f); w.Tell("It has hold of the boat. The light, on its head!", 260); } one.At += Scale(Unit(to), (far - 6.2f) * .05f); }
         one.At = one.At with { Y = sea }; one.Lit = n.Shines && Far(n.Spot, one.At) < Eyes_ ? one.Lit + 1 : Math.Max(0, one.Lit - 1); if (one.Lit < 42) return; one.Down = true; one.Rests = 420 + 240 * i; w.Cue("tower-sinks", one.At, 1);
     }
