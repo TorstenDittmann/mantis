@@ -209,7 +209,7 @@ internal static class Layers
         On("tower-shines", new Layer("burn", .6f, 2, 24) { Pitch = .6f, Hush = .9f, Priority = 4 });
         // A swordsman who was hit hard: he catches himself, and the breath goes out of him. At the second heavy blow his blade drops its line, and for half a second he stands open. The world steps back to let one hear it.
         On("stagger", new Layer("stagger", .9f, 5, 60) { Priority = 4, Vary = .05f }, new Layer("cloth", .6f, 3, 30) { After = .09f }, new Layer("pressed", .8f, 4, 50) { Priority = 4, After = .05f, Vary = .04f, Throat = true });
-        On("steel-drops", new Layer("steel_drops", 1, 7, 90) { Priority = 5, Clear = true, Vary = .04f, After = .07f });
+        On("steel-drops", new Layer("steel_drops", 1.4f, 7, 90) { Priority = 5, Clear = true, Vary = .04f, After = .07f });
         On("opening", new Layer("pressed", 1, 6, 70) { Priority = 6, Pitch = .84f, Clear = true, Hush = .9f }, new Layer("sub", .24f, 5, 40) { Priority = 5, Pitch = 1.1f }, new Layer("arm_swing", .6f, 5, 40) { Pitch = .6f, After = .05f });
         // A word is given, and the brush has written it. And an old woman takes the arm that is held out to her, and comes down one step.
         On("contract-taken", new Layer("contract_taken", .5f) { Close = true, Dry = true, Vary = 0, Priority = 5, After = .35f });
