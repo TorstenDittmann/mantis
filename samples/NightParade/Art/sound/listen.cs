@@ -152,7 +152,7 @@ else if (what.StartsWith("meets:"))
     string id = what[6..].Split('@')[0].Split(':')[0]; var game = new ProjectGame { Staged = "travellers:" + what[6..] }; game.Reset(); foreach (string fact in args.Where(a => a.Contains('=') && !a.StartsWith("--"))) game.Facts[fact.Split('=')[0]] = fact.Split('=')[1]; game.StepCommand(begin); bool said = false;
     while (game.Tick < last)
     {
-        var one = MantisProject.Folk.Travellers.Of(game, id); bool talks = args.Contains("--talks") && !said && game.Offer?.Text.Contains("alk") == true; if (talks) said = true; game.StepCommand(talks ? new(Pressed: PlayerButtons.Interact, Held: PlayerButtons.Interact) : game.Tick < 40 ? new(MoveX: 1) : default); Hear(game);
+        var one = MantisProject.Folk.Travellers.Of(game, id); if (args.Contains("--talks") && !said && MantisProject.Exact.Far(one.Feet, game.Hunter.Feet) < 5.5f && MantisProject.Folk.Travellers.Handles(game).FirstOrDefault(h => h.Id == "road." + id) is { } hand) { said = true; hand.Use(game); Console.WriteLine($"{game.Tick / 60.0,7:F2}  {id} says {one.Text}"); } game.StepCommand(game.Tick < 40 ? new(MoveX: 1) : default); Hear(game);
         if (game.Tick % 180 == 0) Console.WriteLine($"{game.Tick / 60.0,7:F2}  {id} at {MantisProject.Exact.Far(one.Feet, game.Hunter.Feet):F1} m, {(one.There ? "on the road" : "not there")}, offer {game.Offer?.Text}");
     }
 }

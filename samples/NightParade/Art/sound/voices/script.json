@@ -3426,6 +3426,20 @@
   "how": "quiet, friendly, very close, without hurry, certain"
  },
  {
+  "id": "20046c02",
+  "who": "satori",
+  "says": "Your light. It shows you, not me.",
+  "text": "“Your light. It shows you, not me.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "47425fe4",
+  "who": "satori",
+  "says": "You lift a light. It is for you.",
+  "text": "“You lift a light. It is for you.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
   "id": "2b9cd5a1",
   "who": "satori",
   "says": "What was that?",
@@ -9712,6 +9726,24 @@
   "says": "Fourteen thousand six hundred and four. You may check.",
   "text": "“Fourteen thousand six hundred and four,” says Kyubei. “You may check.”",
   "how": "exact, a little proud"
+ },
+ {
+  "id": "19a1712d",
+  "who": "kume",
+  "says": "That was on my table. No. Leave it there.",
+  "text": "“That was on my table,” says Kume. “No. Leave it there.”"
+ },
+ {
+  "id": "d76b6773",
+  "who": "kume",
+  "says": "Licked clean. I have shut my door too early. All these years.",
+  "text": "“Licked clean,” says Kume. She has stopped sweeping. “I have shut my door too early. All these years.”"
+ },
+ {
+  "id": "2d49200c",
+  "who": "kume",
+  "says": "I leave it open now. Let them look.",
+  "text": "“I leave it open now,” says Kume. “Let them look.”"
  },
  {
   "id": "22dd2851",
