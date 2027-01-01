@@ -14,14 +14,14 @@ namespace MantisProject.Homes;
 /// </summary>
 internal static class SnowHouse
 {
-    private static readonly Vector2 Spot = new(-9, 17.5f);
-    /// <summary>The door looks east, to the persimmon tree and the bend of the road. To the north it would catch whoever cuts straight across the field from the bath.</summary>
-    private const float Facing = PI / 2 + .34f, InnerR = 1.55f, InnerH = 2.15f, OuterR = 2.15f, OuterH = 2.70f, Half = .62f, Spring = 1.18f;
+    private static readonly Vector2 Spot = new(-3.4f, 18.8f);
+    /// <summary>It stands beside the road to the pass, and its door looks at the road and back to the bath. To the north or the east it would catch whoever cuts across the field.</summary>
+    private const float Facing = -2.13f, InnerR = 1.55f, InnerH = 2.15f, OuterR = 2.15f, OuterH = 2.70f, Half = .62f, Spring = 1.18f;
     private static readonly (float X, float Z, float Size)[] Pines = [(-25.0f, 16.6f, 1.0f), (-23.6f, 1.6f, 1.15f), (8.2f, 29.6f, .9f)];
-    /// <summary>Trodden ways of the field: from the road to the house of snow, and on to the two houses in the west. Wide and deep as in <see cref="Field"/>.</summary>
+    /// <summary>Trodden ways of the field: from the road to the house of snow, and to the two houses in the west. Wide and deep as in <see cref="Field"/>.</summary>
     internal static readonly (Vector2[] Line, float Wide, float Deep)[] Ways =
     [
-        ([new(2.6f, 10.2f), new(-.6f, 11.6f), new(-3.9f, 12.9f), new(-5.0f, 14.9f), new(-6.7f, 16.6f)], .95f, .9f), ([new(-4.4f, 13.3f), new(-8.6f, 13.6f), new(-12.2f, 14.6f), new(-16.4f, 14.2f), new(-20.2f, 11.2f), new(-22.3f, 7.6f)], .80f, .8f), ([new(-16.6f, 14.8f), new(-20.0f, 18.4f), new(-23.0f, 21.6f), new(-25.6f, 23.3f)], .75f, .75f)
+        ([new(-9.0f, 15.9f), new(-7.4f, 16.4f), new(-5.7f, 17.4f)], .95f, .8f), ([new(-9.2f, 15.2f), new(-12.2f, 14.7f), new(-16.4f, 14.2f), new(-20.2f, 11.2f), new(-22.3f, 7.6f)], .80f, .8f), ([new(-16.6f, 14.8f), new(-20.0f, 18.4f), new(-23.0f, 21.6f), new(-25.6f, 23.3f)], .75f, .75f)
     ];
     private static float Dice(int i, uint s = 611) => Maker.Dice(i, s);
     private static Matrix4x4 Place => Matrix4x4.CreateRotationY(Facing) * Matrix4x4.CreateTranslation(BathYard.On(Spot.X, Spot.Y));
@@ -64,8 +64,8 @@ internal static class SnowHouse
         for (int k = 0; k < Small!.Length; k++) { snow.Cap(Foot(k) + new Vector3(0, -.05f, 0), .44f, .40f, 50 + k); }
         return snow.Done();
     });
-    /// <summary>In the place of the house: X is north, toward the road, and Z is away from the door.</summary>
-    private static readonly Vector2[] Small = [new(1.65f, 3.0f), new(-1.60f, 3.3f), new(3.3f, 4.3f), new(5.0f, 5.9f)];
+    /// <summary>In the place of the house: X is south, and Z is away from the door, toward the road.</summary>
+    private static readonly Vector2[] Small = [new(1.65f, 3.0f), new(-1.65f, 3.2f), new(-2.7f, 4.6f)];
     private static Vector3 Foot(int k) => new(Small[k].X, Ground.On(In(Small[k].X, 0, Small[k].Y)).Y - Middle.Y, Small[k].Y);
 
     /// <summary>What lies on the pines, in the place of each.</summary>
@@ -135,13 +135,13 @@ internal static class SnowHouse
         void Add(Mesh mesh, string id, Matrix4x4 at, RenderPass passes) => canvas.Scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { StaticTransforms = true, Id = "snowhouse-" + id, Layers = Shades.Fine, Passes = passes });
         Add(Loads.Value, "loads", Matrix4x4.CreateTranslation(middle), RenderPass.Color); if (!canvas.Sees(middle, 4, 190)) return; Add(Dome.Value, "dome", Place, RenderPass.Both);
         bool lit = w.Hour is > 15.8f or < 7.2f; float glow = Homestead.Glow(canvas); if (far > 70) { if (lit) Lit.Draw(canvas, Place); return; } (lit ? Lit : Dull).Draw(canvas, Place); float t = canvas.Time;
-        if (lit) canvas.Lights.Add(LocalLight.Point(In(2.3f, .85f, 3.4f), new Vector3(1, .46f, .15f) * (1.5f * Math.Clamp(glow * 1.4f, .2f, 1)), 7, false));
+        if (lit) canvas.Lights.Add(LocalLight.Point(In(-1.9f, .85f, 3.5f), new Vector3(1, .46f, .15f) * (1.5f * Math.Clamp(glow * 1.4f, .2f, 1)), 7, false));
         canvas.Lights.Add(LocalLight.Point(In(Coals.X, .50f, Coals.Z), new Vector3(1, .38f, .12f) * (.050f * Skies.Candle.Flicker(t * .5f, 61)), 2.6f, false)); if (lit) canvas.Lights.Add(LocalLight.Point(In(.52f, 1.15f, -.85f), new Vector3(1, .46f, .15f) * (1.05f * Math.Clamp(glow * 1.4f, .2f, 1) * (.95f + .05f * Skies.Candle.Flicker(t, 62))), 9, far < 30) with { Scatter = .2f });
     }
 
     /// <summary>snowhouse:road, snowhouse:door, snowhouse:in and snowhouse:west.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        var (from, to) = (words.Length > 1 ? words[1] : "road") switch { "door" => (In(.5f, 0, 5.2f), Middle), "in" => (In(.15f, 0, 1.15f), In(0, 0, -1)), "out" => (In(-.3f, 0, -.72f), In(.2f, 0, 3)), "west" => (BathYard.On(-14, 12.9f), BathYard.On(-26, 12)), _ => (BathYard.On(1.5f, 4.5f), Middle) }; var d = to - from; return (Ground.On(from), Math.Atan2(-d.X, -d.Z));
+        var (from, to) = (words.Length > 1 ? words[1] : "road") switch { "door" => (In(.5f, 0, 5.2f), Middle), "in" => (In(.15f, 0, 1.15f), In(0, 0, -1)), "out" => (In(-.3f, 0, -.72f), In(.2f, 0, 3)), "west" => (BathYard.On(-14, 12.9f), BathYard.On(-26, 12)), _ => (BathYard.On(-5.5f, 4.5f), Middle) }; var d = to - from; return (Ground.On(from), Math.Atan2(-d.X, -d.Z));
     }
 }
