@@ -22,7 +22,7 @@ internal static partial class Steps
         }
         return l.Name switch
         {
-            "snare" => Fox_(w), "child" => ("Pull the small sandal out of the mud, twice [look]", Lost.Lies + new Vector3(0, .05f, 0)), "paper" => Hunter_(w), "grave" => Hand(Grave.Handles(w), ("grave.back", "Put the paper back into the cord"), ("grave.read", "Read the board"), ("grave.sit", "Sit down beside your dog")) ?? (far > 3 ? "Go to the small grave" : "Wait until your dog has lain down here", Grave.At + new Vector3(0, .4f, 0)),
+            "snare" => Fox_(w), "child" => ("Pull the small sandal out of the mud, twice [look]", Lost.Lies + new Vector3(0, .05f, 0)), "paper" => Hunter_(w), "grave" => Grave.Of(w).Sits ? ("Stay beside your dog for a while", Grave.At + new Vector3(0, .4f, 0)) : Hand(Grave.Handles(w), ("grave.back", "Put the paper back into the cord"), ("grave.read", "Read the board"), ("grave.sit", "Sit down beside your dog")) ?? (far > 3 ? ("Go to the small grave", Grave.At + new Vector3(0, .4f, 0)) : /* A dog that has stayed behind does not come, and then there is nothing to wait for. */ Far(w.Dog.Feet, Grave.At) < 16 ? ("Wait until your dog has lain down here", Grave.At + new Vector3(0, .4f, 0)) : null),
             "monkeys" => Pool(w),
             "sled" => Sledge(w), "loot" => Loot_(w), "forgot" => Umbrella(w), "fort" => Court(w), "well" => Well_(w), "bees" => Tree(w), "refuge" => Hut_(w),
             "knots" => Hand(Knots.Handles(w), ("knots.last", "Untie the last knot of the old rope")) ?? ("Follow the old, hard rope, and keep left where the new one begins", Knots.On_(h.Feet, 14)),

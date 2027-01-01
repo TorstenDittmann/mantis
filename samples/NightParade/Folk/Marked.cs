@@ -14,7 +14,7 @@ internal static class Marked
     /// <summary>Whether the village still waits for him.</summary>
     public static bool Fears(ProjectGame w) => Tale.Givers.Fears(w, "momiji") == "ape";
     private static bool Free(ProjectGame w) => Lane.Free(w) && !Tale.Quiet.Here(w);
-    public static bool Plays(ProjectGame w) => Answers.How(w, "ape") != "" && !Fears(w) && Free(w) && !Waded.Has(w) && w.Hour is > 7.6f and < 17.6f;
+    public static bool Plays(ProjectGame w) => Answers.How(w, "ape") != "" && !Fears(w) && Free(w) && !Waded.Has(w) && !Pasted.Fears(w) && w.Hour is > 7.6f and < 17.6f;
 
     private static Vector3 On(Vector2 at) => Momiji.On(at.X, at.Y);
     private static Matrix4x4 Set(Vector2 at, float quarters) => Matrix4x4.CreateRotationY(Momiji.Toward(quarters)) * Matrix4x4.CreateTranslation(On(at));
@@ -109,7 +109,7 @@ internal static class Marked
         }
         for (int i = 0; i < 4; i++) { var at = Set(i switch { 0 => new(61.0f, 3.5f), 1 => new(61.0f, -3.5f), 2 => new(64.0f, 11.2f), _ => new(66.5f, -5.6f) }, 0); Pole.Draw(canvas, at, copy: i); (i is 0 or 3 ? Blue : Warm).Draw(canvas, Matrix4x4.CreateRotationY(.16f * Sin(t * .9f + i * 1.7f) + .07f * Sin(t * 2.3f + i)) * at, RenderPass.Both, true, i); }
         float hit = 0; if (Plays(w)) { var feet = On(Child); hit = Relief.Hunts(canvas, "mei", feet, Vector3.Normalize((On(Ape) - feet) with { Y = 0 }), 4, Answers.How(w, "ape") != "killed"); }
-        Dummy.Draw(canvas, Matrix4x4.CreateRotationX(-.16f * hit * Cos(hit * 9)) * Set(Ape, 1), moves: hit > .01f); if (!Free(w) || w.Hour is < 7.2f or > 20.6f) return;
+        Dummy.Draw(canvas, Matrix4x4.CreateRotationX(-.16f * hit * Cos(hit * 9)) * Set(Ape, 1), moves: hit > .01f); if (!Free(w) || Pasted.Fears(w) || w.Hour is < 7.2f or > 20.6f) return;
         Vector3 a = On(One), b = On(Other), road = Vector3.Normalize(On(new(70, -1.5f)) - On(new(61, 2.5f))); var across = Vector3.Normalize((b - a) with { Y = 0 });
         People.Draw(canvas, new("carter/gate", a, Vector3.Normalize(across + road * .5f), b + new Vector3(0, 1.38f, 0), Hears: true, Idles: false)); People.Draw(canvas, new("aunt/gate", b, Vector3.Normalize(road * .4f - across), a + new Vector3(0, 1.45f, 0), Lean: .05f, Idles: false, Stance: s => Relief.Tells(s, t + 3)));
     }

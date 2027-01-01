@@ -51,7 +51,7 @@ internal static class Lane
     {
         var n = Of(w); var hunter = w.Hunter.Feet; float far = Far(hunter, On(One)); if (!n.Known || far > 95 || Staged && w.Tick < 5)
         {
-            n.Known = true; n.Chats = Free(w) && w.Hour is > 7.6f and < 11.3f or > 13.2f and < 15.4f && Free(w); bool was = n.Fetches; n.Fetches = (Free(w) && w.Hour is > 6.4f and < 10.4f or > 12.4f and < 15.8f && Free(w)) && !Waded.Fears(w);
+            n.Known = true; n.Chats = Free(w) && w.Hour is > 7.6f and < 11.3f or > 13.2f and < 15.4f && Free(w); bool was = n.Fetches; n.Fetches = (Free(w) && w.Hour is > 6.4f and < 10.4f or > 12.4f and < 15.8f && Free(w)) && !Waded.Fears(w) && !Pasted.Fears(w); n.Chats &= !Pasted.Fears(w);
             if (n.Fetches && !was) { n.S = n.Before = Along[^1] * .35f; n.Her = Does.Walks; n.Loaded = true; n.Left = Staged ? 1.6f : Leg; n.Child = n.ChildBefore = On(At(n.S + 5)); }
         }
         if (far > 110) return;

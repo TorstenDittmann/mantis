@@ -148,7 +148,9 @@ internal static class BowShape
         float pull = Bow.Pull(drawn), rises = Ease(MathF.Min(1, drawn / 16)), kick = since < 40 ? MathF.Exp(-since / 7) : 0; if (bow.Drawn == 0 && since < 26) rises = MathF.Max(rises, 1 - Ease(MathF.Max(0, since - 6) / 20));
         // At rest it lies across the body, and it stands up as it is drawn. It comes from below.
         float away = 1 - Ease(MathF.Min(1, MathF.Max(0, change - Bow.Takes / 2f) / (Bow.Takes / 2f))); if (!bow.Out) away = Ease(MathF.Min(1, change / (Bow.Takes / 2f)));
-        float lean = float.Lerp(.95f, .30f, rises) + .10f * kick; var point = Vector3.Lerp(new(-.17f, -.255f, -.62f), new(-.026f, -.104f, -.780f - .035f * kick), rises) + sway * (1 - .7f * rises) - new Vector3(.04f, .52f, -.06f) * away;
+        // When the arrow has left, the bow turns over in the open hand and swings out to the left, so that one sees what it has done.
+        float opens = bow.Drawn > 0 || since >= 44 ? 0 : Ease(since / 7) * (1 - Ease((since - 24) / 20));
+        float lean = float.Lerp(.95f, .30f, rises) + .10f * kick + .30f * opens; var point = Vector3.Lerp(new(-.17f, -.255f, -.62f), new(-.026f, -.104f, -.780f - .035f * kick), rises) + sway * (1 - .7f * rises) - new Vector3(.04f, .52f, -.06f) * away - new Vector3(.21f, .05f, .02f) * opens;
         var ahead = Vector3.Normalize(Vector3.Lerp(new(.42f, .16f, -1), new(.0009f, .0029f, -1), rises)); var up = new Vector3(-MathF.Sin(lean), MathF.Cos(lean), 0); up = Vector3.Normalize(up - ahead * Vector3.Dot(up, ahead)); var right = Vector3.Cross(ahead, up);
         // The arms begin to shake when they tire.
         float tired = Math.Clamp((drawn - Bow.Tires) / 120, 0, 1), time = canvas.Time; point += new Vector3(MathF.Sin(time * 71), MathF.Sin(time * 83), 0) * (.0005f * pull + .0028f * tired);
