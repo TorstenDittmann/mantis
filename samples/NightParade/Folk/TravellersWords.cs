@@ -91,9 +91,47 @@ internal static partial class Travellers
             ["matahachi.board"] = "“The headman has hung up a paper,” says Matahachi. “With two nails. He wants it to stay.”",
             ["tazu.board"] = "“The headman has written something up again,” says Tazu. “When he wants something, he writes small.”",
             ["kinu.board"] = "“There is a paper on the board in Momiji,” says Kinu. “Nobody stands in front of it.”",
+            // Those who only pass by, see Passing.
+            ["woodman.1"] = "“Forty bundles for the monks,” says Gosuke. “They are never warm, they talk too much.”",
+            ["woodman.2"] = "“Uphill it is wood,” says Gosuke. “Downhill it is only a frame.”",
+            ["palmer.1"] = "“This is my fourth pair of sandals,” says Yoen. “The road is still the first one.”",
+            ["palmer.2"] = "“I ring so that nobody is startled by me,” says Yoen. “It startles everybody.”",
+            ["goatgirl.1"] = "“She came out of the sea, with the ship,” says Hana. “She eats rope.”",
+            ["goatgirl.2"] = "“I do not lead her,” says Hana. “I only hold the end.”",
+            ["oilman.1"] = "“If I stumble, the whole road burns,” says Heiji. “So I do not hurry.”",
+            ["oilman.2"] = "“Everybody pays for light,” says Heiji. “Nobody wants to carry it.”",
+            ["midwife.1"] = "“It comes when it comes,” says Tose, “and always when it is dark.”",
+            ["midwife.2"] = "“I have pulled half this coast into the world,” says Tose. “They still do not greet me.”",
+            ["burner.1"] = "“Your dog does not like my coat,” says Gensuke. “It is right.”",
+            ["burner.2"] = "“I set the basket before the gate,” says Gensuke. “In the morning it is empty. I do not ask.”",
+            ["burner.thaw"] = "“The basket stays full now,” says Gensuke. “I carry it up all the same.”",
+            ["passing.none"] = "“I have seen nobody, and you have not seen me.”",
+            ["passing.ape.killed"] = "“The red litter stands in the street, and nobody has to sit in it.”",
+            ["passing.ape.bound"] = "“They say the ape is in there. I will walk on the other side.”",
+            ["passing.ape.settled"] = "“They say you let it go. We have put the bar on the door again.”",
+            ["passing.mill.killed"] = "“The wheel goes all night again. I had forgotten how loud it is.”",
+            ["passing.mill.bound"] = "“One can wash in the mill pond again. I let others go first.”",
+            ["passing.mill.settled"] = "“I bow to the mill pond now when I pass. One never knows.”",
+            ["passing.satori.killed"] = "“I thought of you just now, and nobody answered. That is better.”",
+            ["passing.satori.bound"] = "“Does it still hear what I think, in there?”",
+            ["passing.satori.settled"] = "“I think only of rice when I pass that fire. It must be tired of rice.”",
+            ["passing.tengu.killed"] = "“The monks are so quiet now that one hears the leaves.”",
+            ["passing.tengu.bound"] = "“The wind has turned since you were up there.”",
+            ["passing.tengu.settled"] = "“One hears the monks down here. They are quarrelling about the soup.”",
+            ["passing.sarugami.killed"] = "“This year nobody carries a chest to the orchard.”",
+            ["passing.sarugami.bound"] = "“The apes in the orchard sit there and wait for somebody.”",
+            ["passing.lord.killed"] = "“The gate in the pass is open. Nobody wants to be the first.”",
+            ["passing.lord.bound"] = "“They say there is a whole castle in your scroll. Is it heavy?”",
+            ["passing.roots.killed"] = "“That branch had blossom in the snow. Now it is bare.”",
+            ["passing.roots.bound"] = "“Last night I dreamt of chestnuts.”",
+            ["passing.roots.settled"] = "“Somebody has filled the old grave. It took forty years.”",
+            ["passing.water.killed"] = "“The water in Yunomori is hot again. I put one foot in first.”",
+            ["passing.water.settled"] = "“It snowed in Yunomori, and it was not cold.”",
             ["suma.missed"] = "“It is still hot,” says Granny Suma. She does not mean her own cup.",
         };
         public static string Of(string key) => All[key];
+        public static bool Knows(string key) => All.ContainsKey(key);
+        public static bool Has(string id) => All.ContainsKey(id + ".1");
         /// <summary>The next one of a row that has not been said, and then its last one again and again. A row is a name with .1, .2 and so on.</summary>
         public static string Next(ProjectGame w, string row)
         {
@@ -102,7 +140,7 @@ internal static partial class Travellers
         /// <summary>What somebody says at this meeting. There is one line at each.</summary>
         public static string For(ProjectGame w, string id)
         {
-            if ((Today(w, id) ?? Tale.Omens.Says(w, id)) is { } news) return news; switch (id)
+            if (Travellers.Of(id).Plain) return Word(w, id); if ((Today(w, id) ?? Tale.Omens.Says(w, id)) is { } news) return news; switch (id)
             {
                 case "tazu":
                     if (Home(w)) return Next(w, "tazu.lives"); if (w.Fact("tazu.sack") != "") return Of("tazu.no"); if (Dead(w) && w.Fact("said.tazu.looks") == "" && w.Fact("met.tazu") != "") { w.Facts["said.tazu.looks"] = "1"; return Of("tazu.looks"); } return Next(w, "tazu");
@@ -138,7 +176,7 @@ internal static partial class Travellers
                 default: return null;
             }
         }
-        private static bool All_(ProjectGame w) => Travellers.All.Any(g => g.Id != "sakubei" && Away(w, g.Id));
+        private static bool All_(ProjectGame w) => Travellers.All.Any(g => g.Id != "sakubei" && !g.Plain && Away(w, g.Id));
         private static string Ape(ProjectGame w, string end) { w.Facts["said.matahachi.ape"] = end; return Of("matahachi.ape." + end); }
         /// <summary>The boy lay under a mat when the ice had gone.</summary>
         public static bool Dead(ProjectGame w) => w.Fact("castle.end") == "thaw" && w.Fact("castle.spear") == "";
