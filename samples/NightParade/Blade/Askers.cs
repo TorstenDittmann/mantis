@@ -119,6 +119,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     private void Loses() { Go(Bears_.Reels); Armed = false; all.Flung(this, Pose.World(_steel.Hilt)); w.Cue("clash", Pose.World(_steel.Hilt), .8f); }
 
     public override Coat Wears(int part) => part == Skull ? Coat.Hair : part == Lamp && role == 1 && all.Lit ? Coat.Paper : part == Steel ? Coat.None : Coat.Cloth;
+    public override Minds Minds => Out ? Minds.Nothing : Minds.Dazzled; public override void Lit() => w.Once("The light stings in their eyes. They strike where you stood.", 200);
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Here) return 0; Struck_ = (Age, at); if (role == 1 && part == Lamp && all.Lit) { all.Darkens(Paper); w.Cue("paper", at, 1); all.Struck(this); return 0; }
@@ -225,7 +226,7 @@ internal sealed class Askers
     private void Fights(Hunter h, float far, Vector3 to)
     {
         // By lantern light everybody sees everybody. Without it they see whoever carries a light himself, hear whoever runs or strikes, and else only know where you were.
-        bool mine = h.Lamp.Lit && h.Lamp.Yours; float near = 99; foreach (var m in Men) if (!m.Out) near = MathF.Min(near, Far(m.Feet, h.Feet)); Knows = Lit || mine || near < 1.5f || h.Noise > .4f && near < 9 || h.Act is Act.Cut && near < 7; if (Knows) { Known = h.Feet; _lost = 0; } else _lost++;
+        bool mine = h.Lamp.Lit && h.Lamp.Yours; float near = 99; foreach (var m in Men) if (!m.Out) near = MathF.Min(near, Far(m.Feet, h.Feet)); Knows = Lit || mine || near < 1.5f || h.Noise > .4f && near < 9 || h.Act is Act.Cut && near < 7; bool dazzled = false; foreach (var m in Men) if (!m.Out && m.Armed && Raised.On(_w, m) > .5f) dazzled = true; if (dazzled) _lost = 0; /* They strike where you stood when it blinded them. */ else if (Knows) { Known = h.Feet; _lost = 0; } else _lost++;
         bool alone = Denji.Out; int striking = 0; foreach (var m in Men) if (m.Strikes) striking++; if (_wait > 0) _wait--; var from = Unit(Flat(Hyogo.Feet - Known) + new Vector3(.001f, 0, 0)); float gap = Far(Hyogo.Feet, Known);
         foreach (var m in Men) m.Looks = Known; Hyogo.Speed = 2.3f; Hyogo.Goal = gap > 3.0f ? Known + Scale(from, 2.6f) : gap < 1.9f ? Hyogo.Feet + Scale(from, .6f) : Hyogo.Feet + Scale(Right(from), Age / 240 % 2 == 0 ? .5f : -.5f);
         var side = Unit(Scale(from, .35f) + Right(from)); Denji.Speed = 2.1f; if (!Denji.Out) Denji.Goal = Known + Scale(side, 3.1f);

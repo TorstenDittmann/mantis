@@ -27,6 +27,8 @@ internal sealed class KappaShape
     }
     private static Matrix4x4 HeadAt(in KappaJoints j) { var z = Vector3.Normalize(Vector3.Cross(j.HeadRight, j.HeadUp)); var x = Vector3.Normalize(Vector3.Cross(j.HeadUp, z)); var y = Vector3.Cross(z, x); return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, j.Skull.X, j.Skull.Y, j.Skull.Z, 1); }
 
+    /// <summary>Where its two eyes are, and which way each of them stands.</summary>
+    public static (Vector3 At, Vector3 Way)[] Eyes(in KappaJoints before, in KappaJoints now, float blend) { var head = HeadAt(KappaJoints.Between(before, now, blend)); return [.. new[] { 0, 1 }.Select(s => (Vector3.Transform((Side(EyeAt, s) - Head + Side(EyeWay, s) * EyeWide) * HeadLarge, head), Vector3.TransformNormal(Side(EyeWay, s), head)))]; }
     /// <param name="wet">How wet it is, from 0 to 1.</param>
     public void Draw(Scene scene, Vector3 eye, in KappaJoints before, in KappaJoints now, float blend, float wet = .7f, float own = 0)
     {

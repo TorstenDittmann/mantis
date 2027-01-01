@@ -161,6 +161,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
                 speed = host.Order is Orders.Back ? 2.3f : 1.9f; bool down = !Leads && host.Order is not (Orders.Rises or Orders.Lost) && !(host.Order == Orders.Back && host.Ticks < Host.Beat * 2); level = Mix(level, Leads ? host.Order == Orders.Lost ? 0 : .75f + .25f * SinCos(MathF.Min(1, (host.Age - host.Beaten.Age) / 16f) * 3.14).Sin : down ? 1 : host.Order == Orders.Lost ? .25f + .2f * SinCos(Age * .05 + number).Sin : .18f, .12f);
                 if (host.Order == Orders.Lost) look = Turn(Ahead, Around(number * 2.1 + Age * .01), .5f);
                 // He may point a little to the side, but he does not leave his place for it.
+                else if (Raised.On(w, this) > .3f) look = toward;
                 else if (far < 6) look = Dot(toward, host.Face) > .80f ? toward : Unit(host.Face + Scale(toward, .5f));
                 // Who comes under the point gets the shaft.
                 _near = far < (Leads ? 1.9f : 1.35f) && Dot(toward, Ahead) > .1f ? _near + 1 : Math.Max(0, _near - 1); if (_near > (Leads ? 26 : 34) && h.Act != Act.Down && host.Order != Orders.Lost) { _near = 0; Go(Soldiers.Shoves); } break;
@@ -227,6 +228,8 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         if (Health <= 0) { Health = 0; w.Cue("breath", at, .8f); w.Cue("hat-struck", at, 1); Go(Soldiers.Falls); CutAt = Age; return cost; }
         _way = Unit(Flat(Feet - w.Hunter.Feet)); if (Mood != Soldiers.Thrusts || force > 8) Go(Soldiers.Reels, force > 8 ? 46 : 26); return cost;
     }
+    /// <summary>What lives in them are fireflies. They know a light when they see one, and every helmet turns to it.</summary>
+    public override Minds Minds => Minds.Stares; public override void Lit() => w.Once("Every helmet turns to your light.", 200);
     public override bool Worries => true; public override bool Heeds => Soon > 0; public override void Startles(Vector3 at) { Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); _way = Scale(Unit(Flat(at - Feet)), -1); Go(Soldiers.Reels, 52); }
     public override bool Reachable => Stands && host.Order != Orders.Rises; public override bool Bite() { if (!Stands || Leads && number == Host.Many) return false; Go(Soldiers.Bitten); return true; } public override void Gnaw() { Health = MathF.Max(1, Health - .05f); }
     /// <summary>Somebody calls a name. For a moment each of them thinks that it is his.</summary>

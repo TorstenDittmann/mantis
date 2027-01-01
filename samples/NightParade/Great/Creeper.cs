@@ -40,7 +40,7 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
     /// <summary>Whether the hunter sees a point: it is before them, there is light, and no pillar stands between.</summary>
     public static bool Sees(ProjectGame w, Vector3 at, bool dark, float wide = .60f)
     {
-        if (dark && !w.Hunter.Lamp.Scorches(at, 4.5f)) return false; /* Oil that burns is a light which she cannot put out. */ var to = at + new Vector3(0, .15f, 0) - w.Hunter.Eyes; float far = Length(to); if (far < .01f) return true; if (Dot(to, w.Hunter.Sight) < wide * far) return false; Vector3 a = Flat(w.Hunter.Eyes - Roots.Middle), d = Flat(to); float l = Length(d); if (l < .5f) return true; d = Scale(d, 1 / l);
+        if (dark && !w.Hunter.Lamp.Scorches(at, 4.5f) && !(Blade.Raised.Up(w) && Far(at, w.Hunter.Feet) < 3.4f)) return false; /* Oil that burns is a light which she cannot put out. */ var to = at + new Vector3(0, .15f, 0) - w.Hunter.Eyes; float far = Length(to); if (far < .01f) return true; if (Dot(to, w.Hunter.Sight) < wide * far) return false; Vector3 a = Flat(w.Hunter.Eyes - Roots.Middle), d = Flat(to); float l = Length(d); if (l < .5f) return true; d = Scale(d, 1 / l);
         foreach (var p in Roots.Pillars) { var q = new Vector3(p.X, 0, p.Z) - a; float along = Dot(q, d); if (along > 0 && along < l - .2f && Length(q - Scale(d, along)) < p.Y * .92f) return false; } return true;
     }
 

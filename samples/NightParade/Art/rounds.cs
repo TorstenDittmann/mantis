@@ -2217,22 +2217,23 @@ if (args is ["steps", var whose, ..])
 }
 if (args is ["curve", ..])
 {
-    // rounds.cs -- curve [runs] [id ...]: how hard the game is from its first contract to its last. Three players go through every contract: one only strikes, one does what stands on the screen and leaves the strokes on the ground, one knows the foe and uses everything they have.
+    // rounds.cs -- curve [runs] [id ...]: how hard the game is from its first contract to its last. Four players go through every contract: one only strikes, one does what stands on the screen and leaves the strokes on the ground, one knows the foe and has every trick of its guide, and "tools" is the second one again, but with the bow and the lantern in the other hand.
     // Outside the fight all three walk the same way. Prints what each fight costs, the mean of all runs: damage, how often one goes down, seconds, cuts that land. "never" counts the runs that were given up after eight falls or eight minutes of fighting.
     // rounds.cs -- curve check: only the fights, four runs each, with wide limits. Fails if whoever follows the signs no longer gets through or is hurt twice as much as today, if one of the first fights becomes harder than a late one, or if only striking wins a fight after the second contract without falling twice.
     bool checks = args is ["curve", "check"]; if (checks) args = ["curve", "4", "ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots"];
     string[] order = ["ape", "mill", "roads", "night", "otama", "lantern", "leaves", "let", "count", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "ladle", "seat", "parade"];
-    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; var ids = args.Length > 2 ? args[2..] : order; var tells = args.Contains("tell"); ids = [.. ids.Where(x => x != "tell")]; string[] players = ["strikes", "signs", "knows"];
-    var found = new (float Hurt, int Falls, int Ticks, int Cuts, bool Never, string End)[ids.Length, 3, runs];
-    var work = from a in Enumerable.Range(0, ids.Length) from b in Enumerable.Range(0, 3) from c in Enumerable.Range(0, runs) select (a, b, c);
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; var ids = args.Length > 2 ? args[2..] : order; var tells = args.Contains("tell"); ids = [.. ids.Where(x => x != "tell")]; string[] players = ["strikes", "signs", "knows", "tools"];
+    var found = new (float Hurt, int Falls, int Ticks, int Cuts, bool Never, string End)[ids.Length, 4, runs];
+    var work = from a in Enumerable.Range(0, ids.Length) from b in Enumerable.Range(0, 4) from c in Enumerable.Range(0, runs) select (a, b, c);
     Parallel.ForEach(work, new() { MaxDegreeOfParallelism = 4 }, x =>
     {
         string id = ids[x.a], does = players[x.b]; int seed = x.c * 7 + 1; bool ape = id == "ape"; string hour = seed % 3 == 0 || id == "night" ? "@20.6" : "@16.5";
-        var g = new ProjectGame { Staged = ape ? "litter" : "hunt:" + id + hour }; g.Reset(); var pilot = new Pilot(g, seed, .8f); var hand = new MantisProject.Blade.Reader(does, seed); int fights = 0, over = 0; string end = "";
+        var g = new ProjectGame { Staged = ape ? "litter" : "hunt:" + id + hour }; g.Reset(); var pilot = new Pilot(g, seed, .8f); var hand = new MantisProject.Blade.Reader(does == "tools" ? "signs" : does, seed); var handy = does == "tools" ? new MantisProject.Blade.Handy(seed) : null; int fights = 0, over = 0; string end = "";
         while (g.Tick < 60 * 60 * 25 && over < 60 && g.Falls < 8 && fights < 60 * 60 * 8)
         {
             var c = pilot.Think(); var foe = g.Stage == Stage.Play && g.Hunter.Act != Act.Down && !g.Reading ? g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) : null;
-            if (foe != null) { fights++; if (does != "knows") c = hand.Press(g, foe); }
+            if (foe != null) { fights++; if (does != "knows") c = handy?.Press(g, foe) ?? hand.Press(g, foe); } else c = handy?.Press(g, null) ?? c; if (handy != null && g.Chapter != Chapter.Litter && !g.Hunter.Bow.Owned) g.Hunter.Bow.Give(); /* It lies in the camp of the first hunt. */
+            if (tells && foe == null && g.Tick % 1800 == 0) Console.WriteLine($"{does} {seed} {g.Tick} nobody, {g.Hunter.Act} at {g.Hunter.Feet:0.0} bow {g.Hunter.Bow.Out} lantern {g.Hunter.Lamp.Where} lit {g.Hunter.Lamp.Lit} offer {g.Offer?.Id} goal {MantisProject.Tale.Goals.Current(g)?.Do} {MantisProject.Tale.Goals.Current(g)?.At:0.0} | {string.Join(", ", g.Foes)}");
             g.StepCommand(c); if (tells && foe != null && g.Tick % 30 == 0) Console.WriteLine($"{does} {g.Tick} {g.Hunter.Act} health {g.Hunter.Health:0} hurt {g.Taken:0} by {g.Hunter.LastBlow} at {g.Hunter.Feet:0.0} goal {MantisProject.Tale.Goals.Current(g)?.At:0.0} offer {g.Offer?.Id} far {Exact.Far(foe.Feet, g.Hunter.Feet):0.0} | {foe} | {MantisProject.Tale.Goals.Current(g)?.Do} | {(g.LineTicks > 0 ? g.Line : "")}");
             end = ape ? g.Chapter == Chapter.Page ? g.Verdict.ToString().ToLowerInvariant() : "" : g.Fact("hunt." + id); if (ape ? end != "" : g.Chapter == Chapter.Free && end is "killed" or "bound" or "settled" or "none") over++;
         }
@@ -2240,7 +2241,7 @@ if (args is ["curve", ..])
     });
     Console.WriteLine($"{"",-10}{string.Concat(players.Select(p => $"| {p,-34}"))}");
     Console.WriteLine($"{"contract",-10}{string.Concat(players.Select(p => $"| {"hurt",5} {"down",5} {"sec",5} {"cuts",5} {"never",6}     "))}");
-    for (int a = 0; a < ids.Length; a++) Console.WriteLine($"{ids[a],-10}{string.Concat(Enumerable.Range(0, 3).Select(b => { var all = Enumerable.Range(0, runs).Select(c => found[a, b, c]).ToArray(); return $"| {all.Average(f => f.Hurt),5:0} {all.Average(f => f.Falls),5:0.0} {all.Average(f => f.Ticks / 60f),5:0} {all.Average(f => f.Cuts),5:0} {all.Count(f => f.Never),3}/{runs,-6} "; }))}| {string.Join(" ", Enumerable.Range(0, 3).Select(b => string.Join(",", Enumerable.Range(0, runs).Select(c => found[a, b, c].End))))}");
+    for (int a = 0; a < ids.Length; a++) Console.WriteLine($"{ids[a],-10}{string.Concat(Enumerable.Range(0, 4).Select(b => { var all = Enumerable.Range(0, runs).Select(c => found[a, b, c]).ToArray(); return $"| {all.Average(f => f.Hurt),5:0} {all.Average(f => f.Falls),5:0.0} {all.Average(f => f.Ticks / 60f),5:0} {all.Average(f => f.Cuts),5:0} {all.Count(f => f.Never),3}/{runs,-6} "; }))}| {string.Join(" ", Enumerable.Range(0, 4).Select(b => string.Join(",", Enumerable.Range(0, runs).Select(c => found[a, b, c].End))))}");
     if (!checks) return 0;
     int wrong_ = 0; void Wrong(string what) { wrong_++; Console.WriteLine("WRONG " + what); }
     float[] most = [160, 180, 200, 260, 340, 320, 340, 400, 400, 420]; // About twice what it was when they were set.
@@ -2250,6 +2251,7 @@ if (args is ["curve", ..])
         if (signs.Count(f => f.Never) > 1) Wrong($"{ids[a]}: whoever follows the signs does not get through ({signs.Count(f => f.Never)} of {runs})");
         if (hurt > most[a]) Wrong($"{ids[a]}: whoever follows the signs takes {hurt:0}, more than {most[a]:0}");
         if (a > 1 && strikes.Count(f => !f.Never && f.Falls < 2) > 1) Wrong($"{ids[a]}: only striking is enough");
+        var tools = Enumerable.Range(0, runs).Select(c => found[a, 3, c]).ToArray(); if (tools.Count(f => f.Never) > 1) Wrong($"{ids[a]}: whoever shoots and throws does not get through ({tools.Count(f => f.Never)} of {runs})"); if (tools.Average(f => f.Hurt) > most[a] * 1.15f) Wrong($"{ids[a]}: whoever shoots and throws takes {tools.Average(f => f.Hurt):0}"); if (tools.Average(f => f.Ticks) < 60 * 20) Wrong($"{ids[a]}: bow and lantern end it in {tools.Average(f => f.Ticks) / 60:0} seconds");
         if (Enumerable.Range(0, runs).Count(c => found[a, 2, c].Never) > 1) Wrong($"{ids[a]}: not even whoever knows it gets through");
     }
     float Hurt(int a) => Enumerable.Range(0, runs).Average(c => found[a, 1, c].Hurt); if (Hurt(0) + Hurt(1) + Hurt(2) > Hurt(7) + Hurt(8) + Hurt(9)) Wrong("the first three fights are harder than the last three");

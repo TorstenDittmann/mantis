@@ -133,7 +133,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             }
             // Nobody makes the same mistake for ever. Every fall in the same contract teaches a little.
             _hands.Learns(MathF.Min(.85f, _able + .19f * game.Lost));
-            Wish = hunt.Id; (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return _hands.Think();
+            Wish = hunt.Id; (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); var plain = _hands.Think(); return Tools() ?? plain;
         }
         if (Sites.All.Asks(game)) return Answer();
         _asked = 0;
@@ -141,7 +141,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (game.Rival is { } foe && (foe.Hostile || Far(foe.Feet, game.Hunter.Feet) < 6))
         {
             if (Far(_flees, game.Hunter.Feet) > 6 || game.Tick - _fleesAt > 60 * 90) (_flees, _fleesAt) = (game.Hunter.Feet, game.Tick);
-            if (kind != Kind.Shy && _lost <= 3) return Fight(foe); if (game.Tick - _fleesAt < 60 * 30) return Flee(foe);
+            if (kind != Kind.Shy && _lost <= 3) return Tools() ?? Fight(foe); if (game.Tick - _fleesAt < 60 * 30) return Flee(foe);
         }
         if (game.Rival == null) _lost = 0;
         if (Pause() is { } waits) return waits;
@@ -425,6 +425,10 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     }
 
     // ---------------------------------------------------------------- the body
+
+    // Whoever is curious or in a hurry shoots and throws the lantern, as a person with a full belt does. Who is foolish or shy has the blade at most.
+    private readonly Blade.Handy? _handy = kind is Kind.Curious or Kind.Hurried && Environment.GetEnvironmentVariable("BLADE") == null ? new(seed) : null;
+    private PlayerCommand? Tools() => _handy != null && game.Stage == Stage.Play ? _handy.Press(game, game.Foes.Where(f => f.Hostile && f.Here && Far(f.Feet, game.Hunter.Feet) < 26).MinBy(f => Far(f.Feet, game.Hunter.Feet))) : null;
 
     /// <summary>It turns blows away as often as it can, without knowing which one comes. In a contract the guide of that contract fights.</summary>
     private PlayerCommand Fight(Foe foe)
