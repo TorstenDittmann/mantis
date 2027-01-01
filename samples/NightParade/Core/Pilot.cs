@@ -20,7 +20,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "2 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         // "follow 1" is somebody who knows only the mark and the line on top.
-        if (player[0] == "follow") { var g = new ProjectGame(); g.Reset(); var who = new Follower(g, player.Length > 1 ? int.Parse(player[1]) : 1); var pressed = new List<ScheduledInput<PlayerCommand>>(); while (g.Tick < 35900) { var c = who.Think(); pressed.Add(new(g.Tick + 1, c)); g.StepCommand(c); } return new([.. pressed]); }
+        if (player[0] == "follow") { var g = new ProjectGame(); g.Reset(); var who = new Follower(g, player.Length > 1 ? int.Parse(player[1]) : 1); var pressed = new List<ScheduledInput<PlayerCommand>>(); int until = player.Length > 2 ? int.Parse(player[2]) : 35900; while (g.Tick < until) { var c = who.Think(); pressed.Add(new(g.Tick + 1, c)); g.StepCommand(c); } return new([.. pressed]); }
         // Ten minutes are the longest that one recording of the tools may be. It ends in the wake.
         return Record(35900, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });

@@ -53,11 +53,12 @@ internal static class Steps
             if (up && w.Dog.Mood == Hounds.Dogs.Taken && ape.Prey is { } dog) return At("ape.fight", "[dog] It has your dog. Go below it and call", dog);
             bool paper = w.Charms > 0 && w.Named >= 0 && w.Paper is null or { Gone: true };
             if (up) return At("ape.fight", paper ? "[charm] Throw the paper with its name, that brings it down" : "[guard] Turn its stone back, that brings it down", ape.Head);
-            if (ape.Open && !ape.Calmed) return At("ape.fight", "[fire] Cut now, it stands open", ape.Heart); if (paper && !ape.Calmed) return At("ape.fight", "[charm] Throw the paper with its name at it", ape.Heart);
+            // Said until the first one has flown. After that somebody knows it, and a line that changes with every blow is read by nobody.
+            if (paper && w.Charms >= 3 && !ape.Calmed) return At("ape.fight", "[charm] Throw the paper with its name at it", ape.Heart);
         }
         // Cornered it asks for the three tricks one after the other, and nothing else brings it down.
         if (!up && ape.Calmed && !ape.Finished && w.Hunter.Act != Act.Held) return At("ape.fight" + ape.Asked, ape.Asked switch { 0 => "It asks with one arm. [guard] Turn it away", 1 => "It asks with both arms. [step] Step aside", 2 => "It opens its arms. [thrust] Thrust into them, before they close", _ => "Its last blow. [guard] Turn it away, and [fire] strike at once" }, ape.Heart, "Cuts between its questions hurt it, and do not end it");
-        if (!up && w.Hunter.Act != Act.Held) return At("ape.fight", "[guard] One arm: turn it away. [step] Both arms: step aside", ape.Heart, "Cut it when it has missed you. [dog] The dog holds it for you");
+        if (!up && w.Hunter.Act != Act.Held) return At("ape.fight", "[guard] One arm: turn it away. [step] Both arms: step aside. [fire] Then cut", ape.Heart, "[fire] Cut it when it has missed you. [dog] The dog holds it for you");
         // Up in the trees between the false trail and the den: the dog listens, sooner when you stand still, and only what it has found has a mark (GoalMark shows this one in the middle of the picture too).
         if (up && w.Chapter == Chapter.Ambush) 
         {
@@ -172,7 +173,7 @@ internal static class Steps
         if (w.Fact("hunt.ladle") != "signs" || w.Running is not Lend) return null; var all = w.Everything().ToArray();
         if (Lend.Goal(w) is not { } stands || Far(w.Hunter.Feet, Lend.Bench) < 2.4f && all.Any(x => x.Id == "ladle.wait") && w.Fact("ladle.name") != "") return w.Fact("ladle.name") == "" ? At("ladle.write", "[scroll] Open the scroll and write down who they are", null) : Hand(w, all, "ladle.wait"); string looks = Coast.Steps.Next(w, "ladle") is { } now ? Goals.Bare(Goals.Front(now.Do)) : LooksFor;
         // The pier is reached over its boards and not through the water.
-        var feet = w.Hunter.Feet; bool there = Lend.Out(stands), here = Lend.Out(feet); if (there != here) { var (from, on) = there ? (Lend.Shore, Lend.Boards) : (Lend.Boards, Lend.Shore); return new("ladle.look", looks, Far(feet, from) < 2.2f || Far(feet, on) < Far(from, on) - 1 ? on : from) { Place = "amagaura" }; }
+        var feet = w.Hunter.Feet; bool there = Lend.Out(stands), here = Lend.Stands(feet); if (there != here) { var (from, on) = there ? (Lend.Shore, Lend.Boards) : (Lend.Boards, Lend.Shore); return new("ladle.look", looks, Far(feet, from) < 2.2f || Lend.Beside(feet) < 1.6f && Far(feet, on) < Far(from, on) - 1 ? on : from) { Place = "amagaura" }; }
         return all.Where(x => x.Id.StartsWith("ladle.") && x.Id != "ladle.lend" && (x.Id != "ladle.wait" || w.Fact("ladle.name") != "" && Lend.Goal(w) == Lend.Bench) && Far(x.At, stands) < 4).MinBy(x => Far(x.At, stands)) is { } sign && (Far(feet, stands) < 1.6f || Vector3.Distance(sign.At, w.Hunter.Eyes) < sign.Reach) ? Hand(w, all, sign.Id) : new("ladle.look", looks, stands) { Place = "amagaura" };
     }
     private static Goal? Temple(ProjectGame w)

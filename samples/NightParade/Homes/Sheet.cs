@@ -16,6 +16,8 @@ internal static class Sheet
     private static readonly string[] Cells = ["clay", "lime", "loam", "granite", "fieldstone", "ash", "thatch", "reedends", "tatami", "mat", "washi", "tile", "lacquer", "castiron", "glaze", "stoneware", "cedar", "hinoki", "smoked", "floor", "bamboo", "straw", "canvas", "rope", "steel", "brass", "rust", "paint", "drywall"];
     /// <summary>Their pictures are so large that the sheet would blur them from close by.</summary>
     private static readonly HashSet<string> Large = ["clay", "lime", "loam", "granite", "fieldstone", "thatch", "cedar", "hinoki", "smoked", "floor", "tile", "rust", "paint", "drywall"];
+    /// <summary>So far apart the looks lie in the UV of a mesh that has several.</summary>
+    public const int Wide = 512;
     private const int Most = 1024, Rows = 6, Row = 32, Blank = 31;
     /// <summary>For each look what its material says. Row 0: dirt, edges, moss, wet. 1: kind of cloth, metal, unevenness, relief. 2: colour and how much stays of its own. 3: cell, shift, roughness, glow. 4: metres of a tile. 5: what shines through.</summary>
     private static readonly Atlas Table = new(Most, Rows, new byte[Most * Rows * 4]);
@@ -68,7 +70,7 @@ internal static class Sheet
             {
                 if (group.Key == null) { foreach (var (look, points, corners) in group) done.Add(look.On([.. points], [.. corners])); continue; }
                 bool much = group.Where(p => p.Look.Wear.Both).Sum(p => p.Corners.Count) > 6000;
-                foreach (var side in group.GroupBy(p => much && p.Look.Wear.Both)) Join([.. side.OrderBy(p => p.Corners.Count)], Material(group.Key, side.Key), side.Key, group.Key == "" ? 512 : 64, most, done);
+                foreach (var side in group.GroupBy(p => much && p.Look.Wear.Both)) Join([.. side.OrderBy(p => p.Corners.Count)], Material(group.Key, side.Key), side.Key, group.Key == "" ? Wide : 64, most, done);
             }
         }
         return [.. done];

@@ -16,8 +16,15 @@ internal static class Bailed
     private const string Hunt = "ladle";
     public static bool Fears(ProjectGame w) => Tale.Givers.Fears(w, "amagaura") == Hunt;
     private static bool Free(ProjectGame w) => Lane.Free(w) && w.Running == null && !Tale.Quiet.Here(w);
-    /// <summary>Whether the boats are on the water, and their places in the shed are empty.</summary>
-    public static bool Out(ProjectGame w) => w.Hour is > 7.2f and < 16.6f && Free(w) && Lend.Six_(w) && Answers.How(w, Hunt) is var how && (how == "settled" || how == "bound" && Skies.Air.Over(w, Bay.Village).Rain < .1f);
+    /// <summary>Whether anybody rows out at all these days.</summary>
+    private static bool Rows(ProjectGame w) => Lane.Free(w) && !Tale.Quiet.Here(w) && Lend.Six_(w) && Answers.How(w, Hunt) is "settled" or "bound";
+    /// <summary>How many metres from the shed a boat is on its way. They leave one after the other in the morning, and are back before it is dark. What is bound comes with the rain: the harder it falls, the nearer they are.</summary>
+    private static (float Gone, bool Home) Way(ProjectGame w, int i)
+    {
+        float full = Along(i, 99).Long, out_ = (w.Hour - 7.1f - .09f * i) * Pace, back = (16.95f + .08f * i - w.Hour) * Pace, gone = Math.Clamp(MathF.Min(out_, back), 0, full); if (Answers.How(w, Hunt) == "bound") { float dry = full * Math.Clamp((.30f - Skies.Air.Over(w, Bay.Village).Rain) / .22f, 0, 1); if (dry < gone) return (dry, true); } return (gone, back < out_);
+    }
+    /// <summary>Whether the boat of this place in the shed is out.</summary>
+    public static bool Out(ProjectGame w, int bay) => Rows(w) && Way(w, bay).Gone > 0;
     /// <summary>Whether the children have the beach to themselves and play. It is a game since nobody has to do it any more.</summary>
     public static bool Plays(ProjectGame w) => Answers.How(w, Hunt) == "settled" && Free(w) && w.Hour is > 12 and < 16.2f && Skies.Air.Over(w, Bay.Village).Rain < .55f;
 
@@ -67,6 +74,17 @@ internal static class Bailed
 
     /// <summary>Where they are, in the numbers of the pier, how each lies, who is in it, and whether they haul or hold her with the pole.</summary>
     private static readonly (float X, float Z, float Turn, string Who, bool Hauls)[] Boats = [(23, 8, 1.9f, "ferryman/tnet", true), (38, 20, 2.6f, "ferryman/snet", false), (12, 29, -.9f, "ferryman/mnet", true), (-22, 10, .7f, "ferryman/tboat", false), (-34, 25, 1.2f, "ferryman/sboat", true), (28, 46, -1.5f, "ferryman/mboat", false)];
+    // Metres in one hour of the game. Along the way: out of the shed, over the beach, round the head of the pier if need be, and to its place.
+    private const float Pace = 1.15f * 150;
+    private static Vector2[] Path(int i) { var (x, z) = (Boats[i].X, Boats[i].Z); float bay = Shed.Middle(i) - 17.5f; return x > 0 ? [new(bay, -35.2f), new(bay, -17), new(-6, 5), new(4, 11), new(x, z)] : [new(bay, -35.2f), new(bay, -17), new(x, z)]; }
+    private static (Vector2 At, Vector2 Ahead, float Long) Along(int i, float s)
+    {
+        var way = Path(i); float all = 0; for (int k = 1; k < way.Length; k++) all += Vector2.Distance(way[k], way[k - 1]); s = Math.Clamp(s, 0, all); int n = 1; while (n < way.Length - 1 && s > Vector2.Distance(way[n], way[n - 1])) { s -= Vector2.Distance(way[n], way[n - 1]); n++; } var d = Vector2.Normalize(way[n] - way[n - 1]); return (way[n - 1] + d * s, d, all);
+    }
+    /// <summary>The same, with the corners taken wide.</summary>
+    private static (Vector2 At, Vector2 Ahead) Smoothly(int i, float s) { var at = Vector2.Zero; for (int k = -2; k <= 2; k++) at += Along(i, s + k * 2.2f).At / 5; var d = Along(i, s + 4).At - Along(i, s - 4).At; return (at, d.Length() > .01f ? Vector2.Normalize(d) : Vector2.UnitY); }
+    private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    private static float Turned(float from, float to, float much) => from + IEEERemainder(to - from, Tau) * much;
     private static readonly House Hull = new("bailed-boat", (m, fine, _) =>
     {
         Boat.Build(m, fine, 0);
@@ -113,8 +131,8 @@ internal static class Bailed
 
     public static IEnumerable<Action> Parts()
     {
-        foreach (var thing in (House[])[Nail, Whole, Shut, Furled, Hull, .. Flags, Trestles, Heap, Rag, Burned]) yield return () => { while (thing.Ahead()) { } };
-        foreach (var part in People.Ahead(("ferryman", default, false))) yield return part;
+        foreach (var thing in (House[])[Nail, Whole, Mat, Shut, Furled, Hull, .. Flags, Trestles, Heap, Rag, Burned]) yield return () => { while (thing.Ahead()) { } };
+        foreach (var part in People.Ahead(("ferryman", default, false), ("ferryman", default, true))) yield return part;
     }
 
     public static void Draw(Canvas canvas, ProjectGame w)
@@ -124,15 +142,30 @@ internal static class Bailed
         if (fears && Shore(0, -31.2f) is var gate && canvas.Sees(gate, 4, 160)) Shut.Draw(canvas, Matrix4x4.CreateRotationZ(.008f * Sin(t * 1.3f)) * Matrix4x4.CreateRotationY(Amagaura.Turn) * Matrix4x4.CreateTranslation(gate), moves: true);
         var o = InSand(0, 0); if (how == "killed" && canvas.Sees(o, 3, 120)) Burned.Draw(canvas, Matrix4x4.CreateTranslation(o));
         if (how == "settled" && canvas.Sees(o, 3, 120)) { Heap.Draw(canvas, Matrix4x4.CreateTranslation(o)); Rag.Draw(canvas, Matrix4x4.CreateRotationY(2.2f + .3f * Sin(t * 1.7f)) * Matrix4x4.CreateTranslation(InSand(0, .15f) + new Vector3(.05f, 0, 0)), moves: true); }
-        if (!Out(w)) return; float sea = Tides.Level(w.Hour);
+        if (!Rows(w)) return; if (w.Hour is > 17.45f and < 21.4f) Evening(canvas, w, t); float sea = Tides.Level(w.Hour);
         for (int i = 0; i < Boats.Length; i++)
         {
-            var (x, z, turn, who, hauls) = Boats[i]; var at = Amagaura.On(x, 0, z) with { Y = sea - .10f + .025f * Sin(t * .9f + i * 1.7f) }; if (!canvas.Sees(at, 5, 330)) continue;
-            var place = Matrix4x4.CreateRotationZ(.030f * Sin(t * .7f + i * 2.1f)) * Matrix4x4.CreateRotationX(.012f * Sin(t * .53f + i)) * Matrix4x4.CreateRotationY(Amagaura.Turn + turn + .05f * Sin(t * .19f + i)) * Matrix4x4.CreateTranslation(at); Hull.Draw(canvas, place, moves: true, copy: i); Flags[i % 2].Draw(canvas, Matrix4x4.CreateRotationY(-turn + 2.3f + .3f * Sin(t * .9f + i)) * Matrix4x4.CreateTranslation(.05f, 0, -2.6f) * place, moves: true, copy: i);
-            var feet = Vector3.Transform(new Vector3(hauls ? .12f : 0, Boards, hauls ? .5f : -1.3f), place); if (!canvas.Sees(feet, 2, 170)) continue; var ahead = Vector3.Normalize(Vector3.TransformNormal(hauls ? Vector3.UnitX : Vector3.UnitZ, place) with { Y = 0 });
-            People.Draw(canvas, new(who, feet, ahead, null, Does: hauls ? Work.None : Work.Poles, Idles: false, Stance: hauls ? Pulls(t + i * 1.3f) : null));
+            var (x, z, rests, who, hauls) = Boats[i]; var (gone, home) = Way(w, i); if (gone <= 0) continue; float full = Along(i, 99).Long; var (on, ahead_) = Smoothly(i, gone); var at = Amagaura.On(on.X, 0, on.Y); float ground = Ground.Height(at.X, at.Z) + .13f, floats = sea - .10f + .025f * Sin(t * .9f + i * 1.7f); bool land = ground > floats - .04f; at.Y = MathF.Max(ground, floats); if (!canvas.Sees(at, 5, 330)) continue;
+            // Over the beach they are pulled with the bow to the sea. Where they fish they lie as the water wants.
+            float leads = Atan2(ahead_.X, ahead_.Y), turn = Turned(home ? Turned(leads + PI, 0, Smooth(24, 16, gone)) : leads, rests, Smooth(full - 9, full - 1, gone)), rolls = land ? 0 : 1; bool there = gone > full - 1.5f; var before = Amagaura.On(Sin(turn), 0, Cos(turn)) - Amagaura.On(0, 0, 0);
+            float slope = land ? Atan2(Ground.Height(at.X - before.X * 1.6f, at.Z - before.Z * 1.6f) - Ground.Height(at.X + before.X * 1.6f, at.Z + before.Z * 1.6f), 3.2f) * Smooth(floats - .04f, floats + .15f, ground) : 0;
+            var place = Matrix4x4.CreateRotationZ(.030f * rolls * Sin(t * .7f + i * 2.1f)) * Matrix4x4.CreateRotationX(slope + .012f * rolls * Sin(t * .53f + i)) * Matrix4x4.CreateRotationY(Amagaura.Turn + turn + .05f * rolls * Sin(t * .19f + i)) * Matrix4x4.CreateTranslation(at); Hull.Draw(canvas, place, moves: true, copy: i); Flags[i % 2].Draw(canvas, Matrix4x4.CreateRotationY(-turn + 2.3f + .3f * Sin(t * .9f + i)) * Matrix4x4.CreateTranslation(.05f, 0, -2.6f) * place, moves: true, copy: i);
+            bool pulls = hauls && there; var feet = Vector3.Transform(new Vector3(pulls ? .12f : land ? 1.15f : 0, Boards, pulls ? .5f : land ? .6f : -1.3f), place); if (land) feet = Ground.On(feet); if (!canvas.Sees(feet, 2, 120)) continue; var ahead = Vector3.Normalize(Vector3.TransformNormal(pulls ? Vector3.UnitX : land && home ? -Vector3.UnitZ : Vector3.UnitZ, place) with { Y = 0 });
+            People.Draw(canvas, new(who, feet, ahead, null, Speed: land ? 1.15f : 0, Lean: land ? .2f : 0, Does: pulls || land ? Work.None : Work.Poles, Idles: false, Stance: pulls ? Pulls(t + i * 1.3f) : null));
         }
     }
+    /// <summary>In the evening those who were out sit before their huts, two at each of three, and mend by the light of a lamp on the ground what the day has torn.</summary>
+    private static void Evening(Canvas canvas, ProjectGame w, float t)
+    {
+        if (Skies.Air.Over(w, Bay.Village).Rain > .2f) return; float glow = Homestead.Glow(canvas);
+        for (int i = 0; i < 3; i++)
+        {
+            var yard = Homes.Harbour.Yard(i + 2); var lamp = Ground.On(Vector3.Transform(new Vector3(0, 0, .55f), yard)); if (w.Hour > 20.6f + .35f * i || !canvas.Sees(lamp, 6, 130)) continue; float flicker = 1 + .06f * Sin(t * 6.1f + i * 2) + .03f * Sin(t * 14.3f + i);
+            Shed.Paper.Draw(canvas, Matrix4x4.CreateTranslation(lamp + new Vector3(0, .17f, 0)), RenderPass.Color, copy: 40 + i, light: glow * flicker); canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .42f, 0), new Vector3(1, .56f, .24f) * .42f * flicker, 7.5f, false) with { Scatter = .14f, Falloff = 1.3f });
+            for (int k = 0; k < 2; k++) { int s = k * 2 - 1; var feet = Ground.On(Vector3.Transform(new Vector3(s * 1.0f, 0, -.1f), yard)); var to = Vector3.Normalize((lamp - feet) with { Y = 0 }); Mat.Draw(canvas, Matrix4x4.CreateRotationY(Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(feet), copy: i * 2 + k); People.Draw(canvas, new(Boats[i * 2 + k].Who + "/home", feet, to, k == 0 ? null : Ground.On(Vector3.Transform(new Vector3(-1.0f, 0, -.1f), yard)) + new Vector3(0, .8f, 0), true, Does: k == 0 ? Work.Mends : Work.None, Hears: k == 1)); }
+        }
+    }
+    private static readonly House Mat = new("bailed-mat", (m, _, _) => m.Box(Looks.Straw, new(.95f, .03f, .90f), new Vector3(0, .015f, .05f), new(.95f, .86f, .70f), .008f), .7f);
     private const float Boards = .235f;
 
     /// <summary>bailed, bailed:killed, bailed:bound and bailed:settled: from the way between the huts and the pier.</summary>
