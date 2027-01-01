@@ -38,7 +38,7 @@ internal sealed partial class Abbot : Foe
     public Abbot(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 53); Health = 100; for (int i = 0; i < 3; i++) _fans[i] = LongWind.Tall(w, i); }
     public override bool Here => Mood != Sermon.Gone;
     public override bool Hostile => Mood is not (Sermon.Gone or Sermon.Kneels or Sermon.Falls or Sermon.Bows);
-    public override bool Open => Mood is Sermon.Sprawls or Sermon.Stuck or Sermon.Crashes || Spent;
+    public override bool Open => Mood is Sermon.Sprawls or Sermon.Stuck or Sermon.Crashes || Spent || Unguarded > 0;
     public bool Flies => Mood is >= Sermon.Rises and <= Sermon.Stalls;
     public override bool Treads => !Flies; public override bool Reachable => Mood is Sermon.Sprawls;
     /// <summary>Every good blow pleases him. What hurts him is the ground.</summary>
@@ -209,6 +209,9 @@ internal sealed partial class Abbot : Foe
         Health = 0; Go(Sermon.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.2f); Says("“And now?” he asks. He really wants to know.", 260); return cost;
     }
     public override Blade.Coat Wears(int part) => Blade.Coat.Feather; public override Blade.Drift? Drifts => Blade.Drift.Maple; public override float Recoils => .7f;
+    /// <summary>He had thought of everything that one can answer him, but not of somebody else. It is no answer, so it does not please him.</summary>
+    public override void Topples(Vector3 at) { if (Mood is Sermon.Sprawls or Sermon.Crashes or Sermon.Stalls) return; _most = 11; if (Flies) { Pride = Math.Max(_least, Pride - 1); _go = Scale(_go, .25f); Go(Sermon.Stalls); return; } _dir = Unit(Flat(Feet - at)); Falls_(); }
+    public override void Anew(int ticks) { if (Open && !Spent) (_bled, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; float cost = force * (part is Head_ or Chest ? .60f : part is WingL or WingR ? .35f : .5f); _w.Cue("flesh", at, .7f);

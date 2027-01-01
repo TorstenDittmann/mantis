@@ -37,7 +37,7 @@ internal sealed class Spirit : Foe
     private HandLamp Yours => _w.Hunter.Lamp;
     public override Vector3 Ink => new(.94f, .42f, .06f); public override bool Here => Mood != SpiritMood.Gone;
     public override bool Hostile => Mood is not (SpiritMood.Gone or SpiritMood.Lead or SpiritMood.Wait or SpiritMood.Plead);
-    public override bool Open => Mood is SpiritMood.Gutter or SpiritMood.Fallen or SpiritMood.Laugh || Mood == SpiritMood.Snap && Ticks > 64;
+    public override bool Open => Mood is SpiritMood.Gutter or SpiritMood.Fallen or SpiritMood.Laugh || Mood == SpiritMood.Snap && Ticks > 64 || Unguarded > 0;
     public override bool Dry => true;
     public override bool Treads => false;
     public override bool Reachable => Hostile && Mood is not (SpiritMood.Out or SpiritMood.Lodge);
@@ -176,6 +176,8 @@ internal sealed class Spirit : Foe
     }
 
     public override Blade.Coat Wears(int part) => part == Lid ? Blade.Coat.Wood : Blade.Coat.Paper; public override Blade.Drift? Drifts => Blade.Drift.Ash; public override float Recoils => .5f;
+    public override void Topples(Vector3 at) { if (Mood is SpiritMood.Stalk or SpiritMood.Snap or SpiritMood.Spit or SpiritMood.Swallow) Go(SpiritMood.Fallen); }
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is SpiritMood.Out or SpiritMood.Lodge or SpiritMood.Plead or SpiritMood.Gone) return 0; if (Mood is SpiritMood.Lead or SpiritMood.Wait) { Anger(); }

@@ -164,6 +164,8 @@ internal static class Goals
         // In the storm and in the ice the next step is the only one that counts, whatever else one is on the way to.
         if ((Hounds.Tarn.Of(w).In >= 0 || Hounds.Whiteout.Of(w) is { Now: not (Hounds.Whiteout.Does.Away or Hounds.Whiteout.Does.Gone or Hounds.Whiteout.Does.Rises) }) && Ask(w, "fox") is { } led) return led with { Near = true };
         if (w.Fresh != "" && w.FreshTicks < Pages.Stamps + 150) return null;
+        // Somebody out of the scroll holds it, or has broken its guard, see Blade.Called. Then there is one thing to do, whatever else helps against it.
+        if (w.Rival is { Hostile: true, Unguarded: > 0 } bare && bare.Feet.Y < w.Hunter.Feet.Y + 1.4f) return new((w.Running is { } there ? there.Id : "road") + ".bare", bare.Seized > 0 ? "[fire] It is held. Cut" : "[fire] Its guard is broken. Cut, whatever it does", bare.Heart) { Near = true };
         // A foe that is not beaten with steel alone says what helps now.
         if (w.Rival is { Hostile: true, Helps: { } helps }) return new((w.Running is { } in_ ? in_.Id : "road") + ".fight", Front(helps.Do), helps.At) { Near = true };
         if (Elsewhere(w) is { } instead) return instead;

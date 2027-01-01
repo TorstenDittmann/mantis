@@ -45,7 +45,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     /// <summary>Nobody sees the third one, but the owl does.</summary>
     public override Vector3? Lurks => role == 2 && !Out && all.Mood is Asks.Waits or Asks.Asks ? Feet : null;
     public bool There => all.Mood != Asks.Away; public override bool Here => There && !Out && all.Mood is Asks.Waits or Asks.Asks or Asks.Ready or Asks.Fights or Asks.Lets && There; public override bool Hostile => Here && all.Mood == Asks.Fights;
-    public override bool Open => Mood == Bears_.Reels; public override bool Hard(int part) => part is Steel or Skull; public override bool Reachable => Hostile && role != 2; public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Body[Chest].A;
+    public override bool Open => Mood == Bears_.Reels || Unguarded > 0; public override bool Hard(int part) => part is Steel or Skull; public override bool Reachable => Hostile && role != 2; public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Body[Chest].A;
     public override string ToString() => $"{(role switch { 0 => "Hyogo", 1 => "Denji", _ => "Moku" })} {Mood} {Ticks} health {Health:F0} at {Feet:F1}";
     /// <summary>The middle of the lantern that hangs from the stick in his left hand.</summary>
     public Vector3 Paper => Pose.World(new(-.26f, .78f + .30f * _hands - .4f * _low, .62f));
@@ -119,6 +119,8 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     private void Loses() { Go(Bears_.Reels); Armed = false; all.Flung(this, Pose.World(_steel.Hilt)); w.Cue("clash", Pose.World(_steel.Hilt), .8f); }
 
     public override Coat Wears(int part) => part == Skull ? Coat.Hair : part == Lamp && role == 1 && all.Lit ? Coat.Paper : part == Steel ? Coat.None : Coat.Cloth;
+    public override void Startles(Vector3 at) { if (!Hostile) return; _way = Unit(Flat(Feet - at)); Go(Bears_.Reels); }
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Here) return 0; Struck_ = (Age, at); if (role == 1 && part == Lamp && all.Lit) { all.Darkens(Paper); w.Cue("paper", at, 1); all.Struck(this); return 0; }

@@ -137,7 +137,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
 
     public bool Stands => Mood is not (Soldiers.Lies or Soldiers.Falls or Soldiers.Goes);
     public override Vector3 Ink => new(.22f, .56f, .30f); public override bool Here => Mood is not (Soldiers.Lies or Soldiers.Falls or Soldiers.Goes); public override bool Hostile => Stands;
-    public override bool Open => Mood is Soldiers.Reels or Soldiers.Bitten or Soldiers.Rises || host.Loose;
+    public override bool Open => Mood is Soldiers.Reels or Soldiers.Bitten or Soldiers.Rises || host.Loose || Unguarded > 0;
     public override bool Dry => true; public override bool Bitten => Mood == Soldiers.Bitten; public override bool Hard(int part) => part == Shaft && !Short || part == Skull;
     public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override string ToString() => $"{number}{(Leads ? "!" : "")} {Mood} {Ticks} health {Health:F0}{(Short ? " cut" : "")}";
@@ -216,6 +216,8 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
     }
 
     public override Blade.Coat Wears(int part) => part == Shaft ? Blade.Coat.Wood : Blade.Coat.Plate;
+    public override void Topples(Vector3 at) { Startles(at); Ticks = 0; Go(Soldiers.Reels, 110); }
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Stands) return 0; Struck_ = (Age, at); w.Cue("wood", at, .7f);
