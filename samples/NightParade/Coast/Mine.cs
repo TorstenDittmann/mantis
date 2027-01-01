@@ -263,10 +263,10 @@ internal sealed class Mine
         if (_world == null || !Aboard) return; var p = To(new(0, 0, 1.2f)); rings.Focus = new(p.X, p.Z); float speed = MathF.Abs(Speed); if (_time % 5 == 0 && speed > .25f) foreach (int s in (int[])[-1, 1]) { var bow = To(new(.22f * s, 0, 2.75f)); rings.Splash(new(bow.X, bow.Z), .34f, .013f * speed); }
         if (_time % 9 == 0 && MathF.Abs(_pull) > .15f) { var foot = To(new(-MathF.Sin(_beat * MathF.Tau) * .55f, 0, -4.9f)); rings.Splash(new(foot.X, foot.Z), .36f, .045f * MathF.Abs(_pull)); }
     }
-    /// <summary>row:pier lies at the pier, row:out is on the bay with the hunter in it, row:goes is already on its way, row:sails has the wind, and row:sea has it outside in the swell.</summary>
+    /// <summary>row:pier lies at the pier, row:out is on the bay with the hunter in it, row:goes is already on its way, row:sails has the wind, row:sea has it outside in the swell, and row:birds lies before the island of birds.</summary>
     internal static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
         w.Facts["boat.mine"] = "1"; w.Facts["ladle.end"] = w.Facts["hunt.ladle"] = "settled"; if (words[1] == "pier") { var from = Amagaura.On(0, 0, -14); var to = Berth - from; return (from, Math.Atan2(-to.X, -to.Z)); }
-        bool sea = words[1] == "sea"; bool rope = words[1] == "rope"; var at = sea ? new Vector3(20, 0, 905) : rope ? new(-62, 0, 818) : new(-236, 0, 646); var goes = sea ? new(60, 0, 52) : (rope ? Wedded.Middle : new Vector3(-186, 0, 694)) - at; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Z} {Math.Atan2(goes.X, goes.Z):0.000}"); w.Facts["boat.shown"] = words[1]; return (at, Math.Atan2(-goes.X, -goes.Z));
+        bool sea = words[1] == "sea"; bool rope = words[1] == "rope"; bool birds = words[1] == "birds"; var at = birds ? new Vector3(-216, 0, 686) : sea ? new Vector3(20, 0, 905) : rope ? new(-62, 0, 818) : new(-236, 0, 646); var goes = birds ? Birds.Middle + new Vector3(-1, 0, 0) - at : sea ? new(60, 0, 52) : (rope ? Wedded.Middle : new Vector3(-186, 0, 694)) - at; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Z} {Math.Atan2(goes.X, goes.Z):0.000}"); w.Facts["boat.shown"] = words[1]; return (at, Math.Atan2(-goes.X, -goes.Z));
     }
 }

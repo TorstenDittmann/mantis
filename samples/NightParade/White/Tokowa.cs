@@ -104,10 +104,10 @@ internal static class Tokowa
 
     /// <summary>When the work is put away, and when it begins. In between they walk to the bench at the north road, slowly, and sit there until morning.</summary>
     private const float Dusk = 18.2f, Dawn = 5.4f, Pace = .52f;
-    internal readonly record struct Stand(Vector3 Feet, Vector3 Ahead, bool Sits, Work Does, float Speed, float Shuts = -1);
+    internal readonly record struct Stand(Vector3 Feet, Vector3 Ahead, bool Sits, Work Does, float Speed, float Shuts = -1) { public Days.Deed Deed { get; init; } public float Since { get; init; } }
     /// <summary>How far the door of Kume stands open: from when she is back in the morning until she shuts it.</summary>
     internal static float Opened(ProjectGame w) => Kume.Pushed(w) ? 1 : Hers(w);
-    internal static float Hers(ProjectGame w) { if (Killed(w)) return 0; if (Kume.Waits(w)) return 1; var s = Where(w, "kume"); if (s.Shuts >= 0) return EarlyDoor.Open(s.Shuts); return s.Does == Work.Sweeps || !s.Sits && Exact.Far(s.Feet, Posts["kume"].Place) < Exact.Far(EarlyDoor.Before, Posts["kume"].Place) && s.Feet.Z > EarlyDoor.Before.Z && Vector3.Dot(s.Ahead, EarlyDoor.Before - s.Feet) * (w.Hour < 12 ? -1 : 1) > 0 ? 1 : 0; }
+    internal static float Hers(ProjectGame w) { if (Killed(w)) return 0; if (Kume.Waits(w) || w.Hour is > 8 and < 16) return 1; var s = Where(w, "kume"); if (s.Shuts >= 0) return EarlyDoor.Open(s.Shuts); return s.Does == Work.Sweeps || !s.Sits && Exact.Far(s.Feet, Posts["kume"].Place) < Exact.Far(EarlyDoor.Before, Posts["kume"].Place) && s.Feet.Z > EarlyDoor.Before.Z && Vector3.Dot(s.Ahead, EarlyDoor.Before - s.Feet) * (w.Hour < 12 ? -1 : 1) > 0 ? 1 : 0; }
     private static Vector3 Off(int house, float x, float z) { var h = Village[house]; return h.At.On(-h.House.X + x, 0, h.House.Z + z); }
     private static readonly Dictionary<string, (Vector3 Place, Vector3 Ahead, Work Does, Vector3[] Way, int Seat, float After)> Posts = new()
     {
@@ -120,16 +120,18 @@ internal static class Tokowa
     /// <summary>How far a point is from the ways that they walk in the evening and in the morning.</summary>
     internal static float Trodden(Vector2 p) { float best = 99; var o = On(0, 0); foreach (var post in Posts.Values) { var line = post.Way.Prepend(post.Place).ToArray(); for (int i = 0; i + 1 < line.Length; i++) best = Min(best, Ground.SegmentFar(new(o.X + p.X, 0, o.Z + p.Y), line[i] with { Y = 0 }, line[i + 1] with { Y = 0 })); } return best; }
 
+    /// <summary>Up and down along the houses. She goes one foot further while the broom is in the air.</summary>
+    internal static (Vector3 Place, Vector3 Ahead) Sweeping(ProjectGame w)
+    {
+        var (place, ahead, _, _, _, _) = Posts["kume"]; float beat = w.Tick / 60f * .42f, whole = Floor(beat), step = whole + Math.Clamp((beat - whole - .52f) / .42f, 0, 1), along = step * .17f % 26; bool back = along > 13; float d = back ? 26 - along : along; return (Ground.On(place + ahead * d), back ? -ahead : ahead);
+    }
+
     /// <summary>Where somebody is at an hour. It follows from the hour alone, so that nobody has to be watched while nobody is there.</summary>
     internal static Stand Where(ProjectGame w, string id)
     {
-        float hour = w.Hour; if (id == "denzo" && Answers.Digs(w)) return new(Answers.Digger, Answers.Into, false, Work.None, 0); if (id == "denzo" && Baskets.Guards(w) is var (by, over)) return new(by, over, false, Work.Leans, 0); if (id == "denzo") return new(On(Yard.Kettle.X + 2.35f, Yard.Kettle.Y + .55f), Vector3.Normalize(new Vector3(1, 0, -.25f)), false, Work.Leans, 0);
+        float hour = w.Hour; if (id == "denzo" && Answers.Digs(w)) return new(Answers.Digger, Answers.Into, false, Work.None, 0); if (id == "denzo" && Baskets.Guards(w) is var (by, over)) return new(by, over, false, Work.Leans, 0); if (!Killed(w) && hour is > 6.2f and < 17.9f && Days.Where(w, id) is { } day) return day; if (id == "denzo") return new(On(Yard.Kettle.X + 2.35f, Yard.Kettle.Y + .55f), Vector3.Normalize(new Vector3(1, 0, -.25f)), false, Work.Leans, 0);
         var (place, ahead, does, way, seat, after) = Posts[id]; const float Seconds = 150;
-        if (id == "kume")
-        {
-            // Up and down along the houses. She goes one foot further while the broom is in the air.
-            float beat = w.Tick / 60f * .42f, whole = Floor(beat), step = whole + Math.Clamp((beat - whole - .52f) / .42f, 0, 1), along = step * .17f % 26; bool back = along > 13; float d = back ? 26 - along : along; place = Ground.On(place + ahead * d); if (back) ahead = -ahead;
-        }
+        if (id == "kume") (place, ahead) = Sweeping(w);
         // The bench has its back to the village. Whoever sits there looks up the road.
         var end = Yard.Sits(seat, out var north); Span<Vector3> path = stackalloc Vector3[way.Length + 3]; path[0] = place; way.CopyTo(path[1..]); path[^2] = Yard.On(0, 0) + (Yard.BenchAt.Translation - Yard.On(0, 0)) - north * .95f + new Vector3(north.Z, 0, -north.X) * (-1.45f + seat * 1.05f); path[^1] = end;
         float all = 0; for (int i = 1; i < path.Length; i++) all += Exact.Far(path[i], path[i - 1]); float stands = id == "kume" && !Kume.Waits(w) ? Pace * EarlyDoor.Stays : 0; all += stands; float lasts = all / Pace / Seconds, leave = Dusk + after, home = Dawn + after, gone = hour >= leave ? (hour - leave) / lasts : hour < home ? 1 : 1 - (hour - home) / lasts; if (gone <= 0) return new(place, ahead, does != Work.Sweeps, does, 0); if (gone >= 1) return new(end, north, true, Work.None, 0);
@@ -145,14 +147,14 @@ internal static class Tokowa
     internal static readonly string[] Folk_ = ["sen", "umeno", "kyubei", "kume", "denzo"];
     /// <summary>Who is here now. After the hunt two have gone away, and one has died after forty years of waiting for it.</summary>
     internal static IEnumerable<string> Here(ProjectGame w) => Killed(w) ? ["sen", "denzo"] : Folk_;
-    internal static readonly (string, Likeness.Kind, bool)[] Bodies = [("sen", Likeness.Kind.Out, true), ("aged", Likeness.Kind.Out, true), ("umeno", Likeness.Kind.Out, true), ("umeno", Likeness.Kind.Out, false), ("kyubei", Likeness.Kind.Out, true), ("kyubei", Likeness.Kind.Out, false), ("kume", Likeness.Kind.Out, false), ("kume", Likeness.Kind.Out, true), ("denzo", Likeness.Kind.Out, false)];
+    internal static readonly (string, Likeness.Kind, bool)[] Bodies = [("sen", Likeness.Kind.Out, true), ("aged", Likeness.Kind.Out, true), ("umeno", Likeness.Kind.Out, true), ("umeno", Likeness.Kind.Out, false), ("denzo", Likeness.Kind.Out, true), ("kyubei", Likeness.Kind.Out, true), ("kyubei", Likeness.Kind.Out, false), ("kume", Likeness.Kind.Out, false), ("kume", Likeness.Kind.Out, true), ("denzo", Likeness.Kind.Out, false)];
 
     private static void People_(Canvas canvas, ProjectGame w)
     {
         var bells = Startled(w); foreach (string id in Here(w))
         {
             if (id == "sen") continue; var s = Where(w, id); var (says, since) = Neighbours.Says(w, id); float near = Vector3.Distance(canvas.Eye, s.Feet); Vector3? look = says != null ? canvas.Eye : bells ?? (s.Does is Work.None or Work.Leans ? s.Speed > 0 ? null : near < 5 ? canvas.Eye : s.Feet + s.Ahead * 9 + new Vector3(1.6f * Sin(canvas.Time * .21f + id.Length), 1.0f, 0) : null);
-            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: id == "denzo" && says == null && Answers.Digs(w) ? Answers.Swings(Answers.Turn(w, canvas.Blend)) : s.Shuts >= 0 ? EarlyDoor.Pushes(s.Shuts) : null, Idles: s.Shuts < 0 && !(id == "denzo" && Answers.Digs(w))));
+            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: id == "denzo" && says == null && Answers.Digs(w) ? Answers.Swings(Answers.Turn(w, canvas.Blend)) : s.Shuts >= 0 ? EarlyDoor.Pushes(s.Shuts) : Days.Stance(w, s, canvas.Blend), Idles: s.Shuts < 0 && s.Deed == Days.Deed.None && !(id == "denzo" && Answers.Digs(w))));
         }
     }
 
@@ -162,7 +164,7 @@ internal static class Tokowa
     internal static IEnumerable<Action> Parts()
     {
         yield return () => _ = Village; yield return () => Row.Value.Ahead(); foreach (var h in Village) foreach (var part in h.Parts()) yield return part; yield return () => _ = Yard_.Value; foreach (var part in EarlyDoor.Parts()) yield return part; foreach (var part in Kume.Parts()) yield return part; foreach (var part in Answers.Ahead()) yield return part;
-        foreach (var thing in (House[])[.. Yard.Wood, Yard.Shrine, Yard.Bowls, Yard.Boards, Yard.Wash, Yard.Stub, .. Cords.Pieces, .. Glass.Pieces, Lamp, Out]) yield return () => { while (thing.Ahead()) { } }; foreach (var part in Folk.People.Ahead(Bodies)) yield return part;
+        foreach (var thing in (House[])[.. Yard.Wood, Yard.Shrine, Yard.Bowls, Yard.Boards, .. Yard.Wash, Yard.Stub, .. Days.Pieces, .. Cords.Pieces, .. Glass.Pieces, Lamp, Out]) yield return () => { while (thing.Ahead()) { } }; foreach (var part in Folk.People.Ahead(Bodies)) yield return part;
     }
     private const float Far = 420; private static IEnumerator<Action>? _parts; private static Task? _coming; private static bool _asked, _ready; private static int _pictures;
     /// <summary>All of it is made while one is still on the road, beside the game, or one part in every few pictures in a browser. See <see cref="Pass.Coming"/>.</summary>
@@ -184,13 +186,13 @@ internal static class Tokowa
     {
         var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 760 || !Come(far)) return; float hour = w.Hour, glow = Homestead.Glow(canvas), t = canvas.Time; bool lit = hour is > 17.6f or < 6.2f, killed = Killed(w);
         bool joined = Row.Value.Far(canvas.Eye); if (joined && canvas.Sees(middle, 60, 760)) Row.Value.Draw(canvas); for (int i = 0; i < Village.Length; i++) { bool lamp = lit && !(killed && i is not (0 or 3)); Village[i].Draw(canvas, lamp, lamp ? glow * .62f : glow, joined); }
-        for (int i = 0; i < Yard.Stacks.Length; i++) { var s = Yard.Stacks[i]; Yard.Wood[i].Draw(canvas, Matrix4x4.CreateRotationY(i * 1.3f) * Matrix4x4.CreateTranslation(On(s.X, s.Z))); } Yard.Shrine.Draw(canvas, Matrix4x4.CreateTranslation(On(Yard.Kettle.X, Yard.Kettle.Y))); if (far > 190) return;
+        for (int i = 0; i < Yard.Stacks.Length; i++) { var s = Yard.Stacks[i]; Yard.Wood[i].Draw(canvas, Matrix4x4.CreateRotationY(i == 4 ? 0 : i * 1.3f) * Matrix4x4.CreateTranslation(On(s.X, s.Z))); } Yard.Shrine.Draw(canvas, Matrix4x4.CreateTranslation(On(Yard.Kettle.X, Yard.Kettle.Y))); if (far > 190) return;
         var here = Matrix4x4.CreateTranslation(middle); var (near, fine, casts) = Yard_.Value; void Add(Mesh mesh, string id, RenderPass passes, int maps = Batch.AllCascades) => canvas.Scene.Batches.Add(new(mesh, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "tokowa-" + id, Passes = passes, ShadowCascades = maps, Layers = Shades.Fine });
         for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, RenderPass.Color); Add(casts, "casts", RenderPass.Shadow, 0b0011); if (far < 75) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, RenderPass.Color);
-        Yard.Bowls.Draw(canvas, Yard.BowlsAt); Yard.Boards.Draw(canvas, Yard.BenchAt); if (!killed) Yard.Wash.Draw(canvas, Yard.WashAt(t), moves: true); Cords.Draw(canvas); if (far < 90) Yard.Baskets(canvas);
+        Yard.Bowls.Draw(canvas, Yard.BowlsAt); Yard.Boards.Draw(canvas, Yard.BenchAt); if (!killed) Days.Wash(canvas, w); Cords.Draw(canvas); if (far < 90) Yard.Baskets(canvas);
         // Beside every door a mirror that shows its back.
         for (int i = 0; i < Village.Length; i++) { var h = Village[i]; int bay = Array.IndexOf(h.House.Front, Door); var nail = h.House.Face(bay, 1.62f); var at = h.At.On(nail.X, nail.Y, nail.Z + .004f); if (Vector3.Distance(canvas.Eye, at) < 26) Glass.Charm.Draw(canvas, Matrix4x4.CreateRotationY(h.At.Turn) * Matrix4x4.CreateTranslation(at), RenderPass.Color, copy: i); }
-        Lights(canvas, lit, glow); People_(canvas, w); EarlyDoor.Draw(canvas, Kume.Slid(canvas, w)); Kume.Draw(canvas, w); Answers.Tokowa(canvas, w); if (far < 90) Glass.Draw(canvas, w, lit, glow);
+        Lights(canvas, lit, glow); People_(canvas, w); Days.Draw(canvas, w, killed); EarlyDoor.Draw(canvas, Kume.Slid(canvas, w)); Kume.Draw(canvas, w); Answers.Tokowa(canvas, w); if (far < 90) Glass.Draw(canvas, w, lit, glow);
     }
 
     private static void Lights(Canvas canvas, bool lit, float glow)

@@ -116,12 +116,13 @@ fine.Tube(Looks.Clean, [foot, foot + new Vector3(0, .13f, 0)], _ => .010f, new V
         }
         m.Stone(Looks.Field, new(0, high + from * rise + .03f, 0), new(.34f, .17f, .30f), seed, .4f, null, 12);
     }
+    /// <summary>The foot of the block. Its stack is the only one that is not turned.</summary>
+    public static Vector3 Block => On(Stacks[4].X + 2.7f, Stacks[4].Z + .5f);
     public static readonly House[] Wood = [.. Stacks.Select((s, i) => new House("tokowa-wood-" + i, (m, fine, _) =>
     {
         Stack(m, s.R, s.High, i + 1, s.High > 2); if (s.High > 2) return;
-        // The block, an axe in it, and what was split this morning.
+        // The block and what was split this morning. The axe belongs to Days.
         m.Log(Looks.Damp, new(2.7f, -.05f, .5f), new(2.7f, .46f, .5f), .27f, .26f, default, new(.7f, .62f, .54f), .05f, 16); m.Turned(Looks.Clean, new(2.7f, .455f, .5f), [new(0, .006f), new(.25f, 0)], new(.85f, .74f, .6f), 20); if (m.Coarse) return;
-        Put(m, new(2.68f, .47f, .5f), .6f, q => { q.Log(Looks.Hinoki, new(0, .06f, 0), new(0, .30f, .72f), .017f, .019f, new(0, .02f, 0), new(.72f, .58f, .44f), .02f, 8); q.Box(Looks.Steel, new(.022f, .16f, .085f), Matrix4x4.CreateRotationX(-.35f) * Matrix4x4.CreateTranslation(0, .055f, -.005f), new(.75f, .75f, .78f), .006f); });
         for (int k = 0; k < 11; k++) { float a = 1.2f + k * .53f, r = .55f + .5f * Dice(k + 40), t = Dice(k + 60) * PI; var c = new Vector3(2.7f + Cos(a) * r, .055f, .5f + Sin(a) * r); var d = new Vector3(Cos(t), .06f * (Dice(k + 80) - .5f), Sin(t)) * .21f; m.Timber(Looks.Clean, c - d, c + d, .11f, .075f, null, new(1.05f, .82f, .60f), .008f); }
         for (int k = 0; k < 40; k++) { float a = Dice(k + 100) * Tau, r = .35f + 1.1f * Dice(k + 140); var c = new Vector3(2.7f + Cos(a) * r, .012f, .5f + Sin(a) * r); var d = new Vector3(Cos(a * 3), 0, Sin(a * 3)) * (.018f + .015f * Dice(k + 180)); fine.Timber(Looks.Clean, c - d, c + d, .018f, .006f, null, new(1.1f, .88f, .64f), 0); }
     }, s.R + 1.6f) { Plain = 26 })];
@@ -225,16 +226,17 @@ fine.Tube(Looks.Clean, [foot, foot + new Vector3(0, .13f, 0)], _ => .010f, new V
     // ---------------------------------------------------------------- small clothes
 
     /// <summary>Five kimonos on a pole, none longer than a forearm. They are drawn from the middle of the pole, so that the wind can swing them.</summary>
-    public static readonly House Wash = new("tokowa-wash", (m, _, _) =>
+    public static Vector3[] Dyes => [new(.62f, .09f, .07f), new(.85f, .80f, .70f), new(.22f, .30f, .42f), new(.80f, .42f, .30f), new(.52f, .50f, .24f)];
+    public static readonly House[] Wash = [new("tokowa-wash", (m, _, _) => m.Bamboo(Looks.Bamboo, new(-1.75f, 0, 0), new(1.75f, 0, 0), .017f), 2), .. Enumerable.Range(0, 5).Select(piece => new House("tokowa-wash-" + piece, (m, _, _) =>
     {
-        m.Bamboo(Looks.Bamboo, new(-1.75f, 0, 0), new(1.75f, 0, 0), .017f); Vector3[] dyes = [new(.62f, .09f, .07f), new(.85f, .80f, .70f), new(.22f, .30f, .42f), new(.80f, .42f, .30f), new(.52f, .50f, .24f)];
-        for (int i = 0; i < 5; i++)
+        var dyes = Dyes;
+        int i = piece;
         {
             float x = -1.32f + i * .66f, long_ = .40f + .05f * Dice(i + 1500), wind = .05f + .05f * Dice(i + 1510); int own = i; var dye = dyes[i]; Vector4 Dye(float px, float y) { float dot = Pow(Max(0, Sin(px * 62 + own) * Sin(y * 62)), 5); var c = Vector3.Lerp(dye, new(.92f, .84f, .72f), own % 2 == 0 ? dot * .8f : Abs(Sin(y * 40)) > .96f ? .6f : 0); return new(c, 1); }
             // Over the pole and down on both sides, front and back.
             foreach (int s in (int[])[-1, 1]) { m.Sheet(Looks.Hemp, (u, v) => new(x + (u - .5f) * .25f * (1 + .08f * v), .020f - v * long_, s * (.020f + .012f * Sin(u * 14 + own) * v) + wind * v * v), 14, 16, new(0, 0, s), (u, v) => new(u * .25f, v * long_), (u, v) => v > .93f ? new(.9f, .82f, .7f, 1) : Dye(u * .25f, v * long_)); foreach (int k in (int[])[-1, 1]) m.Sheet(Looks.Hemp, (u, v) => new(x + k * (.12f + .15f * u), .020f - v * .19f - .010f * u, s * (.020f + .006f * Sin(u * 9 + v * 5)) + wind * v * v * .3f), 8, 8, new(0, 0, s), (u, v) => new(u * .15f, v * .19f), (u, v) => u > .9f ? new(.9f, .82f, .7f, 1) : Dye(.3f + u * .15f, v * .19f)); }
         }
-    }, 2);
+    }, 2))];
     public static readonly (float X, float Z, float Turn) Line = (15.0f, -15.4f, -.35f);
     private const float LineHigh = 1.62f;
     public static Matrix4x4 WashAt(float time) => Matrix4x4.CreateRotationX(.07f * Sin(time * 1.1f) + .04f * Sin(time * 2.7f + 1)) * Matrix4x4.CreateRotationY(Line.Turn) * Matrix4x4.CreateTranslation(On(Line.X, Line.Z, LineHigh));
@@ -246,6 +248,6 @@ fine.Tube(Looks.Clean, [foot, foot + new Vector3(0, .13f, 0)], _ => .010f, new V
     {
         foreach (var (x, z, r, high) in Stacks) plan.Post(On(x, z, -.3f), r, high + .3f); plan.Post(On(Kettle.X, Kettle.Y, -.3f), .95f, 1.5f); for (int i = 0; i < 4; i++) plan.Post(On(Kettle.X + (i % 2 * 2 - 1) * 1.25f, Kettle.Y + (i / 2 * 2 - 1) * 1.25f), .10f, 2.3f);
         foreach (var t in Grown) plan.Post(On(t.X, t.Z, -.3f), .36f * t.Thick, 4);
-        plan.Post(On(Stacks[4].X + 2.7f, Stacks[4].Z + .5f), .27f, .5f); var none = new Vector4(1, 1, 1, 0); plan.Box(On(Bench.X, Bench.Y, -.3f), new(4.2f, Seat + .3f, .95f), Watch, none); plan.Box(On(Kettle.X - 3.1f, Kettle.Y - 1.0f, -.2f), new(2.0f, 1.25f, .4f), PI / 2 + .25f, none);
+        plan.Post(Block, .27f, .5f); var none = new Vector4(1, 1, 1, 0); plan.Box(On(Bench.X, Bench.Y, -.3f), new(4.2f, Seat + .3f, .95f), Watch, none); plan.Box(On(Kettle.X - 3.1f, Kettle.Y - 1.0f, -.2f), new(2.0f, 1.25f, .4f), PI / 2 + .25f, none);
     }
 }

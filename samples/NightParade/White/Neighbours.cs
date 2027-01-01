@@ -21,12 +21,14 @@ internal static class Neighbours
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (Exact.Far(w.Hunter.Feet, Isle.Of("tokowa").At) > 60) yield break; foreach (var h in Glass.Handles(w)) yield return h;
-        foreach (string id in Tokowa.Here(w)) yield return new("talk." + id, Mouth(w, id), Called[id], x => { string text = Line(x, id); var n = Games.GetValue(x, _ => new()); (n.Who, n.Text, n.At) = (id, text, x.Tick); x.Speak(text, 90 + text.Length * 4); }) { Reach = 2.8f };
+        foreach (string id in Tokowa.Here(w)) yield return new("talk." + id, Mouth(w, id), Calls(w, id), x => { string text = Line(x, id); var n = Games.GetValue(x, _ => new()); (n.Who, n.Text, n.At) = (id, text, x.Tick); x.Speak(text, 90 + text.Length * 4); }) { Reach = 2.8f };
         yield return new("tokowa.kettle", Yard.On(Yard.Kettle.X, Yard.Kettle.Y, 1.05f), "Look at the kettle", x => { x.Facts["tokowa.kettle"] = "1"; x.Tell("The lid is tied down with new rope over old rope. There is not a grain of soot on the iron.", 300); }) { Reach = 2.6f };
         yield return new("tokowa.bowls", Yard.BowlsAt.Translation + new Vector3(0, .85f, 0), "Count the bowls", x => { x.Facts["tokowa.bowls"] = "1"; x.Tell("Forty-three bowls, washed and turned over. The third row is one short.", 300); }) { Reach = 2.3f };
         yield return new("tokowa.post", Tokowa.Post, "Feel the post of the door", x => { x.Facts["tokowa.post"] = "1"; x.Tell("Somebody has planed it smooth from the knee to the breast. Your thumb still finds nine notches.", 300); }) { Reach = 2.2f };
         yield return new("tokowa.prints", Yard.On(Yard.Stood.X, Yard.Stood.Y - .1f, .05f), "Look at the prints", x => { x.Facts["tokowa.prints"] = "1"; x.Tell("Small bare feet, from last night. They came down the road, stood before the cord, and went away again.", 300); }) { Reach = 2.6f };
     }
+
+    private static string Calls(ProjectGame w, string id) { if (id == "sen") return Called[id]; var s = Tokowa.Where(w, id); return s.Does == Folk.Work.Eats ? id is "kyubei" or "denzo" ? "Talk to the man who eats" : "Talk to the woman who eats" : s.Deed switch { Days.Deed.Chops => "Talk to the man who splits wood", Days.Deed.Hangs or Days.Deed.Takes => "Talk to the woman at the clothes", _ => Called[id] }; }
 
     /// <summary>How often somebody has already answered. The last answer stays.</summary>
     private static string Next(ProjectGame w, string id, params string[] lines) { int i = int.TryParse(w.Fact("said." + id), out int n) ? n : 0; w.Facts["said." + id] = $"{i + 1}"; return lines[Math.Min(i, lines.Length - 1)]; }
