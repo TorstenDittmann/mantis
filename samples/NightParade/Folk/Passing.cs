@@ -104,6 +104,7 @@ internal static partial class Travellers
     // ---------------------------------------------------------------- the picture
 
     private static readonly House Line_ = new("road-goat-rope", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .0075f, new(1.0f, .82f, .55f), 5), 3);
+    private static readonly House Collar = new("road-goat-collar", (m, _, _) => m.Tube(Looks.Rope, [.. Enumerable.Range(0, 17).Select(i => new Vector3(Sin(i * Tau / 16) * .064f, 0, Cos(i * Tau / 16) * .070f))], _ => .0085f, new(1.0f, .82f, .55f), 6), .15f);
     /// <summary>A rope that hangs between a hand and a neck. It is two metres long, and what is not needed sags.</summary>
     private static void Rope(Canvas canvas, Vector3 from, Vector3 to)
     {
@@ -111,7 +112,7 @@ internal static partial class Travellers
         for (int i = 0; i < Many; i++) { Vector3 p = At(i), z = At(i + 1) - p, x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, z)), y = Vector3.Normalize(Vector3.Cross(z, x)); all[i] = new(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, p.X, p.Y, p.Z, 1), Vector4.One); }
         Line_.Many(canvas, all, "hangs");
     }
-    private static House[] Loads(string id) => id switch { "woodman" => [Wood, Way], "burner" => [Coal], "oilman" => [Tubs, Tub], "palmer" => [Staff, Bundle], "midwife" => [Cloth], "goatgirl" => [Line_], _ => [] };
+    private static House[] Loads(string id) => id switch { "woodman" => [Wood, Way], "burner" => [Coal], "oilman" => [Tubs, Tub], "palmer" => [Staff, Bundle], "midwife" => [Cloth], "goatgirl" => [Line_, Collar], _ => [] };
     private static void Plainly(Canvas canvas, ProjectGame? w, Walker a, Vector3 feet, float off)
     {
         string id = a.Way.Id; string how = w == null ? "" : Last(w); float t = a.Met > 0 ? (a.Met + canvas.Blend) / 60f : 99; bool dark = Dark(w), speaks = w != null && a.Text != "" && w.VoiceTicks > 0 && w.Voice == a.Text;
@@ -132,7 +133,8 @@ internal static partial class Travellers
         {
             case "woodman": (a.Back ? Way : Wood).Draw(canvas, back, moves: true); break;
             case "burner": Coal.Draw(canvas, back, moves: true); break;
-            case "goatgirl": if (a.Goat is { } goat) { goat.Draw(canvas); Rope(canvas, People.Tools(id).Right.Translation, canvas.Between(goat.Before, goat.Feet) + goat.Ahead * .20f + new Vector3(0, .56f, 0)); } break;
+            case "goatgirl": if (a.Goat is { } goat) { goat.Draw(canvas); Vector3 neck = goat.Collar(canvas.Blend), along = Vector3.Normalize(goat.Ahead * (.55f + goat.Graze) + new Vector3(0, .85f - goat.Graze * .9f, 0)), side = Vector3.Normalize(Vector3.Cross(along, goat.Ahead)), front = Vector3.Cross(side, along); Rope(canvas, People.Tools(id).Right.Translation, neck + front * .062f);
+                Collar.Draw(canvas, new(side.X, side.Y, side.Z, 0, along.X, along.Y, along.Z, 0, front.X, front.Y, front.Z, 0, neck.X, neck.Y, neck.Z, 1)); } break;
             case "midwife": Cloth.Draw(canvas, back, moves: true); break;
             case "palmer": Bundle.Draw(canvas, back, moves: true); var fist = People.Tools(id).Right.Translation; Staff.Draw(canvas, Matrix4x4.CreateRotationX(.05f * goes) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(fist with { Y = feet.Y + .05f * MathF.Max(0, goes) } - a.Ahead * (.05f * goes)), moves: true); break;
             case "oilman":
