@@ -8,12 +8,14 @@ namespace MantisProject.Sounds;
 /// </summary>
 internal sealed class Meets
 {
-    private Blade.Landed? _last; private string? _met;
-    public void Reset() => (_last, _met) = (null, null);
+    private Blade.Landed? _last; private string? _met; private (long Tick, Vector3 At) _steel = (-1, default);
+    public void Reset() => (_last, _met, _steel) = (null, null, (-1, default));
 
     /// <summary>Under which name this cue is heard, and how strongly.</summary>
     public (string Name, float Strength) Of(ProjectGame w, string name, Vector3 at, float strength)
     {
+        // Whoever holds his blade in the way is not touched. Then it is steel on steel, and nothing under it is heard.
+        if (name == "clash") _steel = (w.Tick, at); else if (name is "met-cloth" or "met-flesh" or "met-bone" && _steel == (w.Tick, at)) { if (w.Hunter.Blows is [.., var held]) _last = held; return ("met-steel", 1); }
         if (w.Hunter.Blows is not [.., var blow] || blow.Tick != w.Tick || blow.At != at) return name.StartsWith("met-", StringComparison.Ordinal) ? Now(name[4..], strength >= 1) : (name, strength);
         if (name.StartsWith("met-", StringComparison.Ordinal)) { _last = blow; return Now(blow.Who is Yokai.WetWoman ? "water" : name[4..], blow.Heavy); }
         // The first ape is cut in its own way: skin, mane, or the bone right under it.
