@@ -99,6 +99,9 @@ internal static class Marked
         if (far < 60) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.24f), 611, fire, 0), new(EffectLibrary.Embers(.22f), 613, fire, 0)]) { one.Advance(t); one.Draw(canvas.Scene); }
     }
 
+    /// <summary>Whether the village has nothing to fear from it any more, and its people are out. Where the two stand who talk at the gate until half past eight.</summary>
+    internal static bool Eases(ProjectGame w) => w.Fact("parade.end") == "" && !Fears(w) && Answers.How(w, "ape") != "" && Free(w) && !Pasted.Fears(w);
+    internal static Vector3 Gate(int who) => On(who == 0 ? One : Other);
     private static void After(Canvas canvas, ProjectGame w, float t, bool lit)
     {
         Bundle.Draw(canvas, Set(Heap, .1f)); float glow = Homestead.Glow(canvas);
