@@ -31,7 +31,7 @@ internal static class Dusk
     /// <summary>Where somebody eats just now. As long as the village is afraid nobody eats outside.</summary>
     public static Vector3? Seat(ProjectGame w, string who)
     {
-        foreach (var m in Meals) if (m.Who == who && w.Hour > m.From && w.Hour < m.To && !w.Wetted && !Tale.Bride.Waits(w) && !Marked.Fears(w) && Quiet(w)) { var (at, out_) = Mat(m.Mat); return Ground.On(at + Scale(Right(out_), m.Side)); }
+        foreach (var m in Meals) if (m.Who == who && w.Hour > m.From && w.Hour < m.To && !w.Wetted && !Tale.Bride.Waits(w) && !Marked.Fears(w) && !Dimmed.Early(w) && Quiet(w)) { var (at, out_) = Mat(m.Mat); return Ground.On(at + Scale(Right(out_), m.Side)); }
         return null;
     }
     public static bool Eats(ProjectGame w, Soul soul) => Seat(w, soul.Id) is { } at && Far(soul.Feet, at) < .35f;
@@ -39,11 +39,16 @@ internal static class Dusk
 
     // ---------------------------------------------------------------- the way home
 
+    /// <summary>How much earlier they go where the road stays dark: whoever would be out after six goes before it is night.</summary>
+    private static float Sooner(ProjectGame w, float at) => at > 18.2f && Dimmed.Early(w) ? at - 17.9f - (at - 18.2f) * .25f : 0;
+    /// <summary>Whether this one has gone in already although it is not late.</summary>
+    public static bool Early(ProjectGame w, string who) { foreach (var h in Homes_) if (h.Who == who) return Sooner(w, h.In) > 0 && w.Hour > h.In - Sooner(w, h.In); return false; }
+
     private sealed class Now { public readonly Dictionary<int, int> Doors = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) { Games.Remove(w); }
     /// <summary>How far a door stands open because somebody of the house comes home.</summary>
-    public static float Width(ProjectGame w, int house) => Games.TryGetValue(w, out var n) && n.Doors.TryGetValue(house, out int until) && until - w.Tick is > 0 and <= 45 ? .62f : 0;
+    public static float Width(ProjectGame w, int house) => Games.TryGetValue(w, out var n) && n.Doors.TryGetValue(house, out int until) && until - w.Tick is > 0 and <= 45 ? .62f : Dimmed.Width(w, house);
 
     private static float S(Vector3 p) => Dot(p - Tale.Wake.On(0, 0), Tale.Wake.Along);
     /// <summary>The next point on the way to somewhere in the street: along its middle, round the maple, and across only when one is there.</summary>
@@ -52,7 +57,7 @@ internal static class Dusk
     /// <summary>One step on the way home. False if this one has no home here, or it is not the hour for it, or the way was too long: then they are simply gone.</summary>
     public static bool Goes(ProjectGame w, Soul soul, ref int since)
     {
-        var h = Array.Find(Homes_, h => h.Who == soul.Id); float late = soul.Id == "chiyo" && Tale.Bride.Waits(w) ? 1 : 0; if (h.Who == null || w.Hour < h.In - (soul.Id == "kichi" ? 1.1f : 0) || w.Hour > h.In + late + .7f || !Quiet(w) || ++since > 80 * 60) return false;
+        var h = Array.Find(Homes_, h => h.Who == soul.Id); float late = soul.Id == "chiyo" && Tale.Bride.Waits(w) ? 1 : 0; h.In -= Sooner(w, h.In); if (h.Who == null || w.Hour < h.In - (soul.Id == "kichi" ? 1.1f : 0) || w.Hour > h.In + late + .7f || !Quiet(w) && !(w.Running is Tale.Upstairs && !Tale.Quiet.Here(w)) || ++since > 80 * 60) return false;
         // Oyuki goes where somebody has taken her in.
         if (h.Who == "oyuki") h.House = w.Fact("oyuki.home") switch { "suma" => 23, "headman" => 31, _ => 15 };
         var (step, out_) = h.House == 0 ? (Ground.On(Yokai.MillHouse.Board), Unit(Flat(soul.Feet - Yokai.MillHouse.Board))) : Tale.Doors.Step(h.House);
