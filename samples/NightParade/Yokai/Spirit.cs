@@ -230,7 +230,7 @@ internal static class Scraps
                 else { var to = Vector3.Normalize(canvas.Eye - p); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); float size = .012f + .008f * R(5); sparks.Add(new(new(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, to.X, to.Y, to.Z, 0, p.X, p.Y, p.Z, 1), new(1.5f, i, 0, 0))); }
             }
         }
-        foreach (var b in w.Hunter.Blows)
+        foreach (var b in w.Hunter.Felt)
         {
             float t = (w.Tick - b.Tick + canvas.Turns) / 60; if (!b.Dry || t is < 0 or > 40) continue; int seed = (int)(b.Tick % 9973); float R(int i, int k) => Noise.Dice(seed + i, k, 61);
             for (int i = 0; i < (b.Heavy ? 15 : 9); i++)

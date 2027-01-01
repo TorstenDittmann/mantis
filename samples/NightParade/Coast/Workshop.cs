@@ -120,6 +120,7 @@ internal static class Workshop
 
     public static void Solids(Plan plan)
     {
+        Blown.Solids(plan); Carps.Solids(plan);
         void Box(float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), 0, default);
         Box(0, (Back + Front) / 2, 2 * Half, Front - Back, -.6f, Floor); Box(-1.4f, Front + .32f, 1.5f, .42f, -.5f, .21f); Box(0, Back, 2 * Half, .16f, 0, 3); foreach (int s in (int[])[-1, 1]) Box(s * Half, (Back + Front) / 2, .16f, Front - Back, 0, 3); Box((Wall + Half) / 2, Front, Half - Wall, .14f, 0, 3); Box(Wall, (Back + Front) / 2, .14f, Front - Back, 0, 3);
         for (int i = 0; i < 4; i++) plan.Post(On(-Half + .1f + i * (2 * Half - .2f) / 3, -.5f, Porch), .10f, 3); Box(Tub.X, Tub.Z, .62f, .62f, -.6f, .3f); plan.Post(On(Mast.X, Mast.Y, Mast.Z), .24f, 3); foreach (float x in (float[])[6.1f, 9.3f]) foreach (float z in (float[])[.4f, 1.5f]) plan.Post(On(x, Low(x, z), z), .06f, 2); Box(-7.2f, 1, 2.6f, .6f, -.4f, .5f); plan.Post(On(-5.3f, Low(-5.3f, 2.6f), 2.6f), .24f, .4f); Box(-6.3f, -3.1f, .7f, 1.7f, 0, .9f); Box(Work.X, Work.Z, 1.0f, .8f, 0, Floor + .7f); Box(-4.2f, -6.2f, .8f, 2.6f, 0, Floor + .6f);
