@@ -157,12 +157,14 @@ internal static class Bailed
     /// <summary>In the evening those who were out sit before their huts, two at each of three, and mend by the light of a lamp on the ground what the day has torn.</summary>
     private static void Evening(Canvas canvas, ProjectGame w, float t)
     {
-        if (Skies.Air.Over(w, Bay.Village).Rain > .2f) return; float glow = Homestead.Glow(canvas);
+        bool rains = Skies.Air.Over(w, Bay.Village).Rain > .2f; float glow = Homestead.Glow(canvas);
+        // The mats stay where they are for a while.
+        if (GoneIn(w) && canvas.Sees(Seat_(0), 4, 130)) for (int k = 0; k < 2; k++) { var (feet, to) = Faces(k); Mat.Draw(canvas, Matrix4x4.CreateRotationY(Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(feet), copy: k); }
         for (int i = 0; i < 3; i++)
         {
-            var yard = Homes.Harbour.Yard(i + 2); var lamp = Ground.On(Vector3.Transform(new Vector3(0, 0, .55f), yard)); if (w.Hour < (i == Theirs ? Mats : 17.45f) || w.Hour > Sits_ + .35f * i && !(i == Theirs && Goes(w, 1) is { Which: 2 } carries && carries.Gone < Flat_(carries.Way.Path[1] - carries.Way.Path[0])) || !canvas.Sees(lamp, 6, 130)) continue; float flicker = 1 + .06f * Sin(t * 6.1f + i * 2) + .03f * Sin(t * 14.3f + i);
+            var yard = Homes.Harbour.Yard(i + 2); var lamp = Ground.On(Vector3.Transform(new Vector3(0, 0, .55f), yard)); if (i != Theirs && rains || w.Hour < (i == Theirs ? Mats : 17.45f) || (i == Theirs ? GoneIn(w) : w.Hour > Sits_ + .35f * i) && !(i == Theirs && Goes(w, 1) is { Which: 2 } carries && carries.Gone < Flat_(carries.Way.Path[1] - carries.Way.Path[0])) || !canvas.Sees(lamp, 6, 130)) continue; float flicker = 1 + .06f * Sin(t * 6.1f + i * 2) + .03f * Sin(t * 14.3f + i);
             Shed.Paper.Draw(canvas, Matrix4x4.CreateTranslation(lamp + new Vector3(0, .17f, 0)), RenderPass.Color, copy: 40 + i, light: glow * flicker); canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .42f, 0), new Vector3(1, .56f, .24f) * .42f * flicker, 7.5f, false) with { Scatter = .14f, Falloff = 1.3f });
-            for (int k = 0; k < 2; k++) { int s = k * 2 - 1; var feet = Ground.On(Vector3.Transform(new Vector3(s * 1.0f, 0, -.1f), yard)); var to = Vector3.Normalize((lamp - feet) with { Y = 0 }); Mat.Draw(canvas, Matrix4x4.CreateRotationY(Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(feet), copy: i * 2 + k); if (i == Theirs && (Goes(w, k) != null || w.Hour < Mats + .1f && w.Hour < 16.95f + .08f * k + Ways.Value[k].Back.Long / Seconds)) continue; People.Draw(canvas, new(Boats[i * 2 + k].Who + "/home", feet, to, k == 0 ? null : Ground.On(Vector3.Transform(new Vector3(-1.0f, 0, -.1f), yard)) + new Vector3(0, .8f, 0), true, Does: k == 0 ? Work.Mends : Work.None, Hears: k == 1)); }
+            for (int k = 0; k < 2; k++) { int s = k * 2 - 1; var feet = Ground.On(Vector3.Transform(new Vector3(s * 1.0f, 0, -.1f), yard)); var to = Vector3.Normalize((lamp - feet) with { Y = 0 }); if (i != Theirs || !GoneIn(w)) Mat.Draw(canvas, Matrix4x4.CreateRotationY(Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(feet), copy: i * 2 + k); if (i == Theirs && (Goes(w, k) != null || w.Hour < Mats + .1f && w.Hour < 16.95f + .08f * k + Ways.Value[k].Back.Long / Seconds)) continue; People.Draw(canvas, new(Boats[i * 2 + k].Who + "/home", feet, to, k == 0 ? null : Ground.On(Vector3.Transform(new Vector3(-1.0f, 0, -.1f), yard)) + new Vector3(0, .8f, 0), true, Does: k == 0 ? Work.Mends : Work.None, Hears: k == 1)); }
         }
     }
     // ---------------------------------------------------------------- between the boats and the house
@@ -173,6 +175,7 @@ internal static class Bailed
     private static Walk_ Laid(params Vector3[] path) { float all = 0, door = -99; var step = Menders.Step; for (int i = 1; i < path.Length; i++) { all += Flat_(path[i] - path[i - 1]); if (Flat_(path[i] - step) < .05f) door = all; } return new(path, door, all); }
     private static float Flat_(Vector3 v) => Sqrt(v.X * v.X + v.Z * v.Z);
     private static Vector3 Seat_(int k) => Ground.On(Vector3.Transform(new Vector3((k * 2 - 1) * 1.0f, 0, -.1f), Homes.Harbour.Yard(Theirs + 2)));
+    private static (Vector3 Feet, Vector3 To) Faces(int k) { var feet = Seat_(k); return (feet, Vector3.Normalize((Ground.On(Vector3.Transform(new Vector3(0, 0, .55f), Homes.Harbour.Yard(Theirs + 2))) - feet) with { Y = 0 })); }
     private static readonly Lazy<(Walk_ Out, Walk_ Back, Walk_ In)[]> Ways = new(() => [.. Enumerable.Range(0, 2).Select(k =>
     {
         Vector3 In(float x, float z) => Menders.Home.On(x, 0, z); var mat = Seat_(k); var lamp = Ground.On(Vector3.Transform(new Vector3(.55f, 0, .75f), Homes.Harbour.Yard(Theirs + 2))); var boat = Shore(Shed.Middle(k) - 17.5f + 1.15f, -34.6f); Vector3[] shed = [Shore(-27.2f, -40.2f), Shore(-26.9f, -31.4f), Shore(Shed.Middle(k) - 17.5f + 1.15f, -31.4f), boat];
@@ -182,11 +185,17 @@ internal static class Bailed
     /// <summary>Which of its ways one of them is on, and how many metres along it. None while they sit, or while they are out.</summary>
     private static (Walk_ Way, int Which, float Gone, float Pace)? Goes(ProjectGame w, int k, float blend = 0)
     {
-        float hour = w.Hour; if (hour is not (> 6.5f and < 7.3f or > 16.9f and < 17.6f or > Sits_ and < 20.8f) || !Rows(w) || Skies.Air.Over(w, Bay.Village).Rain > .2f) return null; var (out_, back, in_) = Ways.Value[k]; float b = blend / 60;
+        float hour = w.Hour; if (hour is not (> 6.5f and < 7.3f or > 16.9f and < 20.8f) || !Rows(w) || hour < Mats && Answers.How(w, Hunt) == "bound" && Skies.Air.Over(w, Bay.Village).Rain > .2f) return null; var (out_, back, in_) = Ways.Value[k]; float b = blend / 60;
         if (hour < 12) { const float pace = 1.15f; float s = out_.Long - ((7.1f + .09f * k - hour) * Seconds - b) * pace; return s > 0 && s < out_.Long + .02f ? (out_, 0, s, pace) : null; }
-        if (hour < Sits_) { const float pace = 1.0f; float s = ((hour - 16.95f - .08f * k) * Seconds + b) * pace; return s > 0 && s < back.Long + .02f ? (back, 1, s, pace) : null; }
-        { const float pace = .85f; float s = ((hour - Sits_) * Seconds + b - (k == 0 ? 1.1f : 2.4f)) * pace; return s < in_.Long ? (in_, 2, Max(0, s), s > 0 ? pace : 0) : null; }
+        const float home = 1.0f; float came = ((hour - 16.95f - .08f * k) * Seconds + b) * home; if (came < back.Long + .02f) return came > 0 ? (back, 1, came, home) : null; float since = MathF.Max((hour - Sits_) * Seconds, Drops.TryGetValue(w, out var drops) && drops.Wet >= 0 ? MathF.Min((w.Tick - drops.Wet) / 60f, (came - back.Long) / home) : -1); if (since < 0) return null;
+        { const float pace = .85f; float s = (since + b - (k == 0 ? 1.1f : 2.4f)) * pace; return s < in_.Long ? (in_, 2, Max(0, s), s > 0 ? pace : 0) : null; }
     }
+    // When it begins to rain in the evening they go in early, and stay in. Whoever comes only then finds them inside.
+    private sealed class Drop { public long Wet = -1, At = -1; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectGame, Drop> Drops = new();
+    /// <summary>Whether they have got up in the evening to go in.</summary>
+    internal static bool GoneIn(ProjectGame w) => w.Hour > Sits_ || w.Hour > Mats && Drops.TryGetValue(w, out var drops) && drops.Wet >= 0;
+    public static void Forget(ProjectGame w) => Drops.Remove(w);
     /// <summary>Whether somebody is on the way just now, so that nobody else draws them.</summary>
     internal static bool Walks(ProjectGame w, int who) => Goes(w, who) != null;
     private static (Vector3 At, Vector3 Ahead) On(Vector3[] path, float s) { int k = 1; while (k < path.Length - 1 && s > Flat_(path[k] - path[k - 1])) { s -= Flat_(path[k] - path[k - 1]); k++; } var d = path[k] - path[k - 1]; return (Vector3.Lerp(path[k - 1], path[k], Math.Clamp(s / Flat_(d), 0, 1)), Vector3.Normalize(d with { Y = 0 })); }
@@ -196,13 +205,17 @@ internal static class Bailed
         {
             if (Goes(w, k, canvas.Blend) is not { } goes) continue; var (at, ahead) = On(goes.Way.Path, goes.Gone); if (!canvas.Sees(at, 2, 130)) continue; var (on, _) = On(goes.Way.Path, Max(0, goes.Gone - .30f)); var (to, _) = On(goes.Way.Path, Min(goes.Way.Long, goes.Gone + .30f)); var turned = (to - on) with { Y = 0 }; if (turned.Length() > .05f) ahead = Vector3.Normalize(turned); at.Y = Menders.Level(at);
             bool lamp = k == 1 && (goes.Which == 0 || goes.Which == 2 && goes.Gone > Flat_(goes.Way.Path[1] - goes.Way.Path[0])); float takes = k == 1 && goes.Which == 2 ? MathF.Exp(-4 * MathF.Pow(goes.Gone - Flat_(goes.Way.Path[1] - goes.Way.Path[0]), 2)) : 0;
-            People.Draw(canvas, new(Boats[Theirs * 2 + k].Who + "/home", at, ahead, null, Speed: goes.Pace, Bow: .55f * takes, Lamp: lamp, Idles: false));
+            People.Draw(canvas, new(Boats[Theirs * 2 + k].Who + "/home", at, ahead, null, Speed: goes.Pace, Bow: .45f * takes, Idles: false, Stance: !lamp && takes < .05f ? null : b => b.Arm(false, Vector3.Lerp(new(-.24f, .99f, .26f), new(-.20f, .48f, .42f), takes), new(.1f, -.45f, .9f), new(.9f, 0, .2f), .7f, new(-.9f, -.5f, -.3f))));
+            // The same lamp that stood between them.
+            if (!lamp || !People.Has(Boats[Theirs * 2 + k].Who)) continue; float t = canvas.Time, flicker = 1 + .06f * Sin(t * 6.1f) + .03f * Sin(t * 14.3f), glow = Homestead.Glow(canvas) * flicker; var hangs = People.Tools(Boats[Theirs * 2 + k].Who + "/home").Right.Translation - new Vector3(0, .19f, 0);
+            Shed.Paper.Draw(canvas, Matrix4x4.CreateRotationX(.10f * Sin(t * 5.2f)) * Matrix4x4.CreateRotationY(Atan2(ahead.X, ahead.Z)) * Matrix4x4.CreateTranslation(hangs), RenderPass.Color, moves: true, copy: 40, light: glow); canvas.Lights.Add(LocalLight.Point(hangs, new Vector3(1, .56f, .24f) * .42f * flicker, 7.5f, false) with { Scatter = .14f, Falloff = 1.3f });
         }
     }
     /// <summary>The door opens before whoever comes, and is shut behind the last.</summary>
     public static void Tick(ProjectGame w)
     {
-        if (w.Hour is not (> 6.5f and < 7.3f or > Sits_ and < 20.8f) || Exact.Far(w.Hunter.Feet, Menders.Home.At) > 40) return; bool near = false, shuts = false;
+        var drops = Drops.GetValue(w, _ => new()); if (w.Hour is < Mats or > 21) drops.Wet = -1; else if (drops.Wet < 0 && Skies.Air.Over(w, Bay.Village).Rain > .2f) drops.Wet = drops.At == w.Tick - 1 ? w.Tick : w.Tick - 9000; drops.At = w.Tick;
+        if (w.Hour is not (> 6.5f and < 7.3f or > Mats and < 20.8f) || Exact.Far(w.Hunter.Feet, Menders.Home.At) > 40) return; bool near = false, shuts = false;
         for (int k = 0; k < 2; k++) if (Goes(w, k) is { } goes && goes.Way.Door > 0) { float left = goes.Way.Door - goes.Gone; near |= left < (k == 1 && goes.Which == 2 ? 3.6f : 1.5f) && left > -.9f; shuts |= left <= -.9f && left > -.95f; }
         if (near) Menders.Slide(w, true); else if (shuts && Exact.Far(w.Hunter.Feet, Menders.Step) > 1.3f) Menders.Slide(w, false);
     }

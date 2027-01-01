@@ -36,7 +36,7 @@ internal static class Menders
     internal const string Mends = "ferryman/tnet", Hears = "ferryman/snet";
     internal static (Vector3 At, Vector3 Toward) Seat(int who) { var at = Fire + (who == 0 ? new Vector3(-.15f, 0, -1.02f) : new(1.08f, 0, .12f)); return (Home.On(at.X, at.Y, at.Z), Home.On(Fire.X, at.Y, Fire.Z)); }
     /// <summary>Whether they are at home: always, but for the day, when they are out, and for the hours of a dry dusk, when they sit before the door.</summary>
-    internal static bool In(ProjectGame w) => w.Hour is > 20.6f or < 7.0f || !Folk.Bailed.Rows(w) || (w.Hour > 16.9f ? Skies.Air.Over(w, Coast.Bay.Village).Rain > .2f : !Folk.Bailed.Out(w, 0));
+    internal static bool In(ProjectGame w) => w.Hour is > 20.6f or < 7.0f || !Folk.Bailed.Rows(w) || (w.Hour > 17.36f ? Folk.Bailed.GoneIn(w) : w.Hour > 16.9f ? Skies.Air.Over(w, Coast.Bay.Village).Rain > .2f : !Folk.Bailed.Out(w, 0));
     /// <summary>In the middle of the door, and how high one stands on the way through it: on the sand, on the three steps, or on the boards.</summary>
     internal static Vector3 Step => Home.On(Door, 0, Z);
     internal static float Level(Vector3 at) { var p = Local(at); float ground = Ground.Height(at.X, at.Z), boards = Home.On(0, F, 0).Y; return Abs(p.X) > X + .2f || p.Z < -Z - .2f || p.Z > Z + 2.1f ? ground : ground + (boards - ground) * Math.Clamp((Z + 2.1f - p.Z) / 1.05f, 0, 1); }
