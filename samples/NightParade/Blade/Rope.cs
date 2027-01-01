@@ -57,6 +57,8 @@ internal sealed partial class Hunter
     {
         (RopesBefore, ClimbedBefore) = (Ropes, Climbed); Freed_ = Math.Min(9999, Freed_ + 1); if (_kicks > 0) _kicks--;
         if (_ties >= 0 && (Deck != null || Act != Act.Ready || Seated || _swims || Leaping || Grips)) Unties();
+        // Whoever is somewhere else all at once, further away than it is long, no longer has it in the hands. Otherwise nobody could ever take a step again.
+        if (_ties >= 0 && Length(_beam.At - Holds_) > Beams.Long + 2.5f) Unties();
         if (_ties < 0) { Ropes = MathF.Max(0, Ropes - .09f); return false; }
         _ties++; Ropes = MathF.Min(1, Ropes + .10f); Crouched = false; var move = Walks(input); var way = Scale(Right(Ahead), move.X) + Scale(Ahead, move.Z);
         if (_ties == Casts) game.Cue("rope-throw", Eyes, 1); if (_ties == Catches - 3) game.Cue("rope-lands", _beam.At, 1); if (_ties == Tight) { game.Cue("rope-taut", _beam.At, .7f); Shake = .3f; _long = Length(_beam.At - Holds_); if (game.Fact("hands.rope.used") == "") { game.Facts["hands.rope.used"] = "1"; game.Tell("Look up and go forward to climb   [rise] Push off, and let go", 340); } }

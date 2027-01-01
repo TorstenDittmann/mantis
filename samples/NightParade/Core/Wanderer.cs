@@ -87,6 +87,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             if (!_first.Done) return c; } Free = true; _anchor = game.Hunter.Feet; _anchorAt = game.Tick; }
         if (game.Reading || game.Chapter != Chapter.Free) return _hands.Think();
         if (game.Hunter.Act == Act.Down) return default;
+        // With the rope in the hands one gets no further than it is long. After a few seconds it lets go, on the ground and in the air.
+        if (game.Hunter.Roped) { (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return game.Hunter.Ties > 60 * 6 && game.Tick % 30 == 0 ? game.Hunter.Hanging ? new(Held: Jump, Pressed: Jump) : new(Held: Crouch, Pressed: Crouch) : default; }
         if (game.Falls > _falls) { _lost += game.Falls - _falls; _falls = game.Falls; _path = []; }
         if (game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         // What one has done is news for everybody whom one has talked to before.
