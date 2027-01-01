@@ -44,12 +44,13 @@ internal static class Give
     // The cut itself: one dark stroke in the colour of what runs out, along the way of the steel. It moves with the bone that was hit and closes slowly.
     private static void Mark(Canvas canvas, ProjectGame game, Foe foe)
     {
+        var tilt = Tilt(canvas, game, foe);
         foreach (var b in game.Hunter.Blows)
         {
             if (b.Who != foe || b.Part < 0 || b.Part >= foe.Body.Length || !foe.Scars(b.Part)) continue; float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Stays) continue;
             // Whoever kneels down folds up, and a cut in a fold is not seen any more.
             float left = foe.Health > 0 ? 1 : 1 - age / 12; if (left <= 0) continue;
-            var ahead = Vector3.Normalize(foe.Ahead with { Y = 0 }); var bone = foe.Body[b.Part].A; if (b.Part < foe.Before.Length) bone = canvas.Between(foe.Before[b.Part].A, bone); var at = bone + (Exact.Right(ahead) * b.On.X + ahead * b.On.Z) * .8f + new Vector3(0, b.On.Y, 0);
+            var ahead = Vector3.Normalize(foe.Ahead with { Y = 0 }); var bone = foe.Body[b.Part].A; if (b.Part < foe.Before.Length) bone = canvas.Between(foe.Before[b.Part].A, bone); var at = bone + (Exact.Right(ahead) * b.On.X + ahead * b.On.Z) * .8f + new Vector3(0, b.On.Y, 0); if (tilt is { } gives) at = Vector3.Transform(at, gives);
             var seen = canvas.Eye - at; float far = seen.Length(); if (far is < .2f or > 12) continue; seen /= far; float closes = MathF.Sqrt(1 - age / Stays) * left, long_ = (b.Heavy ? .46f : .27f) * (b.Hard ? .55f : 1), wide = (b.Heavy ? .080f : .048f) * closes;
             // A torn edge, pale like bare canvas, and what is behind it. Without the edge a red cut is lost on a red robe.
             at += seen * MathF.Min(.35f, far * .20f); float fits = Math.Clamp((foe.Head.Y - foe.Feet.Y) / 3.2f, .42f, 1), slant = MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(Vector3.Dot(b.Way, seen), 2)));

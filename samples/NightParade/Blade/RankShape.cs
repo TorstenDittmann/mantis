@@ -139,6 +139,8 @@ internal sealed class RankShape
 
     // ---------------------------------------------------------------- all of them together
 
+    /// <summary>The layer of their spears. The flash of a blow stands just before the eyes, where the points are, and would burn them white.</summary>
+    public const int Points = 1 << 5;
     private const int Hat_ = 0, Chief = 1, Chest_ = 2, Chiefs = 3, Upper = 4, Fore_ = 5, Shin_ = 6, Spear_ = 7, Stump = 8, Fan_ = 9, Kinds = 10;
     private static Maker Piece(int kind, int side) { var m = new Maker(); switch (kind) { case Hat_: Hat(m, side, false); break; case Chief: Hat(m, side, true); break; case Chest_: Chest(m, side, false); break; case Chiefs: Chest(m, side, true); break; case Upper: Sleeve(m, side, false); break; case Fore_: Sleeve(m, side, true); break; case Shin_: Shin(m, side); break; case Spear_: Spear(m, side, true); break; case Stump: Spear(m, side, false); break; default: Fan(m, side); break; } return m; }
     private static Maker Cut(int k, int side, int step) { Step = step; try { return Piece(k, side); } finally { Step = 0; } }
@@ -231,7 +233,7 @@ internal sealed class RankShape
     public void Clear() { foreach (var a in _all) foreach (var l in a) l.Clear(); }
     public void Show(Canvas canvas, string id)
     {
-        for (int step = 0; step < 3; step++) for (int i = 0; i < Kinds * 2; i++) if (_all[step][i] is { Count: > 0 } list) { Instance[] at = [.. list]; int n = 0; foreach (var mesh in Made[step][i].Value) canvas.Scene.Batches.Add(new(mesh, at) { Id = $"{id}-{i}-{step}-{n++}" }); }
+        for (int step = 0; step < 3; step++) for (int i = 0; i < Kinds * 2; i++) if (_all[step][i] is { Count: > 0 } list) { Instance[] at = [.. list]; int n = 0; foreach (var mesh in Made[step][i].Value) canvas.Scene.Batches.Add(new(mesh, at) { Id = $"{id}-{i}-{step}-{n++}", Layers = i / 2 is Spear_ or Stump ? Points : 1 }); }
     }
 
     public static void Shows()
