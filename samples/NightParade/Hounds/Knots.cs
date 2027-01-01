@@ -53,7 +53,11 @@ internal static class Knots
     private static Vector3 Stake(int i) => new(Old[i].X, 0, Old[i].Z);
     private static float Hangs(int i) { float t = i % Post / (float)Post; return .96f - .15f * 4 * t * (1 - t); }
     /// <summary>Where the old rope goes on from here, a few stakes further.</summary>
-    internal static Vector3 On_(Vector3 feet, int more) => Rope(Math.Min(Nearest(Old, feet).K + more, Old.Length - 1));
+    internal static Vector3 On_(Vector3 feet, int more)
+    {
+        // A little to the left of the rope, where one walks. On the rope itself the next stake would stand exactly in the way.
+        int k = Math.Min(Nearest(Old, feet).K + more, Old.Length - 1); var (a, b) = (Old[Math.Max(0, k - 3)], Old[Math.Min(Old.Length - 1, k + 3)]); float x = b.X - a.X, z = b.Z - a.Z, l = MathF.Max(.01f, MathF.Sqrt(x * x + z * z)); return Rope(k) + new Vector3(z / l, 0, -x / l) * .7f;
+    }
     internal static float Off(Vector3 feet) => Nearest(Old, feet).Off;
     private static Vector3 Rope(int i) => Ground.On(Stake(i)) + new Vector3(0, Hangs(i), 0);
     private static Vector3 Fresh(int i) { float t = Math.Clamp(i / 70f, 0, 1), y0 = Rope(Join).Y, y1 = Ground.Height(New[70].X, New[70].Z) + 1.0f; return new(New[i].X, Mix(y0, y1, t) - .34f * 4 * t * (1 - t), New[i].Z); }

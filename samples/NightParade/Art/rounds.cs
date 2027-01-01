@@ -323,6 +323,25 @@ if (args is ["wayside"])
     foreach (var (r, s0, s1) in ((int, float, float)[])[(4, 840, 965), (8, 550, 612), (8, 720, 782)]) { var p = MantisProject.Hounds.Roadside.On(r, s0, -1.4f); bool stuck = false; for (float s = s0; s < s1; s += .5f) { var to = MantisProject.Hounds.Roadside.On(r, s, -1.2f); for (int i = 0; i < 40 && Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .1f; i++) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); stuck |= Exact.Far(Exact.Flat(p), Exact.Flat(to)) > 1.5f; } Is($"one walks past on road {r}", !stuck); }
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
+if (args is ["lamprow"])
+{
+    // Seven lanterns on an empty road: one lights them alone, shares them, or runs at the one who comes from the other end.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); }
+    ProjectGame New(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); Step(g, 150); return g; }
+    foreach (string way in (string[])["shared", "mine", "runs", "leaves"])
+    {
+        Console.WriteLine($"-- {way}"); var g = New("lamprow:road@20"); void Put(Vector3 at, Vector3 to) { g.Hunter.Feet = g.Hunter.FeetBefore = at; var d = to - g.Hunter.Eyes; g.Hunter.Yaw = Math.Atan2(-d.X, -d.Z); g.Hunter.Pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)); Step(g, 2); }
+        int Whose(int k) => MantisProject.Tale.LampRow.Whose(g, k); Vector3 Lamp(int k) => MantisProject.Tale.LampRow.At(k); Vector3 By(int k) => MantisProject.Hounds.Roadside.On(8, 372 + k * 11, k % 2 == 0 ? 1.5f : -1.5f);
+        void Light(int k) { Put(By(k), Lamp(k) + new Vector3(0, 1, 0)); var h = MantisProject.Tale.LampRow.Handles(g).FirstOrDefault(h => h.Id == "lamprow.light"); float far = h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes); Is($"lantern {k} can be lit from {far:0.0} m", h != null && far < h.Reach); h?.Use(g); Step(g, 200); }
+        Step(g, 60); Light(0); Is("the far end answers", Whose(6) == 2); if (way == "leaves") { Put(MantisProject.Hounds.Roadside.On(8, 180), Lamp(0)); Step(g, 10); Is("all dark again", Enumerable.Range(0, 7).All(k => Whose(k) == 0)); continue; }
+        if (way == "runs") { Put(By(6), Lamp(6)); Step(g, 5); Is("it goes out before one who runs there", Whose(6) == 0); continue; }
+        Light(1); Light(2); Is("three and three", Enumerable.Range(0, 7).Select(Whose).SequenceEqual([1, 1, 1, 0, 2, 2, 2]));
+        if (way == "mine") { Light(3); Is("all burn by one's own hand", g.Fact("lamprow") == "mine"); Console.WriteLine("    " + g.Line); continue; }
+        Put(By(3), Lamp(3) + new Vector3(0, 1, 0)); Step(g, 300); Is("not at once", g.Fact("lamprow") == ""); Step(g, 150); Is("who waits is met", g.Fact("lamprow") == "shared"); var oil = MantisProject.Tale.LampRow.Handles(g).FirstOrDefault(h => h.Id == "lamprow.oil"); Is("a bowl is left", oil != null && Vector3.Distance(oil.At, g.Hunter.Eyes) < oil.Reach); oil?.Use(g); Is("good oil", g.Hunter.Lamp.Rich && !MantisProject.Tale.LampRow.Handles(g).Any());
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["watch"])
 {
     // The last watchman, a night with him: one lies to him, says no, tells the truth, or goes down and answers from the tower. And what is left the evening after.

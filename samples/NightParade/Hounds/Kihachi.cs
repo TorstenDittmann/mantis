@@ -78,22 +78,40 @@ internal sealed class Kihachi
     // ---------------------------------------------------------------- for the eye
 
     private static float Dice(int k, uint row) => Maker.Dice(k, 4301 + row);
-    private static readonly Look Ink = new("lacquer", default) { Plain = new(new(.016f, .015f, .016f, 1), 0, .7f) }, Drift = new("clay", default) { Plain = new(new(.80f, .84f, .91f, 1), 0, .8f) }, Bark = new("cedar", new Wear(.5f, .1f, .15f) { Uneven = 1, Relief = 1.6f, Tint = new(.46f, .40f, .35f, 1) });
+    private static readonly Look Ink = new("lacquer", default) { Plain = new(new(.016f, .015f, .016f, 1), 0, .7f) }, Orange = new("dyed", default) { Plain = new(new(.60f, .165f, .030f, 1), 0, .85f) }, Drift = new("clay", default) { Plain = new(new(.80f, .84f, .91f, 1), 0, .8f) }, Bark = new("cedar", new Wear(.5f, .1f, .15f) { Uneven = 1, Relief = 1.6f, Tint = new(.46f, .40f, .35f, 1) });
     private static float High(float x, float z) { var p = On(x, 0, z); return Ground.Height(p.X, p.Z) - Feet.Y; }
+    /// <summary>The fir under which he sat down: what stands of it, and the top, which a storm laid beside it. It keeps the wind off on one side, and one sees it from the road.</summary>
+    private static readonly Cedar Stands = new("kihachi-stands", 61, .31f, 14, .05f, 1, 0, 6) { Broken = .125f }, Top_ = new("kihachi-top", 67, .25f, 8.4f, .17f, 2.15f, 46, 5, .85f, .42f);
+    private const float Lies_ = 8.4f; private static readonly Vector3 Root = new(.05f, 0, -.86f), Broke = Root + new Vector3(0, 1.80f, 0);
+    /// <summary>How the top lies: its foot at the break, its tip on the slope to his right.</summary>
+    private static readonly Lazy<Matrix4x4> Laid = new(() => { var from = Broke + new Vector3(-.16f, .02f, -.04f); float x = from.X - 7.9f, z = from.Z - 2.3f; var way = Vector3.Normalize(new Vector3(x, High(x, z) + .30f, z) - from); var up = Vector3.Normalize(Vector3.UnitY - way * way.Y); var side = Vector3.Cross(way, up); return new(side.X, side.Y, side.Z, 0, way.X, way.Y, way.Z, 0, up.X, up.Y, up.Z, 0, from.X, from.Y, from.Z, 1); });
+    private static Vector3 Along(float y) => Vector3.Transform(Top_.Core(y), Laid.Value);
+    private static readonly Lazy<Mesh[]> Wood = new(() => { var bark = Woods.OldBark(); return [Stands.Trunk(bark, 0), Stands.Grip(bark, 0), Stands.Trunk(bark, 1), Log(bark)]; }), Green = new(() => [Woods.OldGreen(Top_, 0), Woods.OldGreen(Top_, 1), Woods.OldGreen(Top_, 2)]);
+    private static Mesh Log(ShaderMaterial bark)
+    {
+        var shape = new Island.Shape(); var run = new Vector3[10]; var wide = new float[10]; for (int i = 0; i < 10; i++) { float t = i / 9f; run[i] = Along(Lies_ * t); wide[i] = .245f * MathF.Pow(1 - t, .8f) + .012f; }
+        Cedar.Tube(shape, run, wide, 12, new(.95f, 0, .5f, 1), 1.8f); for (int k = 0; k < 9; k++) { float a = k * 2.4f, y = .9f + .62f * k; var from = Along(y); var to = from + new Vector3(-.25f, .55f * MathF.Cos(a) + .12f, .55f * MathF.Sin(a)) * (.7f + .8f * Dice(k, 15)); Cedar.Tube(shape, [from, to], [.030f, .008f], 4, new(.85f, 0, .4f, 1), 1.8f); } return shape.Done(bark);
+    }
+    /// <summary>His neckcloth. He tied it as high as he could reach, for whoever would come to look.</summary>
+    private static readonly House Scarf = new("kihachi-scarf", (m, _, _) =>
+    {
+        m.Spare = true; foreach (int k in (int[])[0, 1]) foreach (bool back in (bool[])[false, true]) { Vector3 P(float u, float v) => new((.86f * (k == 0 ? 1 : .60f) + .05f * MathF.Sin(v * 9 + k)) * u, -.12f * u * u + .035f * MathF.Sin(u * 7 + k) * u - (k == 0 ? 0 : .26f * u) + (v - .5f) * (.045f + .15f * MathF.Sin(MathF.Min(1, u * 1.7f) * 1.57f) - .05f * u), .085f * MathF.Sin(u * 9 + k * 2 + v * 1.1f) * MathF.Sqrt(u)); m.Sheet(Orange, (u, v) => P(u, back ? 1 - v : v), 20, 5, back ? -Vector3.UnitZ : Vector3.UnitZ, (u, v) => new(u * 1.2f, v * .25f), (u, _) => new(new Vector3(1.15f, .95f, .75f) * (.80f + .30f * MathF.Sin(u * 9 + k * 2 + 1.6f) * u), 1), (_, _, n) => Vector3.Normalize(new(n.X * .5f, -.45f, back ? -1 : 1))); } // It moves too much for snow to lie on it.
+        m.Stone(Orange, default, new(.045f, .05f, .045f), .3f, .2f, new(1.5f, 1, .6f), 8);
+    }, .7f) { Casts = 0b0001 };
     private static readonly House Snag = new("kihachi-snag", (m, fine, _) =>
     {
         Few.Steps(m, fine);
-        // A fir that a storm broke at the height of a man. The splinters are grey, and the roots hold a stone.
-        m.Log(Bark, new(.05f, -.4f, -.62f), new(-.05f, 1.92f, -.74f), .335f, .275f, new(.03f, 0, .01f), new(.62f, .56f, .50f), .10f, 22);
-        for (int i = 0; i < 26; i++) { float a = i * 2.4f, r = .245f * MathF.Sqrt((i + .5f) / 26); var foot = new Vector3(-.05f + MathF.Cos(a) * r, 1.84f, -.74f + MathF.Sin(a) * r); m.Log(Looks.Damp, foot, foot + new Vector3(.05f * (Dice(i, 1) - .5f), .10f + .42f * Dice(i, 2) * Dice(i, 3), .05f * (Dice(i, 4) - .5f)), .034f, .006f, default, new(1.0f, .86f, .66f), .1f, 6); }
-        for (int i = 0; i < 6; i++) { float a = .4f + i * 1.05f; var from = new Vector3(.05f + MathF.Cos(a) * .24f, .22f, -.62f + MathF.Sin(a) * .24f); float x = .05f + MathF.Cos(a) * .85f, z = -.62f + MathF.Sin(a) * .85f; if (z > -.15f) continue; m.Tube(Bark, [from, Vector3.Lerp(from, new(x, High(x, z), z), .5f) + new Vector3(0, .02f, 0), new(x, High(x, z) - .08f, z)], t => .085f * (1 - .7f * t), new(.55f, .50f, .45f), 9, null, i, true); }
-        for (int i = 0; i < 5; i++) { float a = 1.2f + i * 1.7f, y = .9f + .2f * i; Vector3 from = new(MathF.Cos(a) * .27f, y, -.70f + MathF.Sin(a) * .27f), to = from + new Vector3(MathF.Cos(a) * (.18f + .3f * Dice(i, 5)), .03f, MathF.Sin(a) * .3f); m.Log(Looks.Damp, from, to, .022f, .010f, default, new(.6f, .54f, .48f), .1f, 7); }
+        // Where the storm broke the fir, splinters as long as an arm stand up, pale inside. The longest still holds the part that fell.
+        for (int i = 0; i < 34; i++) { float a = i * 2.4f, r = .27f * MathF.Sqrt((i + .5f) / 34); var foot = Broke + new Vector3(MathF.Cos(a) * r, -.16f, MathF.Sin(a) * r); m.Log(Looks.Damp, foot, foot + new Vector3(.12f * (Dice(i, 1) - .6f), .16f + .62f * Dice(i, 2) * Dice(i, 3), .10f * (Dice(i, 4) - .5f)), .040f, .005f, default, new(1.25f, 1.02f, .72f), .1f, 6); }
+        m.Log(Looks.Damp, Broke + new Vector3(.02f, -.1f, .08f), Broke + new Vector3(.11f, .66f, .12f), .045f, .010f, default, new(1.25f, 1.02f, .72f), .1f, 7);
+        // The top lies from there to the slope. Its bark has burst along the first arm's length.
+        for (int i = 0; i < 18; i++) { float a = i * 2.4f, r = .17f; var foot = Along(.10f) + new Vector3(0, MathF.Cos(a) * r, MathF.Sin(a) * r); m.Log(Looks.Damp, foot, foot + new Vector3(.18f + .34f * Dice(i, 11), -.03f, .05f * (Dice(i, 12) - .5f)), .034f, .006f, default, new(1.25f, 1.02f, .72f), .1f, 6); }
         // His sword leans at the wood, with ice on its cord, and his bundle lies beside it.
         m.Tube(Looks.Black, [new(-.40f, High(-.40f, -.30f), -.30f), new(-.41f, .46f, -.39f), new(-.39f, .90f, -.46f)], _ => .0155f, null, 9, null, 0, true); fine.Tube(Looks.Hemp, [new(-.39f, .90f, -.46f), new(-.375f, 1.14f, -.50f)], _ => .0150f, new(.30f, .28f, .32f), 9, null, 0, true); fine.Lash(Looks.Hemp, new(-.383f, 1.02f, -.48f), new(.05f, 1, -.17f), .015f, .0035f, 6);
         Things.Put(m, new(.52f, High(.52f, -.25f) - .01f, -.25f), .5f, q => Things.Basket(q, .17f, .26f));
         // Around him it lies as high as his hips, and higher on the side from which the wind came. It is the same snow as that of the land, so that nobody sees where it ends.
         m.Sheet(Drift, (u, v) => { float a = u * MathF.Tau, r = .30f + v * (.85f + .30f * Maker.Wave(MathF.Cos(a) * 1.7f, MathF.Sin(a) * 1.7f, 78) + .05f * Maker.Wave(MathF.Cos(a) * 5, MathF.Sin(a) * 5, 79)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r * .95f - .06f, front = MathF.Max(0, MathF.Sin(a)), high = (.24f - .15f * front + .10f * MathF.Max(0, MathF.Cos(a))) * MathF.Pow(1 - v, 1.35f) * (1 + .18f * Maker.Wave(x * 2, z * 2, 77)); return new(x, High(x, z) + high - .05f * v * v, z); }, 48, 10, Vector3.UnitY, (u, v) => new(u * 5, v));
-    }, 2.4f) { Casts = 0b0011, Plain = 16 };
+    }, 9f) { Casts = 0b0011, Plain = 16 };
     private static readonly House Straw = new("kihachi-hat", (m, fine, _) => { Few.Steps(m, fine); Things.Put(m, default, 0, Things.Hat); }, .4f) { Casts = 0b0001 };
     private static readonly House Page = new("kihachi-paper", (m, fine, _) =>
     {
@@ -135,21 +153,30 @@ internal sealed class Kihachi
             s.Cap(new(0, .815f, .375f), .222f, .115f, 3); foreach (int k in (int[])[-1, 1]) Heap(s, new(k * .165f, .470f, .055f), .135f, .165f, .080f, .075f, 5 + k);
             Heap(s, new(.02f, .285f, .40f), .215f, .215f, .085f, .060f, 9); Heap(s, new(-.055f, .345f, .305f), .085f, .070f, .040f, .030f, 14);
         }
-        s.Cap(new(-.05f, 1.93f, -.74f), .25f, .17f, 12); return s.Done();
+        s.Cap(Broke + new Vector3(.06f, .02f, -.05f), .25f, .15f, 12); for (int k = 0; k < 5; k++) Heap(s, Along(.55f + .42f * k) + new Vector3(0, .16f - .008f * k, 0), .26f, .13f - .010f * k, .07f, .05f, 21 + k); return s.Done();
     }
     private static readonly Lazy<Mesh> Deep = new(() => Lies(false)), Less = new(() => Lies(true));
     private const string Who = "mosuke/kihachi";
 
-    public static IEnumerable<Action> Parts() { yield return () => { while (Snag.Ahead()) { } }; yield return () => { while (Straw.Ahead()) { } while (Page.Ahead()) { } while (Side.Ahead()) { } while (Top.Ahead()) { } }; yield return () => { _ = Deep.Value; _ = Less.Value; }; foreach (var piece in People.Ahead((Who, Likeness.Kind.Out, true))) yield return piece; }
+    public static IEnumerable<Action> Parts() { yield return () => { while (Snag.Ahead()) { } }; yield return () => { while (Straw.Ahead()) { } while (Page.Ahead()) { } while (Side.Ahead()) { } while (Top.Ahead()) { } }; yield return () => { _ = Deep.Value; _ = Less.Value; }; yield return () => { _ = Wood.Value; _ = Green.Value; while (Scarf.Ahead()) { } }; foreach (var piece in People.Ahead((Who, Likeness.Kind.Out, true))) yield return piece; }
     
-    public static IEnumerable<Pillar> Solids() => [new(On(0, 0, -.66f), .36f, 2, Pillar.Post), new(Feet, .30f, .9f, Pillar.Post)];
+    public static IEnumerable<Pillar> Solids() => [new(On(Root.X, 0, Root.Z), .38f, 2, Pillar.Post), .. Enumerable.Range(1, 9).Select(k => Along(.8f * k)).Select(p => new Pillar(On(p.X, 0, p.Z), .26f, MathF.Max(.4f, p.Y - High(p.X, p.Z) + .15f), Pillar.Post)), new(Feet, .30f, .9f, Pillar.Post)];
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (!canvas.Sees(Feet + new Vector3(0, .8f, 0), 2.2f, 120)) return; var his = His; string now = w.Fact("kihachi"), end = w.Fact("astray.paper"); Snag.Draw(canvas, his); canvas.Scene.Batches.Add(new((now == "" ? Deep : Less).Value, [new(his, Vector4.One)]) { Id = "kihachi-snow", Passes = RenderPass.Both, ShadowCascades = 0b0011 });
+        if (!canvas.Sees(Feet + new Vector3(0, .8f, 0), 9.5f, 170)) return; var his = His; Fir(canvas, his); string now = w.Fact("kihachi"), end = w.Fact("astray.paper"); Snag.Draw(canvas, his); canvas.Scene.Batches.Add(new((now == "" ? Deep : Less).Value, [new(his, Vector4.One)]) { Id = "kihachi-snow", Passes = RenderPass.Both, ShadowCascades = 0b0011 });
         People.Draw(canvas, new(Who, Feet, Ahead, null, true, Bow: -.62f, Still: 1, Asleep: true, Holds: true)); if (Vector3.Distance(canvas.Eye, Feet) > 40) return;
         if (now == "") Straw.Draw(canvas, Matrix4x4.CreateScale(1.05f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .20f) * Matrix4x4.CreateTranslation(0, .755f, .375f) * his); else Straw.Draw(canvas, Matrix4x4.CreateScale(1.05f) * Matrix4x4.CreateRotationX(MathF.PI / 2 - .22f) * Matrix4x4.CreateTranslation(Hat_ + new Vector3(0, High(Hat_.X, Hat_.Z) + .24f, 0)) * his);
         if (now == "" || end == "left") return; var page = (now == "open" ? Matrix4x4.CreateRotationX(.52f) * Matrix4x4.CreateTranslation(Sheet_) : Matrix4x4.CreateScale(.36f, 1, 1) * Matrix4x4.CreateRotationX(.52f) * Matrix4x4.CreateTranslation(Sheet_ - new Vector3(0, .01f, 0))) * his;
         Page.Draw(canvas, page); if (end == "ice") Side.Draw(canvas, page); if (end == "ever") Top.Draw(canvas, page);
+    }
+    private static void Fir(Canvas canvas, Matrix4x4 his)
+    {
+        float far = Vector3.Distance(canvas.Eye, Feet), t = canvas.Time; var root = Matrix4x4.CreateTranslation(Root + new Vector3(0, High(Root.X, Root.Z), 0)) * his; void Put(Mesh mesh, Matrix4x4 at, Vector3 tint, string id, RenderPass passes = RenderPass.Both) => canvas.Scene.Batches.Add(new(mesh, [new(at, new(tint, 200))]) { Id = id, Passes = passes, ShadowCascades = 0b0011 });
+        Put(Wood.Value[far < 14 ? 0 : 2], root, Vector3.One, "kihachi-stands"); if (far < 25) Put(Wood.Value[1], root, Vector3.One, "kihachi-roots", RenderPass.Color); Put(Wood.Value[3], his, Vector3.One, "kihachi-log");
+        Put(Green.Value[far < 9 ? 0 : far < 32 ? 1 : 2], Laid.Value * his, new(.86f, 1.0f, .49f), "kihachi-green"); if (far > 90) return;
+        // The wind comes in gusts, and between them the cloth sinks.
+        float gust = .62f + .26f * MathF.Sin(t * .9f) + .12f * MathF.Sin(t * 2.3f + 1), beat = MathF.Sin(t * 7.1f) * .16f * gust; var blown = Matrix4x4.Identity; blown.M12 = -.85f * (1 - gust) + .06f * MathF.Sin(t * 5.3f); blown.M13 = beat;
+        Scarf.Draw(canvas, blown * Matrix4x4.CreateRotationY(-.25f + .2f * MathF.Sin(t * .7f)) * Matrix4x4.CreateTranslation(Broke + new Vector3(.10f, .42f, .12f)) * his);
     }
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
