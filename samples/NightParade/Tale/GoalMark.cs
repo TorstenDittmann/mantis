@@ -56,6 +56,8 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     private string Line(Goal g) => g.At != null && Goals.Left(game) > 4.5f && (g.Do.StartsWith("[look]") || g.Do.StartsWith("[fire]") || g.Do.StartsWith("[rope]")) ? g.Do[(g.Do.IndexOf(']') + 2)..] : g.Do;
     private string Hint(Goal g)
     {
+        // From here on nobody says in what order.
+        if (g.Id.StartsWith("open.") && (game.Running == null || Goals.Beside(game.Running)) && game.Fact("work.seen") == "" && !_told.Contains("free")) { if (Goals.Age(game) > 60 * 30) _told.Add("free"); return "You are free now. [scroll] shows every contract, and you choose"; }
         // Each way of doing something is told when it is needed for the first time, and then only to somebody who does not get on.
         float left = Goals.Left(game); string kind = game.Rival is { Hostile: true } ? "" : g.At != null && left > 60 ? "road" : g.Do.StartsWith("[scroll]") ? "scroll" : g.Do.StartsWith("[look]") && (left < 8 || g.Id == "sixty.paper") ? "hand" : "";
         bool first = kind != "" && !_told.Contains(kind); if (first && Goals.Age(game) > 60 * 14) _told.Add(kind); bool stands = Goals.Stands(game) > 60 * 60; if (!first && !stands) return ""; if (stands && g.Plain != "") return g.Plain;
