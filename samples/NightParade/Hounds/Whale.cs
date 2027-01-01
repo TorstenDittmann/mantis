@@ -42,8 +42,8 @@ internal sealed class Whale
 
     /// <summary>Where she lies when she visits somebody on the rock: with one eye at its middle.</summary>
     private static readonly Vector3 Beside = new(-257.8f, 0, 685.1f), Bay = new(-215, 0, 675);
-    private static readonly Vector3[] Round = [new(-231, 0, 650), new(-216, 0, 672), new(-204, 0, 694), new(-190, 0, 700), new(-190, 0, 682), new(-202, 0, 660), new(-216, 0, 642)], Wide = [new(-196, 0, 690), new(-160, 0, 730), new(-132, 0, 752), new(-128, 0, 738), new(-158, 0, 706), new(-186, 0, 672)],
-        In = [new(-238, 0, 650), new(-251, 0, 662), new(-257.6f, 0, 673)], Off = [new(-257, 0, 702), new(-247, 0, 715), new(-226, 0, 712)], Out = [new(-256, 0, 704), new(-240, 0, 722), new(-196, 0, 716), new(-150, 0, 752)];
+    private static readonly Vector3[] Round = [new(-231, 0, 650), new(-216, 0, 672), new(-206, 0, 684), new(-194, 0, 686), new(-188, 0, 676), new(-202, 0, 660), new(-216, 0, 642)], Wide = [new(-196, 0, 690), new(-160, 0, 730), new(-132, 0, 752), new(-128, 0, 738), new(-158, 0, 706), new(-186, 0, 672)],
+        In = [new(-238, 0, 650), new(-251, 0, 662), new(-257.6f, 0, 673)], Off = [new(-257, 0, 702), new(-247, 0, 711), new(-238, 0, 700)], Out = [new(-256, 0, 704), new(-244, 0, 709), new(-234, 0, 688), new(-204, 0, 682), new(-190, 0, 706), new(-176, 0, 726), new(-150, 0, 752)];
 
     public readonly Beast Mother = new(), Calf = new(); public Does Now { get; private set; } = Does.Far; public int Ticks { get; private set; } public int Rests; private int _still, _alone, _heard, _next = 300, _call = 900; private bool _here;
     public bool Paired; public long Touched = -1, Nudged = -1; private bool _greeted;
