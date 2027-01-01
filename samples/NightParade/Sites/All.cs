@@ -70,6 +70,7 @@ internal static partial class All
         Whale,
         Harbour, Tower,
         Strandways,
+        Paving, Paving_,
         Boiler,
         Kamakura,
         Wreck, Kite,
