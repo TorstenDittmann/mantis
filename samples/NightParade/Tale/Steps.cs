@@ -86,6 +86,7 @@ internal static class Steps
     private static Goal? Street(ProjectGame w)
     {
         var all = Hunt.Of("home")!.Handles(w).ToArray(); var n = Homecoming.Of(w); if (Hand(w, all, "home.with", "Walk with the old woman", "oyuki") is { } with) return with;
+        if (n.Door != "") foreach (string hand in (string[])["home.dog", "home.again", "home.arm"]) if (Hand(w, all, hand, person: hand == "home.again" ? "" : "oyuki") is { } does) return does;
         if (n.Door != "" || n.Old == null) return At("home.wait", "Stay with her at the door", (n.Door == "head" ? Town.Head : Town.Suma) + new Vector3(0, 1.3f, 0));
         return Hand(w, all, "home.suma", "Knock for her at Granny Suma’s door") ?? new("home.suma", "Lead her to Granny Suma’s door and knock [look]", Town.Knock(true)) { Near = true, Plain = "She walks behind you. Wait for her at the door" };
     }
@@ -104,7 +105,7 @@ internal static class Steps
         var h = w.Hunter; string step = w.Fact("hunt.night"); var loft = Homes.Loft.Pillow; bool up = h.Feet.Y > Homes.Loft.Middle.Y - .5f && Far(h.Feet, Homes.Loft.Middle) < 4, stair = h.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(h.Feet, Homes.Loft.Foot) < 7;
         if (step is "stair" or "room" or "night" && w.Running is Upstairs && up)
         {
-            var all = Hunt.Of("night")!.Handles(w).ToArray(); if (step == "night") return Hand(w, all, "night.open", "Open the door to who knocks") ?? Hand(w, all, "night.bed", "Lie down again");
+            var all = Hunt.Of("night")!.Handles(w).ToArray(); if (step == "night") return Hand(w, all, "night.open", "Open the door to who knocks") ?? Hand(w, all, "night.bed", "Lie down again") ?? (h.Seated ? At("night.still", "Lie still and listen", null) : null);
             return Hand(w, all, "night.water", "Give the dog water") ?? Hand(w, all, "night.scroll") ?? Hand(w, all, "night.bed", "Lie down and sleep") ?? At("night.in", "Go into the room", loft);
         }
         bool day = w.Hour is > 5.5f and < 18; string say = day ? "Go up to your room above the teahouse in Momiji and sleep until the evening" : "Go up to your room above the teahouse in Momiji and sleep";
