@@ -147,6 +147,7 @@ The water needs `Scene.Lighting`. It refracts the opaque world behind it, absorb
 | --- | ---: | --- |
 | `Sea`, `Rivers` | `WaterLook.Sea`, `WaterLook.River` | Look of each kind of water |
 | `Distance` | 2000 | The sea ends here. Keep it beyond the haze or the far plane. |
+| `HiddenByGround` | false | Leaves out the sea behind hills of the `WaterBed`, when the bed is the ground that the scene draws. Ground with holes to look through, such as a gate of rock, hides too much. |
 | `Spray` | true | Waterfalls throw up droplets and mist |
 
 A fall is drawn with the water it lands in, so append both waters. Call `AppendHull` for each boat that can fill. It draws the water inside and keeps the sea out of a boat that lies below the waterline:

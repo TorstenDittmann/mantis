@@ -128,9 +128,9 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
             if (close)
             {
                 var dice = new Dice(limb.Seed);
-                for (int n = 0; n < 5; n++)
+                int dabs = limb.Depth == 2 ? 5 : 3; for (int n = 0; n < dabs; n++)
                 {
-                    var at = Vector3.Lerp(a, end, .30f + .17f * n) + right * (dice.Around() * .62f) + new Vector3(0, .22f * Size * dice.Around(), 0); float turn = dice.Next() * Tau, l = Size * dice.Between(.30f, .56f), w = l * dice.Between(.42f, .70f); var along = new Vector3(Cos(turn), .5f * dice.Around(), Sin(turn)) * l; var across = new Vector3(-Sin(turn), .5f * dice.Around(), Cos(turn)) * w;
+                    var at = Vector3.Lerp(a, end, .30f + .68f * n / (dabs - 1)) + right * (dice.Around() * .62f) + new Vector3(0, .22f * Size * dice.Around(), 0); float turn = dice.Next() * Tau, l = Size * dice.Between(.30f, .56f) * (dabs == 3 ? 1.32f : 1), w = l * dice.Between(.42f, .70f); var along = new Vector3(Cos(turn), .5f * dice.Around(), Sin(turn)) * l; var across = new Vector3(-Sin(turn), .5f * dice.Around(), Cos(turn)) * w;
                     uint P(Vector3 p) => shape.Point(p, Vector3.UnitY, Vector4.One, default); uint p0 = P(at - along), p1 = P(at + across - along * (.3f * dice.Next())), p2 = P(at + along), p3 = P(at - across * dice.Between(.6f, 1) + along * (.4f * dice.Next())); shape.Face(p0, p2, p1); shape.Face(p0, p3, p2);
                 }
                 continue;
