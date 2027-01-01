@@ -241,7 +241,7 @@ internal sealed class Lord : Foe
             case Order.Remembers: p = LordPose.Knee; p.Front = Vector3.Lerp(Gaze(h.Eyes), Gaze(Castle.Hall + Castle.Small + new Vector3(0, 1.5f, 0)), S((t - 90) / 60)); p.Waist = new(0, 1, -.08f); p.Spine = new(0, 1, -.12f); steps = false; quick = .05f; eyes = .15f; break;
         }
         _pose = cut ? p : LordPose.Toward(_pose, p, quick); _eyesWas = _eyes; _eyes = cut ? eyes : float.Lerp(_eyes, eyes, .1f); _thaw = Mood is Order.Kneels or Order.Remembers or Order.Falls && Ice == 0 ? MathF.Min(1, _thaw + .006f) : _thaw;
-        var q = _pose; if (steps) { _soles.Step(ref q, Feet, Ahead, cut || !_walked); if (_soles.Down >= 0 && Far(Feet, _from) > .006f) { _w.Cue("armour-step", _soles.At(_soles.Down), .7f); _w.Quake(_soles.At(_soles.Down), .06f); } } _walked = steps; _motion.Tick(q, cut);
+        var q = _pose; if (steps) { _soles.Step(ref q, Feet, Ahead, cut || !_walked); if (_soles.Down >= 0 && Far(Feet, _from) > .006f) { _w.Cue("armour-step", _soles.At(_soles.Down), .7f); _w.Quake(_soles.At(_soles.Down), .06f); } } _walked = steps; Flinches(ref q); _motion.Tick(q, cut);
     }
     /// <summary>The hands go round the same shoulder as the stroke that they leave behind.</summary>
     private SatoriPose Swing(in SatoriPose stand, float t)
@@ -251,6 +251,17 @@ internal sealed class Lord : Foe
         float shows = back * (1 - S((t - Winds + 7) / 7)); if (Kind == Cuts.Cleave && go <= 0) a = float.Lerp(a, 1.50f, shows);
         var y = Kind switch { Cuts.Cleave => Vector3.Normalize(new(1.15f * shows, 1, 0)), Cuts.Sweep => Vector3.Normalize(new(1, .10f, 0)), _ => Vector3.Normalize(new(-.62f, .78f, 0)) }; var x = -Vector3.UnitZ; var (sin, cos) = MathF.SinCos(a); var way = x * cos + y * sin; if (Kind != Cuts.Cleave) way = Vector3.Normalize(Vector3.Lerp(way, Kind == Cuts.Sweep ? new(.96f, .22f, .10f) : new(.80f, -.52f, .12f), shows)); /* Each of the three begins somewhere else: over the shoulder, level at his side, low at his hip. */ var edge = (y * cos - x * sin) * turn; if (shows > 0) { var (rs, rc) = MathF.SinCos(1.05f * shows); edge = edge * rc + Vector3.Cross(way, Vector3.Normalize(edge - way * Vector3.Dot(way, edge))) * rs; } var pivot = new Vector3(0, IceStroke.High(Kind) / Size, 0); if (Kind == Cuts.Cleave) pivot += new Vector3(.16f, .06f, -.05f) * shows; else pivot += new Vector3(-.10f, Kind == Cuts.Sweep ? 0 : -.10f, -.16f) * shows;
         var p = LordPose.Held(stand, pivot + way * .46f + x * .06f, way, edge); float hits = S((t - Winds + 2) / 6) * (1 - home); p.Hips = stand.Hips + new Vector3(0, -.05f * hits, .06f * back * (1 - hits) - .10f * hits); p.Spine = new(0, 1, .10f * back * (1 - hits) - .26f * hits); p.Twist = Kind switch { Cuts.Cleave => .10f, Cuts.Sweep => .55f, _ => -.45f } * (back * (1 - hits) - hits * (Kind == Cuts.Cleave ? 0 : 1)); p.Front = new(0, -.12f, -1); p.ElbowL = new(-1, -.2f, .1f); p.ElbowR = new(1, -.2f, .1f); return LordPose.Toward(LordPose.Toward(stand, p, S(t / 16), 9), stand, home, 9);
+    }
+
+    // The same that people do when they are cut, see Blade.Flinch, in iron: the helmet goes with the steel, one foot goes back and catches him, and after a heavy cut the left hand leaves the hilt and goes to the breast. While the ice still holds him up it is only his head.
+    private void Flinches(ref SatoriPose p)
+    {
+        if (!Hostile || _w.Hunter.Latest(this) is not { } b || b.Hard && !b.Heavy || _w.Tick - b.Tick is not (>= 0 and < 84 and var age)) return; static float S(float x) => Easing.Smooth(Math.Clamp(x, 0, 1));
+        var side = Right(Ahead); var from = Flat(Feet - _w.Hunter.Feet); var blow = Flat(b.Way); var go = Unit((Length(blow) > .01f ? Unit(blow) : default) + Scale(Unit(from), .75f)); var way = new Vector3(Dot(go, side), 0, -Dot(go, Ahead));
+        float much = (b.Heavy ? 1 : .6f) * (Open ? 1 : .45f), head = much * S((age + 1) / 3f) * (1 - S((age - 5) / 22f)), step = Open && _low < .2f ? much * S((age - 2) / 9f) * (1 - S((age - 44) / 18f)) : 0, hand = Open && b.Heavy ? S((age - 7) / 9f) * (1 - S((age - 56) / 26f)) : 0;
+        p.Front += new Vector3(way.X * .75f * head, (way.Z > 0 ? .55f : -.55f) * MathF.Abs(way.Z) * head - .30f * hand, 0); p.Tilt += way.X * .45f * head + .10f * hand; p.Spine += way * (.26f * head) + new Vector3(0, 0, -.20f * hand); p.Twist += way.X * .30f * head; p.Hips += way * (.07f * step) - new Vector3(0, .045f * step, 0);
+        var back = way * (.24f * step); if (way.X < 0) p.FootL += back; else p.FootR += back; if (hand <= 0) return;
+        p.WristL = Vector3.Lerp(p.WristL, p.Hips + new Vector3(-.06f, .34f, -.27f), hand); p.AlongL = Vector3.Lerp(p.AlongL, new(.9f, .15f, -.1f), hand); p.PalmL = Vector3.Lerp(p.PalmL, new(.1f, 0, 1), hand); p.ElbowL = Vector3.Lerp(p.ElbowL, new(-1, -.5f, .1f), hand); p.CurlL = float.Lerp(p.CurlL, .35f, hand);
     }
 
     public override void Draw(Canvas canvas)

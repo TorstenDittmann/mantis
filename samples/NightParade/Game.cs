@@ -100,7 +100,7 @@ public sealed partial class ProjectGame : MenuGame
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, (int?)saved?["helped"] ?? 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
         Yokai.MillersDaughter.Forget(this); Yokai.Silk.Forget(this); Prints.Forget(this); Yielding.Forget(this); Yokai.Teahouse.Forget(this); Yokai.LastFlame.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Tale.Again.Forget(this); Upstairs.Forget(this); Folk.Dusk.Forget(this); Evening.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Sites.All.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Hounds.Roadside.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); Pass.Neighbours.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         Blade.WarmBreath.Forget(this);
-        Blade.HalfSecond.Forget(this); Blade.Raised.Forget(this);
+        Blade.HalfSecond.Forget(this); Blade.Raised.Forget(this); Blade.Called.Forget(this);
         Hounds.Shoal.Forget(this);
         Heard.Forget(this);
         Seat.Forget(this);
@@ -245,7 +245,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Page) { Leave(input); Listen(); return; }
         Choose();
 
-        input = Hunter.Lamp.Tick(read ? default : input);
+        input = Hunter.Lamp.Tick(read ? default : Blade.Called.Of(this).Tick(this, input));
         input = Hunter.Bow.Tick(Hunter.Hook.Tick(read ? default : input));
         var skiff = Coast.Skiff.Of(this); skiff.Tick(this); var mine = Coast.Mine.Of(this); input = mine.Tick(this, read ? default : input); var ferry = Coast.Ferry.Of(this); ferry.Tick(this);
         Hunter.Tick(read ? default : Chapter == Chapter.Judge && _steps ? default : Still(input)); if (Chapter == Chapter.Judge) StepBack(); skiff.Carry(this); mine.Carry(this); ferry.Carry(this);
