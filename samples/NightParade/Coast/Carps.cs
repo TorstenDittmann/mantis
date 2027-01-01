@@ -25,7 +25,7 @@ internal static class Carps
 
     internal static void Tick(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free) return; var n = Of(w); bool free = w.Fact("carps") != ""; if (n.T <= Frees + 40) { n.T++; if (n.T is 8 or 46) w.Cue("rope", Hand, .5f); if (n.T == 70) w.Cue("cloth", Vector3.Transform(new(1, 7, 0), Set), .9f); if (n.T == Frees) w.Tell("The small one swims again.", 200); }
+        if (w.Chapter != Chapter.Free) return; var n = Of(w); bool free = w.Fact("carps") != ""; if (n.T <= Frees + 40) { n.T++; if (n.T is 8 or 46) w.Cue("rope", Hand, .5f); if (n.T == 70) w.Cue("cloth", Vector3.Transform(new(1, 7, 0), Set), .9f); if (n.T == Frees) w.Tell("A name is sewn into its seam, in new thread.", 200); }
         if (!n.Here) (n.Here, n.Feet) = (true, Bed.Value); float near = Vector3.Distance(w.Hunter.Feet, n.Feet); bool night = w.Hour is > 20.5f or < 5; int round = (int)(w.Tick % 900); var act = CatAct.Sleeps; Vector3? look = null;
         // It looks up, and every quarter of a minute it thinks that it can catch the shadow.
         if (near < 3.2f && (!free || night)) { act = CatAct.Rests; look = w.Hunter.Eyes; }
