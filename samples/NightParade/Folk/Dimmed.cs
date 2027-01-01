@@ -13,7 +13,7 @@ internal static class Dimmed
 {
     private const string Hunt = "lantern";
     public static bool Fears(ProjectGame w) => Tale.Givers.Fears(w, "momiji") == Hunt;
-    private static bool Free(ProjectGame w) => Lane.Free(w) && w.Running == null && !Tale.Quiet.Here(w);
+    private static bool Free(ProjectGame w) => Lane.Free(w) && w.Running is not Tale.Basket && !Tale.Quiet.Here(w);
     /// <summary>Whether people go in before it is night. Something that goes on elsewhere does not bring them out again.</summary>
     public static bool Early(ProjectGame w) => Lane.Free(w) && !Tale.Quiet.Here(w) && Answers.How(w, Hunt) == "killed";
 
@@ -33,10 +33,10 @@ internal static class Dimmed
     private readonly record struct Goer(string Who, float From, float Pace, float Side, float Behind, int House);
     private static readonly Goer[] Group = [new("carter/road", 18.55f, 1.62f, .62f, 0, 11), new("aunt/road", 18.55f, 1.62f, -.50f, .8f, 14), new("sada/road", 18.55f, 1.62f, .25f, 2.1f, 23), new("gonta/road", 20.05f, 1.55f, .45f, 0, 24), new("wife/road", 20.05f, 1.55f, -.40f, .5f, 14)], Single = [new("sada/road", 18.25f, 1.02f, .35f, 0, 23), new("carter/road", 19.0f, 1.16f, -.40f, 0, 11), new("aunt/road", 19.85f, .98f, .30f, 0, 14)];
     private static Goer[] All(ProjectGame w) => !Free(w) || w.Walker.Here ? [] : Answers.How(w, Hunt) switch { "bound" => Group, "settled" => Single, _ => [] };
-    private const float Gate = 62, Second = 150;
+    private const float Gate = 9, Second = 150;
     private static readonly Lazy<float> Mill = new(() => Yokai.Walker.On(Isle.Of("mill").At).S - 24);
-    /// <summary>The last piece, inside the gate: along the middle of the street, across to the door, and over the sill.</summary>
-    private static Vector3[] Last(Goer g) { var (_, at, out_) = Momiji.Doors.First(d => d.House == g.House); var n = Momiji.Numbers(at); return [Yokai.Walker.At(Gate), Momiji.On(58, g.Side), Momiji.On(n.X + 2.2f, g.Side), at, at - out_ * 1.1f]; }
+    /// <summary>The last piece: the road comes in beside the maple. From there down the street, across to the door, over the slab if there is one, and over the sill.</summary>
+    private static Vector3[] Last(Goer g) { var (_, at, out_) = Momiji.Doors.First(d => d.House == g.House); var n = Momiji.Numbers(at); return [Yokai.Walker.At(Gate), Momiji.On(5.6f, -3.4f), Momiji.On(8.4f, g.Side), Momiji.On(n.X - 1.9f, g.Side), at + out_ * .9f, at, at - out_ * 1.1f]; }
     private static readonly Dictionary<Goer, (Vector3[] Way, float Long)> Ways = [];
     private static (Vector3[] Way, float Long) Way(Goer g) { lock (Ways) { if (Ways.TryGetValue(g, out var was)) return was; var way = Last(g); float all = 0; for (int i = 1; i < way.Length; i++) all += Exact.Far(way[i], way[i - 1]); return Ways[g] = (way, all); } }
     /// <summary>How many metres this one still has to go to be inside, or nothing when they are not on the road.</summary>
@@ -65,6 +65,6 @@ internal static class Dimmed
     public static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
         string how = words.Contains("killed") ? "killed" : words.Contains("bound") ? "bound" : words.Contains("settled") ? "settled" : ""; (w.Facts["hunt.ape"], w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["hunt.mill"], w.Facts["mill.night"], w.Facts["walker"]) = ("killed", "none", "none", "killed", "over", "passed"); if (how != "") w.Facts["hunt.lantern"] = how;
-        bool street = words.Contains("street"), lamp = words.Contains("lamp"); var at = lamp ? Momiji.On(48.2f, -.1f) : street ? Momiji.On(57.5f, 0) : Yokai.Walker.At(Gate + 4); var to = (lamp ? Momiji.On(44.9f, -2.9f) : street ? Momiji.On(40, 0) : Yokai.Walker.At(Gate + 24)) - at; return (at, Math.Atan2(-to.X, -to.Z));
+        bool street = words.Contains("street"), lamp = words.Contains("lamp"); var at = lamp ? Momiji.On(48.2f, -.1f) : street ? Momiji.On(57.5f, 0) : Yokai.Walker.At(66); var to = (lamp ? Momiji.On(44.9f, -2.9f) : street ? Momiji.On(40, 0) : Yokai.Walker.At(86)) - at; return (at, Math.Atan2(-to.X, -to.Z));
     }
 }
