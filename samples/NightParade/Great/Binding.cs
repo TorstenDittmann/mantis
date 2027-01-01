@@ -10,7 +10,7 @@ namespace MantisProject.Great;
 /// beast loses its depth like a thing that was only painted, goes into the paper and is a picture, and the paper rolls itself up.
 /// It follows from <see cref="ProjectGame.Bound"/> and <see cref="ProjectGame.Pictures"/>, so every contract that binds a foe has it. Whoever draws
 /// somebody who is no foe calls <see cref="Keep(Canvas, ProjectGame, object, IReadOnlyList{ValueTuple{Vector3, float}}, int)"/>. An offer whose name ends with ".bind" needs no knot.
-/// The way back is <see cref="Release"/>: the same scroll opens, and the picture comes out of it and is a beast again.
+/// The way back is <see cref="LetOut"/>: the same scroll opens, and the picture comes out of it and is a beast again, but one of ink.
 /// </summary>
 internal static class Binding
 {
@@ -18,16 +18,9 @@ internal static class Binding
     public const int Flat = 16, In = 54, Rolls = 104, Opens = 26;
     private const float Wide = .40f, Tall = .58f, Held = .46f;
 
-    private sealed class Now { public int Had = -1, Since, Before; public bool Runs, Asked; public float Out, Was, Bound, Blot, BlotWas; public Foe? Comes; }
+    private sealed class Now { public int Had = -1, Since, Before; public bool Runs, Asked; public float Out, Was, Bound, Blot, BlotWas; }
     private sealed record Kept(object Who, long Tick, Batch[] All, Vector3 Middle, Vector2 Size, Vector3 Eye);
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; private static readonly ConditionalWeakTable<ProjectGame, List<Kept>> Seen = [];
-
-    /// <summary>After so many ticks a foe that is let out stands in the world as it is.</summary>
-    public const int Free = Opens + In;
-    /// <summary>Let a picture out. The foe must already be in the world, where it is going to stand, and keep still for <see cref="Free"/> ticks: it is drawn as it comes out of the scroll.</summary>
-    public static void Release(ProjectGame w, Foe foe) { var n = Games.GetOrCreateValue(w); (n.Comes, n.Runs, n.Since, n.Before) = (foe, true, 0, 0); w.Cue("scroll-open", Hand(w)); }
-    /// <summary>Whether this foe is still on its way out of the paper.</summary>
-    public static bool Comes(ProjectGame w, Foe foe) => Games.TryGetValue(w, out var n) && n.Runs && n.Comes == foe && n.Since < Free;
 
     private static Vector3 Hand(ProjectGame w) => w.Hunter.Eyes + Exact.Scale(w.Hunter.Ahead, .45f) - new Vector3(0, .1f, 0);
 
@@ -36,14 +29,14 @@ internal static class Binding
         var n = Games.GetOrCreateValue(w); (n.Was, n.BlotWas, n.Before) = (n.Out, n.Blot, n.Since);
         if (n.Runs)
         {
-            n.Since++; if (n.Comes == null ? n.Since == 10 : n.Since == Opens) w.Cue("scroll-ink", Hand(w)); if (n.Since == (n.Comes == null ? Rolls : Free + 8)) w.Cue("scroll-close", Hand(w));
-            if (n.Since > Rolls + Opens + 2) (n.Runs, n.Comes) = (false, null);
+            n.Since++; if (n.Since == 10) w.Cue("scroll-ink", Hand(w)); if (n.Since == Rolls) w.Cue("scroll-close", Hand(w)); if (n.Since > Rolls + Opens + 2) n.Runs = false;
         }
         // Whoever unrolls it without a knot finds it still closed. Then it opens first, and the beast waits.
-        if (n.Had >= 0 && w.Pictures > n.Had && (n.Bound > .9f || n.Asked)) { n.Runs = true; n.Comes = null; n.Since = n.Before = n.Out > .9f ? 0 : -Opens; if (n.Since < 0) w.Cue("scroll-open", Hand(w)); }
-        bool was = n.Out > 0, out_ = w.Bound > 0 || n.Runs && n.Since < (n.Comes == null ? Rolls : Free + 8);
+        if (n.Had >= 0 && w.Pictures > n.Had && (n.Bound > .9f || n.Asked)) { n.Runs = true; n.Since = n.Before = n.Out > .9f ? 0 : -Opens; if (n.Since < 0) w.Cue("scroll-open", Hand(w)); }
+        bool was = n.Out > 0, out_ = w.Bound > 0 || n.Runs && n.Since < Rolls; int called = LetOut.Tick(w);
         if (!n.Runs && w.Bound > 0 && n.Bound <= 0) { if (n.Out < .5f) w.Cue("scroll-open", Hand(w)); w.Cue("scroll-knot", Hand(w)); } if (!n.Runs && w.Bound <= 0 && n.Bound > 0) w.Cue("scroll-close", Hand(w), .8f);
-        n.Out = Math.Clamp(n.Out + (out_ ? 1f : -1f) / Opens, 0, 1); n.Blot = n.Comes != null ? 0 : n.Runs ? MathF.Max(n.Blot, .25f) : w.Bound > 0 ? w.Bound : MathF.Max(0, n.Blot - .08f); if (n.Out <= 0) n.Blot = 0;
+        // Whoever lets somebody out is in a fight and has less time.
+        bool calls = called is >= 0 and < LetOut.Rolls; n.Out = Math.Clamp(n.Out + (calls ? 1f / 13 : out_ ? 1f / Opens : called >= 0 ? -1f / 14 : -1f / Opens), 0, 1); n.Blot = n.Runs ? MathF.Max(n.Blot, .25f) : w.Bound > 0 ? w.Bound : MathF.Max(0, n.Blot - .08f); if (n.Out <= 0) n.Blot = 0;
         (n.Had, n.Bound, n.Asked) = (w.Pictures, w.Bound, w.Offer?.Id.EndsWith(".bind") == true);
     }
 
@@ -51,22 +44,20 @@ internal static class Binding
     /// <param name="first">The first of the batches they are made of.</param>
     public static void Keep(Canvas canvas, ProjectGame w, Foe foe, int first)
     {
-        if (foe.Body.Length == 0 || !Wants(w, out _) && !Comes(w, foe)) return;
+        if (foe.Body.Length == 0 || !Wants(w, out _)) return;
         var corners = new List<(Vector3, float)>(); foreach (var bone in foe.Body) { corners.Add((bone.A, bone.Radius + .05f)); corners.Add((bone.B, bone.Radius + .05f)); }
         // A mane or a hat stands above the bones.
         corners.Add((foe.Head + new Vector3(0, .12f * MathF.Max(0, foe.Head.Y - foe.Feet.Y), 0), .2f)); Keep(canvas, w, foe, corners, first);
     }
     /// <summary>It is on its way into the paper, and whoever draws it no longer does.</summary>
-    public static bool Takes(ProjectGame w, object who) => Games.TryGetValue(w, out var n) && n.Runs && n.Comes == null && Seen.TryGetValue(w, out var all) && all.MinBy(k => Exact.Far(k.Middle, w.Hunter.Feet))?.Who == who;
+    public static bool Takes(ProjectGame w, object who) => Games.TryGetValue(w, out var n) && n.Runs && Seen.TryGetValue(w, out var all) && all.MinBy(k => Exact.Far(k.Middle, w.Hunter.Feet))?.Who == who;
     private static bool Wants(ProjectGame w, out Now? n) => Games.TryGetValue(w, out n) && !n.Runs && (w.Bound > 0 || n.Asked);
 
     /// <summary>The same for somebody who is no foe, with points on them and how far the body reaches around each.</summary>
     public static void Keep(Canvas canvas, ProjectGame w, object who, IReadOnlyList<(Vector3 At, float Wide)> body, int first)
     {
-        bool comes = who is Foe foe && Comes(w, foe); if (!comes && !Wants(w, out _)) return; var all = Seen.GetOrCreateValue(w); all.RemoveAll(k => k.Who == who || k.Tick < w.Tick - 5 || comes); var middle = Vector3.Zero; foreach (var (at, _) in body) middle += at / body.Count; if (!comes && Exact.Far(middle, w.Hunter.Feet) > 9) return;
+        if (!Wants(w, out _)) return; var all = Seen.GetOrCreateValue(w); all.RemoveAll(k => k.Who == who || k.Tick < w.Tick - 5); var middle = Vector3.Zero; foreach (var (at, _) in body) middle += at / body.Count; if (Exact.Far(middle, w.Hunter.Feet) > 9) return;
         var drawn = new List<Batch>(); for (int i = first; i < canvas.Scene.Batches.Count; i++) { var b = canvas.Scene.Batches[i]; if (!b.FirstPerson && (b.Passes & RenderPass.Color) != 0 && b.Id != "ink" && b.Instances.Length is > 0 and < 400) drawn.Add(b with { Passes = b.Passes & RenderPass.Color }); }
-        // While it is still paper, the beast itself is not there.
-        if (comes) canvas.Scene.Batches.RemoveRange(first, canvas.Scene.Batches.Count - first);
         // Only as wide as it looks from here.
         var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, (canvas.Eye - middle) with { Y = 0 } + new Vector3(0, 0, .0001f))); Vector2 low = new(1e9f), high = new(-1e9f);
         foreach (var (at, wide) in body) { var seen = new Vector2(Vector3.Dot(at - middle, side), at.Y - middle.Y); low = Vector2.Min(low, seen - new Vector2(wide)); high = Vector2.Max(high, seen + new Vector2(wide)); }
@@ -95,36 +86,59 @@ internal static class Binding
 
     public static void Draw(Canvas canvas, ProjectGame w, Vector3 right, Vector3 up, Vector3 front)
     {
-        if (Held_(w, canvas.Blend, canvas.Time) is not { } held || !Games.TryGetValue(w, out var n) || held.Free < .45f) return; float open = held.Open, age = float.Lerp(n.Before, n.Since, canvas.Blend);
-        var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, canvas.Eye.X, canvas.Eye.Y, canvas.Eye.Z, 1); var grip = held.Grip - new Vector3(.06f, .46f, -.10f) * (1 - held.Free);
-        // The paper hangs from the rod, and its lower end swings a little toward the eyes.
-        var x = Vector3.TransformNormal(held.Way, eyes); var y = Vector3.Normalize(Vector3.TransformNormal(new(.05f, 1, -.07f), eyes)); y = Vector3.Normalize(y - x * Vector3.Dot(x, y)); var faces = Vector3.Cross(x, y); var paper = Basis(x, y, faces);
-        var top = Vector3.Transform(grip, eyes) + x * (Held * (.236f + .11f)); float long_ = MathF.Max(.004f, Tall * open);
+        LetOut.Draw(canvas, w, right, up, front); if (Held_(w, canvas.Blend, canvas.Time) is not { } held || !Games.TryGetValue(w, out var n) || held.Free < .45f) return; float open = held.Open, age = float.Lerp(n.Before, n.Since, canvas.Blend);
+        var (paper, top, _) = Hangs(canvas, held, right, up, front); var y = new Vector3(paper.M21, paper.M22, paper.M23); float long_ = MathF.Max(.004f, Tall * open);
         void Add(Mesh mesh, Matrix4x4 at, Vector4 color) => canvas.Scene.Batches.Add(new(mesh, [new(at * Matrix4x4.CreateScale(Held) * paper * Matrix4x4.CreateTranslation(top), color)]) { Id = "binding", Passes = RenderPass.Color, FirstPerson = true, Layers = 1 | Blade.Limbs.Layer });
         foreach (var part in (Mesh[])[Sheet, Silk]) Add(part, Matrix4x4.CreateScale(1, long_, 1), Vector4.One);
         Add(Roller, Matrix4x4.Identity, Vector4.One); Add(Stick, Matrix4x4.CreateRotationZ(MathF.PI / 2), Vector4.One); float thick = .8f + 1.1f * (1 - open); Add(Roller, Matrix4x4.CreateScale(1, thick, thick) * Matrix4x4.CreateTranslation(0, -long_, .006f), Vector4.One);
         var middle = top - y * (Held * long_ * .5f); float shown = MathF.Min(1, open * 1.02f);
         // Wet ink gathers where the picture will be.
         float blot = Smooth(float.Lerp(n.BlotWas, n.Blot, canvas.Blend) * 1.15f) * (n.Runs ? 1 - .8f * Smooth((age - Flat) / (In - Flat)) : 1); if (blot > .02f) Add(Blade.Paint.Blots[1], Matrix4x4.CreateScale(.29f * blot, .25f * blot * shown, .2f) * Matrix4x4.CreateTranslation(0, -long_ * .5f, .004f), new(.016f, .014f, .018f, 1));
-        if (!n.Runs || !Seen.TryGetValue(w, out var all) || (n.Comes != null ? all.Find(k => k.Who == n.Comes) : all.MinBy(k => Exact.Far(k.Middle, w.Hunter.Feet))) is not { } kept) return;
-        // The way out is the way in, backwards.
-        if (n.Comes != null) { if (age >= Free) return; age = Free - age; }
-        // From a body to a picture of it: first the depth goes, then the size and the place.
-        var to = Vector3.Normalize((kept.Eye - kept.Middle) with { Y = 0 } + new Vector3(0, 0, .0001f)); var body = Basis(Vector3.Cross(Vector3.UnitY, to), Vector3.UnitY, to); Matrix4x4.Invert(body, out var still);
-        float flat = float.Lerp(1, .05f, Smooth(age / Flat)), goes = Math.Clamp((age - Flat * .6f) / (In - Flat * .6f), 0, 1), much = goes * goes * (2.2f - 1.2f * goes); much = MathF.Min(1, much); float least = Held * MathF.Min((Wide - .03f) / kept.Size.X, (Tall - .11f) / kept.Size.Y);
-        var turn = Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(body), Quaternion.CreateFromRotationMatrix(paper), much)); var goal = middle + faces * (.008f + .03f * (kept.Size.X > 0 ? least : 0)); var at = Vector3.Lerp(kept.Middle, goal, much) + (right * .46f + up * .10f) * (MathF.Sin(MathF.PI * much) * (1 - .45f * much));
-        // It seems to shrink evenly, though it comes nearer.
-        float Away(Vector3 p) => (p - canvas.Eye).Length(); float size = Away(at) * float.Lerp(1 / Away(kept.Middle), least / Away(goal), much);
-        // It is rolled up with the paper.
-        var moved = Matrix4x4.CreateTranslation(-kept.Middle) * still * Matrix4x4.CreateScale(size, size * (much >= 1 ? shown : 1), size * flat) * turn * Matrix4x4.CreateTranslation(at); float rim = .012f * Smooth(age / 8) * float.Lerp(1, .075f, much); bool near = much > .55f;
-        foreach (var b in kept.All)
-        {
-            canvas.Scene.Batches.Add(b with { Instances = [.. b.Instances.Select(o => o with { Model = o.Model * moved })], FirstPerson = near, Layers = near ? b.Layers | Blade.Limbs.Layer : b.Layers });
-            if (b.Mesh.Stored == null && b.Mesh.Shading?.Shader.Vertex == null && rim > 0) canvas.Scene.Batches.Add(b with { Mesh = Blade.Paint.Inked(b.Mesh), Passes = RenderPass.Color, Id = "ink", Data = null, FirstPerson = near, Instances = [.. b.Instances.Select(o => new Instance(o.Model * moved, new(rim, 0, 0, 1)))] });
-        }
+        if (!n.Runs || !Seen.TryGetValue(w, out var all) || all.MinBy(k => Exact.Far(k.Middle, w.Hunter.Feet)) is not { } kept) return;
+        var (moved, rim, near) = Flies(canvas, kept.Middle, kept.Size, kept.Eye, age, paper, middle, (Wide - .03f) * Held, (Tall - .11f) * Held, right * .46f + up * .10f, shown); Press(canvas, kept.All, moved, rim, near);
     }
 
-    private static Matrix4x4 Basis(Vector3 x, Vector3 y, Vector3 z) => new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
+    /// <summary>From a body to a picture of it: first the depth goes, then the size and the place.</summary>
+    /// <param name="age">Ticks since it was bound: 0 is the body, <see cref="In"/> the picture.</param><param name="goal">The middle of the paper, and how much room there is on it.</param><param name="bow">How far it swings aside on its way.</param>
+    internal static (Matrix4x4 Moved, float Rim, bool Near) Flies(Canvas canvas, Vector3 from, Vector2 size_, Vector3 eye, float age, in Matrix4x4 paper, Vector3 goal, float wide, float tall, Vector3 bow, float shown = 1)
+    {
+        var to = Vector3.Normalize((eye - from) with { Y = 0 } + new Vector3(0, 0, .0001f)); var body = Basis(Vector3.Cross(Vector3.UnitY, to), Vector3.UnitY, to); Matrix4x4.Invert(body, out var still); var faces = new Vector3(paper.M31, paper.M32, paper.M33);
+        float flat = float.Lerp(1, .05f, Smooth(age / Flat)), goes = Math.Clamp((age - Flat * .6f) / (In - Flat * .6f), 0, 1), much = MathF.Min(1, goes * goes * (2.2f - 1.2f * goes)), least = MathF.Min(wide / size_.X, tall / size_.Y); goal += faces * (.008f + .03f * least);
+        var turn = Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(body), Quaternion.CreateFromRotationMatrix(paper), much)); var at = Vector3.Lerp(from, goal, much) + bow * (MathF.Sin(MathF.PI * much) * (1 - .45f * much));
+        // It seems to shrink evenly, though it comes nearer.
+        float Away(Vector3 p) => (p - canvas.Eye).Length(); float size = Away(at) * float.Lerp(1 / Away(from), least / Away(goal), much);
+        // It is rolled up with the paper.
+        return (Matrix4x4.CreateTranslation(-from) * still * Matrix4x4.CreateScale(size, size * (much >= 1 ? shown : 1), size * flat) * turn * Matrix4x4.CreateTranslation(at), .012f * Smooth(age / 8) * float.Lerp(1, .075f, much), much > .55f);
+    }
+
+    /// <summary>Draws these pieces somewhere else, with a line of ink around them.</summary>
+    internal static void Press(Canvas canvas, IEnumerable<Batch> all, Matrix4x4 moved, float rim, bool near)
+    {
+        foreach (var b in all)
+        {
+            canvas.Scene.Batches.Add(b with { Instances = [.. b.Instances.Select(o => o with { Model = o.Model * moved })], FirstPerson = near, Layers = near ? b.Layers | Blade.Limbs.Layer : b.Layers });
+            if (rim > 0 && Bends(b.Mesh)) canvas.Scene.Batches.Add(b with { Mesh = Blade.Paint.Inked(b.Mesh), Passes = RenderPass.Color, Id = "ink", Data = null, FirstPerson = near, Instances = [.. b.Instances.Select(o => new Instance(o.Model * moved, new(rim, 0, 0, 1)))] });
+        }
+    }
+    /// <summary>Another surface can be painted on it, because it does not move its own points.</summary>
+    internal static bool Bends(Mesh mesh) => mesh.Stored == null && mesh.Shading?.Shader.Vertex == null;
+
+    /// <summary>Where the paper is now, its middle, and how much of it is open. Null while there is none.</summary>
+    internal static (Matrix4x4 Paper, Vector3 Middle, float Shown)? Paper(Canvas canvas, ProjectGame w, Vector3 right, Vector3 up, Vector3 front)
+    {
+        if (Held_(w, canvas.Blend, canvas.Time) is not { } held) return null; var (paper, top, eyes) = Hangs(canvas, held, right, up, front); return (paper, top - new Vector3(paper.M21, paper.M22, paper.M23) * (Held * Tall * .5f * held.Open), MathF.Min(1, held.Open * 1.02f));
+    }
+    /// <summary>The room on it, in metres.</summary>
+    internal static Vector2 Room => new Vector2(Wide - .03f, Tall - .11f) * Held;
+
+    private static (Matrix4x4 Paper, Vector3 Top, Matrix4x4 Eyes) Hangs(Canvas canvas, (Vector3 Grip, Vector3 Way, float Free, float Open) held, Vector3 right, Vector3 up, Vector3 front)
+    {
+        var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, canvas.Eye.X, canvas.Eye.Y, canvas.Eye.Z, 1); var grip = held.Grip - new Vector3(.06f, .46f, -.10f) * (1 - held.Free);
+        // The paper hangs from the rod, and its lower end swings a little toward the eyes.
+        var x = Vector3.TransformNormal(held.Way, eyes); var y = Vector3.Normalize(Vector3.TransformNormal(new(.05f, 1, -.07f), eyes)); y = Vector3.Normalize(y - x * Vector3.Dot(x, y)); return (Basis(x, y, Vector3.Cross(x, y)), Vector3.Transform(grip, eyes) + x * (Held * (.236f + .11f)), eyes);
+    }
+
+    internal static Matrix4x4 Basis(Vector3 x, Vector3 y, Vector3 z) => new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
 
     // Washi between two bands of indigo silk, one wide and hanging down one from its top, a little hollow as paper is that was rolled.
     private static readonly Mesh Sheet = Made_(false), Silk = Made_(true), Roller = Turned_(), Stick = Rod();
