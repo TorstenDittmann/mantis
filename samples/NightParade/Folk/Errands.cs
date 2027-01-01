@@ -150,6 +150,8 @@ internal static class Beach
             if (fresh) Set(canvas, Dodge.Beside(stands, line, side * Slot), line, top, tall, Drop * tall); else if (!(mine && n.His == Does.Raises)) Set(canvas, Dodge.Beside(stands, line, -side * Slot), line, !top, tall, Drop * tall);
             if (mine && n.His is Does.Rests or Does.Over or Does.Raises && mine) Set(canvas, Dodge.Beside(stands, line, side * Slot), line, top, tall, Drop * tall);
         }
+        // Since the pier is mended Heita kneels on it with a mallet, and his baskets wait. He cannot be in two places.
+        if (Coast.Neighbours.Of(w)["heita"] is { Here: true }) return;
         if (!canvas.Sees(feet, 3, 120)) return; bool walks = !there && n.S != n.Before, holds = n.His is Does.Walks or Does.Lowers or Does.Raises, full = n.His == Does.Raises ? !n.Up : n.Up; float breath = n.His == Does.Rests ? Smooth((t - .9f) / .6f) * Smooth((2.8f - t) / .4f) : 0;
         float low = n.His switch { Does.Lowers => Smooth(part), Does.Rests => 1 - Smooth(t / .8f), Does.Over => Smooth((part - .78f) / .22f), Does.Raises => 1 - Smooth((part - .3f) / .7f), _ => 0 }, beat = canvas.Time * MathF.Tau * (n.Up ? 1.72f : 1.85f), bounce = walks ? .022f * MathF.Sin(beat) * (full ? 1 : .6f) : 0;
         var faces = n.His == Does.Over && part < .75f ? Unit(Scale(Right(along), -sign)) : n.His is Does.Over or Does.Raises ? Scale(ahead, -1) : ahead; bool near = Vector3.Distance(canvas.Eye, feet) < 4.5f && Dot(Flat(canvas.Eye - feet), faces) > 0;

@@ -19,10 +19,10 @@ internal static class Bailed
     /// <summary>Whether the boats are on the water, and their places in the shed are empty.</summary>
     public static bool Out(ProjectGame w) => w.Hour is > 7.2f and < 16.6f && Free(w) && Lend.Six_(w) && Answers.How(w, Hunt) is var how && (how == "settled" || how == "bound" && Skies.Air.Over(w, Bay.Village).Rain < .1f);
     /// <summary>Whether the children have the beach to themselves and play. It is a game since nobody has to do it any more.</summary>
-    public static bool Plays(ProjectGame w) => Answers.How(w, Hunt) == "settled" && Free(w) && w.Hour is > 8 and < 16.2f && Skies.Air.Over(w, Bay.Village).Rain < .1f;
+    public static bool Plays(ProjectGame w) => Answers.How(w, Hunt) == "settled" && Free(w) && w.Hour is > 12 and < 16.2f && Skies.Air.Over(w, Bay.Village).Rain < .55f;
 
     private static Vector3 Shore(float x, float z) => Ground.On(Amagaura.On(x, 0, z));
-    private static readonly Vector2 Sand = new(12.6f, -31.6f); private const float Lies = .95f, Size = 1.5f;
+    private static readonly Vector2 Sand = new(6.7f, -30.3f); private const float Lies = .95f, Size = 1.5f;
     private static Vector3 InSand(float x, float z) { var (sin, cos) = SinCos(Lies); return Shore(Sand.X + x * cos + z * sin, Sand.Y - x * sin + z * cos); }
     /// <summary>Where the two sit in it: Sango at the stern, Umi before the mast.</summary>
     public static (Vector3 At, Vector3 Toward) Bench(bool older) => older ? (InSand(0, -.95f), InSand(-3, -.5f)) : (InSand(0, .75f), InSand(3, 1.2f));
@@ -31,9 +31,9 @@ internal static class Bailed
 
     private static void Board(Maker m)
     {
-        m.Box(Looks.Hinoki, new(.44f, 1.10f, .045f), new Vector3(0, 0, .02f), new(1.12f, .98f, .80f), .008f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Smoked, new(-.25f, s * .50f, .05f), new(.25f, s * .50f, .05f), .07f, .035f, Vector3.UnitY, new(.7f), .004f); m.Log(Looks.Iron, new(0, .34f, .03f), new(0, .38f, .15f), .017f, .014f, default, null, 0, 7); m.Slab(Looks.Iron, new(0, .383f, .152f), new(.05f, .05f, .012f), .5f);
+        m.Box(Looks.Damp, new(.44f, 1.10f, .045f), new Vector3(0, 0, .02f), new(1.25f, 1.20f, 1.12f), .008f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Smoked, new(-.25f, s * .50f, .05f), new(.25f, s * .50f, .05f), .07f, .035f, Vector3.UnitY, new(.7f), .004f); m.Log(Looks.Iron, new(0, .34f, .03f), new(0, .38f, .15f), .017f, .014f, default, null, 0, 7); m.Slab(Looks.Iron, new(0, .383f, .152f), new(.05f, .05f, .012f), .5f);
         // Where it hung for a hundred years the wood is darker: the ladle itself, as a shadow.
-        m.Flat(Looks.Hinoki, new(-.022f, -.10f, .046f), new(.044f, 0, 0), new(0, .42f, 0), Vector3.UnitZ, new(.42f, .32f, .26f)); m.Sheet(Looks.Hinoki, (u, v) => new Vector3(Cos(u * Tau) * .125f * v, -.22f + Sin(u * Tau) * .125f * v, .0465f), 16, 2, Vector3.UnitZ, (u, v) => new(u * .3f, v * .1f), (_, _) => new(.42f, .32f, .26f, 1));
+        m.Flat(Looks.Damp, new(-.022f, -.10f, .046f), new(.044f, 0, 0), new(0, .42f, 0), Vector3.UnitZ, new(.42f, .32f, .26f)); m.Sheet(Looks.Damp, (u, v) => new Vector3(Cos(u * Tau) * .125f * v, -.22f + Sin(u * Tau) * .125f * v, .0465f), 16, 2, Vector3.UnitZ, (u, v) => new(u * .3f, v * .1f), (_, _) => new(.42f, .32f, .26f, 1));
     }
     private static readonly House Nail = new("bailed-nail", (m, _, _) =>
     {
@@ -45,6 +45,14 @@ internal static class Bailed
             Board(m); m.Tube(Looks.Rope, [new(0, .37f, .12f), new(-.018f, .33f, .12f), new(0, .30f, .115f), new(.018f, .33f, .12f), new(0, .37f, .12f)], _ => .008f, new(1.4f, 1.2f, .9f), 5); m.Log(Looks.Bamboo, new(0, .32f, .10f), new(0, -.20f, .10f), .020f, .020f, default, new(1.2f, 1.02f, .66f), .01f, 8);
             m.Turned(Looks.Bamboo, new(0, -.30f, .15f), [new(0, 0), new(.105f, .004f), new(.122f, .02f), new(.128f, .17f), new(.112f, .17f), new(.105f, .03f), new(0, .022f)], new(1.25f, 1.05f, .68f), 18);
         }, 1);
+
+    /// <summary>Two canes at the foot of the pier, a rope of straw between them, and paper on it: nobody goes out.</summary>
+    private static readonly House Shut = new("bailed-shut", (m, _, _) =>
+    {
+        foreach (int s in (int[])[-1, 1]) { m.Log(Looks.Bamboo, new(s * 2.0f, -.6f, 0), new(s * 2.12f, 3.35f, 0), .045f, .032f, new(0, 0, .02f), new(.62f, .68f, .42f), .02f, 9); for (int i = 0; i < 7; i++) m.Stalk(Looks.Green, new(s * 2.11f, 3.1f, 0), new(s * 2.11f + .42f * Cos(i * 2.1f), 3.5f + .16f * (i % 3), .42f * Sin(i * 2.1f)), .045f, new(.6f, .8f, .4f)); }
+        Vector3 At(float t) => new(-2.1f + 4.2f * t, 3.0f - 4 * .48f * t * (1 - t), 0); m.Tube(Looks.Rope, [.. Enumerable.Range(0, 19).Select(i => At(i / 18f))], t => .035f + .050f * Sin(t * PI), new(1.35f, 1.18f, .86f), 9);
+        for (int i = 0; i < 6; i++) { var p = At((i + .5f) / 6) - new Vector3(0, .05f, 0); for (int k = 0; k < 3; k++) m.Flat(Looks.Sheet, p + new Vector3(k % 2 == 0 ? -.03f : -.14f, -k * .19f, .018f * k), new(.17f, 0, 0), new(0, -.21f, .018f), Vector3.UnitZ, new(1.5f, 1.5f, 1.48f)); }
+    }, 3) { Plain = 40 };
 
     // ---------------------------------------------------------------- the flags
 
@@ -58,14 +66,14 @@ internal static class Bailed
     // ---------------------------------------------------------------- the boats
 
     /// <summary>Where they are, in the numbers of the pier, how each lies, who is in it, and whether they haul or hold her with the pole.</summary>
-    private static readonly (float X, float Z, float Turn, string Who, bool Hauls)[] Boats = [(27, 17, 1.9f, "tazu/net", true), (48, 27, 2.6f, "sakubei/net", false), (9, 44, -.9f, "matahachi/net", true), (-24, 31, .7f, "tazu/boat", false), (-39, 15, 1.2f, "sakubei/boat", true), (33, 56, -1.5f, "matahachi/boat", false)];
+    private static readonly (float X, float Z, float Turn, string Who, bool Hauls)[] Boats = [(23, 8, 1.9f, "ferryman/tnet", true), (38, 20, 2.6f, "ferryman/snet", false), (12, 29, -.9f, "ferryman/mnet", true), (-22, 10, .7f, "ferryman/tboat", false), (-34, 25, 1.2f, "ferryman/sboat", true), (28, 46, -1.5f, "ferryman/mboat", false)];
     private static readonly House Hull = new("bailed-boat", (m, fine, _) =>
     {
         Boat.Build(m, fine, 0);
         // The flag of a good catch on a cane in the stern, and the nets with what is in them.
-        m.Log(Looks.Bamboo, new(0, .3f, -2.5f), new(.05f, 3.9f, -2.62f), .034f, .022f, default, new(.95f, .84f, .58f), .01f, 8); Pier.Net(m, .62f, .74f, -.5f, 1.5f, .52f, 1, 310, 1.8f); for (int i = 0; i < 6; i++) m.Turned(Looks.Hinoki, new(.76f + .03f * (i % 2), .60f - .05f * (i % 3), -.4f + .36f * i), [new(0, -.045f), new(.05f, -.03f), new(.05f, .03f), new(0, .045f)], new(1.2f, .45f, .24f), 8);
+        m.Log(Looks.Bamboo, new(0, .3f, -2.5f), new(.05f, 5.3f, -2.62f), .042f, .026f, default, new(.95f, .84f, .58f), .01f, 8); Pier.Net(m, .62f, .74f, -.5f, 1.5f, .52f, 1, 310, 1.8f); for (int i = 0; i < 6; i++) m.Turned(Looks.Hinoki, new(.76f + .03f * (i % 2), .60f - .05f * (i % 3), -.4f + .36f * i), [new(0, -.045f), new(.05f, -.03f), new(.05f, .03f), new(0, .045f)], new(1.2f, .45f, .24f), 8);
     }, 3.9f) { Plain = 26 };
-    private static House Flag(int kind, Look cloth, Vector3 tint) => new("bailed-flag" + kind, (m, _, _) => m.Sheet(cloth, (u, v) => new(.06f + 1.15f * u, 3.82f - .95f * v - .12f * u, .13f * u * Sin(u * 5 + v * 1.3f)), 14, 8, Vector3.UnitZ, (u, v) => new(u * 1.15f, v * .95f), (u, v) => new(v is > .40f and < .60f || (u - .5f) * (u - .5f) * 1.5f + (v - .5f) * (v - .5f) < .075f ? new Vector3(2.6f, 2.5f, 2.3f) : tint, 1)), 2);
+    private static House Flag(int kind, Look cloth, Vector3 tint) => new("bailed-flag" + kind, (m, _, _) => m.Sheet(cloth, (u, v) => new(.06f + 2.3f * u, 5.22f - 1.75f * v - .22f * u, .24f * u * Sin(u * 5 + v * 1.3f)), 18, 12, Vector3.UnitZ, (u, v) => new(u * 2.3f, v * 1.75f), (u, v) => new(v is > .40f and < .60f || (u - .5f) * (u - .5f) * 1.5f + (v - .5f) * (v - .5f) < .075f ? new Vector3(2.6f, 2.5f, 2.3f) : tint, 1)), 2);
     private static readonly House[] Flags = [Flag(0, Looks.Persimmon, new(1.2f)), Flag(1, Looks.Indigo, new(1.35f))];
     /// <summary>What stands in the shed as long as a boat is out: two trestles, and a net over them that dries.</summary>
     public static readonly House Trestles = new("bailed-trestle", (m, _, _) =>
@@ -87,8 +95,10 @@ internal static class Bailed
     {
         // The outline of a boat, thrown up with both hands. It follows the beach.
         var o = InSand(0, 0); Vector3 At(float x, float z, float up) => InSand(x, z) + new Vector3(0, up, 0) - o; float Side(float t) => Boat.Line(t, 2).X * .82f;
-        foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Clay, (u, v) => { float t = .02f + .97f * u, z = (t - .5f) * 2.9f * Size, x = s * (Side(t) * Size * .62f + (v - .5f) * .52f), up = (.30f + .16f * Pow(Abs(t * 2 - 1), 3)) * Pow(Max(0, Sin(PI * v)), .8f) * (.88f + .12f * Sin(u * 31 + s)); return At(x, z, up - .02f); }, 40, 8, Vector3.UnitY, (u, v) => new(u * 3.4f, v * .7f), (u, v) => new(new Vector3(1.55f, 1.30f, .96f) * (.72f + .34f * v), 1));
-        m.Sheet(Looks.Clay, (u, v) => { float t = .06f + .88f * u; return At((v - .5f) * 2 * Side(t) * Size * .56f, (t - .5f) * 2.9f * Size, .025f); }, 20, 6, Vector3.UnitY, (u, v) => new(u * 3, v), (_, _) => new(.62f, .50f, .38f, 1)); m.Sheet(Looks.Water, (u, v) => { float t = .22f + .52f * u; return At((v - .5f) * 2 * Side(t) * Size * .40f * Sqrt(Max(.02f, 1 - (u * 2 - 1) * (u * 2 - 1))), (t - .5f) * 2.9f * Size, .045f); }, 14, 6, Vector3.UnitY, (u, v) => new(u, v));
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Coast.Drift.Heaped, (u, v) => { float t = .02f + .97f * u, z = (t - .5f) * 2.9f * Size, x = s * (Side(t) * Size * .62f + (v - .5f) * .52f), up = (.30f + .16f * Pow(Abs(t * 2 - 1), 3)) * Pow(Max(0, Sin(PI * v)), .8f) * (.88f + .12f * Sin(u * 31 + s)); return At(x, z, up - .02f); }, 40, 8, Vector3.UnitY, (u, v) => new(u * 3.4f, v * .7f), (u, v) => new(new Vector3(1.05f) * (.74f + .34f * v), 1));
+        m.Sheet(Coast.Drift.Damp, (u, v) => { float t = .06f + .88f * u; return At((v - .5f) * 2 * Side(t) * Size * .56f, (t - .5f) * 2.9f * Size, .025f); }, 20, 6, Vector3.UnitY, (u, v) => new(u * 3, v), (_, _) => new(.85f, .85f, .85f, 1)); m.Sheet(Looks.Water, (u, v) => { float t = .22f + .52f * u; return At((v - .5f) * 2 * Side(t) * Size * .40f * Sqrt(Max(.02f, 1 - (u * 2 - 1) * (u * 2 - 1))), (t - .5f) * 2.9f * Size, .045f); }, 14, 6, Vector3.UnitY, (u, v) => new(u, v));
+        // The stern is a bank across.
+        m.Sheet(Coast.Drift.Heaped, (u, v) => At((u - .5f) * 2 * (Side(.02f) * Size * .62f + .20f), (-.5f + .02f) * 2.9f * Size + (v - .5f) * .50f, .42f * Pow(Max(0, Sin(PI * v)), .8f) * Pow(Max(0, Sin(PI * (.06f + .88f * u))), .35f) - .02f), 14, 8, Vector3.UnitY, (u, v) => new(u * .9f, v * .7f), (_, v) => new(new Vector3(1.05f) * (.74f + .34f * v), 1));
         // A mast of driftwood with half a sleeve on it.
         var foot = At(0, .15f, -.1f); m.Log(Looks.Damp, foot, foot + new Vector3(.06f, 1.75f, 0), .030f, .020f, new(.03f, 0, .02f), new(1.35f, 1.22f, 1.05f), .05f, 7); for (int i = 0; i < 7; i++) { var p = At((i % 2 * 2 - 1) * Side(.2f + .1f * i) * Size * .62f, (-.30f + .1f * i) * 2.9f * Size, .30f); m.Turned(Looks.Celadon, p, [new(0, 0), new(.055f, .01f), new(.03f, .05f), new(0, .06f)], new(2.0f, 1.85f, 1.7f), 7); }
     }, 2.6f),
@@ -103,14 +113,15 @@ internal static class Bailed
 
     public static IEnumerable<Action> Parts()
     {
-        foreach (var thing in (House[])[Nail, Whole, Furled, Hull, .. Flags, Trestles, Heap, Rag, Burned]) yield return () => { while (thing.Ahead()) { } };
-        foreach (var part in People.Ahead(("tazu", default, false), ("sakubei", default, false), ("matahachi", default, false))) yield return part;
+        foreach (var thing in (House[])[Nail, Whole, Shut, Furled, Hull, .. Flags, Trestles, Heap, Rag, Burned]) yield return () => { while (thing.Ahead()) { } };
+        foreach (var part in People.Ahead(("ferryman", default, false))) yield return part;
     }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (Tale.Quiet.Here(w) || w.Fact("parade.end") != "" || !canvas.Sees(Amagaura.On(0, 0, -20), 110, 330)) return; string how = Answers.How(w, Hunt); float t = canvas.Time; bool fears = Fears(w); if (how == "" && !fears) return;
         foreach (var door in Homes.Harbour.Doors) if (canvas.Sees(door.Translation, 1, 60)) (how == "settled" ? Whole : Nail).Draw(canvas, door, copy: (int)door.M41);
+        if (fears && Shore(0, -31.2f) is var gate && canvas.Sees(gate, 4, 160)) Shut.Draw(canvas, Matrix4x4.CreateRotationZ(.008f * Sin(t * 1.3f)) * Matrix4x4.CreateRotationY(Amagaura.Turn) * Matrix4x4.CreateTranslation(gate), moves: true);
         var o = InSand(0, 0); if (how == "killed" && canvas.Sees(o, 3, 120)) Burned.Draw(canvas, Matrix4x4.CreateTranslation(o));
         if (how == "settled" && canvas.Sees(o, 3, 120)) { Heap.Draw(canvas, Matrix4x4.CreateTranslation(o)); Rag.Draw(canvas, Matrix4x4.CreateRotationY(2.2f + .3f * Sin(t * 1.7f)) * Matrix4x4.CreateTranslation(InSand(0, .15f) + new Vector3(.05f, 0, 0)), moves: true); }
         if (!Out(w)) return; float sea = Tides.Level(w.Hour);
@@ -127,6 +138,6 @@ internal static class Bailed
     /// <summary>bailed, bailed:killed, bailed:bound and bailed:settled: from the way between the huts and the pier.</summary>
     public static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
-        if (words.Length > 1 && words[1] is "killed" or "bound" or "settled") { w.Facts["hunt.ladle"] = words[1]; w.Facts["ladle.shed"] = "1"; w.Facts["coast.seat"] = "1"; } var at = Shore(18.5f, -44); var to = Shore(6, 0) - at; return (at, Math.Atan2(-to.X, -to.Z));
+        if (words.Length > 1 && words[1] is "killed" or "bound" or "settled") { w.Facts["hunt.ladle"] = words[1]; w.Facts["ladle.shed"] = "1"; w.Facts["coast.seat"] = "1"; } var at = Shore(.8f, -43.5f); var to = Shore(6.5f, -20) - at; return (at, Math.Atan2(-to.X, -to.Z));
     }
 }
