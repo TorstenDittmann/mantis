@@ -186,6 +186,23 @@ internal static class Ground
         return false;
     }
 
+    /// <summary>Whether a wall that is higher than the eyes stands between them and a point. What lies lower, what hangs above and what is as thin as a post does not count.</summary>
+    public static bool Walled(Vector3 eyes, Vector3 to)
+    {
+        float far = Far(eyes, to); var last = (int.MinValue, 0);
+        for (float s = 0; s <= far; s += Chunk / 4f)
+        {
+            var at = Mix(eyes, to, far < .01f ? 0 : s / far); var chunk = (Down(at.X / Chunk), Down(at.Z / Chunk)); if (chunk == last) continue; last = chunk;
+            foreach (var b in In(chunk.Item1, chunk.Item2).Blocks)
+            {
+                if (b.Top < eyes.Y + .2f || b.Bottom > eyes.Y || MathF.Max(b.Half.X, b.Half.Z) < .35f) continue; var (x0, z0) = b.Inside(eyes); var (x1, z1) = b.Inside(to); float from = 0, until = 1;
+                bool Slab(float p, float q, float half) { float d = q - p; if (MathF.Abs(d) < 1e-5f) return MathF.Abs(p) < half; float u = (-half - p) / d, v = (half - p) / d; from = MathF.Max(from, MathF.Min(u, v)); until = MathF.Min(until, MathF.Max(u, v)); return from < until; }
+                if (!Slab(x0, x1, b.Half.X) || !Slab(z0, z1, b.Half.Z) || from <= 0) continue; float y = eyes.Y + (to.Y - eyes.Y) * (from + until) / 2; if (y < b.Top && y > b.Bottom) return true;
+            }
+        }
+        return false;
+    }
+
     public static float SegmentFar(Vector3 p, Vector3 a, Vector3 b)
     {
         var d = b - a;
