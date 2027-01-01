@@ -91,6 +91,13 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         // What one has done is news for everybody whom one has talked to before.
         if (_ran_ && game.Running == null) foreach (var id in _used.Keys.ToArray()) if (id.StartsWith("talk.") || id.StartsWith("soul.")) { _used.Remove(id); _given.Remove(id); } _ran_ = game.Running != null;
+        // On the light tower it climbs on to where it began to go, has enough of the view after a while, and comes down again by the ladder.
+        if (Homes.LightTower.Climbs(game) is { } climbs and not 0) { _anchor = game.Hunter.Feet; _anchorAt = game.Tick; return new(MoveY: climbs); }
+        if (!Homes.LightTower.Above(game)) _high = 0;
+        else if (++_high > 60 * 50)
+        {
+            _anchor = game.Hunter.Feet; _anchorAt = game.Tick; if (game.Hunter.Seated) return new(MoveY: -1); var to = Homes.LightTower.Leaves(game, out bool there); return game.Offer?.Id == "tower.down" ? game.Tick % 24 == 0 ? Look(to, new(Held: Interact, Pressed: Interact)) : Look(to, default) : there ? Look(to, new(MoveY: Far(to, game.Hunter.Feet) > 1 ? 1 : 0)) : Look(to with { Y = game.Hunter.Eyes.Y }, new(MoveY: 1));
+        }
         if (game.Running is { } hunt)
         {
             // Whoever has lost four times in the same contract has had enough of it for today and walks away, as people do.
@@ -231,7 +238,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (Isle.Of(id).Kind == "great") pays += kind == Kind.Shy ? -400 : 350; return far - pays * (kind == Kind.Hurried ? 1.6f : .6f);
     }
     // A log stands on the block before the hut. One blow of the sword for each.
-    private long _onRoof = -9999, _own = -999999; private Vector3 _block; private int _chops;
+    private int _high; private long _onRoof = -9999, _own = -999999; private Vector3 _block; private int _chops;
     private PlayerCommand? Chops()
     {
         if (game.Noticed?.FirstOrDefault(x => x.Id == "own.log") is { } log) _block = log.At; if (game.Fact("own.log") == "" || _block == default || Far(_block, game.Hunter.Feet) > 12) { _chops = 0; return null; }

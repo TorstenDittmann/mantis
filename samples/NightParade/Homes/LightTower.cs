@@ -53,6 +53,13 @@ internal static class LightTower
     private static float Stone => Vector3.Distance(Low, Ledge) * Grand; private static float Ladder => Vector3.Distance(Ledge, Top) * Grand; private static float All => Stone + Ladder + Vector3.Distance(Top, In) * Grand;
     private static Vector3 Way(float s) { s /= Grand; float a = Stone / Grand, b = Ladder / Grand; return s < a ? Vector3.Lerp(Low, Ledge, s / a) : s < a + b ? Vector3.Lerp(Ledge, Top, (s - a) / b) : Vector3.Lerp(Top, In, Math.Clamp((s - a - b) / Vector3.Distance(Top, In), 0, 1)); }
     internal static bool Above(ProjectGame w) { var h = w.Hunter.Feet; return h.Y > At(new(0, Deck - .3f, 0)).Y && Far(h, At(In with { Z = 0 })) < 2.8f * Grand; }
+    /// <summary>1 on the way up, -1 on the way down, and 0 for whoever is not on the ladder.</summary>
+    internal static int Climbs(ProjectGame w) => Of(w) is { Up: >= 0 } n ? n.Goes : 0;
+    /// <summary>Where the ladder ends up there, or the next point round the room of the lamp on the way to it.</summary>
+    internal static Vector3 Leaves(ProjectGame w, out bool there)
+    {
+        var lamp = Harbour.LampAt; var o = Flat(w.Hunter.Feet - lamp); var to = At(new(0, Deck + .55f, -2.0f)); var a = Flat(to - lamp); double turn = Math.IEEERemainder(Math.Atan2(a.X, a.Z) - Math.Atan2(o.X, o.Z), 2 * Math.PI); there = Math.Abs(turn) < .6; return there ? to : w.Hunter.Feet + Scale(Unit(new Vector3(o.Z, 0, -o.X)), Math.Sign(turn) * 2) - Scale(Unit(o), .06f);
+    }
     private static void Climb(ProjectGame w, Now n)
     {
         var h = w.Hunter; if (n.Up < 0) return; h.Seated = true; h.Low = Lying; h.FeetBefore = h.Feet; if (w.Rival != null && n.Up < 2) { Off(w, n, Low); return; }
