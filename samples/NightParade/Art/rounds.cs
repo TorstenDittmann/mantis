@@ -192,6 +192,30 @@ if (args is ["yunomori"])
     snow.Hunter.Feet = snow.Hunter.FeetBefore = hut.On(e, .60f, .6f); float warm = After(snow, 60 * 12); Is($"twelve seconds at the fire {warm:F2}", warm < .05f);
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
+// Two houses somebody has left open: the room of Kume and the house of the capes. Does one get in, and does what the hands do there have its end?
+if (args is ["two-houses"])
+{
+    var g = new ProjectGame(); g.Reset(); int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    void Step(int n) { for (int i = 0; i < n; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+    void Put(Vector3 at, Vector3 to) { g.Hunter.Feet = g.Hunter.FeetBefore = at; var d = to - at; g.Hunter.Yaw = Math.Atan2(-d.X, -d.Z); }
+    Handle? Hand(string named) => MantisProject.Sites.All.Handles(g).Concat(Isle.Of("tokowa").Plan.Handles.Where(h => h.When?.Invoke(g) != false)).FirstOrDefault(h => h.Id == named);
+    // walking as feet do
+    Vector3 Walks(Vector3 p, Vector3 to, int most = 900) { for (int i = 0; i < most && Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .12f; i++) { p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); } return p; }
+    foreach (var (home, door, far, inn) in ((MantisProject.Homes.Homestead, Vector3, Vector3, Vector3)[])[(MantisProject.Homes.Capes.Home, new(.62f, 0, 3.9f), new(.62f, 0, 9.5f), new(.62f, 0, 1.2f)), (MantisProject.White.Kume.Room.Home, new(-2.2f, 0, 2.7f), new(-2.2f, 0, 5), new(-2.2f, 0, .2f))])
+    {
+        var a = Walks(Ground.On(home.On(far.X, 0, far.Z)), home.On(door.X, 0, door.Z)); Is($"to the door {Exact.Far(Exact.Flat(a), Exact.Flat(home.On(door.X, 0, door.Z))):0.00}", Exact.Far(Exact.Flat(a), Exact.Flat(home.On(door.X, 0, door.Z))) < .3f);
+        var b = Walks(a, home.On(inn.X, 0, inn.Z)); Is($"into the room {Exact.Far(Exact.Flat(b), Exact.Flat(home.On(inn.X, 0, inn.Z))):0.00} y {b.Y - home.On(0, 0, 0).Y:0.00}", Exact.Far(Exact.Flat(b), Exact.Flat(home.On(inn.X, 0, inn.Z))) < .3f);
+        if (home != MantisProject.Homes.Capes.Home) { var c = Walks(b, home.On(-.45f, 0, .3f)); Is($"onto the boards y {c.Y - home.On(0, 0, 0).Y:0.00}", c.Y - home.On(0, 0, 0).Y > .6f); foreach (var (x, z) in new[] { (1.9f, 1.3f), (2.1f, .6f), (-.5f, -1.3f) }) { var d = Walks(c, home.On(x, 0, z)); Is($"  reaches {x} {z}", Exact.Far(Exact.Flat(d), Exact.Flat(home.On(x, 0, z))) < .3f); } }
+        else { foreach (var (x, z) in new[] { (-.9f, .9f), (.9f, .2f), (.9f, -.6f), (-.95f, -1.2f) }) { var d = Walks(b, home.On(x, 0, z)); Is($"  reaches {x} {z}", Exact.Far(Exact.Flat(d), Exact.Flat(home.On(x, 0, z))) < .4f); } }
+    }
+    g.Hour = 11; var K = MantisProject.White.Kume.Room; g.Staged = "kume:in@11"; g.Reset(); Step(150); Is("the door stands open by day " + MantisProject.White.Tokowa.Opened(g), MantisProject.White.Tokowa.Hers(g) > .9f);
+    foreach (string one in new[] { "kume.bowl", "kume.jars", "kume.quilt" }) Is(one + " " + Hand(one)?.Text, Hand(one) != null); Hand("kume.bowl")!.Use(g); Is("carries", MantisProject.White.Kume.Carries(g)); var cord = Hand("kume.set")!.At; Put(Ground.On(cord + new Vector3(.4f, 0, 1.2f)), cord); Step(3); Hand("kume.set")!.Use(g); Is("set", g.Fact("kume.bowl") == "set"); Is("nothing yet", Hand("kume.look") == null);
+    Put(Ground.On(cord + new Vector3(10, 0, 50)), cord); g.Hour = 23.2f; Step(70); Is("eaten in the night", g.Fact("kume.bowl") == "eaten"); g.Hour = 20; Put(Ground.On(cord + new Vector3(.4f, 0, 1.2f)), cord); Step(5); Is("her door stays open in the evening " + MantisProject.White.Tokowa.Opened(g), MantisProject.White.Tokowa.Opened(g) > .9f); Hand("kume.look")!.Use(g); Is("seen", g.Fact("kume.bowl") == "seen");
+    g.Staged = "capes:door@13"; g.Reset(); Step(150); Is("one sees a hand at the door " + Hand("capes.open")?.Text, Hand("capes.open") != null); Hand("capes.open")!.Use(g); g.Staged = "capes:in@13"; g.Reset(); Step(150); foreach (string one in new[] { "capes.take", "capes.tags", "capes.hollow" }) Is(one, Hand(one) != null);
+    Hand("capes.take")!.Use(g); Is("worn", MantisProject.Homes.Capes.Worn(g)); Is("gives", Hand("capes.give") != null); Hand("capes.give")!.Use(g); Put(Ground.On(MantisProject.Homes.Capes.Home.On(0, 0, 60)), MantisProject.Homes.Capes.Home.At); Step(70); Is("gone", g.Fact("capes.cape") == "gone"); Put(MantisProject.Homes.Capes.Home.On(.6f, .14f, .2f), MantisProject.Homes.Capes.Home.At); g.Hunter.Health = 50; Step(20); Hand("capes.nuts")!.Use(g); Is("whole again", g.Hunter.Health == 100 && Hand("capes.nuts") == null && Hand("capes.hollow") != null);
+    Is("warm by the fire", MantisProject.Pass.Cold.Warm(g)); Console.WriteLine($"{bad} wrong");
+    return bad;
+}
 // Tokowa on foot: into the open room, the mirror round and back, over the cord, past everything one can look at, and where everybody is at each hour.
 if (args is ["tokowa"])
 {
