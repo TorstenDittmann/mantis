@@ -112,7 +112,7 @@ internal sealed class Angler
         }
         foreach (var (up, from, to, tall) in ((int, float, float, float)[])[(1, .28f, .86f, .42f), (-1, .55f, .86f, .32f)]) m.Sheet(Skin, (u, v) => { float t = float.Lerp(from, to, u); var root = At(up * PI / 2, t); return new(0, root.Y + up * high * tall * v * (.45f + .55f * Abs(Cos(u * 3.4f))) * (1 - .15f * Abs(Sin(u * 38))), root.Z - .02f * v); }, 34, 2, Vector3.UnitX, (u, v) => new(u, v), (u, _) => new(above * (.7f + .4f * Sin(u * 76)), 1));
     }, .2f);
-    private static readonly House[] Swims = [Fish("mackerel", .25f, .032f, .019f, .72f, .0075f, new(.20f, .33f, .36f), new(1.1f, 1.1f, 1.06f), false), Fish("rockfish", .22f, .044f, .028f, .66f, .0125f, new(.42f, .15f, .09f), new(.80f, .62f, .50f), true), Fish("flounder", .29f, .078f, .011f, .80f, .0070f, new(.30f, .22f, .13f), new(.36f, .28f, .17f), true)];
+    internal static readonly House[] Swims = [Fish("mackerel", .25f, .032f, .019f, .72f, .0075f, new(.20f, .33f, .36f), new(1.1f, 1.1f, 1.06f), false), Fish("rockfish", .22f, .044f, .028f, .66f, .0125f, new(.42f, .15f, .09f), new(.80f, .62f, .50f), true), Fish("flounder", .29f, .078f, .011f, .80f, .0070f, new(.30f, .22f, .13f), new(.36f, .28f, .17f), true)];
     private static readonly House Sandal = new("line-sandal", (m, _, _) =>
     {
         // Straw across, wound round four strings, and two cords for the foot.
