@@ -66,7 +66,7 @@ internal static partial class All
         Waited,
         Wary,
         Watch,
-        Wayside,
+        Wayside, WoodsEdge,
         WhiteRoads,
         WetWoman,
         Whale,
