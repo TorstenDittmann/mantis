@@ -117,6 +117,54 @@
       "path": "sound/made/ape_whimper_2.ogg",
       "stream": true
     },
+    "argue_high_0": {
+      "path": "sound/made/argue_high_0.ogg",
+      "stream": true
+    },
+    "argue_high_1": {
+      "path": "sound/made/argue_high_1.ogg",
+      "stream": true
+    },
+    "argue_high_2": {
+      "path": "sound/made/argue_high_2.ogg",
+      "stream": true
+    },
+    "argue_high_3": {
+      "path": "sound/made/argue_high_3.ogg",
+      "stream": true
+    },
+    "argue_high_4": {
+      "path": "sound/made/argue_high_4.ogg",
+      "stream": true
+    },
+    "argue_high_5": {
+      "path": "sound/made/argue_high_5.ogg",
+      "stream": true
+    },
+    "argue_low_0": {
+      "path": "sound/made/argue_low_0.ogg",
+      "stream": true
+    },
+    "argue_low_1": {
+      "path": "sound/made/argue_low_1.ogg",
+      "stream": true
+    },
+    "argue_low_2": {
+      "path": "sound/made/argue_low_2.ogg",
+      "stream": true
+    },
+    "argue_low_3": {
+      "path": "sound/made/argue_low_3.ogg",
+      "stream": true
+    },
+    "argue_low_4": {
+      "path": "sound/made/argue_low_4.ogg",
+      "stream": true
+    },
+    "argue_low_5": {
+      "path": "sound/made/argue_low_5.ogg",
+      "stream": true
+    },
     "arm_swing_0": "sound/made/arm_swing_0.ogg",
     "arm_swing_1": "sound/made/arm_swing_1.ogg",
     "arm_swing_2": "sound/made/arm_swing_2.ogg",
@@ -418,6 +466,10 @@
     },
     "bed_sutra_0": {
       "path": "sound/made/bed_sutra_0.ogg",
+      "stream": true
+    },
+    "bed_sutra_open_0": {
+      "path": "sound/made/bed_sutra_open_0.ogg",
       "stream": true
     },
     "bed_temple_choir": {
@@ -2051,6 +2103,26 @@
     },
     "monk_laugh_1": {
       "path": "sound/made/monk_laugh_1.ogg",
+      "stream": true
+    },
+    "monk_whisper_0": {
+      "path": "sound/made/monk_whisper_0.ogg",
+      "stream": true
+    },
+    "monk_whisper_1": {
+      "path": "sound/made/monk_whisper_1.ogg",
+      "stream": true
+    },
+    "monk_whisper_2": {
+      "path": "sound/made/monk_whisper_2.ogg",
+      "stream": true
+    },
+    "monk_whisper_3": {
+      "path": "sound/made/monk_whisper_3.ogg",
+      "stream": true
+    },
+    "monk_whisper_4": {
+      "path": "sound/made/monk_whisper_4.ogg",
       "stream": true
     },
     "monkey_says_0": "sound/made/monkey_says_0.ogg",
