@@ -43,12 +43,9 @@ return await Check.Run(async () =>
         Environment.SetEnvironmentVariable("VK_DRIVER_FILES", icd);
     RenderProbe.Build(native, "light-route", web: false, sources: sources);
     var text = RenderProbe.Native(native, TimeSpan.FromSeconds(600), [$"{Width}", $"{Height}", .. ticks.Select(t => t.ToString())]);
-    var stats = RenderProbe.Lines(text);
-    // A result belongs to the submitting draw, even when it arrives several camera positions later.
-    var nativeTimes = new Dictionary<long, JsonNode>();
-    foreach (var poll in stats)
-        if (poll["gpuSourceFrame"] is { } source)
-            nativeTimes.TryAdd((long)source, poll);
+    var polls = RenderProbe.Lines(text);
+    var nativeTimes = Times(polls);
+    var stats = polls.Where(p => p["late"] is null).ToArray();
     RenderProbe.Build(browser, "light-route", web: true, sources: sources);
     var result = (await RenderProbe.WebGpu(browser, "light-route", [("route", new { width = Width, height = Height, ticks })],
         hardware ? ["--enable-unsafe-webgpu"] : RenderProbe.SoftwareWebGpu))["route"]!;
@@ -57,14 +54,11 @@ return await Check.Run(async () =>
     var rows = new List<JsonObject>();
     var webFrames = result["frames"]!.AsArray();
     Check.Equal(stats.Length, webFrames.Count);
+    var webTimes = Times([.. webFrames.Concat(result["late"]!.AsArray()).Select(f => f!)]);
     for (var i = 0; i < stats.Length; i++)
     {
         var (nativeFrame, webFrame) = (stats[i], webFrames[i]!);
-        nativeTimes.TryGetValue((long)nativeFrame["frame"]!, out var measured);
         var tick = (int)nativeFrame["tick"]!;
-        if (measured != null) Check.Equal(tick, (int)measured["gpuSourceTick"]!);
-        string desktopStatus = measured != null ? "timestamps" : (string)nativeFrame["gpuStatus"]!;
-        if (measured == null && desktopStatus == "timestamps") desktopStatus = "pending";
         Check.Equal(tick, (int)webFrame["tick"]!);
         var lights = webFrame["lights"]!;
         foreach (var key in new[] { "count", "visible", "overflow" })
@@ -109,32 +103,23 @@ return await Check.Run(async () =>
             Check.That(probes > 500, (tick, probes));
             Check.That(misses.Count == 0, (tick, misses.Count, string.Join("; ", misses.Take(5))));
         }
-        var gpu = new JsonObject();
-        foreach (var (key, value) in webFrame["gpu"]!.AsObject())
-            gpu[key] = value is null ? null : Math.Round((double)value, 3);
         rows.Add(new JsonObject
         {
             ["tick"] = tick, ["visible"] = (int)nativeFrame["visible"]!, ["assignments"] = nativeAssignments,
             ["peak"] = nativeFrame["peak"]!.DeepClone(), ["overflow"] = (int)nativeFrame["overflow"]!, ["bytes"] = nativeFrame["bytes"]!.DeepClone(),
-            ["faces"] = (int)nativeFrame["faces"]!, ["sdlBuildMs"] = Math.Round((double)nativeFrame["buildMs"]!, 3),
+            ["faces"] = (int)nativeFrame["faces"]!, ["redraws"] = (int)nativeFrame["redraws"]!, ["webRedraws"] = (int)webFrame["redraws"]!,
+            ["sdlBuildMs"] = Math.Round((double)nativeFrame["buildMs"]!, 3),
             ["webBuildMs"] = Math.Round((double)lights["buildMs"]!, 3), ["webSubmissionMs"] = Math.Round((double)webFrame["submissionMs"]!, 2),
             ["sdlSubmissionMs"] = Math.Round((double)nativeFrame["submissionMs"]!, 2),
             ["sdlWaitMs"] = Math.Round((double)nativeFrame["waitMs"]!, 2), ["probes"] = probes, ["worst"] = worst, ["parity"] = parity, ["stray"] = stray,
-            ["gpuStatus"] = webFrame["gpuStatus"]!.DeepClone(), ["gpuMs"] = gpu,
-            ["desktopGpu"] = new JsonObject
-            {
-                ["frame"] = nativeFrame["frame"]!.DeepClone(),
-                ["status"] = desktopStatus, ["planMask"] = measured?["gpuPlanMask"]?.DeepClone(),
-                ["readAtFrame"] = measured?["frame"]?.DeepClone(), ["tickNs"] = measured?["gpuTickNs"]?.DeepClone(),
-                ["stageMask"] = measured?["gpuStageMask"]?.DeepClone(), ["ms"] = measured?["gpuMs"]?.DeepClone()
-            },
+            ["desktopGpu"] = Gpu(nativeFrame, nativeTimes), ["browserGpu"] = Gpu(webFrame, webTimes),
         });
     }
     var route = rows.Where(r => (int)r["tick"]! >= 0).ToArray();
     Check.That(route.Max(r => (int)r["visible"]!) >= 600, route.Max(r => (int)r["visible"]!));
     Check.That(route.Min(r => (int)r["visible"]!) >= 200, route.Min(r => (int)r["visible"]!));
     int desktopSamples = rows.Count(r => r["desktopGpu"]!["ms"] is JsonObject ms && ms.Any(p => p.Value != null));
-    int browserSamples = rows.Count(r => r["gpuMs"]!.AsObject().Any(p => p.Value != null));
+    int browserSamples = rows.Count(r => r["browserGpu"]!["ms"] is JsonObject ms && ms.Any(p => p.Value != null));
     var report = new JsonObject
     {
         ["sdl"] = stats[0]["driver"]!.DeepClone(), ["web"] = result["renderer"]!.DeepClone(), ["width"] = Width, ["height"] = Height,
@@ -151,6 +136,31 @@ return await Check.Run(async () =>
         + $"dropped {last["overflow"]} light-cluster pairs and missed {last["worst"]}/255. "
         + $"GPU samples on desktop {desktopSamples}/{rows.Count}, browser {browserSamples}/{rows.Count}.");
 });
+
+// A result belongs to the submitting draw, even when it arrives several camera positions later.
+static Dictionary<long, JsonNode> Times(JsonNode[] polls)
+{
+    var times = new Dictionary<long, JsonNode>();
+    foreach (var poll in polls)
+        if (poll["gpuSourceFrame"] is { } source)
+            times.TryAdd((long)source, poll);
+    return times;
+}
+
+// What a host measured of one of its own frames. Each host reads its own clock.
+static JsonObject Gpu(JsonNode frame, Dictionary<long, JsonNode> times)
+{
+    times.TryGetValue((long)frame["frame"]!, out var measured);
+    if (measured != null) Check.Equal((int)frame["tick"]!, (int)measured["gpuSourceTick"]!);
+    string status = measured != null ? "timestamps" : (string)frame["gpuStatus"]!;
+    if (measured == null && status == "timestamps") status = "pending";
+    return new JsonObject
+    {
+        ["frame"] = frame["frame"]!.DeepClone(), ["status"] = status, ["planMask"] = measured?["gpuPlanMask"]?.DeepClone(),
+        ["readAtFrame"] = measured?["frame"]?.DeepClone(), ["tickNs"] = measured?["gpuTickNs"]?.DeepClone(),
+        ["stageMask"] = measured?["gpuStageMask"]?.DeepClone(), ["ms"] = measured?["gpuMs"]?.DeepClone()
+    };
+}
 
 static double[] Transform(double[] point, double[] m) =>
     [.. Enumerable.Range(0, 4).Select(j => Enumerable.Range(0, 4).Sum(i => point[i] * m[4 * i + j]))];

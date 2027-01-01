@@ -6,10 +6,11 @@ using Vertex = Mantis.Rendering.Vertex;
 
 namespace Mantis.Graphics;
 
-// GPU skinning. A pose in SkinningMode.Gpu keeps the shared bind vertices on its meshes. The uploads send
-// the bind vertices, weights and shapes once per rig part and the palette and shape weights whenever they change. Before any pass
-// draws, one compute pass deforms each changed part into a vertex buffer owned by its pose, which every
-// pass then binds in place of the bind vertices. See docs/animation.md#gpu-skinning.
+// GPU skinning. A pose in SkinningMode.Gpu keeps the shared bind vertices on its meshes. The uploads send the bind
+// vertices, weights and shapes once per rig part, and the palette and shape weights of each changed pose that a pass of
+// this frame can draw. Before any pass draws, one compute pass deforms those parts into a vertex buffer owned by the
+// pose, which every pass then binds in place of the bind vertices. A pose that no pass can see costs neither, and has no
+// buffers before it is first seen. See docs/animation.md#skin-on-the-gpu.
 // HairRibbons go through the same pass with a kernel of their own, which builds ribbons around guide points.
 public partial class GpuHost
 {
@@ -39,17 +40,17 @@ public partial class GpuHost
     /// <summary>Vertices deformed by the compute pass in the last draw.</summary>
     public long SkinnedVertices { get; private set; }
     /// <summary>
-    /// Changed rig parts left undeformed in the last draw because no pass could see them: the camera, the sun
-    /// map or cascades and the local shadow faces all culled them. They are deformed when they come back into view.
+    /// Changed or new rig parts that the last draw neither uploaded nor deformed because no pass could see them: the
+    /// camera, the camera views, the live reflections, the sun map or cascades and the local shadow faces all culled
+    /// them. They are deformed when they come into view.
     /// </summary>
     public int SkinsCulled { get; private set; }
     /// <summary>GPU storage of the deformed vertex buffers, including the previous poses kept for motion vectors.</summary>
     public long SkinBytes { get; private set; }
 
-    private void QueueSkin(GpuSkin skin)
-    {
-        if (_frameSkinSet.Add(skin)) _frameSkins.Add(skin);
-    }
+    // Whether the compute pass deforms this pose, so that its palette has to be there.
+    private bool NeedsPose(GpuSkin skin) =>
+        _visibleSkins.Contains(skin) && !(_skins.TryGetValue(skin, out var target) && target.Revision == skin.Revision);
 
     /// <summary>The vertex buffer a pass binds for a mesh: the deformed vertices of a GPU pose, otherwise its own.</summary>
     private nint VertexBuffer(Mesh mesh) =>
@@ -60,7 +61,7 @@ public partial class GpuHost
     {
         if (mesh.Skin is not { } skin) return PreviousBuffer(mesh.VertexStore, null);
         var target = _skins[skin];
-        return target.Moved ? target.Previous : target.Output;
+        return target.Moved && !_temporal.Reset ? target.Previous : target.Output;
     }
 
     private nint SkinBuffer(int size) => Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
@@ -68,7 +69,7 @@ public partial class GpuHost
         Size = (uint)size, Usage = GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage
     }));
 
-    private void DeformSkins(nint commands, Scene scene, RenderPlan plan)
+    private void DeformSkins(nint commands)
     {
         _skinFrame++;
         SkinnedParts = SkinsCulled = 0;
@@ -84,7 +85,6 @@ public partial class GpuHost
                 ReleaseSkinTarget(_skins[skin]);
                 _skins.Remove(skin);
             }
-        if (_frameSkins.Count != 0) CollectVisibleSkins(scene, plan);
 
         bool motion = _motionActive && _motion != 0;
         long bytes = 0;
@@ -92,6 +92,11 @@ public partial class GpuHost
         {
             if (!_skins.TryGetValue(skin, out var target))
             {
+                if (!_visibleSkins.Contains(skin))
+                {
+                    SkinsCulled++;
+                    continue;
+                }
                 int size = checked(skin.VertexCount * System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>());
                 target = new SkinTarget { Bytes = size, Output = SkinBuffer(size) };
                 _skins[skin] = target;
@@ -101,7 +106,7 @@ public partial class GpuHost
             {
                 if (target.Frame == _skinFrame - 1) target.Frame = _skinFrame;
             }
-            else if (target.Revision == 0 || _visibleSkins.Contains(skin)) _dispatches.Add((skin, target));
+            else if (_visibleSkins.Contains(skin)) _dispatches.Add((skin, target));
             else SkinsCulled++;
             if (!motion && target.Previous != 0)
             {
@@ -160,50 +165,56 @@ public partial class GpuHost
         SkinBytes = bytes;
     }
 
-    // A changed pose is deformed only when a pass of this frame can draw it: the same instance blocks
-    // DrawBatches tests, against the camera and every shadow projection. Camera views and overlays always deform.
+    // Find the poses that a pass of this frame can draw, by the tests DrawBatches makes. The uploads send only their
+    // palettes, and only they have deformed vertices to bind. Runs once every camera and shadow projection is final.
     private void CollectVisibleSkins(Scene scene, RenderPlan plan)
     {
         _visibleSkins.Clear();
-        bool all = !CullInstances || scene.Views.Count != 0 || scene.LiveReflections.Count != 0 || _debug != DebugView.None;
+        // Planning draws the whole scene, since the camera may turn to any of it.
+        bool all = !CullInstances || _preparing || _debug != DebugView.None;
         bool shadows = plan.Has(FrameStage.Shadow);
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
-            if (batch.Mesh.Skin is not { } skin || _visibleSkins.Contains(skin) || batch.Instances.Length == 0) continue;
-            if (all || (batch.Passes & RenderPass.Overlay) != 0 || batch.Mesh.Surface == Surface.Sky)
-            {
+            if (batch.Mesh.Skin is not { } skin || batch.Instances.Length == 0 || _visibleSkins.Contains(skin)) continue;
+            // The overlay and the accumulation layer draw every batch.
+            if (all || (batch.Passes & (RenderPass.Overlay | RenderPass.Accumulate)) != 0 || Seen(batch, scene, shadows))
                 _visibleSkins.Add(skin);
-                continue;
-            }
-            var blocks = InstanceBlocks.Of(batch);
-            for (int b = 0; b < blocks.Count; b++)
-            {
-                var (min, max) = (blocks.Min(b), blocks.Max(b));
-                if (min.X > max.X) continue;
-                if (float.IsInfinity(min.X) || Seen(min, max, scene, batch.Passes, shadows))
-                {
-                    _visibleSkins.Add(skin);
-                    break;
-                }
-            }
         }
     }
 
-    private bool Seen(Vector3 min, Vector3 max, Scene scene, RenderPass passes, bool shadows)
+    private bool Seen(in Batch batch, Scene scene, bool shadows)
     {
-        if ((passes & (RenderPass.Color | RenderPass.Transparent | RenderPass.Accumulate)) != 0
-            && Geometry.Visible(min, max, scene.ViewProjection))
-            return true;
-        if (!shadows || (passes & RenderPass.Shadow) == 0) return false;
-        if (_cascades.Count > 0)
+        // Most volumes of a frame miss the whole batch. Its box says so without asking for its blocks again.
+        var box = batch.Mesh.Surface == Surface.Sky
+            ? new BatchBounds(new(float.NegativeInfinity), new(float.PositiveInfinity)) : BatchBox(batch);
+        if ((batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
         {
-            for (int i = 0; i < _cascades.Count; i++)
-                if (Geometry.Visible(min, max, _cascades.Matrix(i))) return true;
+            if (Meets(box, scene.ViewProjection) && VisibleRuns(batch, scene.ViewProjection, scene, true) != 0) return true;
+            foreach (var view in scene.Views)
+                if (Meets(box, view.ViewProjection) && VisibleRuns(batch, view.ViewProjection, scene, true, view) != 0) return true;
+            // A face chooses detail by its own budget once it draws, so only its volume counts here.
+            if (LiveReflections > 0 && LiveDraws(batch))
+                foreach (var (face, _) in _reflectionPlan.Turns)
+                {
+                    var faces = _probeFaces[face / 6];
+                    if ((batch.Layers & faces.Probe.Layers) != 0 && Meets(box, faces.Views[face % 6].ViewProjection)) return true;
+                }
         }
-        else if (scene.Lighting is { } lighting && Geometry.Visible(min, max, lighting.LightViewProjection)) return true;
-        for (int i = 0; i < _localLights.ShadowFaces; i++)
-            if (Geometry.Visible(min, max, _localLights.Matrix(_localLights.Tiles[i]))) return true;
+        if (!shadows || (batch.Passes & RenderPass.Shadow) == 0) return false;
+        for (int i = 0; i < _cascades.Count; i++)
+            if ((batch.ShadowCascades & 1 << i) != 0 && Meets(box, _cascades.Matrix(i)) &&
+                VisibleRuns(batch, _cascades.Matrix(i), scene, true, residentView: i) != 0) return true;
+        if (_cascades.Count == 0 && scene.Lighting is { } lighting && Meets(box, lighting.LightViewProjection) &&
+            VisibleRuns(batch, lighting.LightViewProjection, scene, true, residentView: 0) != 0) return true;
+        // A tile that keeps its depth has no changed pose in it.
+        foreach (int tile in _localRedraws)
+            if ((batch.Layers & _tileCastLayers[tile]) != 0 && Meets(box, _localLights.Matrix(tile)) &&
+                VisibleRuns(batch, _localLights.Matrix(tile), scene, true, residentView: SunShadows.MaxCascades + tile) != 0) return true;
         return false;
+
+        // A box without finite corners bounds nothing, or is of no instances at all.
+        static bool Meets(in BatchBounds box, in Matrix4x4 volume) =>
+            float.IsInfinity(box.Min.X) || Geometry.Visible(box.Min, box.Max, volume);
     }
 
     private string ShaderText(string name)

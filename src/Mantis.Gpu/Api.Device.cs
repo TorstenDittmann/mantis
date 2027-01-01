@@ -294,6 +294,7 @@ public static unsafe partial class Api
         device.Bc = N.Browser.HasFeature("texture-compression-bc");
         device.Astc = N.Browser.HasFeature("texture-compression-astc");
         device.IndirectFirstInstance = N.Browser.HasFeature("indirect-first-instance");
+        device.Timestamps = N.Browser.HasFeature("timestamp-query");
         return Handle(device);
     }
 

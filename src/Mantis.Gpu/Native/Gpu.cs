@@ -405,6 +405,17 @@ internal static unsafe partial class Browser
     [JSImport("textureViewRelease", Module)]
     public static partial void TextureViewRelease(nint textureView);
 
+    [JSImport("passTimesCreate", Module)]
+    public static partial nint PassTimesCreate(int passes);
+    [JSImport("passTimesRead", Module)]
+    public static partial void PassTimesRead(nint times, int size);
+    [JSImport("passTimesState", Module)]
+    public static partial int PassTimesState(nint times);
+    [JSImport("passTimesTake", Module)]
+    public static partial bool PassTimesTake(nint times, nint target, int size);
+    [JSImport("passTimesRelease", Module)]
+    public static partial void PassTimesRelease(nint times);
+
     [JSImport("bufferUnmap", Module)]
     public static partial void BufferUnmap(nint buffer);
 
