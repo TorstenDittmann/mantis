@@ -51,7 +51,7 @@ internal static class Lane
     {
         var n = Of(w); var hunter = w.Hunter.Feet; float far = Far(hunter, On(One)); if (!n.Known || far > 95 || Staged && w.Tick < 5)
         {
-            n.Known = true; n.Chats = Free(w) && w.Hour is > 7.6f and < 11.3f or > 13.2f and < 15.4f && Free(w); bool was = n.Fetches; n.Fetches = Free(w) && w.Hour is > 6.4f and < 10.4f or > 12.4f and < 15.8f && Free(w);
+            n.Known = true; n.Chats = Free(w) && w.Hour is > 7.6f and < 11.3f or > 13.2f and < 15.4f && Free(w); bool was = n.Fetches; n.Fetches = (Free(w) && w.Hour is > 6.4f and < 10.4f or > 12.4f and < 15.8f && Free(w)) && !Waded.Fears(w);
             if (n.Fetches && !was) { n.S = n.Before = Along[^1] * .35f; n.Her = Does.Walks; n.Loaded = true; n.Left = Staged ? 1.6f : Leg; n.Child = n.ChildBefore = On(At(n.S + 5)); }
         }
         if (far > 110) return;
@@ -106,7 +106,7 @@ internal static class Lane
             at = Vector3.Lerp(at, Ground.On(feet + ahead * .45f), Smooth((.45f - up) / .40f)); at.Y = MathF.Max(at.Y, Ground.On(at).Y);
             (n.Loaded && !(n.Her == Does.Empties && t > 2) ? Bucket : Dry).Draw(canvas, Matrix4x4.CreateTranslation(0, -Grip, 0) * Matrix4x4.CreateRotationX(swings) * Matrix4x4.CreateRotationZ(n.Her == Does.Empties ? -1.1f * Smooth((t - 1.2f) / .7f) * Smooth((3.2f - t) / .6f) : 0) * Matrix4x4.CreateTranslation(0, Grip, 0) * Matrix4x4.CreateRotationY(MathF.Atan2(ahead.X, ahead.Z)) * Matrix4x4.CreateTranslation(at), moves: true);
         }
-        if (Marked.Plays(w)) return; // Her daughter hunts at the gate.
+        if (Marked.Plays(w) || Waded.Has(w)) return; // Her daughter hunts at the gate, or is at the water.
         var child = canvas.Between(n.ChildBefore, n.Child); float goes = Far(n.ChildBefore, n.Child) * 60; bool stays = goes < .05f; var mother = feet + new Vector3(0, 1.25f, 0);
         // Standing still she turns round to see where everybody is, and bounces.
         var faces = n.Hides && stays ? Unit(Flat(canvas.Eye - child)) : stays ? Unit(Flat(feet - child)) : n.ChildAhead; float hop = stays && !n.Hides && n.Waits > 40 ? MathF.Max(0, MathF.Sin(canvas.Time * 9)) * .045f * (MathF.Sin(canvas.Time * .9f) > .2f ? 1 : 0) : 0;

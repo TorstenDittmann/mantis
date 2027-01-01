@@ -56,6 +56,8 @@ internal sealed class Shores
     /// <param name="at">Plays a recording at a point: name, where, volume, near, far.</param>
     public void Loops(ProjectGame w, Action<string, Vector3, float, float, float> at)
     {
+        // The lamp of the tower. One hears it on the deck, and a little from the stairs.
+        if (_bay && Harbour.Lit(w) is > .02f and var lit) at("bed_flame", Harbour.LampAt, .35f + .65f * lit, 3, 34);
         if (_deep > 0) at("bed_stilts", _wet, .55f + .45f * _deep, 26, 300);
     }
 }
