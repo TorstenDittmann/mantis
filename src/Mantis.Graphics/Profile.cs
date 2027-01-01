@@ -98,6 +98,8 @@ public partial class GpuHost
                 json.WriteStringValue(FrameTrace.Name(stage));
             json.WriteEndArray();
             json.WriteString("gpuStatus", GpuTimingStatus);
+            if (GpuTimingReason is string reason) json.WriteString("gpuReason", reason); else json.WriteNull("gpuReason");
+            json.WriteNumber("gpuTimedFrames", GpuTimedFrames);
             if (GpuSourceFrame is long source) json.WriteNumber("gpuSourceFrame", source);
             else json.WriteNull("gpuSourceFrame");
             if (GpuSourceTick is long sourceTick) json.WriteNumber("gpuSourceTick", sourceTick);
@@ -114,6 +116,10 @@ public partial class GpuHost
                 if (GpuStageMs(stage) is double ms) json.WriteNumber(key, ms); else json.WriteNull(key);
             }
             json.WriteEndObject();
+            // WebGPU has timestamps for passes only. Copies hide in the time between them.
+            json.WriteStartArray("gpuUnmeasured");
+            json.WriteStringValue("copies");
+            json.WriteEndArray();
             if (GpuBetweenPassesMs is double between) json.WriteNumber("gpuBetweenMs", between); else json.WriteNull("gpuBetweenMs");
             json.WriteStartObject("passes");
             Pass(json, "shadow", FrameStage.Shadow, t.ShadowMs);

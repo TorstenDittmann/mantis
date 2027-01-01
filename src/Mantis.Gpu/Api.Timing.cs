@@ -16,6 +16,10 @@ namespace Mantis.Gpu;
 // than assume nanoseconds, the host calibrates: the first pass of each frame starts on the GPU a
 // steady distance after the CPU submitted it, so over a second the GPU ticks between two frames
 // match the CPU time between their submissions.
+//
+// In the browser the page reads the timestamps back by itself (PassTimes in gpu.js), and C# asks whether they are
+// there. WebGPU defines them in nanoseconds, so nothing is calibrated. Browsers may round them, to about 0.1 ms in
+// Chrome, so a short pass can measure exactly 0.
 public static unsafe partial class Api
 {
     /// <summary>Slots a host can attribute passes to, from 0.</summary>
@@ -97,6 +101,8 @@ public static unsafe partial class Api
         public int Planned;
         // The newest timestamp this buffer has ever held. Anything up to it was not written since.
         public ulong Newest;
+        // The browser's copy of the timestamps.
+        private ulong[]? _taken;
         public long SubmittedAt;
         public volatile int State;
         public GCHandle Self;
@@ -116,6 +122,12 @@ public static unsafe partial class Api
         {
             if (Count == 0) { State = Free; return; }
             SubmittedAt = Stopwatch.GetTimestamp();
+            if (N.Gpu.IsBrowser)
+            {
+                State = Mapping;
+                N.Browser.PassTimesRead(QuerySet, 16 * Count);
+                return;
+            }
             State = Drawing;
             N.Wgpu.QueueOnSubmittedWorkDone(queue, new N.QueueWorkDoneCallbackInfo
             {
@@ -148,6 +160,24 @@ public static unsafe partial class Api
             });
         }
 
+        // The timestamps of a mapped frame, until Unmap.
+        public ReadOnlySpan<ulong> Ticks()
+        {
+            if (N.Gpu.IsBrowser)
+            {
+                _taken ??= new ulong[2 * TimedPassLimit];
+                fixed (ulong* target = _taken)
+                    return N.Browser.PassTimesTake(QuerySet, (nint)target, 16 * Count) ? _taken.AsSpan(0, 2 * Count) : default;
+            }
+            var ticks = N.Wgpu.BufferGetConstMappedRange(Readback, 0, (nuint)(16 * Count));
+            return ticks == null ? default : new(ticks, 2 * Count);
+        }
+
+        public void Unmap()
+        {
+            if (!N.Gpu.IsBrowser) N.Wgpu.BufferUnmap(Readback);
+        }
+
         // A command buffer that was cancelled or failed to finish wrote nothing worth reading.
         public void Cancel()
         {
@@ -171,8 +201,8 @@ public static unsafe partial class Api
             frame.State = status == N.MapAsyncStatus.Success ? TimingFrame.Mapped : TimingFrame.Failed;
     }
 
-    /// <summary>True when the device can time render passes. The browser host does not yet.</summary>
-    public static bool GPUSupportsTimestamps(nint device) => !N.Gpu.IsBrowser && Get<Device>(device).Timestamps;
+    /// <summary>True when the device can time render passes. Browsers and adapters may leave it out.</summary>
+    public static bool GPUSupportsTimestamps(nint device) => Get<Device>(device).Timestamps;
 
     /// <summary>Start or stop timing render passes. Returns false when the device cannot.</summary>
     public static bool EnableGPUTimings(nint device, bool enabled)
@@ -185,6 +215,12 @@ public static unsafe partial class Api
         for (int i = 0; i < timing.Frames.Length; i++)
         {
             var frame = new TimingFrame();
+            if (N.Gpu.IsBrowser)
+            {
+                frame.QuerySet = N.Browser.PassTimesCreate(TimedPassLimit);
+                timing.Frames[i] = frame;
+                continue;
+            }
             var query = N.QuerySetDescriptor.Init;
             query.Type = N.QueryType.Timestamp;
             query.Count = 2 * TimedPassLimit;
@@ -206,6 +242,7 @@ public static unsafe partial class Api
                 return Fail("Could not create timestamp queries.");
             }
         }
+        if (N.Gpu.IsBrowser) timing.TickNanoseconds = 1;
         owner.Timing = timing;
         return true;
     }
@@ -248,8 +285,7 @@ public static unsafe partial class Api
         if (owner.Timing is not { } timing) return false;
         if (timing.Done.Count == 0)
         {
-            N.Wgpu.DevicePoll(owner.Handle, 0, null);
-            N.Wgpu.InstanceProcessEvents(owner.Instance);
+            Poll(owner, timing);
             Collect(owner, timing);
         }
         tickNanoseconds = timing.TickNanoseconds;
@@ -279,8 +315,7 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         tickNanoseconds = 0;
         if (owner.Timing is not { } timing) return false;
-        N.Wgpu.DevicePoll(owner.Handle, 0, null);
-        N.Wgpu.InstanceProcessEvents(owner.Instance);
+        Poll(owner, timing);
         Collect(owner, timing);
         tickNanoseconds = timing.TickNanoseconds;
         if (!timing.Have || timing.TickNanoseconds <= 0) return false;
@@ -313,6 +348,22 @@ public static unsafe partial class Api
     public static double GetGPUTimingLoss(nint device, int slot) =>
         Get<Device>(device).Timing is { Read: > 0 } timing ? (double)timing.Incomplete[slot] / timing.Read : 0;
 
+    /// <summary>Frames whose timestamps were read so far, including those that lacked some.</summary>
+    public static long GetGPUTimedFrames(nint device) => Get<Device>(device).Timing?.Read ?? 0;
+
+    // Learn which readbacks arrived, without waiting.
+    private static void Poll(Device device, Timing timing)
+    {
+        if (!N.Gpu.IsBrowser)
+        {
+            N.Wgpu.DevicePoll(device.Handle, 0, null);
+            N.Wgpu.InstanceProcessEvents(device.Instance);
+            return;
+        }
+        foreach (var frame in timing.Frames)
+            if (frame.State == TimingFrame.Mapping) frame.State = N.Browser.PassTimesState(frame.QuerySet);
+    }
+
     // Ask for the timestamps of every frame the GPU has finished.
     private static void ReadBackDrawn(Device device, Timing timing)
     {
@@ -333,12 +384,12 @@ public static unsafe partial class Api
         {
             var frame = timing.Frames[index];
             if (frame.State == TimingFrame.Failed) { frame.State = TimingFrame.Free; continue; }
-            var ticks = (ulong*)N.Wgpu.BufferGetConstMappedRange(frame.Readback, 0, (nuint)(16 * frame.Count));
-            if (ticks != null && frame.SubmittedAt > timing.LatestSubmit)
+            var ticks = frame.Ticks();
+            if (!ticks.IsEmpty && frame.SubmittedAt > timing.LatestSubmit)
             {
-                ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums,
+                ulong first = ExclusiveTicks(ticks, frame.Slots.AsSpan(0, frame.Count), sums,
                     overlaps, frame.Newest, missing);
-                bool whole = AllWritten(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), ref frame.Newest);
+                bool whole = AllWritten(ticks, ref frame.Newest);
                 // Never carry a stage forward from a different frame, even for partial Metal results.
                 (timing.Source, timing.SourceTick, timing.Planned) = (frame.Number, frame.Tick, frame.Planned);
                 (timing.Submitted, timing.Complete) = TimingMasks(frame.Slots.AsSpan(0, frame.Count), missing);
@@ -349,7 +400,7 @@ public static unsafe partial class Api
                     (timing.LatestTicks[slot], timing.LatestOverlaps[slot]) = (sums[slot], overlaps[slot]);
                 }
                 timing.Have = true;
-                timing.LatestBetween = whole ? IdleTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count)) : null;
+                timing.LatestBetween = whole ? IdleTicks(ticks) : null;
                 // For the same reason a frame's own total needs all of them.
                 if (frame.Number >= 0 && whole)
                 {
@@ -357,14 +408,14 @@ public static unsafe partial class Api
                     var ticksOf = timing.Done.Count >= 2 * TimingFramesInFlight ? timing.Done.Dequeue().Ticks
                         : timing.Spare.TryPop(out var spare) ? spare : new ulong[GPUTimingSlotCount];
                     if (frame.SplitTrace)
-                        ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.TraceSlots.AsSpan(0, frame.Count), ticksOf);
+                        ExclusiveTicks(ticks, frame.TraceSlots.AsSpan(0, frame.Count), ticksOf);
                     else sums.CopyTo(ticksOf);
                     timing.Done.Enqueue((frame.Number, ticksOf));
                 }
                 timing.LatestSubmit = frame.SubmittedAt;
-                if (first != ulong.MaxValue) Calibrate(timing, frame.SubmittedAt, first);
+                if (first != ulong.MaxValue && !N.Gpu.IsBrowser) Calibrate(timing, frame.SubmittedAt, first);
             }
-            N.Wgpu.BufferUnmap(frame.Readback);
+            frame.Unmap();
             frame.State = TimingFrame.Free;
         }
     }
@@ -455,6 +506,13 @@ public static unsafe partial class Api
     {
         if (device.Timing is not { } timing) return;
         Drain(device);
+        if (N.Gpu.IsBrowser)
+        {
+            // Readbacks still on their way end by themselves.
+            device.Timing = null;
+            foreach (var frame in timing.Frames) N.Browser.PassTimesRelease(frame.QuerySet);
+            return;
+        }
         // Let pending callbacks report back before their frames' handles go away.
         for (int i = 0; i < 1000 && timing.Frames.Any(f => f?.State is TimingFrame.Drawing or TimingFrame.Mapping); i++)
         {

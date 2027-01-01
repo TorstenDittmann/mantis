@@ -49,7 +49,9 @@ async Task<IPage> Open(string folder, bool batch, bool probe)
 {
     var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 320, Height = 180 } });
     page.SetDefaultTimeout(120000);
-    string module = File.ReadAllText(Path.Combine(folder, "gpu.js")) + "\n" +
+    // The probe has timestamps of its own. Without the engine's, every frame makes the same calls.
+    string module = File.ReadAllText(Path.Combine(folder, "gpu.js")) +
+        "\nimports.hasFeature = name => name !== 'timestamp-query' && device.features.has(name);\n" +
         (batch ? Script("replay") : "") + (probe ? Script("probe") : "");
     await page.RouteAsync("**/gpu.js", route => route.FulfillAsync(new() { ContentType = "text/javascript", Body = module }));
     return page;

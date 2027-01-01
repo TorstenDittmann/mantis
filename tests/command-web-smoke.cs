@@ -106,12 +106,14 @@ static async Task CheckProfile(IBrowser browser, string url, JsonArray frames)
         var active = profile["passes"]!.AsObject().Select(p => p.Value).Where(v => v is JsonObject).ToList();
         Check.That(active.Sum(p => (long)p!["triangles"]!) == (long)profile["triangles"]! && (long)profile["triangles"]! > 0, profile);
         Check.That(active.Sum(p => (long)p!["drawCalls"]!) == (long)profile["drawCalls"]! && (long)profile["drawCalls"]! > 0, profile);
-        // Browsers expose no GPU pass timer to the renderer. Desktop profiles carry GPU time.
-        Check.Equal("unavailable", (string?)profile["gpuStatus"]);
+        // Browsers may have no timestamps, and the first ones arrive with a later draw. Missing times are null, never zero.
+        string? gpuStatus = (string?)profile["gpuStatus"];
+        Check.That(gpuStatus is "timestamps" or "pending" or "unsupported" && (gpuStatus == "timestamps") == (profile["gpuReason"] is null), profile);
         foreach (var name in new[] { "shadow", "color", "overlay" })
         {
             var timing = profile["passes"]![name]!;
-            Check.That((double)timing["cpuMs"]! >= 0 && (double)timing["cpuMs"]! <= (double)profile["submissionMs"]! && timing["gpuMs"] is null, profile);
+            Check.That((double)timing["cpuMs"]! >= 0 && (double)timing["cpuMs"]! <= (double)profile["submissionMs"]!
+                && (timing["gpuMs"] is null || gpuStatus == "timestamps" && (double)timing["gpuMs"]! >= 0), profile);
         }
         Console.WriteLine($"Verified WebGPU {preset} at tick 69, {samples} sample(s), {width}x{height}.");
     }

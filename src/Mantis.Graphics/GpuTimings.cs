@@ -14,12 +14,26 @@ public partial class GpuHost
 
     /// <summary>
     /// How per-pass GPU times are measured: "timestamps" once results arrive, "calibrating" while
-    /// the first second of frames fixes the timestamp tick, "unsupported" when the device
-    /// has no timestamp queries, and "unavailable" while frames are not profiled and in the browser, which
-    /// does not request timestamp queries yet.
+    /// the first second of frames fixes the timestamp tick, "pending" in the browser until the first
+    /// results arrive, because its ticks need no calibration, "unsupported" when the device or browser
+    /// has no timestamp queries, and "unavailable" while frames are not profiled.
     /// </summary>
-    public string GpuTimingStatus => !_gpuTimingTried || OperatingSystem.IsBrowser() ? "unavailable" : !_gpuTiming ? "unsupported"
-        : _gpuStagesReady ? "timestamps" : "calibrating";
+    public string GpuTimingStatus => !_gpuTimingTried ? "unavailable" : !_gpuTiming ? "unsupported"
+        : _gpuStagesReady ? "timestamps" : OperatingSystem.IsBrowser() ? "pending" : "calibrating";
+
+    /// <summary>Why there are no GPU times, or null once they arrive.</summary>
+    public string? GpuTimingReason => GpuTimingStatus switch
+    {
+        "timestamps" => null,
+        "pending" => "No timestamps have arrived yet. Draw more frames.",
+        "calibrating" => "Timestamps have not arrived and calibrated yet. Draw more frames.",
+        "unsupported" => OperatingSystem.IsBrowser() ? "This browser or its adapter has no timestamp queries."
+            : "This device has no timestamp queries.",
+        _ => "This host has not profiled a frame."
+    };
+
+    /// <summary>Frames whose timestamps have arrived, including those that lacked some. See <see cref="GpuStageLoss"/>.</summary>
+    public long GpuTimedFrames => _gpuTiming ? GetGPUTimedFrames(_device) : 0;
 
     /// <summary>The calibrated length of one GPU timestamp tick in nanoseconds, 0 before calibration.</summary>
     public double GpuTickNanoseconds => _gpuTickNs;
