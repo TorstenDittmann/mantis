@@ -222,7 +222,7 @@ internal sealed class Nights
         foreach (bool bird in (bool[])[true, false]) for (float on = 72; on < 116; on += 6) { float at = s + way * on; var spot = Hounds.Roadside.On(Hounds.Roadside.Coast, at); if (MathF.Abs(at - before) < 120 || Far(spot, h.Feet) < 60 || !Lonely(spot) || bird && !Hounds.Wary.Watched(spot, h.Feet)) continue; Lost.Place(spot, Flat(h.Feet - spot), Alone.Drills); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{at:F0}"); _w.Facts["road.lost"] = "seen"; return; }
     }
 
-    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); AskersShape.Draw(canvas, w, n.Three); n.Moku.Draw(canvas); } }
+    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); int first = canvas.Scene.Batches.Count; WheelShape.Draw(canvas, n.Wheel); Give.Sway(canvas, w, n.Wheel, first); Paint.Outline(canvas, w, n.Wheel, first); AskersShape.Draw(canvas, w, n.Three); n.Moku.Draw(canvas); } }
     private readonly RankShape _pieces = new();
     /// <summary>What is left of it lies where it fell, for as long as the game lasts.</summary>
     private void Pieces(Canvas canvas)
@@ -233,7 +233,7 @@ internal sealed class Nights
     private void Show(Canvas canvas)
     {
         Pieces(canvas); var m = Lost; if (m.Mood == Alone.Away) return; var p = RankPose.Between(m.Was, m.Pose, canvas.Blend); float away = Vector3.Distance(canvas.Eye, p.Feet); if (away > 160 || !canvas.Sees(p.Feet, 4, 160)) return; float time = canvas.Time, dusk = Air.Dark(_w) ? 1 : 0; static float D(int k, uint s) => SeededNoise.At(k, seed: 2500 + s);
-        _shape.Clear(); var held = _shape.Add(p, 1, 93, m.Short ? Bears.Stump : Bears.Spear, false, Ground.Height(p.Feet.X, p.Feet.Z), RankShape.Seen(away), falls: m.Mood == Alone.Falls ? m.Ticks + canvas.Blend : -1); _shape.Show(canvas, "road-lost"); if (dusk == 0) return;
+        if (m.Stands) p = p.Gives(Give.Push(canvas, _w, m)); _shape.Clear(); var held = _shape.Add(p, 1, 93, m.Short ? Bears.Stump : Bears.Spear, false, Ground.Height(p.Feet.X, p.Feet.Z), RankShape.Seen(away), falls: m.Mood == Alone.Falls ? m.Ticks + canvas.Blend : -1); _shape.Show(canvas, "road-lost"); if (dusk == 0) return;
         // He has kept the fireflies of his side, one flash in four seconds, and between two of them he is nearly dark. When the spear knocks on the ground they start.
         bool falls = m.Mood == Alone.Falls || m.Mood == Alone.Home && m.Ticks > 330; int gone = m.Mood == Alone.Home ? m.Ticks - 330 : m.Ticks; bool ends = m.Mood == Alone.Falls; if (ends) gone -= 32; float alive = falls ? 1 - Easing.Smooth(Math.Clamp(gone / 26f, 0, 1)) : 1, knock = MathF.Max(0, 1 - (m.Age - m.Knocked + canvas.Blend) / 34f), beat = time / 4 - MathF.Floor(time / 4), flash = Easing.Smooth(Math.Clamp(beat / .16f, 0, 1)) * (1 - Easing.Smooth(Math.Clamp((beat - .24f) / .4f, 0, 1))), shine = .22f + .78f * MathF.Max(knock * .9f, m.Mood is Alone.Listens or Alone.Follows or Alone.Posted ? flash : flash * .3f);
         if (ends) shine = MathF.Max(shine, Easing.Smooth(Math.Clamp((gone + 22) / 12f, 0, 1)));

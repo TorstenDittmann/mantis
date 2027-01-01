@@ -70,7 +70,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         // The newest stands lowest. What is not read yet moves up for it, paler, and leaves when there was time enough.
         for (int i = 0; i < _shelf.Rows.Count; i++)
         {
-            var row = _shelf.Rows[i]; if (!row.Voice && GoalMark.Has(game, row.Text)) continue; row.Y = float.IsNaN(row.Y) ? bottom : row.Y + (bottom - row.Y) * MathF.Min(1, pass * 9); float shown = Shown(now - row.At, (int)Math.Min(999, row.Until - now)) * (i == 0 ? 1 : .76f);
+            var row = _shelf.Rows[i]; if (!row.Voice && GoalMark.Has(game, row.Text)) continue; row.Y = float.IsNaN(row.Y) ? bottom : choice && row.Y > bottom ? bottom : row.Y + (bottom - row.Y) * MathF.Min(1, pass * 9); float shown = Shown(now - row.At, (int)Math.Min(999, row.Until - now)) * (i == 0 ? 1 : .76f);
             bottom = _ink.Middle(row.Text, row.Y, (row.Voice ? 10.5f : 9.5f) * (i == 0 ? 1 : .84f), (row.Voice ? Ink.Warm : Ink.Paper) with { W = shown }, room) - 5;
         }
 
@@ -155,6 +155,8 @@ internal sealed class Words(ProjectGame game, Scene scene)
         string first = "";
         if (game.Leafed == Leaves.Names && Leaves.Riddle(game) is { } riddle) first = riddle.Bar != "" ? riddle.Bar + " ~ " : riddle.Written == game.Focus ? "" : "[look] Write this name ~ ";
         if (game.Leafed == Leaves.Map && Leaves.Known(game) is { Length: > 0 } known && game.Chapter == Chapter.Free) first = known[Math.Clamp(game.Spotted, 0, known.Length - 1)].Id == game.Fact("goal.pick") ? "[look] Not there now ~ " : "[look] Go there next ~ ";
+        if (game.Leafed == Leaves.Work && Jobs.Of(game) is { Length: > 0 } rows) first = rows[Math.Clamp(game.Worked, 0, rows.Length - 1)].Id == Jobs.Want(game) ? "[look] Leave it for now ~ " : "[look] Do this next ~ ";
+        if (game.Leafed is Leaves.Map or Leaves.Work) first += game.Leafed == Leaves.Map ? "[move] Contracts ~ " : "[move] Choose ~ ";
         _ink.Middle(first + "[scroll] Roll it up", l - 13, 8.5f, Ink.Paper);
     }
 }

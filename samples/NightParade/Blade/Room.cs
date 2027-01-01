@@ -21,8 +21,8 @@ internal static class Room
             var foe = w.Foes[f]; if (!foe.Here || !foe.Fills) continue; var out_ = Vector3.Zero; float most = 0;
             for (int i = 0; i < foe.Body.Length; i++)
             {
-                var b = foe.Body[i]; var (_, t, d) = Closest(h.Eyes, h.Eyes + new Vector3(0, .01f, 0), b.A, b.B); float room = b.Radius + Skin - d; if (room <= most) continue;
-                var c = Mix(b.A, b.B, t); var way = Flat(h.Eyes - c); float side = Length(way); if (MathF.Abs(h.Eyes.Y - c.Y) > b.Radius + Skin) continue;
+                var b = foe.Body[i]; var (_, t, d) = Closest(h.Eyes, h.Eyes + new Vector3(0, .01f, 0), b.A, b.B); float room = b.Radius + foe.Apart - d; if (room <= most) continue;
+                var c = Mix(b.A, b.B, t); var way = Flat(h.Eyes - c); float side = Length(way); if (MathF.Abs(h.Eyes.Y - c.Y) > b.Radius + foe.Apart) continue;
                 (most, out_) = (room, side > .05f ? Scale(way, 1 / side) : Scale(h.Ahead, -1));
             }
             if (most > 0) h.Shove(Scale(out_, MathF.Min(h.Dodging ? .06f : .11f, most)));
