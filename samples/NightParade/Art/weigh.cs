@@ -49,8 +49,8 @@ foreach (string stage in args)
 static double Covers(Mesh mesh, Matrix4x4 model, Matrix4x4 view)
 {
     // Each triangle is cut at the five planes of the view, and its surface is what remains of it on the screen.
-    // Smoke stands where its own program puts it.
-    if (mesh.CpuCopyDropped || mesh.Stored != null || mesh.Shading is { } q && Named(q) == "puff") return 0; var (points, corners) = (mesh.Vertices, mesh.Indices); if (points.Length == 0 || corners.Length == 0) return 0; var m = model with { M44 = 1 } * view; var at = new Vector4[points.Length]; for (int i = 0; i < at.Length; i++) at[i] = Vector4.Transform(new Vector4(points[i].Position, 1), m);
+    // Smoke and particles stand where their own programs put them, so they are not counted.
+    if (mesh.CpuCopyDropped || mesh.Stored != null || mesh.Shading is { } q && Named(q) is "puff" or "particles") return 0; var (points, corners) = (mesh.Vertices, mesh.Indices); if (points.Length == 0 || corners.Length == 0) return 0; var m = model with { M44 = 1 } * view; var at = new Vector4[points.Length]; for (int i = 0; i < at.Length; i++) at[i] = Vector4.Transform(new Vector4(points[i].Position, 1), m);
     double sum = 0; Span<Vector4> a = stackalloc Vector4[12], b = stackalloc Vector4[12]; Span<Vector4> planes = [new(0, 0, 0, 1), new(1, 0, 0, 1), new(-1, 0, 0, 1), new(0, 1, 0, 1), new(0, -1, 0, 1)];
     for (int t = 0; t + 2 < corners.Length; t += 3)
     {
