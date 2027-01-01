@@ -49,6 +49,12 @@ internal static class Arms
         var scroll = Words.Scroll; scroll.Move(game.Reading && game.Stage == Stage.Play, game.Leafed, time);
         if (scroll.Open > Scroll.Lift) { scroll.Draw(canvas, Limbs, eyes); return; }
         if (scroll.Seen) { float gone = scroll.Open / Scroll.Lift; c = c with { Hilt = c.Hilt + new Vector3(.05f, -.42f, .05f) * gone * gone }; }
+        // Who holds up the scroll for somebody who is bound lets every weapon sink.
+        if (Great.Binding.Up(game, blend) is > 0 and var up_)
+        {
+            Limbs.Inside = Limbs.Flesh = Limbs.Sticks = false; Limbs.Goes = 0; Limbs.Off = 0; _rod = default; Limbs.Hand = Great.Binding.Fingers(game, blend, time); c = c with { Hilt = c.Hilt + new Vector3(.04f, -.46f, .02f) * up_ };
+            Limbs.Moon = Moonlit(game, h, c, eyes, blend); Limbs.Draw(canvas.Scene, c, eyes); return;
+        }
         // The water needs both hands.
         if (SwimShape.Hands(canvas, game, Limbs, eyes) || RopeShape.Hands(canvas, game, Limbs, eye, eyes)) return;
         if (h.Bow.Out || h.Bow.Change > 0)
