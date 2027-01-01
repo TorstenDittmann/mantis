@@ -145,7 +145,7 @@ The masks follow the cluster indices in the same light texture. Each group of 96
 
 For a fixed view with sparse, dense and truncated lists, run `dotnet run tests/fog-lights.cs -c Release -- artifacts/fog-lights 320 120 3`. The last three arguments set the width, measured frames and trials. The [probe](../tests/fog-lights.cs) records a PNG and timings for each case. The truncated case deliberately saturates every cluster and ends its march in the first slice. Read [frame traces](frame-traces.md) for the GPU split. The light build time includes mask construction, and the light upload byte count includes row padding.
 
-Clouds take their own steps, 24 plus twice `Steps` across the layer, and four times shorter ones inside a cloud. They fade into the sky with distance.
+Clouds take their own steps, 24 plus twice `Steps` across the layer, and four times shorter ones inside a cloud. A short way through the layer, to a hill inside it for example, takes fewer: none is shorter than the density and the size of the clouds need. They fade into the sky with distance.
 
 An HDR world adds linear light before exposure and grading. An 8-bit world holds display colors, so the fog blends as a display color, like the old haze. Its strength is one minus the transmittance.
 
