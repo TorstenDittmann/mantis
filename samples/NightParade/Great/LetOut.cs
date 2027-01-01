@@ -12,7 +12,7 @@ namespace MantisProject.Great;
 internal sealed class LetOut
 {
     /// <summary>It begins to leave the paper, stands in the world, and the empty paper rolls up. And when it turns flat again.</summary>
-    public const int Leaves = 14, Out = 38, Rolls = 32, Flat = 104;
+    public const int Leaves = 14, Out = 38, Rolls = 32, Flat = 104; private const float Small = .74f;
     private static readonly ConditionalWeakTable<ProjectGame, LetOut> All = [];
     private static readonly ShaderMaterial Living = Assets.Load(typeof(ProjectGame).Assembly).Surface("great_living").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     public static Mesh Inked(Mesh mesh) => mesh.WithShading(Living);
@@ -50,23 +50,26 @@ internal sealed class LetOut
 
     private void Shows(Canvas canvas, ProjectGame w, Blade.Called c, Vector3 right, Vector3 up, Vector3 front)
     {
-        float t = MathF.Max(0, c.Ticks - 1 + canvas.Blend); int first = canvas.Scene.Batches.Count, lights = canvas.Lights.Count; var (high, wide) = c.Who switch { "ape" => (2.5f, 2.3f), "kappa" => (1.5f, 1.3f), _ => (1.5f, .9f) };
+        float t = MathF.Max(0, c.Ticks - 1 + canvas.Blend); int first = canvas.Scene.Batches.Count, lights = canvas.Lights.Count; var (high, wide) = c.Who switch { "ape" => (2.5f * Small, 2.3f * Small), "kappa" => (1.5f, 1.3f), _ => (1.5f, .9f) };
         switch (c.Who)
         {
             case "ape" when _ape != null: ApeLook.Draw(canvas, _ape, _poses); break;
             case "kappa" when _kappa != null: _shape.Draw(canvas.Scene, canvas.Eye, _kappa.Before, _kappa.Now, canvas.Blend, .2f); break;
             case "lantern" when _lantern != null: _paper.Draw(canvas, _lantern.Before, _lantern.Now, .3f, size: 1.5f); break;
         }
+        // The ape is not as large as it was, or the hunter would see nothing but its back.
+        var feet = Vector3.Lerp(c.Before, c.At, canvas.Blend); var small = c.Who == "ape" ? Matrix4x4.CreateTranslation(-feet) * Matrix4x4.CreateScale(Small) * Matrix4x4.CreateTranslation(feet) : Matrix4x4.Identity;
         // What is made of light stays light, everything else is ink now.
-        var all = new List<Batch>(); int skin = 0;
+        // It leaves the paper as one black shape, and only when it has dried one sees what is on it.
+        static float S(float x) => Mantis.Core.Easing.Smooth(Math.Clamp(x, 0, 1)); float wet = MathF.Max(S((t - 9) / 7) * (1 - S((t - Out + 2) / 16)), S((t - Flat + 5) / 9)); var all = new List<Batch>(); int skin = 0;
         for (int i = first; i < canvas.Scene.Batches.Count; i++)
         {
-            var b = canvas.Scene.Batches[i]; if ((b.Passes & RenderPass.Color) != 0) skin++; else if (b.Passes == RenderPass.Shadow) { if (t is > Out and < Flat) all.Add(b); continue; }
-            if (b.Passes == RenderPass.Transparent || !Binding.Bends(b.Mesh)) { all.Add(b); continue; }
-            float kind = c.Who switch { "ape" => skin <= 4 ? 1 : 4, "kappa" => 2, _ => 5 }; all.Add(b with { Mesh = Inked(b.Mesh), Data = null, Passes = b.Passes & RenderPass.Both, Instances = [.. b.Instances.Select(o => o with { Color = new(kind, 0, c.At.X, c.At.Z) })] });
+            var b = canvas.Scene.Batches[i]; if ((b.Passes & RenderPass.Color) != 0) skin++; else if (b.Passes == RenderPass.Shadow) { if (t is > Out and < Flat) all.Add(b with { Instances = [.. b.Instances.Select(o => o with { Model = o.Model * small })] }); continue; }
+            if (b.Passes == RenderPass.Transparent || !Binding.Bends(b.Mesh)) { all.Add(b with { Instances = [.. b.Instances.Select(o => o with { Model = o.Model * small })] }); continue; }
+            float kind = c.Who switch { "ape" => skin <= 4 ? 1 : 4, "kappa" => 2, _ => 5 }; all.Add(b with { Mesh = Inked(b.Mesh), Data = null, Passes = b.Passes & RenderPass.Both, Instances = [.. b.Instances.Select(o => new Instance(o.Model * small, new(kind, wet, feet.X, feet.Z)))] });
         }
         canvas.Scene.Batches.RemoveRange(first, canvas.Scene.Batches.Count - first); if (t < Out && canvas.Lights.Count > lights) canvas.Lights.RemoveRange(lights, canvas.Lights.Count - lights);
-        var middle = Vector3.Lerp(c.Before, c.At, canvas.Blend) + new Vector3(0, high * .45f, 0);
+        var middle = feet + new Vector3(0, high * .45f, 0);
         if (t < Out)
         {
             // The way out is the way in, backwards. It lives on the paper before it leaves it.

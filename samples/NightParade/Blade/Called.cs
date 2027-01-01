@@ -30,7 +30,7 @@ internal sealed class Called
     /// <summary>Who is in the scroll and can be called.</summary>
     public static IEnumerable<string> Inside(ProjectGame w) { if (w.Fact("hunt.ape") == "bound") yield return "ape"; if (w.Fact("hunt.mill") == "bound") yield return "kappa"; if (w.Fact("hunt.lantern") == "bound") yield return "lantern"; }
     /// <summary>Who comes next: always another one than the last time, if there are more. Empty if nobody can come now.</summary>
-    public string Next(ProjectGame w) { if (_spent || Ticks >= 0 || w.Chapter != Chapter.Free || w.Rival is not { Hostile: true } foe || Far(foe.Feet, w.Hunter.Feet) > 5.6f || !foe.Cuttable && !foe.Open) return ""; // From farther away it would only fall into the grass.
+    public string Next(ProjectGame w) { if (_spent || Ticks >= 0 || w.Hunter.Bow.Out || w.Chapter != Chapter.Free || w.Rival is not { Hostile: true } foe || Far(foe.Feet, w.Hunter.Feet) > 5.6f || !foe.Cuttable && !foe.Open) return ""; // From farther away it would only fall into the grass.
          var all = Inside(w).ToArray(); return all.Length == 0 ? "" : all[(Array.IndexOf(all, Who) + 1) % all.Length]; }
 
     /// <summary>Takes the guard together with the scroll from the buttons, and while the hands are at the paper also the sword.</summary>
@@ -39,8 +39,8 @@ internal sealed class Called
         var h = w.Hunter; Before = At; if (w.Rival is { Hostile: true }) _quiet = 0; else if (++_quiet > 480) _spent = false; var scroll = h.Bow.Owned ? PlayerButtons.Reload : PlayerButtons.Reload | PlayerButtons.Inventory;
         if (Ticks < 0)
         {
-            if ((input.Held & PlayerButtons.Aim) == 0 || (input.Pressed & scroll) == 0 || h.Act is not (Act.Ready or Act.Recover) || h.Bow.Out || h.Lamp.Where == LampAt.Hand || Next(w) is not { Length: > 0 } who) return input;
-            (Who, Ticks, Met, Foe, _spent) = (who, 0, false, w.Rival, true); Times++; Ahead = Unit(Flat(Foe!.Feet - h.Feet)); From = At = Before = Ground.On(h.Feet + Scale(Ahead, 1.6f) - Scale(Right(Ahead), .5f)); w.Cue("scroll-open", h.Eyes, 1); return input with { Held = input.Held & ~(scroll | PlayerButtons.Aim), Pressed = input.Pressed & ~(scroll | PlayerButtons.Aim) };
+            if ((input.Held & PlayerButtons.Aim) == 0 || (input.Pressed & scroll) == 0 || h.Act is not (Act.Ready or Act.Recover) || Next(w) is not { Length: > 0 } who) return input;
+            (Who, Ticks, Met, Foe, _spent) = (who, 0, false, w.Rival, true); Times++; Ahead = Unit(Flat(Foe!.Feet - h.Feet)); From = At = Before = Ground.On(h.Feet + Scale(Ahead, 1.6f) - Scale(Right(Ahead), .7f)); w.Cue("scroll-open", h.Eyes, 1); return input with { Held = input.Held & ~(scroll | PlayerButtons.Aim), Pressed = input.Pressed & ~(scroll | PlayerButtons.Aim) };
         }
         Ticks++; if (h.Act is Act.Down || Foe is not { Here: true } && Ticks < Lands_) Ticks = Math.Max(Ticks, Lands_ + 1);
         if (Ticks == 14) w.Cue("scroll-ink", From, 1); if (Foe is { } foe && Ticks <= Lands_)

@@ -29,7 +29,7 @@ internal sealed class ToolGuide(string tool, bool only)
                 if (g.Dog.Ready && far < 7 && g.Tick % 20 == 0) return aim with { Held = PlayerButtons.Vault, Pressed = PlayerButtons.Vault }; return only ? aim with { MoveY = far > 4 ? 1 : far < 2 ? -1 : 0 } : null;
             case "charm": if (only) { g.Charms = Math.Max(g.Charms, 3); if (g.Named < 0) g.Named = 0; } if (g.Charms > 0 && g.Tick % 60 == 0 && on) return aim with { Held = PlayerButtons.Use, Pressed = PlayerButtons.Use }; return only ? aim with { MoveY = far > 6 ? 1 : 0 } : null;
             case "call":
-                if (Called.Of(g).Next(g) is { Length: > 0 } && foe.Soon < 0 && g.Tick % 20 == 0) { if (h.Lamp.Where == LampAt.Hand || h.Bow.Out) return null; return aim with { Held = PlayerButtons.Aim | PlayerButtons.Reload, Pressed = PlayerButtons.Reload }; } return only ? aim with { MoveY = far > 4 ? 1 : 0 } : null;
+                if (Called.Of(g).Next(g) is { Length: > 0 } && foe.Soon < 0 && g.Tick % 20 == 0) { if (h.Bow.Out) return null; return aim with { Held = PlayerButtons.Aim | PlayerButtons.Reload, Pressed = PlayerButtons.Reload }; } return only ? aim with { MoveY = far > 4 ? 1 : 0 } : null;
             case "set" when foe.Open || h.Lamp.Taken: return only ? aim : null;
             case "set" when !h.Lamp.Yours && h.Lamp.Lit: return aim with { MoveY = Far(h.Lamp.At, h.Feet) < 2.8f ? -1 : 0, Held = PlayerButtons.Crouch };
             case "set" when h.Lamp.Yours && h.Lamp.Iced > 0: return null;
