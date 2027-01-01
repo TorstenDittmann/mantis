@@ -28,6 +28,7 @@ if (Wanted("dog")) Parallel.ForEach(DogBody.Levels, l => Write(Path.Combine(Path
 if (Wanted("wolf")) Parallel.ForEach(DogBody.Levels.Skip(1), l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"wolf-{l.Name}.cast"), DogBody.Cast(l.Detail, wolf: true), DogBody.Bones));
 if (Wanted("hind")) Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"hind-{l.Name}.cast"), HindBody.Cast(l.Detail), HindBody.Bones));
 if (Wanted("serow")) Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"serow-{l.Name}.cast"), HindBody.Cast(l.Detail, serow: true), HindBody.Bones));
+if (Wanted("goat")) Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"goat-{l.Name}.cast"), HindBody.Cast(l.Detail, goat: true), HindBody.Bones));
 if (Wanted("boar")) Parallel.ForEach(BoarBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"boar-{l.Name}.cast"), BoarBody.Cast(l.Detail), HindBody.Bones));
 if (Wanted("otter")) Parallel.ForEach(OtterBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"otter-{l.Name}.cast"), OtterBody.Cast(l.Detail), OtterBody.Bones));
 if (Wanted("cat")) Parallel.ForEach(CatBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"cat-{l.Name}.cast"), CatBody.Cast(l.Detail), CatBody.Bones));
