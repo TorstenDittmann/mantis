@@ -72,6 +72,7 @@ internal static partial class All
         Strandways,
         Paving, Paving_,
         Boiler,
+        Caped, EmptyBowl,
         Kamakura,
         Wreck, Kite,
     ];
