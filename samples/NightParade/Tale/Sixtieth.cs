@@ -60,6 +60,10 @@ internal static class Sixtieth
         if (dog.Manner == "arrives" && w.Tick % 84 == 40) w.Cue("pant", dog.Feet, .45f);
     }
 
+    /// <summary>The first thing of all: why one is here hangs on the collar of the dog. Whoever walks on past it is not called back.</summary>
+    internal static Goal? Next(ProjectGame w) => Hangs(w) && Games.TryGetValue(w, out var n) && n.Sits && w.Rival == null && w.Running == null && Far(w.Dog.Feet, w.Hunter.Feet) < 22
+        ? new("sixty.paper", "[look] Untie the paper from the dog’s collar", w.Dog.Motion.Point(DogBody.Tag)) { Near = true, Plain = "Go close to the dog, look at the paper on its collar and press [look]" } : null;
+
     internal static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!Hangs(w) || Games.TryGetValue(w, out var now) && now.Unties > 0 || w.Rival != null || w.Running != null || w.Dog.Mood is Dogs.Away || Far(w.Dog.Feet, w.Hunter.Feet) > 3) yield break;

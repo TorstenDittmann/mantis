@@ -88,7 +88,7 @@ internal sealed class Otama : Hunt
         var n = Of(w); if (n is { She: { } brings, Meal: { } meal }) meal.Tick(w, brings); n.She?.Tick(); n.Head?.Tick(); bool gone = n.Neck == null || n.Goes is Goes.In or Goes.Done; w.Facts[Leaf] = gone ? n.Meal?.Open == true ? "open" : "" : n.Shut ? "pinched" : "ajar"; if (gone) return; var neck = n.Neck!; n.Ticks++; var h = w.Hunter; var lamp = h.Lamp;
         var eyes = h.Eyes; var to = eyes - neck.Head; float far = Length(to); bool before = Dot(neck.Ahead, Unit(to)) > .25f;
         // One sees whose face it is only from the front, and only close by.
-        if (n.Goes != Goes.Pass && far < 7 && before && Dot(h.Sight, Scale(Unit(to), -1)) > .92f) { if (++n.Seen == 50 && w.Fact("otama.face") == "") { w.Facts["otama.face"] = "1"; w.Tell("You know this face. This morning it asked whether you had eaten.", 260); } }
+        if (n.Goes != Goes.Pass && far < 7 && before && Dot(h.Sight, Scale(Unit(to), -1)) > .92f) { if (++n.Seen == 50 && w.Fact("otama.face") == "") { w.Facts["otama.face"] = "1"; w.Tell("You know this face. By day it asks whether you have eaten.", 260); } }
         // Light in her eyes, or a hard hand on the neck, and it runs home.
         if (n.Goes is not (Goes.Fright or Goes.Knock or Goes.Pass))
         {
