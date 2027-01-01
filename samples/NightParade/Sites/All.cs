@@ -33,7 +33,7 @@ internal static partial class All
         MillHouse,
         Monastery, Morning,
         Listener,
-        Orchard,
+        Orchard, ThirdStep,
         Own,
         Paper,
         PaperHouse,
