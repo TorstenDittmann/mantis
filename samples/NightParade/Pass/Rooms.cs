@@ -67,6 +67,8 @@ internal static class Rooms
 
     // ---------------------------------------------------------------- the dressing room of the bath
 
+    /// <summary>The grey basket on the shelf that nobody has emptied: see Homes/Reasons.cs.</summary>
+    internal static Vector3 Hers => new(-Bath.X + .30f, Raised + .90f, Screen + 1.54f);
     private const float Screen = -.55f, Arch = 1.18f; private static readonly Vector3 Lamp = new(-.35f, 2.02f, .95f), Stones = new(2.55f, Raised, .35f);
     private static readonly Vector3 Old = new(.36f, .40f, .40f);
     private static readonly Look Towel = new("canvas", new Wear(.10f, 0) { Both = true, Uneven = .4f, Tint = new(.80f, .77f, .70f, .35f) });

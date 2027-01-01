@@ -71,6 +71,7 @@ internal static partial class All
         Harbour, Tower,
         Strandways,
         Boiler,
+        Kamakura,
         Wreck, Kite,
     ];
 

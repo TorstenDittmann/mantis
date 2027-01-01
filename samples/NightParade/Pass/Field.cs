@@ -95,7 +95,7 @@ internal static class Field
             });
         }
         // The way: trodden in the middle, with a low bank on both sides.
-        foreach (var (line, wide, deep) in ((Vector2[], float, float)[])[(Way, 1.05f, 1f), (Aside_, .75f, .7f)])
+        foreach (var (line, wide, deep) in ((Vector2[], float, float)[])[(Way, 1.05f, 1f), (Aside_, .75f, .7f), .. SnowHouse.Ways])
         {
             var path = line; Vector2 On(float t) { float q = Math.Clamp(t, 0, .9999f) * (path.Length - 1); int i = (int)q; float f = q - i; Vector2 P(int j) => path[Math.Clamp(j, 0, path.Length - 1)]; Vector2 a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); return .5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f); }
             snow.Sheet(line.Length * 7, 8, (u, v) => { var c = On(u); var n = Vector2.Normalize(On(u + .01f) - On(u - .01f)); n = new(-n.Y, n.X); float s = v * 2 - 1, w = wide * (1.08f + .34f * Maker.Wave(u * 7, s > 0 ? 3 : 8, 1564)); var p = c + n * (s * w); float bank = Exp(-Pow((Abs(s) - .68f) * 5.5f, 2)); return At(p.X, p.Y, .025f + .19f * deep * bank * Max(.12f, .85f + .95f * Maker.Wave(u * 11, s > 0 ? 1 : 6, 1565)) - .09f * Smooth(.88f, 1, Abs(s)) - .06f * (1 - Rim(u))); }, (_, v) => new(0, Smooth(.62f, .30f, Abs(v * 2 - 1)) * .75f, 0, 1));
