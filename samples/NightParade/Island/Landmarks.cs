@@ -35,7 +35,7 @@ internal static partial class Landmarks
     public static bool Bare(Vector3 p)
     {
         var o = new Vector2(p.X, p.Z); bool In(int spot, float far) => Vector2.DistanceSquared(o, Spots[spot].At) < far * far;
-        if (In(Crow, .7f) || In(Carps, 1.1f) || In(Lamp, 3.2f) || In(Snow, 3.4f) || Vector2.DistanceSquared(o, Second) < 2.3f) return true; foreach (var at in Stair) if (Vector2.DistanceSquared(o, at) < .7f) return true;
+        if (In(Crow, .7f) || In(Carps, 1.1f) || In(Lamp, 3.2f) || In(Snow, 2.2f) || Vector2.DistanceSquared(o, Second) < 2.3f) return true; foreach (var at in Stair) if (Vector2.DistanceSquared(o, at) < .7f) return true;
         return Vector2.DistanceSquared(o, Spots[Gate].At + Across * (Half * Tall)) < 1.4f || Vector2.DistanceSquared(o, Spots[Gate].At - Across * (Half * Tall)) < 1.4f;
     }
     public static void Solids(Plan plan)
@@ -162,6 +162,8 @@ internal static partial class Landmarks
         var low = new Vector3(0, 2.15f, 0); var head = new Vector3(.12f, 5.95f, .05f); Ball(low, 2.85f, 1); Ball(head, 1.95f, 2); Vector3 On(Vector3 c, float r, float x, float y) => c + new Vector3(x, y, MathF.Sqrt(MathF.Max(.1f, r * r - x * x - y * y)));
         foreach (int s in (int[])[-1, 1]) m.Stone(Looks.Dark, On(head, 1.95f, s * .62f, .28f), new(.46f, .56f, .30f), .3f * s, .4f, null, 10); for (int i = 0; i < 6; i++) { float x = (i - 2.5f) * .24f; m.Stone(Looks.Dark, On(head, 1.95f, x, -.86f + .55f * x * x), new(.22f, .20f, .16f), i, .5f, null, 7); } for (int i = 0; i < 3; i++) m.Stone(Looks.Dark, On(low, 2.8f, .05f * i, 1.35f - i * .85f), new(.36f, .36f, .24f), i, .5f, null, 8);
         m.Turned(Looks.Fruit, On(head, 1.95f, 0, -.22f) - new Vector3(0, .24f, 0), [new(0, 0), new(.24f, .06f), new(.31f, .24f), new(.22f, .42f), new(0, .46f)], new(1.5f, .75f, .25f), 12);
+        // No snow falls on the ground below him, so he stands on a flat heap of it.
+        Snowball(m, new(0, -.10f, 0), new(3.35f, .50f, 3.35f), 3, 26);
         // Somebody misses a tub for the bath.
         var tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -.16f); m.Turned(Looks.Cedar, head + new Vector3(.15f, 1.50f, 0), [new(1.32f, 0), new(1.18f, 1.25f), new(0, 1.26f)], new(1.25f, 1.0f, .72f), 18, tilt); foreach (float y in (float[])[.22f, .92f]) m.Turned(Looks.Bamboo, head + new Vector3(.15f, 1.50f, 0) + Vector3.Transform(new(0, y, 0), tilt), [new(1.30f - .11f * y, 0), new(1.36f - .11f * y, .03f), new(1.36f - .11f * y, .13f), new(1.30f - .11f * y, .16f)], null, 18, tilt);
         var neck = new Vector3(.06f, 4.52f, 0); m.Tube(Looks.Dyed, [.. Enumerable.Range(0, 21).Select(i => { float a = i * MathF.Tau / 20; return neck + new Vector3(MathF.Cos(a) * 1.62f, .10f * MathF.Sin(a * 2), MathF.Sin(a) * 1.62f); })], _ => .34f, null, 8, (t, a) => 1 + .12f * MathF.Sin(a * 3 + t * 30)); foreach (int k in (int[])[0, 1]) m.Sheet(Looks.Dyed, (u, v) => neck + new Vector3(.75f + .35f * k + (u - .5f) * .72f + .22f * v * k, -.10f - (2.0f - .5f * k) * v, 1.55f + .75f * v - .22f * v * v + .08f * MathF.Sin(u * 7 + v * 4)), 4, 5, Vector3.UnitZ, (u, v) => new(u * .7f, v * 2), (_, v) => new(Vector3.One * (1.1f - .3f * v), 1));
