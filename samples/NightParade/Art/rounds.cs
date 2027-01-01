@@ -341,6 +341,18 @@ if (args is ["thirdstep"])
     var b = New("bound@12"); b.Hunter.Feet = b.Hunter.FeetBefore = Ground.On(hall + new Vector3(-1.55f, 0, .6f)); Step(b, 2); var full = Hand(b); Is($"the baskets, {(full == null ? 99 : Vector3.Distance(full.At, b.Hunter.Eyes)):0.0} m", full != null && Vector3.Distance(full.At, b.Hunter.Eyes) < full.Reach); full?.Use(b); Console.WriteLine("    " + b.Line);
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
+if (args is ["woodsedge"])
+{
+    // The ape at the edge of the wood, in the evening after one has settled with it.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var it = MantisProject.Tale.WoodsEdge.Sits;
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); }
+    ProjectGame New(string s) { var g = new ProjectGame { Staged = "woodsedge:" + s }; g.Reset(); Step(g, 90); return g; }
+    Console.WriteLine($"    it sits at {it:0.0}, {Exact.Far(it, MantisProject.Island.Isle.Of("momiji").At):0} m from the middle of the town, Chiyo at {MantisProject.Tale.WoodsEdge.Beside:0.0}"); Is("by day nobody sits there", !MantisProject.Tale.WoodsEdge.Is(New("near@12")).Here);
+    var g = New("near@19.3"); Is("in the evening it is there", MantisProject.Tale.WoodsEdge.Is(g).Here); var h = MantisProject.Tale.WoodsEdge.Handles(g).FirstOrDefault(); Is($"one can tell it from {(h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes)):0.0} m", h != null && Vector3.Distance(h.At, g.Hunter.Eyes) < h.Reach); h?.Use(g); Step(g, 200); Is("it laughs", g.Fact("edge.told") == "1"); Step(g, 200); Is("once in an evening", !MantisProject.Tale.WoodsEdge.Handles(g).Any());
+    Step(g, 900); var she = g.Souls.FirstOrDefault(p => p.Id == "chiyo"); Is($"Chiyo stands {(she == null ? 999 : Exact.Far(she.Feet, MantisProject.Tale.WoodsEdge.Beside)):0.0} m from her place", she != null && Exact.Far(she.Feet, MantisProject.Tale.WoodsEdge.Beside) < 1);
+    Step(g, 1, new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire)); Step(g, 30); Is("it notices steel", g.Fact("edge.cut") == "now"); g.Hour = 8.5f; Step(g, 5); g.Hour = 19.3f; Step(g, 5); g.Hunter.Yaw += Math.PI; g.Hunter.Feet = g.Hunter.FeetBefore = Ground.On(it + new Vector3(0, 0, 60)); Step(g, 5); Is("and stays away for an evening", !MantisProject.Tale.WoodsEdge.Is(g).Here); g.Hour = 22.5f; Step(g, 5); g.Hour = 19.3f; Step(g, 5); Is("then it is back", MantisProject.Tale.WoodsEdge.Is(g).Here);
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["denafter"])
 {
     // The den when one comes back, after each ending: one thing to do, and the answer behind one's back.

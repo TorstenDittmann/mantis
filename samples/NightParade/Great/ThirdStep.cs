@@ -52,19 +52,25 @@ internal static class ThirdStep
     }
 
     private static Vector3 Full => Shrine.On(-1.55f, 2.05f);
-    private static readonly House Baskets = new("shrine-full", (m, fine, _) =>
+    private static readonly House Baskets = new("shrine-full", (m, fine, _) => Fill(m, fine, 3, -.62f), 1) { Casts = 0b0001 }, Tenth = new("shrine-tenth", (m, fine, _) => Fill(m, fine, 1, 0), .5f) { Casts = 0b0001 };
+    private static void Fill(Maker m, Maker fine, int many, float from)
     {
-        for (int b = 0; b < 3; b++)
+        for (int b = 0; b < many; b++)
         {
-            var at = new Vector3(-.62f + b * .62f, .01f, .10f * (b % 2)); Things.Put(fine, at, b * .9f, q => Things.Basket(q, .27f, .22f));
+            var at = new Vector3(from + b * .62f, .01f, .10f * (b % 2)); Things.Put(fine, at, b * .9f, q => Things.Basket(q, .27f, .22f));
             for (int i = 0; i < 34; i++) { float a = i * 2.39996f, r = .235f * MathF.Sqrt((i + .5f) / 34); m.Stone(Looks.Fruit, at + new Vector3(MathF.Cos(a) * r, .215f + .07f * (1 - r * r / .055f) + .012f * Maker.Dice(i, 2320u + (uint)b), MathF.Sin(a) * r), new(.058f, .044f, .052f), a, .2f, new Vector3(.40f, .16f, .07f) * (.8f + .5f * Maker.Dice(i, 2330u + (uint)b)), 8); }
         }
-    }, 1) { Casts = 0b0001 };
-    public static IEnumerable<Action> Parts() { yield return () => { while (Baskets.Ahead()) { } }; }
+    }
+    public static IEnumerable<Action> Parts() { yield return () => { while (Baskets.Ahead()) { } while (Tenth.Ahead()) { } }; }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (Ended(w, "bound")) { if (canvas.Sees(Full, 1.2f, 45)) Baskets.Draw(canvas, Matrix4x4.CreateTranslation(Full)); return; }
+        if (Ended(w, "bound"))
+        {
+            if (!canvas.Sees(Full, 2.5f, 45)) return; Baskets.Draw(canvas, Matrix4x4.CreateTranslation(Full));
+            // The aunt of Otama writes that they still carry the tenth one up every day, and in the evening down again.
+            if (w.Hour is > 7.5f and < 18) Tenth.Draw(canvas, Matrix4x4.CreateTranslation(Shrine.On(.95f, -1.05f))); return;
+        }
         if (!Ended(w, "killed") || w.Running != null) return; var n = Of(w); if (n.T <= 0) return; float t = n.Goes ? n.T - 2 * canvas.Blend : Math.Min(n.Stop, n.T + canvas.Blend); n.Troop.Draw(canvas, Math.Max(0, t));
     }
 
