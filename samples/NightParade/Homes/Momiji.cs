@@ -44,6 +44,9 @@ internal static class Momiji
 
     internal static (Townhouse House, Homestead At) Lot_(int number) { var lot = Rows.Value.First(l => l.House.Seed == number); return (lot.House, lot.At); }
 
+    /// <summary>Every window with bars toward the street: the number of its house, and its frame, with X along the front from its left post, Y up and Z out to the street. The paper is at Z .02, the bars at .13.</summary>
+    internal static IEnumerable<(int House, Matrix4x4 At)> Windows => Rows.Value.SelectMany(l => Enumerable.Range(0, l.House.Front.Length).Where(i => l.House.Front[i] == Bars).Select(i => (l.House.Seed, Matrix4x4.CreateTranslation(-l.House.X + i * Townhouse.Ken, 0, l.House.Z) * l.At.Place)));
+
     private sealed class Row
     {
         public readonly Vector3 Middle; private readonly House _near, _mid, _far, _farDay, _day, _night, _nightFar; public readonly Action<Maker> Shade;
