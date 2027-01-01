@@ -323,6 +323,21 @@ if (args is ["wayside"])
     foreach (var (r, s0, s1) in ((int, float, float)[])[(4, 840, 965), (8, 550, 612), (8, 720, 782)]) { var p = MantisProject.Hounds.Roadside.On(r, s0, -1.4f); bool stuck = false; for (float s = s0; s < s1; s += .5f) { var to = MantisProject.Hounds.Roadside.On(r, s, -1.2f); for (int i = 0; i < 40 && Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .1f; i++) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); stuck |= Exact.Far(Exact.Flat(p), Exact.Flat(to)) > 1.5f; } Is($"one walks past on road {r}", !stuck); }
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
+if (args is ["denafter"])
+{
+    // The den when one comes back, after each ending: one thing to do, and the answer behind one's back.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+    foreach (string end in (string[])["killed", "bound", "settled"])
+    {
+        Console.WriteLine($"-- {end}"); var g = new ProjectGame { Staged = "denafter:" + end }; g.Reset(); Step(g, 150); var fire = MantisProject.Tale.DenAfter.Fire; var start = g.Hunter.Feet; double yaw = g.Hunter.Yaw; Is(end == "killed" ? "it is cold" : "a fire burns", g.Fire == (end != "killed"));
+        void Put(Vector3 at, Vector3 to) { g.Hunter.Feet = g.Hunter.FeetBefore = Ground.On(at); var d = to - at; g.Hunter.Yaw = Math.Atan2(-d.X, -d.Z); Step(g, 3); } IEnumerable<Handle> Hands() => MantisProject.Tale.DenAfter.Handles(g);
+        bool Use() { var h = Hands().FirstOrDefault(); if (h == null) return false; var d = Exact.Unit(Exact.Flat(h.At - fire)); Put(Exact.Far(h.At, fire) < .5f ? fire + Exact.Scale(Exact.Unit(Exact.Flat(start - fire)), 1.9f) : h.At + Exact.Scale(d, .9f), fire); h = Hands().First(); float far = Vector3.Distance(h.At, g.Hunter.Eyes); Console.WriteLine($"    {h.Id}, {h.Text}, {far:0.0} m"); if (far > h.Reach) return false; h.Use(g); Step(g, 5); return true; }
+        Put(fire + Exact.Scale(Exact.Unit(Exact.Flat(start - fire)), 3), fire); Is("there is something to do", Use()); Step(g, 400); Is("nothing happens while one looks", g.Fact("den.answer") == ""); Put(MantisProject.Hounds.Sling.Mouth + new Vector3(0, 0, 1), MantisProject.Hounds.Sling.Mouth); Step(g, 200); Is("it is answered at the sling", g.Fact("den.answer") == "1");
+        Put(fire + Exact.Scale(Exact.Unit(Exact.Flat(start - fire)), 3), fire); Is(end == "settled" ? "nothing is left for who took" : "something stands there", Use() == (end != "settled")); Is("and that was all", !Hands().Any());
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["lamprow"])
 {
     // Seven lanterns on an empty road: one lights them alone, shares them, or runs at the one who comes from the other end.
