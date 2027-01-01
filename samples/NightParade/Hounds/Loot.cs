@@ -229,16 +229,22 @@ internal sealed class Loot
     }, 1.6f) { Casts = 0b0001 }; private const int Sandals = 9;
 
     private static readonly Look Cap = new("washi", new Wear(.2f, 0) { Uneven = .7f, Tint = new(.50f, .27f, .10f, .92f) }), Gills = new("ash", default) { Plain = new(new(.72f, .60f, .38f, 1), 0, .7f, new(.007f, .078f, .054f)) };
+    /// <summary>One moon-night mushroom on a trunk: it grows from <paramref name="at"/> toward <paramref name="out_"/>. The old trunks on the dark mountain have them too.</summary>
+    internal static void Shelf(Maker m, Vector3 at, Vector3 out_, float size, int k)
+    {
+        var side = new Vector3(out_.Z, 0, -out_.X);
+        Vector3 Of(float u, float v, float thick) { float t = (u - .5f) * 3.3f, r = v * size * (1 + .10f * MathF.Sin(t * 4 + k)); return at + out_ * (MathF.Cos(t) * r) + side * (MathF.Sin(t) * r * 1.15f) + new Vector3(0, size * (.30f - .34f * v * v - thick * (1 - v)), 0); }
+        // Dark where it grows from the wood, paler toward the edge in two steps, and under the edge a rim of what glows.
+        m.Sheet(Cap, (u, v) => Of(u, v, 0), 10, 4, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(Vector3.Lerp(new(.42f, .34f, .50f), new(1.5f, 1.25f, .95f), v > .9f ? 1 : v > .55f ? .55f : v * .6f) * (.88f + .24f * Dice(k * 10 + (int)(u * 9), 34)), 1));
+        m.Sheet(Gills, (u, v) => Of(u, v * 1.05f, .42f) - new Vector3(0, .10f * size * v, 0), 10, 2, -Vector3.UnitY, (u, v) => new(u, v));
+    }
     /// <summary>Moon-night mushrooms on the dead wood, brown by day. By night they glow under their caps, and one sees through the fog where he lived.</summary>
     private static readonly House Caps = new("loot-caps", (m, _, _) =>
     {
         for (int i = 0; i < 26; i++)
         {
-            int s = i % 2 * 2 - 1; float a = s * (.80f + .80f * Dice(i, 30)), y = .55f + 1.75f * Dice(i, 31), size = .15f + .17f * Dice(i, 32) * Dice(i, 33) + (i < 4 ? .10f : 0); var out_ = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); var side = new Vector3(out_.Z, 0, -out_.X); var at = out_ * (Bark(a, y) - .05f) + new Vector3(0, y, 0); int k = i;
-            Vector3 Shelf(float u, float v, float thick) { float t = (u - .5f) * 3.3f, r = v * size * (1 + .10f * MathF.Sin(t * 4 + k)); return at + out_ * (MathF.Cos(t) * r) + side * (MathF.Sin(t) * r * 1.15f) + new Vector3(0, size * (.30f - .34f * v * v - thick * (1 - v)), 0); }
-            // Dark where it grows from the wood, paler toward the edge in two steps, and under the edge a rim of what glows.
-            m.Sheet(Cap, (u, v) => Shelf(u, v, 0), 10, 4, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(Vector3.Lerp(new(.42f, .34f, .50f), new(1.5f, 1.25f, .95f), v > .9f ? 1 : v > .55f ? .55f : v * .6f) * (.88f + .24f * Dice(i * 10 + (int)(u * 9), 34)), 1));
-            m.Sheet(Gills, (u, v) => Shelf(u, v * 1.05f, .42f) - new Vector3(0, .10f * size * v, 0), 10, 2, -Vector3.UnitY, (u, v) => new(u, v));
+            int s = i % 2 * 2 - 1; float a = s * (.80f + .80f * Dice(i, 30)), y = .55f + 1.75f * Dice(i, 31), size = .15f + .17f * Dice(i, 32) * Dice(i, 33) + (i < 4 ? .10f : 0); var out_ = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); var at = out_ * (Bark(a, y) - .05f) + new Vector3(0, y, 0); int k = i;
+            Shelf(m, at, out_, size, k);
         }
     }, 1.2f) { Throws = false };
 
