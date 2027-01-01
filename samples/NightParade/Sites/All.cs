@@ -66,7 +66,7 @@ internal static partial class All
         Waited,
         Wary,
         Watch,
-        Wayside,
+        Wayside, WoodsEdge,
         WhiteRoads,
         WetWoman,
         Whale,
@@ -74,6 +74,7 @@ internal static partial class All
         Strandways,
         Paving, Paving_,
         Boiler,
+        Caped, EmptyBowl,
         Kamakura,
         Wreck, Kite,
     ];

@@ -38,11 +38,11 @@ internal sealed partial class Abbot : Foe
     public Abbot(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 53); Health = 100; for (int i = 0; i < 3; i++) _fans[i] = LongWind.Tall(w, i); }
     public override bool Here => Mood != Sermon.Gone;
     public override bool Hostile => Mood is not (Sermon.Gone or Sermon.Kneels or Sermon.Falls or Sermon.Bows);
-    public override bool Open => Mood is Sermon.Sprawls or Sermon.Stuck or Sermon.Crashes || Spent;
+    public override bool Open => Mood is Sermon.Sprawls or Sermon.Stuck or Sermon.Crashes || Spent || Unguarded > 0 && !Flies;
     public bool Flies => Mood is >= Sermon.Rises and <= Sermon.Stalls;
     public override bool Treads => !Flies; public override bool Reachable => Mood is Sermon.Sprawls;
     /// <summary>Every good blow pleases him. What hurts him is the ground.</summary>
-    public override (string Do, Vector3 At)? Helps => _asks || Top ? null : Mood == Sermon.Carries ? ("[fire] He has you. Stab, until he lets go", Heart) : Open ? ("[fire] Run to him and cut, while he lies there", Heart) : Flies && Repairs.AtHall(_w).FirstOrDefault() is { } bell ? ("[look] Pull the tongue up into the bell. Its sound throws him down", bell.At) : Flies ? ("[step] Let him dive, and step aside at the last moment", Heart) : ("[step] Step aside from his beak, and cut while it is stuck", Heart);
+    public override (string Do, Vector3 At)? Helps => _asks || Top ? null : Mood == Sermon.Carries ? ("[fire] He has you. Stab, until he lets go", Heart) : Open && Unguarded == 0 ? ("[fire] Run to him and cut, while he lies there", Heart) : Flies && Repairs.AtHall(_w).FirstOrDefault() is { } bell ? ("[look] Pull the tongue up into the bell. Its sound throws him down", bell.At) : Flies ? ("[step] Let him dive, and step aside at the last moment", Heart) : ("[step] Step aside from his beak, and cut while it is stuck", Heart);
     public override bool Fills => true; public override Vector3 Striker => Mood == Sermon.Buffets ? Body[WingR].B : Head; public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     /// <summary>He has come from up there, where it is dark, and has old eyes. He strikes where he saw you last.</summary>
     public override Minds Minds => !_asks && Mood is Sermon.Walks or Sermon.Pecks or Sermon.Hangs or Sermon.Dives ? Minds.Dazzled : Minds.Nothing; public override void Lit() { if (!_blinded) Says("“Take that away! I want to see who contradicts me!”"); _blinded = true; }
@@ -72,7 +72,7 @@ internal sealed partial class Abbot : Foe
     /// <summary>Steel or a parry has met him well. That is an answer.</summary>
     private void Answered()
     {
-        Answers++; _silent = 0; if (Pride < 4) Pride++; _w.Cue("whoosh-big", Heart, .8f);
+        if (Unguarded > 0) return; /* He is busy with somebody else. */ Answers++; _silent = 0; if (Pride < 4) Pride++; _w.Cue("whoosh-big", Heart, .8f);
         if (Answers == 1) Says("“Good! Say that again!”"); else if (Answers == 4) Says("“Yes! No! Go on!”"); else if (Answers == 8 && Missed + Silences + Dropped < 3) _w.Tell("“You are only making him happy,” whispers somebody behind the paper. “Let him talk to nobody.”", 340);
     }
     /// <summary>Whether you have stood where you are for half a second, with the blade down.</summary>
@@ -112,7 +112,7 @@ internal sealed partial class Abbot : Foe
                 if (Ticks == 30) { _w.Cue("whoosh-big", Heart, 1); _w.Cue("abbot-beat", Heart, 1); } if (Ticks > 28) face = null; if (Ticks is > 31 and < 50 && far < 5 && Dot(toward, Ahead) > .1f) h.Shove(Scale(toward, .07f * (1 - far / 6))); if (Ticks > 82) Go(Sermon.Walks); break;
             case Sermon.Gales: turn = .02f; Gales(h); break;
             // ---- In the air. He never stays up there long, he cannot bear to be alone.
-            case Sermon.Crouches: _pecks = 0; if (Ticks == 16) { _w.Cue("abbot-beat", Heart, 1.2f); _w.Cue("whoosh", Heart, .7f); } if (Ticks > 20) { if (Repairs.Rings(_w)) _w.Cue("eaves-bell", Repairs.Bell, .7f); _go = Scale(Ahead, -1.2f) + new Vector3(0, 6.2f, 0); Go(Sermon.Rises); } break;
+            case Sermon.Crouches: _pecks = 0; if (Unguarded > 20) { Go(Sermon.Walks); break; } /* Without a guard he cannot jump off. */ if (Ticks == 16) { _w.Cue("abbot-beat", Heart, 1.2f); _w.Cue("whoosh", Heart, .7f); } if (Ticks > 20) { if (Repairs.Rings(_w)) _w.Cue("eaves-bell", Repairs.Bell, .7f); _go = Scale(Ahead, -1.2f) + new Vector3(0, 6.2f, 0); Go(Sermon.Rises); } break;
             case Sermon.Rises:
                 // He goes back from you as he goes up, and beats three times.
                 if (Ticks % 24 == 8) _w.Cue("abbot-beat", Heart, 1); var up = Unit(Scale(toward, -1)); Steer(new Vector3(up.X * 2.6f, Feet.Y - floor < 5 ? 5.6f : 1, up.Z * 2.6f), .05f); if (Ticks > (_twice ? 34 : 58)) Chooses(h); break;
@@ -208,14 +208,18 @@ internal sealed partial class Abbot : Foe
 
     private float Lose(float cost, float most)
     {
-        cost = MathF.Min(cost, most + (Patient ? 6 : 0) - _bled); if (!Glad) cost = MathF.Min(cost, Health - 48); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
+        cost = MathF.Min(cost, most + (Patient ? 6 : 0) - _bled); if (!Glad) cost = MathF.Min(cost, Health - 48); /* Up there he still has somebody in his hands, so it ends on the ground. */ if (Flies) cost = MathF.Min(cost, Health - 1); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
         Health = 0; Go(Sermon.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.2f); Says("“And now?” he asks. He really wants to know.", 260); return cost;
     }
     public override Blade.Coat Wears(int part) => Blade.Coat.Feather; public override Blade.Drift? Drifts => Blade.Drift.Maple; public override float Recoils => .7f;
+    /// <summary>He had thought of everything that one can answer him, but not of somebody else. It is no answer, so it does not please him.</summary>
+    public override bool Airborne => Flies;
+    public override void Topples(Vector3 at) { if (Mood is Sermon.Sprawls or Sermon.Crashes or Sermon.Stalls) return; _most = 11; if (Flies) { Pride = Math.Max(_least, Pride - 1); _go = Scale(_go, .25f); Go(Sermon.Stalls); return; } _dir = Unit(Flat(Feet - at)); Falls_(); }
+    public override void Anew(int ticks) { if (Open && !Spent) (_bled, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; float cost = force * (part is Head_ or Chest ? .60f : part is WingL or WingR ? .35f : .5f); _w.Cue("flesh", at, .7f);
-        if (Open) { if (Mood is Sermon.Sprawls or Sermon.Crashes) cost *= Patient ? 2.2f : 1.8f; Hurt[part] += cost; return MathF.Max(.1f, Lose(cost, Mood == Sermon.Stuck ? 3 : Spent ? 5 : _most)); }
+        if (Open || Unguarded > 0) { if (Mood is Sermon.Sprawls or Sermon.Crashes) cost *= Patient ? 2.2f : 1.8f; Hurt[part] += cost; return MathF.Max(.1f, Lose(cost, Mood == Sermon.Stuck ? 3 : Spent ? 5 : _most)); }
         if (_asks) return .1f;
         if (how == "arrow" && Flies && Mood != Sermon.Stalls) { Answered(); return .1f; }
         if (Mood is Sermon.GetsUp or Sermon.Storm or Sermon.Stalls or Sermon.Carries) return .1f;

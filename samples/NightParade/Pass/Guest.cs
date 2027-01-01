@@ -181,6 +181,7 @@ internal sealed class Guest : Foe
     // ---------------------------------------------------------------- the blade
 
     public override Blade.Coat Wears(int part) => Blade.Coat.Ice; public override Blade.Drift? Drifts => Blade.Drift.Snow; public override float Recoils => Open ? 1 : .15f;
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is GuestMood.Kneels or GuestMood.Drinks or GuestMood.Gone or GuestMood.Freezes) return 0; _n.Chip(at, Open);

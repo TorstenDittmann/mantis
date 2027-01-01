@@ -8,7 +8,7 @@ internal static partial class All
         // The tenth basket of Tokowa, and what became of it.
         Tenth_ = new("tenth") { At = () => White.Yard.On(0, 0), Reach = 170, Ahead = 220, Parts = Folk.Baskets.Parts, Draw = Folk.Baskets.Draw },
         // What Amagaura shows of those who ask for a ladle.
-        Emptied = new("bailed") { At = () => Coast.Amagaura.On(0, 0, -20), Reach = 330, Ahead = 220, Parts = Folk.Bailed.Parts, Draw = Folk.Bailed.Draw, Stage = Folk.Bailed.Stage },
+        Emptied = new("bailed") { At = () => Coast.Amagaura.On(0, 0, -20), Reach = 330, Ahead = 220, Parts = Folk.Bailed.Parts, Tick = Folk.Bailed.Tick, Forget = Folk.Bailed.Forget, Draw = Folk.Bailed.Draw, Stage = Folk.Bailed.Stage },
         // What Momiji shows of the great ape, from the road on.
         Marked = new("marked") { At = () => Homes.Momiji.On(59, 0), Reach = 230, Ahead = 220, Parts = Folk.Marked.Parts, Draw = Folk.Marked.Draw, Stage = Folk.Marked.Stage },
         // What it shows of the pond, at the channel in the street, and of the light on the road to the mill.

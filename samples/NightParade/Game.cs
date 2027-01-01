@@ -250,8 +250,8 @@ public sealed partial class ProjectGame : MenuGame
         var skiff = Coast.Skiff.Of(this); skiff.Tick(this); var mine = Coast.Mine.Of(this); input = mine.Tick(this, read ? default : input); var ferry = Coast.Ferry.Of(this); ferry.Tick(this);
         Hunter.Tick(read ? default : Chapter == Chapter.Judge && _steps ? default : Still(input)); if (Chapter == Chapter.Judge) StepBack(); skiff.Carry(this); mine.Carry(this); ferry.Carry(this);
         if (!read && _down == 0) Hands(input);
-        if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
-        for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
+        if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Lasts();
+        for (int i = 0; i < Foes.Count; i++) if (Foes[i].Seized <= 0) Foes[i].Touch();
         Blade.Room.Keep(this); Blade.Raised.Tick(this); Blade.LastCut.Tick(this); Great.Binding.Tick(this);
         if (Chapter != Chapter.Litter && Ape.Here && Ape.Mood is Mood.Reel or Mood.Stalk or Mood.Evade or Mood.Harried) Hunter.Yield(Ape.Head);
         Dog.Tick();

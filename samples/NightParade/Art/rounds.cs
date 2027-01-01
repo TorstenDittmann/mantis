@@ -192,6 +192,30 @@ if (args is ["yunomori"])
     snow.Hunter.Feet = snow.Hunter.FeetBefore = hut.On(e, .60f, .6f); float warm = After(snow, 60 * 12); Is($"twelve seconds at the fire {warm:F2}", warm < .05f);
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
+// Two houses somebody has left open: the room of Kume and the house of the capes. Does one get in, and does what the hands do there have its end?
+if (args is ["two-houses"])
+{
+    var g = new ProjectGame(); g.Reset(); int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    void Step(int n) { for (int i = 0; i < n; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+    void Put(Vector3 at, Vector3 to) { g.Hunter.Feet = g.Hunter.FeetBefore = at; var d = to - at; g.Hunter.Yaw = Math.Atan2(-d.X, -d.Z); }
+    Handle? Hand(string named) => MantisProject.Sites.All.Handles(g).Concat(Isle.Of("tokowa").Plan.Handles.Where(h => h.When?.Invoke(g) != false)).FirstOrDefault(h => h.Id == named);
+    // walking as feet do
+    Vector3 Walks(Vector3 p, Vector3 to, int most = 900) { for (int i = 0; i < most && Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .12f; i++) { p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); } return p; }
+    foreach (var (home, door, far, inn) in ((MantisProject.Homes.Homestead, Vector3, Vector3, Vector3)[])[(MantisProject.Homes.Capes.Home, new(.62f, 0, 3.9f), new(.62f, 0, 9.5f), new(.62f, 0, 1.2f)), (MantisProject.White.Kume.Room.Home, new(-2.2f, 0, 2.7f), new(-2.2f, 0, 5), new(-2.2f, 0, .2f))])
+    {
+        var a = Walks(Ground.On(home.On(far.X, 0, far.Z)), home.On(door.X, 0, door.Z)); Is($"to the door {Exact.Far(Exact.Flat(a), Exact.Flat(home.On(door.X, 0, door.Z))):0.00}", Exact.Far(Exact.Flat(a), Exact.Flat(home.On(door.X, 0, door.Z))) < .3f);
+        var b = Walks(a, home.On(inn.X, 0, inn.Z)); Is($"into the room {Exact.Far(Exact.Flat(b), Exact.Flat(home.On(inn.X, 0, inn.Z))):0.00} y {b.Y - home.On(0, 0, 0).Y:0.00}", Exact.Far(Exact.Flat(b), Exact.Flat(home.On(inn.X, 0, inn.Z))) < .3f);
+        if (home != MantisProject.Homes.Capes.Home) { var c = Walks(b, home.On(-.45f, 0, .3f)); Is($"onto the boards y {c.Y - home.On(0, 0, 0).Y:0.00}", c.Y - home.On(0, 0, 0).Y > .6f); foreach (var (x, z) in new[] { (1.9f, 1.3f), (2.1f, .6f), (-.5f, -1.3f) }) { var d = Walks(c, home.On(x, 0, z)); Is($"  reaches {x} {z}", Exact.Far(Exact.Flat(d), Exact.Flat(home.On(x, 0, z))) < .3f); } }
+        else { foreach (var (x, z) in new[] { (-.9f, .9f), (.9f, .2f), (.9f, -.6f), (-.95f, -1.2f) }) { var d = Walks(b, home.On(x, 0, z)); Is($"  reaches {x} {z}", Exact.Far(Exact.Flat(d), Exact.Flat(home.On(x, 0, z))) < .4f); } }
+    }
+    g.Hour = 11; var K = MantisProject.White.Kume.Room; g.Staged = "kume:in@11"; g.Reset(); Step(150); Is("the door stands open by day " + MantisProject.White.Tokowa.Opened(g), MantisProject.White.Tokowa.Hers(g) > .9f);
+    foreach (string one in new[] { "kume.bowl", "kume.jars", "kume.quilt" }) Is(one + " " + Hand(one)?.Text, Hand(one) != null); Hand("kume.bowl")!.Use(g); Is("carries", MantisProject.White.Kume.Carries(g)); var cord = Hand("kume.set")!.At; Put(Ground.On(cord + new Vector3(.4f, 0, 1.2f)), cord); Step(3); Hand("kume.set")!.Use(g); Is("set", g.Fact("kume.bowl") == "set"); Is("nothing yet", Hand("kume.look") == null);
+    Put(Ground.On(cord + new Vector3(10, 0, 50)), cord); g.Hour = 23.2f; Step(70); Is("eaten in the night", g.Fact("kume.bowl") == "eaten"); g.Hour = 20; Put(Ground.On(cord + new Vector3(.4f, 0, 1.2f)), cord); Step(5); Is("her door stays open in the evening " + MantisProject.White.Tokowa.Opened(g), MantisProject.White.Tokowa.Opened(g) > .9f); Hand("kume.look")!.Use(g); Is("seen", g.Fact("kume.bowl") == "seen");
+    g.Staged = "capes:door@13"; g.Reset(); Step(150); Is("one sees a hand at the door " + Hand("capes.open")?.Text, Hand("capes.open") != null); Hand("capes.open")!.Use(g); g.Staged = "capes:in@13"; g.Reset(); Step(150); foreach (string one in new[] { "capes.take", "capes.tags", "capes.hollow" }) Is(one, Hand(one) != null);
+    Hand("capes.take")!.Use(g); Is("worn", MantisProject.Homes.Capes.Worn(g)); Is("gives", Hand("capes.give") != null); Hand("capes.give")!.Use(g); Put(Ground.On(MantisProject.Homes.Capes.Home.On(0, 0, 60)), MantisProject.Homes.Capes.Home.At); Step(70); Is("gone", g.Fact("capes.cape") == "gone"); Put(MantisProject.Homes.Capes.Home.On(.6f, .14f, .2f), MantisProject.Homes.Capes.Home.At); g.Hunter.Health = 50; Step(20); Hand("capes.nuts")!.Use(g); Is("whole again", g.Hunter.Health == 100 && Hand("capes.nuts") == null && Hand("capes.hollow") != null);
+    Is("warm by the fire", MantisProject.Pass.Cold.Warm(g)); Console.WriteLine($"{bad} wrong");
+    return bad;
+}
 // Tokowa on foot: into the open room, the mirror round and back, over the cord, past everything one can look at, and where everybody is at each hour.
 if (args is ["tokowa"])
 {
@@ -339,6 +363,18 @@ if (args is ["thirdstep"])
         h?.Use(g); Step(g, 400); now = MantisProject.Great.ThirdStep.Is(g); Is($"they dance on ({now.T})", now.T > 700); Step(g, 900); Is("and go when it is over", MantisProject.Great.ThirdStep.Is(g).T < 0);
     }
     var b = New("bound@12"); b.Hunter.Feet = b.Hunter.FeetBefore = Ground.On(hall + new Vector3(-1.55f, 0, .6f)); Step(b, 2); var full = Hand(b); Is($"the baskets, {(full == null ? 99 : Vector3.Distance(full.At, b.Hunter.Eyes)):0.0} m", full != null && Vector3.Distance(full.At, b.Hunter.Eyes) < full.Reach); full?.Use(b); Console.WriteLine("    " + b.Line);
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+if (args is ["woodsedge"])
+{
+    // The ape at the edge of the wood, in the evening after one has settled with it.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var it = MantisProject.Tale.WoodsEdge.Sits;
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); }
+    ProjectGame New(string s) { var g = new ProjectGame { Staged = "woodsedge:" + s }; g.Reset(); Step(g, 90); return g; }
+    Console.WriteLine($"    it sits at {it:0.0}, {Exact.Far(it, MantisProject.Island.Isle.Of("momiji").At):0} m from the middle of the town, Chiyo at {MantisProject.Tale.WoodsEdge.Beside:0.0}"); Is("by day nobody sits there", !MantisProject.Tale.WoodsEdge.Is(New("near@12")).Here);
+    var g = New("near@19.3"); Is("in the evening it is there", MantisProject.Tale.WoodsEdge.Is(g).Here); var h = MantisProject.Tale.WoodsEdge.Handles(g).FirstOrDefault(); Is($"one can tell it from {(h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes)):0.0} m", h != null && Vector3.Distance(h.At, g.Hunter.Eyes) < h.Reach); h?.Use(g); Step(g, 200); Is("it laughs", g.Fact("edge.told") == "1"); Step(g, 200); Is("once in an evening", !MantisProject.Tale.WoodsEdge.Handles(g).Any());
+    Step(g, 900); var she = g.Souls.FirstOrDefault(p => p.Id == "chiyo"); Is($"Chiyo stands {(she == null ? 999 : Exact.Far(she.Feet, MantisProject.Tale.WoodsEdge.Beside)):0.0} m from her place", she != null && Exact.Far(she.Feet, MantisProject.Tale.WoodsEdge.Beside) < 1);
+    Step(g, 1, new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire)); Step(g, 30); Is("it notices steel", g.Fact("edge.cut") == "now"); g.Hour = 8.5f; Step(g, 5); g.Hour = 19.3f; Step(g, 5); g.Hunter.Yaw += Math.PI; g.Hunter.Feet = g.Hunter.FeetBefore = Ground.On(it + new Vector3(0, 0, 60)); Step(g, 5); Is("and stays away for an evening", !MantisProject.Tale.WoodsEdge.Is(g).Here); g.Hour = 22.5f; Step(g, 5); g.Hour = 19.3f; Step(g, 5); Is("then it is back", MantisProject.Tale.WoodsEdge.Is(g).Here);
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
 if (args is ["denafter"])
@@ -2260,21 +2296,22 @@ if (args is ["curve", ..])
 }
 if (args is ["tools", ..])
 {
-    // rounds.cs -- tools [runs] [id or id=stage ...]: is it ever worth it to leave the blade? Four players do what stands on the screen. One has only the blade, the others also shoot, throw the lantern, or send the dog, whenever that is possible. Prints the seconds of fighting, the damage, how often one went down, and how often the tool met somebody.
-    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; string[] ids = args.Length > 2 ? args[2..] : ["ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "soldiers=marsh:fight:south@22", "askers=longroads:ask:fight@21", "lost=longroads:fight@22", "wheel=longroads:wheel@21"], hands = ["blade", "bow", "lamp", "hold", "dog", "set", "call"];
+    // HANDS=blade,call rounds.cs -- tools [runs] [id or id=stage ...]: is it ever worth it to leave the blade? Four players do what stands on the screen. One has only the blade, the others also shoot, throw the lantern, or send the dog, whenever that is possible. Prints the seconds of fighting, the damage, how often one went down, and how often the tool met somebody.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; string[] ids = args.Length > 2 ? args[2..] : ["ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "soldiers=marsh:fight:south@22", "askers=longroads:ask:fight@21", "lost=longroads:fight@22", "wheel=longroads:wheel@21"], known = ["blade", "bow", "lamp", "hold", "dog", "set", "call"], hands = Environment.GetEnvironmentVariable("HANDS")?.Split(',') ?? known;
     var cost = new (float Hurt, int Falls, int Ticks, int Uses, int Ends)[ids.Length, hands.Length, runs]; var all = from a in Enumerable.Range(0, ids.Length) from b in Enumerable.Range(0, hands.Length) from c in Enumerable.Range(0, runs) select (a, b, c);
     Parallel.ForEach(all, new() { MaxDegreeOfParallelism = 4 }, x =>
     {
         string id = ids[x.a].Split('=')[0]; int seed = x.c * 7 + 1, fights = 0, over = 0, uses = 0, empty = 0; bool ape = id == "ape", small = ids[x.a].Contains('='); var g = new ProjectGame { Staged = small ? ids[x.a].Split('=')[1] : ape ? "litter" : "hunt:" + id + (seed % 3 == 0 ? "@20.6" : "@16.5") }; g.Reset(); if (small) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
-        var pilot = new Pilot(g, seed, .8f); var reads = new MantisProject.Blade.Reader("signs", seed); var guide = x.b == 0 ? null : new MantisProject.Blade.ToolGuide(hands[x.b], false); MantisProject.Blade.Landed? last = null; int bites = 0;
+        var pilot = new Pilot(g, seed, .8f); var reads = new MantisProject.Blade.Reader("signs", seed); int tool = Array.IndexOf(known, hands[x.b]); var guide = tool == 0 ? null : new MantisProject.Blade.ToolGuide(hands[x.b], false); MantisProject.Blade.Landed? last = null; int bites = 0;
         while (g.Tick < 60 * 60 * (small ? 4 : 25) && over < 60 && g.Falls < 8 && fights < 60 * 60 * 8 && empty < 900)
         {
-            if (x.b == 6 && g.Tick % 60 == 30) foreach (string inside in (string[])["ape", "mill", "lantern"]) if (inside != id) g.Facts["hunt." + inside] = "bound";
-            var c = pilot.Think(); var foe = g.Stage == Stage.Play && g.Hunter.Act != Act.Down && !g.Reading ? g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) : null; if (x.b == 1 && g.Stage == Stage.Play && g.Chapter != Chapter.Litter) { if (!g.Hunter.Bow.Owned) g.Hunter.Bow.Give(); if (foe == null && g.Hunter.Bow.Arrows < 7 && g.Tick % 60 == 0) g.Hunter.Bow.Arrows++; }
+            if (tool == 6 && g.Tick % 60 == 30) foreach (string inside in Environment.GetEnvironmentVariable("WHO")?.Split(',') ?? ["ape", "mill", "lantern", "temple", "satori", "sarugami", "tengu"]) if (inside != id) g.Facts["hunt." + inside] = "bound";
+            var c = pilot.Think(); var foe = g.Stage == Stage.Play && g.Hunter.Act != Act.Down && !g.Reading ? g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) : null; if (tool == 1 && g.Stage == Stage.Play && g.Chapter != Chapter.Litter) { if (!g.Hunter.Bow.Owned) g.Hunter.Bow.Give(); if (foe == null && g.Hunter.Bow.Arrows < 7 && g.Tick % 60 == 0) g.Hunter.Bow.Arrows++; }
             if (foe != null) { fights++; empty = 0; c = guide?.Press(g, foe) ?? reads.Press(g, foe); } else if (small && fights > 0) empty++;
             g.StepCommand(c); if (g.Hunter.Others is [.., var now] && !Equals(now, last)) { last = now; if (now.By != MantisProject.Blade.Tool.Dog || now.Heavy) uses++; } if (g.Ape.Here && g.Dog.Turned + g.Dog.Bites > bites) { bites = g.Dog.Turned + g.Dog.Bites; uses++; }
             string end = small ? "" : ape ? g.Chapter == Chapter.Page ? "page" : "" : g.Fact("hunt." + id); if (ape ? end != "" : g.Chapter == Chapter.Free && end is "killed" or "bound" or "settled" or "none") over++;
         }
+        if (Environment.GetEnvironmentVariable("EACH") != null) Console.WriteLine($"{id} {hands[x.b]} {x.c}: {fights / 60} s, hurt {g.Taken:0}, down {g.Falls}, {(over > 0 ? "ends" : $"does not end: {g.Running?.Id} {g.Chapter} {g.Fact("hunt." + id)} tick {g.Tick} {g.Rival} {g.Hunter.Act} {g.Hunter.Feet:0.0} {MantisProject.Tale.Goals.Current(g)?.Do}")}");
         cost[x.a, x.b, x.c] = (g.Taken, g.Falls, fights, uses, small ? empty >= 900 ? 1 : 0 : over > 0 ? 1 : 0);
     });
     Console.WriteLine($"{"",-10}{string.Concat(hands.Select(p => $"| {p,-29}"))}"); Console.WriteLine($"{"",-10}{string.Concat(hands.Select(_ => $"| {"sec",4} {"hurt",4} {"down",4} {"uses",4} {"ends",6}    "))}");
