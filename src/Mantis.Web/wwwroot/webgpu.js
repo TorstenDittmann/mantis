@@ -197,7 +197,7 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         flushPipelines: flushPipelineCache,
         /**
          * Time the simulation entry points of a .NET game export so the profile
-         * of each frame carries its simulation time and tick. GPU time is measured by the desktop profiler.
+         * of each frame carries its simulation time and tick.
          */
         instrument: host => {
             if (!profile) return host;
