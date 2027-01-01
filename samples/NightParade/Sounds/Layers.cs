@@ -214,6 +214,7 @@ internal static class Layers
         // A word is given, and the brush has written it. And an old woman takes the arm that is held out to her, and comes down one step.
         On("contract-taken", new Layer("contract_taken", .5f) { Close = true, Dry = true, Vary = 0, Priority = 5, After = .35f });
         On("arm-out", new Layer("cloth", .9f, 2.5f, 20) { Pitch = .9f }, new Layer("geta", .35f, 3, 25) { After = .75f, Pitch = .92f }, new Layer("geta", .45f, 3, 25) { After = 1.35f, Pitch = .88f });
+        On("argue-high", new Layer("argue_high", .8f, 5, 70) { Vary = .05f, Dull = 2200, Dry = true }); On("argue-low", new Layer("argue_low", .8f, 5, 70) { Vary = .05f, Dull = 2200, Dry = true }); On("monk-whisper", new Layer("monk_whisper", .55f, 3.5f, 30) { Vary = .05f, Clear = true });
         On("pump-stroke", new Layer("pump_stroke", 1, 4, 45) { Vary = .04f, Priority = 4 }); On("tags-click", new Layer("wood_tap", .5f, 2.2f, 16) { Pitch = 1.7f, Vary = .2f, Clear = true }, new Layer("wood_tap", .35f, 2.2f, 16) { Pitch = 1.9f, Vary = .2f, After = .11f });
         On("hold-drips", new Layer("drip", .9f, 6, 30) { Pitch = .74f, Vary = .08f, Clear = true });
         On("tower-lands", new Layer("hull_knock", .9f, 12, 140) { Priority = 4 }, new Layer("slam_dirt", .6f, 4, 60) { Pitch = .7f, After = .1f }, new Layer("call_child", 1, 16, 160) { Priority = 5, After = 1.1f }, new Layer("call_father", .9f, 16, 160) { Priority = 5, After = 2.6f });

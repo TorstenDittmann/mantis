@@ -78,7 +78,7 @@ internal sealed partial class Townhouse
             for (int i = 0; i < Deep; i++) { var b = s < 0 ? Farmhouse.Left(-z + i * Ken, -x) : Farmhouse.Right(z - i * Ken, x); float board = Great ? 1.75f : 1.45f; Planks(shell, b, board, i * 13 + s * 5 + 40); Plaster(shell, b, board - .1f, Loft && s < 0 && i >= Deep - 2 ? Dress.Rise + .02f : wall); }
             if (!Straws) Peak(shell, s); if (!Loft || s > 0) shell.Log(Looks.Pillar, new(s * (x + .05f), 1.7f, -z + .2f), new(s * (x + .05f), plate - .1f, z - .3f), .10f, .13f, new(0, .26f, 0), Trunk * .75f, .09f, 8); if (Tall) shell.Log(Looks.Pillar, new(s * (x + .04f), First, -z), new(s * (x + .04f), First + .06f, z), .14f, .16f, new(0, .08f, 0), Trunk * .75f, .08f, 8);
         }
-        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); if (Loft && i == Kitchen.Bay) { Kitchen.Back(shell, b, plate, Wall == Looks.Lime, Boards); continue; } if (Rear && i == Behind.Window) { Few(shell, day, night, b, i + 40); Plaster(shell, b, First - .10f, wall); continue; } Planks(shell, b, 1.75f, i * 11 + 90); Plaster(shell, b, 1.65f, wall); }
+        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); if (Loft && i == Kitchen.Bay) { Kitchen.Back(shell, b, plate, Wall == Looks.Lime, Boards); continue; } if (Rear && i == Behind.Window) { Few(shell, day, night, b, i + 40); Plaster(shell, b, First - .10f, wall); continue; } if (Backed(shell, day, night, b, i, wall)) continue; Planks(shell, b, 1.75f, i * 11 + 90); Plaster(shell, b, 1.65f, wall); }
         if (Rear) Rearward(shell);
         for (int i = 0; i < n; i++)
         {

@@ -95,6 +95,8 @@ internal static class LongWind
         Hours.Day => who switch { Cook => new(InYard(LongYard.Fire + new Vector3(0, -.17f, 1.05f)), new(-1, 0, 0), false, Work.Stirs), Old => new(new(3.3f, LongHall.F, LongHall.Front + LongHall.Out), new(0, 0, 1), true, Work.Edge), Boy => new(new(12.4f, 0, 21.6f), Vector3.Normalize(new(-.25f, 0, 1)), false, Work.Beads), _ => Lane(who == Broom ? 0 : who - 3, clock) },
         _ => null
     };
+    /// <summary>Where somebody sweeps by day, or nothing while he walks back, turns round or has no broom. Sound asks for it.</summary>
+    internal static Vector3? Sweeps(ProjectGame w, int who) => At(w, who, Hours.Day, Clock(w)) is { Work: Work.Broom } one ? Home.On(one.Feet.X, .1f, one.Feet.Z) : null;
     /// <summary>The floor under somebody who goes from the hall into the yard.</summary>
     private static float Floor(Vector3 p) => p.Z < LongHall.Front + LongHall.Out ? LongHall.F : p.Z < Foot.Z - .5f && Abs(p.X) < 1.5f ? LongHall.F * Math.Clamp((LongHall.Front + LongHall.Out + 1.35f - p.Z) / 1.35f, 0, 1) : .02f;
     /// <summary>Which of the tall fans somebody stands at while they watch, or -1. The first is the youngest.</summary>
