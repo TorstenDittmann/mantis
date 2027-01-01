@@ -38,6 +38,8 @@ internal static class Sunken
         }
         // The stair has a way of its own through the rock, and further down a dam.
         if (lz > 8 && lz < 42) { float side = Soft((Abs(lx) - 3.5f) / (lz > 26 ? .8f : 2.4f)); if (side < 1) y = float.Lerp(Stair(lz) - .22f, y, side); }
+        // Beside the stair the dam falls off so gently that whoever steps off the side can walk back up. Between it and the rock there was a pocket that one did not get out of.
+        if (lz > StairFoot && lz < 34) y = Max(y, Stair(lz) - (Abs(lx) < 3.3f ? .22f : .12f) - .8f * Max(0, Abs(lx) - 4));
         return y + Middle.Y;
     }
     /// <summary>Metres from what the water has kept bare of grass.</summary>

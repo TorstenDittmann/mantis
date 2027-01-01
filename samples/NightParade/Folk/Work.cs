@@ -262,6 +262,22 @@ internal static class Stroke
 /// <summary>What people work with. Everything is small and made here, in the measure of a body of a metre and a half.</summary>
 internal static class Works
 {
+    private static Mesh Meshes(bool rough)
+    {
+        (float D, Vector2 At)[] way = [(0, new(.262f, .372f)), (.10f, new(.300f, .300f)), (.24f, new(.415f, .258f)), (.34f, new(.500f, .205f)), (.52f, new(.560f, .030f)), (.62f, new(.640f, .008f)), (1.05f, new(1.050f, .006f))]; Vector3 On(float x, float d)
+        {
+            int k = 0; while (k < way.Length - 2 && d > way[k + 1].D) k++; float t = Math.Clamp((d - way[k].D) / (way[k + 1].D - way[k].D), 0, 1); var p = Vector2.Lerp(way[k].At, way[k + 1].At, t); float open = .06f + .94f * Smooth(0, .34f, d), fold = .012f * Sin(x * 38 + d * 9) * Smooth(.05f, .3f, d) + .008f * Sin(x * 17 - d * 21); float side = Smooth(.24f, .40f, Abs(x * open)) * Smooth(.2f, .4f, d) * (1 - Smooth(.45f, .60f, d)); return V(.085f * (1 - open) + x * open + .03f * Sin(d * 7), MathF.Max(.006f, MathF.Max(p.Y * (1 - .85f * side), .006f) + (d > .55f ? .5f : 1) * MathF.Max(0, fold) + .004f), p.X + .02f * Sin(x * 9) * Smooth(.5f, .9f, d));
+        }
+        var s = new Shape(); const float Wide = .42f, Long = 1.02f; float Cell = rough ? .080f : .040f, step = rough ? .13f : .020f, thick = rough ? .0019f : .0011f; void Thread(Vector2 a, Vector2 b)
+        {
+            int n = Math.Max(2, (int)(Vector2.Distance(a, b) / step)); var side = Vector2.Normalize(new Vector2(a.Y - b.Y, b.X - a.X)) * thick; s.Sheet(1, n, (u, v) => { var p = Vector2.Lerp(a, b, v); return On(p.X + side.X * (u - .5f) * 2, p.Y + side.Y * (u - .5f) * 2); }, (_, v) => V(.115f, .075f, .046f) * (.8f + .4f * Sin(v * n * 1.6f)));
+        }
+        for (float k = -Wide - Long; k < Wide + Long; k += Cell) foreach (int m in (int[])[-1, 1]) { float d0 = 0, d1 = Long; float X(float d) => k + m * (d - Long / 2); float a = MathF.Min((-Wide - k) * m, (Wide - k) * m) + Long / 2, b = MathF.Max((-Wide - k) * m, (Wide - k) * m) + Long / 2; d0 = MathF.Max(0, a); d1 = MathF.Min(Long, b); if (d1 - d0 > .02f) Thread(new(X(d0), d0), new(X(d1), d1)); }
+        // The rope at its edge, with floats of paulownia wood.
+        s.Sheet(rough ? 3 : 6, rough ? 10 : 90, (u, v) => On(-Wide, .52f + v * (Long - .52f)) + V(Cos(Tau * u), Sin(Tau * u) + 1, 0) * .0038f, (u, v) => V(.24f, .18f, .10f) * (.75f + .25f * Sin(v * 300 + u * 6))); for (int i = 0; i < 5; i++) { var p = On(-Wide, .56f + i * .11f); s.Rod(p + V(-.004f, .012f, -.026f), p + V(.004f, .012f, .026f), v => .0135f * (v is < .01f or > .99f ? 0 : 1) * (1 + .1f * Sin(PI * v)), (u, v) => Grain(V(.34f, .25f, .15f), u, v, 12), rough ? 5 : 9, rough ? 3 : 6); }
+        return s.Done(.88f, true);
+    }
+
     private sealed class Shape
     {
         private readonly List<Vertex> _at = []; private readonly List<uint> _ix = [];
@@ -316,21 +332,7 @@ internal static class Works
             foreach (int x in (int[])[-1, 1]) { s.Rod(c + V(x * .15f, -Deep + .02f, -.15f), V(x * .19f, 0, .545f - .20f), v => .017f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); s.Rod(c + V(x * .15f, -Deep + .02f, .15f), V(x * .19f, 0, .545f + .20f), v => .017f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); s.Rod(V(x * .182f, .20f, .545f - .21f), V(x * .182f, .20f, .545f + .21f), v => .013f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); } foreach (int z in (int[])[-1, 1]) s.Rod(V(-.21f, .33f, .545f + z * .172f), V(.21f, .33f, .545f + z * .172f), v => .015f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); return s.Done(.72f);
         }),
         // A net that comes out of the left hand, lies over both knees and goes on over the floor.
-        Net = new(() =>
-        {
-            (float D, Vector2 At)[] way = [(0, new(.262f, .372f)), (.10f, new(.300f, .300f)), (.24f, new(.415f, .258f)), (.34f, new(.500f, .205f)), (.52f, new(.560f, .030f)), (.62f, new(.640f, .008f)), (1.05f, new(1.050f, .006f))]; Vector3 On(float x, float d)
-            {
-                int k = 0; while (k < way.Length - 2 && d > way[k + 1].D) k++; float t = Math.Clamp((d - way[k].D) / (way[k + 1].D - way[k].D), 0, 1); var p = Vector2.Lerp(way[k].At, way[k + 1].At, t); float open = .06f + .94f * Smooth(0, .34f, d), fold = .012f * Sin(x * 38 + d * 9) * Smooth(.05f, .3f, d) + .008f * Sin(x * 17 - d * 21); float side = Smooth(.24f, .40f, Abs(x * open)) * Smooth(.2f, .4f, d) * (1 - Smooth(.45f, .60f, d)); return V(.085f * (1 - open) + x * open + .03f * Sin(d * 7), MathF.Max(.006f, MathF.Max(p.Y * (1 - .85f * side), .006f) + (d > .55f ? .5f : 1) * MathF.Max(0, fold) + .004f), p.X + .02f * Sin(x * 9) * Smooth(.5f, .9f, d));
-            }
-            var s = new Shape(); const float Wide = .42f, Long = 1.02f, Cell = .040f; void Thread(Vector2 a, Vector2 b)
-            {
-                int n = Math.Max(2, (int)(Vector2.Distance(a, b) / .020f)); var side = Vector2.Normalize(new Vector2(a.Y - b.Y, b.X - a.X)) * .0011f; s.Sheet(1, n, (u, v) => { var p = Vector2.Lerp(a, b, v); return On(p.X + side.X * (u - .5f) * 2, p.Y + side.Y * (u - .5f) * 2); }, (_, v) => V(.115f, .075f, .046f) * (.8f + .4f * Sin(v * n * 1.6f)));
-            }
-            for (float k = -Wide - Long; k < Wide + Long; k += Cell) foreach (int m in (int[])[-1, 1]) { float d0 = 0, d1 = Long; float X(float d) => k + m * (d - Long / 2); float a = MathF.Min((-Wide - k) * m, (Wide - k) * m) + Long / 2, b = MathF.Max((-Wide - k) * m, (Wide - k) * m) + Long / 2; d0 = MathF.Max(0, a); d1 = MathF.Min(Long, b); if (d1 - d0 > .02f) Thread(new(X(d0), d0), new(X(d1), d1)); }
-            // The rope at its edge, with floats of paulownia wood.
-            s.Sheet(6, 90, (u, v) => On(-Wide, .52f + v * (Long - .52f)) + V(Cos(Tau * u), Sin(Tau * u) + 1, 0) * .0038f, (u, v) => V(.24f, .18f, .10f) * (.75f + .25f * Sin(v * 300 + u * 6))); for (int i = 0; i < 5; i++) { var p = On(-Wide, .56f + i * .11f); s.Rod(p + V(-.004f, .012f, -.026f), p + V(.004f, .012f, .026f), v => .0135f * (v is < .01f or > .99f ? 0 : 1) * (1 + .1f * Sin(PI * v)), (u, v) => Grain(V(.34f, .25f, .15f), u, v, 12), 9, 6); }
-            return s.Done(.88f, true);
-        }),
+        Net = new(() => Meshes(false)), /* From nine metres on every second row of it, in long straight threads. It has a twelfth of the triangles then. */ NetFar = new(() => Meshes(true)),
         // The shell itself belongs to a house on the coast. This one is only as large, for looking at the hands.
         Shell = new(() => new Shape().Rod(default, V(0, 0, .25f), v => .008f + .062f * Pow(Sin(PI * Pow(v, .75f)), 1.4f) * (1 + .08f * Sin(v * 40)), (u, v) => V(.55f, .42f, .30f) * (.8f + .2f * Sin(v * 60)), 20, 40).Done(.4f)),
         // Bamboo, as thick as two thumbs, with a knot at every span. Below it is black and wet, and in the middle pale from hands.
@@ -415,7 +417,7 @@ internal static class Works
         switch (does)
         {
             case Work.Mends:
-                Put(Net, body); Put(Needle, right); var from = Vector3.Transform(V(0, 0, -.05f), right); var to = Vector3.Transform(V(.02f, .372f, .285f), body); var way = to - from; float long_ = way.Length(); way /= long_; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); var up = Vector3.Cross(way, side);
+                float off = Vector3.Distance(canvas.Eye, body.Translation); Put(off < 9 ? Net : NetFar, body); if (off > 24) break; Put(Needle, right); var from = Vector3.Transform(V(0, 0, -.05f), right); var to = Vector3.Transform(V(.02f, .372f, .285f), body); var way = to - from; float long_ = way.Length(); way /= long_; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); var up = Vector3.Cross(way, side);
                 canvas.Scene.Batches.Add(new(Thread.Value, [new(new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X * long_, way.Y * long_, way.Z * long_, 0, from.X, from.Y, from.Z, 1), Vector4.One)]) { Passes = RenderPass.Color }); break;
             case Work.Poles: Put(Pole, Poled(beat) * body); break;
             case Work.Broom: Put(Broom, Matrix4x4.CreateScale(1.08f, 1.08f, 1.04f) * Along(Strokes.At(beat - Floor(beat))) * body); break;

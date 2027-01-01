@@ -40,16 +40,36 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
         return body * (1 + foot * (.24f + 1.70f * ridge) + .085f * Cos(wave) * Exp(-y / 7) + .018f * Sin(around * 11 + y * .4f));
     }
 
+    /// <summary>Where each of the large roots goes: its angle, how far, how it winds, and to which side it forks. The two longest come first.</summary>
+    private (float Angle, float Far, float Wave, float Swing, float Side)[] Holds => field ??= ((Func<(float, float, float, float, float)[]>)(() =>
+    {
+        const int Around = 180; var dice = new Dice(Seed * 53 + 7); float Ridge(int k) => Thick(.05f, k * Tau / Around) / Radius;
+        return [.. Enumerable.Range(0, Around).Where(k => Ridge(k) > Ridge((k + Around - 1) % Around) && Ridge(k) >= Ridge((k + 1) % Around)).OrderByDescending(Ridge).Take(5).ToArray().Select((k, n) =>
+            (k * Tau / Around, Radius * (n < 2 ? dice.Between(5.2f, 7.2f) : dice.Between(3.2f, 5.0f)), dice.Next() * Tau, dice.Between(.25f, .5f), n < 2 && dice.Next() < .5f ? 1f : -1f))];
+    }))();
+
+    /// <summary>The turn in which a tree keeps its roots out of a road that runs close by, where they would hang in the air over the ruts. The nearest one to its own, from 0 to 1.</summary>
+    public float Aside(float x, float z, float scale, float turn)
+    {
+        float reach = Holds.Max(h => h.Far) * scale; if (Ahead.Off(x, z) > MathF.Min(reach, 11.5f) || Isle.RoadOff(x, z) > reach + 2) return turn; float best = turn, least = float.MaxValue;
+        for (int k = 0; k < 24; k++)
+        {
+            float at = turn + (k + 1) / 2 * (k % 2 == 0 ? 1 : -1) / 24f, much = 0; at -= Floor(at);
+            foreach (var h in Holds) foreach (float t in (float[])[.5f, .75f, .95f]) { float way = h.Angle + h.Swing * (Sin(h.Wave + t * 4.4f) - Sin(h.Wave)) * t - at * Tau, far = h.Far * t * scale; much += MathF.Max(0, 2.1f - Isle.RoadOff(x + Cos(way) * far, z + Sin(way) * far)); }
+            if (much < least - .05f) (best, least) = (at, much); if (much <= 0) break;
+        }
+        return best;
+    }
+
     /// <summary>
     /// The roots that grip the ground round the foot, each a large one that starts at a ridge of the trunk, winds, forks once and dives. They lie on the slope, while the tree itself stands upright, so they are a plant of their own at the same place.
     /// </summary>
     public Mesh Grip(ShaderMaterial bark, int level)
     {
-        var shape = new Shape(); var dice = new Dice(Seed * 53 + 7); int bits = level switch { 0 => 10, 1 => 5, _ => 3 }, sides = level switch { 0 => 10, 1 => 5, _ => 3 }; const int Around = 180;
-        float Ridge(int k) => Thick(.05f, k * Tau / Around) / Radius; var found = Enumerable.Range(0, Around).Where(k => Ridge(k) > Ridge((k + Around - 1) % Around) && Ridge(k) >= Ridge((k + 1) % Around)).OrderByDescending(Ridge).Take(level < 2 ? 5 : 3).ToArray();
-        for (int n = 0; n < found.Length; n++)
+        var shape = new Shape(); int bits = level switch { 0 => 10, 1 => 5, _ => 3 }, sides = level switch { 0 => 10, 1 => 5, _ => 3 };
+        for (int n = 0; n < Math.Min(Holds.Length, level < 2 ? 5 : 3); n++)
         {
-            float a = found[n] * Tau / Around, from = Radius * .8f, far = Radius * (n < 2 ? dice.Between(5.2f, 7.2f) : dice.Between(3.2f, 5.0f)), thick = Radius * (n < 2 ? .56f : .42f), wave = dice.Next() * Tau, swing = dice.Between(.25f, .5f);
+            var (a, far, wave, swing, fork) = Holds[n]; float from = Radius * .8f, thick = Radius * (n < 2 ? .56f : .42f);
             Vector3 At(float t) { float way = a + swing * (Sin(wave + t * 4.4f) - Sin(wave)) * t, out_ = from + (far - from) * t; return new(Cos(way) * out_, thick * (.85f * Exp(-t * 4) + .42f + .28f * Sin(wave + t * 7) * t) - thick * 2.3f * Easing.Smooth((t - .62f) / .38f), Sin(way) * out_); }
             void Root(Func<float, Vector3> at, float wide) { var line = new Vector3[bits + 1]; var w = new float[bits + 1]; for (int j = 0; j <= bits; j++) { float t = (float)j / bits; line[j] = at(t); w[j] = wide * (1.12f - 1.02f * t) * (level == 0 ? 1 + .13f * Sin(t * 17 + wave) * (1 - t) : 1); } if (level > 0) { Cedar.Tube(shape, line, w, sides, new(.95f, .50f, .1f, 1), 1.8f); return; }
                 // Near by it has ribs like the trunk that it comes from, dark flanks where it lies in the earth, and moss on its back.
@@ -60,7 +80,7 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
                     return (line[j] - up * (w[j] * .22f) + (side * Cos(turn) * .92f + up * top * 1.12f) * w[j] * rib, new Vector4(Math.Clamp(.62f + .45f * top, .30f, 1) * (.72f + .28f * (rib > 1 ? 1 : 0)), .42f + .42f * Max(0, top), .1f, 1), new Vector2((float)i / sides * .72f, runs[j] / 1.1f));
                 });
             }
-            Root(At, thick); if (level < 2 && n < 2) { Vector3 start = At(.42f), end = At(.95f); var aside = new Vector3(-Sin(a), 0, Cos(a)) * (far * .34f * (dice.Next() < .5f ? 1 : -1)); Root(t => Vector3.Lerp(start, end, t) + aside * t * (1.3f - .3f * t), thick * .55f); }
+            Root(At, thick); if (level < 2 && n < 2) { Vector3 start = At(.42f), end = At(.95f); var aside = new Vector3(-Sin(a), 0, Cos(a)) * (far * .34f * fork); Root(t => Vector3.Lerp(start, end, t) + aside * t * (1.3f - .3f * t), thick * .55f); }
         }
         return shape.Done(bark);
     }
