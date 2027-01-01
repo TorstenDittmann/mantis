@@ -36,7 +36,7 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
     {
         var goal = Goals.Shown ? Goals.Current(game) : null; bool quiet = goal == null || Great.Promise.Quiet(game) || game.Choosing || game.Reading || Words.Covered(game) > .4f; if (goal != null) { if (!Stays(goal)) goal = _goal!; if (goal.Id != _goal?.Id || goal.Do != _goal.Do) { if (goal.Id != _goal?.Id) _x = float.NaN; _line = MathF.Min(_line, .0f); } _goal = goal; }
         _shown = Math.Clamp(_shown + (quiet ? -5 : 2.5f) * pass, 0, 1); _line = Math.Clamp(_line + pass * 3, 0, 1); if (_shown <= 0 || _goal == null) return;
-        Says(w, pass); if (_goal.At is { } at && !Watches(at)) { Way(w, l, time); Mark(w, l, at, pass, time); }
+        Says(w, pass); if (_goal.At is { } at && !Watches(at)) { Way(w, l, pass, time); Mark(w, l, at, pass, time); }
     }
 
     /// <summary>The line. Under it stands how one does it: the first time, and again after a minute in which nothing has gone on.</summary>
@@ -76,13 +76,16 @@ internal sealed class GoalMark(ProjectGame game, Scene scene, Ink ink)
         var c = Vector4.Transform(new Vector4(p, 1), scene.ViewProjection); float d = MathF.Max(.001f, MathF.Abs(c.W)); return ((c.X / d + 1) / 2 * w, (1 - c.Y / d) / 2 * l, c.W, c.W > .05f);
     }
 
-    private void Way(float w, float l, float time)
+    /// <summary>How clearly each drop is seen, from the nearest on: those behind a wall fade away. The wall of a house hides them, a fence and a stone do not.</summary>
+    private readonly float[] _clear = new float[10]; private float _run;
+    private void Way(float w, float l, float pass, float time)
     {
-        float left = Goals.Left(game); if (game.Rival is { Hostile: true } || left < 14) return; const float Apart = 4.5f; float run = time * .55f % 1 * Apart;
+        float left = Goals.Left(game); if (game.Rival is { Hostile: true } || left < 14) return; const float Apart = 4.5f; float run = time * .55f % 1 * Apart; if (run < _run) { Array.Copy(_clear, 0, _clear, 1, _clear.Length - 1); _clear[0] = 0; } _run = run; int i = -1;
         for (float s = 5 + run; s < Math.Min(left - 3, Leads - 2); s += Apart)
         {
-            if (Goals.Ahead(game, s) is not { } p) return; var (x, y, far, front) = On(p + new Vector3(0, .12f, 0), w, l); if (!front || x < -10 || x > w + 10 || y > l + 10) continue;
-            float size = Math.Clamp(56 / far, 1.8f, 7.5f), strong = _shown * .85f * Math.Clamp((s - 5) / 3, 0, 1) * Math.Clamp((Leads - 1 - s) / 8, .25f, 1);
+            i++;
+            if (Goals.Ahead(game, s) is not { } p) return; var (x, y, far, front) = On(p + new Vector3(0, .12f, 0), w, l); _clear[i] = Math.Clamp(_clear[i] + (Ground.Walled(game.Hunter.Eyes, p + new Vector3(0, .12f, 0)) ? -5 : 5) * pass, 0, 1); if (_clear[i] <= 0 || !front || x < -10 || x > w + 10 || y > l + 10) continue;
+            float size = Math.Clamp(56 / far, 1.8f, 7.5f), strong = _shown * .85f * _clear[i] * Math.Clamp((s - 5) / 3, 0, 1) * Math.Clamp((Leads - 1 - s) / 8, .25f, 1);
             ink.Hud.Image(new(x - size * 1.5f, y - size * .75f, size * 3, size * 1.5f), Strokes.Soft, tint: new(.02f, 0, 0, .35f * strong)); ink.Hud.Image(new(x - size * 1.3f, y - size * .65f, size * 2.6f, size * 1.3f), Strokes.Dot, tint: Ink.Paper with { W = .8f * strong }); ink.Hud.Image(new(x - size, y - size * .5f, size * 2, size), Strokes.Dot, tint: Ink.Vermilion with { W = strong });
         }
     }
