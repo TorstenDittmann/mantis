@@ -22,6 +22,8 @@ internal static partial class Travellers
     /// </summary>
     internal sealed record Goer(string Id, string Who, int[] Beds, string From, string To, float Leaves, float Pace, (string Place, float Hours)[] Rests, bool Returns = false)
     {
+        /// <summary>One of those who only pass by, see Passing.</summary>
+        public bool Plain { get; init; }
         /// <summary>There and back on one day.</summary>
         public bool Round { get; init; }
         public float Late { get; init; } = 1.2f;
@@ -100,6 +102,7 @@ internal static partial class Travellers
         new("matahachi", "Matahachi", [4, 7], "momiji", "tokowa", 9, 4.4f, []) { Round = true, Late = .3f },
         new("sakubei", "Sakubei", [-11, 7], "firstgate", "terraces", 14.4f, .82f, []) { Late = .6f },
         new("oyuki", "Oyuki", [-1], "momiji", "den", 13, .95f, [("lanterns", .2f)]) { Round = true, Late = 0, Hurries = 14.4f },
+        .. Passing,
     ];
     internal static Goer Of(string id) => Array.Find(All, g => g.Id == id)!;
 
@@ -110,7 +113,7 @@ internal static partial class Travellers
         public float S, Pace, Aside; public Vector3 Feet, Was, Ahead; public bool Back, There;
         /// <summary>For how long they stand still, and whether they look at the hunter then.</summary>
         public int Stops; public bool Looks, Sits, Shy;
-        public string Text = ""; /* Whether somebody has just gone by. */ public bool Passed; public int Since; public int Beside; public bool Said; public Walker? With; public float Goal = -1;
+        public string Text = ""; /* Whether somebody has just gone by. */ public bool Passed; public int Since; public int Beside, /* For how many ticks it is that they have noticed the hunter. */ Met; public bool Said; public Walker? With; /* What walks at her side. */ public Creature? Goat; public int Eats; public float Goal = -1;
         public Vector3 Mouth => Feet + new Vector3(0, 1.42f, 0);
     }
     private sealed class Now { public readonly Walker[] Walkers = [.. All.Select(g => new Walker(g))]; public float Hour = -1; }
@@ -137,7 +140,7 @@ internal static partial class Travellers
     /// <summary>Whom somebody has met last on the road today, by the clock alone, or nobody. The two of a pair count as the first of them.</summary>
     public static string? Met(ProjectGame w, string id)
     {
-        var own = Of(id); bool odd = Odd(w); string? last = null; float when = 0; foreach (var g in All) if (g.Id != id && g.Behind == null && Goes(w, g.Id))
+        var own = Of(id); bool odd = Odd(w); string? last = null; float when = 0; foreach (var g in All) if (g.Id != id && g.Behind == null && !g.Plain && Goes(w, g.Id))
                 for (float h = MathF.Max(own.Leaves, g.Leaves) + .05f; h < w.Hour - .05f; h += .04f) if (h > when && h < own.Arrives && h < g.Arrives && own.At(h, odd) is { } a && g.At(h, odd) is { } b && Far(own.On(a.S), g.On(b.S)) < 14) (last, when) = (g.Id, h);
         return last;
     }
@@ -149,7 +152,7 @@ internal static partial class Travellers
         var n = Of(w); float before = n.Hour; n.Hour = w.Hour;
         // After every night those who went one way go the other. And whoever has slept beside the boy's fire finds that he has left.
         if (before >= 0 && w.Hour < before - 1) { w.Facts["roads.day"] = Odd(w) ? "even" : "odd"; w.Facts["count.day"] = ""; foreach (string key in w.Facts.Keys.Where(k => k.StartsWith("today.")).ToArray()) w.Facts[key] = ""; if (w.Fact("tazu.knife") != "") w.Facts["tazu.sack"] = "1"; if (w.Fact("castle.end") == "thaw" && w.Fact("castle.spear") != "" && w.Fact("castle.jiro") == "") w.Facts["castle.jiro"] = Exact.Far(w.Hunter.Feet, Isle.Of("castle").At) > 90 ? "home" : ""; }
-        bool day = Day(w), jumped = before >= 0 && MathF.Abs(w.Hour - before) > .02f; var h = w.Hunter;
+        Learns(w); bool day = Day(w), jumped = before >= 0 && MathF.Abs(w.Hour - before) > .02f; var h = w.Hunter;
         foreach (var a in n.Walkers)
         {
             var g = a.Way; var at = day && Goes(w, g.Id) ? g.At(w.Hour, Odd(w)) : null; if (g.Behind is { } first && at is { } led) at = led with { S = Math.Clamp(led.S + (led.Back ? 1 : -1) * (g.Id == "jiro" ? 2.6f : .25f), 0, g.Length) };
@@ -163,7 +166,7 @@ internal static partial class Travellers
     private static float Usual(Goer g) => g.Id switch { "ine" => 1.15f, "doan" => .15f, "jiro" => .9f, "matahachi" => .2f, _ => .75f };
     private static void Appear(ProjectGame w, Walker a, (float S, bool Back) goal)
     {
-        (a.There, a.S, a.Back, a.Pace, a.Stops, a.Sits, a.Beside, a.Goal, a.Text) = (true, goal.S, goal.Back, Rests(w, a, goal) ? 0 : a.Way.Pace, 0, false, 0, -1, ""); a.Said = false; var way = Scale(a.Way.Way(a.S), a.Back ? -1 : 1); a.Aside = Usual(a.Way); a.Ahead = a.Way.Id == "sakubei" && !Tale.After.Turned(w) ? Scale(way, -1) : way;
+        (a.There, a.S, a.Back, a.Pace, a.Stops, a.Sits, a.Beside, a.Goal, a.Text) = (true, goal.S, goal.Back, Rests(w, a, goal) ? 0 : a.Way.Pace, 0, false, 0, -1, ""); a.Said = false; a.Met = 0; var way = Scale(a.Way.Way(a.S), a.Back ? -1 : 1); a.Aside = Usual(a.Way); a.Ahead = a.Way.Id == "sakubei" && !Tale.After.Turned(w) ? Scale(way, -1) : way;
         a.Feet = a.Was = Ground.Walk(Ground.On(a.Way.On(a.S) + Scale(Right(way), a.Aside)), default, .3f);
     }
 
@@ -177,7 +180,7 @@ internal static partial class Travellers
         bool returns = a.Goal >= 0; bool breathes = g.Breathes(w.Hour) || g.Behind != null && Of(g.Behind).Breathes(w.Hour); float wants = a.Stops > 0 || breathes ? 0 : returns ? usual : behind > 3 ? usual * 1.18f : behind > .4f ? usual : behind > -.6f ? Math.Clamp(behind + .6f, 0, 1) * usual : 0;
         var way = Scale(g.Way(a.S), sign * (returns ? -1 : 1)); var right = Right(way);
         // Out of the way, to the side on which the hunter is not. Somebody who stands exactly before them is waited for, for a moment.
-        var to = Flat(h.Feet - a.Feet); float before = Dot(to, way), beside = Dot(to, right); bool meets = before is > -.6f and < 7 && MathF.Abs(beside) < 1.7f; float side = breathes ? 1.7f : Usual(g); if (meets) side = a.Aside + (beside > 0 ? -1.5f : 1.5f); side = Math.Clamp(side, -1.9f, 1.9f);
+        var to = Flat(h.Feet - a.Feet); float before = Dot(to, way), beside = Dot(to, right); bool meets = before is > -.6f and < 7 && MathF.Abs(beside) < 1.7f; float side = breathes ? 1.7f : Usual(g); if (meets) side = a.Aside + (beside > 0 ? -1.5f : 1.5f); side = Math.Clamp(side, -1.9f, 1.9f); side += MathF.CopySign(Berth(w, a, near), side);
         a.Aside += Math.Clamp(side - a.Aside, -.016f, .016f); if (meets && before is > 0 and < 1.3f && MathF.Abs(beside) < .7f && g.Id != "matahachi") wants = MathF.Min(wants, .25f);
         a.Pace += Math.Clamp(wants - a.Pace, -.045f, .03f); a.S = Math.Clamp(a.S + a.Pace / 60 * sign * (returns ? -1 : 1), 0, g.Length); if (a.Stops > 0) a.Stops--;
         if (a.Pace > .02f)
@@ -200,7 +203,7 @@ internal static partial class Travellers
 
     private static void Own(ProjectGame w, Now n, Walker a, float near, Vector3 moved)
     {
-        var h = w.Hunter; float step = Length(moved) * 60; bool quiet = w.VoiceTicks <= 0 && w.LineTicks <= 0; if (a.Said && near > 40) a.Said = false;
+        var h = w.Hunter; float step = Length(moved) * 60; if (a.Way.Plain) Passes(w, a, near); bool quiet = w.VoiceTicks <= 0 && w.LineTicks <= 0; if (a.Said && near > 40) a.Said = false;
         switch (a.Way.Id)
         {
             case "matahachi":
@@ -242,7 +245,7 @@ internal static partial class Travellers
             string name = w.Fact("met." + id) != "" ? id is "doan" ? "the priest" : id is "ine" ? "the widow" : a.Way.Who : id switch { "tazu" => "the woman with the salt", "jiro" => "the boy", "kinu" => "the woman with the drawers", "doan" => "the priest", "ine" => "the widow", "sakubei" => "the man who walks backwards", _ => a.Way.Who };
             if (id == "tazu" && w.Fact("castle.sleeve") != "" && w.Fact("tazu.knife") == "" && Words.Dead(w)) yield return new("road.knife", at - new Vector3(0, .1f, 0), "Give her the small knife", g => { g.Facts["tazu.knife"] = "1"; var one = Of(g, id); one.Said = true; Says(g, one, Words.Of("tazu.takes"), 420); }) { Reach = Hears };
             else if (id == "jiro" && w.Fact("castle.knife") != "" && w.Fact("jiro.knife") == "") yield return new("road.knife", at - new Vector3(0, .1f, 0), "Give him the small knife", g => { g.Facts["jiro.knife"] = "1"; var one = Of(g, id); one.Said = true; Says(g, one, Words.Of("jiro.takes")); Of(g, "tazu").Stops = one.Stops; }) { Reach = Hears };
-            else if (!a.Said) yield return new("road." + id, at, "Talk to " + name, g => Talk(g, Of(g, id))) { Reach = Hears };
+            else if (!a.Said && (!a.Way.Plain || Words.Has(id))) yield return new("road." + id, at, "Talk to " + name, g => Talk(g, Of(g, id))) { Reach = Hears };
             else if (id == "kinu" && a.Beside == 0 && w.Fact("sleeve") == "") yield return new("road.sleeve", at, "Hold still", g => { var one = Of(g, id); one.Beside = 1; one.Stops = 60; Says(g, one, Words.Of("kinu.sews"), 60); }) { Reach = 2.2f };
             if (id == "sakubei" && !a.Sits && !a.Shy && a.Stops == 0) yield return new("road.turn", a.Feet + new Vector3(0, 1.32f, 0) + Scale(Right(a.Ahead), .22f), "Turn him round", g => { var one = Of(g, id); one.Shy = true; g.Facts["sakubei.met"] = "turned"; g.Cue("cloth", one.Mouth, .4f); Says(g, one, Words.Of("sakubei.turned"), 240); }) { Reach = 1.9f };
         }
@@ -265,7 +268,7 @@ internal static partial class Travellers
     /// <summary>"travellers:tazu@10" stands on the road before her, "travellers:doan:odd@10" on the way back.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        (w.Facts["hunt.ape"], w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["oyuki.home"]) = ("settled", "none", "none", "suma"); if (words.Contains("odd")) w.Facts["roads.day"] = "odd"; if (words.Contains("rain")) Blade.Drill.Rains = true; if (words.Contains("home")) w.Facts["castle.jiro"] = "home"; foreach (string end in (string[])["killed", "bound"]) if (words.Contains(end)) w.Facts["hunt.ape"] = end;
+        (w.Facts["hunt.ape"], w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["oyuki.home"]) = ("settled", "none", "none", "suma"); if (words.Contains("odd")) w.Facts["roads.day"] = "odd"; if (words.Contains("rain")) Blade.Drill.Rains = true; if (words.Contains("home")) w.Facts["castle.jiro"] = "home"; foreach (string end in (string[])["killed", "bound"]) if (words.Contains(end)) w.Facts["hunt.ape"] = end; if (words.Contains("nobody")) w.Facts["hunt.ape"] = "";
         if (words.Contains("jacket") || words.Contains("hoe")) { var place = words.Contains("hoe") ? Furrow.Value : Line.Value; var stands = Ground.On(Vector3.Transform(new Vector3(.3f, 0, words.Contains("hoe") ? 4.2f : 2.6f), Place(place))); var see = Flat(place.At - stands); return (stands, Math.Atan2(-see.X, -see.Z)); }
         var g = Of(words.Length > 1 ? words[1] : "tazu"); var at = g.At(w.Hour, Odd(w)) ?? (0, false); float sign = at.Back ? -1 : 1; var before = g.On(at.S + sign * 9); var way = Scale(g.Way(at.S + sign * 4), -sign); return (Ground.On(before + Scale(Right(way), 1.2f)), Math.Atan2(-way.X, -way.Z));
     }
