@@ -11,7 +11,7 @@ public partial class GpuHost
     private readonly WeatherBuffer _weather = new();
     private nint _fogPipeline, _fogMarchPipeline;
     // The fog program can leave out clouds and the shadows of smoke. The other bits mean nothing to it.
-    private const UnusedFeatures AllFeatures = (UnusedFeatures)((1 << 16) - 1);
+    private const UnusedFeatures AllFeatures = (UnusedFeatures)((1 << 18) - 1);
     // Scattered light and transmittance of one ray for each 2 x 2 pixels. See Atmosphere.HalfResolution.
     private nint _marchedFog;
     private (int Width, int Height) _marchedShape;
@@ -75,6 +75,7 @@ public partial class GpuHost
             var unused = Specialize ? AllFeatures : UnusedFeatures.None;
             if (_atmosphere.HasClouds) unused &= ~UnusedFeatures.CloudShadows;
             if (_localLights.Smoke.Active) unused &= ~UnusedFeatures.SmokeShadows;
+            if (_localLights.PatternSlots > 0) unused &= ~UnusedFeatures.LampPatterns;
             _variant = new(unused, MovingSunDepth);
             BindGPUGraphicsPipeline(pass, Specialized(pipeline));
             ReadOnlySpan<GPUTextureSamplerBinding> textures =

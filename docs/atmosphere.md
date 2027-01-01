@@ -161,7 +161,7 @@ Edges of light shafts and of lamp beams get about two pixels softer, and the gra
 
 - The fog stops at the camera depth. Without a prepass that is the opaque pass's depth, so every batch flagged `Color` counts. With a prepass, an atmosphere makes it draw every batch flagged `Color` except smoke and sky surfaces, so those batches also cast [contact shadows](sun-shadows.md#contact-shadows) while the atmosphere is on.
 - Transparent surfaces receive fog for the opaque surface behind them. Effects from the accumulation layer can [take the fog at their own distance](accumulation.md#stand-in-fog).
-- A lamp without a shadow lights the fog behind walls. Spotlight cones are always respected.
+- A lamp without a shadow lights the fog behind walls. Spotlight cones and [lamp patterns](local-lights.md#shape-the-light-of-a-lamp) are always respected.
 - The fog's own volumes cast no shadows. [Smoke made of particles](fire-and-smoke.md#let-smoke-cast-shadows) can.
 - Camera views do not draw the atmosphere. Their surfaces still receive cloud shadows.
 - The scene has one cloud layer. It repeats, but only after many clouds.

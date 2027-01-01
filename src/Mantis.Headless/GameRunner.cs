@@ -124,7 +124,8 @@ public static class GameRunner
                         {
                             focusDistance = focus.FocusDistance, focusRange = focus.FocusRange, radius = focus.Radius
                         } : null,
-                        motionBlur = scene.MotionBlur is { } blur ? new { shutter = blur.Shutter } : null
+                        motionBlur = scene.MotionBlur is { } blur ? new { shutter = blur.Shutter } : null,
+                        lensFlares = scene.LensFlares is { } flares ? new { strength = flares.Strength, sun = flares.Sun, elements = flares.Elements.Count } : null
                     };
                     canvas[view] = scene.Canvas is { } flat ? new
                     {
@@ -144,9 +145,9 @@ public static class GameRunner
                         position = new[] { l.Position.X, l.Position.Y, l.Position.Z },
                         intensity = new[] { l.Intensity.X, l.Intensity.Y, l.Intensity.Z },
                         range = l.Range, shadows = l.Shadows, scatter = l.Scatter, specular = l.Specular,
-                        layers = l.Layers, shadowLayers = l.ShadowLayers, falloff = l.Falloff,
+                        layers = l.Layers, shadowLayers = l.ShadowLayers, falloff = l.Falloff, pattern = l.Pattern?.Name, flare = l.Flare,
                         size = l.IsArea ? new[] { l.Size.X, l.Size.Y } : null,
-                        direction = l.IsSpot || l.IsArea ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
+                        direction = l.IsSpot || l.IsArea || l.Pattern != null ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
                         innerAngle = l.IsSpot ? l.InnerAngle : (float?)null,
                         outerAngle = l.IsSpot ? l.OuterAngle : (float?)null
                     }).ToArray();
@@ -414,7 +415,7 @@ public static class GameRunner
             {
                 baseColor = new[] { c.X, c.Y, c.Z, c.W }, metallic = mat.Metallic, roughness = mat.Roughness,
                 emissive = new[] { e.X, e.Y, e.Z }, translucency = new[] { mat.Translucency.X, mat.Translucency.Y, mat.Translucency.Z },
-                scatter = new[] { mat.Scatter.X, mat.Scatter.Y, mat.Scatter.Z, mat.ScatterDepth }, hair = mat.Hair, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
+                scatter = new[] { mat.Scatter.X, mat.Scatter.Y, mat.Scatter.Z, mat.ScatterDepth }, hair = mat.Hair, clearCoat = mat.ClearCoat, clearCoatRoughness = mat.ClearCoatRoughness, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
                 region = mat.Region is { } r ? new[] { r.X, r.Y, r.Z, r.W } : null
             };
         }

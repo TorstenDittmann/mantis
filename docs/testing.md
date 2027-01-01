@@ -93,6 +93,7 @@ dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
 dotnet run tests/local-lights-smoke.cs
 dotnet run tests/many-lights-smoke.cs
 dotnet run tests/area-lights-smoke.cs
+dotnet run tests/coat-pattern-flare-smoke.cs
 dotnet run tests/air-shadows-smoke.cs
 dotnet run tests/clouds-smoke.cs
 dotnet run tests/storm-effects-smoke.cs

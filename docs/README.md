@@ -64,6 +64,8 @@ New to Mantis? [Install Mantis](install.md), then read [Build your own game](pro
 
 - [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
 
+- [Lamp patterns](local-lights.md#shape-the-light-of-a-lamp) from pictures and measured IES files, on surfaces and in fog
+
 - [Image-based lighting](environment-lighting.md), [reflection probes](reflections.md), screen-space reflections and ambient occlusion
 
 - [Live indirect light](live-light.md) from probes that the GPU traces while the game runs
@@ -82,7 +84,7 @@ New to Mantis? [Install Mantis](install.md), then read [Build your own game](pro
 
 - [Fire, smoke and explosions](fire-and-smoke.md), [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 
-- [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
+- [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field, motion blur and [lens flares](post-effects.md#lens-flares)
 
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
 
@@ -122,7 +124,7 @@ New to Mantis? [Install Mantis](install.md), then read [Build your own game](pro
 
 - [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away, and [long hair that moves and collides](hair-fur-skin.md#let-hair-move)
 
-- [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
+- [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [clear coats for car paint](materials.md#cover-paint-with-a-clear-coat), [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
 
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
 

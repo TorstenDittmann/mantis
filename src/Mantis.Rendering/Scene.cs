@@ -838,6 +838,11 @@ public sealed class Scene
     /// value. Requires HdrExposure. See docs/post-effects.md#automatic-exposure.
     /// </summary>
     public AutoExposure? AutoExposure { get; set; }
+    /// <summary>
+    /// Optional flares of bright lights in the lens, for the sun and lamps with <see cref="LocalLight.Flare"/>. Requires
+    /// HdrExposure and Lighting. See docs/post-effects.md#lens-flares.
+    /// </summary>
+    public LensFlares? LensFlares { get; set; }
     /// <summary>Optional white balance, contrast, saturation, lift, gamma and gain. Requires HdrExposure.</summary>
     public ColorGrading? Grading { get; set; }
     /// <summary>Optional flow-guided ink lines after grading. Requires HdrExposure.</summary>

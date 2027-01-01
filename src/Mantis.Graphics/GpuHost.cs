@@ -479,13 +479,14 @@ public partial class GpuHost : IDisposable
                         world = DrawEffects(commands, scene, world);
                         nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, world, bloom, exposure, ExposureMap) : 0;
                         if (glow != 0) _activeEffects.Add("bloom");
+                        (glow, float glowing) = DrawFlares(commands, scene, fitCamera, glow, exposure);
                         bool graded = scene.Grading.HasValue && exposure > 0;
                         if (graded) _activeEffects.Add("grading");
                         Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
                         PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
                         var uniforms = new PostUniforms(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
-                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, _headroom, 0))
+                            new(glowing, ExposureMap != 0 ? 1 : 0, _headroom, 0))
                             {
                                 Balance = new(grade[0], grade[1], grade[2], grade[3]),
                                 Lift = new(grade[4], grade[5], grade[6], grade[7]),
@@ -1002,7 +1003,7 @@ public partial class GpuHost : IDisposable
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
                 uniforms.Layers = new(batch.Layers, near ? 1 : 0, batch.ReceiveSunShadow ? 0 : 1, _firstPerson ? 1 : 0);
-                uniforms.Fiber = mesh.Material?.HairUniform ?? default;
+                uniforms.Fiber = mesh.Material?.LayerUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 // Unlit functions ignore the metallic, roughness and occlusion factors. The first two carry
@@ -1222,6 +1223,7 @@ public partial class GpuHost : IDisposable
             _motionActive = false;
             ReleaseTemporal(pipelines: true);
             ReleaseBloom(pipeline: true);
+            ReleaseFlares(pipeline: true);
             ReleaseReflections();
             ReleaseEffects(pipeline: true);
             ReleaseViews();
