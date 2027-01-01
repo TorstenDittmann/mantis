@@ -248,11 +248,11 @@ public sealed partial class ProjectGame : MenuGame
         input = Hunter.Lamp.Tick(read ? default : input);
         input = Hunter.Bow.Tick(Hunter.Hook.Tick(read ? default : input));
         var skiff = Coast.Skiff.Of(this); skiff.Tick(this); var mine = Coast.Mine.Of(this); input = mine.Tick(this, read ? default : input); var ferry = Coast.Ferry.Of(this); ferry.Tick(this);
-        Hunter.Tick(read ? default : Still(input)); skiff.Carry(this); mine.Carry(this); ferry.Carry(this);
+        Hunter.Tick(read ? default : Chapter == Chapter.Judge && _steps ? default : Still(input)); if (Chapter == Chapter.Judge) StepBack(); skiff.Carry(this); mine.Carry(this); ferry.Carry(this);
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
-        Blade.Room.Keep(this); Blade.LastCut.Tick(this);
+        Blade.Room.Keep(this); Blade.LastCut.Tick(this); Great.Binding.Tick(this);
         if (Chapter != Chapter.Litter && Ape.Here && Ape.Mood is Mood.Reel or Mood.Stalk or Mood.Evade or Mood.Harried) Hunter.Yield(Ape.Head);
         Dog.Tick();
         Fly();
@@ -320,7 +320,7 @@ public sealed partial class ProjectGame : MenuGame
             return;
         }
         var part = (Part)which;
-        if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return; }
+        if (Chapter == Chapter.Judge) { if (Since > 90) Judge(Verdict.Killed); return; }
         if (Chapter == Chapter.Litter)
         {
             // Who looks at the face stabs the face. Everybody else hits under the collar bone, in the middle of the gap, with both eyes above it.
@@ -340,7 +340,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         Hits++; if (foe != Ape) Cue("arrow", at);
         if (foe != Ape) { float met = Running?.Met(this, foe, which, force, at) == true ? 1 : foe.Wound(which, force, at, "arrow"); if (met > 0) Stop(2); return met; }
-        if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return 1; }
+        if (Chapter == Chapter.Judge) { if (Since > 90) Judge(Verdict.Killed); return 1; }
         // Who sleeps is hit where it hurts, and who sits in a tree comes down.
         bool high = Ape.Mood is Mood.Perch or Mood.Climb; float cost = Ape.Wound((Part)which, Ape.Mood == Mood.Rest ? force * 2.4f : force, at, "arrow"); if (high && force > 6) Ape.Tumble(110);
         Stop(2); return cost;
@@ -631,17 +631,27 @@ public sealed partial class ProjectGame : MenuGame
         Cue("whimper", Ape.Head, 1.2f);
         Dog.Go(Dogs.Sit);
         Enter(Chapter.Judge, false);
-        // You step back from it into the open middle of its den, and see who comes past you out of the dark.
-        var back = Unit(Flat(Valley.Den - Ape.Feet));
-        if (Far(Valley.Den, Ape.Feet) < 1.5f) back = Unit(Flat(Hunter.Feet - Ape.Feet));
-        // Where no boulder stands between the two of you.
-        for (int i = 0; i < 12; i++)
+        // You step back from it, the short way round to where nothing stands between the two of you and the brides have room to come past you out of the dark.
+        var now = Unit(Flat(Hunter.Feet - Ape.Feet)); var open = Far(Valley.Den, Ape.Feet) < 1.5f ? now : Unit(Flat(Valley.Den - Ape.Feet)); var back = now; float least = 1e9f;
+        for (int i = 0; i < 24; i++)
         {
-            if (Free(Ape.Feet + Scale(back, 1.2f)) && Free(Ape.Feet + Scale(back, 1.8f)) && Free(Ape.Feet + Scale(back, 2.4f)) && Free(Ape.Feet + Scale(back, 3.1f))) break;
-            back = Unit(back + Scale(Right(back), .58f));
+            var (s, c) = SinCos(i * Math.Tau / 24); var way = Scale(now, c) + Scale(Right(now), s); float cost = 1 - c + .5f * (1 - Dot(way, open));
+            for (float off = 1.2f; off < 7; off += .6f) if (!Free(Ape.Feet + Scale(way, off))) cost += off < 3.2f ? 10 : .5f;
+            if (cost < least) (least, back) = (cost, way);
         }
-        Hunter.Feet = Ground.Walk(Ape.Feet + Scale(back, 3.1f), default, .34f); Ape.Ahead = back; Hunter.Face(Ape.Feet);
-        (Knelt, KneltTo) = (Ape.Feet, back);
+        (Knelt, KneltTo) = (Ape.Feet, back); _steps = true;
+    }
+
+    private bool _steps;
+    /// <summary>After the last blow the feet go back by themselves, around it to its face, and the eyes stay on it. No cut, and nobody decides before it kneels.</summary>
+    private void StepBack()
+    {
+        if (!_steps) return; var from = Flat(Hunter.Feet - Ape.Feet); float far = Length(from), rise = Math.Min(1, Since / 18f);
+        var at = Turn(Unit(from), KneltTo, .032f * rise); float left = 3.1f - far; far += Math.Clamp(left * .09f, -.05f, .05f) * rise;
+        Hunter.Feet = Ground.Walk(Hunter.Feet, Flat(Ape.Feet + Scale(at, far) - Hunter.Feet), .34f);
+        var eyes = Mix(Ape.Head, Ape.Heart, .4f) - Hunter.Eyes; double yaw = Math.Atan2(-eyes.X, -eyes.Z) - Hunter.Yaw; yaw -= Math.Round(yaw / Math.Tau) * Math.Tau;
+        Hunter.Yaw = Math.Round(Hunter.Yaw + yaw * .09 * rise, 4); Hunter.Pitch = Math.Round(Hunter.Pitch + (-.22 - Hunter.Pitch) * .05 * rise, 4);
+        if (Since > 130 || Math.Abs(left) < .04f && Dot(at, KneltTo) > .9995f) _steps = false;
     }
 
     private static bool Free(Vector3 at) => Far(Ground.Walk(at, default, .34f), at) < .01f;
@@ -668,7 +678,7 @@ public sealed partial class ProjectGame : MenuGame
 
     private void Judge(Verdict verdict)
     {
-        Verdict = verdict;
+        Verdict = verdict; VoiceTicks = 0;
         switch (verdict)
         {
             case Verdict.Killed: Bones++; Ape.Go(Mood.Dead); Cue("flesh", Ape.Heart, 1.3f); Cue("whimper", Ape.Head); break;
@@ -685,7 +695,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         Ape.Tick();
         Hunter.Tick(Since < 150 ? input with { Pressed = None, Held = None } : default);
-        Dog.Tick();
+        Dog.Tick(); Great.Binding.Tick(this);
         if (Since <= 200) return;
         // The first press lets the brush hurry, the next one leads out into the world.
         if (Fresh != "" && FreshTicks < Pages.Stamps && !Again) { if (input.Pressed != None) FreshTicks = Pages.Stamps - 1; return; }

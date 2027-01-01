@@ -25,6 +25,20 @@ static class Company
             return new Stereo(y, (double[])y.Clone()).Weave(4).L;
         }, -22, 2);
 
+        // The same nine on their mats in the open yard: no wall between, and the sky above instead of a roof.
+        book.Bed("bed_sutra_open", 1, d =>
+        {
+            var y = Rows(44, (T(149093, 4, 48).High(90).Low(3600).Even(), 1, 0), (T(149093, 52, 50).Speed(.94).High(90).Low(2800).Even(), .6, 0));
+            return new Stereo(y, (double[])y.Clone()).Weave(4).L;
+        }, -22, 2);
+        // Men who are of two minds. One hears who is angry and not what he says: each turn is two stretches of speech laid over one another, without the top on which the words stand.
+        double[] loud = [.1, 2.5, 4.75], calm = [9.9, 40.1, 47, 51.4];
+        book.Takes("argue_high", 6, (k, d) => Rows(2.5, (T(491831, loud[k % 3], 2.3).Speed(k < 3 ? .86 : .78).High(130).Low(1900).Even().Fade(.05, .25), 1, 0), (T(491831, loud[(k + 1) % 3] + .3, 1.9).Speed(.8).High(130).Low(1200).Even().Fade(.1, .3), .45, .12)), -20, 3);
+        book.Takes("argue_low", 6, (k, d) => Rows(2.5, (T(382581, calm[k % 4], 2.2).Speed(k < 4 ? .84 : .74).High(110).Low(1700).Even().Fade(.06, .3), 1, 0), (T(382581, calm[(k + 2) % 4] + .2, 1.9).Speed(.76).High(110).Low(1100).Even().Fade(.1, .3), .5, .15)), -20, 3);
+        // Two who whisper, because there is somebody on the roof.
+        double[] hush = [1.3, 2.7, 4.1, 5.3, 2.0];
+        book.Takes("monk_whisper", 5, (k, d) => Rows(2.1, (T(517868, hush[k], 1.7).Speed(k % 2 == 0 ? .84 : .92).High(700).Low(6500).Even().Fade(.05, .3), 1, 0)), -24, 3);
+
         // Under a floor on stilts the sea has a room of its own, and the boards say when it is full.
         book.Bed("bed_isa", 1, d =>
         {
