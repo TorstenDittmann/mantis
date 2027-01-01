@@ -68,7 +68,7 @@ internal static partial class All
         WhiteRoads,
         WetWoman,
         Whale,
-        Harbour, Tower,
+        Harbour, Menders, Cups, Tower,
         Strandways,
         Boiler,
         Kamakura,
