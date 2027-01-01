@@ -60,6 +60,7 @@ internal sealed class ParadePicture
         if (n.Row == 7) RoundEnds.Ready(); foreach (var a in n.All)
         {
             if (a.Lifts < -5 || a.Fell >= 1 && a.Kind is Parade.Kind.Kappa) continue; float fell = float.Lerp(a.FellBefore, a.Fell, canvas.Blend); var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = MathF.Max(float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), Peeks(n, a, canvas.Time)), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
+            var shade = n.Row == 7 ? Round.Of(n, a) : null; int first = canvas.Scene.Batches.Count, of = kasa.Count, eyes = balls.Count, hoods = baskets.Count;
             switch (a.Kind)
             {
                 case Parade.Kind.Lamp: if (_lamps.TryGetValue(a.Seed, out var lamp)) {
@@ -67,7 +68,7 @@ internal sealed class ParadePicture
                     canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.7f : n.Row == 4 ? Reading.File(n) > 0 ? 2.4f : Reading.Bright(a) * (1 - .55f * Reading.Shines(n)) : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = n.Row == 4 ? .07f : .26f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
                 } break;
                 case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, Steps(canvas.Eye, feet), _pond.Before, _pond.Now, canvas.Blend, 1); break;
-                case Parade.Kind.Armour when n.Row == 7: { var (level, reach) = Round.Of(n, a)?.Point ?? default; var aim = Vector3.Normalize(a.Ahead + new Vector3(0, .06f, 0)); _ranks.Add(new(feet, a.Ahead, 1 - fell, level, reach, .04f + .55f * bows + .5f * fell, 0, go > .02f ? went * 4.6f + .01f : 0, aim), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break; }
+                case Parade.Kind.Armour when n.Row == 7: { var (level, reach) = Round.Of(n, a)?.Point ?? default; var aim = Vector3.Normalize(a.Ahead + new Vector3(0, .06f, 0)); _ranks.Add(new RankPose(feet, a.Ahead, 1 - fell, level, reach, .04f + .55f * bows + .5f * fell, 0, go > .02f ? went * 4.6f + .01f : 0, aim).Gives(shade == null ? default : Blade.Give.Push(canvas, w, shade)), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break; }
                 case Parade.Kind.Armour:
                     // Their spears stand upright, and only the hat turns.
                     var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break;
@@ -80,6 +81,8 @@ internal sealed class ParadePicture
                 case Parade.Kind.Neck: Long(n, a, feet, canvas); break;
                 case Parade.Kind.Wet: if (fell > 0) RoundEnds.Left(canvas, a, feet, fell); if (RoundEnds.Drops(fell) >= 1) break; feet.Y -= 1.5f * RoundEnds.Drops(fell); Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, looks > .3f ? canvas.Eye : null, Bow: .22f + .2f * bows, Holds: true, Ragged: true, Years: .4f)); Arms(n, a, feet, went, canvas); break;
             }
+            // In the last round they can be hit. Umbrellas, eyes and baskets are drawn all at once further below, so each gives way in its own list.
+            if (shade != null && a.Kind != Parade.Kind.Armour && Blade.Give.Tilt(canvas, w, shade) is { } tilt) { Blade.Give.Sway(canvas, w, shade, first); foreach (var (list, from) in ((List<Instance>, int)[])[(kasa, of), (balls, eyes), (baskets, hoods)]) for (int i = from; i < list.Count; i++) list[i] = list[i] with { Model = list[i].Model * tilt }; }
         }
         if (w.Fact("dolls.coat") == "dog") Coat(w, canvas);
         _ranks.Show(canvas, "parade-men"); int k = 0; if (kasa.Count > 0) foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "parade-kasa" + k++ }); if (baskets.Count > 0) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [.. baskets]) { Id = "parade-hood" + k++ }); if (balls.Count > 0) canvas.Scene.Batches.Add(new(Eye, [.. balls]));

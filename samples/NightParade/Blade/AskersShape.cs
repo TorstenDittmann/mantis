@@ -56,7 +56,7 @@ internal static partial class AskersShape
             float u = Math.Clamp((t.Age - t.Thrown.Age + canvas.Blend) / 34, 0, 1), spin = u * 11.2f; var at = Vector3.Lerp(t.Thrown.From, t.Thrown.To + new Vector3(0, .035f, 0), u) + new Vector3(0, 2.6f * u * (1 - u), 0); var lie = Vector3.Normalize(t.Across + new Vector3(.2f, 0, .3f)); var point = Vector3.Transform(lie, Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(lie, Vector3.UnitY)), spin * (u < 1 ? 1 : 0))); Steel(canvas, Grip(at, point, Vector3.Cross(point, Vector3.UnitY) + new Vector3(1e-3f, 0, 0)), "ask-flung");
         }
         if (t.Mood == Asks.Shares && t.Ticks > 70) Meal[w.Fact("road.fourth") == "" ? 1 : 0].Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(t.Men[0].Ahead.X, t.Men[0].Ahead.Z)) * Leans(t.Cloth, t.Across));
-        foreach (var man in t.Men) Man(canvas, w, t, man);
+        foreach (var man in t.Men) { int first = canvas.Scene.Batches.Count; Man(canvas, w, t, man); Give.Sway(canvas, w, man, first); Paint.Outline(canvas, w, man, first); }
     }
     /// <summary>A place on the road, tilted as the road is.</summary>
     private static Matrix4x4 Leans(Vector3 at, Vector3 across) { float H(float x, float z) => Ground.Height(at.X + x, at.Z + z); var up = Vector3.Normalize(new(H(-.6f, 0) - H(.6f, 0), 1.2f, H(0, -.6f) - H(0, .6f))); return Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new(Vector3.Cross(Vector3.UnitY, up), 1 + up.Y))) * Matrix4x4.CreateTranslation(at with { Y = H(0, 0) }); }

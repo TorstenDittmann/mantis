@@ -85,7 +85,7 @@ internal static class Layers
         On("slam", new Layer("slam_hit", 1, 5, 120) { Priority = 4, Hush = .5f, Parts = .6f }, new Layer("sub", .85f, 4, 50) { Priority = 4, Dry = true }, new Layer("slam_dirt", .6f, 3, 40) { After = .1f });
         On("leap", new Layer("ape_grunt", .8f, 4, 70) { Throat = true }, new Layer("slam_dirt", .5f, 2, 30));
         On("fall", new Layer("ape_fall", 1, 4, 80) { Priority = 3 }, new Layer("sub", .6f, 3, 40) { Dry = true }, new Layer("leaves", .8f, 2, 30) { After = .06f });
-        On("swing", new Layer("arm_swing", .8f, 2.2f, 26) { Priority = 2 });
+        On("swing", new Layer("arm_swing", 1, 3.5f, 32) { Priority = 4, Hush = .25f });
         On("bite", new Layer("cut_wet", .8f, 2, 20), new Layer("ape_grunt", .8f, 3, 50) { Throat = true });
 
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
@@ -115,7 +115,7 @@ internal static class Layers
         On("drawer", new Layer("drawer", .55f, 1.6f, 14) { Dull = 1400 });
         On("page", new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Least = .95f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .86f, Least = .85f, Most = .949f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .72f, Most = .849f });
         On("whoosh", new Layer("blade_swing", .34f, 3, 30) { Close = true, Others = true, Parts = .85f });
-        On("whoosh-big", new Layer("blade_swing", .85f) { Close = true, Pitch = .8f }, new Layer("arm_swing", .35f) { Close = true });
+        On("whoosh-big", new Layer("blade_swing", 1) { Close = true, Pitch = .8f, Priority = 4, Hush = .3f }, new Layer("arm_swing", .35f) { Close = true });
         On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f, Parts = .85f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });
         On("block", new Layer("steel_block", .9f, 3, 60) { Priority = 4 }, new Layer("cut_weight", .7f, 3, 40) { Dry = true, Priority = 4 });
         On("saddle-gathers", new Layer("harp_wind", 1, 9, 90) { Vary = .04f, Pitch = .74f, Priority = 4, Clear = true }); On("saddle-gust", new Layer("her_wind", 1, 6, 70) { Vary = .05f, Pitch = .70f, Priority = 5, Clear = true }, new Layer("sub", .7f, 3, 40) { Dry = true }); On("saddle-board", new Layer("bast_creak", 1, 5, 60) { Pitch = .7f }); On("saddle-sinks", new Layer("roof_slides", .8f, 5, 60) { Pitch = .85f }, new Layer("snow_gives", .7f, 4, 60) { After = .5f });
@@ -162,11 +162,11 @@ internal static class Layers
         On("whistle-far", new Layer("whistle_far", 1, 60, 900) { Clear = true, Priority = 4, Hush = .3f, Vary = .01f });
         On("shake", new Layer("dog_shake", 1, 3, 45));
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
-        On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
+        On("growl", new Layer("growl", 1, 6, 60) { Priority = 4, Hush = .4f }, new Layer("growl", .8f, 5, 40) { Pitch = .8f, Priority = 2 }); On("snarl", new Layer("snarl", .85f, 5, 50) { Priority = 4, Hush = .3f });
         // Through the wind of a snowstorm: just loud enough that whoever listens learns which dog has no bell.
         On("pant-storm", new Layer("pant", 1, 4, 18) { Rest = 1.35f, Priority = 3, Clear = true }); On("bell-storm", new Layer("bell", .9f, 15, 90) { Priority = 4, Clear = true });
         On("whine", new Layer("whine", .7f, 3, 40)); On("yelp", new Layer("yelp", .8f, 3, 40) { Priority = 2 }); On("pant", new Layer("pant", 1, 1.8f, 16) { Rest = 1.35f });
-        On("whistle", new Layer("whistle", .6f) { Close = true }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
+        On("whistle", new Layer("whistle", .85f) { Close = true, Priority = 4, Hush = .5f }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
         On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26)); On("blow-hands", new Layer("blow_hands", .7f) { Close = true, Vary = .04f }); On("meow", new Layer("meow", .75f, 2, 40) { Vary = .04f }); On("hiss", new Layer("hiss", .8f, 1.8f, 24) { Priority = 1, Rest = .8f }); On("purr", new Layer("purr", .7f, .6f, 5) { Rest = 3.45f });
         On("claws", new Layer("claws", .75f, 1.6f, 22) { Vary = .05f }); On("claws-bark", new Layer("claws_bark", .85f, 3, 45) { Vary = .06f, Dull = 3000 }); On("cup-break", new Layer("cup_break", .95f, 2.5f, 40) { Priority = 4, Vary = .02f }); On("tray", new Layer("tray", .75f, 2.2f, 26));
 
@@ -207,6 +207,15 @@ internal static class Layers
         On("tower-shutter", new Layer("tower_shutter", .95f, 2, 40) { Priority = 4, Vary = .04f }); On("tower-shuts", new Layer("tower_shuts", 1, 2.5f, 60) { Priority = 4 }, new Layer("sub", .3f, 2, 20) { Dry = true });
         // The light has no sound. But the flame draws a long breath, and then for a moment the whole bay looks up.
         On("tower-shines", new Layer("burn", .6f, 2, 24) { Pitch = .6f, Hush = .9f, Priority = 4 });
+        // A swordsman who was hit hard: he catches himself, and the breath goes out of him. At the second heavy blow his blade drops its line, and for half a second he stands open. The world steps back to let one hear it.
+        On("stagger", new Layer("stagger", .9f, 5, 60) { Priority = 4, Vary = .05f }, new Layer("cloth", .6f, 3, 30) { After = .09f }, new Layer("pressed", .8f, 4, 50) { Priority = 4, After = .05f, Vary = .04f, Throat = true });
+        On("steel-drops", new Layer("steel_drops", 1, 7, 90) { Priority = 5, Clear = true, Vary = .04f, After = .07f });
+        On("opening", new Layer("pressed", 1, 6, 70) { Priority = 6, Pitch = .84f, Clear = true, Hush = .9f }, new Layer("sub", .24f, 5, 40) { Priority = 5, Pitch = 1.1f }, new Layer("arm_swing", .6f, 5, 40) { Pitch = .6f, After = .05f });
+        // A word is given, and the brush has written it. And an old woman takes the arm that is held out to her, and comes down one step.
+        On("contract-taken", new Layer("contract_taken", .5f) { Close = true, Dry = true, Vary = 0, Priority = 5, After = .35f });
+        On("arm-out", new Layer("cloth", .9f, 2.5f, 20) { Pitch = .9f }, new Layer("geta", .35f, 3, 25) { After = .75f, Pitch = .92f }, new Layer("geta", .45f, 3, 25) { After = 1.35f, Pitch = .88f });
+        On("pump-stroke", new Layer("pump_stroke", 1, 4, 45) { Vary = .04f, Priority = 4 }); On("tags-click", new Layer("wood_tap", .5f, 2.2f, 16) { Pitch = 1.7f, Vary = .2f, Clear = true }, new Layer("wood_tap", .35f, 2.2f, 16) { Pitch = 1.9f, Vary = .2f, After = .11f });
+        On("hold-drips", new Layer("drip", .9f, 6, 30) { Pitch = .74f, Vary = .08f, Clear = true });
         On("tower-lands", new Layer("hull_knock", .9f, 12, 140) { Priority = 4 }, new Layer("slam_dirt", .6f, 4, 60) { Pitch = .7f, After = .1f }, new Layer("call_child", 1, 16, 160) { Priority = 5, After = 1.1f }, new Layer("call_father", .9f, 16, 160) { Priority = 5, After = 2.6f });
         On("tower-answers", new Layer("coast_conch", 1, 60, 700) { Clear = true, Priority = 5, Vary = .02f, Pitch = .94f }, new Layer("coast_conch", .7f, 60, 700) { Clear = true, Priority = 5, After = 5.2f, Pitch = .88f }, new Layer("call_father", .9f, 34, 420) { Clear = true, Priority = 5, After = 6.4f }, new Layer("call_child", .85f, 34, 420) { Clear = true, Priority = 5, After = 8.3f }, new Layer("oars", .8f, 24, 260) { Clear = true, After = 10.4f }, new Layer("oars", .8f, 24, 260) { Clear = true, After = 12 });
         // What puts its head out of the water beside them is large and smooth. First the water runs off it, then it breathes, and it has no hurry.
@@ -249,9 +258,9 @@ internal static class Layers
         foreach (string asks in new[] { "goal-new", "goal-done", "goal-plain" }) On(asks, new Layer(asks.Replace('-', '_'), asks == "goal-plain" ? .34f : .42f) { Close = true, Dry = true, Vary = 0, Priority = 4 });
         On("tune_night", new Layer("tune_night", .55f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         // The abbot of the long wind: wings of seven metres that push the air away, a crow with the chest of a man, and the ground, which he does not like.
-        On("abbot-beat", new Layer("abbot_wings", .85f, 9, 130) { Vary = .05f, Priority = 4 }, new Layer("arm_swing", .8f, 6, 90) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });
-        On("abbot-dives", new Layer("arm_swing", 1, 8, 130) { Pitch = .42f, Priority = 5, Clear = true }, new Layer("abbot_wings", .9f, 8, 110) { Pitch = 1.25f }, new Layer("blade_swing", .6f, 6, 90) { Pitch = .5f, After = .12f });
-        On("abbot-caw", new Layer("caw", 1, 14, 260) { Pitch = .52f, Vary = .05f, Dull = 2400, Priority = 5, Clear = true }, new Layer("ape_breath", .45f, 4, 60) { Pitch = 1.25f });
+        On("abbot-beat", new Layer("abbot_wings", .85f, 9, 130) { Vary = .05f, Priority = 4, Hush = .3f }, new Layer("arm_swing", 1, 9, 110) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });
+        On("abbot-dives", new Layer("arm_swing", 1, 8, 130) { Pitch = .42f, Priority = 5, Clear = true, Hush = .5f }, new Layer("abbot_wings", 1, 12, 130) { Pitch = 1.25f }, new Layer("blade_swing", .6f, 6, 90) { Pitch = .5f, After = .12f });
+        On("abbot-caw", new Layer("caw", 1, 14, 260) { Pitch = .52f, Vary = .05f, Dull = 3600, Priority = 5, Clear = true, Hush = .6f }, new Layer("caw", .9f, 14, 200) { Pitch = .78f, Vary = .05f, Dull = 3000, Priority = 5, Clear = true }, new Layer("ape_breath", .45f, 4, 60) { Pitch = 1.25f });
         On("abbot-falls", new Layer("trunk", .9f, 7, 110) { Pitch = .9f, Priority = 5, Hush = .4f }, new Layer("wings", 1, 7, 90) { Pitch = .5f }, new Layer("leaves", 1, 5, 60) { After = .06f }, new Layer("leaves", .6f, 4, 50) { After = .5f, Pitch = 1.2f }, new Layer("sub", .55f, 4, 40));
         On("nightingale", new Layer("nightingale", .9f, 14, 160) { Vary = .02f, Dull = 5000 }); On("caw", new Layer("caw", .9f, 9, 220) { Vary = .05f, Dull = 2600 }); On("wings", new Layer("wings", .8f, 4, 50) { Vary = .08f });
 

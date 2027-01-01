@@ -44,7 +44,7 @@ internal sealed class Hanzaki : Foe
     /// <summary>How long it lies there after a snap. With every cut in the neck there it gets up sooner; a voice lets it forget that.</summary>
     public bool Twice => Half && !_again && !_met && Since < 22 && !Patient;
     public int Lain => Math.Max(40, After - 15 * _wary); private bool _again; private int _wary, _empty; private Vector3 _lead;
-    public override bool Treads => false; public override bool Fills => Mood is not (Deep.Dives or Deep.Bursts); public override float Force => Patient ? .7f : 1.4f; public override Vector3 Head => Mix(Body[Skull].A, Body[Skull].B, .5f); public override Vector3 Heart => Mix(Body[Throat].A, Body[Throat].B, .5f);
+    public override bool Treads => false; public override float Apart => Mood is Deep.Snaps or Deep.Draws ? Blade.Room.Skin : Health < 14 ? .95f : .55f; public override bool Fills => Mood is not (Deep.Dives or Deep.Bursts); public override float Force => Patient ? .7f : 1.4f; public override Vector3 Head => Mix(Body[Skull].A, Body[Skull].B, .5f); public override Vector3 Heart => Mix(Body[Throat].A, Body[Throat].B, .5f);
     public override bool Hard(int part) => part == Skull && Wears_ && !Bare;
     /// <summary>The bell covers its nape and not its neck. Whoever stands beside or behind the mouth of the bell cuts the neck, whoever stands before it strikes bronze.</summary>
     private bool Bare => Open && (Mood is Deep.Sings or Deep.Gulps or Deep.Reels || Dot(Flat(_w.Hunter.Feet - Head), Ahead) < .45f); public override bool Reachable => Mood is not (Deep.Gone or Deep.Waits or Deep.Home);
