@@ -36,7 +36,10 @@ internal static class Menders
     internal const string Mends = "ferryman/tnet", Hears = "ferryman/snet";
     internal static (Vector3 At, Vector3 Toward) Seat(int who) { var at = Fire + (who == 0 ? new Vector3(-.15f, 0, -1.02f) : new(1.08f, 0, .12f)); return (Home.On(at.X, at.Y, at.Z), Home.On(Fire.X, at.Y, Fire.Z)); }
     /// <summary>Whether they are at home: always, but for the day, when they are out, and for the hours of a dry dusk, when they sit before the door.</summary>
-    internal static bool In(ProjectGame w) => w.Hour is > 20.6f or < 7.0f || !Folk.Bailed.Rows(w) || (w.Hour > 16.9f ? Skies.Air.Over(w, Coast.Bay.Village).Rain > .2f : !Folk.Bailed.Out(w, 0));
+    internal static bool In(ProjectGame w) => w.Hour is > 20.6f or < 7.0f || !Folk.Bailed.Rows(w) || (w.Hour > 17.36f ? Folk.Bailed.GoneIn(w) : w.Hour > 16.9f ? Skies.Air.Over(w, Coast.Bay.Village).Rain > .2f : !Folk.Bailed.Out(w, 0));
+    /// <summary>In the middle of the door, and how high one stands on the way through it: on the sand, on the three steps, or on the boards.</summary>
+    internal static Vector3 Step => Home.On(Door, 0, Z);
+    internal static float Level(Vector3 at) { var p = Local(at); float ground = Ground.Height(at.X, at.Z), boards = Home.On(0, F, 0).Y; return Abs(p.X) > X + .2f || p.Z < -Z - .2f || p.Z > Z + 2.1f ? ground : ground + (boards - ground) * Math.Clamp((Z + 2.1f - p.Z) / 1.05f, 0, 1); }
     private const string Fact = "door.menders";
     /// <summary>Whether the door stands open. Whoever goes in or out sets it, see <see cref="Slide"/>.</summary>
     internal static bool Open(ProjectGame w) => w.Fact(Fact) == "open";
@@ -227,6 +230,6 @@ internal static class Menders
         var at = Home.Place; if (far < 60) { Leaf.Draw(canvas, Matrix4x4.CreateTranslation(Door + _slid * 1.02f, F, Z - .085f) * at, moves: true); Pull.Draw(canvas, Matrix4x4.CreateRotationZ(.03f * Sin(canvas.Time * 1.1f) + swing * .2f) * Matrix4x4.CreateTranslation(Grip) * at, moves: true); if (w.Fact("menders.net") == "given") Squids.Draw(canvas, Matrix4x4.CreateTranslation(Gift) * at); }
         _smoke ??= new(EffectLibrary.Smoke(.42f, .34f).Layers[0].Effect, 71, Home.On(Harbour.Reed(0).Top, Harbour.Reed(0).Gable + .4f, 0), 0); _smoke.Advance(canvas.Time); _smoke.Draw(canvas.Scene); if (far > 16) return;
         Hung.Draw(canvas, Matrix4x4.CreateScale(1.45f) * Matrix4x4.CreateRotationX(swing) * Matrix4x4.CreateTranslation(Bell) * at, moves: true); for (int i = 0; i < Knots(w); i++) Patch[i].Draw(canvas, at);
-        if (!In(w)) return; for (int i = 0; i < 2; i++) { var (seat, toward) = Seat(i); var to = Vector3.Normalize((toward - seat) with { Y = 0 }); Folk.People.Draw(canvas, new((i == 0 ? Mends : Hears) + "/home", seat, to, i == 0 ? null : Seat(0).At + new Vector3(0, .8f, 0), true, Does: i == 0 ? Folk.Work.Mends : Folk.Work.None, Hears: i == 1, Within: true)); }
+        if (!In(w)) return; for (int i = 0; i < 2; i++) { if (Folk.Bailed.Walks(w, i)) continue; var (seat, toward) = Seat(i); var to = Vector3.Normalize((toward - seat) with { Y = 0 }); Folk.People.Draw(canvas, new((i == 0 ? Mends : Hears) + "/home", seat, to, i == 0 ? null : Seat(0).At + new Vector3(0, .8f, 0), true, Does: i == 0 ? Folk.Work.Mends : Folk.Work.None, Hears: i == 1, Within: true)); }
     }
 }
