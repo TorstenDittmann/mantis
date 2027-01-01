@@ -35,12 +35,12 @@ internal static partial class Landmarks
     public static bool Bare(Vector3 p)
     {
         var o = new Vector2(p.X, p.Z); bool In(int spot, float far) => Vector2.DistanceSquared(o, Spots[spot].At) < far * far;
-        if (In(Crow, .7f) || In(Carps, 1.1f) || In(Lamp, 3.2f) || In(Snow, 3.4f)) return true; foreach (var at in Stair) if (Vector2.DistanceSquared(o, at) < .7f) return true;
+        if (In(Crow, .7f) || In(Carps, 1.1f) || In(Lamp, 3.2f) || In(Snow, 3.4f) || Vector2.DistanceSquared(o, Second) < 2.3f) return true; foreach (var at in Stair) if (Vector2.DistanceSquared(o, at) < .7f) return true;
         return Vector2.DistanceSquared(o, Spots[Gate].At + Across * (Half * Tall)) < 1.4f || Vector2.DistanceSquared(o, Spots[Gate].At - Across * (Half * Tall)) < 1.4f;
     }
     public static void Solids(Plan plan)
     {
-        var foot = Foot.Value; plan.Post(foot[Crow], .35f, 14); plan.Post(foot[Carps], .5f, Mast); plan.Post(foot[Wheel], .2f, 8); plan.Post(foot[Lamp], 2.1f, 6); plan.Post(foot[Snow], 2.75f, 7);
+        var foot = Foot.Value; plan.Post(foot[Crow], .35f, 14); plan.Post(foot[Carps], .5f, Mast); plan.Post(foot[Wheel], .2f, 8); plan.Post(foot[Lamp], 2.1f, 6); plan.Post(foot[Snow], 2.75f, 7); plan.Post(Ground.On(new(Second.X, 0, Second.Y)), 1.3f, 2.4f);
         foreach (int s in (int[])[-1, 1]) plan.Post(foot[Gate] + new Vector3(Across.X * Half * Tall * s, 0, Across.Y * Half * Tall * s), .82f, 14); foreach (var at in Small.Value) plan.Post(at, .42f, 2.2f);
     }
 
@@ -85,13 +85,18 @@ internal static partial class Landmarks
         void Beam(Look look, float low, float high, float deep, float reach, float slope) { float Up(float u) { float x = MathF.Abs(u * 2 - 1); return .62f * x * x * x; } float X(float u, float y) => (u * 2 - 1) * (reach + slope * (y - low)); foreach (int s in (int[])[-1, 1]) { m.Sheet(look, (u, v) => { float y = float.Lerp(low, high, v); return new(X(u, y), y + Up(u) * (.75f + .5f * v), s * deep); }, 15, 1, new(0, 0, s), (u, v) => new(u * reach * 2, v * .5f)); m.Sheet(look, (u, v) => { float y = s > 0 ? high : low; return new(X(u, y), y + Up(u) * (s > 0 ? 1.25f : .75f), (v * 2 - 1) * deep); }, 15, 1, new(0, s, 0), (u, v) => new(u * reach * 2, v * deep * 2)); m.Quad(look, new(X(s > 0 ? 1 : 0, low), low + Up(0) * .75f, -deep), new(X(s > 0 ? 1 : 0, low), low + Up(0) * .75f, deep), new(X(s > 0 ? 1 : 0, high), high + Up(0) * 1.25f, deep), new(X(s > 0 ? 1 : 0, high), high + Up(0) * 1.25f, -deep), new(s, 0, 0), new(.8f, .8f, .8f, 1), default, new(1, 0), new(1, 1), new(0, 1)); } }
         Beam(Looks.Bar, 9.96f, 10.52f, .34f, Half + 1.5f, .35f); Beam(Looks.Black, 10.53f, 10.98f, .46f, Half + 1.9f, .45f);
         m.Box(Looks.Black, new(1.15f, 1.55f, .22f), new Vector3(0, 9.2f, .10f)); m.Box(Looks.Cedar, new(.9f, 1.3f, .30f), new Vector3(0, 9.2f, .10f), new(1.3f, 1.1f, .8f));
+        // The paint has faded in broad strokes, most where the sun comes from.
+        m.Tone((look, at, _) => look != Looks.Bar ? Vector3.One : new Vector3(.72f, .80f, .80f) * (.72f + .50f * Dice((int)(at.Y * 2.7f + 9) * 7 + (int)(at.X * 1.9f + 40) * 3 + (at.Z > 0 ? 1 : 0), 51)));
+    }, 8) { Plain = 90, Casts = 0b0111 };
+
+    /// <summary>What hangs in it until something else does.</summary>
+    private static readonly House Blessed = new("sign-gate-rope", (m, _, _) =>
+    {
         // A rope as thick as an arm, with white paper: whoever walks below it walks on somebody's ground.
         Vector3 Line(float t) => new((t * 2 - 1) * (Half - .75f), 7.35f - .95f * 4 * t * (1 - t), .30f); m.Tube(Looks.Rope, [.. Enumerable.Range(0, 15).Select(i => Line(i / 14f))], t => .10f + .20f * MathF.Sin(MathF.PI * t), null, 8, (t, a) => 1 + .13f * MathF.Sin(a * 2 + t * 40), 3, true);
         for (int i = 0; i < 4; i++) { var top = Line((i + 1) / 5f) - new Vector3(0, .2f, 0); for (int k = 0; k < 4; k++) { float x = (k % 2 == 0 ? 1 : -1) * .16f; m.Quad(Looks.Paper, top + new Vector3(x - .22f, -.42f * k, .04f * k), top + new Vector3(x + .22f, -.42f * k, .04f * k), top + new Vector3(x + .22f, -.42f * k - .46f, .04f * k + .02f), top + new Vector3(x - .22f, -.42f * k - .46f, .04f * k + .02f), Vector3.UnitZ, new(1.25f, 1.25f, 1.25f, 1), default, new(.3f, 0), new(.3f, .4f), new(0, .4f)); } }
         for (int i = 0; i < 3; i++) { float x = (i - 1) * 1.4f; m.Tube(Looks.Straw, [Line(.5f + (i - 1) * .16f), Line(.5f + (i - 1) * .16f) - new Vector3(0, .8f, 0)], t => .06f + .13f * t, new(1.3f, 1.1f, .8f), 6); }
-        // The paint has faded in broad strokes, most where the sun comes from.
-        m.Tone((look, at, _) => look != Looks.Bar ? Vector3.One : new Vector3(.72f, .80f, .80f) * (.72f + .50f * Dice((int)(at.Y * 2.7f + 9) * 7 + (int)(at.X * 1.9f + 40) * 3 + (at.Z > 0 ? 1 : 0), 51)));
-    }, 8) { Plain = 90, Casts = 0b0111 };
+    }, 6) { Plain = 90, Casts = 0b0111 };
 
     // ------------------------------ the carps
 
@@ -125,11 +130,12 @@ internal static partial class Landmarks
     // ------------------------------ the wheels for the wind
 
     private const float Stick = 2.5f;
-    private static readonly House Blades = new("sign-wheel", (m, _, _) =>
+    private static readonly House Blades = Vanes("sign-wheel", []), Torn = Vanes("sign-wheel-torn", [1, 2, 5]), Cane = new("sign-stick", (m, _, _) => { m.Bamboo(Looks.Bamboo, new(0, -.4f, 0), new(0, Stick + .12f, 0), .036f, null, 7); m.Tube(Looks.Bamboo, [new(0, Stick, -.08f), new(0, Stick, .20f)], _ => .018f, null, 5); }, 1.6f);
+    private static House Vanes(string name, int[] gone) => new(name, (m, _, _) =>
     {
-        for (int k = 0; k < 8; k++) { float a = k * MathF.Tau / 8; m.Sheet(Cloth, (u, v) => { float t = a + .80f * u * (1 - .15f * v), r = v * (1 - .22f * u); return new(MathF.Cos(t) * r, MathF.Sin(t) * r, .02f + .34f * u * v * (1 - .35f * v)); }, 3, 3, Vector3.UnitZ, (u, v) => new(u * .8f, v), (u, v) => { float tone = k % 2 == 0 ? 1.05f : .72f; return new(k % 4 == 3 ? new Vector3(2.2f) : new(tone * (1.15f - .45f * u)), 1); }); }
+        for (int k = 0; k < 8; k++) { if (gone.Contains(k)) { float b = k * MathF.Tau / 8; m.Tube(Looks.Bamboo, [new(0, 0, .03f), new(MathF.Cos(b) * .9f, MathF.Sin(b) * .9f, .03f)], _ => .012f, null, 4); continue; } float a = k * MathF.Tau / 8; m.Sheet(Cloth, (u, v) => { float t = a + .80f * u * (1 - .15f * v), r = v * (1 - .22f * u); return new(MathF.Cos(t) * r, MathF.Sin(t) * r, .02f + .34f * u * v * (1 - .35f * v)); }, 3, 3, Vector3.UnitZ, (u, v) => new(u * .8f, v), (u, v) => { float tone = k % 2 == 0 ? 1.05f : .72f; return new(k % 4 == 3 ? new Vector3(2.2f) : new(tone * (1.15f - .45f * u)), 1); }); }
         m.Turned(Looks.Black, new(0, 0, .05f), [new(.10f, 0), new(.09f, .10f), new(0, .15f)], null, 8, Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2));
-    }, 1.1f) { Throws = false }, Cane = new("sign-stick", (m, _, _) => { m.Bamboo(Looks.Bamboo, new(0, -.4f, 0), new(0, Stick + .12f, 0), .036f, null, 7); m.Tube(Looks.Bamboo, [new(0, Stick, -.08f), new(0, Stick, .20f)], _ => .018f, null, 5); }, 1.6f);
+    }, 1.1f) { Throws = false };
     private static readonly Lazy<(Vector3 Foot, float Size, float Turn, int Color)[]> Wheels = new(() => [.. Enumerable.Range(0, 19).Select(i =>
     {
         // The great one, and those that children stuck into the ground around it.
@@ -163,7 +169,7 @@ internal static partial class Landmarks
         Arm(1, new(2.0f, 3.4f, .3f), new(4.3f, 5.2f, .9f)); Arm(-1, new(-2.0f, 3.4f, .3f), new(-4.1f, 4.4f, 1.0f));
     }, 5) { Plain = 70, Casts = 0b0111 };
 
-    public static IEnumerable<Action> Parts() { foreach (var house in (House[])[Straw, Bars, .. Body, Eye, Pole, Blades, Cane, Toro, Man, Afar.Lantern, Hide, Likeness, Strings, Streamer, Bib]) yield return () => { while (house.Ahead()) { } }; }
+    public static IEnumerable<Action> Parts() { foreach (var house in (House[])[Straw, Bars, .. Body, Eye, Pole, Blades, Cane, Toro, Man, Afar.Lantern, Hide, Likeness, Strings, Streamer, Bib, Torn, Blessed, Umbrellas, Ladles, Cloths, Ropes, Dolls, Began, Wife, Icicles, Girl]) yield return () => { while (house.Ahead()) { } }; }
 
     // ---------------------------------------------------------------- the picture
 
@@ -180,7 +186,7 @@ internal static partial class Landmarks
         void Hang(Vector3 at, float size, int copy) { if (Vector3.Distance(canvas.Eye, at) > 260) return; Afar.Lantern.Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(.05f * MathF.Sin(t * .8f + copy)) * Matrix4x4.CreateRotationZ(.05f * MathF.Sin(t * .7f + copy * 2)) * Matrix4x4.CreateTranslation(at), RenderPass.Color, false, 100 + copy, .3f + 1.5f * dark); if (dark > 0 && Wayside.Burning(canvas, at - new Vector3(0, .55f * size, 0), .42f * size, .010f, 1.5f * dark, copy) is { } one) _lit.Add(one); }
 
         if (Seen(Crow, 14, 600)) { var at = Stands(Crow, Toward(Crow, 0)); Straw.Draw(canvas, at); Worn(w)?.Draw(canvas, at); Hang(Vector3.Transform(new(4.7f, 8.3f, .3f), at), 2.2f, 0); Shine(Vector3.Transform(new(3.4f, 8.4f, 3.4f), at), 15, 17); }
-        if (Seen(Gate, 15, 700)) { var at = Stands(Gate, MathF.Atan2(-Across.Y, Across.X), Tall); Bars.Draw(canvas, at); foreach (int s in (int[])[-1, 1]) Hang(Vector3.Transform(new(s * 2.9f, 6.35f, .1f), at), 2.2f, 2 + s); foreach (int s in (int[])[-1, 1]) Shine(Vector3.Transform(new(0, 6.2f, s * 2.6f), at), 13, 17); }
+        if (Seen(Gate, 15, 700)) { var at = Stands(Gate, MathF.Atan2(-Across.Y, Across.X), Tall); Bars.Draw(canvas, at); Hangs(canvas, w, at); foreach (int s in (int[])[-1, 1]) Hang(Vector3.Transform(new(s * 2.9f, 6.35f, .1f), at), 2.2f, 2 + s); foreach (int s in (int[])[-1, 1]) Shine(Vector3.Transform(new(0, 6.2f, s * 2.6f), at), 13, 17); }
         if (Seen(Carps, 30, 800))
         {
             Pole.Draw(canvas, Stands(Carps, .4f)); foreach (var list in _links) list.Clear(); _eyes.Clear(); int flying = Flying(w); float blows = 2.75f + .20f * MathF.Sin(t * .23f), high = Mast - 1.3f;
@@ -199,8 +205,9 @@ internal static partial class Landmarks
         if (Seen(Wheel, 14, 600))
         {
             _wheels.Clear(); _canes.Clear(); float look = Toward(Wheel, 5); var all = Wheels.Value; bool near = Vector3.Distance(canvas.Eye, foot[Wheel]) < 260;
-            for (int i = 0; i < (near ? all.Length : 1); i++) { var (at, size, turn, color) = all[i]; float gust = t * 1.3f + .9f * MathF.Sin(t * .31f + i) + .4f * MathF.Sin(t * .83f + i * 2); var stand = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(look + turn) * Matrix4x4.CreateTranslation(at); if (i == 0) Cane.Draw(canvas, stand); else _canes.Add(new(stand, Vector4.One)); _wheels.Add(new(Matrix4x4.CreateRotationZ(-gust * (i == 0 ? .7f : 1.6f) / MathF.Sqrt(size) + i) * Matrix4x4.CreateTranslation(0, Stick, .17f) * stand, new Vector4(Papers[color], 1))); }
-            Blades.Many(canvas, [.. _wheels], "turn"); if (_canes.Count > 0) Cane.Many(canvas, [.. _canes], "stand"); var to = new Vector3(MathF.Sin(look), 0, MathF.Cos(look)); Hang(foot[Wheel] + to * .5f + new Vector3(0, 4.9f, 0), 1.7f, 6); Shine(foot[Wheel] + to * 3.4f + new Vector3(0, 6.2f, 0), 15, 17);
+            string apes = w.Fact("sign.now.wheel"); bool torn = apes == "killed", tied = apes == "bound"; Around(canvas, apes, Stands(Wheel, look));
+            for (int i = 0; i < (near ? all.Length : 1); i++) { var (at, size, turn, color) = all[i]; float gust = tied && i == 0 ? .4f + .03f * MathF.Sin(t * 1.9f) : t * 1.3f + .9f * MathF.Sin(t * .31f + i) + .4f * MathF.Sin(t * .83f + i * 2); var stand = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(look + turn) * Matrix4x4.CreateTranslation(at); if (i == 0) Cane.Draw(canvas, stand); else _canes.Add(new(stand, Vector4.One)); if (torn && i % 3 != 0) continue; _wheels.Add(new(Matrix4x4.CreateRotationZ(-gust * (i == 0 ? .7f : 1.6f) / MathF.Sqrt(size) + i) * Matrix4x4.CreateTranslation(0, Stick, .17f) * stand, new Vector4(Papers[color], 1))); }
+            if (torn) { Torn.Many(canvas, [_wheels[0]], "turn"); _wheels.RemoveAt(0); } if (_wheels.Count > 0) Blades.Many(canvas, [.. _wheels], "turn"); if (_canes.Count > 0) Cane.Many(canvas, [.. _canes], "stand"); var to = new Vector3(MathF.Sin(look), 0, MathF.Cos(look)); Hang(foot[Wheel] + to * .5f + new Vector3(0, 4.9f, 0), 1.7f, 6); Shine(foot[Wheel] + to * 3.4f + new Vector3(0, 6.2f, 0), 15, 17);
         }
         void Lit(Vector3 at, float size, float yaw, int copy, float reach, bool burns = true)
         {
@@ -208,7 +215,7 @@ internal static partial class Landmarks
             if (size > 1.5f) { foreach (int s in (int[])[-1, 1]) Shine(flame + new Vector3(-2.6f, .4f, 2.2f * s), 11, 17); } else if (Vector3.Distance(canvas.Eye, at) < 170) canvas.Lights.Add(LocalLight.Point(flame + new Vector3(0, .25f, 0), warm * (2.6f * dark), 9, false) with { Falloff = 1.4f });
         }
         Lit(foot[Lamp], Large, .3f, 0, 600); for (int i = 0; i < Small.Value.Length; i++) Lit(Small.Value[i], .95f + .15f * Dice(i, 41), Dice(i, 42), 1 + i, 260, i < Burning(w));
-        if (Seen(Snow, 9, 600)) { var at = Stands(Snow, Toward(Snow, 7)); Man.Draw(canvas, at); Hang(Vector3.Transform(new(4.35f, 5.0f, .95f), at), 2.1f, 7); Shine(Vector3.Transform(new(3.6f, 5.2f, 3.8f), at), 16, 18); }
+        if (Seen(Snow, 9, 600)) { var at = Stands(Snow, Toward(Snow, 7)); Man.Draw(canvas, at); Follows(canvas, w, at, Toward(Snow, 7)); Hang(Vector3.Transform(new(4.35f, 5.0f, .95f), at), 2.1f, 7); Shine(Vector3.Transform(new(3.6f, 5.2f, 3.8f), at), 16, 18); }
         Wayside.Flames(canvas, _lit, "sign-flames");
     }
 
@@ -219,7 +226,7 @@ internal static partial class Landmarks
         if (w.Chapter != Chapter.Free) yield break; var from = w.Hunter.Feet; var foot = Foot.Value; if (News(w, from) is { } news) yield return news;
         for (int i = 0; i < foot.Length; i++)
         {
-            string id = "sign." + i; if (Far(from, foot[i]) > 7 || w.Fact(id) != "") continue; var at = i == Gate ? foot[i] + new Vector3(Across.X * Half * Tall, 0, Across.Y * Half * Tall) : foot[i]; float off = i switch { Crow => .4f, Gate => .9f, Carps => .75f, Wheel => .2f, Lamp => 2.0f, _ => 2.7f }; var to = Flat(from - at); if (to.X * to.X + to.Z * to.Z < .01f) to = new(1, 0, 0); at += Scale(Unit(to), off) + new Vector3(0, 1.25f, 0); if (Far(from, at) > 4) continue;
+            string id = "sign." + i; if (Far(from, foot[i]) > 7 || w.Fact(id) != "" || Beside(i, from) is not { } at) continue;
             var (text, sound, says) = i switch
             {
                 Crow => ("Look up into his face", "cloth", "Someone has written the face with letters. Below the hem hang small wooden tags: the names of all who helped to stuff him."),
@@ -233,7 +240,14 @@ internal static partial class Landmarks
         }
     }
 
-    /// <summary>sign:crow, sign:gate, sign:carps, sign:wheel, sign:lamp and sign:snow, some steps before each of them. With sign:crow:killed, bound or settled, sign:carps:6 and sign:lamp:4 as they are after that.</summary>
+    /// <summary>The point of a landmark that the hands reach from here, or nothing.</summary>
+    private static Vector3? Beside(int i, Vector3 from)
+    {
+        var at = Foot.Value[i] + (i == Gate ? new Vector3(Across.X * Half * Tall, 0, Across.Y * Half * Tall) : default); float off = i switch { Crow => .4f, Gate => .9f, Carps => .75f, Wheel => .2f, Lamp => 2.0f, _ => 2.7f };
+        var to = Flat(from - at); if (to.X * to.X + to.Z * to.Z < .01f) to = new(1, 0, 0); at += Scale(Unit(to), off) + new Vector3(0, 1.25f, 0); return Far(from, at) > 4 ? null : at;
+    }
+
+    /// <summary>sign:crow, sign:gate, sign:carps, sign:wheel, sign:lamp and sign:snow, some steps before each of them. With killed, bound or settled behind the crow, the gate, the wheel or the snow, sign:carps:6 and sign:lamp:4 as they are after that.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         Set(w, words); int i = Math.Max(0, Array.IndexOf(["crow", "gate", "carps", "wheel", "lamp", "snow"], words.Length > 1 ? words[1] : "crow")); var eye = Eyes.First(e => e.Spot == i).Eye; var to = eye - Spots[i].At; to /= MathF.Sqrt(to.X * to.X + to.Y * to.Y); float far = i == Carps ? 30 : 19;
