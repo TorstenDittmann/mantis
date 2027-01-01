@@ -18,7 +18,7 @@ internal static class Waded
     /// <summary>Whether Mei is at the water now, and so neither with her mother's bucket nor at the gate.</summary>
     public static bool Has(ProjectGame w) => Lane.Free(w) && !Hounds.Fort.Out(w, "kichi") && (Fears(w) ? w.Hour is > 6.4f and < 17.8f : Plays(w));
     /// <summary>In the hours when it is warm. They come and go while nobody is close enough to see it.</summary>
-    public static bool Plays(ProjectGame w) => !Fears(w) && !Hounds.Fort.Out(w, "kichi") && Answers.How(w, Hunt) != "" && Of(w).On && w.Hour is > 11.5f and < 18.2f;
+    public static bool Plays(ProjectGame w) => !Fears(w) && !Pasted.Fears(w) && !Hounds.Fort.Out(w, "kichi") && Answers.How(w, Hunt) != "" && Of(w).On && w.Hour is > 11.5f and < 18.2f;
     /// <summary>Who of those with a name is in the channel and not where they are on other days.</summary>
     public static bool Out(ProjectGame w, string id) => id is "kichi" or "suzu" && Plays(w) && Free(w) && Answers.How(w, Hunt) is "killed" or "settled" && (id == "kichi" || With(w));
     /// <summary>Suzu is only ever there when somebody has made it so that she may be.</summary>

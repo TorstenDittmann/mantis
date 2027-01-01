@@ -38,6 +38,30 @@ internal sealed class Waters
         var sorted = scene.Batches.GetRange(from, scene.Batches.Count - from).OrderBy(b => b.Mesh.Shading?.State.Order ?? 0).ToArray(); scene.Batches.RemoveRange(from, sorted.Length); scene.Batches.AddRange(sorted);
     }
 
+    /// <summary>
+    /// A mirror draws the whole world once more, also where its water lies behind a bank. So one walks outward over the land on every side that the picture shows, and a mirror of which one meets no water is left out.
+    /// Trees and houses do not count, only the land. A mirror that does not lie over low land, such as a wet floor, stays.
+    /// </summary>
+    public static void Mirrors(Scene scene, Vector3 eye) { if (scene.LiveReflections.Count > 0) scene.LiveReflections.RemoveAll(one => one.IsFloor && !Shown(one, eye, scene.ViewProjection)); }
+    internal static bool Shown(LiveReflection one, Vector3 eye, in Matrix4x4 view)
+    {
+        // In a cave or a cellar the land says nothing.
+        const int Sides = 160, Steps = 30; float level = one.Center.Y, drop = level - eye.Y; if (drop >= 0 || Woods.Heights.At(eye.X, eye.Z) > eye.Y) return true;
+        float over = Vector2.Distance(Vector2.Abs(new(eye.X - one.Center.X, eye.Z - one.Center.Z)), new(-one.Extents.X, -one.Extents.Z)), grows = MathF.Pow(MathF.Max(over, 2), 1f / Steps);
+        // A little more than the picture, because what comes into it has to be there already.
+        static bool In(Vector4 c) => c.W > 0 && MathF.Abs(c.X) < 1.1f * c.W + .5f && MathF.Abs(c.Y) < 1.1f * c.W + .5f;
+        for (int i = 0; i < Sides; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / Sides); if (!In(Vector4.Transform(new Vector3(eye.X + cos * over, level, eye.Z + sin * over), view)) && !In(Vector4.Transform(new Vector3(eye.X + cos * 6, level, eye.Z + sin * 6), view))) continue;
+            float rise = float.NegativeInfinity, far = 1; for (int k = 0; k <= Steps; k++, far *= grows)
+            {
+                var at = new Vector3(eye.X + cos * far, level, eye.Z + sin * far); float land = Woods.Heights.At(at.X, at.Z);
+                if (land < level && drop / far > rise && MathF.Abs(at.X - one.Center.X) < one.Extents.X && MathF.Abs(at.Z - one.Center.Z) < one.Extents.Z && In(Vector4.Transform(at, view))) return true; rise = MathF.Max(rise, (land - eye.Y) / far);
+            }
+        }
+        for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) if (Woods.Heights.At(one.Center.X + one.Extents.X * i / 4.5f, one.Center.Z + one.Extents.Z * j / 4.5f) < level) return false; return true;
+    }
+
     /// <summary>The sea stands at another height. After a jump, such as a night of sleep, it is there at once.</summary>
     private static void Falls(Water water, float to) { bool jump = MathF.Abs(water.Level - to) > .02f; water.Level = to; if (jump) water.Step(); }
 

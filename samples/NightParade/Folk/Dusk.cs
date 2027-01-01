@@ -48,7 +48,7 @@ internal static class Dusk
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) { Games.Remove(w); }
     /// <summary>How far a door stands open because somebody of the house comes home.</summary>
-    public static float Width(ProjectGame w, int house) => Games.TryGetValue(w, out var n) && n.Doors.TryGetValue(house, out int until) && until - w.Tick is > 0 and <= 45 ? .62f : Dimmed.Width(w, house);
+    public static float Width(ProjectGame w, int house) => Games.TryGetValue(w, out var n) && n.Doors.TryGetValue(house, out int until) && until - w.Tick is > 0 and <= 45 ? .62f : MathF.Max(Dimmed.Width(w, house), Pasted.Width(w, house));
 
     private static float S(Vector3 p) => Dot(p - Tale.Wake.On(0, 0), Tale.Wake.Along);
     /// <summary>The next point on the way to somewhere in the street: along its middle, round the maple, and across only when one is there.</summary>
