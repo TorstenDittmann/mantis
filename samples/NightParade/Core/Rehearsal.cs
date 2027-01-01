@@ -43,6 +43,8 @@ public sealed partial class ProjectGame
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet. Only what Art/looks.cs shows to bring a program: each stage costs everybody a quarter of a second at the first start.
+        ("argued@10", false, [20]),
+        ("argued:settled@10", false, [20]),
         ("morning:helm:mat@21.5", false, [20]),
         ("morning:pail:both@8", false, [20]),
         ("millhouse:bound@18.2", false, [30]),
