@@ -52,7 +52,7 @@ public sealed partial class ProjectGame
         Hounds.Nozuchi.Hear(this, name, at, strength);
         // Whoever stands at the oar goes along with the boat, but does not walk.
         if (name == "foot" && Coast.Mine.Of(this).Aboard) return;
-        (name, strength) = _meets.Of(this, name, at, strength); if (name == "last-blow") _ended = _ear;
+        (name, strength) = _meets.Of(this, name, at, strength); if (name == "last-blow") { _ended = _ear; _score.Won(); }
         var layers = Layers.For(name == "foot" ? _rooms.Sole(this) : name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
         // Your own body sounds in your ears, not in front of you.
         float far = Length(at - Hunter.Eyes), wall = -1; 
@@ -125,7 +125,7 @@ public sealed partial class ProjectGame
         // The ape has gone down on its knees. A second of nothing, then its voice, and only then somebody else's.
         if (Chapter == Chapter.Judge && was != Chapter.Judge && _ear > 9 && _ear - _ended > 120) Cue("last-blow", Ape.Heart); if (Chapter == Chapter.Judge && _ear - _ended == 105) Cue("whimper", Ape.Head, 1.2f);
         _before.Tick(this); foreach (var (cue, at, strength) in _before.Now) Cue(cue, at, strength);
-        if (_meets.Mute(this) is { } met) Cue("met-" + met, Hunter.Blows[^1].At); _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); Pool.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes); _asked.Tick(this); if (_asked.Now is { } asked) Cue(asked, Hunter.Eyes);
+        if (_meets.Mute(this) is { } met) Cue("met-" + met, Hunter.Blows[^1].At); _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); Pool.Tick(this); _score.Tick(this); if (_score.Now is { } tune) { Cue(tune, Hunter.Eyes); Told.Add("plays because: " + _score.Why); } _asked.Tick(this); if (_asked.Now is { } asked) Cue(asked, Hunter.Eyes);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));
     }
 
