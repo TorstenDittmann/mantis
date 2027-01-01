@@ -115,7 +115,7 @@ internal static partial class Landmarks
     {
         Vector3[] dyes = [new(.10f, .38f, .22f), new(1.1f, .08f, .05f), new(1.15f, .66f, .08f), new(1.5f, 1.45f, 1.35f), new(.07f, .12f, .46f)];
         m.Tube(Looks.Rope, [.. Enumerable.Range(0, 13).Select(i => { float a = i * MathF.Tau / 12; return new Vector3(0, MathF.Cos(a) * .6f, MathF.Sin(a) * .6f); })], _ => .05f, null, 4);
-        for (int k = 0; k < 5; k++) { float a = k * MathF.Tau / 5 + .3f; m.Sheet(Cloth, (u, v) => new(8.2f * u * (1 - .03f * k), MathF.Cos(a) * .6f * (1 - .4f * u) + .32f * u * MathF.Sin(u * 9 + k * 1.3f), MathF.Sin(a) * .6f + (v - .5f) * .55f * (1 - .2f * u) + .45f * u * MathF.Sin(u * 7 + k * 2.1f)), 16, 1, Vector3.UnitY, (u, v) => new(u * 8, v * .5f), (u, _) => new(dyes[k] * (1.25f - .45f * MathF.Abs(MathF.Sin(u * 9 + k * 1.3f))), 1)); }
+        for (int k = 0; k < 5; k++) { float a = k * MathF.Tau / 5 + .3f; m.Sheet(Cloth, (u, v) => new(8.2f * u * (1 - .03f * k), MathF.Cos(a) * .6f * (1 - .4f * u) + .32f * u * MathF.Sin(u * 9 + k * 1.3f), MathF.Sin(a) * .6f + (v - .5f) * .85f * (1 - .2f * u) + .45f * u * MathF.Sin(u * 7 + k * 2.1f)), 16, 1, Vector3.UnitY, (u, v) => new(u * 8, v * .5f), (u, _) => new(dyes[k] * (1.25f - .45f * MathF.Abs(MathF.Sin(u * 9 + k * 1.3f))), 1)); }
     }, 5) { Throws = false };
     private static void Streams(Canvas canvas, Vector3 foot, float blows) { float t = canvas.Time; Streamer.Draw(canvas, Matrix4x4.CreateRotationX(.25f * MathF.Sin(t * 1.3f)) * Matrix4x4.CreateRotationZ(-.06f + .06f * MathF.Sin(t * .9f)) * Matrix4x4.CreateRotationY(blows + .12f * MathF.Sin(t * .7f) - MathF.PI / 2) * Matrix4x4.CreateTranslation(foot + new Vector3(0, Mast - .9f, 0)), RenderPass.Color, moves: true); }
 
