@@ -710,7 +710,7 @@ public partial class GpuHost
         if (_window != null && !browser) json.WriteBoolean("vsync", Vsync); else json.WriteNull("vsync");
         Number(json, "maxFps", MaxFrameRate > 0 ? MaxFrameRate : null);
         json.WriteString("presentTiming", _window == null ? "none" : "estimated");
-        string gpu = browser || _gpuTimingTried && !_gpuTiming ? "unsupported" : !_trace.Detailed || !_gpuTiming ? "off"
+        string gpu = _gpuTimingTried && !_gpuTiming ? "unsupported" : !_trace.Detailed || !_gpuTiming ? "off"
             : GetGPUTickNanoseconds(_device) > 0 ? "timestamps" : "calibrating";
         json.WriteString("gpuTiming", gpu);
         json.WriteStartObject("unsupported");
@@ -720,7 +720,7 @@ public partial class GpuHost
         if (_window != null && _window.RefreshRate == null)
             json.WriteString("refreshHz", browser ? "A page is not told the display's refresh rate." : "The window system reported no refresh rate.");
         if (gpu == "unsupported")
-            json.WriteString("gpuMs", browser ? "The browser host does not request timestamp queries." : "This device has no timestamp queries.");
+            json.WriteString("gpuMs", browser ? "This browser or its adapter has no timestamp queries." : "This device has no timestamp queries.");
         if (browser)
         {
             json.WriteString("acquireAndPresent", "The page's compositor presents after the draw, outside the frame's own phases.");

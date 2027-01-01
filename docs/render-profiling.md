@@ -161,7 +161,20 @@ const report = await page.evaluate(() => window.mantisProfile);
 
 Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. `recordAllocatedBytes` counts allocations on the managed thread during `GpuHost.Draw`, excluding the game’s scene construction, profile serialization and JavaScript heap. Browser clocks can round short durations to zero.
 
-The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. The browser host does not request timestamp queries yet: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
+The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. Omit `profile=1` for regular play.
+
+With `profile=1` the browser times render and compute passes too, if it and the adapter offer `timestamp-query`. Each report carries the newest times that have arrived, usually those of the draw before or a few draws earlier. `gpuSourceFrame` and `gpuSourceTick` name that draw.
+
+| Field | Meaning in the browser |
+| --- | --- |
+| `gpuStatus` | `timestamps` once times arrive, `pending` before that, `unsupported` without timestamp queries |
+| `gpuReason` | Why there are no times, or null |
+| `gpuTimedFrames` | Draws whose timestamps have arrived since the page opened. Up to eight can wait for the GPU, and draws beyond that are not measured |
+| `gpuTickNs` | Always 1, because WebGPU defines timestamps in nanoseconds. Nothing is calibrated |
+| `gpuStages` | Milliseconds per stage, with `compute` for passes outside the plan. Null means not measured. Zero is a measurement |
+| `gpuUnmeasured` | What no timestamp covers: copies. They are part of `gpuBetweenMs`, like other pauses between passes |
+
+Browsers may round timestamps. Chrome rounds them to about 0.1 ms, so a short pass often reports 0. Average many draws, or turn on `chrome://flags/#enable-webgpu-developer-features` while testing for [finer times](https://developer.chrome.com/docs/web-platform/webgpu/developer-features). The page never waits for the times: it draws on and reads them once the GPU has finished. Compare `submissionMs` with and without them in `dotnet run tests/gpu-timing-smoke.cs`, which also checks that every result belongs to the draw it names.
 
 ## Windows on a sleeping display
 
@@ -190,9 +203,9 @@ See [testing](testing.md) for the host commands.
 
 ### Matching a GPU sample to a draw
 
-In a desktop benchmark, read `lastFrame.gpuSourceFrame` and `gpuSourceTick` before comparing GPU stages with CPU work. The source frame uses the zero-based trace index. A host that never calls `Trace.Stepped` leaves its tick at zero. Both identifiers are null before calibration. Bit `1 << (int)stage` in `gpuPlanMask` identifies a planned stage on that draw. The same bit in `gpuStageMask` identifies a submitted timestamp query, even if a timestamp was missing. Compute can run outside the plan.
+In a desktop benchmark, read `lastFrame.gpuSourceFrame` and `gpuSourceTick`, or the same fields of the browser's `mantisProfile`, before comparing GPU stages with CPU work. The source frame uses the zero-based trace index. A host that never calls `Trace.Stepped` leaves its tick at zero. Both identifiers are null before calibration. Bit `1 << (int)stage` in `gpuPlanMask` identifies a planned stage on that draw. The same bit in `gpuStageMask` identifies a submitted timestamp query, even if a timestamp was missing. Compute can run outside the plan.
 
-On the Gaslight route, the check saves the browser measurements under `gpuStatus` and `gpuMs` and the matching native measurements under `desktopGpu`. The latter records the frame on which the result was read. The report counts frames with usable samples independently for each host. Pending and uncalibrated frames have no measured time.
+On the Gaslight route, the check saves what each host measured of the same tick under `desktopGpu` and `browserGpu`: status, stages, tick length and the frame on which the result was read. The report counts frames with usable samples independently for each host. Pending and uncalibrated frames have no measured time.
 
 A desktop receipt keeps the native assembly ID in `rendererBuild`. Compare `rendererModules` for individual Native, Graphics and Gpu module IDs, including rebuilds at the same commit. `sourceRevision` identifies the engine commit when known, including the revision supplied by a packaged SDK. Otherwise it is null. The [hardware reference tool](hardware-references.md) accepts matching legacy records and rejects mixed formats.
 
