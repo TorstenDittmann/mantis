@@ -85,15 +85,16 @@ internal static partial class Travellers
         m.Tube(Looks.Brass, [.. Enumerable.Range(0, 17).Select(i => new Vector3(.01f + Sin(i * Tau / 16) * .062f, 1.635f - Cos(i * Tau / 16) * .072f, 0))], _ => .0065f, new(1, .8f, .45f), 6); foreach (int s in (int[])[-1, 1]) m.Tube(Looks.Brass, [.. Enumerable.Range(0, 11).Select(i => new Vector3(.01f + s * .058f + Sin(i * Tau / 10) * .026f, 1.605f - .026f + Cos(i * Tau / 10) * .026f, .004f * s))], _ => .004f, new(1, .85f, .5f), 5);
         m.Sheet(Looks.Dyed, (u, v) => new(.01f + Cos(u * Tau) * .019f, 1.36f + .07f * v, Sin(u * Tau) * .019f), 10, 2, Vector3.UnitY, (u, v) => new(u, v));
     }, 1.8f) { Plain = 16 };
-    private static readonly House Bundle = new("road-bundle", (m, _, _) =>
+    private static readonly House Cloth = Knotted("road-bundle-plum", Looks.Indigo, new(1.25f)), Bundle = Knotted("road-bundle", Looks.Hemp, new(.80f, .50f, .24f));
+    private static House Knotted(string id, Look look, Vector3 tint) => new(id, (m, _, _) =>
     {
         // Everything that she needs, in one dyed cloth, with the knot on top.
-        m.Sheet(Looks.Dyed, (u, v) => { float a = u * Tau, b = v * PI, r = .150f * Sin(b) * (1 + .07f * Sin(a * 4 + 1) * Sin(b)); return new(Cos(a) * r * 1.15f, 1.06f - Cos(b) * .115f, -.235f + Sin(a) * r * .72f); }, m.Coarse ? 10 : 26, m.Coarse ? 5 : 14, Vector3.UnitY, (u, v) => new(u, v * .6f), (u, v) => new(new Vector3(.62f, .50f, 1.15f) * (.85f + .2f * Sin(u * Tau * 4)), 1)); Bands(m, Looks.Dyed, 1.20f, .98f, -.175f, .026f);
+        m.Sheet(look, (u, v) => { float a = u * Tau, b = v * PI, r = .150f * Sin(b) * (1 + .07f * Sin(a * 4 + 1) * Sin(b)); return new(Cos(a) * r * 1.15f, 1.06f - Cos(b) * .115f, -.235f + Sin(a) * r * .72f); }, m.Coarse ? 10 : 26, m.Coarse ? 5 : 14, Vector3.UnitY, (u, v) => new(u, v * .6f), (u, v) => new(tint * (.85f + .2f * Sin(u * Tau * 4)), 1)); Bands(m, look, 1.20f, .98f, -.175f, .026f);
     }, .8f) { Plain = 18 };
 
     // ---------------------------------------------------------------- the picture
 
-    private static House[] Loads(string id) => id switch { "woodman" => [Wood, Way], "burner" => [Coal], "oilman" => [Tubs, Tub], "palmer" => [Staff, Bundle], "midwife" => [Bundle], _ => [] };
+    private static House[] Loads(string id) => id switch { "woodman" => [Wood, Way], "burner" => [Coal], "oilman" => [Tubs, Tub], "palmer" => [Staff, Bundle], "midwife" => [Cloth], _ => [] };
     private static void Plainly(Canvas canvas, ProjectGame? w, Walker a, Vector3 feet, float off)
     {
         string id = a.Way.Id; string how = w == null ? "" : Last(w); float t = a.Met > 0 ? (a.Met + canvas.Blend) / 60f : 99; bool dark = Dark(w), speaks = w != null && a.Text != "" && w.VoiceTicks > 0 && w.Voice == a.Text;
@@ -108,19 +109,19 @@ internal static partial class Travellers
             if (hand > 0 && !(lamp && left)) s.Part(hand, q => q.Arm(left, new((left ? 1 : -1) * .30f, 1.50f + .015f * Sin(t * 9), .22f), new(left ? .1f : -.1f, 1, .05f), new(0, .1f, 1), 0, new(left ? .9f : -.9f, -.7f, -.1f)));
         };
         People.Draw(canvas, new(id, feet, a.Ahead, look, a.Sits, speaks ? a.Text : null, w == null ? 0 : (w.Tick - a.Since) / 60f, bow + bows, Speed: a.Pace, Does: does, Lamp: lamp, Idles: false, Stance: staff || hand > 0 ? stance : null));
-        if (!People.Has(id)) return; float tall = Likeness.High(id); var back = People.Back(id); var stands = Matrix4x4.CreateScale(tall) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet);
+        if (!People.Has(id)) return; var back = People.Back(id);
         if (a.Sits) { if (Loads(id) is [var load, ..] && id is "woodman" or "burner") load.Draw(canvas, Matrix4x4.CreateTranslation(0, -.66f, .3f) * Matrix4x4.CreateRotationY(turn + .4f) * Matrix4x4.CreateTranslation(Ground.On(feet + Exact.Right(a.Ahead) * .9f))); return; }
         switch (id)
         {
             case "woodman": (a.Back ? Way : Wood).Draw(canvas, back, moves: true); break;
             case "burner": Coal.Draw(canvas, back, moves: true); break;
-            case "midwife": Bundle.Draw(canvas, back, moves: true); break;
-            case "palmer": Bundle.Draw(canvas, back, moves: true); var foot = grip - new Vector3(0, .955f - .03f * MathF.Max(0, goes), .03f); Staff.Draw(canvas, Matrix4x4.CreateTranslation(foot) * stands, moves: true); break;
+            case "midwife": Cloth.Draw(canvas, back, moves: true); break;
+            case "palmer": Bundle.Draw(canvas, back, moves: true); var fist = People.Tools(id).Right.Translation; Staff.Draw(canvas, Matrix4x4.CreateRotationX(.05f * goes) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(fist with { Y = feet.Y + .05f * MathF.Max(0, goes) } - a.Ahead * (.05f * goes)), moves: true); break;
             case "oilman":
                 Tubs.Draw(canvas, back, moves: true); for (int k = 0; k < 2; k++)
                 {
                     // The tubs swing with every step, each a little later than the other.
-                    var end = Vector3.Transform(k == 0 ? new Vector3(-.119f, 1.105f, .78f) : new Vector3(-.139f, 1.395f, -.80f), back); float swing = (.05f * Math.Clamp(a.Pace, 0, 1.3f) + .008f) * Sin(step * Tau * 2 - 1.1f - k * .5f); Tub.Draw(canvas, Matrix4x4.CreateTranslation(0, k == 0 ? .16f : -.10f, 0) * Matrix4x4.CreateRotationX(swing) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(end), moves: true);
+                    var end = Vector3.Transform(k == 0 ? new Vector3(-.119f, 1.105f, .78f) : new Vector3(-.139f, 1.395f, -.80f), back); float swing = (.05f * Math.Clamp(a.Pace, 0, 1.3f) + .008f) * Sin(step * Tau * 2 - 1.1f - k * .5f); Tub.Draw(canvas, Matrix4x4.CreateRotationX(swing) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(end), moves: true);
                 }
                 if (dark) Tale.Kawauso.Lamp(canvas, Vector3.Transform(new Vector3(-.119f, .93f, .90f), back)); break;
         }

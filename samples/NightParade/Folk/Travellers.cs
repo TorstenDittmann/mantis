@@ -268,7 +268,7 @@ internal static partial class Travellers
     /// <summary>"travellers:tazu@10" stands on the road before her, "travellers:doan:odd@10" on the way back.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        (w.Facts["hunt.ape"], w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["oyuki.home"]) = ("settled", "none", "none", "suma"); if (words.Contains("odd")) w.Facts["roads.day"] = "odd"; if (words.Contains("rain")) Blade.Drill.Rains = true; if (words.Contains("home")) w.Facts["castle.jiro"] = "home"; foreach (string end in (string[])["killed", "bound"]) if (words.Contains(end)) w.Facts["hunt.ape"] = end;
+        (w.Facts["hunt.ape"], w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["oyuki.home"]) = ("settled", "none", "none", "suma"); if (words.Contains("odd")) w.Facts["roads.day"] = "odd"; if (words.Contains("rain")) Blade.Drill.Rains = true; if (words.Contains("home")) w.Facts["castle.jiro"] = "home"; foreach (string end in (string[])["killed", "bound"]) if (words.Contains(end)) w.Facts["hunt.ape"] = end; if (words.Contains("nobody")) w.Facts["hunt.ape"] = "";
         if (words.Contains("jacket") || words.Contains("hoe")) { var place = words.Contains("hoe") ? Furrow.Value : Line.Value; var stands = Ground.On(Vector3.Transform(new Vector3(.3f, 0, words.Contains("hoe") ? 4.2f : 2.6f), Place(place))); var see = Flat(place.At - stands); return (stands, Math.Atan2(-see.X, -see.Z)); }
         var g = Of(words.Length > 1 ? words[1] : "tazu"); var at = g.At(w.Hour, Odd(w)) ?? (0, false); float sign = at.Back ? -1 : 1; var before = g.On(at.S + sign * 9); var way = Scale(g.Way(at.S + sign * 4), -sign); return (Ground.On(before + Scale(Right(way), 1.2f)), Math.Atan2(-way.X, -way.Z));
     }
