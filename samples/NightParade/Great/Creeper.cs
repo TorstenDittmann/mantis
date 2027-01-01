@@ -29,6 +29,10 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
     public bool Turned;
     /// <summary>Whoever cannot hear it creak sees a little earth fall on that side: where, and in which tick of the world.</summary>
     public readonly List<(Vector3 At, long Tick)> Earth = [];
+    /// <summary>It did not die by the blade but in burning oil.</summary>
+    public bool Burnt { get; private set; }
+    /// <summary>The first place where it lies in burning oil, or -1. Roots are dry wood.</summary>
+    public int Catches() { if (!Alive || !w.Hunter.Lamp.Scorches(Roots.Middle, 20)) return -1; for (int i = 0; i < Line.Count; i++) if (w.Hunter.Lamp.Scorches(Line[i], 1.25f)) return i; return -1; }
     private Vector3 _way, _holds; private float _bend; private int _creak, _unseen;
     public Vector3 Tip => Line.Count == 0 ? default : Line[^1]; public float Long => Line.Count * Each; public bool Alive => Mood is Creeps.Grows or Creeps.Rises or Creeps.Holds;
     private void Go(Creeps mood) => (Mood, Ticks) = (mood, 0);
@@ -36,7 +40,7 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
     /// <summary>Whether the hunter sees a point: it is before them, there is light, and no pillar stands between.</summary>
     public static bool Sees(ProjectGame w, Vector3 at, bool dark, float wide = .60f)
     {
-        if (dark) return false; var to = at + new Vector3(0, .15f, 0) - w.Hunter.Eyes; float far = Length(to); if (far < .01f) return true; if (Dot(to, w.Hunter.Sight) < wide * far) return false; Vector3 a = Flat(w.Hunter.Eyes - Roots.Middle), d = Flat(to); float l = Length(d); if (l < .5f) return true; d = Scale(d, 1 / l);
+        if (dark && !w.Hunter.Lamp.Scorches(at, 4.5f)) return false; /* Oil that burns is a light which she cannot put out. */ var to = at + new Vector3(0, .15f, 0) - w.Hunter.Eyes; float far = Length(to); if (far < .01f) return true; if (Dot(to, w.Hunter.Sight) < wide * far) return false; Vector3 a = Flat(w.Hunter.Eyes - Roots.Middle), d = Flat(to); float l = Length(d); if (l < .5f) return true; d = Scale(d, 1 / l);
         foreach (var p in Roots.Pillars) { var q = new Vector3(p.X, 0, p.Z) - a; float along = Dot(q, d); if (along > 0 && along < l - .2f && Length(q - Scale(d, along)) < p.Y * .92f) return false; } return true;
     }
 
@@ -88,6 +92,6 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
     }
     /// <summary>What it costs her if it is cut now.</summary>
     public float Worth => MathF.Min(7, .065f * Long * Long);
-    public void Cut(int at) { Severed = at; w.Cue("roots-cut", Line[at], 1); Dies(true); }
+    public void Cut(int at, bool fire = false) { Severed = at; Burnt = fire; if (fire) w.Cue("kindle", Line[at], 1); w.Cue("roots-cut", Line[at], 1); Dies(true); }
     public void Dies(bool cut) { if (!Alive) return; Watched = false; Wait = cut ? (int)dice.Range(50, 120) : 240; Go(Creeps.Withers); }
 }

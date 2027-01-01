@@ -88,7 +88,7 @@ internal static class Tufts
         foreach (var coat in (Coat[])[Coat.Hair, Coat.Mane, Coat.Shell, Coat.Cloth, Coat.Wood, Coat.Paper, Coat.Ice, Coat.Plate, Coat.Straw, Coat.Feather])
         {
             foreach (var list in Lists) list.Clear(); var tint = coat switch { Coat.Hair => new Vector4(.125f, .098f, .074f, 1), Coat.Mane => new(.52f, .48f, .42f, 1), Coat.Shell => new(.085f, .095f, .055f, 1), Coat.Wood => new(.42f, .26f, .13f, 1), Coat.Paper => new(.74f, .62f, .42f, 1), Coat.Ice => new(.50f, .72f, .84f, 1), Coat.Plate => new(.22f, .045f, .035f, 1), Coat.Straw => new(.46f, .35f, .15f, 1), Coat.Feather => new(.060f, .055f, .075f, 1), _ => new(.035f, .040f, .055f, 1) };
-            foreach (var b in game.Hunter.Blows)
+            foreach (var b in game.Hunter.Felt)
             {
                 if (b.Coat != coat) continue; float t = (game.Tick - b.Tick + canvas.Turns) / 60; if (t < 0 || t * 60 > Lies) continue;
                 if (!Known.TryGetValue(b, out var all)) { if (Known.Count > 40) Known.Clear(); Known[b] = all = Throw(b, game.Hunter.Eyes); }
