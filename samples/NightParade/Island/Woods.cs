@@ -154,9 +154,9 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Stubble(straw, broad, 0)), new FoliageLevel(.008f, Undergrowth.Stubble(straw, broad, 1)), new FoliageLevel(.022f, Undergrowth.Stubble(straw, broad, 2))) { Reach = 95, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(.47f, .345f, .175f) * (.8f + .35f * Fields.Kind(p.Position.X, p.Position.Z).Dice) * (.85f + .3f * p.Rank) });
         Mesh sheaves = Undergrowth.Sheaves(straw, broad, 1), stack = Undergrowth.Stack(straw, broad, 1);
         trees.Add(new(new PlacedPlants([.. Fields.Racks.Value.Select((r, i) => new PlacedPlant(r.Foot.X, r.Foot.Z) { Height = r.Foot.Y, Turn = Atan2(-r.Along.Z, r.Along.X) / Tau, Tint = new Vector3(.50f, .355f, .165f) * (.85f + .06f * (i % 5)) })]),
-            new FoliageLevel(0, Undergrowth.Sheaves(straw, broad, 0), Undergrowth.Rack(pole, 0)), new FoliageLevel(.03f, sheaves, Undergrowth.Rack(pole, 1))) { Reach = 480, Dense = 1, Shadow = sheaves, ShadowReach = 90 });
+            new FoliageLevel(0, Undergrowth.Sheaves(straw, broad, 0), Undergrowth.Rack(pole, 0)), new FoliageLevel(.03f, sheaves, Undergrowth.Rack(pole, 1)), new FoliageLevel(.11f, Undergrowth.Sheaves(straw, broad, 2), Undergrowth.Rack(pole, 2))) { Reach = 480, Dense = 1, Shadow = sheaves, ShadowReach = 90 });
         trees.Add(new(new PlacedPlants([.. Fields.Stacks.Value.Select((p, i) => new PlacedPlant(p.X, p.Z) { Height = p.Y, Turn = i * .37f % 1, Scale = .9f + .05f * (i % 4), Tint = new Vector3(.43f, .315f, .155f) * (.85f + .07f * (i % 4)) })]),
-            new FoliageLevel(0, Undergrowth.Stack(straw, broad, 0)), new FoliageLevel(.03f, stack)) { Reach = 480, Dense = 1, Shadow = stack, ShadowReach = 90 });
+            new FoliageLevel(0, Undergrowth.Stack(straw, broad, 0)), new FoliageLevel(.03f, stack), new FoliageLevel(.11f, Undergrowth.Stack(straw, broad, 2))) { Reach = 480, Dense = 1, Shadow = stack, ShadowReach = 90 });
 
         // The hills: bushes in groups, and tussocks from where the grass ends.
         var twig = leaf.With("bend", new Vector4(.07f, .03f, .012f, .10f)).With("stem", new Vector4(1.4f, 2.0f, 0, 0)); var tuft = leaf.With("bend", new Vector4(.14f, .04f, .015f, .3f)).With("stem", new Vector4(.7f, 2.4f, 0, 0));
