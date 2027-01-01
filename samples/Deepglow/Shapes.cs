@@ -121,11 +121,37 @@ internal static class Shapes
         var dice = new Random(seed);
         var b = new Builder();
         float tall = .9f + .5f * dice.NextSingle(), dome = .22f + .22f * dice.NextSingle(), droop = .08f + .1f * dice.NextSingle();
-        var stem = Solid.Turned([new(0, -.15f), new(.10f, -.15f), new(.085f, .1f), new(.062f, tall * .55f), new(.055f, tall * .9f), new(.09f, tall)], 14, 60);
+        // The stem flares where it meets the ground and bows under the weight of
+        // the cap. Its slope turns the normals as well as the silhouette.
+        float bow = dice.NextSingle() * .27f - .135f;
+        var stem = Solid.Turned([new(0, -.19f), new(.12f, -.19f), new(.125f, -.02f), new(.095f, .08f), new(.070f, tall * .28f),
+            new(.056f, tall * .55f), new(.051f, tall * .78f), new(.064f, tall * .91f), new(.105f, tall)], 14, 60);
+        foreach (ref var v in stem.Mesh.Vertices.AsSpan())
+        {
+            float t = v.Position.Y / tall;
+            var n = v.Normal;
+            v = v with
+            {
+                Position = v.Position + Vector3.UnitX * (bow * t * t),
+                Normal = Vector3.Normalize(n - Vector3.UnitY * (2 * bow * t / tall * n.X))
+            };
+        }
         b.Add(stem.Mesh, Identity, v => new(0, 0, 0, 1));
         // From the middle of the gills around the rim to the top.
         var hat = Solid.Turned([new(.05f, tall - .02f), new(.24f, tall + .015f), new(.43f, tall - droop * .55f), new(.5f, tall - droop), new(.505f, tall - droop + .03f), new(.45f, tall + dome * .42f), new(.32f, tall + dome * .78f), new(.16f, tall + dome * .96f), new(0, tall + dome)], 26, 60);
-        b.Add(hat.Mesh, Identity, v => new(1, MathF.Min(1, new Vector2(v.Position.X, v.Position.Z).Length() * 2), 0, 1));
+        // A slightly scalloped lip, widest on the downhill side.
+        foreach (ref var v in hat.Mesh.Vertices.AsSpan())
+        {
+            var p = v.Position;
+            float r = Sqrt(p.X * p.X + p.Z * p.Z);
+            if (r < .0001f) continue;
+            float a = Atan2(p.Z, p.X), wave = .075f * Sin(3 * a + seed) + .026f * Cos(7 * a);
+            float slope = .225f * Cos(3 * a + seed) - .182f * Sin(7 * a);
+            var gradient = new Vector3(2 * p.X * wave - p.Z * slope, 0, 2 * p.Z * wave + p.X * slope);
+            v = v with { Position = p + Vector3.UnitY * (wave * r * r), Normal = Vector3.Normalize(v.Normal - gradient * v.Normal.Y) };
+        }
+        var tilt = CreateTranslation(0, -tall, 0) * CreateRotationZ(-Atan(2 * bow / tall)) * CreateTranslation(bow, tall, 0);
+        b.Add(hat.Mesh, tilt, v => new(1, Min(1, new Vector2(v.Position.X, v.Position.Z).Length() * 2), 0, 1));
         return b.Build(Fungus);
     }
 
@@ -182,40 +208,24 @@ internal static class Shapes
         return new(vertices, indices) { Material = like.Material };
     }
 
-    /// <summary>A leather glove closed around a stick that runs along Y, with its sleeve. The thumb is on the +X side.</summary>
-    public static Solid Glove()
-    {
-        var parts = new List<Sculpture>
-        {
-            // The back of the hand and the palm behind the stick.
-            Sculpture.Box(new(.034f, .088f, .074f), .015f).Move(new(.034f, 0, .012f)), Sculpture.Sphere(.036f).Move(new(.034f, -.006f, .048f)),
-        };
-        for (int i = 0; i < 4; i++)
-        {
-            float y = .034f - .0225f * i, r = i is 1 or 2 ? .0122f : .0112f;
-            parts.Add(Sculpture.Path([new(.038f, y, -.014f), new(.024f, y, -.036f), new(-.008f, y, -.036f), new(-.028f, y, -.018f), new(-.024f, y, .004f)], [r * 1.06f, r * 1.08f, r, r * .98f, r * .9f], .006f));
-        }
-        parts.Add(Sculpture.Path([new(.03f, .034f, .036f), new(.004f, .046f, .036f), new(-.022f, .046f, .02f), new(-.032f, .044f, .0f)], [.0165f, .0145f, .0125f, .011f], .008f));
-        var hand = Sculpture.Union(.0075f, [.. parts]);
-        // A cuff, and the sleeve that runs back to the elbow.
-        var wrist = new Vector3(.05f, -.03f, .085f);
-        hand = hand.Join(Sculpture.Capsule(new(.036f, -.01f, .04f), wrist, .031f, .032f), .02f).Join(Sculpture.Capsule(wrist, wrist + new Vector3(.012f, -.012f, .03f), .043f, .047f), .008f);
-        var sleeve = Sculpture.Path([wrist + new Vector3(.012f, -.012f, .035f), wrist + new Vector3(.035f, -.09f, .15f), wrist + new Vector3(.06f, -.24f, .32f)], [.037f, .042f, .046f], .03f).Rough(.011f, .045f, 2, 5).As(1);
-        hand = hand.Rough(.0016f, .018f, 2, 9).Join(sleeve, .003f);
-        return Solid.Sculpted(hand, 84, m => m == 1 ? new(.085f, .078f, .066f, 1) : new(.19f, .105f, .052f, 1), 1);
-    }
 
     public static Mesh Chip(int seed) => Solid.Sculpted(Sculpture.Box(new(1, .72f, .88f), .12f).Rough(.24f, .8f, 2, (uint)seed), 7, null, 1).With(new PbrMaterial(new(.27f, .25f, .23f, 1), 0, .95f));
 
     public static Mesh Stick()
     {
         var b = new Builder();
+        // The rim of a cylinder belongs to both the paper tube and its end.
+        // Use the cap normals to distinguish them.
+        var tube = Solid.Cylinder(.021f, .24f, 16).Mesh;
         for (int i = 0; i < 3; i++)
         {
             float a = i * Tau / 3;
-            b.Add(Solid.Cylinder(.021f, .24f, 12).Mesh, CreateTranslation(.0235f * Cos(a), 0, .0235f * Sin(a)), v => Abs(v.Position.Y) > .119f ? new(.35f, .27f, .17f, 1) : new(.42f, .055f, .035f, 1));
+            b.Add(tube, CreateTranslation(.0235f * Cos(a), 0, .0235f * Sin(a)),
+                v => Abs(v.Normal.Y) > .9f ? new(.35f, .27f, .17f, 1) : new(.38f, .023f, .012f, 1));
         }
-        foreach (float y in (float[])[-.05f, .06f]) b.Add(Solid.Cylinder(.0465f, .018f, 14).Mesh, CreateTranslation(0, y, 0), _ => new(.05f, .045f, .04f, 1));
+        var tape = Solid.Turned([new(.045f, -.010f), new(.047f, -.008f), new(.047f, .008f), new(.045f, .010f)], 24);
+        foreach (float y in (float[])[-.05f, .06f])
+            b.Add(tape.Mesh, CreateTranslation(0, y, 0), _ => new(.038f, .032f, .026f, 1));
         b.Add(Solid.Tube(Curve.Through([new(0, .11f, 0), new(.01f, .15f, 0), new(.035f, .175f, .01f)]), .004f, sides: 6).Mesh, Identity, _ => new(.5f, .45f, .35f, 1));
         return b.Build(new PbrMaterial(Vector4.One, 0, .7f));
     }

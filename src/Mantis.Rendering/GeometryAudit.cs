@@ -282,7 +282,7 @@ public static class GeometryAudit
     }
 
     private static bool ValidTexture(Atlas? image) => image is { Width: > 0 and <= 8192, Height: > 0 and <= 8192 }
-        && image.Pixels?.LongLength == image.Width * image.Height * 4L;
+        && image.Complete;
     private static bool Finite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
     private static bool Finite(Vector4 v) => Vector4.AllWhereAllBitsSet(Vector4.IsFinite(v));
     private static bool Finite(in Matrix4x4 m) => m.IsIdentity ||

@@ -14,6 +14,7 @@ public partial class GpuHost
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.
     private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _farMotionPipeline, _temporalPipeline;
     private nint _impostorMotionPipeline;
+    private readonly nint[] _motionCulled = new nint[3];
     private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
     // The fastest motion in each tile of the render size, which lets still areas skip a search. taa.frag has the same size.
@@ -36,7 +37,7 @@ public partial class GpuHost
     // Motion vectors run for temporal anti-aliasing or motion blur. Only anti-aliasing keeps a history.
     private bool _freshHistory, _motionActive, _temporalActive;
     // Contents of vertex and instance buffers before this frame's upload replaced them in place.
-    private readonly Dictionary<object, nint> _previousBuffers = [];
+    private readonly Dictionary<object, (nint Handle, ulong Revision)> _previousBuffers = [];
     private readonly HashSet<object> _changedThisFrame = [];
 
     /// <summary>Temporal anti-aliasing state: off, active, or fallback when the targets could not be allocated.</summary>
@@ -259,6 +260,7 @@ public partial class GpuHost
         }
         if (!pipelines) return;
         if (_motionPipeline != 0) ReleasePipeline(_motionPipeline);
+        ReleaseCulled(_motionCulled);
         if (_mappedMotionPipeline != 0) ReleasePipeline(_mappedMotionPipeline);
         if (_farMotionPipeline != 0) ReleasePipeline(_farMotionPipeline);
         if (_temporalPipeline != 0) ReleasePipeline(_temporalPipeline);
@@ -271,27 +273,27 @@ public partial class GpuHost
         if (_motionDownload != 0) ReleaseGPUTransferBuffer(_device, _motionDownload);
         _motionDownload = 0;
         _motionDownloadBytes = 0;
-        foreach (var handle in _previousBuffers.Values) ReleaseGPUBuffer(_device, handle);
+        foreach (var pose in _previousBuffers.Values) ReleaseGPUBuffer(_device, pose.Handle);
         _previousBuffers.Clear();
         _changedThisFrame.Clear();
     }
 
     // Before a changed vertex or instance array replaces its buffer, set the old contents aside.
     // The motion pass reads them as the previous frame's positions.
-    // Each upload replaces the whole buffer, so the two change places instead of one being copied into the other.
-    // Returns the buffer to upload into.
-    private nint KeepPrevious(object source, nint existing, int bytes)
+    // The buffers swap roles. A sparse upload must catch up from the destination's own revision,
+    // typically two uploads ago. Revision zero denotes a fresh buffer that needs every instance.
+    private (nint Handle, ulong Revision) KeepPrevious(object source, in GeometryUpload existing)
     {
-        if (existing == 0 || !KeepsPose(source)) return existing;
+        if (!KeepsPose(source)) return (existing.Handle, existing.Revision);
         // Another pane may still have it as the current pose.
-        if (_previousBuffers.TryGetValue(source, out var other) && !Exclusive(source, other))
+        if (_previousBuffers.TryGetValue(source, out var other) && !Exclusive(source, other.Handle))
         {
-            ReleaseGPUBuffer(_device, other);
-            other = 0;
+            ReleaseGPUBuffer(_device, other.Handle);
+            other = default;
         }
-        if (other == 0)
-            other = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)bytes, Usage = UsageOf(source) }));
-        _previousBuffers[source] = existing;
+        if (other.Handle == 0)
+            other.Handle = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)existing.Bytes, Usage = UsageOf(source) }));
+        _previousBuffers[source] = (existing.Handle, existing.Revision);
         _changedThisFrame.Add(source);
         return other;
     }
@@ -300,10 +302,10 @@ public partial class GpuHost
     private void EndPreviousBuffers()
     {
         List<object>? stale = null;
-        foreach (var (array, handle) in _previousBuffers)
+        foreach (var (array, pose) in _previousBuffers)
             if (!_buffers.ContainsKey(array))
             {
-                ReleaseGPUBuffer(_device, handle);
+                ReleaseGPUBuffer(_device, pose.Handle);
                 (stale ??= []).Add(array);
             }
         if (stale != null) foreach (var array in stale) _previousBuffers.Remove(array);
@@ -311,9 +313,12 @@ public partial class GpuHost
 
     private nint PreviousBuffer(object current, object? replaced)
     {
+        // A new history has no previous frame. The old contents belong to the shot before it, and the next frame would
+        // compare its own motion with a jump between the two.
+        if (_temporal.Reset) return _buffers[current].Handle;
         if (replaced != null && !ReferenceEquals(replaced, current) && _buffers.TryGetValue(replaced, out var old))
             return old.Handle;
-        if (_changedThisFrame.Contains(current) && _previousBuffers.TryGetValue(current, out var copy)) return copy;
+        if (_changedThisFrame.Contains(current) && _previousBuffers.TryGetValue(current, out var copy)) return copy.Handle;
         return _buffers[current].Handle;
     }
 
@@ -432,6 +437,32 @@ public partial class GpuHost
         public ImpostorUniforms Impostor;
     }
 
+    // Return the maps the motion program actually needs, independently of the mesh's material ID.
+    private nint MotionProgram(in Batch batch, bool lit, out SurfaceMaps? maps)
+    {
+        var mesh = batch.Mesh;
+        maps = mesh.Maps;
+        if (mesh.Shading is { } shading)
+        {
+            var faces = lit ? MaterialFaces(batch, shading.State) : GPUCullMode.None;
+            if (shading.Shader.Vertex != null || faces != GPUCullMode.None)
+                return SurfacePipeline(shading.Shader, SurfaceProgram.Motion, maps != null, cull: faces);
+        }
+        if (maps != null)
+        {
+            var cull = FacesOf(batch, maps);
+            if (!PlainCoverage(mesh, maps, cull)) return _mappedMotionPipeline;
+            maps = null;
+            if (cull == GPUCullMode.None) return _motionPipeline;
+            ref nint handle = ref _motionCulled[(int)cull];
+            if (handle == 0) handle = CreateMotionPipeline(false, cull: cull);
+            return handle;
+        }
+        if (mesh.Impostor == null) return _motionPipeline;
+        if (_impostorMotionPipeline == 0) _impostorMotionPipeline = CreateMotionPipeline(false, impostor: true);
+        return _impostorMotionPipeline;
+    }
+
     // Write velocity for the main camera. With a shared prepass, late Hi-Z survivors
     // load both attachments and keep the same current/previous frame pair.
     private void DrawMotion(nint commands, Scene scene, bool late = false)
@@ -487,7 +518,6 @@ public partial class GpuHost
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 instances = DataInstances.Of(batch);
-                var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
                 int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, CullInstances) : indirect.Empty && !_preparing ? 0 : 1;
@@ -497,13 +527,7 @@ public partial class GpuHost
                     continue;
                 }
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
-                // Skip the same faces as the color pass, so that the inside of a dome does not take the vectors of its outside.
-                var faces = mesh.Shading is { } shading && scene.Lighting.HasValue ? MaterialFaces(batch, shading.State) : GPUCullMode.None;
-                nint wanted = moved != null || faces != GPUCullMode.None
-                    ? SurfacePipeline(mesh.Shading!.Shader, SurfaceProgram.Motion, maps != null, cull: faces)
-                    : maps != null ? _mappedMotionPipeline
-                    : mesh.Impostor == null ? _motionPipeline
-                    : _impostorMotionPipeline = _impostorMotionPipeline != 0 ? _impostorMotionPipeline : CreateMotionPipeline(false, impostor: true);
+                nint wanted = MotionProgram(batch, scene.Lighting.HasValue, out var maps);
                 nint general = wanted;
                 bool cuts = Cuts(batch, scene.Lighting.HasValue);
                 var cut = cuts ? CutDraw.Motion : CutDraw.None;
@@ -516,9 +540,9 @@ public partial class GpuHost
                 }
                 SetDepthRange(pass, _firstPerson && batch.FirstPerson, ref firstPerson);
                 if (maps != null) BindMaterial(pass, maps, true);
-                uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
+                uniforms.Material = new(mesh.Maps != null ? SurfaceMaps.ShaderId
                     : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
-                    maps != null ? 1 : 0, MotionInDepthPass || cuts ? 1 : 0, 0);
+                    mesh.Maps != null ? 1 : 0, MotionInDepthPass || cuts ? 1 : 0, 0);
                 if (maps != null)
                 {
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);
@@ -537,9 +561,11 @@ public partial class GpuHost
                     BindVertexTextures(pass, moved);
                 }
                 bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
-                bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
+                bindings[1] = indirect != null ? VisibleInstances(pass, indirect) : PlainInstances(pass, instances);
                 bindings[2] = batch.Clusters != null ? bindings[0] : new() { Buffer = PreviousVertexBuffer(mesh) };
-                bindings[3] = batch.StaticTransforms ? bindings[1]
+                // Resident pages are immutable and their visible transforms can be reordered.
+                // Direct draws can animate the data packed into a static transform's last row.
+                bindings[3] = batch.StaticTransforms && (indirect != null || instances == batch.Instances) ? bindings[1]
                     : new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = batch.Clusters != null ? bindings[0] : new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
@@ -556,7 +582,7 @@ public partial class GpuHost
                     if (indirect.Blends)
                     {
                         BindGPUGraphicsPipeline(pass, bound = Specialized(general, dissolve: true, depth: true, sharp: sharp, cut: cut));
-                        bindings[3].Offset = bindings[1].Offset += indirect.FadeOffset * 80;
+                        bindings[3] = bindings[1] = VisibleInstances(pass, indirect, dissolving: true);
                         BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
                         DrawResident(pass, indirect, stage, dissolving: true);
                     }
@@ -593,10 +619,10 @@ public partial class GpuHost
             if (TemporalAntialiasing.CameraMoves(_temporal.Current, _temporal.Previous, RenderWidth, RenderHeight)) FillMotionTiles(commands);
             else TemporalStep(commands, _motionTiles, _postColor, _postColor, new(new(0, 1, 0, 2), Vector4.Zero));
         }
-        var feedback = scene.Temporal.GetValueOrDefault().Feedback;
+        var temporal = scene.Temporal.GetValueOrDefault();
         var jitter = _temporal.Jitter;
-        TemporalStep(commands, next, previous, _motionTiles, new(new(feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
-            new(jitter.X, -jitter.Y, 0, 0)));
+        TemporalStep(commands, next, previous, _motionTiles, new(new(temporal.Feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
+            new(jitter.X, -jitter.Y, temporal.Reactive ? 1 : 0, 0)));
         return next;
     }
 

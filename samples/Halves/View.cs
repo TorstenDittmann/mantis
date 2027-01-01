@@ -14,11 +14,12 @@ internal sealed class View
     private static readonly ImpactEffect StoneDust = EffectLibrary.Dust(.55f, new(.66f, .63f, .58f), floor: 0), StoneCrash = EffectLibrary.Dust(1.1f, new(.62f, .59f, .54f), floor: 0);
 
     private readonly Looks _looks = new();
-    private readonly Mesh _stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new(Vector4.One, 0, .82f) };
+    private readonly Mesh _stone = Looks.Paving();
     private readonly Mesh _land = Land(), _cypress = Cypress(56, 54), _farCypress = Cypress(20, 20),
         _bush = Shells.Crown(y => .95f * Sqrt(Max(0, 1 - y * y)), .95f, 9, 36, 18).As(new(Vector4.One, 0, .9f));
-    private readonly Mesh _steel = Solid.Extrude(Outline.Polygon([new(-.015f, 0), new(.015f, 0), new(.014f, .9f), new(.008f, .96f), new(-.013f, 1)]), .007f).With(new(new(.8f, .82f, .86f, 1), .9f, .18f)),
-        _grip = Solid.Cylinder(.022f, .3f, 16).With(new(new(.05f, .03f, .03f, 1), 0, .7f)), _guard = Solid.Cylinder(.07f, .014f, 24).With(new(new(.6f, .38f, .12f, 1), .9f, .3f));
+    private const float BladeLength = 1.04f;
+    private readonly Mesh _steel = Blade(),
+        _grip = Solid.Cylinder(.018f, .24f, 16).With(new(new(.05f, .03f, .03f, 1), 0, .7f)), _guard = Solid.Cylinder(.05f, .012f, 24).With(new(new(.6f, .38f, .12f, 1), .9f, .3f));
     private readonly Instance[] _paving = Paving(), _trees = Trees(), _wood = Wood(), _bushes = Bushes();
     private readonly ImpactEffects _impacts = new();
     private readonly Dictionary<string, ImpactEffect> _juice = [];
@@ -54,13 +55,13 @@ internal sealed class View
     public Scene Draw(ProjectGame game, float blend, float aspect)
     {
         float seconds = (float)(game.Clock.TimeAt(blend) / 60);
-        var camera = game.Camera(blend);
+        var camera = game.Camera(blend, aspect);
         var scene = new Scene
         {
             ViewProjection = camera.ViewProjection(aspect, .1f, 260),
             Lighting = new(Lighting.DirectionalShadow(camera.Target, Evening.LightDirection, 30), new(camera.Eye, seconds), new(Evening.LightDirection, 1), default, default),
             SunShadows = new SunShadows { Distance = 46, Softness = .03f },
-            Atmosphere = new Atmosphere { Density = .0035f },
+            Atmosphere = new Atmosphere { Density = .009f },
             AmbientOcclusion = new AmbientOcclusion(.45f, 1.1f),
             Bloom = new Bloom(Threshold: 1.4f, Intensity: .22f),
             Grading = new ColorGrading(Temperature: .1f, Contrast: 1.06f, Saturation: 1.08f)
@@ -96,23 +97,53 @@ internal sealed class View
         return scene;
     }
 
+    // A central ridge and two differently ground bevels catch separate bands of light.
+    private static Mesh Blade()
+    {
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        ReadOnlySpan<Vector2> section = [new(-.012f, 0), new(-.009f, .0015f), new(0, .003f), new(.009f, .0015f), new(.012f, 0)];
+        ReadOnlySpan<Vector2> taper = [new(0, 1), new(.73f, .84f), new(.91f, .68f), new(1, .01f)];
+        static Vector3 Point(Vector2 edge, Vector2 cut) => new(edge.X * cut.Y, BladeLength * cut.X, edge.Y * cut.Y);
+        for (int s = 0; s + 1 < section.Length; s++)
+            for (int r = 0; r + 1 < taper.Length; r++)
+            {
+                var a = Point(section[s], taper[r]);
+                var b = Point(section[s + 1], taper[r]);
+                var c = Point(section[s], taper[r + 1]);
+                var d = Point(section[s + 1], taper[r + 1]);
+                var normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+                var tone = s is 0 or 3 ? Vector4.One : new Vector4(.48f, .59f, .73f, 1);
+                uint i = (uint)vertices.Count;
+                vertices.AddRange([new(a, normal, tone, default), new(b, normal, tone, default), new(c, normal, tone, default), new(d, normal, tone, default)]);
+                indices.AddRange([i, i + 1, i + 2, i + 1, i + 3, i + 2]);
+            }
+        return new([.. vertices], [.. indices]) { Material = new(Vector4.One, .82f, .28f) };
+    }
+
     /// <summary>The sword reaches from the lower right to the place it aims at. Its tip leaves a bright trail.</summary>
     private void Sword(Scene scene, ProjectGame game, CameraPose camera, float blend)
     {
         var ahead = Vector3.Normalize(camera.Target - camera.Eye);
-        var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
+        var right = Vector3.Transform(Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)), Quaternion.CreateFromAxisAngle(ahead, camera.Roll));
         var up = Vector3.Cross(right, ahead);
         var aim = game.AimAt(blend);
         Vector3 At(Vector2 p, float depth) => camera.Eye + (ahead + right * p.X + up * p.Y) * depth;
-        var hilt = At(new(.44f + .3f * aim.X, -.52f + .22f * aim.Y), 1.35f);
-        var reach = At(aim, 2.5f) - hilt;
-        var along = Vector3.Normalize(reach);
-        var side = Vector3.Normalize(Vector3.Cross(along, ahead));
+        float half = Tan(camera.FieldOfView / 2);
+        // The wrist moves within arm's reach. Intersect the aim ray with a sphere
+        // about the hilt so the point tracks the cursor without stretching the blade.
+        var hilt = At(new(.44f + .3f * aim.X, -half - .12f + .08f * aim.Y), Min(.66f, .48f / half));
+        var ray = Vector3.Normalize(At(aim, 1) - camera.Eye);
+        var wrist = hilt - camera.Eye;
+        var across = wrist - ray * Vector3.Dot(wrist, ray);
+        var along = (ray * Sqrt(BladeLength * BladeLength - across.LengthSquared()) - across) / BladeLength;
+        var acrossView = Vector3.Cross(along, camera.Eye - hilt);
+        var side = acrossView.LengthSquared() > 1e-8f ? Vector3.Normalize(acrossView) : right;
         var flat = Vector3.Cross(side, along);
         var place = new Matrix4x4(side.X, side.Y, side.Z, 0, along.X, along.Y, along.Z, 0, flat.X, flat.Y, flat.Z, 0, hilt.X, hilt.Y, hilt.Z, 1);
-        scene.Batches.Add(new(_steel, [new(CreateScale(1, reach.Length(), 1) * place, Vector4.One)]) { Passes = RenderPass.Color });
+        scene.Batches.Add(new(_steel, [new(place, Vector4.One)]) { Passes = RenderPass.Color });
         scene.Batches.Add(new(_guard, [new(place, Vector4.One)]) { Passes = RenderPass.Color });
-        scene.Batches.Add(new(_grip, [new(CreateTranslation(0, -.16f, 0) * place, Vector4.One)]) { Passes = RenderPass.Color });
+        scene.Batches.Add(new(_grip, [new(CreateTranslation(0, -.126f, 0) * place, Vector4.One)]) { Passes = RenderPass.Color });
 
         var trail = game.Trail;
         if (trail.Count < 2) return;
@@ -123,9 +154,10 @@ internal sealed class View
             var before = trail[Math.Max(0, i - 1)].Aim;
             var after = trail[Math.Min(trail.Count - 1, i + 1)].Aim;
             var way = after - before;
-            float length = way.Length(), fresh = (float)i / (trail.Count - 1);
-            var across = length < 1e-5f ? Vector2.Zero : new Vector2(-way.Y, way.X) / length * (.0065f * fresh);
-            for (int s = -1; s <= 1; s += 2) vertices.Add(new(At(trail[i].Aim + across * s, 2.9f), -ahead, Vector4.One, default));
+            float length = way.Length(), fresh = Math.Clamp(1 - (game.Tick - trail[i].Tick + blend) * .1f, 0, 1);
+            var width = length < 1e-5f ? Vector2.Zero : new Vector2(-way.Y, way.X) / length * (.0065f * fresh);
+            var tip = i == trail.Count - 1 && game.Swinging ? aim : trail[i].Aim;
+            for (int s = -1; s <= 1; s += 2) vertices.Add(new(At(tip + width * s, 1.9f), -ahead, new(.36f + .64f * fresh, .67f + .33f * fresh, 1, 1), default));
             if (i == 0) continue;
             uint n = (uint)i * 2;
             indices.AddRange([n - 2, n - 1, n, n, n - 1, n + 1, n - 2, n, n - 1, n, n + 1, n - 1]);
@@ -177,7 +209,7 @@ internal sealed class View
             for (int i = 0; x < 4.9f; i++)
             {
                 float width = Min(.75f + .7f * SeededNoise.At(i, row, 1, 7), 4.9f - x);
-                if (width < .35f) width = 4.9f - x;
+                if (4.9f - x - width < .35f) width = 4.9f - x;
                 Box(new(x + width / 2, -.045f + .015f * SeededNoise.At(i, row, 2, 7), 5.2f - row * .9f), new(width - .025f, .1f, .875f), Tone(i, row, 7));
                 x += width;
             }

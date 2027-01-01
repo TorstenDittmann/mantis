@@ -90,7 +90,8 @@
     "formats": [
       "bc"
     ],
-    "anisotropy": 8
+    "anisotropy": 8,
+    "press": { "color": 8, "data": 20, "normal": 10 }
   },
   "surfaces": {
     "wall": {

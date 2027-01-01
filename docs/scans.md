@@ -77,7 +77,7 @@ Mantis cannot check whether a license allows your use. Read its terms.
 
 ## Measurements
 
-`dotnet run tests/scan-smoke.cs` draws the boulder far away and close up, on the desktop and in the browser, and compares it with the untouched source file, with the same file as a whole prepared scene, and with a budget too small for all of it. It also exports the sample and compares the exported close-up with the desktop.
+`dotnet run tests/scan-smoke.cs` draws the boulder far away and close up, on the desktop and in the browser, and compares it with the untouched source file, with the same file as a whole prepared scene, and with a budget too small for all of it.
 
 | Average difference per channel, of 255 | Far away | Close up |
 | --- | ---: | ---: |

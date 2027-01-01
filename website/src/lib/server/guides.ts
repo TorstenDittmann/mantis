@@ -24,8 +24,9 @@ const plan: [string, [string, string][]][] = [
   [
     "Start here",
     [
-      ["beta-start", "Install the beta"],
+      ["install", "Install Mantis"],
       ["projects", "Build your own game"],
+      ["making-games", "Make a good game"],
       ["agents", "Coding agents"],
       ["commands", "Commands"],
       ["supported-systems", "Supported systems"],
@@ -37,6 +38,8 @@ const plan: [string, [string, string][]][] = [
       ["terrain", "Terrain"],
       ["water", "Water"],
       ["voxels", "Voxels"],
+      ["caves", "Caves"],
+      ["loose-ground", "Sand, snow and mud"],
       ["levels", "Levels from a seed"],
       ["day-night", "Day and night"],
       ["weather", "Weather"],
@@ -52,6 +55,7 @@ const plan: [string, [string, string][]][] = [
       ["physics", "Physics"],
       ["structures", "Breakable structures"],
       ["cutting", "Cutting solids"],
+      ["soft-bodies", "Soft bodies"],
       ["ai", "Game AI"],
       ["navigation", "Navigation"],
       ["traffic", "Traffic"],
@@ -89,6 +93,7 @@ const plan: [string, [string, string][]][] = [
       ["post-effects", "Post effects"],
       ["hdr", "HDR"],
       ["temporal-antialiasing", "Anti-aliasing"],
+      ["edge-smoothing", "Edge smoothing"],
       ["dynamic-resolution", "Dynamic resolution"],
     ],
   ],
@@ -119,6 +124,7 @@ const plan: [string, [string, string][]][] = [
       ["assets", "Asset import"],
       ["prefabs", "Prefabs"],
       ["scans", "Photo scans"],
+      ["splats", "Captured scenes"],
       ["clusters", "Clusters"],
       ["reimport", "Blender reimport"],
       ["sculta", "Sculta models"],
@@ -160,6 +166,7 @@ const plan: [string, [string, string][]][] = [
       ["rewind", "Rewind"],
       ["checkpoints", "Checkpoints"],
       ["testing", "Headless tests"],
+      ["playtest", "Playtests"],
       ["live", "Live page"],
       ["picking", "Picking"],
       ["render-debug", "Render passes"],
@@ -174,8 +181,11 @@ const plan: [string, [string, string][]][] = [
     "Shipping",
     [
       ["shipping", "Desktop builds"],
-      ["beta-compatibility", "Beta compatibility"],
-      ["beta-feedback", "Known problems"],
+      ["phones", "Phones and tablets"],
+      ["player-page", "Page for players"],
+      ["changes", "Changes"],
+      ["upgrades", "Upgrade a game"],
+      ["feedback", "Known problems"],
       ["releases", "Releases"],
       ["maintainers", "Maintainers"],
     ],
@@ -210,10 +220,10 @@ const heading = (slug: string) =>
 const summaries: Record<string, string> = {
   agents:
     "Connect a coding agent to the Mantis game engine through MCP, so that it can build, run, inspect and compare your C# game.",
-  "beta-start":
-    "Install the Mantis beta and build a first C# game with a coding agent. It needs the .NET 11 SDK and no graphics card.",
-  "beta-feedback":
-    "Known problems in the Mantis beta, and what to put in a bug report so that someone else can reproduce the failure.",
+  install:
+    "Install Mantis and build a first C# game with a coding agent. It needs the .NET 11 SDK and no graphics card.",
+  feedback:
+    "Known problems in the Mantis engine, and what to put in a bug report so that someone else can reproduce the failure.",
   "baked-light":
     "Bake indirect light into a scene that does not change, so that rooms get soft bounced light at a low cost while the game runs.",
   clusters:

@@ -106,7 +106,7 @@ internal static class Course
         new TerrainMaterial("rock", Slope: TerrainBand.Above(.8f, .3f)),
         new TerrainMaterial("gravel", Mask: River.Coverage),
         // The river has washed the track away.
-        new TerrainMaterial("dirt", Mask: (x, z) => Track.Coverage(x, z) * (1 - River.Coverage(x, z))));
+        new TerrainMaterial("dirt", Mask: (x, z) => Track.Coverage(x, z) * (1 - River.Coverage(x, z)))) { ParallelMasks = true };
 
     private static readonly TerrainNoise Groves = new(91, 0, new TerrainLayer(36, 1, 2));
 

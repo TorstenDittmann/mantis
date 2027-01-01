@@ -105,6 +105,7 @@ public partial class GpuHost
         ReleaseTarget(_postColor);
         _postColor = 0;
         ReleaseBloom();
+        ReleaseFlares(pipeline: false);
         ReleaseEffects(keepExposure: true);
         (_color, _depth) = (color, depth);
         (RenderWidth, RenderHeight) = (width, height);

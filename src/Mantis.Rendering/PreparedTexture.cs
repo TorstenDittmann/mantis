@@ -13,6 +13,8 @@ public enum TextureRole : byte { Color = 0, Data = 1, Normal = 2 }
 public sealed class TextureChain
 {
     private readonly int[] _offsets;
+    private byte[]? _data;
+    private DroppedImage? _dropped;
 
     public TextureChain(TextureFormat format, int width, int height, byte[] data)
     {
@@ -31,18 +33,32 @@ public sealed class TextureChain
         Format = format;
         Width = width;
         Height = height;
-        Data = data;
+        _data = data;
     }
 
     public TextureFormat Format { get; }
     public int Width { get; }
     public int Height { get; }
     public int Levels => _offsets.Length - 1;
-    /// <summary>Every level from largest to 1 × 1. Treat as immutable.</summary>
-    public byte[] Data { get; }
+    /// <summary>Every level from largest to 1 × 1. Treat as immutable. After <see cref="Atlas.DropCpuCopy"/> this can load
+    /// the image again.</summary>
+    public byte[] Data => Volatile.Read(ref _data) ?? _dropped!.Read();
+    /// <summary>The size of <see cref="Data"/>, which is known without reading it.</summary>
+    public int Bytes => _offsets[^1];
     public int Offset(int level) => _offsets[level];
     public int Length(int level) => _offsets[level + 1] - _offsets[level];
     public ReadOnlySpan<byte> Level(int level) => Data.AsSpan(_offsets[level], Length(level));
+
+    internal void Drop(Func<byte[]> reload)
+    {
+        if (_dropped != null) _dropped.Reload = reload;
+        else _dropped = new(Bytes, reload);
+    }
+
+    internal void Release()
+    {
+        if (_dropped != null) Volatile.Write(ref _data, null);
+    }
 }
 
 /// <summary>
@@ -90,8 +106,36 @@ public sealed class PreparedTexture
     public byte[]? Pressed { get; init; }
 
     /// <summary>The RGBA8 chain a host uploads when it supports none of the prepared encodings.</summary>
-    public TextureChain Fallback => _fallback ??=
-        Chains.FirstOrDefault(c => c.Format == TextureFormat.Rgba8) ?? Decode(Chains[0]);
+    public TextureChain Fallback
+    {
+        get
+        {
+            if (_fallback != null) return _fallback;
+            if (Chains.FirstOrDefault(static c => c.Format == TextureFormat.Rgba8) is { } plain) return _fallback = plain;
+            var decoded = Decode(Chains[0]);
+            // It can always be made again, but only an image whose copy may go lets it.
+            if (_drops) decoded.Drop(() => Decode(Chains[0]).Data);
+            return _fallback = decoded;
+        }
+    }
+    private bool _drops;
+
+    // The function reads the same image again.
+    internal void Drop(Func<PreparedTexture> reload)
+    {
+        _drops = true;
+        foreach (var chain in Chains)
+            chain.Drop(() => reload().Chains.FirstOrDefault(c => c.Format == chain.Format) is not { } again || again.Width != chain.Width || again.Height != chain.Height
+                ? throw new InvalidOperationException($"Reloading a prepared image returned another size or no {chain.Format} levels.")
+                : ReferenceEquals(again, chain) ? throw Atlas.SameImage() : again.Data);
+        if (_fallback is { } decoded && !Chains.Contains(decoded)) decoded.Drop(() => Decode(Chains[0]).Data);
+    }
+
+    internal void Release()
+    {
+        foreach (var chain in Chains) chain.Release();
+        _fallback?.Release();
+    }
 
     public static int LevelCount(int width, int height) => 1 + BitOperations.Log2((uint)Math.Max(width, height));
 
@@ -138,9 +182,9 @@ public sealed class PreparedTexture
             throw new InvalidDataException("Invalid detail dimensions.");
         int drop = LevelCount(width, height) - Levels;
         if (drop <= 0 || Math.Max(1, width >> drop) != Width || Math.Max(1, height >> drop) != Height ||
-            prefix.Length != ChainBytes(format, width, height) - tail.Data.Length)
+            prefix.Length != ChainBytes(format, width, height) - tail.Bytes)
             throw new InvalidDataException("Detail does not extend the preview mip chain.");
-        byte[] bytes = new byte[checked(prefix.Length + tail.Data.Length)];
+        byte[] bytes = new byte[checked(prefix.Length + tail.Bytes)];
         prefix.CopyTo(bytes);
         tail.Data.CopyTo(bytes, prefix.Length);
         return new PreparedTexture(width, height, Role, Anisotropy, [new TextureChain(format, width, height, bytes)]);
@@ -164,8 +208,8 @@ public sealed class PreparedTexture
         long at = 20 + 8 * Chains.Count;
         foreach (var chain in Chains)
         {
-            starts.TryAdd(chain.Format, (at, [.. Enumerable.Range(0, chain.Levels + 1).Select(i => i == chain.Levels ? chain.Data.Length : chain.Offset(i))]));
-            at += chain.Data.Length;
+            starts.TryAdd(chain.Format, (at, [.. Enumerable.Range(0, chain.Levels + 1).Select(i => i == chain.Levels ? chain.Bytes : chain.Offset(i))]));
+            at += chain.Bytes;
         }
         var small = new PreparedTexture(width, height, Role, Anisotropy,
             [.. Chains.Select(c => new TextureChain(c.Format, width, height, c.Data[c.Offset(skip)..]))]);
@@ -196,7 +240,7 @@ public sealed class PreparedTexture
         {
             entry.Clear();
             entry[0] = (byte)chain.Format;
-            BinaryPrimitives.WriteInt32LittleEndian(entry[4..], chain.Data.Length);
+            BinaryPrimitives.WriteInt32LittleEndian(entry[4..], chain.Bytes);
             destination.Write(entry);
         }
         foreach (var chain in Chains) destination.Write(chain.Data);

@@ -268,8 +268,14 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             new(p.Rear + eye + V(.008f*Sin(5.4f*t),.004f*Sin(9*t)+.0015f*Sin(18*t),-.11f*p.Bank),
                 p.Rear + target + V(0,.002f*Cos(8*t),p.Bank*(cut == 1 ? .89f : cut == 0 ? .23f : .47f) - p.Yaw*target.X*.55f), degrees, cut);
         if (t < 5) return Track(V(-.79f - .6f * t, .12f + .09f * t, .43f + .26f * t), V(.08f, .105f + .079f*(1-S(.05f,1.28f,t)), 0), 37, 0);
-        if (t < 10) return Track(V(1.77f + .34f * (t - 5), 1.01f, 1.06f), V(.97f, .814f, 0), 33, 1);
-        if (t < 15) return Track(V(-.68f + .74f * (t - 10), .14f, 2.65f), V(.72f, .4f, 0), 38, 2);
+        if (t < 10)
+        {
+            // Hold on the visor and both grips before pulling past the fairing.
+            // The rider rises a few centimetres during a shift.
+            float pull = .6f * (t - 5) / 5 + .4f * S(5, 10, t);
+            return Track(V(1.77f + 1.7f * pull, 1.01f, 1.06f), V(.97f, .842f, 0), 35, 1);
+        }
+        if (t < 15) return Track(V(-.68f + .74f * (t - 10), .14f, 2.65f), V(.72f, .46f, 0), 38, 2);
         if (t < 22) return Track(V(-3.48f, .76f + (t - 15) * .185f, .76f - .23f * (t - 15)), V(2.83f, .845f, 0), 56, 3);
         if (t < 24.5f) return Track(V(-16, 10 + (t - 22) * 2.77f, 18.2f), V(5, 1.76f + (t-22)*1.53f, 0), 55, 4);
         if(t<27.43f)

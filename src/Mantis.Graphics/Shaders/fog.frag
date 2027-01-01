@@ -70,6 +70,7 @@ layout(location=0) out vec4 pixel;
 // How clouds grow, how far they traveled and how far they reach, then where they stand, and lightning.
 #define CLOUD_SHAPE fogData[49]
 #define CLOUD_FIELD fogData[50]
+#define FOG_SELECTION int(fogData[50].w)
 #define CLOUD_FLASH fogData[52]
 // Mist on the ground: the corner of its map, points per unit and first column, then rise, softness, density and billows,
 // then travel, billows per unit and churn. Each wake has two vectors, see AtmosphereBuffer.MistOffset.
@@ -79,6 +80,7 @@ layout(location=0) out vec4 pixel;
 #define MIST_WAKE(w, field) fogData[56 + 2 * (w) + (field)]
 layout(constant_id=2) const bool NO_CLOUD_SHADOWS = false;
 layout(constant_id=13) const bool NO_SMOKE_SHADOWS = false;
+layout(constant_id=17) const bool NO_LAMP_PATTERNS = false;
 const float pi = 3.141592653589793;
 // The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
 const float SKY_DEPTH = 0.;
@@ -378,6 +380,70 @@ vec2 areaNearest(vec3 from, vec3 ray, vec3 side, vec3 rise) {
     return vec2(t, apart);
 }
 
+// Shared with lit.frag. One version of a lamp's pattern at a place from 0 to 1. Each texel holds four neighbors. See LampPattern.Tile.
+vec3 patternLevel(ivec2 patternCorner, vec2 patternSpot, int patternMip, bool patternPlain) {
+    int patternCount = 256 >> patternMip;
+    vec2 patternAt = clamp(patternSpot, 0., 1.) * float(patternCount - 1) + .5;
+    ivec2 patternEntry = min(ivec2(patternAt), ivec2(patternCount - 1));
+    vec2 patternPart = patternAt - vec2(patternEntry);
+    if (patternMip > 0) patternEntry += ivec2(256, 256 - (512 >> patternMip));
+    vec4 patternFour = texelFetch(localLightData, patternCorner + patternEntry, 0);
+    vec4 patternShare = vec4((1. - patternPart.x) * (1. - patternPart.y), patternPart.x * (1. - patternPart.y),
+        (1. - patternPart.x) * patternPart.y, patternPart.x * patternPart.y);
+    if (patternPlain) return vec3(dot(patternFour, patternShare));
+    // The root of each color takes eight of 24 bits.
+    vec4 patternRed = floor(patternFour / 65536.);
+    vec4 patternGreen = floor((patternFour - 65536. * patternRed) / 256.);
+    vec4 patternBlue = patternFour - 65536. * patternRed - 256. * patternGreen;
+    return vec3(dot(patternRed * patternRed, patternShare), dot(patternGreen * patternGreen, patternShare),
+        dot(patternBlue * patternBlue, patternShare)) / 65025.;
+}
+
+// The part of each color that a lamp with a pattern sends along a ray. dx and dy tell how far the ray's end moves over a
+// pixel, so a pattern far away takes a smaller version instead of flickering.
+vec3 lampPattern(int patternRecord, vec3 patternAxis, vec3 ray, vec3 dx, vec3 dy) {
+    vec3 patternRight = lightTexel(patternRecord + 1).xyz;
+    vec3 patternPlace = lightTexel(patternRecord + 2).xyz;
+    vec3 patternRise = cross(patternRight, patternAxis);
+    vec2 patternFlat = vec2(dot(ray, patternRight), dot(ray, patternRise));
+    vec2 patternX = vec2(dot(dx, patternRight), dot(dx, patternRise));
+    vec2 patternY = vec2(dot(dy, patternRight), dot(dy, patternRise));
+    float patternAhead = dot(ray, patternAxis);
+    vec2 patternSpot;
+    float patternBlur;
+    int patternKind = int(patternPlace.z);
+    if ((patternKind & 1) == 0) {
+        if (patternAhead <= 1e-5) return vec3(0.);
+        patternFlat /= patternAhead;
+        patternSpot = .5 + .5 * vec2(patternFlat.x, -patternFlat.y);
+        patternX = .5 * (patternX - patternFlat * dot(dx, patternAxis)) / patternAhead;
+        patternY = .5 * (patternY - patternFlat * dot(dy, patternAxis)) / patternAhead;
+        patternBlur = max(dot(patternX, patternX), dot(patternY, patternY));
+    } else {
+        // Turns around the axis, and down from the side behind the lamp.
+        float patternFar = max(length(ray), 1e-5), patternOut = length(patternFlat);
+        patternSpot = vec2(patternOut > 1e-6 * patternFar ? fract(atan(patternFlat.x, patternFlat.y) / 6.283185307179586) : 0.,
+            acos(clamp(-patternAhead / patternFar, -1., 1.)) / 3.141592653589793);
+        vec3 patternLine = ray / patternFar;
+        dx -= patternLine * dot(dx, patternLine);
+        dy -= patternLine * dot(dy, patternLine);
+        float patternTurn = 3.141592653589793 * patternFar * clamp(2. * patternOut / patternFar, .5, 1.);
+        patternBlur = max(dot(dx, dx), dot(dy, dy)) / (patternTurn * patternTurn);
+    }
+    float patternMip = clamp(.5 * log2(max(patternBlur * 65025., 1.)), 0., 7.);
+    int patternSharp = int(patternMip);
+    float patternMix = patternMip - float(patternSharp);
+    ivec2 patternCorner = ivec2(patternPlace.xy);
+    bool patternPlain = (patternKind & 2) != 0;
+    vec3 patternLight = patternLevel(patternCorner, patternSpot, patternSharp, patternPlain);
+    if (patternMix > 0. && patternSharp < 7)
+        patternLight = mix(patternLight, patternLevel(patternCorner, patternSpot, patternSharp + 1, patternPlain), patternMix);
+    return patternLight;
+}
+
+// How far apart the samples of a ray lie, which blurs the patterns of lamps as much.
+float airStep = 0.;
+
 // Local lights listed for this pixel's tile and the sample's distance slice.
 vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
     if (localLights[0].x < .5) return vec3(0.);
@@ -418,6 +484,10 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
+        bool patterned = abs(intensity.w - .5) > 1.;
+        if (NO_LAMP_PATTERNS) patterned = false;
+        if (patterned) patterned = lightTexel(more).z < 0.;
+        if (patterned) intensity.rgb *= lampPattern(more, lightTexel(4 * i + 2).xyz, -delta, ray * (.5 * airStep), vec3(0.));
         attenuation *= settings.z * (size > 0. ? scattered : phase(g, dot(ray, toward)));
         if (attenuation > 0. && settings.y > .5) attenuation *= lampVisibility(i, settings.y, intensity.w, source.xyz, p);
         sum += intensity.rgb * attenuation;
@@ -662,7 +732,6 @@ vec2 clipCone(vec2 span, vec3 from, vec3 ray, vec3 axis, float cosine) {
 // and moved by the offset, and only for the lit share of its light. So a lamp that nothing blocks stays smooth.
 vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float rainHaze, float snowHaze, vec2 cover, vec4 early, vec4 late) {
     const float at[5] = float[5](-.9061798, -.5384693, 0., .5384693, .9061798);
-    const float share[5] = float[5](.2369269, .4786287, .5688889, .4786287, .2369269);
     vec4 grid = localLights[1], slices = localLights[2];
     float g = FOG_SHAPE.z;
     // The eye's end of fogDepth is the same for every sample, and the other end uses the density there.
@@ -670,11 +739,19 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
     float below = low > 0. ? (1. - exp(-k * low)) / k : low;
     vec3 sum = vec3(0.);
     int taps = clamp(4 + int(FOG_LIGHT.z) / 2, 8, 40);
-    // A few lamps are faster to test once each than to look up in the list of every slice along the ray.
-    bool few = localLights[0].x < 64.5;
-    for (int slice = 0; slice < (few ? 1 : int(grid.z)); slice++) {
-        int first = 0, count = int(localLights[0].x);
-        if (!few) {
+    // A complete dense grid can use one bit per lamp in this tile, in ascending light order.
+    // Each texel holds four exact 24-bit integers. Only truncated or sparse grids visit slices.
+    bool clustered = FOG_SELECTION == 0, masked = FOG_SELECTION > 1;
+    int lights = int(localLights[0].x);
+    int lists = clustered ? int(grid.z) : masked ? (lights + 23) / 24 : 1;
+    for (int slice = 0; slice < lists; slice++) {
+        int first = 0, count = lights;
+        int mask = 0;
+        if (masked) {
+            int address = ((slice / 4) * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+            mask = int(lightTexel(FOG_SELECTION + address)[slice & 3]);
+            count = bitCount(mask);
+        } else if (clustered) {
             if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
             int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
             vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
@@ -684,7 +761,11 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
         }
         for (int m = 0; m < count; m++) {
             int item = first + m;
-            int i = few ? item : int(lightTexel(int(slices.z) + item / 4)[item & 3]);
+            int i = item;
+            if (masked) {
+                i = 24 * slice + findLSB(mask);
+                mask &= mask - 1;
+            } else if (clustered) i = int(lightTexel(int(slices.z) + item / 4)[item & 3]);
             vec4 source = lightTexel(4 * i);
             vec3 from = eye - source.xyz;
             float middle = -dot(from, ray), r2 = source.w * source.w;
@@ -694,7 +775,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
             vec2 span = vec2(max(middle - reach, 0.), min(middle + reach, limit));
             if (span.y <= span.x) continue;
             // A lamp is listed in every slice it reaches. Count it where the ray enters its range.
-            if (!few) {
+            if (clustered) {
                 float enter = mix(span.x, span.y, .001);
                 int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
                 if (home != slice) continue;
@@ -705,8 +786,10 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
             int moreAt = int(grid.w) + 3 * (i - int(localLights[0].x));
             vec4 more = abs(intensity.w - .5) > 1. ? lightTexel(moreAt) : vec4(0.);
             float own = more.y;
-            bool area = spot && more.z > 0.;
+            bool area = spot && more.z > 0., patterned = more.z < 0.;
+            if (NO_LAMP_PATTERNS) patterned = false;
             vec3 side = vec3(0.), rise = vec3(0.);
+            if (patterned) cone = lightTexel(4 * i + 2);
             if (spot) {
                 cone = lightTexel(4 * i + 2);
                 if (cone.w > 0.) span = clipCone(span, from, ray, cone.xyz, cone.w);
@@ -734,6 +817,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
             float center = tan(.5 * (a + b));
             vec2 sides = tan(.5 * (b - a) * vec2(at[3], at[4]));
             float total = 0., whole = 0., lit = 0.;
+            vec3 colored = vec3(0.);
             // Mist can be thin at the lamp and thick a little further on, where a body parts it or its surface ends. Five
             // samples lie so close to the lamp that they would miss that, so mist takes more, spread over all distances.
             int smoothTaps = MIST_SHAPE.z > 0. ? 14 : 5;
@@ -742,8 +826,8 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 nearest = asinh((span.x - middle) / h);
                 reaches = asinh((span.y - middle) / h) - nearest;
             }
-            // Those are enough to find the edges of shadows too.
-            bool shadowed = settings.y > .5, both = shadowed && smoothTaps > 5;
+            // Those are enough to find the edges of shadows and patterns too.
+            bool shadowed = settings.y > .5 || patterned, both = shadowed && smoothTaps > 5;
             int last = shadowed && !both ? smoothTaps + taps : smoothTaps;
             for (int n = 0; n < last; n++) {
                 float place = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
@@ -777,15 +861,27 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
                 light *= fog * exp(-depth - thicker) * (area ? areaPhase(g, ray, glow.xyz) : phase(g, cosine));
+                vec3 passed = vec3(1.);
+                if (patterned) {
+                    float apart = smoothTaps > 5 ? reaches / float(smoothTaps) * sqrt(h * h + x * x) : (b - a) / float(taps) * (h * h + x * x) / h;
+                    if (smoothTaps > 5 || n >= smoothTaps) passed = lampPattern(moreAt, cone.xyz, p - source.xyz, ray * (.5 * apart), vec3(0.));
+                }
                 if (smoothTaps > 5) {
                     if (both && light > 0.) light *= lampVisibility(i, settings.y, intensity.w, source.xyz, p);
-                    total += 2. * light * h * inversesqrt(h * h + x * x) * reaches / (float(smoothTaps) * (b - a));
-                } else if (n < smoothTaps) total += share[n] * light;
-                else {
+                    light *= 2. * h * inversesqrt(h * h + x * x) * reaches / (float(smoothTaps) * (b - a));
+                    total += light;
+                    colored += light * passed;
+                } else if (n < smoothTaps) {
+                    // The five quadrature weights are symmetric about the middle sample.
+                    total += (n == 2 ? .5688889 : n == 1 || n == 3 ? .4786287 : .2369269) * light;
+                } else {
                     whole += light;
-                    lit += light * lampVisibility(i, settings.y, intensity.w, source.xyz, p);
+                    light *= lampVisibility(i, settings.y, intensity.w, source.xyz, p);
+                    lit += light;
+                    colored += light * passed;
                 }
             }
+            if (patterned) intensity.rgb *= colored / max(smoothTaps > 5 ? total : lit, 1e-20);
             if (whole > 0.) total *= lit / whole;
             sum += intensity.rgb * settings.z * total * .5 * (b - a);
         }
@@ -834,6 +930,7 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, int steps, float offset, ive
             if (share >= enter) t = within ? span.x + (share - enter) / dense : span.y + (share - leave) / sparse;
             dt = 1. / (float(steps) * (within ? dense : sparse));
         }
+        airStep = dt;
         vec3 p = eye + ray * t;
         float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
         float base = fog;
@@ -943,22 +1040,32 @@ bool blendWide(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out vec
     vec2 f = .75 - .5 * vec2(texel & 1);
     vec4 across = spline(f.x), down = spline(f.y), sum = vec4(0.);
     float ends[16], total = 0., mean = 0., near = limit, far = limit;
-    for (int i = 0; i < 16; i++) {
-        ends[i] = marchedRay(clamp(first + ivec2(i & 3, i >> 2), ivec2(0), last), size).w;
-        near = min(near, ends[i]);
-        far = max(far, ends[i]);
-        mean += across[i & 3] * down[i >> 2] * ends[i];
+    // Constant indices let the GPU issue independent reads without dynamically indexing
+    // a private array for each pixel. Accumulate both passes in the same row order.
+#define ROW(TAP,Y) TAP(0,Y) TAP(1,Y) TAP(2,Y) TAP(3,Y)
+#define READ_END(X,Y) { \
+        float endAt = marchedRay(clamp(first + ivec2(X, Y), ivec2(0), last), size).w; \
+        ends[4 * Y + X] = endAt; \
+        near = min(near, endAt); \
+        far = max(far, endAt); \
+        mean += across[X] * down[Y] * endAt; \
     }
+    ROW(READ_END,0) ROW(READ_END,1) ROW(READ_END,2) ROW(READ_END,3)
+#undef READ_END
     float density = densest(eye, ray, near, far);
     bool whole = (far - near) * density < .25 && abs(mean - limit) * density < .02;
-    for (int i = 0; i < 16; i++) {
-        float weight = across[i & 3] * down[i >> 2];
-        vec4 marchedFog = texelFetch(marched, clamp(first + ivec2(i & 3, i >> 2), ivec2(0), last), 0);
-        // Thick fog in front hides what the other length adds.
-        if (!whole && abs(ends[i] - limit) * density * marchedFog.a > .035) continue;
-        sum += weight * marchedFog;
-        total += weight;
+    // Thick fog in front hides what the other length adds.
+#define BLEND(X,Y) { \
+        float weight = across[X] * down[Y]; \
+        vec4 marchedFog = texelFetch(marched, clamp(first + ivec2(X, Y), ivec2(0), last), 0); \
+        if (whole || abs(ends[4 * Y + X] - limit) * density * marchedFog.a <= .035) { \
+            sum += weight * marchedFog; \
+            total += weight; \
+        } \
     }
+    ROW(BLEND,0) ROW(BLEND,1) ROW(BLEND,2) ROW(BLEND,3)
+#undef BLEND
+#undef ROW
     fog = sum / max(total, 1e-5);
     return total > .15;
 }

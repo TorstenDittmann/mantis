@@ -165,11 +165,19 @@ internal sealed class Garden
                 var color = Vector4.Lerp(Tone(Pale, tone), Tone(Wood, tone), SeededNoise.At(board, 5) * .5f);
                 Vector3 P(float along, float left, float above) => Vector3.Lerp(a.At(left, above), b.At(left, above), along);
                 float w = Track.Edge + .12f + .14f * SeededNoise.At(board, 6);
-                shape.Quad(P(.05f, -w, 0), P(.05f, w, 0), P(.95f, w, 0), P(.95f, -w, 0), a.Up, b.Up, color, color);
-                shape.Quad(P(.05f, -w, -.14f), P(.05f, w, -.14f), P(.05f, w, 0), P(.05f, -w, 0), Tone(color, .5f));
-                shape.Quad(P(-.05f, -w, -.12f), P(-.05f, w, -.12f), P(1.05f, w, -.12f), P(1.05f, -w, -.12f), a.Up, b.Up, Tone(Wood, .15f), Tone(Wood, .15f));
+                // Grain runs across the road, fading into the bevels along either edge.
+                const int strips = 7;
+                float Along(int row) => .018f + .964f * row / strips;
+                Vector4 Grain(int row) => Tone(color, row is 0 or strips ? .76f : .9f + .2f * SeededNoise.At(board, row + 7));
+                for (int row = 0; row < strips; row++)
+                {
+                    float start = Along(row), end = Along(row + 1);
+                    shape.Quad(P(start, w, 0), P(start, -w, 0), P(end, -w, 0), P(end, w, 0), a.Up, b.Up, Grain(row), Grain(row + 1));
+                }
+                shape.Quad(P(.018f, w, -.14f), P(.018f, -w, -.14f), P(.018f, -w, 0), P(.018f, w, 0), Tone(color, .5f));
+                shape.Quad(P(0, w, -.12f), P(0, -w, -.12f), P(1, -w, -.12f), P(1, w, -.12f), a.Up, b.Up, Tone(Wood, .36f), Tone(Wood, .36f));
                 foreach (float x in (ReadOnlySpan<float>)[-4.4f, -1.5f, 1.5f, 4.4f])
-                    foreach (float z in (ReadOnlySpan<float>)[.3f, .7f]) shape.Box(P(z, x, .008f), new(.09f, .02f, .09f), Rgb(.05f, .05f, .055f));
+                    foreach (float z in (ReadOnlySpan<float>)[.3f, .7f]) shape.Box(P(z, x, .008f), new(.065f, .02f, .065f), Rgb(.17f, .12f, .08f));
                 shape.Quad(a.At(-w, -.7f), b.At(-w, -.7f), b.At(w, -.7f), a.At(w, -.7f), Tone(Wood, .5f));
             }
             // The boards at the side reach down to the soil, or are the beams of the bridge.

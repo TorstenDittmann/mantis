@@ -39,7 +39,7 @@ internal sealed class Boatman
             var pole = new Shape(); pole.Tube([new(0, 0, 0), new(1.3f, 0, 0), new(2.55f, 0, 0)], t => .0175f - .003f * t, 14); _pole = pole.Build(Looks.Spar);
             var iron = new Shape(); iron.Tube([new(2.42f, 0, 0), new(2.60f, 0, 0), new(2.74f, 0, 0)], t => t < .5f ? .0195f : .0195f - .034f * (t - .5f), 12); iron.Tube([.. Enumerable.Range(0, 11).Select(i => { var (s, c) = MathF.SinCos(i / 10f * 3.4f); return new Vector3(2.60f - .005f + .045f * s, -.045f + .045f * c, 0); })], t => .0085f * (1 - .75f * t), 9); _hook = iron.Build(Looks.Iron);
         }
-        var (near, _, along) = Pole(sight.Blend); var view = Matrix4x4.CreateWorld(sight.Eye, sight.Forward, Vector3.UnitY); var side = Vector3.Normalize(Vector3.Cross(along, Vector3.UnitY)); var up = Vector3.Cross(side, along);
-        var m = new Matrix4x4(along.X, along.Y, along.Z, 0, up.X, up.Y, up.Z, 0, side.X, side.Y, side.Z, 0, near.X, near.Y, near.Z, 1) * world.Hero.Feel.At(sight.Blend) * view; scene.Batches.Add(new(_pole, [new(m, Vector4.One)]) { FirstPerson = true, Id = "boat-hook" }); scene.Batches.Add(new(_hook!, [new(m, Vector4.One)]) { FirstPerson = true, Id = "boat-hook" });
+        var (near, _, along) = Pole(sight.Blend); var side = Vector3.Normalize(Vector3.Cross(along, Vector3.UnitY)); var up = Vector3.Cross(side, along);
+        var m = new Matrix4x4(along.X, along.Y, along.Z, 0, up.X, up.Y, up.Z, 0, side.X, side.Y, side.Z, 0, near.X, near.Y, near.Z, 1) * world.Hero.Sway(sight); scene.Batches.Add(new(_pole, [new(m, Vector4.One)]) { FirstPerson = true, Id = "boat-hook" }); scene.Batches.Add(new(_hook!, [new(m, Vector4.One)]) { FirstPerson = true, Id = "boat-hook" });
     }
 }

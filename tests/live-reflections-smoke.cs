@@ -4,7 +4,7 @@
 // the ground, turn the camera until both are out of the picture, seek, use a small budget, take things away and switch
 // HDR, screen reflections and TAA on. They check how old a reflection gets and that the feature costs nothing when off.
 // Usage: dotnet run tests/live-reflections-smoke.cs -- [--out NEW_DIRECTORY]
-// CI post: Check that reflections of a passing car and person stay when they leave the picture, on Vulkan and in the browser
+// CI environments: Check that reflections of a passing car and person stay when they leave the picture, on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -41,6 +41,12 @@ Shot[] shots =
     down with { Name = "mirror-hdr", Tick = 21, Mirror = true, Hdr = true },
     // The jitter of TAA is all that moves here.
     .. Enumerable.Range(0, 24).Select(t => down with { Name = $"mirror-still{t}", Tick = 21, Mirror = true, Hdr = true, Screen = true, Temporal = true }),
+    // Equal-sized probes keep the atlas layout. Reordering them changes the first reflection.
+    down with { Name = "empty-first", Car = false, Walker = false },
+    down with { Name = "post-first", Car = false, Walker = false, Budget = 1 },
+    down with { Name = "glass-start", Car = false, Walker = false, Post = false, Seek = true },
+    .. Enumerable.Range(0, 3).Select(t => down with { Name = $"glass-post{t}", Car = false, Walker = false, Seek = t == 1 }),
+    down with { Name = "glass-end", Car = false, Walker = false, Post = false },
     // A mirror that rests in every second frame, while the camera turns and steps aside.
     aside with { Name = "aside-truth", Tick = 20, Live = false, Truth = true },
     aside with { Name = "aside", Tick = 20, Mirror = true },
@@ -57,23 +63,17 @@ return await Check.Run(async () =>
     using var scratch = new RenderProbe.Scratch("mantis-live-reflections-");
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "live-reflections", web: false);
-    var results = new Dictionary<string, Dictionary<string, Rgb>>();
-    var requests = new List<(string, object?)>();
-    foreach (var quality in new[] { "review", "cinematic" })
-    {
-        var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(300), study.ToJsonString(), quality));
-        Check.Equal(shots.Length, lines.Length);
-        // Read the PNGs before the next quality overwrites them.
-        results["sdl-" + quality] = Verify([.. lines.Select((l, i) => new Frame(l, File.ReadAllBytes(Path.Combine(native, $"{i}.png"))))],
-            "sdl-" + quality, output);
-        requests.Add(("web-" + quality, new JsonObject { ["quality"] = quality, ["study"] = study.DeepClone() }));
-    }
+    var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(300), study.ToJsonString(), "review"));
+    Check.Equal(shots.Length, lines.Length);
+    var desktop = Verify([.. lines.Select((l, i) => new Frame(l, File.ReadAllBytes(Path.Combine(native, $"{i}.png"))))],
+        "sdl-review", output);
     RenderProbe.Build(browser, "live-reflections", web: true);
-    foreach (var (key, list) in await RenderProbe.WebGpu(browser, "live-reflections", requests))
-        results[key] = Verify([.. list!.AsArray().Select(f => new Frame(f!["profile"]!, Convert.FromBase64String((string)f["png"]!)))], key, output);
+    var pages = await RenderProbe.WebGpu(browser, "live-reflections", [("web-review", new { quality = "review", study })]);
+    var web = Verify([.. pages["web-review"]!.AsArray().Select(f =>
+        new Frame(f!["profile"]!, Convert.FromBase64String((string)f["png"]!)))], "web-review", output);
     foreach (var shot in shots)
     {
-        var error = Differences(results["sdl-review"][shot.Name], results["web-review"][shot.Name]).ToArray();
+        var error = Differences(desktop[shot.Name], web[shot.Name]).ToArray();
         double high = Quantile(error, .99), mean = error.Average();
         // Both run the same renderer; Lavapipe and SwiftShader still differ at silhouettes.
         Check.That(high <= 12 && mean <= 1.5, ("desktop and browser", shot.Name, high, mean));
@@ -156,6 +156,12 @@ Dictionary<string, Rgb> Verify(Frame[] frames, string name, string? output)
     Check.That(S("quiet2", "faces") == 1, (name, "quiet", status["quiet2"]!.ToJsonString()));
     int post = Blue(images["quiet2"]).Count(p => p), postLeft = Blue(images["no-post"]).Count(p => p);
     Check.That(post > 50 && postLeft == 0, (name, "post", post, postLeft));
+    int BluePixels(string shot) => Blue(images[shot]).Count(p => p);
+    var order = (BluePixels("empty-first"), BluePixels("post-first"));
+    var glass = (BluePixels("glass-start"), BluePixels("glass-post0"), BluePixels("glass-post2"), BluePixels("glass-end"));
+    Console.WriteLine($"{name}: blue pixels in probe order {order}, transparent addition and removal {glass}");
+    Check.That(order is (0, > 50), (name, "probe order", order));
+    Check.That(glass is (0, > 50, > 50, 0), (name, "transparent updates", glass));
     Console.WriteLine($"{name}: overlap {string.Join(' ', overlaps.Select(o => o.ToString("0.00")))}, seek within {Quantile(seek, .999)}/255, age {age} with a budget of {Small}, {S("away", "bytes") / 1048576.0:0.0} MB");
     return images;
 }

@@ -34,6 +34,7 @@ void surface(inout Surface s, SurfaceInput i) {
 | `vec3 emissive` | Emission factor × packed or surface emissive map | Negative values become zero. |
 | `vec3 translucency` | [`Translucency`](materials.md#let-light-through-leaves-and-cloth) of the factors | Clamped to [0, 1]. Set zero for bark next to leaves. |
 | `vec3 scatter` | [`Scatter`](hair-fur-skin.md#skin) of the factors | Clamped to [0, 1]. Works only if the factors have a nonzero `Scatter`. |
+| `float clearCoat`, `float clearCoatRoughness` | The [clear coat](materials.md#cover-paint-with-a-clear-coat) of the factors | Clamped to [0, 1]. Roughness has a 0.045 floor. Work only if the factors have a `ClearCoat` above zero. |
 | `vec3 strand` | Direction of the hair in the world with [`Hair`](hair-fur-skin.md#surface-functions) in the factors, otherwise zero | Normalized. Works only if the factors have `Hair`. |
 
 | `SurfaceInput i` field | Meaning |
@@ -48,6 +49,108 @@ void surface(inout Surface s, SurfaceInput i) {
 | `data` | `Batch.Data` of this instance, or zero. See [Override per instance](#override-per-instance). |
 
 The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, `rainShelter(vec3)` and `snowShelter(vec3)` for [shelter from the weather](weather.md#draw-your-own-drops), `snowTrack(vec3)` for [tracks in snow](weather.md#draw-tracks-in-snow-of-your-own), and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
+
+## Shade with bands and stripes
+
+[Orbit](../samples/Orbit) uses all four functions in [one shader](../samples/Orbit/Art/orbit.glsl) for a planet, its rings and a lake at dusk.
+
+Call these [vGPU primitives](https://vgpu.sh/primitives) directly in a surface, unlit, [screen](screen-shaders.md), [resolve](accumulation.md) or [vertex](#move-vertices) function. `mantis prepare` adds only the helpers a shader calls and their dependencies, before defining your parameter macros. The CLI contains the source. These four functions need no extra package, texture or uniform slot.
+
+For an illustrated material, save this as `Art/ink.glsl`. Use an [unlit function](#write-an-unlit-function) so the bands control the final lighting. The example uses a fixed light from the upper left in world space.
+
+```glsl
+void unlit(inout Unlit u, SurfaceInput i) {
+    float x = dot(i.normal, normalize(vec3(-.8, .6, .4)));
+    float light = vgpuBandedDiffuse(x, vec3(.16, .54, .84), vec4(.25, .55, 1., 1.));
+    vec3 tone = vgpuWarmCoolTone(x, u.color);
+    float paint = vgpuSteppedGradient(i.uv.y, 6);
+    float ink = vgpuStripeMask(i.uv.x * 24., .3);
+    u.color = tone * light * mix(.65, 1., paint) * (1. - .35 * ink);
+}
+```
+
+Declare the material in `Art/prepare.json`, then [prepare the shader](#prepare-on-a-machine-with-the-compilers) and [create an instance](#create-material-instances).
+
+```json
+{ "surfaces": { "ink": { "source": "ink.glsl", "lighting": "unlit" } } }
+```
+
+| GLSL call | Result |
+| --- | --- |
+| [`vgpuBandedDiffuse(x, cuts, tones)`](https://vgpu.sh/primitives/banded-diffuse-ramp) | Clamps the normal-light dot product to [0, 1]. Three increasing `vec3` thresholds select four `vec4` brightnesses, all in [0, 1]. Repeat a brightness to remove a boundary. |
+| [`vgpuWarmCoolTone(x, baseColor)`](https://vgpu.sh/primitives/warm-cool-tone-shading) | Gooch shading in linear RGB. Keep the signed dot product so the back stays cool. An optional third argument `vec4(.55, .3, .25, .5)` sets added blue, added yellow and how much base color the cool and warm sides keep. The output can exceed one. |
+| [`vgpuSteppedGradient(value, levels)`](https://vgpu.sh/primitives/stepped-gradient) | Rounds a scalar to 2–256 evenly spaced levels including zero and one. Use the result in `mix` to shade between colors. |
+| [`vgpuStripeMask(phase, duty)`](https://vgpu.sh/primitives/filtered-stripe-mask) | Repeats every unit of phase. Ink fills the first `duty` fraction of each cycle. Pass the continuous coordinate, including negative cycles. Between four and two pixels per cycle, contrast fades to the mean coverage. |
+
+The band, gradient and stripe calls above measure a pixel with screen derivatives. Call them before a branch that varies across pixels. Each also accepts a final `float width` giving the full pixel span in input units. Supply it in vertex functions and inside branches. Zero takes a point sample. For bands the automatic width is the length of the screen gradient. Gradients and stripes use `fwidth`.
+
+For CPU texture baking and headless checks, [`Mantis.Rendering.ShaderPrimitives`](../src/Mantis.Rendering/ShaderPrimitives.cs) has the same calls without the `vgpu` prefix. Use `Vector3` and `Vector4` for vectors. CPU width defaults to zero. For example, for 24 stripes across a 512-pixel texture, sample each column at its center.
+
+```csharp
+float ink = ShaderPrimitives.StripeMask((column + .5f) * 24 / 512, .3f, 24f / 512);
+```
+
+## Light a rainy street
+
+[Midnight](../samples/Midnight) uses five more [vGPU primitives](https://vgpu.sh/primitives). Like the functions above, they work in any project shader stage. Each has a C# counterpart in [ShaderPrimitives](../src/Mantis.Rendering/ShaderPrimitives.Materials.cs) or its [noise functions](../src/Mantis.Rendering/ShaderPrimitives.Noise.cs). Omit the `vgpu` prefix in C#. Colors use linear RGB and seeds are unsigned 32-bit integers.
+
+| GLSL call | Result |
+| --- | --- |
+| [`vgpuBlackbodyColor(kelvin)`](https://vgpu.sh/primitives/blackbody-color) | Color at unit luminance. The fit covers 700 to 20,000 K. Use `vgpuBlackbodyColor(kelvin, reference)` for radiance relative to a second temperature. Brightness rises quickly, so use [HDR](hdr.md) for fire. |
+| [`vgpuInteriorMapping(entry, slope, depth)`](https://vgpu.sh/primitives/interior-mapping) | Ray hit in a box behind a window. Give the entry UV in [0, 1] from the bottom left, UV travel per unit depth as a second `vec2`, and a positive room depth. |
+| [`vgpuThinFilmFresnel(cosine, nm, film, baseIndex)`](https://vgpu.sh/primitives/thin-film-iridescence) | RGB reflectance for light from air, given the incidence cosine, thickness in nanometres and two positive refractive indices. For metal, replace the last argument with two `vec3` values giving the real and imaginary indices at 650, 550 and 450 nm. |
+| [`vgpuCurlNoise(p, time, seed)`](https://vgpu.sh/primitives/curl-noise) | A swirling `vec3` velocity field. Scale the 3D position to set eddy size. Zero time freezes the field. It uses three consecutive seeds, so step by three for unrelated fields. |
+| [`vgpuBrushedGrain(p, along, frequency, seed)`](https://vgpu.sh/primitives/brushed-grain) | A `vec4` with a bump slope in XYZ and signed variation in W. Give a local 3D point, an XY direction and three frequencies across, into and along the surface. Omit the direction for concentric strokes around local Z. |
+
+For a flat pane facing +Z, where `i.uv` covers one room, this [unlit function](#write-an-unlit-function) makes a recessed window. The view points toward the eye, so negate it for a ray into the room. This example uses a four-metre width, three-metre height and five-metre depth.
+
+```glsl
+void unlit(inout Unlit u, SurfaceInput i) {
+    vec2 slope = -i.view.xy / (max(.001, i.view.z) * vec2(4., 3.));
+    VgpuInteriorHit hit = vgpuInteriorMapping(i.uv, slope, 5.);
+    float shade = hit.face == 0 ? .25 : .1;
+    u.color = vgpuBlackbodyColor(2700.) * shade;
+}
+```
+
+The hit has `position.xy` in opening UV, `position.z` in depth units, `uv` on the face and an integer `face`. Back, left, right, floor and ceiling are 0 through 4. C# returns `ShaderPrimitives.InteriorHit` with `Position`, `Uv` and `Face`. [The diner](../samples/Midnight/Art/glass.glsl) uses the position to sample a panorama through several adjacent panes.
+
+For a whole street of windows, use interior mapping for scenery and model the rooms players can enter. Compute a fixed lamp color once with `ShaderPrimitives.BlackbodyColor`. For [steam](../samples/Midnight/Art/steam.glsl), keep the effect close to the visible plume. Each curl sample evaluates three noise gradients at eight corners each.
+
+The [puddle](../samples/Midnight/Art/road.glsl) evaluates 32 wavelengths only where oil covers the asphalt. For a large surface with fixed refractive indices, consider baking a lookup texture indexed by angle and thickness. Keep thickness times the film index below about 2,000 nm to avoid aliasing. The function returns a color for your material to use. The engine's lighting model stays unchanged. For [brushed metal](../samples/Midnight/Art/front.glsl), try `vec3(192., 192., 6.) / panelWidth` and fade the slope as the grooves become smaller than a pixel.
+
+## Illustrate a moving model
+
+[Etch](../samples/Etch) turns a mechanical drawing into a flying dragonfly. Its [specimen shader](../samples/Etch/Art/specimen.glsl) uses the same local coordinates as the wings change pitch. The [camera](post-effects.md#flow-xdog-lines) traces the outline after the ink and paper are on screen.
+
+| GLSL call | Result |
+| --- | --- |
+| [`vgpuToneRamp(x, detail, lowCuts, low, highCuts, high)`](https://vgpu.sh/primitives/view-dependent-tone-ramp) | Interpolate two sets of band cuts and brightnesses using detail clamped to [0, 1], then evaluate a single banded ramp. Use `abs(dot(i.normal, i.view))` for more detail on surfaces facing the eye. |
+| [`vgpuTonalHatching(darkness, lightInk, darkInk)`](https://vgpu.sh/primitives/tonal-art-map-hatching) | Blend adjacent tones between blank paper at zero and the sixth ink layer at one. Returns brightness, so one means paper. Both ink arguments are RGB samples at the same UV. |
+| [`vgpuStylisedHighlight(n, tangent, l, v, shift, scale, split, angle, square, size)`](https://vgpu.sh/primitives/stylised-highlight-shapes) | A specular mask in [0, 1]. Use a unit normal and unit directions towards the light and eye. A zero tangent chooses a basis. The three `vec2` controls move, stretch and split the lobe. The angle is in radians. Square rounds the lobe towards a box. Larger sizes lower the cutoff from one. |
+| [`vgpuOklabMix(a, b, t)`](https://vgpu.sh/primitives/oklab-color) | Interpolate two linear sRGB colors in Oklab, then return linear RGB. Extrapolation and negative channels are preserved. `vgpuOklabFromLinear(rgb)` and `vgpuLinearFromOklab(lab)` give access to the intermediate coordinates. |
+
+The tone ramp and highlight take an optional final pixel width. Supply it in vertex functions or branches with nonuniform control flow. The [C# equivalents](../src/Mantis.Rendering/ShaderPrimitives.Illustration.cs) on `ShaderPrimitives` omit the `vgpu` prefix and default to zero width.
+
+For hatching, declare `"textures": { "fineInk": "2d", "crossInk": "2d" }` on the surface. Build one [tonal art map](../src/Mantis.Rendering/TonalArtMap.cs) and share it across the materials that use the same drawing style.
+
+```csharp
+var hatch = TonalArtMap.Build(levels: 3, candidates: 12, seed: 0);
+var paper = assets.Surface("specimen").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1))
+    .With("fineInk", new TextureMap(hatch.Light))
+    .With("crossInk", new TextureMap(hatch.Dark));
+```
+
+```glsl
+void unlit(inout Unlit u, SurfaceInput i) {
+    float facing = abs(dot(i.normal, i.view));
+    float brightness = vgpuTonalHatching(1. - facing,
+        texture(fineInk, i.uv).rgb, texture(crossInk, i.uv).rgb);
+    u.color = vgpuOklabMix(vec3(.018, .01, .006), vec3(.9, .69, .44), brightness);
+}
+```
+
+Each darker tone retains every lighter mark. At each scale above 32 pixels, the generator redraws existing strokes one texel wide and adds finer strokes until it reaches the target coverage. Three levels give 128, 64 and 32 pixel tiles. Below that the mip chain averages ink down to a single texel. Use one to five levels and one to 64 candidates per mark. The defaults are four levels and twelve candidates. Build the pair during loading. Including all mip levels, the two RGBA8 textures use about 171 KiB at three levels or 683 KiB at four.
 
 ## Dull the highlight
 

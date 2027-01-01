@@ -2,7 +2,7 @@
 
 Related work: smooth motion on fast displays, CAM-01 camera rigs. The simulation stays at a fixed 60 ticks per second. Interpolation used to be opt-in, and only three samples used it, so most games showed each tick more than once on a display faster than 60 Hz. It is now always on.
 
-- `Game.Draw(is3D, aspect, yaw, blend)` is the one method a game implements. `Draw(is3D, aspect, yaw)` calls it with a blend of 1 for captures and tools. `Interpolates` is removed. This breaks the source of existing games. The [upgrade notes](../beta-compatibility.md#from-beta7) list the two changes.
+- `Game.Draw(is3D, aspect, yaw, blend)` is the one method a game implements. `Draw(is3D, aspect, yaw)` calls it with a blend of 1 for captures and tools. `Interpolates` is removed. This breaks the source of existing games. The [upgrade notes](../changes.md#upgrade-from-a-beta) list the two changes.
 - The browser player and film player draw on every `requestAnimationFrame` while ticks arrive. Desktop play already did. Paused, finished and pinned views draw the exact current tick.
 - New helpers: `Game.TickAt(blend)`, `Bone.Lerp`, `SkinPose.Blend(from, to, amount)`, `JointPose.Lerp` and decals at a fractional tick.
 - The project template, 26 samples, the Locked Gate hosts and Rookery use the blend. Resets, camera cuts, new waves and restored checkpoints do not blend.

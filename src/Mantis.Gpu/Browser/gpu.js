@@ -230,6 +230,44 @@ const renderPipeline = p => {
     return descriptor;
 };
 
+// The timestamps of one frame's passes, for Api.Timing.cs. Its handle stands in for the query set of webgpu.h. The page
+// cannot wait for the GPU, so reading goes on by itself and C# asks for the state. The states match TimingFrame.
+class PassTimes {
+    static READING = 4; static MAPPED = 5; static FAILED = 6;
+    constructor(passes) {
+        const size = 16 * passes;
+        this.device = device;
+        this.queries = device.createQuerySet({ type: 'timestamp', count: 2 * passes });
+        this.resolved = device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+        this.readback = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    }
+    async read(size) {
+        this.state = PassTimes.READING;
+        try {
+            await this.device.queue.onSubmittedWorkDone();
+            if (this.destroyed) return;
+            const encoder = this.device.createCommandEncoder();
+            encoder.resolveQuerySet(this.queries, 0, size / 8, this.resolved, 0);
+            encoder.copyBufferToBuffer(this.resolved, 0, this.readback, 0, size);
+            this.device.queue.submit([encoder.finish()]);
+            await this.readback.mapAsync(GPUMapMode.READ, 0, size);
+            this.state = PassTimes.MAPPED;
+        } catch {
+            // The device was lost or the renderer closed. The frame has no times.
+            this.state = PassTimes.FAILED;
+        }
+    }
+    destroy() {
+        this.destroyed = true;
+        for (const object of [this.queries, this.resolved, this.readback]) object.destroy();
+    }
+}
+const timestampWrites = p => p ? {
+    querySet: get(u32(p, L.PassTimestampWrites.querySet)).queries,
+    beginningOfPassWriteIndex: u32(p, L.PassTimestampWrites.beginningOfPassWriteIndex),
+    endOfPassWriteIndex: u32(p, L.PassTimestampWrites.endOfPassWriteIndex),
+} : undefined;
+
 const renderPass = p => {
     const colorAttachments = array(u32(p, L.RenderPassDescriptor.colorAttachmentCount), u32(p, L.RenderPassDescriptor.colorAttachments),
         L.RenderPassColorAttachment.$size, a => {
@@ -243,7 +281,8 @@ const renderPass = p => {
                 clearValue: { r: f64(clear, L.Color.r), g: f64(clear, L.Color.g), b: f64(clear, L.Color.b), a: f64(clear, L.Color.a) },
             };
         });
-    const descriptor = { label: text(p, L.RenderPassDescriptor.label), colorAttachments };
+    const descriptor = { label: text(p, L.RenderPassDescriptor.label), colorAttachments,
+        timestampWrites: timestampWrites(u32(p, L.RenderPassDescriptor.timestampWrites)) };
     const d = u32(p, L.RenderPassDescriptor.depthStencilAttachment);
     if (d) {
         const depth = descriptor.depthStencilAttachment = {
@@ -887,7 +926,8 @@ const imports = {
         }));
     },
     commandEncoderBeginComputePass: (encoder, p) =>
-        put(get(encoder).beginComputePass(p ? { label: text(p, L.ComputePassDescriptor.label) } : undefined)),
+        put(get(encoder).beginComputePass(p ? { label: text(p, L.ComputePassDescriptor.label),
+            timestampWrites: timestampWrites(u32(p, L.ComputePassDescriptor.timestampWrites)) } : undefined)),
     computePassEncoderSetPipeline: (pass, pipeline) => get(pass).setPipeline(get(pipeline)),
     computePassEncoderSetBindGroup: (pass, index, group) => get(pass).setBindGroup(index, get(group)),
     computePassEncoderDispatchWorkgroups: (pass, x, y, z) => get(pass).dispatchWorkgroups(x, y, z),
@@ -938,6 +978,22 @@ const imports = {
         // Record pipelines this frame created for the next page load.
         if (cache.dirty) saveCache();
     },
+
+    passTimesCreate: passes => put(new PassTimes(passes)),
+    // Ask for the timestamps of the work submitted so far. passTimesState says when they are there.
+    passTimesRead: (times, size) => { get(times).read(size); },
+    passTimesState: times => get(times).state,
+    passTimesTake: (times, target, size) => {
+        const { readback } = get(times);
+        // A device that was just lost takes the mapping with it.
+        try { runtime.localHeapViewU8().set(new Uint8Array(readback.getMappedRange(0, size)), target); }
+        catch { return false; }
+        readback.unmap();
+        return true;
+    },
+    // A command buffer may still write the queries, so they go after the next submit.
+    passTimesRelease: retire,
+
     release,
     addRef: id => references.set(id, (references.get(id) ?? 0) + 1),
 };
@@ -946,7 +1002,8 @@ const imports = {
 async function connect() {
     const found = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', ...loss.options });
     if (!found) return false;
-    const requiredFeatures = ['texture-compression-bc', 'texture-compression-astc', 'float32-filterable', 'indirect-first-instance']
+    const requiredFeatures = ['texture-compression-bc', 'texture-compression-astc', 'float32-filterable', 'indirect-first-instance',
+        'timestamp-query']
         .filter(feature => found.features.has(feature));
     const requiredLimits = {};
     for (const name of ['maxTextureDimension2D', 'maxBindGroups', 'maxSampledTexturesPerShaderStage',

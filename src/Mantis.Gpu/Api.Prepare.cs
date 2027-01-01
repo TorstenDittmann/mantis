@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using N = Mantis.Gpu.Native;
 using W = Mantis.Gpu.Native.Gpu;
 
@@ -14,7 +13,14 @@ public static unsafe partial class Api
     /// <param name="Name">What the renderer called it, such as the program, its state and the features it keeps.</param>
     /// <param name="Ms">The time spent on it, with its shader modules. A browser page that compiles in the background reports only the call.</param>
     /// <param name="Prepared">True when it was compiled ahead of its first draw.</param>
-    public readonly record struct GPUPipelineBuild(string Name, double Ms, bool Prepared);
+    public readonly record struct GPUPipelineBuild(string Name, double Ms, bool Prepared)
+    {
+        /// <summary>Binding signatures distinguish texture and vertex layouts with the same program name.</summary>
+        public ulong FragmentSignature { get; init; }
+        public ulong VertexSignature { get; init; }
+        /// <summary>Whether an actual draw has bound this build since compilation. Planning does not count.</summary>
+        public bool Drawn { get; init; }
+    }
 
     private sealed class PipelinePlan
     {
@@ -58,34 +64,28 @@ public static unsafe partial class Api
         return owner.Plan.Queue.Count(p => Wanted(p) && Unknown(p)) + owner.Builder.Planned.Keys.Count(Unknown);
     }
 
+    // A pass may bind a program without ever drawing with it. Only queued draws should influence specialization.
+    internal static bool IsGPUPlannedPipeline(nint device, nint pipeline)
+    {
+        var owner = Get<Device>(device);
+        var candidate = Get<Pipeline>(pipeline);
+        return candidate.Variants.Count == 0 && owner.Plan.Queue.Any(q => q.Pipeline == candidate)
+            && !owner.Builder.Planned.Keys.Any(k => k.Item1 == candidate);
+    }
+
     /// <summary>
     /// Plan one pipeline for all that another one was planned for, and release the other one. The caller must know that
     /// both draw the same. Returns false and changes nothing when the other one is compiled or about to be.
-    /// The cache keeps the <paramref name="note"/> with which the caller finds the replacement in a later run, see
-    /// <see cref="GetGPUReplacement"/>.
     /// </summary>
-    public static bool ReplaceGPUPlannedPipeline(nint device, nint planned, nint replacement, int note)
+    public static bool ReplaceGPUPlannedPipeline(nint device, nint planned, nint replacement)
     {
         var owner = Get<Device>(device);
         var (from, to) = (Get<Pipeline>(planned), Get<Pipeline>(replacement));
         if (from.Variants.Count > 0 || owner.Builder.Planned.Keys.Any(k => k.Item1 == from)) return false;
         foreach (var next in owner.Plan.Queue.Where(q => q.Pipeline == from).ToArray()) PlanVariant(to, next.Fragment, next.Vertex);
-        if (owner.Cache is { } cache && from.Recipe is { } recipe)
-        {
-            cache.Replaced[Convert.ToHexString(SHA256.HashData(recipe))] = note;
-            cache.Dirty = true;
-        }
         ReleaseGPUGraphicsPipeline(device, planned);
         return true;
     }
-
-    /// <summary>
-    /// What an earlier run noted when it replaced this pipeline before anybody compiled it, or null. The replacement is in
-    /// the cache and this one is not, so a renderer that takes the replacement at once need not compile either.
-    /// </summary>
-    public static int? GetGPUReplacement(nint device, nint pipeline) =>
-        Get<Device>(device).Cache is { Replaced.Count: > 0 } cache && Get<Pipeline>(pipeline).Recipe is { } recipe
-        && cache.Replaced.TryGetValue(Convert.ToHexString(SHA256.HashData(recipe)), out int note) ? note : null;
 
     /// <summary>
     /// Compile planned pipelines on other threads while frames continue. Each call hands over what was planned since the
@@ -118,7 +118,11 @@ public static unsafe partial class Api
             {
                 if (owner.Cache!.Warm.ContainsKey(key) || builder.Warming.ContainsKey(key))
                 {
-                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait) builder.Delayed.Add(next);
+                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait)
+                    {
+                        builder.Hurry(warming);
+                        builder.Delayed.Add(next);
+                    }
                     else Build(next.Pipeline, next.Fragment, next.Vertex);
                     continue;
                 }
@@ -127,7 +131,7 @@ public static unsafe partial class Api
             }
             var planned = new PipelineJob(next.Pipeline, next.Fragment, next.Vertex, Layouts(next.Pipeline, next.Fragment, next.Vertex));
             builder.Planned.Add(next, planned);
-            builder.Start(planned);
+            builder.Start(planned, first: true);
         }
         foreach (var later in builder.Delayed)
             if (plan.Queued.Add(later)) plan.Queue.Enqueue(later);
@@ -168,7 +172,8 @@ public static unsafe partial class Api
         Record(pipeline, fragment, vertex, job.Ms, prepared: !stalled);
         var variant = new Variant
         {
-            Handle = job.Handle, VertexTextures = job.Layouts.VertexTextures, FragmentTextures = job.Layouts.FragmentTextures
+            Handle = job.Handle, VertexTextures = job.Layouts.VertexTextures, FragmentTextures = job.Layouts.FragmentTextures,
+            BuildNumber = counters.Builds.Count
         };
         pipeline.Variants[(fragment, vertex)] = variant;
         return variant;

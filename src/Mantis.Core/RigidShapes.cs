@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using static Mantis.Core.RigidMath;
 
 namespace Mantis.Core;
@@ -30,23 +31,56 @@ public sealed class ConvexHull
     private readonly bool[]? _inner;
     private readonly Plane[] _cuts = [];
 
-    private ConvexHull(Vector3[] vertices, List<int[]> faces, bool[]? inner = null, Plane[]? cuts = null, Vector3 offset = default)
+    // Connectivity depends on winding and vertex order alone. A change in dimensions or
+    // translation needs new planes and mass properties but can share these read-only arrays.
+    private readonly record struct Topology(int[] FaceStart, int[] FaceVertices, (int A, int B, int Left, int Right)[] Edges)
+    {
+        public Topology(List<int[]> faces) : this([], [], [])
+        {
+            FaceStart = new int[faces.Count + 1];
+            int length = 0;
+            foreach (var face in faces) length += face.Length;
+            FaceVertices = new int[length];
+            int at = 0;
+            var edges = new Dictionary<(int, int), int>(length / 2);
+            var edgeList = new List<(int A, int B, int Left, int Right)>(length / 2);
+            for (int f = 0; f < faces.Count; f++)
+            {
+                var face = faces[f];
+                FaceStart[f] = at;
+                face.CopyTo(FaceVertices, at);
+                at += face.Length;
+                for (int i = 0; i < face.Length; i++)
+                {
+                    int a = face[i], b = face[(i + 1) % face.Length];
+                    if (edges.TryGetValue((b, a), out int twin))
+                        edgeList[twin] = edgeList[twin] with { Right = f };
+                    else
+                    {
+                        edges[(a, b)] = edgeList.Count;
+                        edgeList.Add((a, b, f, -1));
+                    }
+                }
+            }
+            FaceStart[faces.Count] = at;
+            Edges = [.. edgeList];
+            foreach (var edge in Edges)
+                if (edge.Right < 0) throw new ArgumentException("The hull is not closed.");
+        }
+    }
+
+    private ConvexHull(Vector3[] vertices, Topology topology, bool[]? inner = null, Plane[]? cuts = null, Vector3 offset = default)
     {
         Vertices = vertices;
         _inner = inner;
         _cuts = cuts ?? [];
         Offset = offset;
-        Normals = new Vector3[faces.Count];
-        Offsets = new float[faces.Count];
-        FaceStart = new int[faces.Count + 1];
-        var loop = new List<int>();
-        var edges = new Dictionary<(int, int), int>();
-        var edgeList = new List<(int A, int B, int Left, int Right)>();
-        for (int f = 0; f < faces.Count; f++)
+        (FaceStart, FaceVertices, Edges) = topology;
+        Normals = new Vector3[FaceStart.Length - 1];
+        Offsets = new float[Normals.Length];
+        for (int f = 0; f < FaceCount; f++)
         {
-            var face = faces[f];
-            FaceStart[f] = loop.Count;
-            loop.AddRange(face);
+            var face = Face(f, out _);
             // Newell's method is exact for planar polygons with axis-aligned normals.
             Vector3 normal = default;
             for (int i = 0; i < face.Length; i++)
@@ -59,23 +93,7 @@ public sealed class ConvexHull
             foreach (var v in face) reach = MathF.Max(reach, Dot(normal, vertices[v]));
             Normals[f] = normal;
             Offsets[f] = reach;
-            for (int i = 0; i < face.Length; i++)
-            {
-                int a = face[i], b = face[(i + 1) % face.Length];
-                if (edges.TryGetValue((b, a), out int twin))
-                    edgeList[twin] = edgeList[twin] with { Right = f };
-                else
-                {
-                    edges[(a, b)] = edgeList.Count;
-                    edgeList.Add((a, b, f, -1));
-                }
-            }
         }
-        FaceStart[faces.Count] = loop.Count;
-        FaceVertices = [.. loop];
-        Edges = [.. edgeList];
-        foreach (var edge in Edges)
-            if (edge.Right < 0) throw new ArgumentException("The hull is not closed.");
 
         // Integrate tetrahedra from a point inside the hull (Blow and Binstock, 2004).
         var reference = Vector3.Zero;
@@ -85,9 +103,9 @@ public sealed class ConvexHull
         float volume = 0;
         Vector3 moment = default;
         Mat3 covariance = Mat3.Zero;
-        for (int f = 0; f < faces.Count; f++)
+        for (int f = 0; f < FaceCount; f++)
         {
-            var face = faces[f];
+            var face = Face(f, out _);
             var a = vertices[face[0]] - reference;
             for (int i = 1; i + 1 < face.Length; i++)
             {
@@ -140,37 +158,58 @@ public sealed class ConvexHull
     {
         if (!Physics3D.Finite(halfSize) || halfSize.X <= 0 || halfSize.Y <= 0 || halfSize.Z <= 0)
             throw new ArgumentOutOfRangeException(nameof(halfSize));
-        Span<Vector3> corners = stackalloc Vector3[8];
+        var corners = new Vector3[8];
         for (int i = 0; i < 8; i++)
             corners[i] = new((i & 1) == 0 ? -halfSize.X : halfSize.X, (i & 2) == 0 ? -halfSize.Y : halfSize.Y,
                 (i & 4) == 0 ? -halfSize.Z : halfSize.Z);
-        int[][] faces = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]];
-        return new ConvexHull(corners.ToArray(), [.. faces]);
+        return new ConvexHull(corners, BoxData.Faces);
+    }
+
+    private static class BoxData
+    {
+        public static readonly Topology Faces = new([[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4],
+            [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]]);
     }
 
     /// <summary>A cylinder with 24 flat sides around the Y axis, centered on the origin. Its corners lie on the true circle.</summary>
     public static ConvexHull Cylinder(float halfHeight, float radius)
     {
-        const int sides = 24;
+        const int sides = CylinderData.Sides;
         if (!float.IsFinite(halfHeight) || halfHeight <= 0) throw new ArgumentOutOfRangeException(nameof(halfHeight));
         if (!float.IsFinite(radius) || radius <= 0) throw new ArgumentOutOfRangeException(nameof(radius));
         var corners = new Vector3[2 * sides];
-        int[] top = new int[sides], bottom = new int[sides];
-        var faces = new List<int[]>(sides + 2);
         for (int i = 0; i < sides; i++)
         {
-            // Turn is exact enough within half a turn, and MathF.Sin differs between platforms.
-            var at = Rotate(Turn(Vector3.UnitY, 2 * MathF.PI * (i - sides / 2) / sides), new(radius, 0, 0));
+            var at = Rotate(CylinderData.Turns[i], new(radius, 0, 0));
             corners[i] = new(at.X, halfHeight, at.Z);
             corners[sides + i] = new(at.X, -halfHeight, at.Z);
-            top[i] = i;
-            bottom[i] = 2 * sides - 1 - i;
-            int next = (i + 1) % sides;
-            faces.Add([i, sides + i, sides + next, next]);
         }
-        faces.Add(top);
-        faces.Add(bottom);
-        return new ConvexHull(corners, faces);
+        return new ConvexHull(corners, CylinderData.Faces);
+    }
+
+    private static class CylinderData
+    {
+        public const int Sides = 24;
+        public static readonly Quaternion[] Turns = new Quaternion[Sides];
+        public static readonly Topology Faces;
+
+        static CylinderData()
+        {
+            int[] top = new int[Sides], bottom = new int[Sides];
+            var faces = new List<int[]>(Sides + 2);
+            for (int i = 0; i < Sides; i++)
+            {
+                // Turn is exact enough within half a turn, and MathF.Sin differs between platforms.
+                Turns[i] = Turn(Vector3.UnitY, 2 * MathF.PI * (i - Sides / 2) / Sides);
+                top[i] = i;
+                bottom[i] = 2 * Sides - 1 - i;
+                int next = (i + 1) % Sides;
+                faces.Add([i, Sides + i, Sides + next, next]);
+            }
+            faces.Add(top);
+            faces.Add(bottom);
+            Faces = new(faces);
+        }
     }
 
     /// <summary>
@@ -180,35 +219,48 @@ public sealed class ConvexHull
     public static ConvexHull Ellipsoid(Vector3 radii)
     {
         if (!Physics3D.Finite(radii) || radii.X <= 0 || radii.Y <= 0 || radii.Z <= 0) throw new ArgumentOutOfRangeException(nameof(radii));
-        const int sides = 12, rings = 5;
-        ConvexHull Build(Vector3 r)
+        return EllipsoidData.Build(Scale(radii, EllipsoidData.Correction));
+    }
+
+    private static class EllipsoidData
+    {
+        private const int Sides = 12, Rings = 5, Top = Sides * Rings, Bottom = Top + 1;
+        private static readonly Vector3[] Rise = new Vector3[Rings], Way = new Vector3[Sides];
+        private static readonly Topology Faces;
+        public static readonly float Correction;
+
+        static EllipsoidData()
         {
-            var corners = new Vector3[sides * rings + 2];
-            int top = corners.Length - 2, bottom = corners.Length - 1;
-            for (int ring = 0; ring < rings; ring++)
-            {
-                // From the top down. Turn differs from MathF.Sin in that every platform agrees.
-                var rise = Rotate(Turn(Vector3.UnitZ, MathF.PI * (rings - 1 - 2 * ring) / (2 * (rings + 1))), Vector3.UnitX);
-                for (int i = 0; i < sides; i++)
-                {
-                    var way = Rotate(Turn(Vector3.UnitY, 2 * MathF.PI * (i - sides / 2) / sides), Vector3.UnitX);
-                    corners[ring * sides + i] = new(r.X * rise.X * way.X, r.Y * rise.Y, r.Z * rise.X * way.Z);
-                }
-            }
-            corners[top] = new(0, r.Y, 0);
-            corners[bottom] = new(0, -r.Y, 0);
+            for (int ring = 0; ring < Rings; ring++)
+                Rise[ring] = Rotate(Turn(Vector3.UnitZ, MathF.PI * (Rings - 1 - 2 * ring) / (2 * (Rings + 1))), Vector3.UnitX);
             var faces = new List<int[]>();
-            for (int i = 0; i < sides; i++)
+            for (int i = 0; i < Sides; i++)
             {
-                int next = (i + 1) % sides;
-                faces.Add([top, i, next]);
-                for (int ring = 0; ring + 1 < rings; ring++)
-                    faces.Add([ring * sides + i, (ring + 1) * sides + i, (ring + 1) * sides + next, ring * sides + next]);
-                faces.Add([bottom, (rings - 1) * sides + next, (rings - 1) * sides + i]);
+                Way[i] = Rotate(Turn(Vector3.UnitY, 2 * MathF.PI * (i - Sides / 2) / Sides), Vector3.UnitX);
+                int next = (i + 1) % Sides;
+                faces.Add([Top, i, next]);
+                for (int ring = 0; ring + 1 < Rings; ring++)
+                    faces.Add([ring * Sides + i, (ring + 1) * Sides + i, (ring + 1) * Sides + next, ring * Sides + next]);
+                faces.Add([Bottom, (Rings - 1) * Sides + next, (Rings - 1) * Sides + i]);
             }
-            return new ConvexHull(corners, faces);
+            Faces = new(faces);
+            Correction = CubeRoot(4f / 3 * MathF.PI / Build(Vector3.One).Volume);
         }
-        return Build(Scale(radii, CubeRoot(4f / 3 * MathF.PI / Build(Vector3.One).Volume)));
+
+        public static ConvexHull Build(Vector3 r)
+        {
+            var corners = new Vector3[Bottom + 1];
+            for (int ring = 0; ring < Rings; ring++)
+            {
+                // Keep the original multiplication order for replay.
+                var rise = Rise[ring];
+                for (int i = 0; i < Sides; i++)
+                    corners[ring * Sides + i] = new(r.X * rise.X * Way[i].X, r.Y * rise.Y, r.Z * rise.X * Way[i].Z);
+            }
+            corners[Top] = new(0, r.Y, 0);
+            corners[Bottom] = new(0, -r.Y, 0);
+            return new ConvexHull(corners, Faces);
+        }
     }
 
     // A capsule along Y with eight sides and three rings at each end, widened to the volume of a round one.
@@ -278,11 +330,14 @@ public sealed class ConvexHull
         }
         if (i3 < 0) throw new ArgumentException("The points are coplanar.", nameof(points));
 
-        var triangles = new List<(int A, int B, int C)>();
+        var triangles = new List<(int A, int B, int C, Vector3 Normal)>();
+        void AddTriangle(int a, int b, int c, ReadOnlySpan<Vector3> p) =>
+            triangles.Add((a, b, c, Normalize(Cross(p[b] - p[a], p[c] - p[a]))));
         void AddOutward(int a, int b, int c, Vector3 inside, ReadOnlySpan<Vector3> p)
         {
             var n = Cross(p[b] - p[a], p[c] - p[a]);
-            triangles.Add(Dot(n, inside - p[a]) > 0 ? (a, c, b) : (a, b, c));
+            if (Dot(n, inside - p[a]) > 0) (b, c) = (c, b);
+            AddTriangle(a, b, c, p);
         }
         var interior = Scale(points[i0] + points[i1] + points[i2] + points[i3], .25f);
         AddOutward(i0, i1, i2, interior, points);
@@ -299,15 +354,14 @@ public sealed class ConvexHull
             visible.Clear();
             for (int t = 0; t < triangles.Count; t++)
             {
-                var (a, b, c) = triangles[t];
-                var n = Normalize(Cross(points[b] - points[a], points[c] - points[a]));
+                var (a, _, _, n) = triangles[t];
                 if (Dot(n, points[p] - points[a]) > epsilon) visible.Add(t);
             }
             if (visible.Count == 0) continue;
             directed.Clear();
             foreach (int t in visible)
             {
-                var (a, b, c) = triangles[t];
+                var (a, b, c, _) = triangles[t];
                 directed.Add((a, b));
                 directed.Add((b, c));
                 directed.Add((c, a));
@@ -315,41 +369,71 @@ public sealed class ConvexHull
             horizon.Clear();
             foreach (int t in visible)
             {
-                var (a, b, c) = triangles[t];
+                var (a, b, c, _) = triangles[t];
                 foreach (var edge in (ReadOnlySpan<(int, int)>)[(a, b), (b, c), (c, a)])
                     if (!directed.Contains((edge.Item2, edge.Item1))) horizon.Add(edge);
             }
             for (int i = visible.Count - 1; i >= 0; i--) triangles.RemoveAt(visible[i]);
-            foreach (var (a, b) in horizon) triangles.Add((a, b, p));
+            foreach (var (a, b) in horizon) AddTriangle(a, b, p, points);
         }
 
         // Merge coplanar triangles into faces and drop straight-through boundary vertices.
-        var groups = new List<(Vector3 Normal, float Offset, List<(int, int, int)> Members)>();
-        foreach (var t in triangles)
+        var groups = new List<(Vector3 Normal, float Offset, int First, List<int>? More)>(triangles.Count);
+        for (int i = 0; i < triangles.Count; i++)
         {
-            var n = Normalize(Cross(points[t.B] - points[t.A], points[t.C] - points[t.A]));
+            var t = triangles[i];
+            var n = t.Normal;
             float d = Dot(n, points[t.A]);
-            int match = groups.FindIndex(g => Dot(g.Normal, n) > 1 - 1e-5f && MathF.Abs(g.Offset - d) <= epsilon);
-            if (match < 0) groups.Add((n, d, [t]));
-            else groups[match].Members.Add(t);
+            int match = 0;
+            for (; match < groups.Count; match++)
+            {
+                var g = groups[match];
+                if (Dot(g.Normal, n) > 1 - 1e-5f && MathF.Abs(g.Offset - d) <= epsilon) break;
+            }
+            if (match == groups.Count) groups.Add((n, d, i, null));
+            else (CollectionsMarshal.AsSpan(groups)[match].More ??= []).Add(i);
         }
         var used = new Dictionary<int, int>();
         var vertices = new List<Vector3>();
         var faces = new List<int[]>();
-        foreach (var (normal, _, members) in groups)
+        var next = new Dictionary<int, int>();
+        var inner = new HashSet<(int, int)>();
+        var polygon = new List<int>();
+        foreach (var (normal, _, first, more) in groups)
         {
-            var next = new Dictionary<int, int>();
-            var inner = new HashSet<(int, int)>();
-            foreach (var (a, b, c) in members)
-                foreach (var e in (ReadOnlySpan<(int, int)>)[(a, b), (b, c), (c, a)]) inner.Add(e);
-            foreach (var (a, b) in inner)
-                if (!inner.Contains((b, a))) next[a] = b;
-            int start = next.Keys.Min();
-            var polygon = new List<int> { start };
-            for (int v = next[start]; v != start; v = next[v])
+            polygon.Clear();
+            if (more == null)
             {
-                polygon.Add(v);
-                if (polygon.Count > next.Count) throw new ArgumentException("The hull boundary is not a simple loop.");
+                // No internal edges. Start at the least input index, just like the boundary walk.
+                var (a, b, c, _) = triangles[first];
+                if (b < a && b < c) (a, b, c) = (b, c, a);
+                else if (c < a && c < b) (a, b, c) = (c, a, b);
+                polygon.Add(a);
+                polygon.Add(b);
+                polygon.Add(c);
+            }
+            else
+            {
+                next.Clear();
+                inner.Clear();
+                void AddEdges(int index)
+                {
+                    var (a, b, c, _) = triangles[index];
+                    inner.Add((a, b));
+                    inner.Add((b, c));
+                    inner.Add((c, a));
+                }
+                AddEdges(first);
+                foreach (int index in more) AddEdges(index);
+                foreach (var (a, b) in inner)
+                    if (!inner.Contains((b, a))) next[a] = b;
+                int start = next.Keys.Min();
+                polygon.Add(start);
+                for (int v = next[start]; v != start; v = next[v])
+                {
+                    polygon.Add(v);
+                    if (polygon.Count > next.Count) throw new ArgumentException("The hull boundary is not a simple loop.");
+                }
             }
             for (int i = 0; i < polygon.Count && polygon.Count > 3;)
             {
@@ -374,15 +458,15 @@ public sealed class ConvexHull
         }
         if (vertices.Count > MaxVertices)
             throw new ArgumentException($"The hull has {vertices.Count} vertices. Simplify it to {MaxVertices} or fewer.", nameof(points));
-        return new ConvexHull([.. vertices], faces);
+        return new ConvexHull([.. vertices], new Topology(faces));
     }
 
     /// <summary>The same hull with every vertex moved.</summary>
     internal ConvexHull Moved(Vector3 by)
     {
-        var faces = new List<int[]>(FaceCount);
-        for (int f = 0; f < FaceCount; f++) faces.Add(Face(f, out _).ToArray());
-        return new ConvexHull([.. Vertices.Select(v => v + by)], faces, _inner, _cuts, Offset - by);
+        var vertices = new Vector3[Vertices.Length];
+        for (int i = 0; i < vertices.Length; i++) vertices[i] = Vertices[i] + by;
+        return new ConvexHull(vertices, new Topology(FaceStart, FaceVertices, Edges), _inner, _cuts, Offset - by);
     }
 
     /// <summary>
@@ -421,7 +505,8 @@ public sealed class ConvexHull
         }
         var faces = new List<int[]>();
         var inner = new List<bool>();
-        var rim = new Dictionary<int, int>();
+        Span<(int From, int To)> segments = FaceCount <= 128 ? stackalloc (int, int)[FaceCount] : new (int, int)[FaceCount];
+        int segmentCount = 0;
         for (int f = 0; f < FaceCount; f++)
         {
             var face = Face(f, out _);
@@ -439,12 +524,20 @@ public sealed class ConvexHull
                 if (insideA && !insideB) Append(leave = Cross(a, b));
                 if (!insideA && insideB) Append(enter = Cross(b, a));
             }
-            if (leave >= 0 && enter >= 0 && leave != enter) rim[enter] = leave;
+            if (leave >= 0 && enter >= 0 && leave != enter) segments[segmentCount++] = (enter, leave);
             if (loop.Count > 1 && loop[0] == loop[^1]) loop.RemoveAt(loop.Count - 1);
             if (loop.Count < 3) continue;
             faces.Add([.. loop]);
             inner.Add(IsInside(f));
         }
+        if (segmentCount < 3) return null;
+        // A face reduced to an edge can close the cap along an existing edge. But a vertex
+        // with no surviving face must not contribute a segment or replace a real successor.
+        var used = faces.SelectMany(f => f).Distinct().Order().ToArray();
+        var rim = new Dictionary<int, int>(segmentCount);
+        foreach (var (from, to) in segments[..segmentCount])
+            if (used.Length == vertices.Count || Array.BinarySearch(used, from) >= 0 && Array.BinarySearch(used, to) >= 0)
+                rim[from] = to;
         if (rim.Count < 3) return null;
         int start = rim.Keys.Min();
         var cap = new List<int> { start };
@@ -452,14 +545,13 @@ public sealed class ConvexHull
         faces.Add([.. cap]);
         inner.Add(true);
         // Drop vertices that only touched the plane from outside of every face.
-        var used = faces.SelectMany(f => f).Distinct().Order().ToArray();
         if (used.Length < vertices.Count)
         {
             var renumber = used.Select((v, i) => (v, i)).ToDictionary(p => p.v, p => p.i);
             vertices = [.. used.Select(v => vertices[v])];
             faces = [.. faces.Select(f => f.Select(v => renumber[v]).ToArray())];
         }
-        return new ConvexHull([.. vertices], faces, [.. inner], [.. _cuts, new Plane(normal, -(offset + Dot(normal, Offset)))], Offset);
+        return new ConvexHull([.. vertices], new Topology(faces), [.. inner], [.. _cuts, new Plane(normal, -(offset + Dot(normal, Offset)))], Offset);
     }
 
     // Everything the constructor needs, so a loaded hull has the same bits.
@@ -508,7 +600,7 @@ public sealed class ConvexHull
         }
         var cuts = new Plane[reader.ReadInt32()];
         for (int i = 0; i < cuts.Length; i++) cuts[i] = new(Vector(), reader.ReadSingle());
-        return new ConvexHull(vertices, faces, inner, cuts, Vector());
+        return new ConvexHull(vertices, new Topology(faces), inner, cuts, Vector());
     }
 
     private static float LengthSquared(Vector3 v) => Dot(v, v);

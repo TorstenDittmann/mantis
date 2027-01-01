@@ -69,10 +69,13 @@ public static class TraceData
         string format = data["format"]!.GetValue<string>();
         int last = data["tick"]!.GetValue<int>();
         if (node is not JsonObject frame || Required<int>(frame["tick"], "tick") != tick
-            || frame["state"] is not JsonObject objects || objects.Any(p => string.IsNullOrWhiteSpace(p.Key) || p.Value is not JsonObject)
+            || frame["state"] is not JsonObject state
             || frame["events"] is not JsonArray events || (Required<bool>(frame["completed"], "completed") && tick < last)
             || !Idle(format, frame["input"]) && tick == 0)
             throw new InvalidDataException($"Invalid recording at tick {tick}.");
+        // A game may also put a plain value under a name, such as the number of foes left.
+        if (state.Any(p => string.IsNullOrWhiteSpace(p.Key)))
+            throw new InvalidDataException($"State has an entry without a name at tick {tick}.");
         if (format == PartyFormat) PartySeats.Parse(frame["seats"]);
         foreach (var item in events)
         {

@@ -50,11 +50,13 @@ public sealed record WindField
     }
 
     /// <summary>The gust at a world position, from 0 in a lull to 1 at its peak.</summary>
-    public float Gust(Vector3 position)
+    public float Gust(Vector3 position) => Gust(position, Travel, GustSize, Seed);
+
+    internal static float Gust(Vector3 position, Vector2 travel, float gustSize, int seed)
     {
         // Matches mantisWindGust in src/Mantis.Graphics/Shaders/wind.glsl.
-        float x = (position.X - Travel.X) / GustSize, z = (position.Z - Travel.Y) / GustSize;
-        float n = .65f * Noise(x, z, Period - 1) + .35f * Noise(2 * x + 17.25f, 2 * z + 5.75f, 2 * Period - 1);
+        float x = (position.X - travel.X) / gustSize, z = (position.Z - travel.Y) / gustSize;
+        float n = .65f * Noise(x, z, Period - 1, seed) + .35f * Noise(2 * x + 17.25f, 2 * z + 5.75f, 2 * Period - 1, seed);
         float t = Math.Clamp((n - .2f) / .6f, 0, 1);
         return t * t * (3 - 2 * t);
     }
@@ -118,21 +120,21 @@ public sealed record WindField
         if (!float.IsFinite(Travel.X) || !float.IsFinite(Travel.Y)) throw new ArgumentOutOfRangeException(nameof(Travel), "Expected a finite distance.");
     }
 
-    private float Noise(float x, float z, int mask)
+    private static float Noise(float x, float z, int mask, int seed)
     {
         float cx = MathF.Floor(x), cz = MathF.Floor(z), fx = x - cx, fz = z - cz;
         int ix = (int)cx, iz = (int)cz;
         fx = fx * fx * (3 - 2 * fx);
         fz = fz * fz * (3 - 2 * fz);
-        float a = Hash(ix & mask, iz & mask), b = Hash(ix + 1 & mask, iz & mask);
-        float c = Hash(ix & mask, iz + 1 & mask), d = Hash(ix + 1 & mask, iz + 1 & mask);
+        float a = Hash(ix & mask, iz & mask, seed), b = Hash(ix + 1 & mask, iz & mask, seed);
+        float c = Hash(ix & mask, iz + 1 & mask, seed), d = Hash(ix + 1 & mask, iz + 1 & mask, seed);
         float low = a + (b - a) * fx, high = c + (d - c) * fx;
         return low + (high - low) * fz;
     }
 
-    private float Hash(int x, int z)
+    private static float Hash(int x, int z, int seed)
     {
-        uint h = (uint)(Seed & 0xFFFFFF) * 0x9E3779B1u ^ (uint)x * 0x85EBCA77u ^ (uint)z * 0xC2B2AE3Du;
+        uint h = (uint)(seed & 0xFFFFFF) * 0x9E3779B1u ^ (uint)x * 0x85EBCA77u ^ (uint)z * 0xC2B2AE3Du;
         h ^= h >> 16;
         h *= 0x7FEB352Du;
         h ^= h >> 15;

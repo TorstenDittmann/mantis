@@ -102,7 +102,7 @@ internal sealed class Hero
     /// <summary>From the space of the eyes (x right, y up, -z ahead) to the world, with breath, steps, landing, wind and shivering. For everything that the hands hold.</summary>
     public Matrix4x4 Sway(in Sight sight)
     {
-        var up = Vector3.UnitY; if (Roll != 0) up = Vector3.Transform(up, Quaternion.CreateFromAxisAngle(sight.Forward, Roll)); return Feel.At(sight.Blend) * Matrix4x4.CreateWorld(sight.Eye, sight.Forward, up);
+        return Feel.At(sight.Blend) * sight.Frame;
     }
 
     /// <summary>Distance over the ground.</summary>

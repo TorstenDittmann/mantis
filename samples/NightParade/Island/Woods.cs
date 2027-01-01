@@ -109,7 +109,7 @@ internal sealed class Woods
         }
 
         // Young cedars in three shapes: the common one, round small ones at the edge of a group, and lanky ones in its middle.
-        for (int k = 0; k < 3; k++) { int me = k; low.Add(Tree(assets, Cedar.Saplings[k], new TerrainScatter(51 + 300 * (ulong)k, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 3.3f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * (me == 0 ? .5f * much : me == 1 ? 1.6f * much * (1 - much) + .12f * much : .34f * much * much)) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110)); }
+        for (int k = 0; k < 3; k++) { int me = k; low.Add(Tree(assets, Cedar.Saplings[k], new TerrainScatter(51 + 300 * (ulong)k, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 3.3f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || Hounds.Astray.Follows(p) ? 0 : Room(p) * Clear(p) * .75f * (me == 0 ? .5f * much : me == 1 ? 1.6f * much * (1 - much) + .12f * much : .34f * much * much)) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110)); }
         ShaderMaterial fern = leaf.With("bend", FernBend).With("stem", new Vector4(.55f, 2.4f, 0, 0)), sasa = leaf.With("bend", SasaBend).With("stem", new Vector4(.8f, 2.9f, 0, 0)), still = leaf.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0));
         // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They stand in islands with an edge, and between those the ground is bare.
         low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Graves.Open(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .5f ? 0 : Room(p) * Math.Clamp(Smooth(.53f, .59f, Patch(p, 7, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .50f, MaxScale = 1.60f },
@@ -199,8 +199,8 @@ internal sealed class Woods
         {
             // Under the brush nobody sees whether a shadow of the ground is a step off.
             WeightDetail = 1, ShadowError = 1.8f,
-            Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
-                new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)),
+            Background = true, Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
+                new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)) { ParallelMasks = true },
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
         };
         // Edges of ways and water need finer weights than moss does.

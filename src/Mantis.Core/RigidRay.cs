@@ -20,10 +20,10 @@ public sealed partial class RigidWorld
         CastRay(from, to, out hit, new() { Kinematic = false, Dynamic = false });
 
     // Where a ray enters a shape. A shape around the start does not count.
-    private static bool RayInto(RigidPart part, Vector3 from, Vector3 d, out float enter, out Vector3 normal)
+    private static bool RayInto(RigidPart part, Vector3 from, Vector3 d, float limit, out float enter, out Vector3 normal)
     {
         enter = -1;
-        float exit = 1;
+        float exit = limit;
         normal = Vector3.Zero;
         switch (part.Shape.Kind)
         {
@@ -39,13 +39,19 @@ public sealed partial class RigidWorld
             float gap = Dot(part.Normals[f], from) - part.Offsets[f], speed = Dot(part.Normals[f], d);
             if (speed == 0)
             {
-                if (gap > 0) exit = -1;
+                if (gap > 0) return false;
             }
             else if (speed < 0)
             {
-                if (-gap / speed > enter) (enter, normal) = (-gap / speed, part.Normals[f]);
+                float t = -gap / speed;
+                if (t > exit) return false;
+                if (t > enter) (enter, normal) = (t, part.Normals[f]);
             }
-            else exit = MathF.Min(exit, -gap / speed);
+            else
+            {
+                exit = MathF.Min(exit, -gap / speed);
+                if (exit < enter || exit < 0) return false;
+            }
         }
         return enter >= 0 && enter <= exit;
     }

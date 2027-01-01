@@ -73,30 +73,21 @@ public static partial class Program
     private const long Tight = 12 << 20;
 
     private static View _view = null!;
-    private static int _step, _settle, _quiet;
-    private static bool _everything;
+    private static int _shot, _settle, _quiet;
 
-    private static string? Walk(float aspect, Action<bool> draw)
+    private static string? Walk(Action<bool> draw)
     {
         draw(false);
         _settle++;
         var stats = _view.Details.Stats;
-        bool rest = Rests.Contains(_step);
-        // Loads that were told to stop hold their memory a little longer, and the next ones wait for it.
         _quiet = stats.Loading != 0 ? 0 : _quiet + 1;
-        // Sharper levels stay once they are there. A fast GPU would walk past some that "wait" loads on its way.
-        if (!rest && _everything && _quiet < 3 && _settle < 5000) return null;
-        if (!rest || !_view.Details.Wait && _quiet < (stats.Fallbacks != 0 ? 40 : 3) && _settle < 5000)
-        {
-            if (rest) return null;
-            (_step, _settle, _quiet) = (_step + 5, 0, 0);
-            return null;
-        }
+        // A constrained stream can settle with missing levels. Allow time for cancelled loads to release memory.
+        if (!_view.Details.Wait && _quiet < (stats.Fallbacks != 0 ? 8 : 3) && _settle < 5000) return null;
         draw(true);
         string report = $$"""
-            {"step":{{_step}},"budget":{{_view.Details.GpuBytes}},"gpu":{{stats.GpuBytes}},"peakGpu":{{stats.PeakGpuBytes}},"peakCpu":{{stats.PeakCpuBytes}},"uploaded":{{stats.UploadedBytes}},"missing":{{stats.Fallbacks}},"longestMs":{{stats.LongestFallback.TotalMilliseconds:0.0}},"reads":{{stats.Reads}},"evicted":{{stats.Evicted}}}
+            {"step":{{Rests[_shot]}},"budget":{{_view.Details.GpuBytes}},"gpu":{{stats.GpuBytes}},"peakGpu":{{stats.PeakGpuBytes}},"peakCpu":{{stats.PeakCpuBytes}},"uploaded":{{stats.UploadedBytes}},"missing":{{stats.Fallbacks}},"longestMs":{{stats.LongestFallback.TotalMilliseconds:0.0}},"reads":{{stats.Reads}},"evicted":{{stats.Evicted}}}
             """.Trim();
-        (_step, _settle, _quiet) = (_step + 5, 0, 0);
+        (_shot, _settle, _quiet) = (_shot + 1, 0, 0);
         return report;
     }
 
@@ -113,9 +104,8 @@ public static partial class Program
         {
             Setup(Renderer.Host);
             _view = new(mode);
-            _everything = mode == "stream";
         }
-        return Walk(1.5f, _ => Renderer.Render(_view.At(_step, 1.5f))) ?? "";
+        return Walk(_ => Renderer.Render(_view.At(Rests[_shot], 1.5f))) ?? "";
     }
 #else
     public static void Main(string[] args)
@@ -126,16 +116,14 @@ public static partial class Program
             Measure(args[1], args.Length > 3 ? int.Parse(args[2]) : 0, args.Length > 3 ? int.Parse(args[3]) : 0);
             return;
         }
-        using var host = new NativeHost(480, 320, true, "Scan", "review");
+        using var host = new NativeHost(192, 128, true, "Scan", "review");
         Setup(host);
         _view = new(args[0]);
-        _everything = args[0] == "stream";
-        for (int shot = 0; shot < Rests.Length;)
+        while (_shot < Rests.Length)
         {
-            string file = $"{args[0]}-{shot}.png";
-            if (Walk(1.5f, save => host.Draw(_view.At(_step, 1.5f), save ? file : null)) is not { } report) continue;
+            string file = $"{args[0]}-{_shot}.png";
+            if (Walk(save => host.Draw(_view.At(Rests[_shot], 1.5f), save ? file : null)) is not { } report) continue;
             Console.WriteLine(report);
-            shot++;
         }
     }
 

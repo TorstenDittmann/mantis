@@ -54,11 +54,26 @@ static async Task CheckProfile(IBrowser browser, string url, JsonArray frames)
     var errors = Browser.Errors(page);
     foreach (var (preset, edge) in new[] { ("review", 1024), ("standard", 2048), ("cinematic", 2048) })
     {
-        await page.GotoAsync(url + "&profile=1&quality=" + preset);
+        var queue = preset == "review" ? "&queue-limit=1" : "";
+        await page.GotoAsync(url + "&profile=1&quality=" + preset + queue);
         await page.WaitForSelectorAsync("body[data-ready], #notice.error");
         Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
+        // Count the WebGPU calls for the next step independently of the C# upload planner.
+        await page.EvaluateAsync("""
+            () => {
+                const write = GPUQueue.prototype.writeBuffer
+                window.writes = {bytes: 0, count: 0}
+                GPUQueue.prototype.writeBuffer = function(buffer, offset, data, start = 0, size) {
+                    const unit = data.BYTES_PER_ELEMENT ?? 1
+                    writes.bytes += size === undefined ? data.byteLength - start * unit : size * unit
+                    writes.count++
+                    return write.apply(this, arguments)
+                }
+            }
+            """);
         await page.Locator("#step").ClickAsync();
         await page.WaitForFunctionAsync("window.mantisProfile?.tick === 69");
+        Check.Equal(preset == "review" ? 1 : 2, await page.EvaluateAsync<int>("window.mantisRenderer.queueLimit"));
         var pair = JsonNode.Parse(await page.EvaluateAsync<string>("""
             async () => {
                 const runtime = getDotnetRuntime(0)
@@ -82,15 +97,23 @@ static async Task CheckProfile(IBrowser browser, string url, JsonArray frames)
             Check.That((long)textures["targetBytes"]! == 4L * (edge * edge + 2 * width * height), profile);
         }
         Check.That((long)textures["atlasBytes"]! > 0 && (long)profile["geometryBytes"]! > 0 && (long)profile["uploadedBytes"]! >= 0, profile);
+        var transfers = profile["transfers"]!;
+        var writes = await Json(page.MainFrame, "window.writes");
+        Check.Equal((long)writes["bytes"]!, (long)transfers["queueWriteBytes"]!);
+        Check.Equal((long)writes["count"]!, (long)transfers["queueWrites"]!);
+        Check.Equal((long)transfers["stagingBytes"]! + (long)transfers["uniformBytes"]!, (long)writes["bytes"]!);
+        Check.That((long)transfers["uniformBytes"]! > 0, transfers);
         var active = profile["passes"]!.AsObject().Select(p => p.Value).Where(v => v is JsonObject).ToList();
         Check.That(active.Sum(p => (long)p!["triangles"]!) == (long)profile["triangles"]! && (long)profile["triangles"]! > 0, profile);
         Check.That(active.Sum(p => (long)p!["drawCalls"]!) == (long)profile["drawCalls"]! && (long)profile["drawCalls"]! > 0, profile);
-        // Browsers expose no GPU pass timer to the renderer. Desktop profiles carry GPU time.
-        Check.Equal("unavailable", (string?)profile["gpuStatus"]);
+        // Browsers may have no timestamps, and the first ones arrive with a later draw. Missing times are null, never zero.
+        string? gpuStatus = (string?)profile["gpuStatus"];
+        Check.That(gpuStatus is "timestamps" or "pending" or "unsupported" && (gpuStatus == "timestamps") == (profile["gpuReason"] is null), profile);
         foreach (var name in new[] { "shadow", "color", "overlay" })
         {
             var timing = profile["passes"]![name]!;
-            Check.That((double)timing["cpuMs"]! >= 0 && (double)timing["cpuMs"]! <= (double)profile["submissionMs"]! && timing["gpuMs"] is null, profile);
+            Check.That((double)timing["cpuMs"]! >= 0 && (double)timing["cpuMs"]! <= (double)profile["submissionMs"]!
+                && (timing["gpuMs"] is null || gpuStatus == "timestamps" && (double)timing["gpuMs"]! >= 0), profile);
         }
         Console.WriteLine($"Verified WebGPU {preset} at tick 69, {samples} sample(s), {width}x{height}.");
     }

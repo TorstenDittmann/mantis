@@ -42,8 +42,18 @@ internal abstract class Handwork(Vector3 at, string text) : Role
     private int _left; private float _near;
     private void Lean(World world)
     {
-        _near += ((_left > 0 ? 0 : 1) - _near) * (_left > 0 ? .24f : .10f); if (Over is { } over) { world.Hero.Eye = Exact.Lerp(_from, over, _near); return; } var way = At - _from; float far = Length(way), go = Math.Clamp(far - Near, 0, Bows); if (go > 0) world.Hero.Eye = _from + Scale(way, go * _near / far);
+        if (_left == 0) _near += (1 - _near) * .10f;
+        else if (FollowThrough == 0) _near += (0 - _near) * .24f;
+        else if (_left > FollowThrough)
+        {
+            // Finish the blow before standing up. Ease back in the remaining
+            // ticks so walking resumes at the same time and eye height.
+            float t = (14 - _left) / (float)(14 - FollowThrough);
+            _near = t * t * (3 - 2 * t);
+        }
+        if (Over is { } over) { world.Hero.Eye = Exact.Lerp(_from, over, _near); return; } var way = At - _from; float far = Length(way), go = Math.Clamp(far - Near, 0, Bows); if (go > 0) world.Hero.Eye = _from + Scale(way, go * _near / far);
     }
+    protected virtual int FollowThrough => 0;
     /// <summary>Where the eyes are at this work, for one that is looked at from above, or null to go straight toward it.</summary>
     protected virtual Vector3? Over => null;
     /// <summary>How close the eyes come to the work, in metres.</summary>
@@ -113,27 +123,70 @@ internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float 
     public float Drawn { get; private set; }
     /// <summary>Draws one piece of ice that is left: its place, the way it looks, its size, how thick it still is, and a number. Without it they are plain blocks.</summary>
     public Action<Scene, Vector3, Vector3, Vector2, int, int>? Shape { get; init; }
-    protected override float Near => .92f;
-    private int _wait, _all; private float _back, _wasBack; private readonly Vector3 _out = Scale(facing, 1 / Length(facing));
+    // Bend the knees in front of the work, so even the lower corners are
+    // reachable without straightening the arm beyond its limit.
+    protected override Vector3? Over => At + _out * .70f;
+    protected override int FollowThrough => 6;
+    private int _wait, _all; private float _back; private readonly Vector3 _out = Scale(facing, 1 / Length(facing));
+    private (int Row, int Column, int Depth, int Release)? _blow;
     public override void Begin(World world) { base.Begin(world); for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) _all += Ice[r, c] = 1 + (r * 7 + c * 5 + (r == rows / 2 ? 1 : 0)) % 3; }
     public Vector3 Cell(int row, int column) { var (right, up) = Frame(_out); return At + Scale(right, ((column + .5f) / columns - .5f) * wide) + Scale(up, ((row + .5f) / rows - .5f) * tall); }
     public (int Row, int Column) Aim(World world) { (int, int) best = (-1, -1); float near = .30f; for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) { float off = Off(world, Cell(r, c)); if (off < near) (near, best) = (off, (r, c)); } return best; }
     protected override void Work(World world, in PlayerCommand command)
     {
         if (_wait > 0) { _wait--; return; } if (Held(command, PlayerButtons.Fire)) { Drawn = MathF.Min(1, Drawn + World.Dt / .55f); return; } if (Drawn <= 0) return; float force = Drawn; Drawn = 0; _wait = 12; var (row, column) = Aim(world); world.Hero.Feel.Push(new(0, -.02f, -.05f * force), new(-.10f * force, 0, 0)); world.Hero.Noise = MathF.Max(world.Hero.Noise, 8 + 14 * force);
+        // Score on release, but let the steel reach the old surface before it breaks.
+        _blow = row < 0 ? null : (row, column, Ice[row, column], Age);
         if (row < 0) { world.Say("chip", At, _out, force, "hero", "miss"); return; } var at = Cell(row, column); int ice = Ice[row, column]; if (ice == 0) { Flaw(world, "gouge", at); return; }
         int takes = force > .7f ? 2 : ice == 3 ? 0 : 1; if (takes > ice) Flaw(world, "gouge", at); Ice[row, column] = Math.Max(0, ice - takes); world.Say("chip", at, _out, force, "hero", takes == 0 ? "rings" : Ice[row, column] == 0 ? "clear" : "ice"); int left = 0; foreach (int n in Ice) left += n; Share = 1 - left / (float)_all;
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) if (Ice[r, c] > 0) { if (Shape != null) { Shape(scene, Cell(r, c), _out, new(wide / columns, tall / rows), Ice[r, c], r * columns + c); continue; } float thick = Ice[r, c] * .07f; Box(scene, Cell(r, c) + _out * (thick / 2), new(wide / columns * .97f, tall / rows * .97f, thick), Vector3.Lerp(new(.75f, .86f, .92f), new(.28f, .52f, .68f), (Ice[r, c] - 1) / 2f), _out); }
-        base.Draw(scene, world, sight); var (tip, end) = Pick(world, float.Lerp(_wasBack, _back, sight.Blend)); var way = Vector3.Normalize(tip - end); var over = Vector3.Normalize(Vector3.Cross(way, Vector3.Cross(Vector3.UnitY, way))); var hand = world.Hero.Limbs.Hand(world, false, sight).Translation; IceAxe.Draw(scene, IceAxe.Pose(hand, tip - end + over * .10f, way));
+        for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++)
+        {
+            int depth = _blow is { } hit && r == hit.Row && c == hit.Column && Age - hit.Release <= FollowThrough
+                ? hit.Depth : Ice[r, c];
+            if (depth == 0) continue;
+            if (Shape != null) { Shape(scene, Cell(r, c), _out, new(wide / columns, tall / rows), depth, r * columns + c); continue; }
+            float thick = depth * .07f;
+            Box(scene, Cell(r, c) + _out * (thick / 2), new(wide / columns * .97f, tall / rows * .97f, thick),
+                Vector3.Lerp(new(.75f, .86f, .92f), new(.28f, .52f, .68f), (depth - 1) / 2f), _out);
+        }
+        base.Draw(scene, world, sight);
+        // In the right palm, -X runs up the handle and -Z points through the fingers.
+        // GripWorld places the centre of the palm 20 mm behind the shaft.
+        var hand = world.Hero.Limbs.Hand(world, false, sight);
+        IceAxe.Draw(scene, IceAxe.Pose(new(0, -.020f, 0), -Vector3.UnitX, -Vector3.UnitZ) * hand);
     }
-    // The head of the axe before the ice, and the end of its shaft, which the right hand holds.
-    private (Vector3 Tip, Vector3 End) Pick(World world, float back) { var hero = world.Hero; var (row, column) = Aim(world); var at = row < 0 ? hero.Eye + hero.Forward * Vector3.Distance(hero.Eye, At) : Cell(row, column) + _out * (Ice[row, column] * .07f); var hand = From(hero.Eye, hero.Forward, new(.20f + .05f * back, -.24f + .20f * back, -.44f + .14f * back)); var way = Vector3.Normalize(at + new Vector3(0, .5f * back, 0) - hand); float far = MathF.Max(.1f, Vector3.Distance(at, hand) - .46f) * (1 - back); return (hand + way * (far + .46f), hand + way * far); }
+
     protected override void Arms(World world, Limbs limbs)
     {
-        _wasBack = _back; _back += (Drawn - _back) * (Drawn > _back ? .5f : .42f); var (tip, end) = Pick(world, _back); var way = Vector3.Normalize(tip - end); var (right, _) = Frame(_out); limbs.GripWorld(world, false, end + way * .05f, way, right + _out * .3f, quick: 5); limbs.Reach(true, new(-.22f, -.24f, -.52f), new(.1f, .75f, -.65f), new(-.15f, .5f, .85f), "flat");
+        _back += (Drawn - _back) * (Drawn > _back ? .5f : .42f);
+        var hero = world.Hero;
+        var (row, column) = Aim(world);
+        var target = row < 0
+            ? hero.Eye + hero.Forward * Vector3.Distance(hero.Eye, At)
+            : Cell(row, column) + _out * (Ice[row, column] * .07f);
+        if (_blow is { } hit && Age - hit.Release < 12)
+        {
+            var struck = Cell(hit.Row, hit.Column) + _out * (hit.Depth * .07f);
+            float t = MathF.Max(0, (Age - hit.Release - FollowThrough) / (12f - FollowThrough));
+            target = Vector3.Lerp(struck, target, t * t * (3 - 2 * t));
+        }
+
+        // Swing in a plane just inside the right shoulder. Solve from the steel point
+        // back to the fist, so it is the pick that meets the ice, clear of the adze.
+        var forward = Vector3.Normalize(target - hero.Eye);
+        var (right, up) = Frame(-forward);
+        var rise = Vector3.Normalize(up - .58f * right);
+        var back = Vector3.Cross(forward, rise);
+        float reach = Math.Clamp((Vector3.Distance(target, hero.Eye) - .84f) * 6, 0, 1);
+        var shaft = Vector3.Normalize((.55f + .2f * reach) * forward + (.84f - .18f * reach) * rise);
+        var contact = target - Vector3.TransformNormal(IceAxe.Point, IceAxe.Pose(default, shaft, forward));
+        var lift = From(hero.Eye, hero.Forward, new(.25f, -.13f, -.42f));
+        var swing = Vector3.Lerp(shaft, rise - forward * .14f, _back);
+        limbs.GripWorld(world, false, Vector3.Lerp(contact, lift, _back), swing, back, quick: 5);
+        limbs.Reach(true, new(-.22f, -.24f, -.52f), new(.1f, .75f, -.65f), new(-.15f, .5f, .85f), "flat");
     }
     public override IEnumerable<(string, string)> Prompts(World world) { var (r, c) = Aim(world); yield return ("fire", r >= 0 && Ice[r, c] == 1 ? "Thin here, tap it" : "Hold and let go to strike"); }
     public override PlayerCommand Guide(World world)

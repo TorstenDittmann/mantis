@@ -102,6 +102,8 @@ public static partial class Program
         ReplacedPage(args[0] == "gpu");
         OutOfView(args[0] == "gpu");
         if (args[0] == "gpu") Growth();
+        if (args[0] == "gpu") Returning();
+        if (args[0] == "gpu") Leaves();
     }
 
     // Pages that come later get buffers of their own, so the ones in use are not made anew in the middle of play.
@@ -133,8 +135,97 @@ public static partial class Program
             if (!plain.Pixels.AsSpan().SequenceEqual(host.Pixels)) throw new InvalidOperationException($"Pages in several lists differ in frame {i}.");
         }
         Console.Error.WriteLine($"MB of new buffers per frame: {string.Join(' ', sizes)}");
-        if (sizes[0] < 90 || sizes.Skip(1).Max() > 40 || sizes.Skip(1).Count(s => s > 0) > 2)
+        if (sizes[0] is < 20 or > 40 || sizes.Skip(1).Max() > 25 || sizes.Skip(1).Count(s => s > 0) > 2)
             throw new InvalidOperationException($"New pages made large buffers again: {string.Join(' ', sizes)} MB per frame.");
+        // The graphics card holds each instance once, whoever draws it, and lists name it by its place.
+        long instances = 5 * 60000 + 5 * 9000, bytes = host.GeometryBytes + host.ResidentScratchBytes;
+        Console.Error.WriteLine($"{bytes / (double)instances:0.0} bytes on the graphics card for each of {instances} instances");
+        if (bytes > instances * 100) throw new InvalidOperationException("Resident instances have more than one copy on the graphics card.");
+    }
+
+    // Pages on the shared buffers alone: in direct shadow draws, after planning another scene, and back from a cache.
+    private static void Returning()
+    {
+        using var host = new NativeHost(192, 128, true, "Resident", "review") { UploadCacheLimit = 1 << 20, KeepPixels = true };
+        using var plain = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = false, KeepPixels = true };
+        ResidentScene World(float shade)
+        {
+            var world = new ResidentScene();
+            for (int page = 0; page < 3; page++)
+                world.Add(new Batch(Cube, [.. Enumerable.Range(0, 700).Select(k => Tower(k % 40 * .2f - 4, -(k / 40) * .3f - page, .3f + k % 5 * .2f, new(shade, .6f, .4f, 1)))]));
+            return world;
+        }
+        var (street, field) = (World(.9f), World(.2f));
+        Scene View(ResidentScene world, float x)
+        {
+            var scene = new Scene
+            {
+                ViewProjection = Matrix4x4.CreateLookAt(new(x, 2, 5), new(x, .5f, 0), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(.85f, 1.5f, .1f, 28),
+                Lighting = new(Matrix4x4.Identity, new(0, 2, 5, 0), new(Vector3.Normalize(new(-.6f, .8f, .25f)), 1.5f), default, default),
+                SunShadows = new() { Cascades = 2, Distance = 16, Resolution = 512 }
+            };
+            world.AppendTo(scene);
+            return scene;
+        }
+        void Draw(ResidentScene world, float x, bool uploads, string when)
+        {
+            host.Draw(View(world, x));
+            plain.Draw(View(world, x));
+            if (!plain.Pixels.AsSpan().SequenceEqual(host.Pixels)) throw new InvalidOperationException($"The picture differs {when}.");
+            if (host.InstanceUploadBytes > 0 != uploads) throw new InvalidOperationException($"Uploaded {host.InstanceUploadBytes} instance bytes {when}.");
+        }
+        Draw(street, 0, true, "at first");
+        Draw(street, .1f, false, "in the second frame");
+        if (host.GeometryBytes > 100_000) throw new InvalidOperationException($"{host.GeometryBytes} bytes of geometry beside the shared buffers.");
+        host.Prepare(View(field, 0));
+        Draw(street, .2f, false, "after planning another scene");
+        Draw(field, .2f, false, "in the planned scene");
+        Draw(street, .3f, false, "back from the cache");
+        Draw(street, .4f, false, "a frame later");
+        Draw(field, .4f, false, "back in the planned scene");
+        host.UploadCacheLimit = 0;
+        Draw(field, .5f, false, "without a cache");
+        Draw(street, .5f, true, "without a cache to come from");
+    }
+
+    // Cut out leaves, whose second coordinates follow the previous transforms among the buffers of the pass that writes
+    // depth and motion at once. Their mask has to find them there.
+    private static void Leaves()
+    {
+        using var host = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = true, FuseMotion = true, KeepPixels = true };
+        using var plain = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = false, FuseMotion = true, KeepPixels = true };
+        var pixels = new byte[16 * 16 * 4];
+        for (int i = 0; i < 256; i++) (pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 3]) = (40, 220, (byte)(i / 16 < 8 ? 255 : 0));
+        // The first coordinates lie where the mask is empty, the second ones where it is not.
+        var leaf = new Mesh([.. Geometry.Cube.Vertices.Select(v => v with { UV = new(.5f, .9f) })], Geometry.Cube.Indices)
+        {
+            Material = new PbrMaterial(Vector4.One, 0, .8f), Uv1 = [.. Geometry.Cube.Vertices.Select(v => new Vector2(.5f, .1f))],
+            Maps = new SurfaceMaps(new TextureMap(new Atlas(16, 16, pixels), TexCoord: 1), Alpha: AlphaMode.Mask, DoubleSided: true)
+        };
+        var world = new ResidentScene();
+        world.Add(new Batch(Cube, [new(Matrix4x4.CreateScale(40, .1f, 40), Vector4.One)]));
+        world.Add(new Batch(leaf, [.. Enumerable.Range(0, 12).Select(k => Tower(k * .3f - 1.8f, k % 2 * -1.5f, 1, Vector4.One))]));
+        for (int i = 0; i < 3; i++)
+        {
+            Scene View()
+            {
+                var scene = new Scene
+                {
+                    ViewProjection = Matrix4x4.CreateLookAt(new(i * .02f, 2, 5), new(i * .02f, .5f, 0), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(.85f, 1.5f, .1f, 28),
+                    Lighting = new(Matrix4x4.Identity, new(0, 2, 5, 0), new(Vector3.Normalize(new(-.6f, .8f, .25f)), 1.5f), default, default),
+                    AmbientOcclusion = new AmbientOcclusion(.5f, 1), Temporal = new TemporalAntialiasing()
+                };
+                world.AppendTo(scene);
+                return scene;
+            }
+            host.Draw(View());
+            plain.Draw(View());
+            if (!host.MotionInDepthPass || host.IndirectDrawCalls == 0) throw new InvalidOperationException("The leaves did not take the path to test.");
+            if (!plain.Pixels.AsSpan().SequenceEqual(host.Pixels)) throw new InvalidOperationException($"Cut out leaves on a resident page differ in frame {i}.");
+            // Something green stands in the middle.
+            var middle = host.Pixels.AsSpan((60 * 192 + 96) * 4, 4);
+            if (middle[1] < middle[0] + 40) throw new InvalidOperationException("The leaves did not draw.");
+        }
     }
 
     // A page that takes the place of another, as when a pane breaks, redraws the sun's maps once. A page that changes in

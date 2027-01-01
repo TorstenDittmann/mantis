@@ -166,6 +166,21 @@ public readonly record struct DepthOfField(float FocusDistance = 10, float Focus
         return radius * Math.Min(Math.Max(MathF.Abs(depth - FocusDistance) - FocusRange, 0) / Math.Max(depth, 1e-4f), 1);
     }
 
+    // Scale the radius before applying the direction, as in the original disk construction.
+    // Pre-multiplying them can change which way a half-pixel offset rounds.
+    private static readonly (double Radius, double X, double Y)[] Disk = MakeDisk();
+
+    private static (double, double, double)[] MakeDisk()
+    {
+        var disk = new (double, double, double)[Taps];
+        for (int i = 0; i < disk.Length; i++)
+        {
+            double angle = i * 2.399963229728653;
+            disk[i] = (Math.Sqrt((i + .5) / Taps), Math.Cos(angle), Math.Sin(angle));
+        }
+        return disk;
+    }
+
     /// <summary>
     /// Integer pixel offsets and radii of the gather taps on a Vogel disk, (dx, dy, radius, 0)
     /// with Y down. Hosts upload them so both round each offset the same way.
@@ -175,8 +190,9 @@ public readonly record struct DepthOfField(float FocusDistance = 10, float Focus
         if (taps.Length < Taps) throw new ArgumentException($"Expected room for {Taps} taps.", nameof(taps));
         for (int i = 0; i < Taps; i++)
         {
-            double r = radius * Math.Sqrt((i + .5) / Taps), angle = i * 2.399963229728653;
-            taps[i] = new((float)Math.Floor(Math.Cos(angle) * r + .5), (float)Math.Floor(Math.Sin(angle) * r + .5), (float)r, 0);
+            var sample = Disk[i];
+            double r = radius * sample.Radius;
+            taps[i] = new((float)Math.Floor(sample.X * r + .5), (float)Math.Floor(sample.Y * r + .5), (float)r, 0);
         }
     }
 }
@@ -249,7 +265,7 @@ public static class PostEffectData
 
     /// <summary>
     /// White balance and contrast, lift and saturation, gamma and an active flag, then gain. A
-    /// neutral or missing grade writes a zero flag and the shader skips it.
+    /// missing grade writes a zero flag and the shader skips it.
     /// </summary>
     public static void FillGrade(Span<float> data, ColorGrading? grading)
     {
@@ -279,5 +295,28 @@ public static class PostEffectData
         data[offset + 1] = v.Y;
         data[offset + 2] = v.Z;
         data[offset + 3] = w;
+    }
+}
+
+/// <summary>
+/// Flow-based extended difference of Gaussians on the graded picture, before the lens and HUD.
+/// Sigma and FlowSigma are in pixels across and along edges. Ratio widens the second kernel.
+/// When PreserveColor is true, ink darkens the picture. Otherwise the result is black on white.
+/// Adapted from https://vgpu.sh/primitives/flow-xdog-lines (MIT, see vgpu-LICENSE.txt).
+/// </summary>
+public readonly record struct FlowXdog(float Sigma = 1.4f, float Ratio = 1.6f, float Sharpen = 20, float FlowSigma = 3,
+    float Threshold = .45f, float Sharpness = 8, float Strength = 1, bool PreserveColor = false)
+{
+    public FlowXdog() : this(Sigma: 1.4f) { }
+
+    internal void Validate()
+    {
+        if (!(Sigma is >= .5f and <= 8)) throw new ArgumentOutOfRangeException(nameof(Sigma));
+        if (!(Ratio is >= 1 and <= 3)) throw new ArgumentOutOfRangeException(nameof(Ratio));
+        if (!(Sharpen is >= 0 and <= 200)) throw new ArgumentOutOfRangeException(nameof(Sharpen));
+        if (!(FlowSigma is >= .5f and <= 20)) throw new ArgumentOutOfRangeException(nameof(FlowSigma));
+        if (!(Threshold is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(Threshold));
+        if (!(Sharpness is >= 0 and <= 200)) throw new ArgumentOutOfRangeException(nameof(Sharpness));
+        if (!(Strength is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(Strength));
     }
 }

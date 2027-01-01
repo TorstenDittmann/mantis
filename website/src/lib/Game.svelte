@@ -13,7 +13,8 @@
     name: string;
     path: string;
     image: string;
-    clip: string;
+    /** A recording to watch before the download. */
+    clip?: string;
     alt: string;
     /** The game has no touch controls. */
     computer?: boolean;
@@ -42,7 +43,7 @@
 </script>
 
 <div class={["game", { touch: !computer && !reason && mode !== "preview" }]}>
-  {#if reason || mode === "preview"}
+  {#if clip && (reason || mode === "preview")}
     <Recording {name} {clip} poster={image} requested={mode === "preview"} />
   {:else if mode === "game"}
     <iframe
@@ -54,14 +55,16 @@
     ></iframe>
   {:else}
     <img src={image} width="1920" height="1080" {alt} />
-    {#if ready}
+    {#if ready && !reason}
       <div class="choices">
         <button class="button" onclick={() => (mode = "game")}>
           <svg aria-hidden="true"><use href="#play" /></svg>Play
         </button>
-        <button class="button light" onclick={() => (mode = "preview")}>
-          Watch preview
-        </button>
+        {#if clip}
+          <button class="button light" onclick={() => (mode = "preview")}>
+            Watch preview
+          </button>
+        {/if}
       </div>
     {/if}
   {/if}

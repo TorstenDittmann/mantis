@@ -307,11 +307,14 @@ internal sealed class Actor
         var hand = Vector3.Transform(Grip(true), _space[Figure.HandL] * _place);
         var swing = Quaternion.CreateFromAxisAngle(Vector3.UnitX, .10f * Sin(_phase * Tau * 2) * Min(1, Abs(_speed)) + quiver * 3 * Sin(_seconds * 29)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .06f * Sin(_seconds * 2.1f + Number));
         var facing = Turn.Yaw(Atan2(man.Look.X, man.Look.Z)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.6f * Max(0, _pitch)) * swing;
-        _lamp = new(hand - Vector3.Transform(new Vector3(0, .15f, 0), facing), facing);
+        // Pivot at the top of the wire loop, in the same frame as the model.
+        _lamp = new(hand - Vector3.Transform(Handle, facing), facing);
     }
 
     /// <summary>The middle of a closed fist, in the frame of the hand.</summary>
     private static Vector3 Grip(bool left) => new(left ? .025f : -.025f, .085f, 0);
+    private static readonly Matrix4x4 Lantern = Matrix4x4.CreateTranslation(0, -.20f, 0) * Matrix4x4.CreateScale(.62f);
+    private static readonly Vector3 Handle = Vector3.Transform(new Vector3(0, .516f, -.007f), Lantern);
 
     // ---- The picture
 
@@ -349,7 +352,12 @@ internal sealed class Actor
             Put(1, _weapon, fist);
         }
         var lamp = new JointPose(Vector3.Lerp(_lampBefore.Position, _lamp.Position, blend), Quaternion.Slerp(_lampBefore.Rotation, _lamp.Rotation, blend));
-        _rigid[2][0] = new(Matrix4x4.CreateTranslation(0, -.20f, 0) * Matrix4x4.CreateScale(.62f) * lamp.Matrix, lit ? Vector4.One : new(.5f, .5f, .5f, 1));
+        if (!_dropped)
+        {
+            var hand = Vector3.Transform(Grip(true), pose.BoneWorld(Figure.HandL) * place);
+            lamp = new(hand - Vector3.Transform(Handle, lamp.Rotation), lamp.Rotation);
+        }
+        _rigid[2][0] = new(Lantern * lamp.Matrix, lit ? Vector4.One : new(.5f, .5f, .5f, 1));
         foreach (var mesh in lantern) scene.Batches.Add(_rigid[2].Bind(mesh, RenderPass.Color) with { Layers = layer, Id = "lantern" });
     }
 

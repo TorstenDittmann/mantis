@@ -128,6 +128,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             TickView();
             return;
         }
+        _aimBefore = _aim;
         double x = (input.AbsoluteLook ? 0 : _aim.X) + input.LookX + input.MoveX * .016, y = (input.AbsoluteLook ? 0 : _aim.Y) + input.LookY + input.MoveY * .016;
         _aim = new((float)Math.Clamp(x, -ReachX, ReachX), (float)Math.Clamp(y, -ReachY, ReachY));
         Cut(input);
@@ -142,6 +143,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         if (held && !_swinging)
         {
             _swinging = true;
+            _trail.Clear();
             _chain = 0;
             _edge = _aim;
             Sweep(false);

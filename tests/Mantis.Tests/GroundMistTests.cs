@@ -22,6 +22,19 @@ public sealed class GroundMistTests
     }
 
     [Fact]
+    public void AReachBeyondTheIntegerRangeStillAveragesTheWholeGrid()
+    {
+        static float Land(float x, float z) => x > 0 ? 10 : 0;
+        var tiny = GroundMist.Over(Land, Vector2.Zero, 1e-20f, 8, 1000, 0);
+        var reference = GroundMist.Over(Land, Vector2.Zero, 1, 8, 14, 0);
+        Assert.True(tiny.Points[0].X > 0);
+        Assert.True(tiny.Points.SequenceEqual(reference.Points));
+        var direct = GroundMist.Over(Land, Vector2.Zero, 1, 8, 0, 3);
+        Assert.Equal(new Vector2(3, 1), direct.Points[0]);
+        Assert.Equal(new Vector2(13, 1), direct.Points[1]);
+    }
+
+    [Fact]
     public void APointBetweenFourIsTheirMeanAndNothingLiesOutside()
     {
         var mist = new GroundMist(new(10, 20), 2, 4, p => (p.X + 2 * p.Y, (p.X - 10) / 6));

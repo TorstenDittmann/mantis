@@ -1,10 +1,5 @@
-// Export every desktop target from one Linux machine, for a Game project and for Picket, a game-owned host, and
-// check each archive's layout: executables for the right CPU, wgpu-native per runtime, the game's own native
-// libraries, asset packs with valid hashes, the macOS app bundle with its icon and Info.plist, and a universal
-// launcher whose two signed slices each start their own architecture's folder. With a Vulkan driver and Xvfb it
-// also runs the Linux exports: the game must read its assets from the packs, and the exported Picket must accept
-// its own arguments and give the checkout's command hash. Needs NuGet and GitHub access for the runtime packs and
-// wgpu-native.
+// Check all six desktop archives for a generated project. Exercise a game-owned host on Linux x64,
+// where we also run both exports from packs and check the host's own arguments.
 // Usage: dotnet run tests/cross-export-smoke.cs [-- --run]
 // CI export -- --run: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
 #:project Support/Mantis.TestSupport.csproj
@@ -62,6 +57,8 @@ return await Check.Run(() =>
     string csproj = Path.Combine(project, "Game.csproj");
     File.WriteAllText(csproj, File.ReadAllText(csproj).Replace("</PropertyGroup>", """
             <Product>Lantern Run</Product>
+            <!-- This fixture checks archive contents. The standalone player job covers default ReadyToRun publishing. -->
+            <PublishReadyToRun>false</PublishReadyToRun>
             <Version>1.2.3-beta</Version>
             <MantisDirectXCompiler>true</MantisDirectXCompiler>
             <MantisBundleId>dev.example.lantern</MantisBundleId>
@@ -85,8 +82,7 @@ return await Check.Run(() =>
 
     CheckArchives(export, output, "Lantern Run", "dev.example.lantern", "1.2.3", "Desktop", assets);
 
-    // A game-owned host: Picket runs its own loop on LoopHost from an ordinary executable project. The same
-    // export gives it the same layout, naming, icon, version, signing hook, native libraries and packs.
+    // Publish the game-owned host once on the platform where we can execute it.
     string owned = Path.Combine(work, "owned");
     string picket = Path.Combine(owned, "Picket");
     CopySample(Path.Combine(Repo.Root, "samples", "Picket"), picket);
@@ -99,7 +95,6 @@ return await Check.Run(() =>
             <Product>Picket</Product>
             <Version>0.4.0</Version>
             <MantisBundleId>dev.example.picket</MantisBundleId>
-            <MantisIcon>icon.png</MantisIcon>
             <MantisSignHook>sign.sh</MantisSignHook>
           </PropertyGroup>
         """));
@@ -108,22 +103,20 @@ return await Check.Run(() =>
     File.Copy(Path.Combine(assets, "town", "hut.obj"), Path.Combine(picketAssets, "town", "hut.obj"));
     WriteLicenses(picket);
     File.WriteAllText(Path.Combine(picketAssets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
-    foreach (string rid in new[] { "win-x64", "linux-x64", "osx-arm64", "osx-x64" })
-        CopySample(Path.Combine(project, "Native", rid), Path.Combine(picket, "Native", rid));
-    File.Copy(Path.Combine(project, "icon.png"), Path.Combine(picket, "icon.png"));
+    CopySample(Path.Combine(project, "Native", "linux-x64"), Path.Combine(picket, "Native", "linux-x64"));
     string picketLog = Path.Combine(work, "picket-signed.log");
     File.WriteAllText(Path.Combine(picket, "sign.sh"), $"#!/bin/sh\necho \"$MANTIS_EXPORT_TARGET $MANTIS_EXPORT_BUNDLE_ID\" >> '{picketLog}'\n");
     if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(picket, "sign.sh"), (UnixFileMode)0b111_101_101);
 
     string picketOutput = Path.Combine(work, "picket-out");
-    var picketExport = JsonNode.Parse(Invoke("export", "desktop", "--project", picket, "--out", picketOutput, "--target", "all", "--archive"))!;
+    var picketExport = JsonNode.Parse(Invoke("export", "desktop", "--project", picket, "--out", picketOutput, "--target", "linux-x64", "--archive"))!;
     Check.Equal("packs", (string?)picketExport["assets"]);
     Check.Equal("Picket", (string?)picketExport["name"]);
     Check.Equal("0.4.0", (string?)picketExport["version"]);
-    Check.Equal(string.Join(',', targets), string.Join(',', picketExport["targets"]!.AsArray().Select(t => (string)t!["target"]!)));
-    Check.Equal(string.Join('\n', targets.Select(t => t + " dev.example.picket")), File.ReadAllText(picketLog).Trim());
+    Check.Equal("linux-x64", (string?)picketExport["targets"]!.AsArray().Single()!["target"]);
+    Check.Equal("linux-x64 dev.example.picket", File.ReadAllText(picketLog).Trim());
     CheckArchives(picketExport, picketOutput, "Picket", "dev.example.picket", "0.4.0", "Picket", picketAssets);
-    Console.WriteLine($"Exported the game-owned Picket host for {targets.Length} targets and checked each archive.");
+    Console.WriteLine("Checked the Linux x64 game-owned host archive.");
 
     // Run the Linux export when a Vulkan driver is available. The game must read its assets from the packs.
     bool display = File.Exists("/usr/bin/xvfb-run") && Directory.Exists("/usr/share/vulkan/icd.d");
@@ -165,17 +158,15 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
     }
 
     var archives = export["targets"]!.AsArray().ToDictionary(t => (string)t!["target"]!, t => Path.Combine(output, (string)t!["archive"]!));
-    foreach (string target in new[] { "win-x64" })
+    if (archives.ContainsKey("win-x64"))
     {
+        const string target = "win-x64";
         var zip = Zip(archives[target]);
         string root = name + "/";
         Check.Equal(0x8664, Pe(zip[root + name + ".exe"].Data));
         Check.Equal(0x8664, Pe(zip[root + "runtimes/win-x64/native/wgpu_native.dll"].Data));
-        // Only the first game asks for Microsoft's shader compiler.
-        bool compiler = host == "Desktop";
-        Check.Equal(compiler, zip.ContainsKey(root + "dxcompiler.dll"));
-        Check.Equal(compiler, zip.ContainsKey(root + "licenses/directx-shader-compiler.txt"));
-        if (compiler) Check.Equal(0x8664, Pe(zip[root + "dxcompiler.dll"].Data));
+        Check.That(zip.ContainsKey(root + "licenses/directx-shader-compiler.txt"), zip.Keys);
+        Check.Equal(0x8664, Pe(zip[root + "dxcompiler.dll"].Data));
         Check.Equal("win-x64", System.Text.Encoding.UTF8.GetString(zip[root + "store_api.dll"].Data));
         Check.That(zip.ContainsKey(root + "licenses/DOTNET.txt") && zip.ContainsKey(root + "licenses/wgpu-native.txt"), zip.Keys);
         Packs(p => zip[root + p].Data, target);
@@ -183,6 +174,7 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
     }
     foreach (var (target, machine) in new[] { ("linux-x64", 0x3e), ("linux-arm64", 0xb7) })
     {
+        if (!archives.ContainsKey(target)) continue;
         var tar = Tar(archives[target]);
         string root = name + "/";
         var exe = tar[root + name];
@@ -196,6 +188,7 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
     const int Arm = 0x0100000c, Intel = 0x01000007;
     foreach (var (target, cpu) in new[] { ("osx-arm64", Arm), ("osx-x64", Intel), ("osx", 0) })
     {
+        if (!archives.ContainsKey(target)) continue;
         var zip = Zip(archives[target]);
         string contents = name + ".app/Contents/";
         var plist = System.Text.Encoding.UTF8.GetString(zip[contents + "Info.plist"].Data);

@@ -117,15 +117,15 @@ public readonly record struct DecalSurface
         {
             var batch = cell.Batch;
             if ((batch.Passes & RenderPass.Color) == 0) return;
-            var blocks = InstanceBlocks.Of(batch);
+            var (blocks, instances) = (cell.Bounds, cell.Count);
             var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
             for (int block = 0; block < blocks.Count; block++)
             {
                 if (!Meets(blocks.Min(block), blocks.Max(block))) continue;
-                int end = Math.Min(batch.Instances.Length, (block + 1) * InstanceBlocks.Size);
+                int end = Math.Min(instances, (block + 1) * InstanceBlocks.Size);
                 for (int i = block * InstanceBlocks.Size; i < end; i++)
                 {
-                    var model = batch.Instances[i].Model;
+                    var model = cell.Instances[i].Model;
                     var middle = Vector3.Transform(center, model);
                     var reach = Vector3.Abs(new(model.M11, model.M12, model.M13)) * radius.X
                         + Vector3.Abs(new(model.M21, model.M22, model.M23)) * radius.Y

@@ -46,14 +46,20 @@ internal sealed partial class Workshop
             bool amber = i == 9 && j == (fore ? 5 : 0);
             Vector3 Panel(float u, float v) =>
                 Skin(i + u, j + v) + Z * (.009f * Sin(PI * u) * Sin(PI * v));
-            work.Grid(frosted ? Satin : Glaze, 4, 3, (u, v) =>
+            work.Grid(frosted ? Satin : Glaze, 6, 4, (u, v) =>
             {
                 var du = Panel(u + .001f, v) - Panel(u - .001f, v);
                 var dv = Panel(u, v + .001f) - Panel(u, v - .001f);
                 float distance = Abs((j + v) / 3 - 1);
                 float gleam = .418f + .40f * Cos((i + u) * .68f - j * .9f) + (frosted ? .18f : 0);
                 var dye = Vector4.Lerp(Vector4.Lerp(cool, pale, gleam), edge, distance * distance);
-                return new(Panel(u, v), Vector3.Normalize(Vector3.Cross(du, dv)), amber ? Dye(0xff9445) : dye, default);
+                // Enamel pools darker beside the metal partitions. Restrict
+                // the depth effect to the edges so the centre still catches light.
+                float edgeDepth = Min(Min(u, 1 - u), Min(v, 1 - v));
+                var pigment = amber ? Dye(0xff9445) : dye;
+                float light = .53f + .47f * Min(1, edgeDepth * 4);
+                return new(Panel(u, v), Vector3.Normalize(Vector3.Cross(du, dv)),
+                    pigment * new Vector4(light, light, light, 1), default);
             });
         }
 

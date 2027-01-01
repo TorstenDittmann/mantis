@@ -184,6 +184,10 @@ public class BehaviorTests
     public void MemoryKeepsTheLastSightingUntilForgotten()
     {
         var memory = new TargetMemory();
+        // Before the first look nobody has been seen.
+        Assert.False(default(Sighting).Seen);
+        memory.Observe(default, new(1, 0, 0), 5);
+        Assert.False(memory.Known);
         Assert.Equal(int.MaxValue, memory.Age(10));
         memory.Observe(new Sighting(SightResult.Seen, 3, 0, -1, default), new(1, 0, 2), 10);
         memory.Observe(new Sighting(SightResult.Occluded, 3, 0, 0, default), new(5, 0, 5), 11);

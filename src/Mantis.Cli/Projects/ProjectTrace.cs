@@ -37,7 +37,8 @@ internal sealed class ProjectTrace
     {
         if (tick > Tick) throw new ArgumentException($"Trace ends at tick {Tick}.");
         var frame = Frame(tick);
-        var fields = frame["state"]![id] ?? throw new ArgumentException($"No object '{id}' at tick {tick}.");
+        if (!frame["state"]!.AsObject().TryGetPropertyValue(id, out var fields))
+            throw new ArgumentException($"No object '{id}' at tick {tick}.");
         object? lastChange = null, lastRejection = null;
         for (int i = tick; i >= 0 && (lastChange == null || lastRejection == null); i--)
         {
@@ -81,6 +82,7 @@ internal sealed class ProjectTrace
             {
                 foreach (string id in Keys(before, after))
                 {
+                    if (before.ContainsKey(id) == after.ContainsKey(id) && JsonNode.DeepEquals(before[id], after[id])) continue;
                     if (before[id] is not JsonObject x || after[id] is not JsonObject y)
                         return Diff(tick, id, "object", before[id], after[id]);
                     foreach (string key in Keys(x, y))

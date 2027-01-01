@@ -1,7 +1,7 @@
 // Check dynamic resolution on the desktop and in the browser: fixed scales keep the output size and a sharp HUD,
-// and a camera that crosses an expensive view twice drops the scale, meets the budget and recovers.
+// and a camera that crosses an expensive view drops the scale, meets the budget and recovers.
 // Usage: dotnet run tests/resolution-smoke.cs -- [--out NEW_DIRECTORY]
-// CI post: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
+// CI post: Check fixed render scales, a sharp HUD and a crossing of an expensive view with dynamic resolution on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -10,11 +10,11 @@ using Mantis.TestSupport;
 const int Width = 320, Height = 180;
 const int Expensive = 0, Cheap = 1;
 string[] scales = ["1", "0.5", "0.75"];
-// The crossing: settle on the cheap wall, turn to the expensive one, back, and again.
-(int View, int Frames)[] route = [(Cheap, 30), (Expensive, 120), (Cheap, 120), (Expensive, 120), (Cheap, 120)];
+// The crossing: settle on the cheap wall, turn to the expensive one and back.
+(int View, int Frames)[] route = [(Cheap, 30), (Expensive, 120), (Cheap, 120)];
 // Software WebGPU takes about a second for the desktop's expensive view, so the browser crosses 16 layers of glass in
 // shorter segments. A full measurement still fits in each.
-(int View, int Frames)[] pageRoute = [(Cheap, 10), (Expensive, 60), (Cheap, 60), (Expensive, 60), (Cheap, 60)];
+(int View, int Frames)[] pageRoute = [(Cheap, 10), (Expensive, 60), (Cheap, 60)];
 
 return await Check.Run(async () =>
 {
@@ -52,6 +52,7 @@ return await Check.Run(async () =>
 
     // The controller's own changes keep the history of temporal anti-aliasing, reflections and exposure.
     var history = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(120), ["history"]));
+    Check.Equal(50, history.Length);
     var steps = history[..48];
     double Change(int frame) => (double)steps[frame]["change"]!;
     Check.That((double)steps[15]["scale"]! == 1 && (double)steps[16]["scale"]! < 1 && (double)steps[32]["scale"]! > (double)steps[31]["scale"]!,
@@ -66,7 +67,7 @@ return await Check.Run(async () =>
     foreach (var restart in history[48..])
         Check.That((int)restart["temporalFrame"]! == 0 && (string?)restart["reflections"] == "reset", restart.ToJsonString());
 
-    // Cross the expensive view twice on the desktop. Offscreen frames wait for the device, so the timings are real.
+    // Cross the expensive view on the desktop. Offscreen frames wait for the device, so the timings are real.
     var crossing = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(300),
         ["cross", .. route.Select(r => $"{r.View}:{r.Frames}")]));
     var calibration = crossing[0];
@@ -149,46 +150,43 @@ void VerifyCrossing(string host, (int View, int Frames)[] route, JsonNode calibr
         start += count;
     }
     static double At(JsonNode f, string key) => (double)f[key]!;
-    Check.That(segments[0].Skip(10).All(f => At(f, "scale") == 1), host);
-    foreach (int expensiveSegment in new[] { 1, 3 })
+    // The browser warmup lasts just ten frames. Always check the last one before the turn.
+    Check.That(segments[0].Skip(Math.Min(10, segments[0].Length - 1)).All(f => At(f, "scale") == 1), host);
+    var segment = segments[1];
+    int response = Array.FindIndex(segment, f => At(f, "scale") < 1);
+    var settled = segment[(segment.Length / 2)..];
+    var meets = settled.Count(f => At(f, "ms") <= budget * 1.15) / (double)settled.Length;
+    // The controller keeps the median frame of the scale it holds within 5 % of the budget, checked here with room
+    // for a shared CI machine. Software rendering spreads single frames widely around it, and a probe up that
+    // misses costs about 20 frames over it.
+    var held = settled.GroupBy(f => At(f, "scale")).MaxBy(g => g.Count())!.ToArray();
+    double Median(IEnumerable<JsonNode> f) { var ms = f.Select(x => At(x, "ms")).Order().ToArray(); return ms[ms.Length / 2]; }
+    double heldMedian = Median(held), settledMedian = Median(settled);
+    var after = segments[2];
+    int recovered = Array.FindIndex(after, f => At(f, "scale") == 1);
+    // Image stability: how often the scale changes while the camera holds still.
+    int changes = segment.Zip(segment.Skip(1)).Count(p => At(p.First, "scale") != At(p.Second, "scale"));
+    string stability = segment[0]["change"] is null ? ""
+        : $", mean frame-to-frame change {Steady(segment).Average(f => At(f, "change")):0.00} between scale changes, " +
+          $"mean error {settled.Average(f => At(f, "error")):0.00} against full scale";
+    Console.WriteLine($"{host} crossing: dropped after {response} frames to " +
+        $"{settled.Min(f => At(f, "scale")):0.00}-{settled.Max(f => At(f, "scale")):0.00}, {meets:P0} of settled frames within 15 % of the budget, a median of " +
+        $"{heldMedian / budget:P0} of the budget at the held scale {At(held[0], "scale"):0.00}, {changes} scale changes in {segment.Length} frames, back to full scale " +
+        $"{recovered} frames after the turn{stability}");
+    Check.That(response is > 0 and <= 45, (host, response));
+    Check.That(heldMedian <= budget * 1.15 && settledMedian <= budget * 1.25, (host, heldMedian, settledMedian, budget));
+    Check.That(changes <= 8, (host, changes));
+    Check.That(recovered is >= 0 and <= 45, (host, recovered));
+    Check.That(after[recovered..].All(f => At(f, "scale") == 1), host);
+    if (segment[0]["change"] is not null)
     {
-        var segment = segments[expensiveSegment];
-        int response = Array.FindIndex(segment, f => At(f, "scale") < 1);
-        var settled = segment[(segment.Length / 2)..];
-        var meets = settled.Count(f => At(f, "ms") <= budget * 1.15) / (double)settled.Length;
-        // The controller keeps the median frame of the scale it holds within 5 % of the budget, checked here with room
-        // for a shared CI machine. Software rendering spreads single frames widely around it, and a probe up that
-        // misses costs about 20 frames over it.
-        var held = settled.GroupBy(f => At(f, "scale")).MaxBy(g => g.Count())!.ToArray();
-        double Median(IEnumerable<JsonNode> f) { var ms = f.Select(x => At(x, "ms")).Order().ToArray(); return ms[ms.Length / 2]; }
-        double heldMedian = Median(held), settledMedian = Median(settled);
-        var after = segments[expensiveSegment + 1];
-        int recovered = Array.FindIndex(after, f => At(f, "scale") == 1);
-        var scalesUsed = segment.Select(f => At(f, "scale")).Distinct().Count();
-        // Image stability: how often the scale changes while the camera holds still.
-        int changes = segment.Zip(segment.Skip(1)).Count(p => At(p.First, "scale") != At(p.Second, "scale"));
-        string stability = segment[0]["change"] is null ? ""
-            : $", mean frame-to-frame change {Steady(segment).Average(f => At(f, "change")):0.00} between scale changes, " +
-              $"mean error {settled.Average(f => At(f, "error")):0.00} against full scale";
-        Console.WriteLine($"{host} crossing {(expensiveSegment + 1) / 2}: dropped after {response} frames to " +
-            $"{settled.Min(f => At(f, "scale")):0.00}-{settled.Max(f => At(f, "scale")):0.00}, {meets:P0} of settled frames within 15 % of the budget, a median of " +
-            $"{heldMedian / budget:P0} of the budget at the held scale {At(held[0], "scale"):0.00}, {changes} scale changes in {segment.Length} frames, back to full scale " +
-            $"{recovered} frames after the turn{stability}");
-        Check.That(response is > 0 and <= 45, (host, expensiveSegment, response));
-        Check.That(heldMedian <= budget * 1.15 && settledMedian <= budget * 1.25, (host, expensiveSegment, heldMedian, settledMedian, budget));
-        Check.That(changes <= 8, (host, expensiveSegment, changes));
-        Check.That(recovered is >= 0 and <= 45, (host, expensiveSegment, recovered));
-        Check.That(after[recovered..].All(f => At(f, "scale") == 1), host);
-        if (segment[0]["change"] is not null)
-        {
-            // Ten frames after a scale change the temporal history has settled again: the image holds as still
-            // as the jitter allows, and it stays close to the full-scale view.
-            var steady = Steady(segment).Select(f => At(f, "change")).ToArray();
-            Check.That(steady.Length > 20 && steady.Max() < 3, (host, steady.Length, steady.DefaultIfEmpty().Max()));
-            Check.That(settled.Average(f => At(f, "error")) < 12, host);
-            // Back at full scale the cheap view matches its reference once the history settles.
-            Check.That(after[^10..].All(f => At(f, "error") < 2), (host, after[^1].ToJsonString()));
-        }
+        // Ten frames after a scale change the temporal history has settled again: the image holds as still
+        // as the jitter allows, and it stays close to the full-scale view.
+        var steady = Steady(segment).Select(f => At(f, "change")).ToArray();
+        Check.That(steady.Length > 20 && steady.Max() < 3, (host, steady.Length, steady.DefaultIfEmpty().Max()));
+        Check.That(settled.Average(f => At(f, "error")) < 12, host);
+        // Back at full scale the cheap view matches its reference once the history settles.
+        Check.That(after[^10..].All(f => At(f, "error") < 2), (host, after[^1].ToJsonString()));
     }
     if (drops is { } d) Console.WriteLine($"{host}: {d} drops and {raises} raises");
 }

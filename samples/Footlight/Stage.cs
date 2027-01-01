@@ -29,18 +29,25 @@ internal sealed class Stage
         ShaderMaterial Look(string surface, PbrMaterial factors) => assets.Surface(surface).CreateMaterial(factors);
         var skin = Look("skin", new(Vector4.One, 0, .5f) { Scatter = new(.32f, .21f, .16f), ScatterDepth = .0034f }).With("portrait", Storyteller.Picture("face-color.jpg"))
             .With("relief", Storyteller.Picture("face-relief.jpg")).With("creases", Storyteller.Picture("face-creases.jpg"));
-        var hair = new PbrMaterial(Vector4.One, 0, .42f) { Hair = new(.012f, .6f) };
-        ShaderMaterial gray = Look("strand", hair).With("deep", new Vector4(.085f, .070f, .058f, .46f)).With("pale", new Vector4(.50f, .465f, .415f, .46f)), black = Look("strand", hair).With("deep", new Vector4(.018f, .014f, .012f, .4f)).With("pale", new Vector4(.05f, .04f, .035f, .5f)),
-            pale = Look("strand", hair).With("deep", new Vector4(.6f, .5f, .4f, .5f)).With("pale", new Vector4(.6f, .5f, .4f, .5f));
-        var lint = Look("strand", hair).With("deep", new Vector4(.20f, .034f, .028f, .5f)).With("pale", new Vector4(.20f, .034f, .028f, .5f));
+        // A strand covers less than a pixel in the wide shot. Broaden its highlights and
+        // keep the light passing through from the cold window below the key on the face.
+        ShaderMaterial Fiber(Vector3 dark, Vector3 light, float roughness, float backlight) =>
+            Look("strand", new(Vector4.One, 0, roughness) { Hair = new(.005f, backlight) })
+                .With("deep", new Vector4(dark, roughness)).With("pale", new Vector4(light, .5f));
+        var gray = Fiber(new(.048f, .034f, .026f), new(.128f, .099f, .077f), .78f, .11f);
+        var brows = Fiber(new(.042f, .028f, .019f), new(.107f, .078f, .055f), .78f, .06f);
+        var lashes = Fiber(new(.005f, .004f, .003f), new(.020f, .017f, .014f), .66f, .08f);
+        var down = Fiber(new(.105f, .051f, .031f), new(.19f, .111f, .073f), .84f, .08f);
+        var lint = Fiber(new(.075f, .007f, .005f), new(.12f, .012f, .009f), .86f, .04f);
         var eye = Look("eye", new(Vector4.One, 0, .05f));
-        var red = Look("wool", new(Vector4.One, 0, .95f)).With("yarn", new Vector4(.17f, .023f, .019f, 1)).With("knit", new Vector4(168, 44, 1, 0));
-        var navy = Look("wool", new(Vector4.One, 0, .95f)).With("yarn", new Vector4(.030f, .044f, .072f, 1)).With("knit", new Vector4(210, 66, 1.4f, 0));
+        var red = Look("wool", new(Vector4.One, 0, .95f)).With("yarn", new Vector4(.17f, .023f, .019f, 1)).With("knit", new Vector4(148, 40, .53f, 0));
+        var navy = Look("wool", new(Vector4.One, 0, .88f)).With("yarn", new Vector4(.065f, .099f, .158f, 1)).With("knit", new Vector4(164, 50, .58f, 0));
         SkinPart Worn(string name, Mesh mesh, int bone) => Storyteller.Part(rig, name, mesh, [bone], _ => Vector4.UnitX);
         SkinPart Ball(string name, int bone) => Worn(name, Storyteller.Eye(Storyteller.Rest(rig, bone) + Storyteller.EyeShift), bone);
         Mesh jumper = Storyteller.Jumper(), cap = Storyteller.Cap(rig.Parts[0].Mesh);
         _rig = new([
-            .. rig.Parts, Ball("eye.L", Storyteller.EyeL), Ball("eye.R", Storyteller.EyeR), groom.Beard(), groom.Brows(), groom.Lashes(), groom.Temples(), groom.Down(), groom.Core(),
+            .. rig.Parts.Select(part => part.Name == "skin" ? RootShadow(part) : part),
+            Ball("eye.L", Storyteller.EyeL), Ball("eye.R", Storyteller.EyeR), groom.Beard(), groom.Brows(), groom.Lashes(), groom.Temples(), groom.Down(), groom.Core(),
             Worn("cap", cap, Storyteller.Head), Worn("fuzz", Groom.Fuzz(cap, 16000, .0045f), Storyteller.Head),
             Storyteller.Part(rig, "jumper", jumper, [Storyteller.Chest, Storyteller.Neck], i =>
             {
@@ -58,8 +65,9 @@ internal sealed class Stage
                 Skin = bare.Skin, Material = new(new(.86f, .77f, .63f, 1), 0, .22f), Maps = new(Storyteller.Picture("teeth.jpg")), Uv1 = [.. bare.Vertices.Select(v => v.UV)]
             },
             "eye.L" or "eye.R" => Shaded(bare, eye),
-            "lashes" => Shaded(bare, black),
-            "down" => Shaded(bare, pale),
+            "brows" => Shaded(bare, brows),
+            "lashes" => Shaded(bare, lashes),
+            "down" => Shaded(bare, down),
             "core" => bare,
             "fuzz" => Shaded(bare, lint),
             "cap" => Shaded(bare, red),
@@ -95,9 +103,20 @@ internal sealed class Stage
 
     private static Mesh Shaded(Mesh bare, ShaderMaterial look) => new(bare.Vertices, bare.Indices) { Skin = bare.Skin, Shading = look };
 
+    private static SkinPart RootShadow(SkinPart skin)
+    {
+        // Carry the soft shadow under the brows and sideburns in the skin's openness
+        // channel. The green channel holds their density and follows the facial rig.
+        var vertices = skin.Mesh.Vertices.Select(v => v with
+        {
+            Color = v.Color with { X = v.Color.X * (1 - .68f * Sqrt(Math.Clamp(v.Color.Y, 0, 1))) }
+        }).ToArray();
+        return skin.With(new Mesh(vertices, skin.Mesh.Indices));
+    }
+
     private float Shape(string name) => (Pose.Morphs[_shapes[name + "Left"]] + Pose.Morphs[_shapes[name + "Right"]]) / 2;
 
-    public Scene Draw(CameraPose camera, float aspect, float seconds, int shot, string? words)
+    public Scene Draw(CameraPose camera, float aspect, float seconds, int shot, string? words, float opacity)
     {
         _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
         _scene.CameraShot = shot;
@@ -115,13 +134,24 @@ internal sealed class Stage
                 "eye.R" => new(Ahead(Storyteller.EyeR), blink),
                 _ => Vector4.One
             };
-            // Down and fibers are too thin to cast a shadow, and the core casts that of the skin.
-            _scene.Batches.Add(new(_looks[i], [new(Matrix4x4.Identity, color)]) { Passes = name switch { "core" => RenderPass.Shadow, "skin" or "down" or "fuzz" => RenderPass.Color, _ => RenderPass.Both }, Layers = name is "eye.L" or "eye.R" ? 1 | Wet : 1 });
+            // The core casts the shadow of the skin. Keep subpixel beard and brow
+            // silhouettes out of the shadow maps so that their edges do not shimmer.
+            var passes = name switch
+            {
+                "core" => RenderPass.Shadow,
+                "skin" or "down" or "fuzz" or "beard" or "brows" or "temples" => RenderPass.Color,
+                _ => RenderPass.Both
+            };
+            _scene.Batches.Add(new(_looks[i], [new(Matrix4x4.Identity, color)]) { Passes = passes, Layers = name is "eye.L" or "eye.R" ? 1 | Wet : 1 });
         }
         var eyes = (Pose.BoneWorld(Storyteller.EyeL).Translation + Pose.BoneWorld(Storyteller.EyeR).Translation) / 2;
         _scene.DepthOfField = new(Vector3.Dot(eyes + new Vector3(0, 0, .012f) - camera.Eye, Vector3.Normalize(camera.Target - camera.Eye)), .032f, .026f);
         _hud.Begin(aspect);
-        if (words != null) _hud.Text(0, _hud.Height - 38, words, _words, _hud.Width);
+        if (words != null)
+        {
+            _hud.Text(0, _hud.Height - 37, words, _words with { Color = new(0, 0, 0, opacity * .85f) }, _hud.Width);
+            _hud.Text(0, _hud.Height - 38, words, _words with { Color = _words.Color with { W = opacity } }, _hud.Width);
+        }
         _hud.AppendTo(_scene);
         return _scene;
 
@@ -151,15 +181,18 @@ internal sealed class Stage
 
     private static Mesh Curtain()
     {
-        const int Columns = 480, Rows = 2;
+        const int Columns = 480, Rows = 16;
         var vertices = new List<Vertex>();
         var indices = new List<uint>();
         float Fold(float x) => -1.1f + .045f * Sin(x * 19 + Sin(x * 5)) + .016f * Sin(x * 37 + 1);
         for (int r = 0; r <= Rows; r++)
         for (int k = 0; k <= Columns; k++)
         {
-            float x = (k / (float)Columns - .5f) * 5, slope = (Fold(x + .001f) - Fold(x - .001f)) / .002f;
-            vertices.Add(new(new(x, r * 1.5f, Fold(x)), Vector3.Normalize(new(-slope, 0, 1)), new(.0030f, .0085f, .0088f, 1), default));
+            float x = (k / (float)Columns - .5f) * 5, y = r * (3f / Rows);
+            float drape = x + .026f * (3 - y) * Sin(3 * x + y);
+            float slope = (Fold(drape + .001f) - Fold(drape - .001f)) / .002f;
+            float light = .48f + .52f * Exp(-3 * (y - 1.75f) * (y - 1.75f));
+            vertices.Add(new(new(x, y, Fold(drape)), Vector3.Normalize(new(-slope, 0, 1)), new(.005f * light, .014f * light, .017f * light, 1), default));
             if (r == Rows || k == Columns) continue;
             uint a = (uint)(r * (Columns + 1) + k), b = a + Columns + 1;
             indices.AddRange([a, a + 1, b, a + 1, b + 1, b]);

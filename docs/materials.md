@@ -78,6 +78,30 @@ The leaves in front of a crown shade those behind them. `TranslucencyDepth` is t
 
 Mapped double-sided materials turn their normal towards the eye, so both faces of a leaf card work. Without maps, the normal decides which side is lit. The effect is for thin surfaces. Thicker ones need other models: see [skin and hair](hair-fur-skin.md), also for wax and marble, and [transmission](surface-maps.md#refract-through-glass) for glass.
 
+## Cover paint with a clear coat
+
+Car paint, varnished wood and glazed tiles have a second glossy layer. Give the material a clear coat with a roughness of its own:
+
+```csharp
+var paint = new PbrMaterial(new(.19f, .006f, .012f, 1), .8f, .45f)
+{
+    ClearCoat = 1,             // How much of the surface it covers, 0 to 1
+    ClearCoatRoughness = .05f  // Fresh lacquer
+};
+```
+
+The coat reflects the sun, lamps, area lights, the environment, probes and live reflections on top of the paint. Like glass it returns 4% of the light from straight ahead and more at a slant. The paint below gets only what the coat lets through, so the surface never returns more light than arrives. Zero is the default, and materials without a coat run a shader without it.
+
+- The coat follows the shape of the mesh. A normal map or a [surface function](surface-shaders.md) that changes `s.normal` shapes the paint alone, such as metal flakes under a smooth layer.
+- A surface function can set `s.clearCoat` and `s.clearCoatRoughness` for each pixel when the factors have a `ClearCoat` above zero.
+- Snow covers the coat. Hair cannot have one.
+- Screen reflections follow the roughness of the coat. [Impostors](impostors.md) keep the paint and lose the coat.
+- A [glTF scene](gltf.md) brings the two factors of `KHR_materials_clearcoat`.
+
+![The same flake paint with lacquer above and without it below](lacquer-coat.jpg)
+
+[Lacquer](../samples/Lacquer) shows a sports car whose clear coat you can switch off. `dotnet run tests/coat-pattern-flare-smoke.cs` compares coated balls with a reference that adds up the light from every direction.
+
 ## Inspect without graphics
 
 ```sh
@@ -92,6 +116,18 @@ In a project MCP session call `check` with `{}`. Look at `pbr["3d"]` or `pbr["2d
 The [shader](../src/Mantis.Graphics/Shaders/lit.frag) uses a directional source with radiance π times `Scene.SunLight`, which is white by default, [clustered local sources](local-lights.md#light-many-lamps), Lambertian diffuse, GGX microfacets, height-correlated Smith visibility and Schlick Fresnel. Dielectrics start at 4% reflectance. Conductors use the base color. Perceptual roughness has a floor of 0.045 for numerical stability. The shader reconstructs the tangent basis from position and UV derivatives, including mirrored UVs. It supports the directional shadow map and a constant diffuse ambient term of 0.12 attenuated by occlusion and the nonmetal fraction.
 
 By default the shader multiplies linear lighting plus emission by `SunExposure.W`, clamps to [0, 1] and converts to sRGB for the RGBA8 target. The optional world tint acts on those encoded values. Set [`Scene.HdrExposure`](hdr.md) to preserve highlights, blend in linear space and apply a tone curve before display conversion. `Lighting.Haze` fades these materials with the same extinction and sun-facing in-scattering as legacy surfaces, so both kinds fade together. Away from the sun the haze turns toward a sky blue, and [the scene can change both that color and the glow around the sun](#set-the-haze-colors). A zero sun direction means no sun, and the haze then keeps its own color. The shader decodes the haze color from sRGB and blends it in linear light before exposure. Fog starts 3 units from the eye. A zero `Haze.W` leaves the output unchanged. This material path omits the legacy flash and vignette. An [HDR environment](environment-lighting.md) replaces the constant ambient term with diffuse and roughness-dependent specular light. The material maps still use nearest sampling. glTF map import and artist-authored tangent frames remain separate work. Foundry uses an emissive fill on the copper to keep dark regions visible.
+
+## Reduce shimmer on glossy surfaces
+
+Set `scene.SpecularAntialiasing = true` when glints on curved metal or a detailed normal map flicker as the camera moves. The shader estimates how far the normal turns across half a pixel and uses that angle as a minimum width for direct GGX highlights. It leaves flat normals and already broad highlights alone. Narrow glints can look softer and less bright at their peak.
+
+The estimate uses the interpolated or mapped normal before alpha testing, custom surface edits and weather. It applies to direct sunlight and local GGX lighting. Environment reflections, the separate area-light highlight, hair and impostors keep their usual shading. Run `mantis prepare` to update custom surface shaders.
+
+The setting defaults to off. Set it before warming the scene because switching it can compile a shader variant. With the filter enabled, each shaded pixel uses two normal derivatives and two dot products shared by all lights. It needs no extra texture samples, history or render targets. Compare the `glossy` and `glossy-aa` rows in both orders on the target GPU.
+
+```sh
+dotnet run -c Release benchmarks/shading-scaling.cs -- 1920 1080 150 glossy glossy-aa glossy-aa glossy
+```
 
 ## Dim the sun or moon
 

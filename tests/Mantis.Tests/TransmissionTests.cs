@@ -154,14 +154,15 @@ public sealed class TransmissionTests
     public void GltfTransmissionIorAndVolumeThicknessImportIntoTheTransparentPass()
     {
         const string document = """
-            {"asset":{"version":"2.0"},"extensionsUsed":["KHR_materials_transmission","KHR_materials_ior","KHR_materials_volume"],
+            {"asset":{"version":"2.0"},"extensionsUsed":["KHR_materials_transmission","KHR_materials_ior","KHR_materials_volume","KHR_materials_clearcoat"],
              "scene":0,"scenes":[{"nodes":[0,1]}],
              "nodes":[{"name":"Pane","mesh":0},{"name":"Frame","mesh":1}],
              "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]},
                        {"primitives":[{"attributes":{"POSITION":0},"material":1}]}],
              "materials":[{"name":"Window","extensions":{"KHR_materials_transmission":{"transmissionFactor":0.9},
                 "KHR_materials_ior":{"ior":1.4},"KHR_materials_volume":{"thicknessFactor":0.05}}},
-                {"name":"Lens","extensions":{"KHR_materials_ior":{"ior":0}}}],
+                {"name":"Lens","extensions":{"KHR_materials_ior":{"ior":0},
+                "KHR_materials_clearcoat":{"clearcoatFactor":0.8,"clearcoatRoughnessFactor":0.25}}}],
              "buffers":[{"byteLength":36}],"bufferViews":[{"buffer":0,"byteLength":36}],
              "accessors":[{"bufferView":0,"count":3,"componentType":5126,"type":"VEC3"}]}
             """;
@@ -191,6 +192,8 @@ public sealed class TransmissionTests
         Assert.Equal((.9f, 1.4f, .05f, AlphaMode.Opaque), (window.Transmission, window.Ior, window.Thickness, window.Alpha));
         var lens = model.Primitives[1].Mesh.Maps!;
         Assert.Equal((0f, 1f, 0f), (lens.Transmission, lens.Ior, lens.Thickness));
+        Assert.Equal((0f, 0f), (model.Primitives[0].Mesh.Material!.Value.ClearCoat, model.Primitives[0].Mesh.Material!.Value.ClearCoatRoughness));
+        Assert.Equal((.8f, .25f), (model.Primitives[1].Mesh.Material!.Value.ClearCoat, model.Primitives[1].Mesh.Material!.Value.ClearCoatRoughness));
         var batches = model.Instantiate();
         Assert.Equal(new[] { RenderPass.Transparent, RenderPass.Both }, batches.Select(b => b.Passes));
         var scene = Lit(batches);

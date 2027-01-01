@@ -26,6 +26,19 @@ internal sealed class Looks
     private readonly Dictionary<string, (Mesh Mesh, CutSurface Inside)> _fruits = [];
     private readonly (Mesh[] Whole, CutSurface Inside)[] _stones = new (Mesh[], CutSurface)[Yard.Stones.Length];
 
+    public static Mesh Paving()
+    {
+        var block = Solid.RoundedBox(Vector3.One, .026f, 2).Mesh;
+        var maps = Map((u, v) =>
+        {
+            var p = new Vector2(u, v);
+            float grain = SeededNoise.Value(p * 110, 131, 110) - .5f, cloud = SeededNoise.Fractal(p * 3, 5, 130, period: 3);
+            float tone = .91f + .12f * cloud + .09f * grain - .12f * Vein(u, v, 4, 132);
+            return new(tone, tone, tone * .99f);
+        });
+        return new(block.Vertices, block.Indices) { Material = new(Vector4.One, 0, .74f), Maps = maps, Uv1 = new Vector2[block.Vertices.Length] };
+    }
+
     public Looks()
     {
         foreach (var fruit in Yard.Fruits) _fruits[fruit.Name] = Make(fruit);

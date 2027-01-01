@@ -16,7 +16,12 @@ fn main(@builtin(position) position: vec4<f32>, @location(0) texel: vec2<f32>, @
     let texture = textureSampleLevel(image, imageSampler, at, 0.0);
     let alpha = texture.a * tint.a;
     if (alpha <= 0.0) { discard; }
-    let light = textureLoad(lightMap, vec2<i32>(position.xy) % vec2<i32>(textureDimensions(lightMap)), 0).rgb;
+    // A lit sprite draws into a target the size of its light map. Screen sprites and
+    // canvases without lighting have a zero light factor and a single white texel.
+    var light = vec3<f32>(1.0);
+    if (look.x != 0.0) {
+        light = textureLoad(lightMap, vec2<i32>(position.xy), 0).rgb;
+    }
     let color = mix(texture.rgb, vec3<f32>(1.0), look.y) * tint.rgb * mix(vec3<f32>(1.0), light, look.x);
     return vec4<f32>(clamp(color, vec3<f32>(0.0), vec3<f32>(1.0)) * alpha, alpha * (1.0 - look.z));
 }

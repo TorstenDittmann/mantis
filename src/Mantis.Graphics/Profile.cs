@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Mantis.Rendering;
@@ -7,6 +8,9 @@ namespace Mantis.Graphics;
 public partial class GpuHost
 {
     private int _profileFrame;
+    private ArrayBufferWriter<byte>? _profileBuffer;
+    private int _rankedBuilds;
+    private Mantis.Gpu.Api.GPUPipelineBuild[] _slowestBuilds = [];
 
     /// <summary>
     /// The last frame as JSON, in the shape of the desktop profile's lastFrame: stages, per-pass
@@ -15,7 +19,8 @@ public partial class GpuHost
     /// </summary>
     public string ProfileJson(long tick = 0, double simulationMs = 0)
     {
-        var buffer = new System.IO.MemoryStream();
+        var buffer = Interlocked.Exchange(ref _profileBuffer, null) ?? new ArrayBufferWriter<byte>(4096);
+        buffer.ResetWrittenCount();
         using (var json = new Utf8JsonWriter(buffer))
         {
             var t = LastTimings;
@@ -44,6 +49,9 @@ public partial class GpuHost
             json.WriteNumber("waitMs", t.WaitMs);
             json.WriteNumber("uploadMs", t.UploadMs);
             json.WriteNumber("uploadedBytes", UploadedBytes);
+            Transfers.Write(json);
+            json.WriteNumber("paletteUploadBytes", PaletteUploadBytes);
+            json.WriteNumber("instanceUploadBytes", InstanceUploadBytes);
             json.WriteNumber("geometryBytes", GeometryBytes);
             var shared = SharedBuffers;
             json.WriteNumber("sharedBuffers", shared.Parts);
@@ -65,6 +73,11 @@ public partial class GpuHost
                 json.WriteNumber("residentCandidates", ResidentCandidates);
                 json.WriteNumber("residentScratchBytes", ResidentScratchBytes);
                 json.WriteNumber("hierarchicalDepthBytes", HierarchicalDepthBytes);
+                json.WriteNumber("viewScratchBytes", ViewScratchBytes);
+                json.WriteNumber("viewIndirectDrawCalls", ViewIndirectDrawCalls);
+                if (ViewVisible is long views) json.WriteNumber("viewVisible", views);
+                else json.WriteNull("viewVisible");
+                if (ProfileFrames) json.WriteNumber("viewCullingMs", ViewCullingMs);
                 json.WriteNumber("shadowScratchBytes", ShadowScratchBytes);
                 json.WriteNumber("shadowIndirectDrawCalls", ShadowIndirectDrawCalls);
                 json.WriteNumber("shadowCandidates", ShadowCandidates);
@@ -82,18 +95,31 @@ public partial class GpuHost
             json.WriteNumber("targetReleases", TargetReleases);
             json.WriteStartArray("stages");
             foreach (var stage in LastPlan.Stages)
-                json.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(stage.ToString()));
+                json.WriteStringValue(FrameTrace.Name(stage));
             json.WriteEndArray();
             json.WriteString("gpuStatus", GpuTimingStatus);
+            if (GpuTimingReason is string reason) json.WriteString("gpuReason", reason); else json.WriteNull("gpuReason");
+            json.WriteNumber("gpuTimedFrames", GpuTimedFrames);
+            if (GpuSourceFrame is long source) json.WriteNumber("gpuSourceFrame", source);
+            else json.WriteNull("gpuSourceFrame");
+            if (GpuSourceTick is long sourceTick) json.WriteNumber("gpuSourceTick", sourceTick);
+            else json.WriteNull("gpuSourceTick");
+            json.WriteNumber("gpuPlanMask", GpuPlanMask);
+            json.WriteNumber("gpuStageMask", GpuStageMask);
             json.WriteNumber("gpuTickNs", GpuTickNanoseconds);
             // Every planned stage's GPU time, including those without an entry under passes, and that of compute passes.
             json.WriteStartObject("gpuStages");
-            foreach (var stage in TimedStages)
+            foreach (var stage in TimedStages) WriteStage(stage);
+            void WriteStage(FrameStage stage)
             {
-                string key = JsonNamingPolicy.CamelCase.ConvertName(stage.ToString());
+                string key = FrameTrace.Name(stage);
                 if (GpuStageMs(stage) is double ms) json.WriteNumber(key, ms); else json.WriteNull(key);
             }
             json.WriteEndObject();
+            // WebGPU has timestamps for passes only. Copies hide in the time between them.
+            json.WriteStartArray("gpuUnmeasured");
+            json.WriteStringValue("copies");
+            json.WriteEndArray();
             if (GpuBetweenPassesMs is double between) json.WriteNumber("gpuBetweenMs", between); else json.WriteNull("gpuBetweenMs");
             json.WriteStartObject("passes");
             Pass(json, "shadow", FrameStage.Shadow, t.ShadowMs);
@@ -104,6 +130,8 @@ public partial class GpuHost
             Pass(json, "splats", FrameStage.Splats, t.SplatsMs);
             Pass(json, "transparent", FrameStage.Transparent, t.TransparentMs);
             Pass(json, "accumulation", FrameStage.Accumulate, t.AccumulationMs);
+            Pass(json, "resolve", FrameStage.Resolve, t.ResolveMs);
+            Pass(json, "occlusion", FrameStage.Occlusion, t.OcclusionMs);
             Pass(json, "atmosphere", FrameStage.Atmosphere, t.AtmosphereMs);
             Pass(json, "postProcess", FrameStage.PostProcess, t.PostProcessMs);
             Pass(json, "overlay", FrameStage.Hud, t.OverlayMs);
@@ -182,7 +210,22 @@ public partial class GpuHost
             json.WriteNumber("assignments", LocalLightAssignments);
             json.WriteNumber("peakPerCluster", PeakClusterLights);
             json.WriteNumber("overflow", LocalLightOverflow);
+            if (_atmosphere.Active && LocalLightCount > 0)
+            {
+                json.WriteString("fogSelection", _localLights.FogSelection switch { 0 => "clustered", 1 => "direct", _ => "tiled" });
+                if (_localLights.FogSelection > 1) json.WriteNumber("fogCandidates", _localLights.FogCandidates);
+            }
             json.WriteNumber("bytes", LocalLightBytes);
+            json.WriteNumber("mainBytes", MainLightBytes);
+            json.WriteStartArray("viewBytes");
+            foreach (int bytes in ViewLightBytes) json.WriteNumberValue(bytes);
+            json.WriteEndArray();
+            json.WriteStartArray("reflectionBytes");
+            foreach (int bytes in ReflectionLightBytes) json.WriteNumberValue(bytes);
+            json.WriteEndArray();
+            json.WriteStartArray("paneBytes");
+            foreach (int bytes in PaneLightBytes) json.WriteNumberValue(bytes);
+            json.WriteEndArray();
             json.WriteNumber("buildMs", LocalLightBuildMs);
             json.WriteEndObject();
             if (_panes.Count > 0)
@@ -219,7 +262,10 @@ public partial class GpuHost
             if (Windowed) WritePresentation(json);
             json.WriteEndObject();
         }
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+        string result = Encoding.UTF8.GetString(buffer.WrittenSpan);
+        // Retain an ordinary frame's scratch space, but let an unusually large report go.
+        if (buffer.Capacity <= 65536) Interlocked.Exchange(ref _profileBuffer, buffer);
+        return result;
     }
 
     /// <summary>
@@ -247,7 +293,14 @@ public partial class GpuHost
         json.WriteNumber("preparedMs", pipelines.PreparedMs);
         // The builds that hurt most, by name. BuiltPipelines has them all.
         json.WriteStartArray("slowest");
-        foreach (var build in BuiltPipelines.Where(b => !b.Prepared).OrderByDescending(b => b.Ms).Take(8))
+        // A device only appends completed builds. The order cannot change between appends.
+        var builds = BuiltPipelines;
+        if (_rankedBuilds != builds.Count)
+        {
+            _rankedBuilds = builds.Count;
+            _slowestBuilds = [.. builds.Where(b => !b.Prepared).OrderByDescending(b => b.Ms).Take(8)];
+        }
+        foreach (var build in _slowestBuilds)
         {
             json.WriteStartObject();
             json.WriteString("name", build.Name);
@@ -311,7 +364,7 @@ public partial class GpuHost
         if (ms is double cpu) json.WriteNumber("cpuMs", cpu); else json.WriteNull("cpuMs");
         // The accumulation entry covers the layer and the resolve function, as its CPU time does.
         double? gpu = GpuStageMs(stage);
-        if (stage == FrameStage.Accumulate && GpuStageMs(FrameStage.Resolve) is double resolve) gpu = (gpu ?? 0) + resolve;
+        if (stage == FrameStage.Accumulate) gpu += GpuStageMs(FrameStage.Resolve);
         if (gpu is double g) json.WriteNumber("gpuMs", g); else json.WriteNull("gpuMs");
         json.WriteNumber("drawCalls", counts.DrawCalls);
         json.WriteNumber("triangles", counts.Triangles);

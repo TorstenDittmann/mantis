@@ -256,7 +256,11 @@ public static unsafe partial class Api
         var released = Get<Buffer>(buffer);
         if (--released.Holders > 0) return;
         if (released.Shared != null) ReturnShared(Get<Device>(device), released);
-        else W.BufferRelease(released.Handle);
+        else
+        {
+            DropGroups(released);
+            W.BufferRelease(released.Handle);
+        }
         Free(buffer);
     }
 
@@ -439,6 +443,7 @@ public static unsafe partial class Api
             Targets = targets.ToArray()
         };
         pipeline.DrawsVertices = Array.Exists(pipeline.Buffers, static b => HoldsVertices(b));
+        pipeline.DrawsInstances = Array.Exists(pipeline.Buffers, static b => HoldsInstances(b));
         pipeline.VertexUniforms = UniformLayout(owner, N.ShaderStage.Vertex, (int)vertex.Uniforms);
         pipeline.FragmentUniforms = UniformLayout(owner, N.ShaderStage.Fragment, (int)fragment.Uniforms);
         pipeline.Recipe = owner.Cache != null ? Recipe(pipeline) : null;
@@ -526,12 +531,14 @@ public static unsafe partial class Api
         return layout;
     }
 
-    // Texture slot n binds the texture at 2n and its sampler at 2n + 1, as the WGSL conversion splits them.
+    // Texture slot n binds the texture at 2n and its sampler at 2n + 1, as the WGSL conversion splits them. The instances
+    // that a vertex stage reads by index follow them.
     private static nint TextureLayout(Device device, N.ShaderStage stage, ulong signature, int count)
     {
-        if (count == 0) return EmptyLayout(device);
+        bool instances = stage == N.ShaderStage.Vertex && (signature & StorageBit) != 0;
+        if (count == 0 && !instances) return EmptyLayout(device);
         if (device.TextureLayouts.TryGetValue((stage, signature, count), out var layout)) return layout;
-        var entries = stackalloc N.BindGroupLayoutEntry[count * 2];
+        var entries = stackalloc N.BindGroupLayoutEntry[count * 2 + 1];
         for (int i = 0; i < count; i++)
         {
             bool unfilterable = (signature & (1ul << i)) != 0;
@@ -555,8 +562,15 @@ public static unsafe partial class Api
                 Type = unfilterable ? N.SamplerBindingType.NonFiltering : N.SamplerBindingType.Filtering
             };
         }
+        if (instances)
+        {
+            entries[2 * count] = N.BindGroupLayoutEntry.Init;
+            entries[2 * count].Binding = (uint)(2 * count);
+            entries[2 * count].Visibility = stage;
+            entries[2 * count].Buffer = new N.BufferBindingLayout { Type = N.BufferBindingType.ReadOnlyStorage };
+        }
         var descriptor = N.BindGroupLayoutDescriptor.Init;
-        descriptor.EntryCount = (nuint)(count * 2);
+        descriptor.EntryCount = (nuint)(count * 2 + (instances ? 1 : 0));
         descriptor.Entries = entries;
         layout = W.DeviceCreateBindGroupLayout(device.Handle, &descriptor);
         device.TextureLayouts[(stage, signature, count)] = layout;
@@ -627,7 +641,7 @@ public static unsafe partial class Api
         ulong fragmentSignature, ulong vertexSignature)
     {
         var device = pipeline.Device;
-        vertexSignature &= ~LayoutMask;
+        vertexSignature = vertexSignature & ~(LayoutMask | InstanceMask) | (InstancesOf(vertexSignature) != GPUInstanceLayout.Full ? StorageBit : 0);
         nint vertexTextures = TextureLayout(device, N.ShaderStage.Vertex, vertexSignature, (int)pipeline.Vertex.Samplers);
         nint fragmentTextures = TextureLayout(device, N.ShaderStage.Fragment, fragmentSignature, (int)pipeline.Fragment.Samplers);
         var key = (vertexTextures, pipeline.VertexUniforms, fragmentTextures, pipeline.FragmentUniforms);
@@ -644,8 +658,9 @@ public static unsafe partial class Api
     }
 
     // Compile the render pipeline over this layout. Builder threads call this too, so it only reads the pipeline.
-    private static nint Compile(Pipeline pipeline, nint layout, GPUVertexLayout vertexLayout, nint vertexModule, nint fragmentModule)
+    private static nint Compile(Pipeline pipeline, nint layout, ulong vertexSignature, nint vertexModule, nint fragmentModule)
     {
+        var (vertexLayout, instances) = (LayoutOf(vertexSignature), InstancesOf(vertexSignature));
         var device = pipeline.Device;
         var info = pipeline.Info;
         int attributeCount = pipeline.Attributes.Length, bufferCount = pipeline.Buffers.Length;
@@ -660,15 +675,30 @@ public static unsafe partial class Api
             int start = written;
             var description = pipeline.Buffers.FirstOrDefault(b => b.Slot == slot);
             bool compact = vertexLayout != GPUVertexLayout.Full && HoldsVertices(description);
+            bool indexed = instances != GPUInstanceLayout.Full && HoldsInstances(description);
+            // Every buffer keeps an attribute, even the previous transforms that no indexed shader reads. wgpu leaves out
+            // a layout without attributes and moves the later ones down, so a draw would read them from the wrong buffer.
+            uint kept = indexed ? FirstLocation(pipeline.Attributes, description.Slot) : 0;
             foreach (var attribute in pipeline.Attributes)
             {
                 if (attribute.BufferSlot != slot) continue;
+                if (indexed)
+                {
+                    if (attribute.Location == kept)
+                        attributes[written++] = new N.VertexAttribute
+                        {
+                            Format = instances == GPUInstanceLayout.Index ? N.VertexFormat.Uint32 : N.VertexFormat.Uint32x4,
+                            ShaderLocation = attribute.Location
+                        };
+                    continue;
+                }
                 var (format, offset) = compact ? CompactAttribute(attribute.Offset, vertexLayout)
                     : (VertexFormat(attribute.Format), attribute.Offset);
                 attributes[written++] = new N.VertexAttribute { Format = format, Offset = offset, ShaderLocation = attribute.Location };
             }
             layouts[slot] = N.VertexBufferLayout.Init;
-            layouts[slot].ArrayStride = compact ? (uint)GPUVertexSize(vertexLayout) : description.Pitch;
+            layouts[slot].ArrayStride = compact ? (uint)GPUVertexSize(vertexLayout)
+                : indexed ? (uint)GPUInstanceSize(instances) : description.Pitch;
             layouts[slot].StepMode = description.InputRate == GPUVertexInputRate.Instance
                 ? N.VertexStepMode.Instance : N.VertexStepMode.Vertex;
             layouts[slot].AttributeCount = (nuint)(written - start);

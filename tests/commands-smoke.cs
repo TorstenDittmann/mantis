@@ -19,8 +19,15 @@ return await Check.Run(() =>
     var info = server.Tool("check");
     Check.That((string?)info["format"] == "mantis.game/2" && (int)info["replayTicks"]! == 270, info);
     Check.That(Same(info["hdrExposure"], JsonNode.Parse("""{"2d": null, "3d": null}""")), info["hdrExposure"]);
-    var empty = JsonNode.Parse("""{"count": 0, "materials": [], "truncated": false}""");
-    Check.That(Same(info["mappedMaterials"]!["3d"], empty) && Same(info["pbr"]!["3d"], empty), info);
+    // Outpost can run with plain props or baked Sculta finishes. Verify both inventories.
+    bool baked = File.Exists(Path.Combine(project, "Assets", "Finishes", "stamp.json"));
+    foreach (var (key, expected) in new[] { ("mappedMaterials", baked ? 6 : 0), ("pbr", baked ? 4 : 0) })
+    {
+        var inventory = info[key]!["3d"]!;
+        Check.Equal(expected, (int)inventory["count"]!);
+        Check.Equal(expected, inventory["materials"]!.AsArray().Count);
+        Check.That(!(bool)inventory["truncated"]!, inventory);
+    }
     Check.Equal("shadow,opaque,hud", string.Join(",", info["renderGraph"]!["3d"]!.AsArray().Select(n => (string)n!["stage"]!)));
     var run = server.Tool("run", new() { ["segmented"] = true, ["verify"] = true, ["noBuild"] = true, ["expectComplete"] = true });
     Check.That((bool)run["verified"]! && (int)run["tick"]! == 270 && (bool)run["state"]!["extraction"]!["complete"]!, run);
@@ -76,6 +83,13 @@ return await Check.Run(() =>
         Check.That(Same(profile["quality"], JsonNode.Parse("""{"preset": "review", "shadowSize": 1024, "samples": 1}""")), profile);
         Check.That((int)profile["tick"]! == 69 && (bool)profile["state"]!["door"]!["open"]!, profile);
         var m = profile["measurements"]!;
+        Check.That((int)m["worstTick"]! is >= 67 and <= 69, m);
+        Check.That((long)m["totalLocalLightBytes"]! >= 0, m);
+        Check.That(m["gpuStageSamples"]!.AsObject().All(pair => (double)pair.Value! is >= 0 and <= 3), m);
+        Check.That(profile["rendererModules"]?["native"]?.ToString() == profile["rendererBuild"]?.ToString()
+            && profile["rendererModules"]?["graphics"] != null && profile["rendererModules"]?["gpu"] != null, profile);
+        Check.That(profile.AsObject().ContainsKey("sourceRevision") && (profile["sourceRevision"] is null ||
+            (string)profile["sourceRevision"]! is { Length: 40 or 64 } revision && revision.All(char.IsAsciiHexDigit)), profile);
         double D(JsonNode node, string key) => (double)node[key]!;
         string[] costs = ["simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs"];
         // Timestamp queries calibrate over half a second of frames, so a short profile may have no GPU times yet.
@@ -84,8 +98,10 @@ return await Check.Run(() =>
             && gpuStatus is "unsupported" or "calibrating" or "timestamps", m);
         bool timed = gpuStatus == "timestamps";
         Check.That(string.IsNullOrEmpty((string?)m["gpuReason"]) == timed, m);
-        Check.That(0 <= D(m, "medianMs") && D(m, "medianMs") <= D(m, "p95Ms") && D(m, "p95Ms") <= D(m, "worstMs")
-            && D(m, "peakWorkingSetBytes") > 0, m);
+        Check.That(0 <= D(m, "medianMs") && D(m, "medianMs") <= D(m, "p95Ms") && D(m, "p95Ms") <= D(m, "worstMs"), m);
+        Check.That(m.AsObject().ContainsKey("peakWorkingSetBytes") && (m["peakWorkingSetBytes"] is null
+            ? !string.IsNullOrWhiteSpace((string?)m["peakWorkingSetReason"])
+            : D(m, "peakWorkingSetBytes") > 0 && m["peakWorkingSetReason"] is null), m);
         Check.That(costs.All(k => D(m, k) >= 0), m);
         Check.That(D(m, "simulationMs") + D(m, "sceneMs") + D(m, "submissionMs") + D(m, "waitMs") <= D(m, "worstMs") + 1e-5, m);
         foreach (var name in new[] { "shadow", "color", "overlay" })
@@ -95,6 +111,16 @@ return await Check.Run(() =>
                 && D(timing, "cpuMs") <= D(m, "submissionMs"), (name, timing));
         }
         var frame = m["lastFrame"]!;
+        var total = m["totalTransfers"]!;
+        foreach (var transfers in new[] { total, frame["transfers"]! })
+        {
+            // Native staging is mapped. Only uniform uploads use queue.writeBuffer.
+            Check.Equal((long)transfers["uniformBytes"]!, (long)transfers["queueWriteBytes"]!);
+            Check.Equal((long)transfers["uniformWrites"]!, (long)transfers["queueWrites"]!);
+            Check.That((long)transfers["uniformBytes"]! > 0 && (long)transfers["stagingBytes"]! >= (long)transfers["uploadCopyBytes"]!, transfers);
+            foreach (var (key, value) in transfers.AsObject())
+                Check.That((long)value! >= 0 && (long)value! <= (long)total[key]!, transfers);
+        }
         Check.That((int)frame["tick"]! == (int)profile["tick"]! && (string?)frame["view"] == "3d"
             && frame["viewProjection"]!.AsArray().Count == 16, frame);
         Check.That(Names(frame["stages"]).SequenceEqual(["shadow", "opaque", "hud"]) && Same(frame["stages"], profile["stages"]), frame);

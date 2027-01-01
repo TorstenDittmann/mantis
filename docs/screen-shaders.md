@@ -65,6 +65,8 @@ The template also provides these helpers:
 
 The same rules as for [surface functions](surface-shaders.md#write-the-function) apply: no `#version`, `#extension`, `#include`, `#line` or `#pragma`, ASCII source under 64 KiB, code valid in GLSL 4.50 and GLSL ES 3.00, and no names that begin with `mantis`.
 
+Use the [shader primitives](surface-shaders.md#shade-with-bands-and-stripes) to posterize a gradient or add scan lines. For example, `color *= 1. - .2 * vgpuStripeMask(i.uv.y * 180., .35);` fades the lines as the image shrinks.
+
 ## Declare parameters
 
 Add the function to `Art/prepare.json` under `screens`. Each screen function can declare up to eight named parameters. Each parameter is a `vec4`. Write one to four numbers. Missing components are zero. Declaration order is the uniform order.

@@ -13,6 +13,17 @@ internal sealed class Instruments
     private static readonly Vector4 Ink = new(1, .97f, .91f, 1), Warm = new(1, .70f, .30f, 1), Blue = new(.45f, .70f, 1, 1);
 
     private readonly Hud _hud = new(640, 360);
+    private static readonly UiTexture Shade = Edge();
+
+    // Keep fine labels readable on snow or sunlit sand, fading out before the tire tracks.
+    private static UiTexture Edge()
+    {
+        const int Rows = 64;
+        var pixels = new byte[4 * Rows];
+        for (int y = 0; y < Rows; y++)
+            pixels[4 * y + 3] = (byte)(152 * Land.Smooth(y / (float)(Rows - 1)));
+        return new(1, Rows, UiTextureFormat.Rgba, pixels);
+    }
 
     private float Say(float x, float y, string text, float size, Vector4 color, TextAlign align = TextAlign.Left, float spacing = 0)
     {
@@ -29,12 +40,14 @@ internal sealed class Instruments
         float w = _hud.Width, h = _hud.Height, middle = w / 2, now = (float)(tick / 60);
         float title = game.Started == 0 ? 1 : 1 - Land.Smooth((game.Tick - game.Started - 20) / 60f), ending = game.Arrived > 0 ? Land.Smooth((game.Tick - game.Arrived - 40) / 60f) : 0;
         float driving = (1 - title) * (1 - ending);
+        if (ending < 1)
+            _hud.Image(new(0, h - 100, w, 100), Shade, tint: new Vector4(1, 1, 1, 1 - ending));
         if (title > 0)
         {
             float come = Land.Smooth(now / 1.2f) * title;
             Say(middle, h * .16f, "SLIPFACE", 46, Ink with { W = come }, TextAlign.Center, 9);
             Say(middle, h * .16f + 54, "The last truck of the year. Follow the blue scarves to the camp.", 12.5f, Ink with { W = .9f * come }, TextAlign.Center, .4f);
-            Say(middle, h - 40, "W  drive     A D  steer     S  back     C  let air out     SHIFT  pump up     E  dig     R  back to the last pole", 10, Ink with { W = .85f * come }, TextAlign.Center, .5f);
+            Say(middle, h - 40, "W S  drive and reverse     A D  steer     C  deflate     SHIFT  inflate     E  dig     R  recover", 11, Ink with { W = come }, TextAlign.Center, .5f);
         }
         if (driving > .01f)
         {

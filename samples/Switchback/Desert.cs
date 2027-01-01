@@ -130,6 +130,31 @@ internal static class Desert
         { Material = new PbrMaterial(Vector4.One, 0, .92f) };
     }
 
+    // Across one road width. Darker rubber marks follow the lanes, with finer aggregate in the paint.
+    private static TextureMap Asphalt()
+    {
+        const int Size = 512;
+        var pixels = new byte[Size * Size * 4];
+        for (int row = 0; row < Size; row++)
+        {
+            float angle = row * (MathF.Tau / Size);
+            float drift = .019f * MathF.Sin(angle) + .012f * MathF.Sin(angle * 2 + .8f);
+            for (int column = 0; column < Size; column++)
+            {
+                float lane = MathF.Abs(column * (2f / Size) - 1 + drift);
+                float wheel = MathF.Abs(MathF.Abs(lane - .44f) - .17f);
+                float rubber = 1 - Easing.Smooth(wheel / .105f);
+                float grain = SeededNoise.At(column, row, 17);
+                float worn = rubber * (.06f + .08f * SeededNoise.At(column, 61));
+                float tone = .84f + .18f * grain - worn * (.8f + .2f * MathF.Sin(angle * 3));
+                int i = (row * Size + column) * 4;
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = (byte)(255 * MathF.Min(tone, 1));
+                pixels[i + 3] = 255;
+            }
+        }
+        return new(new Atlas(Size, Size, pixels), Anisotropy: 8);
+    }
+
     /// <summary>The deck: painted panels, kerbs of two colors, the slab below and the marks at the line, the jumps and the bends.</summary>
     public static Mesh Deck()
     {
@@ -142,7 +167,7 @@ internal static class Desert
             if (!a.Deck || !b.Deck) continue;
             float along = i * Track.Step;
             int panel = (int)(along / 4);
-            float tone = .82f + .36f * SeededNoise.At(panel, 1) - (i % 8 == 0 ? .12f : 0);
+            float tone = 1.07f + .20f * SeededNoise.At(panel, 1) - (i % 8 == 0 ? .05f : 0);
             bool lip = !slices[Math.Min(slices.Length - 1, i + 8)].Deck || i >= 8 && !slices[i - 8].Deck;
             var deck = (Slate * tone) with { W = 1 };
             bool dash = panel % 2 == 0;
@@ -164,15 +189,10 @@ internal static class Desert
             {
                 Vector3 P(Slice s, float beyond, float above) => s.At(side * (s.Half + beyond), above);
                 Vector3 inward = a.Left * -side, inwardB = b.Left * -side;
-                if (kerb) Face(P(a, 0, 0), P(a, .06f, top), P(b, .06f, top), P(b, 0, 0), inward, inwardB, block);
-                Face(P(a, .06f, top), P(a, wide, top), P(b, wide, top), P(b, .06f, top), a.Up, b.Up, kerb ? block : Cream);
-                Face(P(a, wide, top), P(a, wide, -.5f), P(b, wide, -.5f), P(b, wide, top), -inward, -inwardB, kerb ? block : Cream);
-
-                void Face(Vector3 p, Vector3 q, Vector3 r, Vector3 s, Vector3 near, Vector3 far, Vector4 color)
-                {
-                    if (side < 0) shape.Quad(q, p, s, r, near, far, color, color);
-                    else shape.Quad(p, q, r, s, near, far, color, color);
-                }
+                var edge = kerb ? block : Cream;
+                if (kerb) shape.Quad(P(a, 0, 0), P(a, .06f, top), P(b, .06f, top), P(b, 0, 0), inward, inwardB, block, block);
+                shape.Quad(P(a, .06f, top), P(a, wide, top), P(b, wide, top), P(b, .06f, top), a.Up, b.Up, edge, edge);
+                shape.Quad(P(a, wide, top), P(a, wide, -.5f), P(b, wide, -.5f), P(b, wide, top), -inward, -inwardB, edge, edge);
             }
             shape.Quad(a.At(-a.Half - .4f, -.5f), a.At(a.Half + .4f, -.5f), b.At(b.Half + .4f, -.5f), b.At(-b.Half - .4f, -.5f), -a.Up, -b.Up, Under, Under);
             // The ends of the deck at a gap.
@@ -180,7 +200,8 @@ internal static class Desert
             if (i + 2 * Skip < slices.Length && !slices[i + 2 * Skip].Deck) End(b, true);
 
             void Strip(float left, float right, Vector4 color) =>
-                shape.Quad(a.At(a.Half * right), a.At(a.Half * left), b.At(b.Half * left), b.At(b.Half * right), a.Up, b.Up, color, color);
+                shape.Quad(a.At(a.Half * right), a.At(a.Half * left), b.At(b.Half * left), b.At(b.Half * right), a.Up, b.Up, color, color,
+                    new((1 + right) * .5f, along / 12, (1 + left) * .5f, (along + Skip * Track.Step) / 12));
             void Paint(float right, float left, Vector4 color) =>
                 shape.Quad(a.At(a.Half * right * .91f, .012f), a.At(a.Half * left * .91f, .012f), b.At(b.Half * left * .91f, .012f), b.At(b.Half * right * .91f, .012f), a.Up, b.Up, color, color);
         }
@@ -192,13 +213,13 @@ internal static class Desert
             for (int k = 0; k < 3; k++) Arrow(Track.Place(jump) - 14 + k * 9);
         Squares(Track.Start + 3.5f, 2);
         Squares(Track.Finish, 5);
-        return shape.Mesh(new(Vector4.One, 0, .6f));
+        return shape.Mesh(new(Vector4.One, 0, .76f), Asphalt());
 
         void End(Slice s, bool front)
         {
             Vector3 a = s.At(s.Half + .4f, 0), b = s.At(-s.Half - .4f, 0), c = s.At(-s.Half - .4f, -.5f), d = s.At(s.Half + .4f, -.5f);
-            if (front) shape.Quad(a, d, c, b, Coral);
-            else shape.Quad(a, b, c, d, Coral);
+            if (front) shape.Quad(a, b, c, d, Coral);
+            else shape.Quad(a, d, c, b, Coral);
         }
 
         void Mark(float along, float left, float forward, float back, float width, Vector4 color)
@@ -210,8 +231,7 @@ internal static class Desert
                 float t0 = k / (float)Parts, t1 = (k + 1f) / Parts;
                 Vector3 P(float t, float w) => Track.At(along + float.Lerp(back, forward, t) + w).At(float.Lerp(left, 0, t), .02f);
                 Vector3 a = P(t0, 0), b = P(t1, 0), c = P(t1, width), d = P(t0, width), up = Track.At(along).Up;
-                if (left > 0) shape.Quad(b, a, d, c, up, up, color, color);
-                else shape.Quad(a, b, c, d, up, up, color, color);
+                shape.Quad(a, b, c, d, up, up, color, color);
             }
         }
         void Arrow(float along)
@@ -229,8 +249,7 @@ internal static class Desert
                 foreach (int way in (ReadOnlySpan<int>)[-1, 1])
                 {
                     Vector3 a = P(edge, way * 1.8f), b = P(tip, 0), c = P(tip + turn * .9f, 0), d = P(edge + turn * .9f, way * 1.8f);
-                    if (way * turn > 0) shape.Quad(a, b, c, d, slice.Up, slice.Up, Coral, Coral);
-                    else shape.Quad(d, c, b, a, slice.Up, slice.Up, Coral, Coral);
+                    shape.Quad(a, b, c, d, slice.Up, slice.Up, Coral, Coral);
                 }
             }
         }

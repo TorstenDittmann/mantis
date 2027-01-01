@@ -153,6 +153,7 @@ public sealed partial class ProjectGame
     /// <summary>What a host does behind the loading bar, without a graphics card. For tools that measure how the game plays afterwards.</summary>
     internal void Rehearse(bool everything = false) { foreach (float _ in Loading()) { } DrawFrame(true, 16 / 9f, 0); foreach (var _ in Looks(true, 16 / 9f)) if (LooksEnough && !everything) break; }
 
+    private const string Night = "hunt:mill:fight@20.6";
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
         // A start whose programs are known ends after the first hunt. Whatever comes later is made on the way there, as Art/hitches.cs shows.
@@ -160,12 +161,12 @@ public sealed partial class ProjectGame
         IEnumerable<Scene> At(string stage, bool plays, int[] ticks)
         {
             LookedAt = stage; var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
-            foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); yield return Of(scout); }
+            foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); var scene = Of(scout); /* Everything of the first hours at once, at night with a lamp, whose programs also draw a clear dawn. */ if (stage == Night) Ready.Show(scene, scout.Hunter.Eyes); yield return scene; }
         }
         try
         {
             LookedAt = "walk"; using var walk = Walk().GetEnumerator(); while (walk.MoveNext() && walk.Current != this) { view.Turn(walk.Current); yield return Of(walk.Current); }
-            LookedAt = "hunts"; foreach (var g in Hunts()) { view.Turn(g); var scene = Of(g); /* At night with a lamp, whose programs also draw a clear dawn. */ if (g.Chapter == Chapter.Clearing) Ready.Show(scene, g.Hunter.Eyes); _enough = g.Chapter == Chapter.Page; yield return scene; }
+            LookedAt = "hunts"; foreach (var g in Hunts()) { view.Turn(g); var scene = Of(g); _enough = g.Chapter == Chapter.Page; yield return scene; }
             LookedAt = "town"; while (walk.MoveNext()) { view.Turn(walk.Current); yield return Of(walk.Current); }
             foreach (var (stage, plays, ticks) in Firsts) foreach (var scene in At(stage, plays, ticks)) yield return scene;
             Yokai.SilkPicture.Early(); foreach (var (stage, plays, ticks) in Afterwards) foreach (var scene in At(stage, plays, ticks)) yield return scene;

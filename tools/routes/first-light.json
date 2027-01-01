@@ -10,6 +10,7 @@
     { "name": "forest", "tick": 300, "until": 420, "stride": 60 },
     { "name": "knight", "tick": 776, "until": 836, "stride": 30 },
     { "name": "falls", "tick": 1350, "until": 1410, "stride": 30 },
+    { "name": "sunrise-approach", "tick": 1501, "until": 1740, "stride": 239 },
     { "name": "sunrise", "tick": 1830, "until": 1890, "stride": 30 }
   ],
   "tolerance": [2, 2, 2, 0],

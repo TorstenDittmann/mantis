@@ -32,6 +32,8 @@ static void Stage(string source, string output)
     // Only include known public files from an export, even if the directory has other neighbors.
     List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "assets.js", "textures.js", "commands.js", "page.js",
         "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
+    // Exports from before shader primitives have no vGPU notice.
+    if (File.Exists(Path.Combine(source, "vgpu.txt"))) assets.Add("vgpu.txt");
     var framework = Path.Combine(source, "_framework");
     if (Link(framework) || !File.Exists(Path.Combine(framework, "dotnet.js")))
         throw new InvalidDataException("Missing .NET WebAssembly runtime.");

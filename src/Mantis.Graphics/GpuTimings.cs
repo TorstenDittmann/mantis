@@ -14,23 +14,53 @@ public partial class GpuHost
 
     /// <summary>
     /// How per-pass GPU times are measured: "timestamps" once results arrive, "calibrating" while
-    /// the first second of frames fixes the timestamp tick, "unsupported" when the device
-    /// has no timestamp queries, and "unavailable" while frames are not profiled and in the browser, which
-    /// does not request timestamp queries yet.
+    /// the first second of frames fixes the timestamp tick, "pending" in the browser until the first
+    /// results arrive, because its ticks need no calibration, "unsupported" when the device or browser
+    /// has no timestamp queries, and "unavailable" while frames are not profiled.
     /// </summary>
-    public string GpuTimingStatus => !_gpuTimingTried || OperatingSystem.IsBrowser() ? "unavailable" : !_gpuTiming ? "unsupported"
-        : _gpuStagesReady ? "timestamps" : "calibrating";
+    public string GpuTimingStatus => !_gpuTimingTried ? "unavailable" : !_gpuTiming ? "unsupported"
+        : _gpuStagesReady ? "timestamps" : OperatingSystem.IsBrowser() ? "pending" : "calibrating";
+
+    /// <summary>Why there are no GPU times, or null once they arrive.</summary>
+    public string? GpuTimingReason => GpuTimingStatus switch
+    {
+        "timestamps" => null,
+        "pending" => "No timestamps have arrived yet. Draw more frames.",
+        "calibrating" => "Timestamps have not arrived and calibrated yet. Draw more frames.",
+        "unsupported" => OperatingSystem.IsBrowser() ? "This browser or its adapter has no timestamp queries."
+            : "This device has no timestamp queries.",
+        _ => "This host has not profiled a frame."
+    };
+
+    /// <summary>Frames whose timestamps have arrived, including those that lacked some. See <see cref="GpuStageLoss"/>.</summary>
+    public long GpuTimedFrames => _gpuTiming ? GetGPUTimedFrames(_device) : 0;
 
     /// <summary>The calibrated length of one GPU timestamp tick in nanoseconds, 0 before calibration.</summary>
     public double GpuTickNanoseconds => _gpuTickNs;
 
     private int ComputeTimingSlot => _gpuTiming && !_preparing ? (int)FrameStage.Compute : -1;
 
-    /// <summary>The stages with a GPU time of their own: those of <see cref="LastPlan"/>, then <see cref="FrameStage.Compute"/>.</summary>
-    public FrameStage[] TimedStages => [.. LastPlan.Stages, FrameStage.Compute];
+    /// <summary>Trace frame that submitted the latest calibrated result, independent of the current draw.</summary>
+    public long? GpuSourceFrame => _gpuStagesReady && _gpuSource >= 0 ? _gpuSource : null;
+    private long _gpuSource = -1;
+    private long _gpuSourceTick;
+    private int _gpuSubmitted, _gpuPlanned;
 
-    private bool Timed(FrameStage stage) => _gpuStagesReady && (int)stage < GPUTimingSlotCount &&
-        (stage == FrameStage.Compute || LastPlan.Has(stage));
+    /// <summary>Tick reported by the host for the source frame.</summary>
+    public long? GpuSourceTick => GpuSourceFrame.HasValue ? _gpuSourceTick : null;
+    /// <summary>Render plan of the source frame, indexed by FrameStage.</summary>
+    public int GpuPlanMask => _gpuStagesReady ? _gpuPlanned : 0;
+
+    /// <summary>Submitted query slots, including incomplete stages, indexed by FrameStage.</summary>
+    public int GpuStageMask => _gpuStagesReady ? _gpuSubmitted : 0;
+
+    private static readonly FrameStage[] AllStages = Enum.GetValues<FrameStage>();
+
+    /// <summary>Stages from the delayed result plus the current plan and compute for compatibility.</summary>
+    public FrameStage[] TimedStages => [.. LastPlan.Stages, FrameStage.Compute,
+        .. AllStages.Where(s => s != FrameStage.Compute && Timed(s) && !LastPlan.Has(s))];
+
+    private bool Timed(FrameStage stage) => (uint)stage < GPUTimingSlotCount && (GpuStageMask & (1 << (int)stage)) != 0;
 
     /// <summary>GPU milliseconds of a stage's passes in a recent frame, or null when not measured.</summary>
     public double? GpuStageMs(FrameStage stage) =>

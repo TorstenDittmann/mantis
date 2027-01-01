@@ -64,6 +64,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 | `Columns` | 16 | Directions around the tree. More blend less. |
 | `Rows`, `Elevation` | 3, 1 | Directions from the horizon up to this angle in radians. For a camera high above a wood, add rows up to 1.4. |
 | `Samples` | 3 | Samples along each side of a texel. They only cost time while baking. |
+| `Specular` | 1 | Share of the white highlight that the card keeps, like `Surface.specular`. |
 | `Season` | none | Lets leaves turn and fall with the [season](seasons.md#distant-trees). Falling leaves double the memory. |
 | `Shade` | none | Changes a sample before it is kept. |
 
@@ -71,11 +72,11 @@ The defaults take 9 MB for a wide tree and half of that for one twice as high as
 
 For trees that the camera only sees from the ground, `Rows = 1` is enough. A pixel then blends two views instead of three, and the images take a third of the memory.
 
-A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md). It starts from the factors, the vertex color, the base color map with its cutout and the occlusion map. Repeat in `Shade` what the function adds, except the instance color. [Ridgeway](../samples/Ridgeway/Plants.cs) does this for its pines and broadleaf trees.
+A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md). It starts from the factors, the vertex color, the base color map with its cutout and the occlusion map. Repeat in `Shade` what the function adds, except the instance color. If the function lowers `Surface.specular`, lower `ImpostorOptions.Specular` too: leaves whose normals lean up reflect the sky towards every eye on the ground, so a crown would turn paler and greyer where it becomes a card. [Ridgeway](../samples/Ridgeway/Plants.cs) does this for its pines and broadleaf trees.
 
 ## What it saves
 
-[`tests/impostor-smoke.cs`](../tests/impostor-smoke.cs) draws a wood of 2,400 trees at 1920 × 1080. The trees are about 100 pixels high at its edge and 25 at its far end. The median of 20 frames with a moving eye, on llvmpipe with four cores:
+[`tests/impostor-smoke.cs`](../tests/impostor-smoke.cs) checks triangle counts and depth prepass images for 2,400 trees at 960 × 540. An earlier benchmark drew the same wood at 1920 × 1080 with a moving camera. The table shows median times across 20 frames on four-core llvmpipe.
 
 | | Triangles | Frame |
 | --- | --- | --- |

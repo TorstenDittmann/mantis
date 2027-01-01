@@ -13,7 +13,7 @@ internal sealed partial class GameProject
 {
     private const string PlaytestFormat = "mantis.playtest/1", SheetName = "sheet.png", ReportName = "report.json";
 
-    private sealed record PlaytestOptions(string Out, string? From, string? Seed, int? Until, int Pictures, int Width, int Height, string Quality,
+    private sealed record PlaytestOptions(string Out, string? From, string? Seed, int? Until, int Pictures, int Players, int Width, int Height, string Quality,
         int Budget, bool Web, string? Page, bool NoBuild);
 
     private static PlaytestOptions ParsePlaytest(string path, string[] args)
@@ -25,7 +25,7 @@ internal sealed partial class GameProject
             string name = args[i];
             if (name == "--web") { web = true; continue; }
             if (name == "--no-build") { noBuild = true; continue; }
-            if (name is not ("--out" or "--from" or "--seed" or "--until" or "--pictures" or "--width" or "--height" or "--quality" or "--budget" or "--page"))
+            if (name is not ("--out" or "--from" or "--seed" or "--until" or "--pictures" or "--players" or "--width" or "--height" or "--quality" or "--budget" or "--page"))
                 throw new ArgumentException($"Unknown playtest option '{name}'.");
             if (i + 1 == args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"Missing value for {name}.");
             if (!values.TryAdd(name, args[++i])) throw new ArgumentException($"Repeated option '{name}'.");
@@ -45,7 +45,7 @@ internal sealed partial class GameProject
         for (int n = 1; target == null; n++)
             if (Path.Combine(path, "artifacts", "playtest", n.ToString("D3")) is var next && !Path.Exists(next)) target = next;
         return new(Path.GetFullPath(target), Text("--from") is { } from ? Path.GetFullPath(from) : null, Text("--seed"), Number("--until", 1, TraceArchive.MaxTick),
-            Number("--pictures", 2, 48) ?? 12, Number("--width", 320, 1920) ?? 640, Number("--height", 180, 1080) ?? 360, quality,
+            Number("--pictures", 2, 48) ?? 12, Number("--players", 0, 8) ?? 3, Number("--width", 320, 1920) ?? 640, Number("--height", 180, 1080) ?? 360, quality,
             Number("--budget", 10, 3600) ?? 240, web, Text("--page") is { } existing ? Path.GetFullPath(existing) : null, noBuild);
     }
 
@@ -55,12 +55,14 @@ internal sealed partial class GameProject
         string[] build = options.NoBuild ? ["--no-build"] : [];
         string[] source = options.From != null ? ["--from", options.From] : options.Seed != null ? ["--seed", options.Seed] : [];
         string[] range = options.Until is { } until ? ["--until", until.ToString(CultureInfo.InvariantCulture)] : [];
-        int status = Part("headless", ["playtest", .. source, .. range, "--pictures", $"{options.Pictures}", .. build], out var played, error, token);
+        int status = Part("headless", ["playtest", .. source, .. range, "--pictures", $"{options.Pictures}",
+            "--players", $"{options.Players}", "--files", options.Out, .. build], out var played, error, token);
         if (played == null) return status;
         Directory.CreateDirectory(options.Out);
         var faults = new List<JsonNode>();
         var skipped = new JsonArray();
         Take(played, faults);
+        foreach (var part in played["skipped"]!.AsArray()) skipped.Add(part!.DeepClone());
 
         string moments = string.Join(',', played["moments"]!.AsArray().Select(m => m!.GetValue<int>()));
         string sheet = Path.Combine(options.Out, SheetName);

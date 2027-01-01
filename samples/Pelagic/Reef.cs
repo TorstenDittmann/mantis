@@ -10,7 +10,7 @@ internal sealed partial class Reef
     private readonly SkinPose _ray;
     private readonly int _disc;
     private readonly Mesh _crest;
-    private readonly Mesh _fish;
+    private readonly Shoal[] _fish;
     private readonly Random _rng = new(1007);
     private readonly Atlas _atlas = SurfacePatterns();
     private readonly Mesh _sky = Dome();
@@ -32,9 +32,9 @@ internal sealed partial class Reef
         // leaving the smaller rise and fall of each stroke visible against the reef.
         var lead = .55f * new Vector3(Sin(shot.Yaw), 0, Cos(shot.Yaw));
         var target = shot.Center + lead + Vector3.UnitY * (.1f - .135f * Cos(shot.Phase * PI / 2 + .8f));
-        // Open up on the side passes so the near wing clears the bottom of the frame.
+        // Open up on the side passes so both wingtips clear the frame.
         float side = Sin(angle);
-        float fov = Max(.745f + .079f * side * side, 2 * Atan(.68f / aspect));
+        float fov = Max(.745f + .118f * side * side, 2 * Atan(.68f / aspect));
         var camera = new CameraPose(shot.Eye, target, fov, .032f * Sin(angle * 2 + .4f));
         var scene = _scene;
         scene.Batches.Clear();
@@ -50,7 +50,7 @@ internal sealed partial class Reef
         _mantaAt[0] = new(model, Vector4.One);
         scene.Batches.Add(_mantaAt.Bind(_ray.Mesh));
         // The eyes, jaw and dorsal fin share the disc's rigid transform.
-        _crestAt[0] = new(_ray.BoneWorld(_disc) * model, new(1.12f, 1.19f, 1.28f, 1));
+        _crestAt[0] = new(_ray.BoneWorld(_disc) * model, new(.95f, 1.04f, 1.1f, 1));
         scene.Batches.Add(_crestAt.Bind(_crest));
         Shoals(scene, shot);
         Water(scene, shot, camera, aspect);
@@ -67,10 +67,17 @@ internal sealed partial class Reef
             var eye = Vector3.Normalize(shot.Eye - p);
             float rim = 1 - Abs(Vector3.Dot(n, eye));
             rim *= rim;
-            float light = Max(0, Vector3.Dot(n, Sun));
+            float incidence = Vector3.Dot(n, Sun);
+            float light = Max(0, incidence);
             float caustic = light > 0 ? Ripple(p.X + p.Y * .61f, p.Z + p.Y * .43f, shot.Angle) : 0;
-            var color = v.Color * (.68f + light * .45f) +
-                new Vector4(.38f, .9f, 1, 0) * (rim * rim * .67f + caustic * light * .46f);
+            // Blue diffuse light under the wings, with a narrow grazing
+            // highlight. Preserve the shoulder markings in full sun.
+            var fill = Vector4.Lerp(new(.27f, .48f, .67f, 1), new(1, 1.05f, 1.09f, 1), .5f + .5f * incidence);
+            // Diffuse bounce off the sand softens the shadow on the belly.
+            float bounce = Max(0, -n.Y) * (.65f + .35f * Cos(p.Z * 2.2f + p.X - shot.Angle * 3));
+            fill += new Vector4(.075f, .14f, .13f, 0) * bounce;
+            var color = v.Color * fill +
+                new Vector4(.34f, .83f, 1, 0) * (rim * rim * .48f + caustic * light * .31f);
             v = v with { Color = color with { W = 1 }, Normal = Vector3.Zero };
         }
     }
