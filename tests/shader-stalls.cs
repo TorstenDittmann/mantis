@@ -92,6 +92,10 @@ using (var host = Open())
     long start = Stopwatch.GetTimestamp();
     host.Draw(Street("clear"));
     cold = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    // Both occlusion passes read the same depth format. An eager all-filterable layout
+    // would compile a second pipeline that neither draw can use.
+    int occlusion = host.BuiltPipelines.Count(b => b.Name.StartsWith("ssao (", StringComparison.Ordinal));
+    Expect(occlusion == 1, $"Expected one occlusion pipeline, built {occlusion}.");
     host.Draw(Street("clear", .1f));
     Expect(host.LitSamples == 1, $"A scene with temporal antialiasing got {host.LitSamples} samples.");
     host.Draw(menu);
@@ -157,6 +161,50 @@ using (var host = Open())
         foreach (bool water in new[] { true, false, true })
             for (int i = 0; i < 3; i++) host.Draw(Pool(water, i * .1f));
     });
+
+    // Neither look covers the other. The lamp and the refracting pane arrive together in dry weather,
+    // then the camera cuts to them in rain. The two sun layouts must remain separate.
+    var sheet = new Mesh([.. quad.Vertices], [.. quad.Indices])
+        { Material = quad.Material, Maps = new SurfaceMaps(Alpha: AlphaMode.Blend), Uv1 = new Vector2[4] };
+    Scene Change(int mask)
+    {
+        var scene = Street((mask & 1) != 0 ? "rain" : "clear", turned: true);
+        scene.CameraShot = mask;
+        bool lamp = (mask & 2) != 0;
+        if (!lamp) scene.LocalLights = [];
+        scene.Batches.Add(new(lamp ? pane : sheet, [new(Matrix4x4.CreateTranslation(0, .5f, 6), Vector4.One)]) { Passes = RenderPass.Transparent });
+        return scene;
+    }
+    var pictures = new byte[4][];
+    for (int mask = 0; mask < 4; mask++)
+    {
+        using var coldHost = Open();
+        pictures[mask] = coldHost.Read(Change(mask)).ToArray();
+    }
+    foreach (int first in new[] { 1, 2 })
+    {
+        using var prepared = Open();
+        prepared.Prepare(Change(first));
+        prepared.Prepare(Change(3 - first));
+        prepared.BuildPrepared(wait: true);
+        var lit = prepared.BuiltPipelines.Where(b => b.Name.StartsWith("lit (", StringComparison.Ordinal)).ToArray();
+        Expect(lit.Length > 0 && lit.All(b => b.Prepared && !b.Drawn && b.Name.Contains("Weather") && b.Name.Contains("LocalLights")),
+            $"Expected only joint lighting programs, got {string.Join(", ", lit.Select(b => b.Name))}.");
+        prepared.Draw(menu);
+        Quiet(prepared, "Combining separately prepared rain and lights", () =>
+        {
+            foreach (int mask in new[] { first, 0, 3, 3 - first })
+            {
+                prepared.ResetHistory();
+                var pixels = prepared.Read(Change(mask));
+                int worst = pixels.Zip(pictures[mask], (a, b) => Math.Abs(a - b)).Max();
+                Expect(worst <= 1, $"Combined look {mask} differs by {worst}.");
+                prepared.Draw(menu);
+            }
+        });
+        Expect(prepared.BuiltPipelines.Any(b => b.Drawn && b.Prepared && b.Name.StartsWith("lit (", StringComparison.Ordinal)),
+            "The prepared lighting program was never used.");
+    }
 }
 
 // A live reflection or the mirror of a floor that comes into view, something that moves in it, a seek and its end.

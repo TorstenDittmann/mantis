@@ -63,7 +63,8 @@ internal sealed partial class Reef
         _ray = manta.CreatePose();
         _disc = manta.FindBone("Disc");
         _crest = assets.Mesh("crest");
-        _fish = assets.Mesh("bannerfish");
+        var fish = assets.Mesh("bannerfish");
+        _fish = [new(fish), new(fish), new(fish), new(fish)];
         _sponge = SunWash(assets.Mesh("vase"));
         _fan = SunWash(assets.Mesh("staghorn"));
         _clam = SunWash(assets.Mesh("clam"));

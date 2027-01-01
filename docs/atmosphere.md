@@ -139,6 +139,12 @@ A lamp without `Shadows` still shines through walls into the fog. Turn its shado
 
 The glow of [local lights](local-lights.md) in the fog needs no steps. Each lamp near the ray is summed on its own with five samples, spread by the angle at which the lamp sees the ray, so its halo is smooth at any step count. A lamp with a shadow takes another 8 to 40 samples, more with more `Steps`, to find which part of the ray it lights. Low step counts show as grain at the edges of its shafts. Without sunlight and volumes, sky light needs no steps either, and `Steps` has no effect. Shelters from rain and snow still need steps for the haze. Lamps light `Volumes` at every step, and there few steps show as grain close to a lamp.
 
+The renderer tests up to 64 lamps directly. For larger lists it walks the distance slices of each screen tile when the grid is sparse or has lost entries to overflow. If a complete grid averages more assignments per tile than there are lamps, the renderer can skip repeated visits by testing each lamp once. For perspective views it first checks which lamps can reach each tile’s cone of rays. When that rules out at least a quarter of the tests, the fog shader reads a bit mask per tile. Otherwise it tests the whole list directly.
+
+The masks follow the cluster indices in the same light texture. Each group of 96 lamps costs 144 RGBA32F texels (2,304 bytes before row padding). If there is no space the direct path still works. The masks keep scene order and the original indices into the shadow atlas and smoke maps. They add no draw or compute pass. The surface, precipitation and volume shaders still use their distance slices.
+
+For a fixed view with sparse, dense and truncated lists, run `dotnet run tests/fog-lights.cs -c Release -- artifacts/fog-lights 320 120 3`. The last three arguments set the width, measured frames and trials. The [probe](../tests/fog-lights.cs) records a PNG and timings for each case. The truncated case deliberately saturates every cluster and ends its march in the first slice. Read [frame traces](frame-traces.md) for the GPU split. The light build time includes mask construction, and the light upload byte count includes row padding.
+
 Clouds take their own steps, 24 plus twice `Steps` across the layer, and four times shorter ones inside a cloud. They fade into the sky with distance.
 
 An HDR world adds linear light before exposure and grading. An 8-bit world holds display colors, so the fog blends as a display color, like the old haze. Its strength is one minus the transmittance.
@@ -155,7 +161,7 @@ Edges of light shafts and of lamp beams get about two pixels softer, and the gra
 
 - The fog stops at the camera depth. Without a prepass that is the opaque pass's depth, so every batch flagged `Color` counts. With a prepass, an atmosphere makes it draw every batch flagged `Color` except smoke and sky surfaces, so those batches also cast [contact shadows](sun-shadows.md#contact-shadows) while the atmosphere is on.
 - Transparent surfaces receive fog for the opaque surface behind them. Effects from the accumulation layer can [take the fog at their own distance](accumulation.md#stand-in-fog).
-- A lamp without a shadow lights the fog behind walls. Spotlight cones are always respected.
+- A lamp without a shadow lights the fog behind walls. Spotlight cones and [lamp patterns](local-lights.md#shape-the-light-of-a-lamp) are always respected.
 - The fog's own volumes cast no shadows. [Smoke made of particles](fire-and-smoke.md#let-smoke-cast-shadows) can.
 - Camera views do not draw the atmosphere. Their surfaces still receive cloud shadows.
 - The scene has one cloud layer. It repeats, but only after many clouds.

@@ -226,6 +226,8 @@ ffmpeg -framerate 60 -i frames/%06d.png -i frames/audio.wav -c:v libx264 -pix_fm
 
 With `--stride N`, use a frame rate of 60 / N. The receipt's `audio` object records the path, rate, frames and clips started. The MCP `sequence` tool takes `"audio": true` and writes `audio.wav` beside the frames. `mantis play --record-audio FILE.wav` saves what the device plays during an interactive session. In code, assign a `WaveRecorder` to `SoundMixer.Capture`.
 
+A game that [owns its main loop](game-loop.md) films itself the same way. `LoopAudio.Record(path)` and `--record-audio FILE.wav` save what the device plays. An offscreen host or headless `LoopAudio` has no device, so each `EndTick` mixes that tick's share of a 48 kHz file instead. With `--offscreen --lockstep` the sound then matches the captured frames, even when a frame takes a second to draw. A recording can start and stop at any tick, and the voices already playing join it where they have got to.
+
 ## Implement a host
 
 A game that owns its main loop uses `LoopAudio` instead and never sees these pieces. See [Own the main loop](game-loop.md#sound-and-rumble). `AudioPlayer.Advance(mixer, listener, sounds, loops)` is the same step without a `Game`.

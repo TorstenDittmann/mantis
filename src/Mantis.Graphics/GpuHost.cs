@@ -148,6 +148,10 @@ public partial class GpuHost : IDisposable
 
     /// <summary>Measure command recording and submission on the CPU, separate from the idle wait.</summary>
     public bool ProfileFrames { get; init; }
+    /// <summary>Transfers in the last submission, including all panes. Zero when a draw skipped submission.</summary>
+    public GPUTransfers Transfers { get; private set; }
+    /// <summary>CPU time selecting resident pages and runs for secondary cameras when profiling, in milliseconds.</summary>
+    public double ViewCullingMs { get; private set; }
     public FrameTimings LastTimings { get; private set; }
     public readonly record struct FrameTimings(double SubmissionMs, double WaitMs, double UploadMs,
         double? ShadowMs, double ColorMs, double? OverlayMs)
@@ -165,6 +169,8 @@ public partial class GpuHost : IDisposable
         public double? OcclusionMs { get; init; }
         /// <summary>The accumulation layer and the resolve function, null when absent.</summary>
         public double? AccumulationMs { get; init; }
+        /// <summary>The resolve function alone, already included in AccumulationMs.</summary>
+        public double? ResolveMs { get; init; }
         /// <summary>Sorting and drawing captured scenes, null when absent.</summary>
         public double? SplatsMs { get; init; }
 
@@ -178,7 +184,7 @@ public partial class GpuHost : IDisposable
                 DepthMs = Sum(DepthMs, pane.DepthMs), ViewsMs = Sum(ViewsMs, pane.ViewsMs),
                 AtmosphereMs = Sum(AtmosphereMs, pane.AtmosphereMs), MotionMs = Sum(MotionMs, pane.MotionMs),
                 OcclusionMs = Sum(OcclusionMs, pane.OcclusionMs), AccumulationMs = Sum(AccumulationMs, pane.AccumulationMs),
-                SplatsMs = Sum(SplatsMs, pane.SplatsMs)
+                ResolveMs = Sum(ResolveMs, pane.ResolveMs), SplatsMs = Sum(SplatsMs, pane.SplatsMs)
             };
 
             static double? Sum(double? a, double? b) => a is null ? b : a + (b ?? 0);
@@ -227,6 +233,14 @@ public partial class GpuHost : IDisposable
 
     private void ClearCounts()
     {
+        Transfers = default;
+        PaletteUploadBytes = InstanceUploadBytes = 0;
+        InstanceUploadCopies = 0;
+        MainLightBytes = LocalLightBytes = 0;
+        _viewLightBytes.Clear();
+        _reflectionLightBytes.Clear();
+        _paneLightBytes.Clear();
+        ViewCullingMs = 0;
         UploadedBytes = DrawCalls = 0;
         Triangles = CulledInstances = 0;
         Array.Clear(_stats);
@@ -309,7 +323,7 @@ public partial class GpuHost : IDisposable
         _sceneLit = scene.Lighting.HasValue;
         double upload = 0, color = 0;
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
-            atmosphere = null, motion = null, occlusion = null, accumulation = null, splats = null;
+            atmosphere = null, motion = null, occlusion = null, accumulation = null, resolve = null, splats = null;
         _cascades.Update(scene, fitCamera);
         for (int i = 0; i < _cascades.Count; i++)
             _sunLods[i] = LodProjection.Create(_cascades.Matrix(i), _cascades.Resolution, _cascades.Resolution,
@@ -359,7 +373,12 @@ public partial class GpuHost : IDisposable
         _commands = commands;
         _trace.Enter(FramePhase.Upload);
         bool timing = _gpuTiming && !_preparing;
-        if (timing) SetGPUTimingFrame(commands, _trace.Frame);
+        if (timing)
+        {
+            int planned = 0;
+            foreach (var stage in plan.Stages) planned |= 1 << (int)stage;
+            SetGPUTimingFrame(commands, _trace.Frame, _trace.CurrentTick, planned);
+        }
         bool motionCapture = false, shown = false, joined = scene.Panes.Count == 0;
         try
         {
@@ -371,7 +390,7 @@ public partial class GpuHost : IDisposable
             UpdateLiveLight(commands, scene);
             CullResidents(commands);
             UpdateClusters(commands, scene, plan, fitCamera);
-            DeformSkins(commands, scene, plan);
+            DeformSkins(commands);
             ClearNewViewImages(commands);
             // Every vertex function that reads the wind shares this slot for the whole frame.
             PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
@@ -381,6 +400,7 @@ public partial class GpuHost : IDisposable
             DrawCloudMap(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
+            MainLightBytes = LocalLightBytes;
             UploadViewLights(commands, scene);
             UploadLiveReflectionLights(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
@@ -433,7 +453,8 @@ public partial class GpuHost : IDisposable
                         break;
                     case FrameStage.Resolve:
                         DrawResolve(commands, scene);
-                        accumulation += Elapsed(begin);
+                        resolve = Elapsed(begin);
+                        accumulation += resolve;
                         break;
                     case FrameStage.Atmosphere:
                         DrawAtmosphere(commands);
@@ -451,7 +472,6 @@ public partial class GpuHost : IDisposable
                     case FrameStage.PostProcess:
                     {
                         float exposure = Exposure(scene);
-                        KeepReflectionHistory(commands);
                         nint world = _motionActive ? ResolveTemporal(commands, scene, exposure) : _postColor;
                         if (world != _postColor) _activeEffects.Add("temporal");
                         upscaled = TemporalUpscalingActive = _reconstruct && world != _postColor;
@@ -459,13 +479,14 @@ public partial class GpuHost : IDisposable
                         world = DrawEffects(commands, scene, world);
                         nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, world, bloom, exposure, ExposureMap) : 0;
                         if (glow != 0) _activeEffects.Add("bloom");
+                        (glow, float glowing) = DrawFlares(commands, scene, fitCamera, glow, exposure);
                         bool graded = scene.Grading.HasValue && exposure > 0;
                         if (graded) _activeEffects.Add("grading");
                         Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
                         PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
                         var uniforms = new PostUniforms(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
-                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, _headroom, 0))
+                            new(glowing, ExposureMap != 0 ? 1 : 0, _headroom, 0))
                             {
                                 Balance = new(grade[0], grade[1], grade[2], grade[3]),
                                 Lift = new(grade[4], grade[5], grade[6], grade[7]),
@@ -477,10 +498,11 @@ public partial class GpuHost : IDisposable
                             // Grade every pixel once. The screen function then reads finished colors, however many neighbors it wants.
                             DrawPost(commands, world, _gradedColor, _gradePipeline, uniforms with { Lens = new Lens().Uniforms }, glow, exposure: ExposureMap);
                             uniforms = new(new(1, 1, 1, 0), uniforms.Lens, new(0, 0, _headroom, 0));
-                            (world, glow) = (_gradedColor, 0);
+                            (world, glow) = (DrawFlowXdog(commands, scene, _gradedColor), 0);
                         }
                         DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, uniforms, glow, scene.Lens, exposure: ExposureMap);
                         if (!upscaled) SmoothPicture(commands);
+                        SwapReflectionColor();
                         post = Elapsed(begin);
                         break;
                     }
@@ -542,7 +564,8 @@ public partial class GpuHost : IDisposable
         long presentTicks = 0;
         try
         {
-            Check(SubmitGPUCommandBuffer(commands, out presentTicks));
+            Check(SubmitGPUCommandBuffer(commands, out presentTicks, out var transfers));
+            Transfers = transfers;
             EndUploads();
             foreach (var pane in _panes) pane.EndUploads();
         }
@@ -593,6 +616,7 @@ public partial class GpuHost : IDisposable
             LastTimings = Timings(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds, waitMs);
             foreach (var pane in _panes) LastTimings = LastTimings.With(pane.LastTimings);
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
+            if (_gpuStagesReady) (_gpuSource, _gpuSourceTick, _gpuPlanned, _gpuSubmitted) = TimingSource(_device);
             _gpuBetweenMs = _gpuStagesReady ? GetGPUTimeBetweenPasses(_device) : double.NaN;
         }
         ReadResidentCounts();
@@ -608,7 +632,7 @@ public partial class GpuHost : IDisposable
         {
             TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
             AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation,
-            SplatsMs = splats
+            ResolveMs = resolve, SplatsMs = splats
         };
     }
 
@@ -886,7 +910,8 @@ public partial class GpuHost : IDisposable
             var state = shading?.State ?? default;
             // A material that writes no depth stays out of the camera depth, as a transparent draw does.
             if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
-            var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
+            var indirect = active == null ? ResidentTargetFor(batch, residentView)
+                : GpuDrivenViews && _liveBit == 0 ? ResidentTargetFor(batch, _activeResidentView) : null;
             var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters,
                 active != null || residentView >= SunShadows.MaxCascades || shadow && !camera && cascade < 0 ? ElsewhereView : residentView);
             int runs = batch.Clusters != null ? clusters is { Indices: > 0 } ? 1 : 0
@@ -915,7 +940,7 @@ public partial class GpuHost : IDisposable
                 ? SurfacePipeline(shading!.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
                     state, faces)
-                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps))
+                : maps != null ? MappedProgram(required, camera, batch, out maps)
                 : mesh.Impostor != null ? camera ? _prepassImpostorPipeline : _impostorPipeline : pipeline;
             if (mesh.Ui != null) wanted = UiPipeline;
             // A lightmap belongs to one bake. Its batch reads the probes of any other.
@@ -978,7 +1003,7 @@ public partial class GpuHost : IDisposable
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
                 uniforms.Layers = new(batch.Layers, near ? 1 : 0, batch.ReceiveSunShadow ? 0 : 1, _firstPerson ? 1 : 0);
-                uniforms.Fiber = mesh.Material?.HairUniform ?? default;
+                uniforms.Fiber = mesh.Material?.LayerUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 // Unlit functions ignore the metallic, roughness and occlusion factors. The first two carry
@@ -1003,7 +1028,7 @@ public partial class GpuHost : IDisposable
                 previousData = data;
             }
             bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
-            bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
+            bindings[1] = indirect != null ? VisibleInstances(pass, indirect) : PlainInstances(pass, instances);
             if (maps != null) bindings[2] = batch.Clusters != null ? ClusterVertices : new() { Buffer = _buffers[mesh.Uv1!].Handle };
             uint buffers = maps != null ? 3u : 2u;
             // Shaded color programs read Batch.Data, or zeros, as a second vec4 per instance.
@@ -1025,14 +1050,17 @@ public partial class GpuHost : IDisposable
             if (indirect != null)
             {
                 indirect.StaticDraw = casters == Casters.Static;
-                var stage = camera || cut != CutDraw.None ? cut == CutDraw.BesideMotion && !MotionInDepthPass ? FrameStage.Motion : FrameStage.Depth : shadow ? FrameStage.Shadow : FrameStage.Opaque;
+                var stage = active != null ? FrameStage.Views
+                    : cut == CutDraw.BesideMotion && !MotionInDepthPass ? FrameStage.Motion
+                    : camera || cut != CutDraw.None ? FrameStage.Depth
+                    : shadow ? FrameStage.Shadow : FrameStage.Opaque;
                 DrawResident(pass, indirect, stage);
                 if (indirect.Blends)
                 {
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
                     BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp, drawn: known, cut: cut));
-                    bindings[1].Offset += indirect.FadeOffset * 80;
+                    bindings[1] = VisibleInstances(pass, indirect, dissolving: true);
                     // The compacted attribute is always in the last buffer.
                     if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;
                     BindGPUVertexBuffers(pass, 0, bindings, buffers);
@@ -1052,6 +1080,7 @@ public partial class GpuHost : IDisposable
             Triangles += (long)(mesh.IndexCount / 3) * drawn;
             CulledInstances += instances.Length - drawn;
         }
+        SetGPUInstanceLayout(pass, GPUInstanceLayout.Full);
         // What draws into this pass next starts with the whole range.
         SetDepthRange(pass, false, ref firstPerson);
     }
@@ -1062,7 +1091,14 @@ public partial class GpuHost : IDisposable
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
         if (_liveBit != 0 && view != null && LiveTooSmall(batch)) return 0;
-        if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
+        if (batch.Resident is { } page)
+        {
+            if (!ProfileFrames || view == null || _liveBit != 0) return ResidentRuns(page, volume, scene, view, residentView);
+            long start = Stopwatch.GetTimestamp();
+            int runs = ResidentRuns(page, volume, scene, view, residentView);
+            ViewCullingMs += Elapsed(start);
+            return runs;
+        }
         if (batch.Shown is { } shown)
         {
             var (eye, lod) = Detail(volume, scene, view, residentView);
@@ -1082,8 +1118,13 @@ public partial class GpuHost : IDisposable
         if (CullInstances && !page.Intersects(volume)) return 0;
         if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
         var (eye, lod) = Detail(volume, scene, view, residentView);
-        return page.Visible(volume, eye, CullInstances, _runs, lod);
+        return page.Visible(volume, eye, CullInstances, _runs, lod, bridge: _liveBit != 0);
     }
+
+    // Shadows and reflection probes use the same world bounds. InstanceBlocks maintains
+    // their union when transforms change, even when only a few blocks need updating.
+    private static BatchBounds BatchBox(in Batch batch) =>
+        batch.Resident?.Bounds ?? batch.Bounds ?? InstanceBlocks.Of(batch).Box;
 
     // The eye and error budget that select resident detail for one view.
     private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
@@ -1182,6 +1223,7 @@ public partial class GpuHost : IDisposable
             _motionActive = false;
             ReleaseTemporal(pipelines: true);
             ReleaseBloom(pipeline: true);
+            ReleaseFlares(pipeline: true);
             ReleaseReflections();
             ReleaseEffects(pipeline: true);
             ReleaseViews();

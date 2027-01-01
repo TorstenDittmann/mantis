@@ -12,6 +12,13 @@ fn blocker(column: i32, row: i32) -> f32 {
     return textureLoad(shadowMap, vec2<i32>(c / 4, row), 0)[c % 4];
 }
 
+fn visibility(at: f32, row: i32, distance: f32, reach: f32) -> f32 {
+    let low = floor(at);
+    let near = f32(distance <= blocker(i32(low), row) + reach);
+    let far = f32(distance <= blocker(i32(low) + 1, row) + reach);
+    return mix(near, far, at - low);
+}
+
 fn turn(v: vec2<f32>) -> f32 {
     let x = v.x / max(abs(v.x) + abs(v.y), 1e-6);
     return select(3.0 + x, 1.0 - x, v.y >= 0.0);
@@ -36,12 +43,14 @@ fn main(@builtin(position) position: vec4<f32>, @location(0) @interpolate(flat) 
         // distance, so look for blockers over the directions that lead past it.
         let spread = clamp(shadow.y / max(distance, 0.02), 0.0, 0.5) * f32(columns) / 6.0;
         var open = 0.0;
-        for (var i = -4; i <= 4; i++) {
-            let at = middle + f32(i) / 4.0 * spread;
-            let low = floor(at);
-            let near = f32(distance <= blocker(i32(low), row) + color.w);
-            let far = f32(distance <= blocker(i32(low) + 1, row) + color.w);
-            open += mix(near, far, at - low);
+        if (spread == 0.0) {
+            // A sharp lamp uses one direction. Keep the same rounding at dither thresholds.
+            let visible = visibility(middle, row, distance, color.w);
+            for (var i = 0; i < 9; i++) { open += visible; }
+        } else {
+            for (var i = -4; i <= 4; i++) {
+                open += visibility(middle + f32(i) / 4.0 * spread, row, distance, color.w);
+            }
         }
         light *= open / 9.0;
     }

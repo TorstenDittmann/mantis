@@ -53,8 +53,9 @@ public sealed partial class NavCrowd(NavMesh mesh)
     private readonly List<Member> _members = [];
     private readonly (float Distance, int Index)[] _near = new (float, int)[MaxNeighbors]; // The closest first.
     private int _nearCount;
-    // A grid over everyone to find neighbors. Each cell is a run in _cells that starts at _starts[cell].
-    private int[] _starts = [], _cells = [];
+    // Store positions in grid order so a neighbor search reads a run instead of looking up each member.
+    private int[] _starts = [];
+    private (int Index, Vector3 Position)[] _cells = [];
     private int _columns, _rows;
     private float _cellSize, _left, _back;
     private readonly List<HalfPlane> _planes = [];
@@ -314,11 +315,12 @@ public sealed partial class NavCrowd(NavMesh mesh)
         (_columns, _rows) = ((int)((right - left) / size) + 1, (int)((front - back) / size) + 1);
         int cells = _columns * _rows;
         if (_starts.Length < cells + 1) _starts = new int[cells + 1];
-        if (_cells.Length < count) _cells = new int[Math.Max(count, members.Length)];
+        if (_cells.Length < count) _cells = new (int, Vector3)[Math.Max(count, members.Length)];
         Array.Clear(_starts, 0, cells + 1);
         foreach (ref readonly var m in members) if (m.Used) _starts[Cell(m)]++;
         for (int i = 1; i <= cells; i++) _starts[i] += _starts[i - 1];
-        for (int i = members.Length - 1; i >= 0; i--) if (members[i].Used) _cells[--_starts[Cell(members[i])]] = i;
+        for (int i = members.Length - 1; i >= 0; i--)
+            if (members[i].Used) _cells[--_starts[Cell(members[i])]] = (i, members[i].Position);
     }
 
     private int Column(float x) => Math.Clamp((int)((x - _left) / _cellSize), 0, _columns - 1);
@@ -326,44 +328,58 @@ public sealed partial class NavCrowd(NavMesh mesh)
     private int Cell(in Member m) => Row(m.Position.Z) * _columns + Column(m.Position.X);
 
     // The closest neighbors within the range. Rings of cells around the agent, until nobody closer can follow.
-    private void Look(ReadOnlySpan<Member> members, int self, float range)
+    private void Look(Vector3 at, int self, float range)
     {
-        ref readonly var m = ref members[self];
         _nearCount = 0;
-        int column = Column(m.Position.X), row = Row(m.Position.Z), last = (int)MathF.Min(range / _cellSize + 1, Math.Max(_columns, _rows));
+        float limit = range * range, height = 2 * Mesh.Body.HalfSize.Y;
+        int column = Column(at.X), row = Row(at.Z), last = (int)MathF.Min(range / _cellSize + 1, Math.Max(_columns, _rows));
         for (int ring = 0; ring <= last; ring++)
         {
             float reach = (ring - 1) * _cellSize * .999f; // Everyone in this ring is farther away than this.
-            if (_nearCount == MaxNeighbors && reach > 0 && _near[^1].Distance < reach * reach) return;
+            if (_nearCount == MaxNeighbors && reach > 0 && limit < reach * reach) return;
+            int left = column - ring, right = column + ring;
             for (int r = Math.Max(0, row - ring); r <= Math.Min(_rows - 1, row + ring); r++)
             {
-                int step = ring == 0 || Math.Abs(r - row) == ring ? 1 : ring * 2;
-                for (int c = column - ring; c <= column + ring; c += step)
+                int first = r * _columns;
+                // The top and bottom of the ring are contiguous runs. Other rows add only the two ends.
+                if (Math.Abs(r - row) == ring) Visit(first + Math.Max(0, left), first + Math.Min(_columns - 1, right));
+                else
                 {
-                    if (c < 0 || c >= _columns) continue;
-                    int cell = r * _columns + c;
-                    for (int k = _starts[cell]; k < _starts[cell + 1]; k++) if (_cells[k] != self) Meet(members, m, _cells[k], range);
+                    if (left >= 0) Visit(first + left, first + left);
+                    if (right < _columns) Visit(first + right, first + right);
                 }
+            }
+        }
+
+        void Visit(int first, int last)
+        {
+            for (int k = _starts[first]; k < _starts[last + 1]; k++)
+            {
+                var (index, position) = _cells[k];
+                float dx = position.X - at.X, dz = position.Z - at.Z, distance = dx * dx + dz * dz;
+                if (distance > limit || index == self || MathF.Abs(position.Y - at.Y) >= height) continue;
+                Meet(index, distance);
+                if (_nearCount == MaxNeighbors) limit = _near[^1].Distance;
             }
         }
     }
 
-    private void Meet(ReadOnlySpan<Member> members, in Member m, int index, float range)
+    private void Meet(int index, float distance)
     {
-        ref readonly var other = ref members[index];
-        float dx = other.Position.X - m.Position.X, dz = other.Position.Z - m.Position.Z, distance = dx * dx + dz * dz;
-        if (distance > range * range || MathF.Abs(other.Position.Y - m.Position.Y) >= 2 * Mesh.Body.HalfSize.Y) return;
-        var entry = (distance, index);
-        if (_nearCount == MaxNeighbors && entry.CompareTo(_near[^1]) > 0) return;
+        if (_nearCount == MaxNeighbors && !Closer(distance, index, _near[^1])) return;
         int at = _nearCount < MaxNeighbors ? _nearCount++ : MaxNeighbors - 1;
-        for (; at > 0 && entry.CompareTo(_near[at - 1]) < 0; at--) _near[at] = _near[at - 1];
-        _near[at] = entry;
+        for (; at > 0 && Closer(distance, index, _near[at - 1]); at--) _near[at] = _near[at - 1];
+        _near[at] = (distance, index);
+
+        // Equal distances are decided by agent id, independent of the order of the grid cells.
+        static bool Closer(float distance, int index, (float Distance, int Index) other) =>
+            distance < other.Distance || distance == other.Distance && index < other.Index;
     }
 
     private Vector2 Avoid(ReadOnlySpan<Member> members, int self, float range, float seconds)
     {
         ref readonly var m = ref members[self];
-        Look(members, self, range);
+        Look(m.Position, self, range);
         if (_nearCount == 0 && !m.Fenced) return m.Wanted;
         _planes.Clear();
         if (m.Fenced)

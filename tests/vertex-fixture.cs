@@ -34,6 +34,7 @@ internal static partial class Program
     private static SurfaceShader? _moved, _read, _placed, _data, _still, _sky;
     private static TerrainFoliage? _foliage;
     private static ResidentScene? _page;
+    private static StaticGeometry? _split;
     private static Instance[]? _blades;
     private static Vector4[]? _values;
     private static Mesh? _blade;
@@ -146,20 +147,37 @@ internal static partial class Program
             scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
             return scene;
         }
-        if (mode is "data" or "resident")
+        if (mode is "data" or "resident" or "split")
         {
             _blades ??= blades;
-            bool written = mode == "data";
+            bool written = mode != "resident";
             Vector4 Value(int i) => new(_blades![i].Color.X, written ? time : 0, written ? 1 : 0, 1);
-            if (_values == null || frame % 2 == 0 && written) _values = new Vector4[_blades.Length];
+            if (_values == null || frame % 2 == 0 && mode == "data") _values = new Vector4[_blades.Length];
             else if (written) InstanceData.MarkChanged(_values);
             var batch = new Batch(_blade ??= new Mesh(Blade, BladeIndices)
                 { Shading = _data.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift) }, _blades) { Data = _values };
             if (written || _page == null) for (int i = 0; i < _values.Length; i++) _values[i] = Value(i);
-            if (written) scene.Batches.Add(batch);
+            if (mode == "split")
+            {
+                // The blades stay in their clusters while the data moves each tip every frame.
+                _split ??= new StaticGeometry([batch with { Bounds = new(new(-3, -1, -4), new(3, 3, 1)) }], 8);
+                _split.AppendVisible(scene);
+            }
+            else if (written) scene.Batches.Add(batch);
             else
             {
-                if (_page == null) (_page = new ResidentScene()).Add(batch);
+                if (_page == null)
+                {
+                    // Cull the first block, so the current draw no longer starts at the first
+                    // transform of the original page. Motion must use the same compacted order.
+                    _page = new ResidentScene();
+                    _page.Add(batch with
+                    {
+                        Instances = [new(Matrix4x4.CreateTranslation(100, 0, 0), Vector4.One)],
+                        Data = [Vector4.One]
+                    });
+                    _page.Add(batch);
+                }
                 _page.AppendTo(scene);
             }
             return scene;

@@ -1,7 +1,6 @@
 // Put each file of examples/ into a new project, as its reader does. It must build, draw both views on the CPU and play
 // its replay to the end twice with the same result. A playtest then listens to it, because a plain run never makes a sound.
 // Usage: dotnet run tests/example-games-smoke.cs [-- walk ...]
-// CI headless: Play the one-file examples that ship with the tool
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;

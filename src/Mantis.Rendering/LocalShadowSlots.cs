@@ -82,26 +82,15 @@ internal sealed class LocalShadowSlots
             _order[count++] = i;
         }
         Array.Sort(_score, _order, 0, count);
-        int winners = 0, before = 0;
+        // All admitted lights fade against the same first request beyond the cumulative budget.
+        int cutoff = 0, used = 0;
+        while (cutoff < count && (used += FacesOf(lights[_order[cutoff]])) <= budget) cutoff++;
+        int winners = 0;
         for (int rank = 0; rank < count; rank++)
         {
-            int faces = FacesOf(lights[_order[rank]]);
-            float strength = 0;
-            if (before + faces <= budget)
-            {
-                strength = 1;
-                int used = before + faces;
-                for (int next = rank + 1; next < count; next++)
-                {
-                    used += FacesOf(lights[_order[next]]);
-                    if (used <= budget) continue;
-                    strength = ScreenWeight.Fade(_score[rank], _score[next]);
-                    break;
-                }
-            }
-            before += faces;
             // Nothing on screen reads the shadow of a light outside the view. It keeps its claim but costs no tiles.
             if (!_seen[_order[rank]]) continue;
+            float strength = rank >= cutoff ? 0 : cutoff == count ? 1 : ScreenWeight.Fade(_score[rank], _score[cutoff]);
             if (strength > Faintest)
             {
                 _strength[_order[rank]] = strength;

@@ -70,7 +70,20 @@ internal sealed class Limbs
             var to = want.At; var turn = want.Turn; if (side.Left) { to.X = -to.X; turn = new(turn.X, -turn.Y, -turn.Z, turn.W); }
             (side.WasAt, side.WasTurn) = (side.At, side.Turn); side.Curl.CopyTo(side.WasCurl, 0); if (_fresh) { side.At = side.WasAt = to; side.Turn = side.WasTurn = turn; side.Speed = default; }
             var spring = Give with { Hertz = Give.Hertz * quick }; spring.Step(ref side.At.X, ref side.Speed.X, to.X, World.Dt); spring.Step(ref side.At.Y, ref side.Speed.Y, to.Y, World.Dt); spring.Step(ref side.At.Z, ref side.Speed.Z, to.Z, World.Dt);
-            side.Turn = Quaternion.Normalize(Quaternion.Slerp(side.Turn, turn, MathF.Min(1, .16f * quick))); var fist = Fist.Of(want.Pose); for (int i = 0; i < Fist.Size; i++) side.Curl[i] += (fist[i] - side.Curl[i]) * (_fresh ? 1 : MathF.Min(1, .20f * quick));
+            side.Turn = Quaternion.Normalize(Quaternion.Slerp(side.Turn, turn, MathF.Min(1, .16f * quick)));
+            var fist = Fist.Of(want.Pose);
+            for (int i = 0; i < Fist.Size; i++)
+            {
+                // The last two fingers catch a handle first. The index and thumb
+                // lead on release. Start in the actual pose, even on a partial frame.
+                if (_fresh) side.WasCurl[i] = side.Curl[i] = fist[i];
+                else
+                {
+                    float closing = i switch { < 4 => .17f, < 7 => .18f, < 10 => .20f, < 16 => .23f, _ => .20f };
+                    float speed = fist[i] > side.Curl[i] ? closing : .4f - closing;
+                    side.Curl[i] += (fist[i] - side.Curl[i]) * MathF.Min(1, speed * quick);
+                }
+            }
         }
         _fresh = false;
     }
@@ -104,7 +117,6 @@ internal sealed class Limbs
 
     private static readonly Vector3 Palm = new(.002f, -.016f, -.060f);
     private static readonly Matrix4x4 Mirror = Matrix4x4.CreateScale(-1, 1, 1);
-    private static Matrix4x4 View(World world, in Sight sight) { var up = Vector3.UnitY; if (world.Hero.Roll != 0) up = Vector3.Transform(up, Quaternion.CreateFromAxisAngle(sight.Forward, world.Hero.Roll)); return Matrix4x4.CreateWorld(sight.Eye, sight.Forward, up); }
     // The middle of the palm in the space of the eyes, with the sway of the body, or at its spot in the world. As if it were a right hand.
     private static (Vector3 At, Quaternion Turn) Placed(World? world, Side side, float blend, in Matrix4x4 view)
     {
@@ -119,7 +131,7 @@ internal sealed class Limbs
     }
     private static Quaternion Flip(Quaternion q) => new(q.X, -q.Y, -q.Z, q.W);
     /// <summary>From the space of a hand to the world, to draw what it holds: the middle of the palm is the origin, -Z the fingers, +Y the back of the hand and -X the thumb. A left hand is a mirror.</summary>
-    public Matrix4x4 Hand(World world, bool left, in Sight sight) { var view = View(world, sight); var (at, turn) = Placed(world, left ? Left : Right, sight.Blend, view); var m = Matrix4x4.CreateFromQuaternion(turn); m.Translation = at; return left ? m * Mirror * view : m * view; }
+    public Matrix4x4 Hand(World world, bool left, in Sight sight) { var view = sight.Frame; var (at, turn) = Placed(world, left ? Left : Right, sight.Blend, view); var m = Matrix4x4.CreateFromQuaternion(turn); m.Translation = at; return left ? m * Mirror * view : m * view; }
     /// <summary>Where the torch of the left hand shines from and to, in the world, for whoever makes its light.</summary>
     public (Vector3 At, Vector3 Way) Beam(World world, in Sight sight) { var m = ArmLook.TorchAt * Hand(world, true, sight); return (Vector3.Transform(new(0, 0, -.17f), m), Vector3.Normalize(Vector3.TransformNormal(new(0, 0, -1), m))); }
 
@@ -130,7 +142,14 @@ internal sealed class Limbs
         world.Hero.Trunk.Draw(scene, world, sight); if (Away) return;
         // What shines from behind him has his own back in the way before it comes to his hands.
         var hands = sight.Eye + sight.Forward * .4f - new Vector3(0, .3f, 0); float behind = 0; foreach (var light in sight.Lights) if (Vector3.Dot(light.Position - sight.Eye, sight.Forward) < -.8f) behind += Lamps.Falls(light, hands); float shade = .8f * behind / (behind + 1.2f);
-        var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs, shade: shade); }
+        var view = sight.Frame;
+        foreach (var side in (Side[])[Right, Left])
+        {
+            var (at, turn) = Placed(world, side, sight.Blend, view);
+            if (at.Y < -.55f && side.Firm <= 0) continue;
+            Bend(side, at, turn, sight.Blend);
+            Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs, shade: shade);
+        }
         float up = float.Lerp(_was, Torch, sight.Blend); if (up > .05f) ArmLook.DrawTorch(scene, ArmLook.TorchAt * Hand(world, true, sight), world.Hero.Lit ? .25f + .75f * MathF.Min(1, world.Needs.Battery * 3) : 0, Left.Frost, true);
     }
     private static Side? _spare;

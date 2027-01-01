@@ -47,10 +47,18 @@ public static unsafe partial class Api
 
     /// <summary>Submit the frame and present its window images. Reports the Stopwatch ticks spent in the
     /// present calls, 0 when the submit thread makes them.</summary>
-    public static bool SubmitGPUCommandBuffer(nint commandBuffer, out long presentTicks)
+    public static bool SubmitGPUCommandBuffer(nint commandBuffer, out long presentTicks) =>
+        SubmitGPUCommandBuffer(commandBuffer, out presentTicks, out _);
+
+    internal static bool SubmitGPUCommandBuffer(nint commandBuffer, out long presentTicks, out GPUTransfers transfers)
     {
         presentTicks = 0;
         var commands = Get<CommandBuffer>(commandBuffer);
+        // Snapshot before handing ownership to the submit thread. Each chunk's used prefix
+        // is written exactly once, including browser chunks already unmapped by Stage.
+        transfers = commands.Transfers;
+        foreach (var chunk in commands.Staging) transfers.Staging(chunk.Used, W.IsBrowser);
+        if (commands.Uniforms != null) transfers.Uniforms(commands.UniformUsed);
         var device = commands.Device;
         if (SubmitThread && commands.Presents.Count > 0)
         {
@@ -145,7 +153,7 @@ public static unsafe partial class Api
 
     public static void EndGPUCopyPass(nint copyPass) => Free(copyPass);
 
-    private static (uint RowBytes, uint Rows) Footprint(GPUTextureFormat format, uint width, uint height)
+    internal static (uint RowBytes, uint Rows) Footprint(GPUTextureFormat format, uint width, uint height)
     {
         var (bytes, block) = TexelSize(format);
         return ((width + block - 1) / block * bytes, (height + block - 1) / block);
@@ -205,6 +213,7 @@ public static unsafe partial class Api
             DepthOrArrayLayers = slices
         };
         W.CommandEncoderCopyBufferToTexture(commands.Encoder, &from, &to, &size);
+        commands.Transfers.TextureUpload(rowBytes, rows, slices);
     }
 
     public static void UploadToGPUBuffer(nint copyPass, in GPUTransferBufferLocation source, in GPUBufferRegion destination, bool cycle) =>
@@ -222,6 +231,7 @@ public static unsafe partial class Api
         uint size = (destination.Size + 3u) & ~3u;
         var (staging, staged, offset) = Stage(commands, size, 16);
         W.CommandEncoderCopyBufferToBuffer(commands.Encoder, staging, offset, buffer.Handle, buffer.Offset + destination.Offset, size);
+        commands.Transfers.BufferUpload(destination.Size, size);
         // A chunk used before still holds its old bytes, and the copy covers whole words.
         new Span<byte>((byte*)staged + offset + destination.Size, (int)(size - destination.Size)).Clear();
         return new((byte*)staged + offset, checked((int)destination.Size));
@@ -232,8 +242,10 @@ public static unsafe partial class Api
     {
         var commands = Get<CopyPass>(copyPass).Commands;
         var (from, to) = (Get<Buffer>(source.Buffer), Get<Buffer>(destination.Buffer));
+        uint aligned = (size + 3u) & ~3u;
         W.CommandEncoderCopyBufferToBuffer(commands.Encoder, from.Handle, from.Offset + source.Offset,
-            to.Handle, to.Offset + destination.Offset, (size + 3u) & ~3u);
+            to.Handle, to.Offset + destination.Offset, aligned);
+        commands.Transfers.DeviceCopyBytes += aligned;
     }
 
     /// <summary>Copy tight rows from the start of a buffer. Their length must be a multiple of 256 bytes.</summary>
@@ -254,15 +266,17 @@ public static unsafe partial class Api
         };
         var size = new N.Extent3D { Width = destination.W, Height = destination.H, DepthOrArrayLayers = 1 };
         W.CommandEncoderCopyBufferToTexture(commands.Encoder, &from, &to, &size);
+        commands.Transfers.DeviceCopyBytes += (long)rowBytes * rows;
     }
 
     public static void CopyGPUTextureToTexture(nint copyPass, in GPUTextureLocation source, in GPUTextureLocation destination,
         uint w, uint h, uint d, bool cycle)
     {
         var commands = Get<CopyPass>(copyPass).Commands;
+        var texture = Get<Texture>(source.Texture);
         var from = new N.TexelCopyTextureInfo
         {
-            Texture = Get<Texture>(source.Texture).Handle, MipLevel = source.MipLevel,
+            Texture = texture.Handle, MipLevel = source.MipLevel,
             Origin = new N.Origin3D { X = source.X, Y = source.Y, Z = source.Layer }, Aspect = N.TextureAspect.All
         };
         var to = new N.TexelCopyTextureInfo
@@ -272,6 +286,8 @@ public static unsafe partial class Api
         };
         var size = new N.Extent3D { Width = w, Height = h, DepthOrArrayLayers = Math.Max(d, 1) };
         W.CommandEncoderCopyTextureToTexture(commands.Encoder, &from, &to, &size);
+        var (rowBytes, rows) = Footprint(texture.Format, w, h);
+        commands.Transfers.DeviceCopyBytes += (long)rowBytes * rows * size.DepthOrArrayLayers;
     }
 
     // Native diagnostic path. Gather the instanceCount word of every indexed indirect command in a single mapping.
@@ -288,6 +304,7 @@ public static unsafe partial class Api
         transfer.Pending.Add(new Readback(buffer, 0, bytes, bytes, 1));
         for (int i = 0; i < arguments.Length; i++)
             W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(arguments[i].Buffer).Handle, arguments[i].Offset + 4, buffer, (uint)i * 4, 4);
+        commands.Transfers.ReadbackBytes += bytes;
         MarkReadback(commands, buffer, bytes);
     }
 
@@ -316,6 +333,7 @@ public static unsafe partial class Api
         };
         var size = new N.Extent3D { Width = source.W, Height = source.H, DepthOrArrayLayers = 1 };
         W.CommandEncoderCopyTextureToBuffer(commands.Encoder, &from, &to, &size);
+        commands.Transfers.ReadbackBytes += (long)rowBytes * rows;
         MarkReadback(commands, buffer, aligned * rows);
         transfer.Pending.Add(new Readback(buffer, destination.Offset, rowBytes, aligned, rows));
     }
@@ -329,6 +347,7 @@ public static unsafe partial class Api
         var (staging, memory, at) = Stage(commands, 4, 4);
         *(uint*)(memory + at) = ReadbackMark;
         W.CommandEncoderCopyBufferToBuffer(commands.Encoder, staging, at, readback, offset, 4);
+        commands.Transfers.ReadbackMarker();
     }
 
     public static void PushGPUVertexUniformData(nint commandBuffer, uint slotIndex, ReadOnlySpan<byte> data, uint length) =>
@@ -342,12 +361,7 @@ public static unsafe partial class Api
         var stage = fragment ? commands.FragmentUniforms : commands.VertexUniforms;
         ref var block = ref stage.Slots[slot];
         // Many draws in a row push the block they already have.
-        if (block.Data != null && block.Length >= data.Length && data.SequenceEqual(block.Data.AsSpan(0, data.Length)) &&
-            !block.Data.AsSpan(data.Length).ContainsAnyExcept((byte)0)) return;
-        if (block.Data == null || block.Data.Length < data.Length) block.Data = new byte[Math.Max(data.Length, UniformFloor)];
-        data.CopyTo(block.Data);
-        block.Data.AsSpan(data.Length).Clear();
-        block.Length = Math.Max(block.Length, data.Length);
+        if (!block.Data.Push(data)) return;
         block.Placed = null;
         stage.Version++;
     }
@@ -394,6 +408,7 @@ public static unsafe partial class Api
             if (commands.Uniforms is { } filled)
             {
                 WriteUniforms(commands.Device, filled, commands.UniformUsed);
+                commands.Transfers.Uniforms(commands.UniformUsed);
                 commands.FilledUniforms.Add(filled);
             }
             commands.Uniforms = TakeUniforms(commands.Device, Math.Max(UniformChunk, end));
@@ -403,7 +418,7 @@ public static unsafe partial class Api
             ref var slot = ref slots[pending[i]];
             var destination = commands.Uniforms!.Data.AsSpan((int)places[i], sizes[i]);
             // A slot that hasn't been pushed in this encoder must read as zero even on reuse.
-            var source = slot.Data.AsSpan(0, slot.Length);
+            var source = slot.Data.Bytes;
             source.CopyTo(destination);
             destination[source.Length..].Clear();
             (slot.Placed, slot.PlacedSize, slot.Offset) = (commands.Uniforms, sizes[i], places[i]);
@@ -616,22 +631,30 @@ public static unsafe partial class Api
         if (device.Plan.Recording)
         {
             PlanVariant(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default));
+                VertexSignature(pass, pipeline));
             return false;
         }
         if (pass.TexturesDirty || pass.Variant == null)
         {
             var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default))
+                VertexSignature(pass, pipeline))
                 ?? throw new InvalidOperationException($"Pipeline variant failed: {GetError()}");
             if (variant != pass.Variant)
             {
                 W.RenderPassEncoderSetPipeline(pass.Handle, variant.Handle);
+                if (variant.BuildNumber > 0)
+                {
+                    var builds = device.Pipelines.Builds;
+                    int index = variant.BuildNumber - 1;
+                    builds[index] = builds[index] with { Drawn = true };
+                    variant.BuildNumber = 0;
+                }
                 pass.Variant = variant;
                 pass.VertexVersion = pass.FragmentVersion = -1;
             }
             SetGroup(pass, 0,
-                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex), 0, null);
+                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex,
+                    pipeline.DrawsInstances && pass.InstanceLayout != GPUInstanceLayout.Full ? pass.Instances.Buffer : null), 0, null);
             SetGroup(pass, 2,
                 TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, pipeline.Fragment), 0, null);
             pass.TexturesDirty = false;
@@ -697,12 +720,13 @@ public static unsafe partial class Api
         SetGroup(pass, group, bindGroup, count, offsets);
     }
 
-    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, Shader shader)
+    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, Shader shader,
+        Buffer? instances = null)
     {
         uint count = shader.Samplers;
         var device = commands.Device;
-        if (count == 0) return device.EmptyGroup;
-        Span<nint> items = stackalloc nint[(int)count * 2];
+        if (count == 0 && instances == null) return device.EmptyGroup;
+        Span<nint> items = stackalloc nint[(int)count * 2 + (instances != null ? 1 : 0)];
         for (int i = 0; i < count; i++)
         {
             if (bindings[i].Texture == 0 || bindings[i].Sampler == 0)
@@ -713,6 +737,7 @@ public static unsafe partial class Api
             // An unfilterable texture takes a nearest sampler with the same wrapping.
             items[2 * i + 1] = texture.Unfilterable && sampler.Filtering ? Unfiltered(device, sampler.Address) : sampler.Handle;
         }
+        if (instances != null) items[^1] = Whole(instances);
         lock (device.TextureGroups)
         {
             var groups = device.TextureGroups.GetAlternateLookup<GroupItems>();
@@ -726,6 +751,7 @@ public static unsafe partial class Api
                 Keep(Get<Texture>(bindings[i].Texture), device, kept);
                 Keep(Get<Sampler>(bindings[i].Sampler), device, kept);
             }
+            if (instances != null) Keep(instances, device, kept);
             return group;
         }
     }
@@ -743,18 +769,20 @@ public static unsafe partial class Api
 
     private static nint CreateTextureGroup(Device device, nint layout, ReadOnlySpan<nint> items)
     {
-        int count = items.Length / 2;
-        var entries = stackalloc N.BindGroupEntry[count * 2];
-        for (int i = 0; i < count * 2; i++)
+        // The last of an odd number is a storage buffer.
+        int count = items.Length;
+        var entries = stackalloc N.BindGroupEntry[count];
+        for (int i = 0; i < count; i++)
         {
             entries[i] = N.BindGroupEntry.Init;
             entries[i].Binding = (uint)i;
-            if (i % 2 == 0) entries[i].TextureView = items[i];
+            if (i == count - 1 && i % 2 == 0) entries[i].Buffer = items[i];
+            else if (i % 2 == 0) entries[i].TextureView = items[i];
             else entries[i].Sampler = items[i];
         }
         var descriptor = N.BindGroupDescriptor.Init;
         descriptor.Layout = layout;
-        descriptor.EntryCount = (nuint)(count * 2);
+        descriptor.EntryCount = (nuint)count;
         descriptor.Entries = entries;
         return W.DeviceCreateBindGroup(device.Handle, &descriptor);
     }

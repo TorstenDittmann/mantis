@@ -37,16 +37,25 @@ float speed(vec4 m, vec2 pixels) {
     return length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.;
 }
 
+vec2 speeds(ivec2 p, vec2 pixels) {
+    return vec2(speed(texelFetch(motionVectors, p, 0), pixels), speed(texelFetch(previousMotion, p, 0), pixels));
+}
+
 // Rounded up to a step that an 8-bit target holds too, so a tile never claims less motion than it has.
 vec4 motionTile(ivec2 tile) {
     ivec2 size = textureSize(motionVectors, 0);
     ivec2 start = tile * TILE, end = min(start + TILE, size);
     vec2 most = vec2(0.), pixels = vec2(size) * .5;
-    for (int y = start.y; y < end.y; y++)
-        for (int x = start.x; x < end.x; x++) {
-            ivec2 p = ivec2(x, y);
-            most = max(most, vec2(speed(texelFetch(motionVectors, p, 0), pixels), speed(texelFetch(previousMotion, p, 0), pixels)));
+    for (int y = start.y; y < end.y; y++) {
+        // Issue independent reads together, then handle the partial right edge.
+        int x = start.x;
+        for (; x + 3 < end.x; x += 4) {
+            vec2 a = speeds(ivec2(x, y), pixels), b = speeds(ivec2(x + 1, y), pixels);
+            vec2 c = speeds(ivec2(x + 2, y), pixels), d = speeds(ivec2(x + 3, y), pixels);
+            most = max(most, max(max(a, b), max(c, d)));
         }
+        for (; x < end.x; x++) most = max(most, speeds(ivec2(x, y), pixels));
+    }
     // The quarter step keeps half floats from rounding below the step.
     vec2 steps = min(ceil(most / TILE_REACH * 255.) + .25, 255.);
     return vec4(mix(vec2(0.), steps / 255., greaterThan(most, vec2(0.))), 0., 1.);
@@ -186,7 +195,7 @@ void main() {
     // The fastest motion around the pixel, counting a coverage change as motion.
     float moving = 0.;
     float nearest = -1.;
-    ivec2 closest = p;
+    vec4 motion = vec4(0.);
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++) {
             ivec2 q = p + ivec2(x, y);
@@ -200,10 +209,9 @@ void main() {
             moving = max(moving, speed(m, pixels));
             if (m.w > 0. && m.z > nearest) {
                 nearest = m.z;
-                closest = clamp(q, ivec2(0), size - 1);
+                motion = m;
             }
         }
-    vec4 motion = texelFetch(motionVectors, closest, 0);
     vec2 uv = (vec2(p) + .5) / vec2(size);
     vec2 previous = uv - motion.xy * vec2(.5, rowDirection) * step(.75, motion.w);
     vec3 now = toWeighted(max(current.rgb, vec3(0.)));
@@ -211,11 +219,20 @@ void main() {
         pixel = current;
         return;
     }
+    const float fullClip = .25;
+    vec3 raw = toYCoCg(toWeighted(history(previous, vec2(size))));
+    // A flash or transparent particle can disappear without any motion in the depth buffer.
+    // React only to colors outside the full neighborhood. The narrower variance box below
+    // would also catch ordinary changes in coverage at a stationary edge.
+    if (sampleOffset.z > .5) {
+        vec3 outside = max(low - raw, raw - high);
+        float change = max(outside.x, max(outside.y, outside.z));
+        moving = max(moving, fullClip * smoothstep(.04, .2, change));
+    }
     // Clip to the variance box, limited to the actual range of the neighborhood.
     vec3 mean = m1 / 9., deviation = sqrt(max(m2 / 9. - mean * mean, vec3(0.)));
     low = max(low, mean - deviation * 1.25);
     high = min(high, mean + deviation * 1.25);
-    vec3 raw = toYCoCg(toWeighted(history(previous, vec2(size))));
     vec3 past = clipToBox(raw, low, high);
     // A pixel in a still neighborhood keeps part of its unclipped history, so features thinner
     // than a pixel, which only some jitter offsets cover, do not vanish. A quarter pixel of motion
@@ -226,7 +243,6 @@ void main() {
     // Once the weight saturates, further motion cannot increase it. Check the
     // previous 3x3 before the 96 ring taps. If clipping left history unchanged
     // the weight has no effect, even in a completely still neighborhood.
-    const float fullClip = .25;
     // Batch.FirstPerson draws lie at depths from .9. Where one was and none is now, it uncovered this pixel, however still it was.
     if (nearest < .9 && moving < fullClip && texelFetch(previousMotion, clamp(ivec2(previous * vec2(size)), ivec2(0), size - 1), 0).z >= .9) moving = 1.;
     if (moving < fullClip && any(notEqual(raw, past))) {

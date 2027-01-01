@@ -2,10 +2,12 @@ import hljs from "highlight.js/lib/core";
 import bash from "highlight.js/lib/languages/bash";
 import csharp from "highlight.js/lib/languages/csharp";
 import ini from "highlight.js/lib/languages/ini";
+import json from "highlight.js/lib/languages/json";
 
 hljs.registerLanguage("bash", bash);
 hljs.registerLanguage("csharp", csharp);
 hljs.registerLanguage("ini", ini);
+hljs.registerLanguage("json", json);
 
 const names: Record<string, string> = { sh: "bash", toml: "ini", cs: "csharp" };
 const plain = (text: string) =>

@@ -19,6 +19,10 @@ internal static class Frozen
     /// <summary>One piece of it that is still to be struck off, as thick as it still is.</summary>
     public static void Lump(Scene scene, Vector3 at, Vector3 out_, Vector2 size, int left, int id)
     {
-        var mesh = Piece(id % 4); float thick = .06f + left * .07f; scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateScale(size.X, size.Y, thick) * Matrix4x4.CreateWorld(at + out_ * (thick * .3f), -out_, Vector3.UnitY), new(1, 1, 1, .4f + .2f * left))]) { Id = "ice-lump", Passes = RenderPass.Transparent });
+        // Keep the extra six centimetres behind the face the pick strikes.
+        float depth = left * .07f, thick = .06f + depth;
+        var centre = at + out_ * (depth - thick * .5f);
+        var pose = Matrix4x4.CreateScale(size.X, size.Y, thick) * Matrix4x4.CreateWorld(centre, -out_, Vector3.UnitY);
+        scene.Batches.Add(new(Piece(id % 4), [new(pose, new(1, 1, 1, .4f + .2f * left))]) { Id = "ice-lump", Passes = RenderPass.Transparent });
     }
 }

@@ -42,6 +42,43 @@ public sealed class SharedBufferTests
     }
 
     [Fact]
+    public void AlignmentGapsKeepFirstFitThroughSplitsMissesAndReturns()
+    {
+        var chunk = Chunk(8192);
+        var used = new bool[chunk.Size];
+        var held = new List<(uint Start, uint Size)>();
+        uint[] strides = [4, 8, 12, 16, 24, 32, 48, 80];
+        var random = new Random(129);
+        for (int step = 0; step < 10000; step++)
+        {
+            if (held.Count > 0 && random.Next(5) < 2)
+            {
+                int index = random.Next(held.Count);
+                var (offset, length) = held[index];
+                chunk.Give(offset, length);
+                used.AsSpan((int)offset, (int)length).Clear();
+                held.RemoveAt(index);
+                continue;
+            }
+            uint stride = strides[random.Next(strides.Length)];
+            uint size = stride * (uint)random.Next(1, 20);
+            // Independent reference. Check every aligned start directly against the occupied bytes.
+            uint expected = 0;
+            while (expected + size <= chunk.Size && used.AsSpan((int)expected, (int)size).Contains(true))
+                expected += stride;
+            bool fits = expected + size <= chunk.Size;
+            Assert.Equal(fits, chunk.Take(size, stride, out uint start));
+            Assert.Equal(fits ? expected : 0u, start);
+            if (!fits) continue;
+            used.AsSpan((int)start, (int)size).Fill(true);
+            held.Add((start, size));
+        }
+        foreach (var (offset, length) in held) chunk.Give(offset, length);
+        Assert.True(chunk.Empty);
+        Assert.Equal([(0u, chunk.Size)], chunk.Free);
+    }
+
+    [Fact]
     public void PartsNeverOverlap()
     {
         var chunk = Chunk(64 * 1024);

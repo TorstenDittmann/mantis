@@ -73,7 +73,7 @@ const int Width = 384, Height = 256;
 // every pixel. Float rounding moves a few edges by one pixel.
 const int Threshold = 8;
 const double EdgeShare = .004;
-string[] modes = ["gpu", "cpu", "rest", "shared", "read", "compact", "placed", "data", "resident"];
+string[] modes = ["gpu", "cpu", "rest", "shared", "read", "compact", "placed", "data", "resident", "split"];
 
 return await Check.Run(async () =>
 {
@@ -105,7 +105,7 @@ return await Check.Run(async () =>
         // one only its color program.
         // The box that culls its back faces brings a color, a depth and a motion program.
         // One extra colour pipeline for the sky, with no depth or motion variants.
-        Check.That((int)status["surfacePipelines"]! == (mode == "shared" ? 8 : mode is "gpu" or "read" or "compact" or "placed" or "data" or "resident" ? 5 : 2), (mode, status.ToJsonString()));
+        Check.That((int)status["surfacePipelines"]! == (mode == "shared" ? 8 : mode is "gpu" or "read" or "compact" or "placed" or "data" or "resident" or "split" ? 5 : 2), (mode, status.ToJsonString()));
     }
     for (var i = 0; i < times.Length; i++)
         Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", output);
@@ -290,6 +290,8 @@ void Agree(byte[][] pngs, string label, string? output)
     Check.That(data <= EdgeShare, (label, "the bend from data that changes", data));
     var resident = Differing(gpu, Rgb.FromPng(pngs[8]));
     Check.That(resident <= EdgeShare, (label, "the bend from data of a resident page", resident));
+    var split = Differing(gpu, Rgb.FromPng(pngs[9]));
+    Check.That(split <= EdgeShare, (label, "the bend from data of static clusters", split));
     if (output is not null)
         for (var m = 0; m < modes.Length; m++)
             File.WriteAllBytes(Path.Combine(output, $"{label}-{modes[m]}.png"), pngs[m]);
@@ -324,7 +326,7 @@ void CompareMotion(string native)
         Check.That(read <= EdgeShare * gpu.Length, ("motion vectors of the bend read from textures differ", i, read));
         var placed = gpu.Zip(Motion(Path.Combine(native, $"placed-{i}.motion"))).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
         Check.That(placed <= EdgeShare * gpu.Length, ("motion vectors of placed plants differ", i, placed));
-        foreach (var mode in new[] { "data", "resident" })
+        foreach (var mode in new[] { "data", "resident", "split" })
         {
             var off = gpu.Zip(Motion(Path.Combine(native, $"{mode}-{i}.motion"))).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
             Check.That(off <= EdgeShare * gpu.Length, ("motion vectors of the bend from data differ", mode, i, off));

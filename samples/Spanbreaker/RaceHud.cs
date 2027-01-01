@@ -93,11 +93,12 @@ internal sealed class RaceHud
         if (race.LastLap > 0) Say(right, 104, "LAST " + Clock(race.LastLap), 15, Soft with { W = .8f }, 1, true);
 
         // Speed, over the charge that will be spent on more of it.
-        float y = H - 58;
-        Say(right - 74, y - 86, $"{(int)Round(me.Speed * 3.6f)}", 92, me.Burning ? Cyan : White, 1);
+        // Keep the right grip visible in the helmet view, including while banking.
+        float y = f.Inside ? 196 : H - 58;
+        Say(right - 74, y - (f.Inside ? 58 : 86), $"{(int)Round(me.Speed * 3.6f)}", f.Inside ? 62 : 92, me.Burning ? Cyan : White, 1);
         Say(right - 64, y - 34, "KM/H", 18, Soft, 0, true);
         const int cells = 12;
-        float each = 23, left = right - cells * each - 6;
+        float each = f.Inside ? 17 : 23, left = right - cells * each - 6;
         float full = me.Charge * cells;
         for (int i = 0; i < cells; i++)
         {
@@ -116,7 +117,7 @@ internal sealed class RaceHud
             Slant(left, y + 35, (cells * each - 5) * share, 3, Gold);
         }
 
-        Notes(race, now);
+        Notes(race, now, f.Inside ? y + 50 : y - 134);
         if (!race.Paused) Banner(race, now, f);
         Warn(race, f);
         if (f.Phase == Phase.Grid) Lights(f);
@@ -200,7 +201,7 @@ internal sealed class RaceHud
         }
     }
 
-    private void Notes(Race race, float now)
+    private void Notes(Race race, float now, float y)
     {
         float age = (now - race.Note.At) / 60;
         if (age is < 0 or > 1.3f) return;
@@ -211,7 +212,7 @@ internal sealed class RaceHud
             "cell" => ("+ CHARGE", Cyan), "empty" => ("BOOST EMPTY", Hot), "bump" => ("CONTACT", Gold), _ => ("CLEAN LANDING", Cyan)
         };
         // Next to the meter that most of these fill, and clear of the road.
-        Say(W - 44, H - 192 - 10 * age, text, Round(27 * pop), color with { W = fade }, 1);
+        Say(W - 44, y - 10 * age, text, Round(27 * pop), color with { W = fade }, 1);
     }
 
     private void Banner(Race race, float now, in Frame f)

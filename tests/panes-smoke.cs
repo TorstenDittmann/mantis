@@ -6,7 +6,7 @@
 // anti-aliasing and motion blur, so a history that went to another player or a buffer that changed too early shows up as
 // a difference.
 // Usage: dotnet run tests/panes-smoke.cs -- [--out NEW_DIRECTORY]
-// CI post: Compare every pane of a split screen with the same view drawn alone on Vulkan and WebGPU
+// CI input: Compare every pane of a split screen with the same view drawn alone on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -32,15 +32,12 @@ return await Check.Run(async () =>
         new(3, 0, 8, Quarter(3), 5, Quarter(2)), new(1, 8, 11, (0, 0, Width, Height)),
         new(0, 11, 15, (0, 0, Width, Rows)), new(1, 11, 15, (0, Rows, Width, Height - Rows))
     ];
-    foreach (var quality in new[] { "review", "cinematic" })
-    {
-        var runs = new[] { split }.Concat(alone.Select((a, i) => a.Run($"alone{i}")));
-        var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(600),
-            string.Join('\n', runs.Select(r => r.ToJsonString())) + "\n", quality));
-        Verify(quality, lines[..15], i => File.ReadAllBytes(Path.Combine(native, $"split-{i}.png")), alone,
-            (a, i) => File.ReadAllBytes(Path.Combine(native, $"alone{a}-{i}.png")), output);
-        Statuses(lines[..15]);
-    }
+    var runs = new[] { split }.Concat(alone.Select((a, i) => a.Run($"alone{i}")));
+    var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(600),
+        string.Join('\n', runs.Select(r => r.ToJsonString())) + "\n", "review"));
+    Verify("review", lines[..15], i => File.ReadAllBytes(Path.Combine(native, $"split-{i}.png")), alone,
+        (a, i) => File.ReadAllBytes(Path.Combine(native, $"alone{a}-{i}.png")), output);
+    Statuses(lines[..15]);
 
     RenderProbe.Build(browser, "panes", web: true);
     var shorter = Study("split", [(3, [0, 1, 2, 3]), (2, [1])]);

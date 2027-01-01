@@ -20,6 +20,9 @@ internal sealed partial class Stage
                 _ => ""
             };
             if (group != name || part.MaterialName == "glass") continue;
+            // The imported fork carries a second pair of grips below the rider.
+            // Its alloy fittings are their end caps, lever pivots and levers.
+            if (part is { MeshName: "fork_fittings", MaterialName: "alloy" }) continue;
             var src = part.Mesh;
             var vertices = new Vertex[src.Vertices.Length];
             for (int j = 0; j < vertices.Length; j++)
@@ -45,6 +48,24 @@ internal sealed partial class Stage
                 _ => mat with { NormalScale = .51f, Roughness = Max(.29f,mat.Roughness) }
             };
             var indices = src.Indices;
+            if (part.MeshName == "fork_mesh")
+            {
+                // Keep the fork tubes and reservoir. Strip the low bars and
+                // rubber ribs that the sprung clip-ons below replace.
+                bool OldGrip(uint index)
+                {
+                    var p = src.Vertices[index].Position;
+                    return Abs(p.X) > .181f && p.Y > .81f;
+                }
+                var keep = new List<uint>();
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    uint a = indices[i], b = indices[i + 1], c = indices[i + 2];
+                    if (OldGrip(a) || OldGrip(b) || OldGrip(c)) continue;
+                    keep.Add(a); keep.Add(b); keep.Add(c);
+                }
+                indices = keep.ToArray();
+            }
             if (part.MeshName is "wheel_R_mesh" or "wheel_F_mesh")
             {
                 // Replace the smooth road tire with treaded wet rubber, retaining the brake and rim.
@@ -236,6 +257,37 @@ internal sealed partial class Stage
         plume.Draw(scene, RenderPass.Transparent);
     }
 
+    private static Vector3 TopClamp(int side) => V(1.173f, .614f, side * .143f);
+
+    // The clip-ons are above the fork springs. A compressed fork raises the
+    // wheel relative to the rider, never the rubber grips inside the palms.
+    private static Model Handlebars()
+    {
+        var m = new Model();
+        foreach (int k in Sides)
+        {
+            var grip = Mirror(Grip, k);
+            Vector3 Along(float z) => grip + Z * (k * z);
+            var boss = TopClamp(k);
+            m.Tube(Brushed, Edge, boss - .042f * Y, boss + .012f * Y, .03f, 20);
+            m.Tube(Alloy, Gun, boss, Along(-.085f), .019f, 18);
+            m.Tube(Alloy, Gun, Along(-.093f), Along(.08f), .015f, 18);
+            m.Tube(Rubber, Dark, Along(-.07f), Along(.074f), .019f, 24);
+            m.Tube(Brushed, Edge, Along(.071f), Along(.082f), .02f, 18);
+            m.Tube(Rubber, Gun, Along(-.092f), Along(-.069f), .032f, 18);
+            m.Tube(Brushed, Edge, Along(-.073f), Along(-.07f), .034f, 18);
+            m.Tube(Rubber, Dark, Along(-.069f), Along(-.063f), .029f, 20);
+            m.Oval(Enamel, Fire, Along(-.082f) + .029f * Y, V(.009f, .005f, .007f), 10);
+            // The lever leaves room for a clenched hand to close behind it.
+            var pivot = Along(-.091f) + .062f * X;
+            var tip = Along(.068f) + .068f * X - .014f * Y;
+            m.Tube(Alloy, Gun, Along(-.082f), pivot, .011f, 12);
+            m.Tube(Brushed, Edge, pivot, tip, .007f, 12);
+            m.Oval(Alloy, Gun, tip, new(.011f), 10);
+        }
+        return m;
+    }
+
     private static Model Controls()
     {
         var m = new Model();
@@ -253,12 +305,9 @@ internal sealed partial class Stage
                 m.Ring(Brushed, Edge, hubOffset+k*Z*(z-.002f), .203f, .003f, .004f, 96);
             }
             var hub = V(Wheelbase, 0, k*.096f);
-            var joint = V(1.173f,.614f,k*.143f);
+            var joint = TopClamp(k);
             m.Tube(Steel, Brass, hub + V(-.081f,.181f,0), joint, .023f, 22);
             m.Tube(Brushed, Edge, hub, hub + V(-.086f,.193f,0), .022f, 18);
-            m.Tube(Alloy, Gun, joint, Mirror(Grip, k), .019f, 18);
-            m.Tube(Rubber, Dark, Mirror(Grip, k)-Z*.074f, Mirror(Grip, k)+Z*.074f, .019f, 20);
-            m.Tube(Brushed, Edge, Mirror(Grip, k)+Z*(.071f*k), Mirror(Grip, k)+Z*(.082f*k), .02f, 12);
             m.Tube(Rubber, Dark, joint+Z*(.081f*k), hub+V(-.129f,.094f,0), .006f);
             m.Oval(Enamel, Fire, hub + V(-.129f,.075f,0), V(.046f,.061f,.028f));
         }

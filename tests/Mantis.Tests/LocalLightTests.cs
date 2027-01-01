@@ -350,6 +350,74 @@ public sealed class LocalLightTests
     }
 
     [Fact]
+    public void FogMasksKeepEveryIntersectingLampInSceneOrderAndResetOnCuts()
+    {
+        const int tiles = LocalLightBuffer.TilesX * LocalLightBuffer.TilesY;
+        var scene = Corridor(121, out var camera, out var eye);
+        scene.Atmosphere = new() { Distance = 200 };
+        // Force a dense grid, with high bits set in each channel and across the next RGBA texel.
+        for (int i = 0; i < 121; i += 3)
+            scene.LocalLights[i] = LocalLight.Point(eye, Vector3.One, 2);
+        scene.LocalLights[0] = Point with { Layers = 2 };
+        scene.LocalLights[1] = Point with { Scatter = 0 };
+        scene.LocalLights[2] = Point with { Intensity = Vector3.Zero };
+        scene.LocalLights[3] = Point with { Position = eye - Vector3.UnitZ * 230 };
+        var buffer = new LocalLightBuffer();
+        buffer.Update(scene);
+        Assert.Equal((int)buffer.Data[10] + (buffer.Assignments + 3) / 4, buffer.FogSelection);
+        Assert.InRange(buffer.FogCandidates, 1, tiles * scene.LocalLights.Length);
+        bool Listed(int tile, int i)
+        {
+            int word = 4 * (buffer.FogSelection + i / 96 * tiles + tile) + i / 24 % 4;
+            return ((int)buffer.Texels[word] & (1 << (i % 24))) != 0;
+        }
+        for (int i = 0; i < 4; i++) Assert.DoesNotContain(Enumerable.Range(0, tiles), tile => Listed(tile, i));
+        Matrix4x4.Invert(camera, out var inverse);
+        for (int y = 0; y < 90; y++)
+        for (int x = 0; x < 160; x++)
+        {
+            var far = Vector4.Transform(new Vector4((x + .5f) / 80 - 1, (y + .5f) / 45 - 1, 1, 1), inverse);
+            var ray = Vector3.Normalize(new Vector3(far.X, far.Y, far.Z) / far.W - eye);
+            for (int i = 4; i < scene.LocalLights.Length; i++)
+            {
+                var lamp = scene.LocalLights[i];
+                var delta = lamp.Position - eye;
+                float t = Math.Clamp(Vector3.Dot(delta, ray), 0, 200);
+                if ((delta - t * ray).LengthSquared() < lamp.Range * lamp.Range)
+                    Assert.True(Listed(y / 10 * 16 + x / 10, i));
+            }
+        }
+        scene.LocalLights[120] = Point with { Scatter = 0 };
+        buffer.Update(scene, Matrix4x4.CreateLookAt(eye, eye + Vector3.UnitX, Vector3.UnitY) *
+            Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 200), eye);
+        Assert.True(buffer.FogSelection > 1);
+        Assert.DoesNotContain(Enumerable.Range(0, tiles), tile => Listed(tile, 120));
+        scene.LocalLights = [Point];
+        buffer.Update(scene);
+        Assert.Equal(1, buffer.FogSelection);
+        Assert.Equal(0, buffer.FogCandidates);
+    }
+
+    [Fact]
+    public void FogLeavesSparseClustersAndNearlyFullTilesAlone()
+    {
+        var scene = Corridor(96, out _, out var eye);
+        scene.Atmosphere = new();
+        var buffer = new LocalLightBuffer();
+        for (int i = 0; i < scene.LocalLights.Length; i++)
+            scene.LocalLights[i] = scene.LocalLights[i] with { Range = .15f };
+        buffer.Update(scene);
+        Assert.Equal(0, buffer.FogSelection);
+        Array.Fill(scene.LocalLights, LocalLight.Point(eye, Vector3.One, 10));
+        buffer.Update(scene);
+        Assert.Equal(1, buffer.FogSelection);
+        int rows = buffer.TextureRows;
+        scene.Atmosphere = null;
+        buffer.Update(scene);
+        Assert.Equal(rows, buffer.TextureRows);
+    }
+
+    [Fact]
     public void WideLightsTruncateEveryListToOneLengthAndKeepTheLowestIndices()
     {
         // 1,024 lamps whose ranges cover the whole view: about 3.5 million light-cluster pairs.
@@ -369,6 +437,9 @@ public sealed class LocalLightTests
         Assert.InRange(buffer.TextureRows, 1, LocalLightBuffer.MaxTextureRows);
         Assert.Equal(LocalLight.Limit, buffer.PeakClusterLights);
         Assert.True(buffer.Overflow > 1_000_000, $"Only {buffer.Overflow} pairs overflowed.");
+        scene.Atmosphere = new();
+        buffer.Update(scene);
+        Assert.Equal(0, buffer.FogSelection);
         var lists = Lists(buffer);
         int longest = lists.Max(list => list.Length);
         Assert.InRange(longest, 1, LocalLight.Limit - 1);
@@ -399,6 +470,49 @@ public sealed class LocalLightTests
             lights[i] = LocalLight.Point(new(i % 32 - 15.5f, 3, i / 32 - 22f), new(.03f, .024f, .018f), 1.5f);
         buffer.Update(scene);
         Assert.Equal(0, buffer.Overflow);
+    }
+
+    [Fact]
+    public void ClusterBitsFollowLiveLightsAcrossWordBoundariesAndShrinkage()
+    {
+        var scene = Corridor(1, out _, out var eye);
+        var buffer = new LocalLightBuffer();
+        foreach (int count in new[] { 63, 64, 65, 128, 129, 1024, 1, 0, 65 })
+        {
+            scene.LocalLights = new LocalLight[count];
+            for (int parity = 0; parity < 2; parity++)
+            {
+                var active = Enumerable.Range(0, count).Where(i => (i & 63) == (parity == 0 ? 63 : 0)).ToArray();
+                for (int i = 0; i < count; i++)
+                    scene.LocalLights[i] = LocalLight.Point(eye, active.Contains(i) ? Vector3.One : Vector3.Zero, 300);
+                buffer.Update(scene);
+                Assert.Equal(active.Length * LocalLightBuffer.Clusters, buffer.Assignments);
+                Assert.Equal(active.Length, buffer.PeakClusterLights);
+                if (count > 0)
+                    foreach (var list in Lists(buffer)) Assert.True(active.AsSpan().SequenceEqual(list));
+            }
+        }
+    }
+
+    [Fact]
+    public void ReusedClusterConesFollowTheEyeAndProjectionAcrossFallbacks()
+    {
+        var scene = Corridor(129, out var perspective, out var eye);
+        var buffer = new LocalLightBuffer();
+        var flat = Matrix4x4.CreateOrthographic(20, 15, .1f, 200);
+        foreach (var (matrix, camera) in new[] { (perspective, eye), (perspective, eye + Vector3.UnitX),
+            (perspective, eye), (flat, eye), (perspective, eye), (perspective, eye) })
+        {
+            scene.ViewProjection = matrix;
+            scene.Lighting = new Lighting(Matrix4x4.Identity, new(camera, 0), default, default, default);
+            scene.LocalLights[63] = scene.LocalLights[63] with { Position = scene.LocalLights[63].Position + Vector3.UnitZ };
+            buffer.Update(scene);
+            var reference = new LocalLightBuffer();
+            reference.Update(scene);
+            Assert.Equal(reference.Assignments, buffer.Assignments);
+            int length = 4 * (int)Header(reference, 2).Z + reference.Assignments;
+            Assert.True(reference.Texels.AsSpan(0, length).SequenceEqual(buffer.Texels.AsSpan(0, length)));
+        }
     }
 
     private static List<int[]> Lists(LocalLightBuffer buffer)

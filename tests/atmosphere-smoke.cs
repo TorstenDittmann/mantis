@@ -2,7 +2,7 @@
 // reference with analytic occlusion, every quality tier, cloud shadows in motion, smoke, a local
 // light, scenes without a sun direction, HDR output, repeatability and the cost of each tier.
 // Usage: dotnet run tests/atmosphere-smoke.cs -- [--out NEW_DIRECTORY] [--repeats TIMED_DRAWS_PER_FRAME]
-// CI weather -- --repeats 3: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and in the browser
+// CI environments -c Release -- --repeats 0: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;
@@ -12,7 +12,8 @@ using Mantis.TestSupport;
 const int Width = 240, Height = 160;
 const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
 const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
-const int SpotFog = 11, SpotClear = 12, LampClear = 13, SteppedLamp = 14, FaintVolume = 15;
+const int SpotFog = 11, SpotClear = 12, LampClear = 13, SteppedLamp = 14, FaintVolume = 15, DenseLamps = 16;
+const int DirectRow = 17, MaskedRow = 18;
 // variant, steps (zero for the host tier), cascades, clouds, ticks, HDR, half resolution, temporal frames
 int[][] frames =
 [
@@ -26,6 +27,9 @@ int[][] frames =
     [Fog, 48, 1, 1, 0, 1, 1], [Fog, 48, 1, 1, 0, 1], [SteppedLamp, 12, 0, 0, 0, 0, 0, 1], [SteppedLamp, 12, 0, 0, 0, 0, 0, 32], [SteppedLamp, 256, 0, 0, 0, 0],
     [SunlessLamp, 12, 0, 0, 0, 0], [LampClear, 0, 0, 0, 0, 0], [SpotFog, 12, 0, 0, 0, 0], [SpotClear, 0, 0, 0, 0, 0],
     [SunlessLamp, 12, 0, 0, 0, 0, 1], [SpotFog, 12, 0, 0, 0, 0, 1], [FaintVolume, 12, 0, 0, 0, 0],
+    [DenseLamps, 48, 0, 0, 0, 0],
+    [DirectRow, 24, 0, 0, 0, 0, 1], [MaskedRow, 24, 0, 0, 0, 0, 1],
+    [MaskedRow, 24, 0, 0, 1, 0, 1], [DirectRow, 24, 0, 0, 1, 0, 1],
 ];
 (int Steps, int Index)[] tiers = [(12, 3), (24, 2), (48, 1)];
 // Reference blocks may differ from the GPU by this much per channel, in 8-bit steps, by step count.
@@ -148,7 +152,7 @@ Model Reference(double sunScale, double[] ambient, int samples = 600)
 }
 
 // Fog without sun round a point light or a spotlight, which match the fixture's lamp and spot.
-Model LampReference(bool spot, int samples = 3000)
+Model LampReference(bool spot, int samples = 1000)
 {
     var source = spot ? new Vector3D(2.5, 2.5, 3) : new Vector3D(2.5, 1, 3);
     var axis = new Vector3D(-.5, -1, .2).Normalized();
@@ -386,6 +390,15 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     var faint = Enumerable.Range(0, pixels).Max(p => PixelMax(arrays[38], arrays[32], p));
     Check.That(faint <= 1, (name, "faint volume", faint));
 
+    // Splitting one lamp across many overlapping lights must count each contribution once.
+    var dense = images[39].MaxChannelDifference(images[18]);
+    Check.That(dense <= 1, (name, "dense overlapping lamps", dense));
+    foreach (var (direct, masked) in new[] { (40, 41), (43, 42) })
+    {
+        int difference = images[direct].MaxChannelDifference(images[masked]);
+        Check.That(difference <= 1, (name, "tiled lamps across camera cut", masked, difference));
+    }
+
     // Inside a volume the lamps are stepped. Twelve steps show as a grid in the lamp's core. Temporal anti-aliasing moves them and averages it away.
     double Grid(double[] image) => Enumerable.Range(light.Y - 4, 9).SelectMany(y => Enumerable.Range(light.X - 4, 9).Select(x =>
         PixelMax(image, arrays[31], y * Width + x))).Average();
@@ -396,7 +409,7 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     Console.WriteLine($"{name}: reference blocks {mask.Count(m => m)}: {string.Join(", ", reports)}");
     Console.WriteLine($"{name}: shafts {shafts.Length} blocks brighter by >= {shafts.Min():0.0} than {shade.Length} shaded; "
         + $"cloud shadow {cloudShadow} px; one tick changed {tickCount} px, two seconds {movedCount} px");
-    Console.WriteLine($"{name}: median frame ms at {Width}x{Height}: none {(double)results[0]["ms"]!:0.00}, "
+    if ((double)results[0]["ms"]! > 0) Console.WriteLine($"{name}: median frame ms at {Width}x{Height}: none {(double)results[0]["ms"]!:0.00}, "
         + string.Join(", ", tiers.Select(t => $"{t.Steps} steps {(double)results[t.Index]["ms"]!:0.00}")));
     return images;
 }

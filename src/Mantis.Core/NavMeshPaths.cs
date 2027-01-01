@@ -380,6 +380,7 @@ public sealed partial class NavMesh
                 {
                     if (!cell.Contains(p.X, p.Z)) continue;
                     float rise = cell.Height(p.X, p.Z) - p.Y, d = MathF.Abs(rise);
+                    if (d == 0) return cell;
                     if (d < gap && rise <= Body.StepHeight + Tolerance && -rise <= 2 * Body.HalfSize.Y) (best, gap) = (cell, d);
                 }
         return best;
@@ -447,6 +448,7 @@ public sealed partial class NavMesh
     private Vector3 SlideFrom(Cell start, Vector3 from, Vector2 displacement)
     {
         float tx = from.X + displacement.X, tz = from.Z + displacement.Y;
+        if (start.Contains(tx, tz)) return new(tx, start.Height(tx, tz), tz);
         float mx = from.X + displacement.X * .5f, mz = from.Z + displacement.Y * .5f;
         float reach = MathF.Sqrt(displacement.X * displacement.X + displacement.Y * displacement.Y) * .5f + Graze;
         var best = new Vector3(from.X, start.Height(from.X, from.Z), from.Z);

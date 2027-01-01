@@ -86,7 +86,7 @@ public sealed class ImpostorTests
         var plain = Impostor.Bake([Box(Red)], Small);
         Assert.Equal(0, plain.Uniforms.Sway.W);
         var impostor = Impostor.Bake([Box(Red)], Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Snow = s.Position.Y > 2 ? .2f : 1 });
-        Assert.Equal(-1, impostor.Uniforms.Sway.W);
+        Assert.Equal(2, impostor.Uniforms.Sway.W);
         Assert.Equal((32, 64), (impostor.Material.Width, impostor.Material.Height));
         for (int y = 0; y < 32; y++)
             for (int x = 0; x < 32; x++) Assert.Equal(Texel(plain.Material, x, y), Texel(impostor.Material, x, y));
@@ -99,6 +99,23 @@ public sealed class ImpostorTests
             Assert.Equal(before.Level(level).ToArray(), chain.Level(level)[..half].ToArray());
             Assert.Equal(51, chain.Level(level)[half + 4 * ((4 >> level) * (32 >> level) + (4 >> level))]);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheShareOfTheHighlightTravelsBesideTheSnowAndLeavesTheImagesAlone(bool snow)
+    {
+        var options = Small with { Shade = snow ? static (Mesh _, ref ImpostorSample s) => s.Snow = .2f : null };
+        var plain = Impostor.Bake([Box(Red)], options);
+        var dull = Impostor.Bake([Box(Red)], options with { Specular = .25f });
+        // impostor.glsl takes 2 for a share of the snow and the rest for the highlight that is missing.
+        Assert.Equal(snow ? 2 : 0, plain.Uniforms.Sway.W);
+        Assert.Equal(snow ? 2.75f : .75f, dull.Uniforms.Sway.W);
+        Assert.Equal(plain.Color.Prepared!.Fallback.Data, dull.Color.Prepared!.Fallback.Data);
+        Assert.Equal(plain.Material.Prepared!.Fallback.Data, dull.Material.Prepared!.Fallback.Data);
+        // So a stored file stays current.
+        Assert.Equal(Impostor.InputHash(new("box", [Box(Red)], options)), Impostor.InputHash(new("box", [Box(Red)], options with { Specular = .25f })));
     }
 
     [Fact]
@@ -168,7 +185,7 @@ public sealed class ImpostorTests
     {
         Assert.Throws<ArgumentException>(() => Impostor.Bake([]));
         Assert.Throws<ArgumentException>(() => Impostor.Bake([new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)]));
-        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) }, Small with { Gleam = -.1f }, Small with { Gleam = float.NaN } })
+        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) }, Small with { Gleam = -.1f }, Small with { Gleam = float.NaN }, Small with { Specular = 1.1f }, Small with { Specular = float.NaN } })
             Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([Box(Red)], bad));
         var impostor = Impostor.Bake([Box(Red)], Small);
         var scene = new Scene { Lighting = new Lighting() };

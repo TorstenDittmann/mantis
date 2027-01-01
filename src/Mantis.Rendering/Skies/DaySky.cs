@@ -121,7 +121,8 @@ public sealed class DaySky
     private Table? _sun, _moon;
     private (Table Sun, Table Moon) _imageKey;
     private TextureMap? _high, _low;
-    private object? _environmentKey;
+    private (Table Sun, Table Moon, int Apart, float Phase, float Clouds, float Storm) _environmentKey;
+    private Vector3[]? _reflection;
     private EnvironmentMap? _environment;
     private (int, (int Texel, float X, float Y)[]?) _turn;
 
@@ -165,7 +166,7 @@ public sealed class DaySky
         // A half moon sends far less than half the light of a full one.
         var moonGlow = Solve(ref _moon, moon, Settings.MoonColor, Settings.MoonIntensity, lit * lit, ByDay(sun));
         Ahead(hours, new(Elevation(sun), Elevation(moon)), haze, weather.Haze, ByDay(sun) > 0);
-        var light = Balance(sunGlow, moonGlow, weather.Clouds, weather.Storm);
+        var light = Balance(sunGlow, moonGlow, weather.Clouds, weather.Storm, out var beam);
         var axis = light.Moonlit ? moon : sun;
 
         float key = Brightness(light.Covered * MathF.Max(axis.Y, .1f) + light.Sky);
@@ -178,7 +179,7 @@ public sealed class DaySky
             GroundLight = light.Ground, Overcast = light.Overcast, Cover = light.Cover, Exposure = exposure,
             Environment = Reflect(sunGlow, moonGlow, lit, weather, Brightness(light.Sky)),
             StarTurn = stars, StarLight = .03f * Settings.Stars * WeatherShelter.SmoothStep(4, 14, -Elevation(sun)),
-            SunDisc = Vector3.Min(_air.Through(AirModel.Eye, MathF.Max(sun.Y, Lowest)), Vector3.One)
+            SunDisc = Vector3.Min(light.Moonlit ? _air.Through(AirModel.Eye, MathF.Max(sun.Y, Lowest)) : beam, Vector3.One)
         };
     }
 
@@ -188,13 +189,14 @@ public sealed class DaySky
     private static float Elevation(Vector3 axis) => MathF.Asin(Math.Clamp(axis.Y, -1, 1)) / Degree;
 
     // Share the light between the direct beam, the sky, the clouds and the ground.
-    private Light Balance(in Glow sun, in Glow moon, float clouds, float storm)
+    private Light Balance(in Glow sun, in Glow moon, float clouds, float storm, out Vector3 beam)
     {
         // One directional light serves both bodies. The sun's light ends as its disc sets, and the moon's fades in after.
         bool moonlit = AirModel.Visible(AirModel.Eye, sun.Axis.Y) <= 0;
         var body = moonlit ? moon : sun;
         float height = MathF.Max(body.Axis.Y, 0);
-        var direct = AirModel.Visible(AirModel.Eye, body.Axis.Y) * _air!.Through(AirModel.Eye, MathF.Max(body.Axis.Y, Lowest))
+        beam = _air!.Through(AirModel.Eye, MathF.Max(body.Axis.Y, Lowest));
+        var direct = AirModel.Visible(AirModel.Eye, body.Axis.Y) * beam
             * (moonlit ? Settings.MoonColor * Settings.MoonIntensity : new(Settings.SunIntensity));
         if (moonlit) direct *= moon.Phase * WeatherShelter.SmoothStep(.8f, 6, -Elevation(sun.Axis));
 
@@ -258,7 +260,7 @@ public sealed class DaySky
         if (table is not { } current || current.Step != step || current.Haze != _airHaze) table = Fill(step);
         if (elevation <= Darkest) return new(table, axis, color, 0, phase);
         // Between steps, the colors wait and the brightness follows the light.
-        return new(table, axis, color, kept * intensity * phase * SkyTables.Level(_tables.Around(elevation, _airHaze)), phase);
+        return new(table, axis, color, kept * intensity * phase * _tables.LevelAt(elevation, _airHaze), phase);
     }
 
     private Table Fill(int step)
@@ -333,9 +335,11 @@ public sealed class DaySky
             phase *= phase;
             var here = Stored(sun.Table, 0, Vector3.One, Settings.SunIntensity, 1);
             var there = Stored(moon.Table, apart * grid, Settings.MoonColor, Settings.MoonIntensity, phase);
-            var light = Balance(here, there, key.Item5 / 64, key.Item6 / 64);
+            var light = Balance(here, there, key.Item5 / 64, key.Item6 / 64, out _);
             float unit = 1 / Brightness(light.Sky);
-            var map = new Vector3[_tables.Shapes.Length];
+            // Only filtered half-float pixels escape to the frame.
+            var map = _reflection ??= new Vector3[_tables.Shapes.Length];
+            Array.Clear(map);
             float open = 1 - light.Cover;
             // Leave out a light that adds less than one part in 500, such as the moon by day.
             float all = Brightness(light.Clear) / 500;

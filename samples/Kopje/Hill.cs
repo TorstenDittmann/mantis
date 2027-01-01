@@ -9,7 +9,11 @@ namespace MantisProject;
 internal sealed class Hill
 {
     private static readonly Assets Assets = Assets.Load(typeof(ProjectGame).Assembly);
-    private static readonly Vector3 Sun = Vector3.Normalize(new(-.62f, .46f, .5f)), Sky = new(.5f, .62f, .76f);
+    // Keep the light fixed over the whole dolly and its return, including when seeking.
+    private readonly DaySky.Frame _afternoon = new DaySky(new()
+    {
+        Latitude = -29, DayOfYear = 80, North = .98f, Ground = new(.38f, .25f, .14f), Stars = 0
+    }).At(15.85f, new SkyWeather(Haze: .35f));
 
     // Where each copy of the scan lies: place, height above the sand, turn, tilt and size. The camera visits the first one.
     // The scan has no underside, so every copy sinks into the sand or into the ones below it.
@@ -32,8 +36,14 @@ internal sealed class Hill
     public Hill()
     {
         var scan = Assets.Scan("boulder");
-        scan.AddTo(_rocks, [.. Places.Select(p => new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateRotationZ(p.Tilt)
-            * Matrix4x4.CreateRotationY(p.Turn) * Matrix4x4.CreateTranslation(p.X, Dune(p.X, p.Z) + p.Up, p.Z), Vector4.One))]);
+        scan.AddTo(_rocks, [.. Places.Select(p =>
+        {
+            // Slight variations of iron and dust across the pile. Keep the featured scan true to its source.
+            float warmth = Sin(3.2f * p.Turn);
+            var tint = p == Places[0] ? Vector4.One : new Vector4(.94f + .06f * warmth, .91f, .89f - .10f * warmth, 1);
+            return new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateRotationZ(p.Tilt)
+                * Matrix4x4.CreateRotationY(p.Turn) * Matrix4x4.CreateTranslation(p.X, Dune(p.X, p.Z) + p.Up, p.Z), tint);
+        })]);
     }
 
     public Scene Draw(float away, float near, float seconds, float aspect, bool wait)
@@ -42,23 +52,30 @@ internal sealed class Hill
         var target = new Vector3(.1f, .5f, 2.95f) + new Vector3(0, 1.2f, -2) * (1 - near);
         float turn = float.Lerp(-.55f, .18f, near), lift = float.Lerp(.16f, .3f, near);
         var eye = target + new Vector3(Sin(turn) * Cos(lift), Sin(lift), Cos(turn) * Cos(lift)) * away;
+        // Leave room either side of the hill on narrow screens, then settle on the same close-up.
+        float field = float.Lerp(2 * Atan(Tan(.31f) * Math.Clamp(1.4f / aspect, 1, 2)), .62f, near);
+        var sun = _afternoon.LightDirection;
         var scene = new Scene
         {
-            ViewProjection = new CameraPose(eye, target, .62f).ViewProjection(aspect, .05f, 240),
-            ClearColor = new(Sky, 1),
-            Lighting = new(Lighting.DirectionalShadow(target, Sun, 40), new(eye, seconds), new(Sun, 1), default, new(Sky, .006f)),
-            SunLight = new(1.18f, 1.02f, .82f),
+            ViewProjection = new CameraPose(eye, target, field).ViewProjection(aspect, .05f, 240),
+            Lighting = new(Lighting.DirectionalShadow(target, sun, 40), new(eye, seconds), new(sun, 1), default, new(new(.72f, .67f, .57f), .005f)),
             SunShadows = new() { Cascades = 3, Distance = 70, LodTexelError = 1 },
             AmbientOcclusion = new(),
             Details = _details
         };
+        _afternoon.Apply(scene, .26f);
         scene.Batches.Add(new(_sand, [new(Matrix4x4.Identity, Vector4.One)]));
         _rocks.AppendTo(scene);
 
         _hud.Begin(aspect);
         var tint = new Vector4(1, .98f, .92f, Math.Clamp(near * 4 - 2.6f, 0, 1));
         if (tint.W > 0)
-            foreach (var (i, credit) in Assets.Credits.Index()) _hud.Text(16, _hud.Height - 22 - 12 * i, credit.ToString(), tint);
+            foreach (var (i, credit) in Assets.Credits.Index())
+            {
+                float y = _hud.Height - 22 - 12 * i;
+                _hud.Text(17, y + 1, credit.ToString(), new Vector4(0, 0, 0, tint.W * .8f));
+                _hud.Text(16, y, credit.ToString(), tint);
+            }
         _hud.AppendTo(scene);
         return scene;
     }
@@ -66,7 +83,10 @@ internal sealed class Hill
     private static float Dune(float x, float z)
     {
         float low = Sin(x * .11f + 1) * Cos(z * .13f) + .5f * Sin(x * .31f - z * .22f);
-        return -.12f + low * .35f * Min(1, (x * x + z * z) / 900);
+        float radius = Sqrt(x * x + z * z);
+        float ridges = Math.Clamp((radius - 35) / 65, 0, 1);
+        return -.12f + low * .35f * Min(1, radius * radius / 900)
+            + ridges * ridges * (2.8f + 1.4f * Sin(x * .08f + z * .09f) + Sin(x * .17f - z * .14f));
     }
 
     private static Mesh Sand()
@@ -101,7 +121,9 @@ internal sealed class Hill
         for (int i = 0; i < Size * Size; i++)
         {
             float x = i % Size / (float)Size * Tau, y = i / Size / (float)Size * Tau;
-            float value = .84f + .02f * Sin(y * 7 + 2.4f * Sin(x) + Sin(x * 3)) + .02f * Sin(x * 2 + 2 * Sin(y)) + .26f * (random.NextSingle() - .5f);
+            float wave = 9 * y + 2 * x + 2.4f * Sin(x) + Sin(3 * x + y);
+            float ripple = (Sin(wave) + .4f * Sin(2 * wave)) * (.034f + .018f * Sin(2 * y));
+            float value = .84f + ripple + .02f * Sin(x * 2 + 2 * Sin(y)) + .23f * (random.NextSingle() - .5f);
             pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = (byte)(Math.Clamp(value, 0, 1) * 255);
             pixels[i * 4 + 3] = 255;
         }

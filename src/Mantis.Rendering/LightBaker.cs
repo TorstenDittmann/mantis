@@ -20,13 +20,17 @@ public sealed class LightBakeCache
     internal Dictionary<UInt128, Block> Blocks = [];
 
     private const uint Magic = 0x31434C4D;
+    // Version one recorded only the center of an area lamp. It cannot tell a removed
+    // area lamp from a point light. Files without local lights need no migration.
+    private const uint LightBoundsMagic = 0x32434C4D;
 
     public void Save(Stream destination)
     {
         ArgumentNullException.ThrowIfNull(destination);
         using var deflate = new DeflateStream(destination, CompressionLevel.Fastest, true);
         using var w = new BinaryWriter(deflate);
-        w.Write(Magic);
+        uint magic = Contents.Any(c => c.Light) ? LightBoundsMagic : Magic;
+        w.Write(magic);
         Write(w, Settings);
         w.Write(VoxelSize);
         Write(w, Min);
@@ -41,7 +45,7 @@ public sealed class LightBakeCache
             w.Write(MemoryMarshal.AsBytes(block.Values.AsSpan()));
             w.Write(MemoryMarshal.AsBytes(block.Mask.AsSpan()));
         }
-        w.Write(Magic);
+        w.Write(magic);
     }
 
     /// <summary>Read a cache. Returns an empty one when the file is damaged or from another version, so the next bake is full.</summary>
@@ -52,12 +56,14 @@ public sealed class LightBakeCache
         {
             using var deflate = new DeflateStream(source, CompressionMode.Decompress, true);
             using var r = new BinaryReader(deflate);
-            if (r.ReadUInt32() != Magic) return new();
+            uint magic = r.ReadUInt32();
+            if (magic is not (Magic or LightBoundsMagic)) return new();
             var cache = new LightBakeCache
             {
                 Settings = Read<UInt128>(r), VoxelSize = r.ReadSingle(), Min = Read<Vector3>(r), Max = Read<Vector3>(r)
             };
             for (int i = r.ReadInt32(); i > 0; i--) cache.Contents.Add(Read<LightTracer.Content>(r));
+            if (magic == Magic && cache.Contents.Any(c => c.Light)) return new();
             for (int i = r.ReadInt32(); i > 0; i--)
             {
                 var key = Read<UInt128>(r);
@@ -69,7 +75,7 @@ public sealed class LightBakeCache
                 r.BaseStream.ReadExactly(MemoryMarshal.AsBytes(mask.AsSpan()));
                 cache.Blocks[key] = new(values, mask);
             }
-            return r.ReadUInt32() == Magic ? cache : new();
+            return r.ReadUInt32() == magic ? cache : new();
         }
         catch (Exception e) when (e is IOException or InvalidDataException) { return new(); }
     }
@@ -96,6 +102,17 @@ public static class LightBaker
     internal const int DepthSize = 6, ProbeWidth = DepthSize + 2, ProbeHeight = ProbeWidth + 1;
     private const int ProbeValues = 13 + 2 * DepthSize * DepthSize;
     private const int MaxProbes = 1 << 16, MaxChart = 1024, MaxHeight = 3072;
+
+    // All probes project onto the same octahedral texel centers.
+    private static readonly Vector3[] DepthDirections = MakeDepthDirections();
+
+    private static Vector3[] MakeDepthDirections()
+    {
+        var directions = new Vector3[DepthSize * DepthSize];
+        for (int t = 0; t < directions.Length; t++)
+            directions[t] = Octahedral((t % DepthSize + .5f) / DepthSize, (t / DepthSize + .5f) / DepthSize);
+        return directions;
+    }
 
     private readonly record struct Rectangle(int Item, int Chart, int Width, int Height, int Block)
     {
@@ -155,36 +172,7 @@ public static class LightBaker
         var grid = Grid(bake);
         int probes = grid.Count.X * grid.Count.Y * grid.Count.Z;
         var input = InputHash(bake, tracer, settings, grid);
-        // Processors can round differently, so traced blocks stay on one architecture. A finished file is current on all.
-        using (var local = new LightTracer.Hasher()) settings = local.Add(settings).Add((int)RuntimeInformation.ProcessArchitecture).Finish();
-
-        // Decide what earlier results still hold.
-        cache ??= new();
-        bool usable = cache.Settings == settings && cache.VoxelSize > 0 && (tracer.TriangleCount == 0
-            || Vector3.Min(cache.Min, tracer.Min) == cache.Min && Vector3.Max(cache.Max, tracer.Max) == cache.Max);
-        ulong[]? dirty = null;
-        if (usable)
-        {
-            // Everything added, removed or moved since then, with its old and new boxes.
-            var counts = new Dictionary<LightTracer.Content, int>();
-            foreach (var c in tracer.Contents) counts[c] = counts.GetValueOrDefault(c) + 1;
-            foreach (var c in cache.Contents) counts[c] = counts.GetValueOrDefault(c) - 1;
-            var voxels = new LightVoxels(cache.VoxelSize, cache.Min, cache.Max);
-            foreach (var (c, n) in counts)
-                if (n != 0) voxels.Mark(c.Min, c.Max);
-            dirty = voxels.Mask;
-        }
-        else
-        {
-            cache.Blocks.Clear();
-            cache.Settings = settings;
-            var size = tracer.TriangleCount == 0 ? Vector3.One : tracer.Max - tracer.Min;
-            float voxel = MathF.Pow(2, MathF.Ceiling(MathF.Log2(MathF.Max(1e-3f, MathF.Max(size.X, MathF.Max(2 * size.Y, size.Z))) / 28)));
-            // One spare cell on each side, so small moves past the edge stay incremental.
-            cache.VoxelSize = voxel;
-            cache.Min = tracer.TriangleCount == 0 ? Vector3.Zero : Floor(tracer.Min / voxel) * voxel - new Vector3(voxel);
-            cache.Max = tracer.TriangleCount == 0 ? Vector3.One : (Floor(tracer.Max / voxel) + new Vector3(2)) * voxel;
-        }
+        ulong[]? dirty = cache == null ? null : PrepareCache(cache, tracer, settings);
 
         var rectangleOf = new int[blocks];
         for (int r = 0; r < rectangles.Count; r++)
@@ -196,32 +184,41 @@ public static class LightBaker
         var keys = new UInt128[total];
         var results = new LightBakeCache.Block[total];
         var work = new List<int>();
-        for (int b = 0; b < total; b++)
+        bool unchanged = dirty != null && !dirty.AsSpan().ContainsAnyExcept(0UL);
+        // Finish resets the hash. Only this serial loop uses it.
+        using (var hash = new LightTracer.Hasher())
         {
-            using var hash = new LightTracer.Hasher();
-            if (b < blocks)
+            for (int b = 0; b < total; b++)
             {
-                ref readonly var r = ref CollectionsMarshal.AsSpan(rectangles)[rectangleOf[b]];
-                keys[b] = hash.Add(1).Add(tracer.Items[r.Item].Content.Key).Add(r.Chart).Add(b - r.Block).Add(bake.TexelsPerMeter).Finish();
+                if (b < blocks)
+                {
+                    ref readonly var r = ref CollectionsMarshal.AsSpan(rectangles)[rectangleOf[b]];
+                    keys[b] = hash.Add(1).Add(tracer.Items[r.Item].Content.Key).Add(r.Chart).Add(b - r.Block).Add(bake.TexelsPerMeter).Finish();
+                }
+                else keys[b] = hash.Add(2).Add(grid.Position(b - blocks)).Add(grid.Reach).Finish();
+                if (dirty != null && cache!.Blocks.TryGetValue(keys[b], out var old) && (unchanged || !Crosses(old.Mask, dirty)))
+                    results[b] = old;
+                else work.Add(b);
             }
-            else keys[b] = hash.Add(2).Add(grid.Position(b - blocks)).Add(grid.Reach).Finish();
-            if (dirty != null && cache.Blocks.TryGetValue(keys[b], out var old) && !Crosses(old.Mask, dirty)) results[b] = old;
-            else work.Add(b);
         }
         progress?.Invoke(0, work.Count);
         Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(work, true), options, b =>
         {
-            var voxels = new LightVoxels(cache.VoxelSize, cache.Min, cache.Max);
+            // Only incremental bakes need to remember which cells each ray crossed.
+            var voxels = cache == null ? null : new LightVoxels(cache.VoxelSize, cache.Min, cache.Max);
             uint seed = (uint)keys[b];
             var values = b < blocks
                 ? Texels(bake, tracer, rectangles[rectangleOf[b]], chartsOf[rectangleOf[b]], b - rectangles[rectangleOf[b]].Block, seed, voxels, token)
                 : Probe(bake, tracer, grid, b - blocks, seed, voxels, token);
-            results[b] = new(values, voxels.Mask);
+            results[b] = new(values, voxels?.Mask ?? []);
             progress?.Invoke(Interlocked.Increment(ref done), work.Count);
         });
-        cache.Contents = [.. tracer.Contents];
-        cache.Blocks = new(total);
-        for (int b = 0; b < total; b++) cache.Blocks[keys[b]] = results[b];
+        if (cache != null)
+        {
+            cache.Contents = [.. tracer.Contents];
+            cache.Blocks = new(total);
+            for (int b = 0; b < total; b++) cache.Blocks[keys[b]] = results[b];
+        }
 
         var light = Assemble(bake, tracer, rectangles, lit, results, blocks, grid, input, options, out int invalid);
         return (light, new(bake.Id, tracer.TriangleCount, lit.Count, rectangles.Sum(r => r.Width * r.Height), probes, invalid,
@@ -238,6 +235,36 @@ public static class LightBaker
 
         // Texel centers sit on both ends of a chart, so neighbors evaluate the same points along a shared edge.
         static int Extent(float texels) => Math.Clamp((int)MathF.Ceiling(MathF.Min(texels, MaxChart) - .01f) + 1, 2, MaxChart);
+    }
+
+    private static ulong[]? PrepareCache(LightBakeCache cache, LightTracer tracer, UInt128 settings)
+    {
+        // Processors can round differently, so traced blocks stay on one architecture. A finished file is current on all.
+        using (var local = new LightTracer.Hasher()) settings = local.Add(settings).Add((int)RuntimeInformation.ProcessArchitecture).Finish();
+
+        // Decide what earlier results still hold.
+        bool usable = cache.Settings == settings && cache.VoxelSize > 0 && (tracer.TriangleCount == 0
+            || Vector3.Min(cache.Min, tracer.Min) == cache.Min && Vector3.Max(cache.Max, tracer.Max) == cache.Max);
+        if (usable)
+        {
+            // Everything added, removed or moved since then, with its old and new boxes.
+            var counts = new Dictionary<LightTracer.Content, int>();
+            foreach (var c in tracer.Contents) counts[c] = counts.GetValueOrDefault(c) + 1;
+            foreach (var c in cache.Contents) counts[c] = counts.GetValueOrDefault(c) - 1;
+            var voxels = new LightVoxels(cache.VoxelSize, cache.Min, cache.Max);
+            foreach (var (c, n) in counts)
+                if (n != 0) voxels.Mark(c.Min, c.Max);
+            return voxels.Mask;
+        }
+        cache.Blocks.Clear();
+        cache.Settings = settings;
+        var size = tracer.TriangleCount == 0 ? Vector3.One : tracer.Max - tracer.Min;
+        float voxel = MathF.Pow(2, MathF.Ceiling(MathF.Log2(MathF.Max(1e-3f, MathF.Max(size.X, MathF.Max(2 * size.Y, size.Z))) / 28)));
+        // One spare cell on each side, so small moves past the edge stay incremental.
+        cache.VoxelSize = voxel;
+        cache.Min = tracer.TriangleCount == 0 ? Vector3.Zero : Floor(tracer.Min / voxel) * voxel - new Vector3(voxel);
+        cache.Max = tracer.TriangleCount == 0 ? Vector3.One : (Floor(tracer.Max / voxel) + new Vector3(2)) * voxel;
+        return null;
     }
 
     /// <summary>The hash a bake of this description would store, to find out whether a file is current without tracing.</summary>
@@ -322,7 +349,7 @@ public static class LightBaker
 
     // One block of a chart. Per texel: irradiance over pi, the direction it comes from, and the valid fraction.
     private static float[] Texels(LightBake bake, LightTracer tracer, in Rectangle rectangle, LightCharts charts, int block, uint seed,
-        LightVoxels voxels, CancellationToken token)
+        LightVoxels? voxels, CancellationToken token)
     {
         const int spots = 4;
         var item = tracer.Items[rectangle.Item];
@@ -363,6 +390,7 @@ public static class LightBaker
                     at = Vector2.Clamp(at, new Vector2(.1f), scale - new Vector2(.1f));
                     if (!Locate(at, out var position, out var normal, out var face)) continue;
                     var origin = LightTracer.Offset(position, face);
+                    var frame = LightTracer.Frame(normal);
                     int behind = 0;
                     Vector3 part = default, partDirection = default;
                     float partLuminance = 0;
@@ -370,7 +398,7 @@ public static class LightBaker
                     {
                         // Each spot covers the whole hemisphere by itself, since the others may be hidden.
                         float a = (s + (spot + .5f) / spots) / samples + turnA, b = RadicalInverse((uint)s) + turnB + spot * .618034f;
-                        var d = LightTracer.Hemisphere(normal, a - MathF.Floor(a), b - MathF.Floor(b));
+                        var d = LightTracer.Hemisphere(normal, frame, a - MathF.Floor(a), b - MathF.Floor(b));
                         // Smoothed normals can look below the flat face. Reflect such directions back out.
                         float below = Vector3.Dot(d, face);
                         if (below < 0) d = Vector3.Normalize(d - 2 * below * face);
@@ -403,8 +431,10 @@ public static class LightBaker
                 if (weight == 0) continue;
                 sum /= weight;
                 if (luminance > 0) direction *= 2 / luminance;
-                new[] { sum.X, sum.Y, sum.Z, direction.X, direction.Y, direction.Z, valid / (float)spots }
-                    .CopyTo(values, (y * width + x) * Channels);
+                var texel = values.AsSpan((y * width + x) * Channels, Channels);
+                sum.CopyTo(texel);
+                direction.CopyTo(texel[3..]);
+                texel[6] = valid / (float)spots;
             }
         }
         return values;
@@ -476,7 +506,7 @@ public static class LightBaker
     }
 
     // Linear spherical harmonics of irradiance over pi, a valid flag, then distance moments.
-    private static float[] Probe(LightBake bake, LightTracer tracer, ProbeGrid grid, int index, uint seed, LightVoxels voxels, CancellationToken token)
+    private static float[] Probe(LightBake bake, LightTracer tracer, ProbeGrid grid, int index, uint seed, LightVoxels? voxels, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var position = grid.Position(index);
@@ -506,9 +536,9 @@ public static class LightBaker
             y += radiance * d.Y;
             z += radiance * d.Z;
             distance = MathF.Min(distance, grid.Reach);
-            for (int t = 0; t < DepthSize * DepthSize; t++)
+            for (int t = 0; t < DepthDirections.Length; t++)
             {
-                float w = Vector3.Dot(d, Octahedral((t % DepthSize + .5f) / DepthSize, (t / DepthSize + .5f) / DepthSize));
+                float w = Vector3.Dot(d, DepthDirections[t]);
                 if (w <= 0) continue;
                 // The 32nd power keeps each texel to a narrow cone.
                 w *= w; w *= w; w *= w; w *= w; w *= w;
@@ -522,8 +552,10 @@ public static class LightBaker
         if (valid)
         {
             float f = 1f / samples;
-            var write = new[] { c0 * f, x * 2 * f, y * 2 * f, z * 2 * f };
-            for (int i = 0; i < 4; i++) write[i].CopyTo(values.AsSpan(3 * i));
+            (c0 * f).CopyTo(values.AsSpan());
+            (x * 2 * f).CopyTo(values.AsSpan(3));
+            (y * 2 * f).CopyTo(values.AsSpan(6));
+            (z * 2 * f).CopyTo(values.AsSpan(9));
             values[12] = 1;
             for (int t = 0; t < DepthSize * DepthSize; t++)
             {
@@ -598,7 +630,7 @@ public static class LightBaker
             var values = new float[probes][];
             for (int p = 0; p < probes; p++) values[p] = results[blocks + p].Values;
             invalid = values.Count(v => v[12] == 0);
-            Spread(values, grid);
+            if (invalid > 0 && invalid < probes) Spread(values, grid);
             for (int p = 0; p < probes; p++)
             {
                 int px = p % (width / ProbeWidth) * ProbeWidth, py = probeRow + p / (width / ProbeWidth) * ProbeHeight;
@@ -626,12 +658,13 @@ public static class LightBaker
             if (!known.TryGetValue(charts, out int m))
             {
                 var signature = BakedLight.Signature(item.Look.Mesh);
+                var samples = BakedLight.Samples(item.Look.Mesh);
                 var key = LightTracer.Hash(LightTracer.Hash(signature, MemoryMarshal.AsBytes(charts.Coordinates.AsSpan())),
-                    MemoryMarshal.AsBytes(BakedLight.Samples(item.Look.Mesh).AsSpan()));
+                    MemoryMarshal.AsBytes(samples.AsSpan()));
                 if (!byKey.TryGetValue(key, out m))
                 {
                     byKey.Add(key, m = meshes.Count);
-                    meshes.Add(new(signature, BakedLight.Samples(item.Look.Mesh), charts.Remap, charts.Indices, charts.Coordinates));
+                    meshes.Add(new(signature, samples, charts.Remap, charts.Indices, charts.Coordinates));
                 }
                 known.Add(charts, m);
             }
@@ -673,9 +706,13 @@ public static class LightBaker
                 int i = y * w + x;
                 (color[i], direction[i], valid[i]) = (new(v[..3]), new(v[3..6]), v[6] > 0);
             }
+        // Each step reads only the previous step and overwrites every valid texel.
+        var c = new Vector3[color.Length];
+        var d = new Vector3[direction.Length];
         for (int step = 1; step <= 4; step *= 2)
         {
-            var (c, d) = ((Vector3[])color.Clone(), (Vector3[])direction.Clone());
+            (c, color) = (color, c);
+            (d, direction) = (direction, d);
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
@@ -750,9 +787,9 @@ public static class LightBaker
             {
                 if (known[p]) continue;
                 int x = p % nx, y = p / nx % ny, z = p / (nx * ny), n = 0;
-                var sum = new float[ProbeValues];
+                float[]? sum = null;
                 Take(x - 1, y, z); Take(x + 1, y, z); Take(x, y - 1, z); Take(x, y + 1, z); Take(x, y, z - 1); Take(x, y, z + 1);
-                if (n == 0) continue;
+                if (sum == null) continue;
                 for (int i = 0; i < 12; i++) sum[i] /= n;
                 ring.Add((p, sum));
 
@@ -761,6 +798,7 @@ public static class LightBaker
                     if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) return;
                     int q = (c * ny + b) * nx + a;
                     if (!known[q]) return;
+                    sum ??= new float[ProbeValues];
                     for (int i = 0; i < 12; i++) sum[i] += values[q][i];
                     n++;
                 }

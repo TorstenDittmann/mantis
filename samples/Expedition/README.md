@@ -52,7 +52,7 @@ The fixed cameras are the bookmarks for comparing pictures: `start`, `ridge`, `f
 
 **Cloth.** The skirt of the coat, both ends of the scarf and the flag are [simulated](../../docs/cloth.md) in the game, against her legs, her arms, her body and the rock. The shapes they meet have the measured size of her trousers, boots and coat, not that of the bare limbs. `cloth.inside` is how deep the skirt is in her trousers, looked at every 20 ticks. `cloth.stretch` is the largest share of a garment's edges that were ever half as long again as they were cut.
 
-**Face.** [Expressions](../../docs/faces.md) mix the 52 shapes of the head. Eyes jump ahead of the head and blink. On the wall she looks at the next hold.
+**Face.** [Expressions](../../docs/faces.md) blend with each breath and the wind on her face. Her eyes lead her head toward the next hold, and her lids follow her gaze. At sunrise she blinks against the glare before looking down, then meets the camera with a crooked smile. [Portrait.cs](Portrait.cs) adds freckles, lower lid creases and iris contrast when the textures first load.
 
 **Camera.** The close-up is a [timeline](../../docs/timeline.md) over the running game. [Closeup.cs](Closeup.cs) describes the camera by its angle, distance and height around her head, so it begins wherever the player left it. A takeover gives the stick back in the same tick and swings the camera home on the same ring within 54 ticks. A stick still held from the walk does not count as a takeover.
 
@@ -69,7 +69,7 @@ The fixed cameras are the bookmarks for comparing pictures: `start`, `ridge`, `f
 Temporal anti-aliasing needs a few frames. Capture a short sequence and use its last frame:
 
 ```sh
-mantis sequence --project samples/Expedition --tick 4712 --until 4720 --quality cinematic \
+mantis sequence --project samples/Expedition --tick 5163 --until 5171 --quality cinematic \
   --width 1920 --height 1080 --out artifacts/face
 ```
 

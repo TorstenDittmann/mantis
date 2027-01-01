@@ -158,10 +158,12 @@ internal sealed class Groom
         return new(line, width) { Root = new(pale, 0, root.Random), Tip = new(pale, 1, root.Random) };
     }
 
+    // Thin, isolated hairs disappear between pixels. Represent small locks with one
+    // wider taper each, retaining the spread and curl of the individual strands.
     public SkinPart Beard()
     {
         var hairs = new List<(Root, HairStrand)>();
-        foreach (var r in Scatter(10500, 11, v => v.Position.Y < 1.665f ? Pow(Math.Clamp(v.Color.Z, 0, 1), .8f) * (v.Position.Y > 1.622f && Abs(v.Position.X) < .036f ? 1.9f : 1) : 0))
+        foreach (var r in Scatter(3600, 11, v => v.Position.Y < 1.665f ? Pow(Math.Clamp(v.Color.Z, 0, 1), .8f) * (v.Position.Y > 1.622f && Abs(v.Position.X) < .036f ? 1.9f : 1) : 0))
         {
             float x = Abs(r.At.X), side = r.At.X < 0 ? -1 : 1, thick = Storyteller.Ease(.1f, .8f, r.Paint.Z), a = Hash(r.Random * 31.1f), b = Hash(r.Random * 57.9f);
             bool lip = r.At.Y > 1.622f && x < .036f && r.At.Z > .13f;
@@ -171,7 +173,7 @@ internal sealed class Groom
             way += .42f * new Vector3(Wave(r.At, .0042f, 1), 0, Wave(r.At, .0042f, 2)) + .2f * new Vector3(Wave(r.At, .0016f, 3), 0, Wave(r.At, .0016f, 4));
             float length = (lip ? .0074f : .0085f + .0095f * chin) * (.35f + .65f * thick) * (.6f + .55f * a);
             float pale = .34f + .36f * chin + .14f * Wave(r.At, .012f, 5) + .55f * (b - .5f);
-            hairs.Add((r, Hair(r, way, length, lip ? .38f : .62f, .30f, .00011f + .00004f * a, 6, Math.Clamp(pale, 0, 1))));
+            hairs.Add((r, Hair(r, way, length, lip ? .38f : .62f, .26f, .00047f + .00019f * a, 6, Math.Clamp(pale, 0, 1))));
         }
         return Grow("beard", hairs);
     }
@@ -179,13 +181,13 @@ internal sealed class Groom
     public SkinPart Brows()
     {
         var hairs = new List<(Root, HairStrand)>();
-        foreach (var r in Scatter(1500, 23, v => v.Position.Z > .112f ? Math.Clamp(v.Color.Y, 0, 1) : 0))
+        foreach (var r in Scatter(540, 23, v => v.Position.Z > .112f ? Math.Clamp(v.Color.Y, 0, 1) : 0))
         {
             float x = Abs(r.At.X), side = r.At.X < 0 ? -1 : 1, out_ = Storyteller.Ease(.012f, .030f, x), a = Hash(r.Random * 31.1f), b = Hash(r.Random * 57.9f);
             var way = new Vector3(side * (.35f + out_), 1.0f - 1.25f * out_ - .35f * Storyteller.Ease(.035f, .05f, x), 0) + .35f * new Vector3(Wave(r.At, .003f, 1), Wave(r.At, .003f, 2), 0);
             // Old brows have a few hairs that never stop growing.
             float length = (.0072f + .0035f * a) * (b > .9f ? 1.5f : 1);
-            hairs.Add((r, Hair(r, way, length, .26f + (b > .9f ? .45f : 0), .14f, .00012f + .00004f * a, 7, Math.Clamp(.40f + .6f * (Hash(r.Random * 77) - .5f), 0, 1), .55f)));
+            hairs.Add((r, Hair(r, way, length, .26f + (b > .9f ? .45f : 0), .14f, .00057f + .00022f * a, 7, Math.Clamp(.40f + .6f * (Hash(r.Random * 77) - .5f), 0, 1), .55f)));
         }
         return Grow("brows", hairs);
     }
@@ -239,11 +241,11 @@ internal sealed class Groom
     public SkinPart Temples()
     {
         var hairs = new List<(Root, HairStrand)>();
-        foreach (var r in Scatter(5200, 37, v => v.Position.Z <= .112f && v.Position.Y < 1.75f ? Math.Clamp(v.Color.Y, 0, 1) : 0))
+        foreach (var r in Scatter(1850, 37, v => v.Position.Z <= .112f && v.Position.Y < 1.75f ? Math.Clamp(v.Color.Y, 0, 1) : 0))
         {
             float side = r.At.X < 0 ? -1 : 1, a = Hash(r.Random * 31.1f), b = Hash(r.Random * 57.9f);
             var way = new Vector3(side * .05f, -1, -.55f) + .35f * new Vector3(0, Wave(r.At, .006f, 1), Wave(r.At, .006f, 2));
-            hairs.Add((r, Hair(r, way, (.017f + .008f * a) * (r.At.Z < .02f ? .6f : 1), .35f, .14f, .00013f + .00004f * a, 7, Math.Clamp(.55f + .5f * (b - .5f), 0, 1))));
+            hairs.Add((r, Hair(r, way, (.017f + .008f * a) * (r.At.Z < .02f ? .6f : 1), .35f, .14f, .0005f + .00016f * a, 7, Math.Clamp(.55f + .5f * (b - .5f), 0, 1))));
         }
         return Grow("temples", hairs);
     }
@@ -272,10 +274,10 @@ internal sealed class Groom
     public SkinPart Down()
     {
         var hairs = new List<(Root, HairStrand)>();
-        foreach (var r in Scatter(9000, 51, v => v.Position.Z > .03f && v.Position.Y is > 1.59f and < 1.75f && v.Color.X > .35f ? 1 - Math.Clamp(v.Color.Z + v.Color.Y, 0, 1) : 0))
+        foreach (var r in Scatter(2800, 51, v => Abs(v.Position.X) > .048f && v.Position.Z > .03f && v.Position.Y is > 1.59f and < 1.70f && v.Color.X > .35f ? 1 - Math.Clamp(v.Color.Z + v.Color.Y, 0, 1) : 0))
         {
             float side = r.At.X < 0 ? -1 : 1, a = Hash(r.Random * 31.1f);
-            if (Abs(r.At.X) < .03f && r.At.Y is > 1.607f and < 1.634f || Vector3.Distance(r.At, _eyes[side > 0 ? 0 : 1]) < .0205f) continue;
+            if (Vector3.Distance(r.At, _eyes[side > 0 ? 0 : 1]) < .0205f) continue;
             hairs.Add((r, Hair(r, new Vector3(side * .5f, -1, -.2f) + .5f * new Vector3(Wave(r.At, .007f, 1), 0, Wave(r.At, .007f, 2)), .0011f + .0011f * a, .55f, .1f, .00003f, 4, 1)));
         }
         return Grow("down", hairs);

@@ -329,6 +329,9 @@ public sealed class RetargetTests
         var clip = RootMotion.Extract(Rig(Adult), spin, "root");
         Assert.Equal(-2 * MathF.Tau, clip.Root!.Cycle.Turn, 3);
         Assert.Equal(-3 * MathF.Tau, clip.Root.Between(0, 1.5).Turn, 3);
+        const double distant = 1L << 53;
+        Assert.Equal(clip.Root.Between(0, 2), clip.Root.Between(distant, distant + 2));
+        Assert.Equal(clip.Root.Between(2, 0), clip.Root.Between(-distant, -distant - 2));
     }
 
     private static AnimatorGraph Graph(SkinnedModel rig) => new(rig,

@@ -27,9 +27,10 @@ class Checks
                         if (kind < 9 || kind > 14) continue;
                         sum.AppendData(MemoryMarshal.AsBytes(b.Instances.AsSpan()));
                         if (kind < 13) continue;
-                        foreach (var v in b.Mesh.Vertices)
+                        var drawn = Drawn(b.Mesh);
+                        foreach (var v in drawn)
                             if (!float.IsFinite(v.Position.LengthSquared() + v.Normal.LengthSquared())) throw new Exception("Invalid simulated vertex");
-                        sum.AppendData(MemoryMarshal.AsBytes(b.Mesh.Vertices.AsSpan()));
+                        sum.AppendData(MemoryMarshal.AsBytes(drawn.AsSpan()));
                     }
                 }
                 if (interpolate && i > 0 && i < Film.End && i % 30 == 0)
@@ -42,7 +43,7 @@ class Checks
             }
             Vector3[] Pose(int material) => film.Draw(true, 1920f / 806, 0).Batches
                 .Where(b => film.kinds.GetValueOrDefault(b.Mesh) == material)
-                .SelectMany(b => b.Mesh.Vertices.Select(v => v.Position)).ToArray();
+                .SelectMany(b => Drawn(b.Mesh).Select(v => v.Position)).ToArray();
             var sunset = film.Draw(true, 1920f / 806, 0).ViewProjection;
             var cloak = Pose(13);
             var hair = Pose(14);
@@ -60,6 +61,8 @@ class Checks
         Console.WriteLine($"Minimum conservative cape clearance {minGap * 1000:F2}mm");
         Console.WriteLine($"Verified two {Film.End}-tick runs. Sampled camera, armour, hair and cloth SHA256 {a}");
     }
+    // The renderer builds the hair from the guides. This is its CPU reference.
+    static Vertex[] Drawn(Mesh mesh) => mesh.Skin?.Deformed() ?? mesh.Vertices;
     // Triangles each kind submits per frame, to keep the scene inside a GPU budget.
     static void Budget()
     {
@@ -93,12 +96,13 @@ class Checks
     {
         if (args.Contains("detail")) { var film = new Film(); film.CheckDetail(); film.CheckCuts(); return; }
         if (args.Contains("tally")) { new Film().Tally(args.Contains("meshes")); return; }
+        if (args.Contains("hair")) { new Film().CheckHair(); return; }
         if (args.Contains("water")) { new Film().CheckWater(); return; }
         if (args.Contains("motion")) { new Film().MotionReport(); return; }
         if (args.Contains("contacts")) { Environment.ExitCode = new Film().CheckPlates(args.Contains("fast") ? 15 : 1); return; }
         if (args.Contains("verify")) { Verify(); return; }
         if (args.Contains("budget")) { Budget(); return; }
-        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify|budget|detail|tally [meshes]");
+        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|hair|motion|contacts [fast]|verify|budget|detail|tally [meshes]");
         Environment.ExitCode = 2;
     }
 }

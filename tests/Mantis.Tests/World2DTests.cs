@@ -169,6 +169,39 @@ public sealed class World2DTests
     }
 
     [Fact]
+    public void CompoundTriggersMergeChangesInIdOrderAfterRestore()
+    {
+        var world = new World2D(Vector2.Zero);
+        Shape2D[] area = [Shape2D.Box(8, 6), Shape2D.Box(8, 6, new(2, 0))];
+        Shape2D[] parts = [Shape2D.Circle(1), Shape2D.Circle(1, new(1, 0))];
+        int first = world.AddTrigger(area, default);
+        int a = world.Add(RigidMotion.Kinematic, parts, new(1, 0));
+        int second = world.AddTrigger(area, default);
+        int b = world.Add(RigidMotion.Kinematic, parts, new(30, 0));
+        int c = world.Add(RigidMotion.Kinematic, parts, new(-2, 0));
+        world.Step();
+        Assert.Equal([new(first, a, true), new(first, c, true), new(second, a, true), new(second, c, true)], world.TriggerEvents.ToArray());
+        var save = world.Save();
+        for (int pass = 0; pass < 2; pass++)
+        {
+            if (pass == 1)
+            {
+                world.Remove(first);
+                world.Restore(save);
+            }
+            world.SetEnabled(a, false);
+            world.SetPose(b, default);
+            world.SetEnabled(second, false);
+            world.Step();
+            Assert.Equal([new(first, a, false), new(first, b, true), new(second, a, false), new(second, c, false)], world.TriggerEvents.ToArray());
+            Assert.True(world.IsInside(first, b));
+            Assert.True(world.IsInside(first, c));
+            world.Step();
+            Assert.True(world.TriggerEvents.IsEmpty);
+        }
+    }
+
+    [Fact]
     public void TriggersReportWhoEntersAndLeaves()
     {
         var world = new World2D(Vector2.Zero);

@@ -11,9 +11,10 @@ internal static class AgentServer
     // Clients show this to the model before it calls a tool.
     private const string Instructions = """
         Tools for a game made with Mantis, a C# engine for 3D and 2D games.
-        Look things up before you write them: docs with search finds the guide or example for a system, and docs with topic making-games says how to get from an idea to a game that is worth playing.
+        Look things up before you write them: docs with search finds the guide or example for a system, and docs with topic making-games says how to get from an idea to a game that is worth playing. The name of a class, such as CharacterCapsule, gives its members.
         After an edit call run with verify and expectComplete, then capture with includeImage and look at the picture. Name what is worst in it, fix that and look again.
-        After each larger change call playtest, which plays the whole replay, lists faults and returns a sheet of pictures.
+        To try something as a player would, call play with steps such as {"walkTo":"door"} and {"press":["interact"]}. It returns the state, what happened and a picture, goes on from there with runId, and saves the way as the game's replay with saveAs.
+        After each larger change call playtest, which plays the whole replay, lets players try who know only the goal that the game shows in CurrentGoal, lists faults and returns a sheet of pictures.
         Read AGENTS.md in the project for its rules.
         """;
 
@@ -113,7 +114,7 @@ internal static class AgentServer
                         var (data, isError) = tools.Call(name, args, token);
                         token.ThrowIfCancellationRequested();
                         var content = new List<object> { new { type = "text", text = data.ToJsonString() } };
-                        if (!isError && name == "capture" && args["includeImage"]?.GetValue<bool>() == true)
+                        if (!isError && (name == "capture" && args["includeImage"]?.GetValue<bool>() == true || name == "play" && data["captureId"] != null))
                         {
                             string png = tools.CaptureImage(data["captureId"]!.GetValue<string>());
                             content.Add(new { type = "image", mimeType = "image/png", data = png });

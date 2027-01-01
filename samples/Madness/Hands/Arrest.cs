@@ -41,7 +41,7 @@ internal sealed class Arrest
 
     public void Draw(Scene scene, World world, in Sight sight)
     {
-        if (!_out) return; float b = sight.Blend; var view = world.Hero.Feel.At(b) * Matrix4x4.CreateWorld(sight.Eye, sight.Forward, Vector3.UnitY); var pose = IceAxe.Pose(Vector3.Lerp(_was, _hand, b), Vector3.Lerp(_wasShaft, _shaft, b), Vector3.Lerp(_wasPick, _pick, b)) * view; IceAxe.Draw(scene, pose, .35f);
+        if (!_out) return; float b = sight.Blend; var view = world.Hero.Sway(sight); var pose = IceAxe.Pose(Vector3.Lerp(_was, _hand, b), Vector3.Lerp(_wasShaft, _shaft, b), Vector3.Lerp(_wasPick, _pick, b)) * view; IceAxe.Draw(scene, pose, .35f);
         _cut = Vector3.Transform(IceAxe.Point + new Vector3(0, .02f, .03f), pose); bool cuts = _bite > .3f && _fast > 1;
         if (cuts && !_cuts) { var ahead = sight.Forward; var way = _run + new Vector3(0, 1.3f + .05f * _fast, 0) + new Vector3(ahead.Z, 0, -ahead.X) * .9f; float quick = way.Length(); way /= quick; _chips = new(Chips with { Direction = way, Speed = new(quick - .4f, quick + 2.4f), Spread = MathF.Min(.6f, 1.7f / quick) }, 5, _cut, sight.Seconds); _dust = new(Dust with { Direction = way, Speed = new(quick - .3f, quick + 1.1f), Spread = MathF.Min(.4f, .8f / quick) }, 6, _cut, sight.Seconds); }
         if (!cuts && _cuts) { _chips?.Stop(sight.Seconds); _dust?.Stop(sight.Seconds); }

@@ -23,7 +23,7 @@ internal static partial class Program
 #if WEB
     // The page checks the frame's pixels, live buffers and copied bytes independently of the host's counters.
     [JSImport("check", "probe")]
-    private static partial void Check(int frame, int buffers, int uploaded, int left, int right);
+    private static partial void CheckPage(int frame, int buffers, int uploaded, int left, int right, int chunks, int staging);
 
     [JSExport]
 #endif
@@ -198,7 +198,12 @@ internal static partial class Program
         scene.ViewProjection = Matrix4x4.CreateScale(-1, -1, 1);
         Cached(3, 0, 0, 0, blue, green);
         for (int i = 1; i < 600; i++) Mark(i, 12, Vector4.One);
-        Cached(3, 0, 0, 800_000, blue, green);
+        Cached(3, 0, 0, 640 * 80, blue, green); // Ten blocks after the exact history wraps.
+        for (int i = 1; i <= 129; i++) Mark(i * 70, 13, Vector4.One);
+        Cached(3, 0, 0, (129 + 69) * 80, blue, green);
+        if (device.InstanceUploadCopies != 128) throw new Exception("Expected one bridged gap.");
+        for (int i = 1; i < 6000; i++) Mark(i, 14, Vector4.One);
+        Cached(3, 0, 0, 800_000, blue, green); // Dense changes still take one full copy.
 
         // A quarter-detail particle pool, with two live slots on either side of a wrap.
         scene.ViewProjection = Matrix4x4.Identity;
@@ -240,6 +245,44 @@ internal static partial class Program
             frame++;
         }
         Cached(6, 0, 0, 0, name: "ordered");
+
+        // Motion vectors keep two physical buffers. Alternating edits must arrive in both,
+        // even when unchanged frames separate the swaps. A new buffer has no history.
+        scene.Batches.Clear();
+        crowd = new DynamicInstances(Enumerable.Repeat(hidden, 10_000).ToArray());
+        Mark(0, -.5f, Vector4.One);
+        Mark(9900, .5f, Vector4.One);
+        scene.Batches.Add(crowd.Bind(marker, RenderPass.Color));
+        scene.Temporal = new TemporalAntialiasing();
+        Temporal(800_000);
+        Mark(0, -.4f, Vector4.One);
+        Temporal(800_000);
+        Temporal(0);
+        Mark(9900, .4f, Vector4.One);
+        Temporal(160);
+        Mark(9900, .3f, Vector4.One);
+        Temporal(80);
+        for (int i = 1; i < 600; i++) Mark(i, 13, Vector4.One);
+        Temporal((640 + 64) * 80); // The destination also missed slot 9900.
+        Temporal(0);
+        Mark(0, -.3f, Vector4.One);
+        Temporal(640 * 80); // The other buffer has missed the first ten blocks too.
+        Mark(9900, .2f, Vector4.One);
+        Temporal(160);
+        scene.Temporal = null;
+        Mark(0, -.2f, Vector4.One);
+        Temporal(80);
+
+        void Temporal(int expected)
+        {
+#if WEB
+            renderer.Render(scene);
+#else
+            host.Draw(scene);
+#endif
+            if (device.InstanceUploadBytes != expected)
+                throw new Exception($"Expected {expected} instance bytes, uploaded {device.InstanceUploadBytes}.");
+        }
 
         // The browser runtime collects only while no managed code is on the stack, so let the page have a turn.
         static async Task Collect()
@@ -283,6 +326,9 @@ internal static partial class Program
 #if WEB
         // Parts of a shared buffer are one live buffer for the page. A part that stays behind makes the counts differ.
         int Live(int buffers) => buffers - renderer.Host.SharedBuffers.Parts + renderer.Host.SharedBuffers.Chunks;
+        void Check(int tick, int buffers, int uploaded, int left, int right) =>
+            CheckPage(tick, buffers, uploaded, left, right, checked((int)renderer.Host.Transfers.StagingChunks),
+                checked((int)renderer.Host.Transfers.StagingBytes));
 #endif
 
         Mesh Pose(float x, Vector4 color) => new([
@@ -327,6 +373,13 @@ internal static partial class Program
 #else
             host.Draw(scene, left < 0 ? null : $"{frame}-{left:x6}-{right:x6}.png");
 #endif
+            var copies = host.Transfers;
+            if (frame == 0 && (copies.StagingChunks < 2 || copies.StagingBytes < uploaded + 252 ||
+                copies.TextureBytes != 4 || copies.BufferBytes != uploaded - 4 || copies.UploadCopyBytes != uploaded))
+                throw new Exception("Expected a padded white texel followed by the checkerboard buffers in several chunks.");
+            if (frame == 1 && (copies.StagingBytes != 0 || copies.StagingChunks != 0 || copies.UploadCopies != 0 ||
+                copies.BufferBytes != 0 || copies.TextureBytes != 0 || copies.QueueWriteBytes != copies.UniformBytes))
+                throw new Exception("An unchanged scene must not resubmit the first frame's uploads.");
             if (host.GeometryBuffers != current.Count || host.GeometryBytes != bytes || host.UploadedBytes != uploaded ||
                 host.StagingBytes > Math.Max(4 * 1024 * 1024, uploaded * 2))
                 throw new Exception($"Frame {frame}, {host.GeometryBuffers} buffers, {host.GeometryBytes} bytes, " +

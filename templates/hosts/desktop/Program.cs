@@ -191,6 +191,7 @@ try
     // MANTIS_GPU_TIMES=1 writes into the receipt of a windowed run what each stage cost the graphics card on average.
     bool measured = windowed && Environment.GetEnvironmentVariable("MANTIS_GPU_TIMES") == "1";
     var stageTimes = new Dictionary<FrameStage, (double Sum, int Frames)>();
+    long lastGpuSample = -1;
     // The loading bar is up while the shaders of the last start compile, and the game loads beside them.
     GpuHost.DeferredPipelineWarmup = mode == "play" || windowed;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
@@ -332,9 +333,12 @@ try
         host.Trace.Enter(FramePhase.Scene);
         var scene = game.DrawFrame(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
-        if (measured)
+        if (measured && host.GpuSourceFrame is long sample && sample > lastGpuSample)
+        {
+            lastGpuSample = sample;
             foreach (var stage in Enum.GetValues<FrameStage>())
                 if (host.GpuStageMs(stage) is { } ms) { var (sum, frames) = stageTimes.GetValueOrDefault(stage); stageTimes[stage] = (sum + ms, frames + 1); }
+        }
         if (keepOpening) host.UploadCacheLimit = 0;
         keepOpening = false;
     }
@@ -503,6 +507,7 @@ try
         ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
         ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
+        ["rendererModules"] = NativeHost.RendererModules(), ["sourceRevision"] = NativeHost.SourceRevision,
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
         ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
@@ -722,14 +727,15 @@ try
     JsonObject Measure()
     {
         var ms = new double[frames];
+        int worstIndex = 0;
+        long worstTick = 0;
         long start = Stopwatch.GetTimestamp();
         Draw();
         double firstFrameMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         for (int i = 0; i < 5; i++) Draw();
-        long totalUploadBytes = 0;
+        long totalUploadBytes = 0, totalLightBytes = 0;
+        var totalTransfers = new Mantis.Gpu.Api.GPUTransfers();
         double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
-        double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0, depth = 0, fog = 0;
-        int overlays = 0, alphaFrames = 0, postFrames = 0, depthFrames = 0, fogFrames = 0;
         // Light clusters across the measured frames: build time, the busiest frame and overflow.
         double clusterMs = 0;
         int mostVisible = 0, mostAssignments = 0, longestList = 0, overflowFrames = 0;
@@ -738,8 +744,18 @@ try
         var gpuTotals = new double[(int)Enum.GetValues<FrameStage>().Max() + 1];
         var gpuOverlaps = new double[gpuTotals.Length];
         var gpuFrames = new int[gpuTotals.Length];
+        var cpu = new (double Total, int Frames)[gpuTotals.Length];
+        void AddPass(FrameStage stage, double? ms)
+        {
+            if (ms is not double elapsed) return;
+            ref var pass = ref cpu[(int)stage];
+            pass.Total += elapsed;
+            pass.Frames++;
+        }
         double gpuBetween = 0;
         int gpuBetweenFrames = 0;
+        long firstMeasured = host.Trace.Frame, lastMeasuredGpu = firstMeasured - 1;
+        var stagesToMeasure = Enum.GetValues<FrameStage>();
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
@@ -760,6 +776,11 @@ try
             long drawn = Stopwatch.GetTimestamp();
             host.Draw(scene);
             ms[i] = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+            if (i == 0 || ms[i] > ms[worstIndex])
+            {
+                worstIndex = i;
+                worstTick = game.Tick;
+            }
             lastSimulation = Stopwatch.GetElapsedTime(before, stepped).TotalMilliseconds;
             lastScene = Stopwatch.GetElapsedTime(stepped, drawn).TotalMilliseconds;
             camera = scene.ViewProjection;
@@ -769,21 +790,35 @@ try
             submission += profile.SubmissionMs;
             wait += profile.WaitMs;
             upload += profile.UploadMs;
-            if (profile.ShadowMs is double s) { shadow += s; RecordLitFrame(); }
-            color += profile.ColorMs;
-            if (profile.TransparentMs is double a) { transparent += a; alphaFrames++; }
-            if (profile.PostProcessMs is double p) { post += p; postFrames++; }
-            if (profile.DepthMs is double d) { depth += d; depthFrames++; }
-            if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
-            if (profile.OverlayMs is double o) { overlay += o; overlays++; }
-            foreach (var stage in host.TimedStages)
-                if (host.GpuStageMs(stage) is double g)
-                {
-                    gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
-                    gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
-                }
-            if (host.GpuBetweenPassesMs is double between) { gpuBetween += between; gpuBetweenFrames++; }
+            if (profile.ShadowMs.HasValue) RecordLitFrame();
+            AddPass(FrameStage.Shadow, profile.ShadowMs);
+            AddPass(FrameStage.Opaque, profile.ColorMs);
+            AddPass(FrameStage.Transparent, profile.TransparentMs);
+            AddPass(FrameStage.PostProcess, profile.PostProcessMs);
+            AddPass(FrameStage.Depth, profile.DepthMs);
+            AddPass(FrameStage.Atmosphere, profile.AtmosphereMs);
+            AddPass(FrameStage.Hud, profile.OverlayMs);
+            AddPass(FrameStage.Views, profile.ViewsMs);
+            AddPass(FrameStage.Motion, profile.MotionMs);
+            AddPass(FrameStage.Splats, profile.SplatsMs);
+            AddPass(FrameStage.Accumulate, profile.AccumulationMs);
+            AddPass(FrameStage.Resolve, profile.ResolveMs);
+            AddPass(FrameStage.Occlusion, profile.OcclusionMs);
+            // A poll can return the same result again, or one from warmup.
+            if (host.GpuSourceFrame is long source && source > lastMeasuredGpu)
+            {
+                lastMeasuredGpu = source;
+                foreach (var stage in stagesToMeasure)
+                    if (host.GpuStageMs(stage) is double g)
+                    {
+                        gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
+                        gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
+                    }
+                if (host.GpuBetweenPassesMs is double between) { gpuBetween += between; gpuBetweenFrames++; }
+            }
             totalUploadBytes += host.UploadedBytes;
+            totalLightBytes += host.LocalLightBytes;
+            totalTransfers.Add(host.Transfers);
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
             mostAssignments = Math.Max(mostAssignments, host.LocalLightAssignments);
@@ -791,20 +826,26 @@ try
             if (host.LocalLightOverflow > 0) overflowFrames++;
         }
         double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
-        using var process = Process.GetCurrentProcess();
         Array.Sort(ms);
         // Count only frames that submitted each pass. Keep absence distinct from zero cost.
         double? GpuAverage(params FrameStage[] stages)
         {
-            if (stages.All(s => gpuFrames[(int)s] == 0)) return null;
-            return stages.Sum(s => gpuFrames[(int)s] == 0 ? 0 : gpuTotals[(int)s] / gpuFrames[(int)s]);
+            if (stages.Any(s => gpuFrames[(int)s] == 0)) return null;
+            return stages.Sum(s => gpuTotals[(int)s] / gpuFrames[(int)s]);
         }
-        JsonObject? Pass(double total, int count, params FrameStage[] stages) => count == 0 ? null :
-            new JsonObject { ["frames"] = count, ["cpuMs"] = total / count, ["gpuMs"] = GpuAverage(stages) };
+        JsonObject? Pass(FrameStage stage)
+        {
+            var (total, count) = cpu[(int)stage];
+            if (count == 0) return null;
+            double? gpu = stage == FrameStage.Accumulate ? GpuAverage(stage, FrameStage.Resolve) : GpuAverage(stage);
+            return new JsonObject { ["frames"] = count, ["cpuMs"] = total / count, ["gpuMs"] = gpu };
+        }
         JsonObject GpuStages(Func<FrameStage, double?> ms)
         {
             var result = new JsonObject();
-            foreach (var stage in host.TimedStages) result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
+            foreach (var stage in stagesToMeasure)
+                if (gpuFrames[(int)stage] > 0 || host.LastPlan.Has(stage) || stage == FrameStage.Compute)
+                    result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
             return result;
         }
         string? gpuReason = host.GpuTimingStatus switch
@@ -828,8 +869,8 @@ try
                 })) : null;
             return new JsonObject
             {
-                ["cpuMs"] = ms, ["gpuMs"] = stage == FrameStage.Accumulate && host.GpuStageMs(FrameStage.Resolve) is double r
-                    ? (host.GpuStageMs(stage) ?? 0) + r : host.GpuStageMs(stage),
+                ["cpuMs"] = ms, ["gpuMs"] = stage == FrameStage.Accumulate
+                    ? host.GpuStageMs(stage) + host.GpuStageMs(FrameStage.Resolve) : host.GpuStageMs(stage),
                 ["drawCalls"] = counts.DrawCalls, ["triangles"] = counts.Triangles,
                 ["cascades"] = cascades
             };
@@ -845,8 +886,12 @@ try
             }),
             ["simulationMs"] = lastSimulation, ["sceneMs"] = lastScene, ["submissionMs"] = last.SubmissionMs,
             ["waitMs"] = last.WaitMs, ["uploadMs"] = last.UploadMs, ["uploadedBytes"] = host.UploadedBytes,
+            ["transfers"] = Section(host.Transfers.Write), ["paletteUploadBytes"] = host.PaletteUploadBytes,
+            ["instanceUploadBytes"] = host.InstanceUploadBytes,
             ["geometryBytes"] = host.GeometryBytes, ["drawCalls"] = host.DrawCalls, ["triangles"] = host.Triangles,
             ["culledInstances"] = host.CulledInstances,
+            ["skinnedParts"] = host.SkinnedParts, ["skinnedVertices"] = host.SkinnedVertices,
+            ["skinsCulled"] = host.SkinsCulled, ["skinBytes"] = host.SkinBytes,
             ["textures"] = new JsonObject { ["atlasBytes"] = host.AtlasBytes,
             ["environmentBytes"] = host.EnvironmentBytes,
                 ["materialBytes"] = host.MaterialBytes, ["targetBytes"] = host.TargetBytes,
@@ -866,10 +911,14 @@ try
                 ["count"] = host.LocalLightCount, ["visible"] = host.VisibleLocalLights,
                 ["assignments"] = host.LocalLightAssignments,
                 ["peakPerCluster"] = host.PeakClusterLights, ["overflow"] = host.LocalLightOverflow,
-                ["bytes"] = host.LocalLightBytes, ["buildMs"] = host.LocalLightBuildMs
+                ["bytes"] = host.LocalLightBytes, ["buildMs"] = host.LocalLightBuildMs,
+                ["mainBytes"] = host.MainLightBytes, ["viewBytes"] = Json.List(host.ViewLightBytes),
+                ["reflectionBytes"] = Json.List(host.ReflectionLightBytes), ["paneBytes"] = Json.List(host.PaneLightBytes)
             },
             ["stages"] = Stages(), ["gpuStatus"] = host.GpuTimingStatus, ["gpuTickNs"] = host.GpuTickNanoseconds,
             ["gpuStages"] = GpuStages(host.GpuStageMs),
+            ["gpuSourceFrame"] = host.GpuSourceFrame, ["gpuStageMask"] = host.GpuStageMask,
+            ["gpuSourceTick"] = host.GpuSourceTick, ["gpuPlanMask"] = host.GpuPlanMask,
             ["passes"] = new JsonObject
             {
                 ["shadow"] = Stage(FrameStage.Shadow, last.ShadowMs),
@@ -878,18 +927,25 @@ try
                 ["postProcess"] = Stage(FrameStage.PostProcess, last.PostProcessMs),
                 ["overlay"] = Stage(FrameStage.Hud, last.OverlayMs),
                 ["depth"] = Stage(FrameStage.Depth, last.DepthMs), ["views"] = Stage(FrameStage.Views, last.ViewsMs),
+                ["motion"] = Stage(FrameStage.Motion, last.MotionMs), ["splats"] = Stage(FrameStage.Splats, last.SplatsMs),
+                ["accumulation"] = Stage(FrameStage.Accumulate, last.AccumulationMs),
+                ["resolve"] = Stage(FrameStage.Resolve, last.ResolveMs),
+                ["occlusion"] = Stage(FrameStage.Occlusion, last.OcclusionMs),
                 ["atmosphere"] = Stage(FrameStage.Atmosphere, last.AtmosphereMs)
             }
         };
-        return new JsonObject
+        var result = new JsonObject
         {
             ["lastFrame"] = lastFrame, ["frames"] = frames, ["litFrames"] = litFrames,
             ["framesPerSecond"] = frames / seconds, ["firstFrameMs"] = firstFrameMs,
             ["medianMs"] = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
-            ["peakWorkingSetBytes"] = PeakMemory.Bytes(process),
             ["p95Ms"] = ms[(int)Math.Ceiling(frames * .95) - 1],
             ["p99Ms"] = ms[(int)Math.Ceiling(frames * .99) - 1],
             ["worstMs"] = ms[^1], ["drawCalls"] = host.DrawCalls, ["totalUploadBytes"] = totalUploadBytes,
+            ["worstTick"] = worstTick,
+            ["totalLocalLightBytes"] = totalLightBytes,
+            ["totalTransfers"] = Section(totalTransfers.Write),
+            ["gpuStageSamples"] = GpuStages(stage => gpuFrames[(int)stage]),
             ["simulationMs"] = simulation / frames, ["sceneMs"] = sceneTime / frames,
             ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
             ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
@@ -904,13 +960,17 @@ try
             },
             ["passes"] = new JsonObject
             {
-                ["shadow"] = Pass(shadow, litFrames, FrameStage.Shadow), ["color"] = Pass(color, frames, FrameStage.Opaque),
-                ["transparent"] = Pass(transparent, alphaFrames, FrameStage.Transparent),
-                ["postProcess"] = Pass(post, postFrames, FrameStage.PostProcess),
-                ["overlay"] = Pass(overlay, overlays, FrameStage.Hud), ["depth"] = Pass(depth, depthFrames, FrameStage.Depth),
-                ["atmosphere"] = Pass(fog, fogFrames, FrameStage.Atmosphere)
+                ["shadow"] = Pass(FrameStage.Shadow), ["color"] = Pass(FrameStage.Opaque),
+                ["transparent"] = Pass(FrameStage.Transparent), ["postProcess"] = Pass(FrameStage.PostProcess),
+                ["overlay"] = Pass(FrameStage.Hud), ["depth"] = Pass(FrameStage.Depth),
+                ["atmosphere"] = Pass(FrameStage.Atmosphere), ["views"] = Pass(FrameStage.Views),
+                ["motion"] = Pass(FrameStage.Motion), ["splats"] = Pass(FrameStage.Splats),
+                ["accumulation"] = Pass(FrameStage.Accumulate), ["resolve"] = Pass(FrameStage.Resolve),
+                ["occlusion"] = Pass(FrameStage.Occlusion)
             }
         };
+        PeakMemory.Record(result);
+        return result;
     }
 }
 catch (Exception ex)
@@ -957,21 +1017,4 @@ internal static class Json
     public static JsonArray List(IEnumerable<int> items) => new([.. items.Select(item => (JsonNode?)item)]);
     public static JsonArray List(IEnumerable<float> items) => new([.. items.Select(item => (JsonNode?)item)]);
     public static JsonArray List(IEnumerable<JsonNode> items) => new([.. items]);
-}
-
-internal static class PeakMemory
-{
-    /// <summary>The process's peak resident memory. .NET reports no peak working set on macOS, where getrusage gives it in bytes.</summary>
-    public static long Bytes(Process process)
-    {
-        long peak = process.PeakWorkingSet64;
-        if (peak > 0 || !OperatingSystem.IsMacOS())
-            return peak;
-        // struct rusage: two 16-byte timevals, then ru_maxrss and thirteen more longs.
-        var usage = new long[18];
-        return GetResourceUsage(0, usage) == 0 ? usage[4] : 0;
-    }
-
-    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "getrusage")]
-    private static extern int GetResourceUsage(int who, [System.Runtime.InteropServices.Out] long[] usage);
 }

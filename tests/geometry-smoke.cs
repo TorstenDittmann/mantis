@@ -13,7 +13,7 @@ return await Check.Run(async () =>
     // The fixture checks buffers, bytes, uploads and staging after every frame and saves the colored ones.
     RenderProbe.Native(native, TimeSpan.FromSeconds(90));
     var images = Directory.GetFiles(native, "*.png");
-    Check.Equal(18, images.Length);
+    Check.Equal(20, images.Length);
     foreach (var path in images)
     {
         var parts = Path.GetFileNameWithoutExtension(path).Split('-');
@@ -29,6 +29,6 @@ return await Check.Run(async () =>
     Console.WriteLine("Passed SDL geometry streaming and vertex updates");
     RenderProbe.Build(browser, "geometry", web: true);
     var checkedFrames = (await RenderProbe.WebGpu(browser, "geometry", [("stream", null)]))["stream"]!.AsArray();
-    Check.Equal(18, checkedFrames.Count);
+    Check.Equal(20, checkedFrames.Count);
     Console.WriteLine($"Passed web geometry streaming and vertex updates, {checkedFrames.Count} frames checked by pixel");
 });

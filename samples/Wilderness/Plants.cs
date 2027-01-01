@@ -50,6 +50,8 @@ internal static class Plants
             layers.Add(new(Valley.Trees(kind), new FoliageLevel(0, Shaded(forest, name + "-0", shading)), new FoliageLevel(.022f, Shaded(forest, name + "-1", shading)),
                 new FoliageLevel(.055f, Shaded(forest, name + "-2", shading)), new FoliageLevel(Max(far.Error, .08f), far.Mesh))
             {
+                // A cut often changes just a few trees in each of four levels. Keep repacks local.
+                PlantsPerDraw = 1024,
                 Reach = Valley.Radius - Valley.Ahead, Dense = .85f, Sway = Sway(bend, 1.3f, 3, wind), Tint = Needles,
                 Shadow = Plain(forest, name + "-3"), ShadowReach = 130, SwayingShadow = Shaded(forest, name + "-2", shading), SwayCascades = 1,
             });

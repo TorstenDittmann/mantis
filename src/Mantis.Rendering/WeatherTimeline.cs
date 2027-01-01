@@ -58,7 +58,8 @@ public sealed record WeatherRates
 
     internal void Validate()
     {
-        foreach (var s in new[] { WetSeconds, DrySeconds, PuddleSeconds, DrainSeconds, SnowSeconds, MeltSeconds })
+        ReadOnlySpan<float> rates = [WetSeconds, DrySeconds, PuddleSeconds, DrainSeconds, SnowSeconds, MeltSeconds];
+        foreach (float s in rates)
             if (!(s is > 0 and <= 1e7f))
                 throw new ArgumentOutOfRangeException(nameof(WetSeconds), "Expected rates in (0, 1e7] seconds.");
         if (!(Shelter is >= 0 and <= 1))
@@ -92,6 +93,11 @@ public sealed class WeatherTimeline
     private readonly List<WeatherSurfaces> _checkpoints = [default];
     private readonly List<double> _renewed = [0];
     private readonly uint _seed;
+    private readonly (double X, double Z)[] _travel;
+    private (int Tick, WeatherSurfaces State) _surfaceCursor;
+    private (int Tick, double Sum) _snowCursor;
+    private static readonly IComparer<WeatherEvent> EventOrder = Comparer<WeatherEvent>.Create(static (a, b) =>
+        a.Tick != b.Tick ? a.Tick.CompareTo(b.Tick) : a.Strike != b.Strike ? a.Strike.CompareTo(b.Strike) : a.Kind.CompareTo(b.Kind));
 
     public WeatherTimeline(int seed, WeatherRates? rates, params WeatherKey[] keys)
     {
@@ -112,6 +118,15 @@ public sealed class WeatherTimeline
         Rates = rates ?? new WeatherRates();
         Rates.Validate();
         _keys = keys.ToArray();
+        _travel = new (double, double)[keys.Length];
+        _travel[0] = Advance(default, _keys[0].Wind, _keys[0].Wind, _keys[0].Tick);
+        for (int i = 1; i < keys.Length; i++)
+        {
+            var previous = _keys[i - 1];
+            var next = _keys[i];
+            // Keep the original rounding at the end of each completed interval.
+            _travel[i] = Advance(_travel[i - 1], previous.Wind, Lerp(previous.Wind, next.Wind, 1), next.Tick - previous.Tick);
+        }
         _seed = (uint)seed;
         Seed = seed;
     }
@@ -129,40 +144,29 @@ public sealed class WeatherTimeline
     public WindField Wind(double tick)
     {
         if (!(tick >= 0 && tick <= int.MaxValue)) throw new ArgumentOutOfRangeException(nameof(tick));
-        var (x, z) = Blown(tick);
-        var (a, b, t) = Span(tick);
+        var (index, next, t) = Span(tick);
+        ref readonly var a = ref _keys[index];
+        ref readonly var b = ref _keys[next];
+        var velocity = Lerp(a.Wind, b.Wind, t);
+        var (x, z) = Blown(tick, index, velocity);
         return new()
         {
-            Velocity = Lerp(a.Wind, b.Wind, t), Gusts = Lerp(a.Gusts, b.Gusts, t), GustSize = GustSize, Seed = Seed,
+            Velocity = velocity, Gusts = Lerp(a.Gusts, b.Gusts, t), GustSize = GustSize, Seed = Seed,
             Travel = WindField.Wrap(x, z, GustSize),
         };
     }
 
-    // How far the mean wind has blown since tick zero. It changes linearly between keys, so the distance has a closed
-    // form and a seek costs nothing.
-    private (double X, double Z) Blown(double tick)
+    // A seek integrates only the partial interval after the last key. Before the first key its wind is constant.
+    private (double X, double Z) Blown(double tick, int index, Vector2 velocity)
     {
-        double x = 0, z = 0;
-        for (int i = 0; i < _keys.Length; i++)
-        {
-            var key = _keys[i];
-            double start = i == 0 ? 0 : key.Tick, end = i + 1 < _keys.Length ? _keys[i + 1].Tick : double.PositiveInfinity;
-            if (tick <= start) break;
-            // The first key also holds before its tick.
-            if (i == 0) Add(key.Wind, key.Wind, Math.Min(tick, key.Tick));
-            if (tick <= key.Tick) break;
-            double length = Math.Min(tick, end) - key.Tick;
-            var until = i + 1 < _keys.Length ? Lerp(key.Wind, _keys[i + 1].Wind, (float)(length / (end - key.Tick))) : key.Wind;
-            Add(key.Wind, until, length);
-        }
-        return (x, z);
-
-        void Add(Vector2 from, Vector2 to, double ticks)
-        {
-            x += ((double)from.X + to.X) / 2 * ticks / TicksPerSecond;
-            z += ((double)from.Y + to.Y) / 2 * ticks / TicksPerSecond;
-        }
+        ref readonly var key = ref _keys[index];
+        if (tick <= _keys[0].Tick) return Advance(default, key.Wind, key.Wind, tick);
+        return Advance(_travel[index], key.Wind, velocity, tick - key.Tick);
     }
+
+    private static (double X, double Z) Advance((double X, double Z) start, Vector2 from, Vector2 to, double ticks) =>
+        (start.X + ((double)from.X + to.X) / 2 * ticks / TicksPerSecond,
+         start.Z + ((double)from.Y + to.Y) / 2 * ticks / TicksPerSecond);
 
     /// <summary>Typical distance between two gusts in world units.</summary>
     public float GustSize { get; init => field = value is >= .1f and <= 10000 ? value : throw new ArgumentOutOfRangeException(nameof(value)); } = 16;
@@ -174,25 +178,43 @@ public sealed class WeatherTimeline
     public WeatherConditions Conditions(int tick, Vector3 position)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tick);
-        var (a, b, t) = Span(tick);
-        var gust = a.Wind == default && b.Wind == default ? default : Wind(tick).At(position);
-        var wind = new Vector2(gust.X, gust.Z);
+        return Conditions(tick, position, Span(tick));
+    }
+
+    private WeatherConditions Conditions(int tick, Vector3 position, (int Index, int Next, float T) span)
+    {
+        var (index, next, t) = span;
+        ref readonly var a = ref _keys[index];
+        ref readonly var b = ref _keys[next];
+        Vector2 wind = default;
+        if (a.Wind != default || b.Wind != default)
+        {
+            wind = Lerp(a.Wind, b.Wind, t);
+            var (x, z) = Blown(tick, index, wind);
+            float gust = WindField.Gust(position, WindField.Wrap(x, z, GustSize), GustSize, Seed);
+            wind *= 1 + Lerp(a.Gusts, b.Gusts, t) * (gust - .5f);
+        }
         return new(Lerp(a.Rain, b.Rain, t), Lerp(a.Snow, b.Snow, t), Lerp(a.Storm, b.Storm, t), wind,
             Lerp(a.Temperature, b.Temperature, t), Lerp(a.Sun, b.Sun, t));
     }
 
-    /// <summary>Surface water and snow after the given tick's step.</summary>
+    /// <summary>Surface water and snow at the start of the given tick, after all earlier steps.</summary>
     public WeatherSurfaces Surfaces(int tick)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tick);
-        int index = Math.Min(tick / Checkpoint, _checkpoints.Count - 1);
-        var state = _checkpoints[index];
-        for (int t = index * Checkpoint; t < tick; t++)
+        lock (_checkpoints)
         {
-            state = Step(state, Conditions(t));
-            if ((t + 1) % Checkpoint == 0 && (t + 1) / Checkpoint == _checkpoints.Count) _checkpoints.Add(state);
+            int index = Math.Min(tick / Checkpoint, _checkpoints.Count - 1);
+            var (start, state) = _surfaceCursor;
+            if (start > tick || start < index * Checkpoint) (start, state) = (index * Checkpoint, _checkpoints[index]);
+            for (int t = start; t < tick; t++)
+            {
+                state = Step(state, Conditions(t));
+                if ((t + 1) % Checkpoint == 0 && (t + 1) / Checkpoint == _checkpoints.Count) _checkpoints.Add(state);
+            }
+            _surfaceCursor = (tick, state);
+            return state;
         }
-        return state;
     }
 
     private float Settle(float temperature, float snow) => temperature < 1 ? snow / Rates.SnowSeconds : 0;
@@ -207,17 +229,24 @@ public sealed class WeatherTimeline
     internal double SnowRenewed(int tick)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tick);
-        int index = Math.Min(tick / Checkpoint, _renewed.Count - 1);
-        double sum = _renewed[index];
-        for (int t = index * Checkpoint; t < tick; t++)
+        lock (_renewed)
         {
-            var (a, b, share) = Span(t);
-            float temperature = Lerp(a.Temperature, b.Temperature, share);
-            sum += (double)Dt * (Settle(temperature, Lerp(a.Snow, b.Snow, share))
-                + Melt(temperature, Lerp(a.Sun, b.Sun, share), Lerp(a.Rain, b.Rain, share)));
-            if ((t + 1) % Checkpoint == 0 && (t + 1) / Checkpoint == _renewed.Count) _renewed.Add(sum);
+            int index = Math.Min(tick / Checkpoint, _renewed.Count - 1);
+            var (start, sum) = _snowCursor;
+            if (start > tick || start < index * Checkpoint) (start, sum) = (index * Checkpoint, _renewed[index]);
+            for (int t = start; t < tick; t++)
+            {
+                var (left, right, share) = Span(t);
+                ref readonly var a = ref _keys[left];
+                ref readonly var b = ref _keys[right];
+                float temperature = Lerp(a.Temperature, b.Temperature, share);
+                sum += (double)Dt * (Settle(temperature, Lerp(a.Snow, b.Snow, share))
+                    + Melt(temperature, Lerp(a.Sun, b.Sun, share), Lerp(a.Rain, b.Rain, share)));
+                if ((t + 1) % Checkpoint == 0 && (t + 1) / Checkpoint == _renewed.Count) _renewed.Add(sum);
+            }
+            _snowCursor = (tick, sum);
+            return sum;
         }
-        return sum;
     }
 
     /// <summary>One fixed step of the surface model under the given conditions.</summary>
@@ -255,22 +284,18 @@ public sealed class WeatherTimeline
     public void Events(int from, int to, List<WeatherEvent> output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        if (to <= from) return;
+        if (to <= from || to < 0) return;
         int start = output.Count;
-        long first = Math.Max(0, (from - ThunderTicks) / StrikeWindow - 1), last = to / StrikeWindow;
+        long first = Math.Max(0, ((long)from - ThunderTicks) / StrikeWindow - 1), last = to / StrikeWindow;
         for (long w = first; w <= last; w++)
         {
             if (Strike(w) is not { } strike) continue;
             if (strike.Tick > from && strike.Tick <= to) output.Add(strike);
-            var thunder = strike with
-            {
-                Tick = strike.Tick + (int)MathF.Round(strike.Distance / SoundSpeed * TicksPerSecond),
-                Kind = WeatherEventKind.Thunder
-            };
-            if (thunder.Tick > from && thunder.Tick <= to) output.Add(thunder);
+            long arrival = (long)strike.Tick + (int)MathF.Round(strike.Distance / SoundSpeed * TicksPerSecond);
+            if (arrival > from && arrival <= to)
+                output.Add(strike with { Tick = (int)arrival, Kind = WeatherEventKind.Thunder });
         }
-        output.Sort(start, output.Count - start, Comparer<WeatherEvent>.Create(static (a, b) =>
-            a.Tick != b.Tick ? a.Tick.CompareTo(b.Tick) : a.Strike != b.Strike ? a.Strike.CompareTo(b.Strike) : a.Kind.CompareTo(b.Kind)));
+        if (output.Count - start > 1) output.Sort(start, output.Count - start, EventOrder);
     }
 
     /// <summary>Events on exactly one tick.</summary>
@@ -284,12 +309,17 @@ public sealed class WeatherTimeline
     /// <summary>The strike drawn for one window, if any. Thunderstorm strength at the window's start sets the odds.</summary>
     public WeatherEvent? Strike(long window)
     {
-        if (window < 0) return null;
-        int start = (int)Math.Min(window * StrikeWindow, int.MaxValue - StrikeWindow);
-        float storm = Conditions(start).Storm;
+        if (window < 0 || window > int.MaxValue / StrikeWindow) return null;
+        int start = (int)window * StrikeWindow;
+        var (index, next, t) = Span(start);
+        ref readonly var a = ref _keys[index];
+        ref readonly var b = ref _keys[next];
+        float storm = Lerp(a.Storm, b.Storm, t);
         uint w = (uint)window;
         if (storm <= 0 || Hash(1, w) >= storm * StrikeRate * StrikeWindow / TicksPerSecond) return null;
-        int tick = start + (int)(Hash(2, w) * StrikeWindow);
+        int offset = (int)(Hash(2, w) * StrikeWindow);
+        if (offset > int.MaxValue - start) return null;
+        int tick = start + offset;
         float distance = NearestStrike + (FarthestStrike - NearestStrike) * Hash(3, w) * Hash(3, w);
         float azimuth = 2 * MathF.PI * Hash(4, w), elevation = .15f + .5f * Hash(5, w);
         var direction = Vector3.Normalize(new(MathF.Cos(azimuth), elevation, MathF.Sin(azimuth)));
@@ -321,9 +351,13 @@ public sealed class WeatherTimeline
     /// <summary>Scene weather for a tick: falling precipitation, surface state, wind and flash.</summary>
     public Weather Render(int tick, WeatherShelter[]? shelters = null)
     {
-        var c = Conditions(tick);
+        ArgumentOutOfRangeException.ThrowIfNegative(tick);
+        var span = Span(tick);
+        var c = Conditions(tick, Vector3.Zero, span);
         var s = Surfaces(tick);
-        var (a, b, t) = Span(tick);
+        var (index, next, t) = span;
+        ref readonly var a = ref _keys[index];
+        ref readonly var b = ref _keys[next];
         return new Weather
         {
             Rain = c.Rain, Snow = c.Snow, Wind = c.Wind, SteadyWind = Vector2.Lerp(a.Wind, b.Wind, t), Lightning = Flash(tick),
@@ -343,18 +377,27 @@ public sealed class WeatherTimeline
     {
         ArgumentNullException.ThrowIfNull(layer);
         if (!(tick >= 0 && tick <= int.MaxValue)) throw new ArgumentOutOfRangeException(nameof(tick));
-        var (x, z) = Blown(tick);
-        var (a, b, t) = Span(tick);
-        return layer with { Wind = Lerp(a.Wind, b.Wind, t) * aloft, Travel = new((float)(x * aloft), (float)(z * aloft)) };
+        var (index, next, t) = Span(tick);
+        ref readonly var a = ref _keys[index];
+        ref readonly var b = ref _keys[next];
+        var velocity = Lerp(a.Wind, b.Wind, t);
+        var (x, z) = Blown(tick, index, velocity);
+        return layer with { Wind = velocity * aloft, Travel = new((float)(x * aloft), (float)(z * aloft)) };
     }
 
-    private (WeatherKey A, WeatherKey B, float T) Span(double tick)
+    private (int Index, int Next, float T) Span(double tick)
     {
-        if (tick <= _keys[0].Tick) return (_keys[0], _keys[0], 0);
-        for (int i = 1; i < _keys.Length; i++)
-            if (tick < _keys[i].Tick)
-                return (_keys[i - 1], _keys[i], (float)((tick - _keys[i - 1].Tick) / (_keys[i].Tick - _keys[i - 1].Tick)));
-        return (_keys[^1], _keys[^1], 0);
+        if (tick <= _keys[0].Tick) return (0, 0, 0);
+        int low = 0, high = _keys.Length - 1;
+        if (tick >= _keys[high].Tick) return (high, high, 0);
+        while (high - low > 1)
+        {
+            int mid = low + (high - low) / 2;
+            if (tick < _keys[mid].Tick) high = mid;
+            else low = mid;
+        }
+        int start = _keys[low].Tick;
+        return (low, high, (float)((tick - start) / (_keys[high].Tick - start)));
     }
 
     // A 32-bit integer hash of the seed, a stream and a counter, mapped to [0, 1).

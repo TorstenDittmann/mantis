@@ -35,6 +35,17 @@ public sealed class DoctorTests
     }
 
     [Fact]
+    public void APhoneIsATargetOnlyWhereItCanBeBuilt()
+    {
+        using var output = new StringWriter();
+        Command.Execute(["doctor", "--json"], output, TextWriter.Null);
+        var info = JsonNode.Parse(output.ToString())!;
+        foreach (string phone in (string[])["android", "ios"])
+            Assert.NotEqual((bool)info["targets"]![phone]!, info["missing"]!.AsObject().ContainsKey(phone));
+        if (!OperatingSystem.IsMacOS()) Assert.Contains("Mac with Xcode", (string?)info["missing"]!["ios"]);
+    }
+
+    [Fact]
     public void UnknownOptionDoesNotCreateAProject()
     {
         using var output = new StringWriter();

@@ -35,6 +35,10 @@ emitter.Draw(scene);
 
 The emitter's batch carries `Batch.Bounds`, a world box around every live particle's whole path and quad. Hosts test that box in each pass instead of the instance transforms, which hold particle data rather than placements, and skip emitters outside the view.
 
+At 1,024 slots or more, the emitter caches bounds for groups of 256 slots. Writing a particle or reaching the earliest death in a group invalidates that group. A rewind clears the cache. `BoundsSlotsVisited` counts individual slots examined by the latest bounds check. A second read at the same time visits none.
+
+Run `dotnet run -c Release benchmarks/particle-occupancy.cs` to measure one spawn at 1%, 10% and full occupancy. Add `-- --desktop artifacts/particles` to measure instance copies and staging bytes and compare sparse uploads with full replacements pixel for pixel.
+
 ## Run many emitters
 
 `ParticleSet` holds concurrent emitters under one budget of particle slots:

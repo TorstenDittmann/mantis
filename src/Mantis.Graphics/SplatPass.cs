@@ -98,7 +98,7 @@ public partial class GpuHost
         long binding = GPUStorageBinding(_device);
         int limit = (int)Math.Min(1 << 14, binding / (SplatVertexBytes * SplatCloud.BlockSize));
         if (!_preparing) _splatSelection.Update(scene, eye, RenderWidth, RenderHeight, limit);
-        int blocks = _preparing ? 0 : _splatSelection.Entries.Count, splats = blocks * SplatCloud.BlockSize;
+        int blocks = _preparing ? 0 : _splatSelection.Entries.Length, splats = blocks * SplatCloud.BlockSize;
         SplatsDrawn = _preparing ? 0 : _splatSelection.Splats;
         SplatPixelError = _splatSelection.PixelError;
         UploadSplatClouds(commands, scene, binding);
@@ -230,7 +230,7 @@ public partial class GpuHost
     private void UploadSplatFrame(nint commands, Scene scene, Vector3 eye, bool linear)
     {
         var entries = _splatSelection.Entries;
-        int blocks = entries.Count, splats = blocks * SplatCloud.BlockSize, tiles = (splats + SplatTile - 1) / SplatTile;
+        int blocks = entries.Length, splats = blocks * SplatCloud.BlockSize, tiles = (splats + SplatTile - 1) / SplatTile;
         FitSplats(SplatFrameSlot, Unsafe.SizeOf<SplatFrame>() + SplatInstance.Limit * Unsafe.SizeOf<SplatPlace>());
         FitSplats(SplatChosenSlot, blocks * 8);
         for (int i = 0; i < 2; i++)
@@ -270,8 +270,9 @@ public partial class GpuHost
             var chosen = MemoryMarshal.Cast<byte, uint>(StageGPUBuffer(copy, new GPUBufferRegion { Buffer = _splatBuffers[SplatChosenSlot].Handle, Size = (uint)blocks * 8 }));
             for (int i = 0; i < blocks; i++)
             {
-                chosen[2 * i] = (uint)(entries[i].Block + _splatClouds[scene.Splats[entries[i].Instance].Cloud].Block);
-                chosen[2 * i + 1] = (uint)entries[i].Instance;
+                var (block, instance) = entries[i];
+                chosen[2 * i] = (uint)block + places[instance].First / SplatCloud.BlockSize;
+                chosen[2 * i + 1] = (uint)instance;
             }
             for (int i = 0; i < SplatRounds; i++)
             {
@@ -293,8 +294,12 @@ public partial class GpuHost
             {
                 int round = SplatRoundSlot + i, from = i & 1, to = from ^ 1;
                 Run(1, tiles, [round, SplatKeySlot + from, SplatCountSlot]);
-                Run(2, sums, [round, SplatCountSlot, SplatSumSlot]);
-                Run(3, 1, [round, SplatCountSlot, SplatSumSlot]);
+                // A single spread group scans every digit itself. It has no preceding groups to sum.
+                if (sums > 1)
+                {
+                    Run(2, sums, [round, SplatCountSlot, SplatSumSlot]);
+                    Run(3, 1, [round, SplatCountSlot, SplatSumSlot]);
+                }
                 Run(4, sums, [round, SplatCountSlot, SplatSumSlot]);
                 Run(5, tiles, [round, SplatKeySlot + from, SplatOrderSlot + from, SplatCountSlot, SplatKeySlot + to, SplatOrderSlot + to]);
             }

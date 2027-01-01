@@ -72,17 +72,33 @@ vec3 reconstructNormal(ivec2 p, vec3 center, vec3 eye) {
 // The first draw keeps each traced pixel's depth beside its occlusion, so the second reads one image instead of two.
 // 24 bits of its root hold a distance to far less than the blur's tolerance. The sky is zero, which no other depth reaches.
 vec3 packDepth(float depth) {
-    float bits = floor(sqrt(depth) * 16777215. + .5);
+    // At the near plane adding half can round up to 2^24 and overflow the high byte.
+    float bits = min(floor(sqrt(depth) * 16777215. + .5), 16777215.);
     float high = floor(bits / 65536.), rest = bits - high * 65536.;
     float middle = floor(rest / 256.);
     return vec3(high, middle, rest - middle * 256.) / 255.;
 }
 float unpackDepth(vec3 v) {
-    float root = dot(floor(v * 255. + .5), vec3(65536., 256., 1.)) / 16777215.;
+    float root = dot(roundEven(v * 255.), vec3(65536., 256., 1.)) / 16777215.;
     return root * root;
 }
 
 int stride() { return max(int(occlusionData[1].w), 1); }
+
+// Independent depth lookups. Keep the sample order so the sum rounds as in the scalar loop.
+float occlusionAt(vec3 s, vec3 center, vec3 eye, float radius) {
+    vec4 clip = occlusionMatrices[0] * vec4(s, 1.);
+    // Mask the contribution after the fetch so adjacent taps can be in flight together.
+    vec2 ndc = clip.xy / (clip.w > 0. ? clip.w : 1.);
+    bool onScreen = clip.w > 0. && all(lessThanEqual(abs(ndc), vec2(1.)));
+    ivec2 q = ivec2(floor(toUV(clamp(ndc, -1., 1.)) * vec2(size())));
+    float d = depthAt(q);
+    vec3 surface = positionAt(q, d > SKY_DEPTH ? d : 1.);
+    float hidden = distance(eye, s) - distance(eye, surface);
+    float range = distance(surface, center);
+    float weight = range <= radius ? 1. : clamp(2. - range / radius, 0., 1.);
+    return onScreen && d > SKY_DEPTH && hidden > .02 * radius ? weight : 0.;
+}
 
 vec4 trace(ivec2 traced) {
     ivec2 p = min(traced * stride(), size() - 1);
@@ -103,26 +119,20 @@ vec4 trace(ivec2 traced) {
     float occluded = 0.;
     // Start just off the surface, so a flat floor never occludes itself.
     vec3 origin = center + n * (.02 * radius);
-    float centerDistance = distance(eye, origin);
-    for (int i = 0; i < 16; i++) {
-        if (i >= samples) break;
-        vec3 k = kernel[i];
-        vec3 s = origin + (t * k.x + b * k.y + n * k.z) * radius;
-        vec4 clip = occlusionMatrices[0] * vec4(s, 1.);
-        if (clip.w <= 0.) continue;
-        vec3 ndc = clip.xyz / clip.w;
-        if (any(greaterThan(abs(ndc.xy), vec2(1.)))) continue;
-        ivec2 q = ivec2(floor(toUV(ndc.xy) * vec2(size())));
-        float d = depthAt(q);
-        if (d <= SKY_DEPTH) continue;
-        vec3 surface = positionAt(q, d);
-        // The stored surface hides the sample from the eye. Distant occluders fade out.
-        float hidden = distance(eye, s) - distance(eye, surface);
-        if (hidden > .02 * radius) {
-            float range = distance(surface, center);
-            occluded += range <= radius ? 1. : clamp(2. - range / radius, 0., 1.);
-        }
+    // Constant indices keep the kernel out of per-pixel, dynamically indexed private storage.
+#define TAP(I) occlusionAt(origin + (t * kernel[I].x + b * kernel[I].y + n * kernel[I].z) * radius, center, eye, radius)
+    // Keep constant indices and sum in kernel order. The last group may be partial.
+#define GROUP(I) if (samples >= I+4) { \
+        vec4 taps = vec4(TAP(I), TAP(I+1), TAP(I+2), TAP(I+3)); \
+        occluded += taps.x; occluded += taps.y; occluded += taps.z; occluded += taps.w; \
+    } else { \
+        if (samples > I) occluded += TAP(I); \
+        if (samples > I+1) occluded += TAP(I+1); \
+        if (samples > I+2) occluded += TAP(I+2); \
     }
+    GROUP(0) GROUP(4) GROUP(8) GROUP(12)
+#undef GROUP
+#undef TAP
     float ao = 1. - occluded / float(max(samples, 1));
     return vec4(clamp(1. - occlusionData[0].y * (1. - ao), 0., 1.), packDepth(depth));
 }
@@ -141,18 +151,25 @@ float blur(ivec2 p) {
     float sum = 0., weight = 0.;
     // The traced pixel nearest to this one, and its block of sixteen rotations around this one.
     ivec2 middle = (p + stride() / 2) / stride(), last = textureSize(rawOcclusion, 0) - 1;
-    for (int y = -2; y < 2; y++)
-        for (int x = -2; x < 2; x++) {
-            ivec2 traced = clamp(middle + ivec2(x, y), ivec2(0), last);
-            vec4 raw = texelFetch(rawOcclusion, traced, 0);
-            float d = unpackDepth(raw.gba);
-            if (d <= SKY_DEPTH) continue;
-            along = start + slope * d;
-            if (abs(along.x / along.y - reference) > tolerance) continue;
-            sum += raw.r;
-            weight += 1.;
-        }
-    return weight > 0. ? sum / weight : texelFetch(rawOcclusion, min(p / stride(), last), 0).r;
+#define LOAD(X,Y) texelFetch(rawOcclusion, clamp(middle + ivec2(X, Y), ivec2(0), last), 0)
+#define NEIGHBOR(raw) { \
+        float d = unpackDepth(raw.gba); \
+        vec2 at = start + slope * d; \
+        bool keep = d > SKY_DEPTH && abs(at.x / at.y - reference) <= tolerance; \
+        sum += keep ? raw.r : 0.; \
+        weight += keep ? 1. : 0.; \
+    }
+#define ROW(Y) { \
+        vec4 a = LOAD(-2,Y), b = LOAD(-1,Y), c = LOAD(0,Y), e = LOAD(1,Y); \
+        NEIGHBOR(a) NEIGHBOR(b) NEIGHBOR(c) NEIGHBOR(e) \
+    }
+    ROW(-2) ROW(-1) ROW(0) ROW(1)
+#undef ROW
+#undef NEIGHBOR
+#undef LOAD
+    // A thin foreground surface can fall between all the half-size samples.
+    // With no depth match, leave it clear of the shadow behind it.
+    return weight > 0. ? sum / weight : 1.;
 }
 
 void main() {

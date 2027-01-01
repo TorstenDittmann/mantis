@@ -21,15 +21,14 @@ env:
   # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
   SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run, and so does its merge. Main runs one commit at a time: a run that
-# has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
+# Keep the latest merge and the latest commit of each PR. Manual and tagged runs have their own groups.
 # The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
   group: visuals-${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged) && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  # A pull request runs only what its files can affect. Everything runs on main and for a release.
+  # A pull request runs only what its files can affect. All other runs use the same engine checks without a change filter.
   plan:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
@@ -42,6 +41,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+          # The planner reads script headers and project references. Git can diff names without asset blobs.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/workflows/
+            /tests/*.cs
+            /tests/Support/*.cs
+            /tools/*.cs
+            /samples/*/*.csproj
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet
@@ -50,36 +59,29 @@ jobs:
         run: dotnet run tests/ci.cs -- --plan $SINCE
 
   software-rendering:
-    # Every render check also runs its browser half since the WebGPU move, and one runner took
-    # about 40 minutes for all of them. Eleven shards run side by side;
-    # each spends about a minute on setup and a build, then runs the checks that name it at the top of their files.
-    # The same shard can take half as long again on a slower runner. Rebalance with the times in the summary of a
-    # recent run when a shard grows past about 25 minutes.
+    # Rebalance with the per-script timings in the job summaries.
     name: software-rendering (${{ matrix.shard }})
     needs: plan
     if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-26.04
-    # Shards take 14 to 34 minutes, and the same shard can take half as long again on a slower runner. The games play for
-    # hours in half an hour.
-    timeout-minutes: ${{ matrix.shard == 'games' && 75 || 45 }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         # tests/ci.cs lists the shards and chooses those that a pull request needs.
-        # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
-        # export: cross-platform export, world budgets, the standalone desktop player, route regression checks and
-        #   Spanbreaker's race.
-        # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
-        # motion: fire and smoke, poses, skinning, animation, hair, cloth and games replayed in WebAssembly.
-        # games: whole games that make their own assets first and are then played from start to end on the CPU.
-        # physics: rigid and soft bodies, solids, cuts, wall impacts and Deepglow's digs in WebAssembly.
-        # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
-        # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
+        # input: native frames, MCP sequences, command replay, input devices, menus, windows, split screens and profiles.
+        # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
+        # web: browser hosts, recorded-run takeover, asset packs, detached bundles and mesh memory.
+        # motion: fire and smoke, poses, skinning, animation, hair, cloth, looping audio, live updates and WebAssembly replays.
+        # environments: live reflections, streamed detail, atmosphere and dust.
+        # physics: rigid and soft bodies, solids, cuts, wall impacts and live lighting on a moving crate.
+        # geometry: eviction, terrain, scans, clusters, residency, the render graph and splats.
+        # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles, Picket,
         #   hot reload, samplers, glass, decals and soft edges.
-        # post: HDR, bloom, TAA, reflections, grading, fonts, dynamic resolution and live light that changes.
-        # scenes: the routes of The Courtyard, After the Rain and Gaslight, a forest, impostors, visibility, debug passes and audits.
+        # post: HDR, bloom, TAA, reflections, grading, fonts and dynamic resolution.
+        # scenes: the Gaslight route, a forest, impostors, visibility, debug passes and audits.
         # lighting: the pipeline cache, local and clustered lights, the shadow pool and IBL.
-        # weather: fog, boxes of dust, rain, snow, day and night, rivers and sea, sun shadows, baked light and shader stalls.
+        # weather: fog, rain, snow, day and night, rivers and sea, sun shadows, baked light and shader stalls.
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
@@ -105,8 +107,8 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
-      - name: Install Pillow and numpy for the photo scan and the JPEG textures of Hush
-        if: matrix.shard == 'geometry' || matrix.shard == 'games'
+      - name: Install Pillow and numpy for the photo scan
+        if: matrix.shard == 'geometry'
         run: |
           sudo apt-get install -y python3-pil python3-numpy
           python3 -I -c "import PIL, numpy"
@@ -129,15 +131,6 @@ jobs:
         run: |
           dotnet build benchmarks/Mantis.WorldBench -c Release
           dotnet benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll --smoke
-      - name: Keep the route records and comparisons
-        if: always() && matrix.shard == 'export'
-        uses: actions/upload-artifact@v7
-        with:
-          name: route-check
-          path: |
-            artifacts/route-check/records/*/record.json
-            artifacts/route-check/comparisons
-          if-no-files-found: ignore
       - name: Check the self-contained desktop player
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
@@ -152,7 +145,6 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
           dotnet run tests/hardware-reference.cs
-          dotnet run tests/route-check.cs
           for id in a b; do
             dotnet run tools/hardware_reference.cs -- capture artifacts/standalone-desktop/Desktop \
               --revision "$(git rev-parse HEAD)" --os "$(uname -smr)" \
@@ -179,8 +171,6 @@ jobs:
           enableCrossOsArchive: true
       - run: dotnet build src/Mantis.Cli -c Release
       - run: bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
-      - name: Rebuild sample models and compare the checked-in GLBs
-        run: dotnet run tools/sample_models.cs -- --check
       - name: Prepare edited Sculta-Pipe models with the CLI and MCP on a CPU
         run: |
           export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"

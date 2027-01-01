@@ -174,6 +174,13 @@ internal sealed partial class AssetPrep(string project)
             key = Digest(Encode(new { key, ScreenFilter, template = ShaderKind.Screen.TemplateDigest, screens }));
         if (resolves.Count != 0)
             key = Digest(Encode(new { key, ResolveFilter, template = ShaderKind.Resolve.TemplateDigest, resolves }));
+        // A helper edit invalidates the preparation receipt as well as the individual programs that use it.
+        foreach (var shader in surfaces.Values.Concat(screens.Values).Concat(resolves.Values))
+        {
+            LinkPrimitives(shader.Source);
+            if (shader.Vertex != null) LinkPrimitives(shader.Vertex);
+        }
+        if (_primitives.Count != 0) key = Digest(Encode(new { key, primitives = _primitives.Keys.Select(ShaderDigest) }));
         string textureKey = Digest(Encode(new
         {
             Format, padding, sprites, sources = sprites.Values.Select(path => _dependencies[path].Sha256)

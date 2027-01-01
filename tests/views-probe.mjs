@@ -12,9 +12,6 @@ export async function run({ frames, quality }) {
     const game = renderer.instrument({ Draw: mode => Mantis.Probe.Program.Render(mode) });
     return renderer.each(frames, async mode => {
         game.Draw(mode);
-        const p = window.mantisProfile;
-        const png = await renderer.png();
-        return { textures: p.textures.renderTextures, stages: p.stages, views: p.passes.views?.drawCalls ?? 0,
-            targets: p.targetCount, png };
+        return { ...window.mantisProfile, png: await renderer.png() };
     });
 }

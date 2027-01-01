@@ -115,17 +115,25 @@ public sealed class Puffs
         bool any = false;
         for (int i = 0; i < _puffs.Length; i++)
         {
-            ref var p = ref _puffs[i]; float k = p.Life > 0 ? (p.Age - (1 - blend) / 60) / p.Life : 1;
+            ref var p = ref _puffs[i]; float k = p.Life > 0 ? Math.Clamp((p.Age - (1 - blend) / 60) / p.Life, 0, 1) : 1;
             if (p.Life <= 0) { if (_puffData[i].W > 0) { _puffAt[i] = new(Matrix4x4.CreateScale(0), default); _puffData[i] = default; any = true; } continue; }
-            float size = p.Size + p.Grow * Sqrt(Max(k, 0)) * 1.6f, fade = p.Thick * Min(1, k * 14 + .2f) * (1 - k) * (1 - k); any = true;
-            _puffAt[i] = new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(Vector3.Lerp(p.Was, p.At, blend)), new(p.Color, fade)); _puffData[i] = new(p.Turn, i * .137f, k, 1);
+            float size = p.Size + p.Grow * Sqrt(k) * 1.6f;
+            var center = Vector3.Lerp(p.Was, p.At, blend);
+            // Ease the dust in as it forms, then thin it when passing
+            // through the cloud so its billboard cannot fill the lens.
+            float rise = Min(1, k * 12);
+            float near = Math.Clamp((Vector3.Distance(center, eye) - .25f) / Max(.5f, size * .75f), 0, 1);
+            float fade = p.Thick * rise * rise * (3 - 2 * rise) * (1 - k) * (1 - k) * near;
+            any = true;
+            _puffAt[i] = new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(center), new(p.Color, fade));
+            _puffData[i] = new(p.Turn, i * .137f, k, 1);
         }
         if (any) { InstanceData.MarkChanged(_puffData); scene.Batches.Add(_puffAt.Bind(_puff, RenderPass.Transparent) with { Data = _puffData, SoftDistance = 1.2f }); }
         bool hot = false;
         for (int i = 0; i < _sparks.Length; i++)
         {
             ref var s = ref _sparks[i]; if (s.Life <= 0) { if (_sparkAt[i].Model.M11 != 0) _sparkAt[i] = new(Matrix4x4.CreateScale(0), default); continue; }
-            hot = true; var at = Vector3.Lerp(s.Was, s.At, blend); float k = s.Age / s.Life;
+            hot = true; var at = Vector3.Lerp(s.Was, s.At, blend); float k = Math.Clamp((s.Age - (1 - blend) / 60) / s.Life, 0, 1);
             // The matrix carries the streak: the vertex function draws from tail to head.
             var tail = s.Speed * -.022f; _sparkAt[i] = new(new(.016f, 0, 0, 0, tail.X, tail.Y, tail.Z, 0, 0, 0, .016f, 0, at.X, at.Y, at.Z, 1), new(s.Heat * (1 - k), k, 0, 1));
         }

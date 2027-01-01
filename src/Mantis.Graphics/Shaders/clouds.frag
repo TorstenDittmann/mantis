@@ -87,8 +87,14 @@ vec4 shadow(vec2 texel) {
     vec3 p = vec3(CLOUD_MAP.x + texel.x / CLOUD_MAP.z, CLOUD_LAYER.x, CLOUD_MAP.y + texel.y / CLOUD_MAP.z);
     vec3 along = l * (CLOUD_LAYER.y / l.y);
     vec4 part = vec4(0.);
-    for (int k = 0; k < 32; k++)
-        part[k / 8] += cloudDensity(p + along * ((float(k) + .5) / 32.), 1).x;
+    // Integrate the four height bands in parallel, in order within each band.
+    for (int k = 0; k < 8; k++) {
+        vec4 t = (float(k) + vec4(.5, 8.5, 16.5, 24.5)) / 32.;
+        part.x += cloudDensity(p + along * t.x, 1).x;
+        part.y += cloudDensity(p + along * t.y, 1).x;
+        part.z += cloudDensity(p + along * t.z, 1).x;
+        part.w += cloudDensity(p + along * t.w, 1).x;
+    }
     part *= length(along) / 32.;
     return vec4(part.x + part.y + part.z + part.w, part.y + part.z + part.w, part.z + part.w, part.w);
 }
@@ -119,15 +125,18 @@ void main() {
     }
     // Only pixels that see past the whole layer use this picture. Where there are none around, leave it out.
     bool seen = false;
-    for (int y = -4; y <= 5 && !seen; y += 3)
-        for (int x = -4; x <= 5 && !seen; x += 3) {
-            ivec2 at = clamp(texel + ivec2(x, y) * part / 2, ivec2(0), size - 1);
-            float d = texelFetch(sceneDepth, at, 0).r;
-            if (d > SKY_DEPTH) {
-                vec4 hit = fogMatrices[0] * vec4(ndc, d, 1.);
-                seen = dot(hit.xyz / hit.w - eye, ray) >= span.y;
-            } else seen = true;
+    for (int y = -4; y <= 5 && !seen; y += 3) {
+        // Fetch the row together. Any sky texel admits this ray.
+        int row = clamp(texel.y + y * part / 2, 0, size.y - 1);
+        ivec4 x = clamp(texel.x + ivec4(-4, -1, 2, 5) * part / 2, 0, size.x - 1);
+        vec4 depths = vec4(texelFetch(sceneDepth, ivec2(x.x, row), 0).r, texelFetch(sceneDepth, ivec2(x.y, row), 0).r,
+            texelFetch(sceneDepth, ivec2(x.z, row), 0).r, texelFetch(sceneDepth, ivec2(x.w, row), 0).r);
+        seen = any(lessThanEqual(depths, vec4(SKY_DEPTH)));
+        for (int i = 0; i < 4 && !seen; i++) {
+            vec4 hit = fogMatrices[0] * vec4(ndc, depths[i], 1.);
+            seen = dot(hit.xyz / hit.w - eye, ray) >= span.y;
         }
+    }
     // Blending keeps the sum below zero wherever such a pixel takes part.
     pixel = seen ? marchClouds(eye, ray, span, fract(dither(gl_FragCoord.xy) + PHASE)) : vec4(0., 0., 0., -10000.);
 }

@@ -55,6 +55,14 @@ Clip[] clips =
     new("day", "Courtyard", 30, "14M", new Shot(1500, 1980)),
     new("sunset", "Courtyard", 30, "14M", new Shot(1500, 1980) { Seed = 1 }),
     new("rain", "Courtyard", 30, "14M", new Shot(1500, 1980) { Seed = 2 }),
+    // The ridge at sunrise, the cliff, the edge and her face in the sun.
+    new("climb", "Expedition", 30, "16M", new(1500, 1620), new(2860, 3010), new(4180, 4270), new(5010, 5190)),
+    // Dunes, a slipface, the mud of the lake and the snow on the pass, seen from beside the truck.
+    new("truck", "Slipface", 30, "16M",
+        Truck(640, 760, "-7,0.4,3:0,0.5,0.5:48>-7,0.5,0.6:0,0.5,0.3:48"),
+        Truck(1180, 1330, "5,0.6,8:0,0.4,0:50>5.5,0.9,6.4:0,0.4,0:50"),
+        Truck(2840, 2960, "-5,0.3,-7:0,0.2,2:52>-5.6,0.5,-5.6:0,0.2,1.6:52"),
+        Truck(4950, 5100, "4.5,0,5.5:0,0.2,0:52>5,0.3,6.6:0,0.3,0:52")),
     // A whole year, so its bitrate stays lower to keep the file below 50 MB.
     new("year", "Ridgeway", 30, "9M", new Shot(0, 2568)),
 ];
@@ -88,6 +96,7 @@ foreach (var clip in clips.Where(c => names.Count == 0 || names.Contains(c.Name)
 }
 
 static Shot Castle(string stage, string eye) => new(30, 210) { With = new() { ["OATH_STAGE"] = stage, ["OATH_STILL"] = "0", ["OATH_EYE"] = eye + "@30-210" } };
+static Shot Truck(int from, int until, string eye) => new(from, until) { With = new() { ["SLIP_EYE"] = $"{eye}@{from}-{until}" } };
 static void Run(string file, string[] words, Dictionary<string, string>? with = null)
 {
     var start = new ProcessStartInfo(file, words) { RedirectStandardOutput = true }; foreach (var (key, value) in with ?? []) start.Environment[key] = value;

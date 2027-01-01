@@ -24,6 +24,10 @@ string[] required =
     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt", "Mantis.Gpu/wgpu-native-THIRD-PARTY.txt", "Mantis.Gpu/webgpu-headers-LICENSE.txt", "Mantis.Gpu/Browser/gpu.js",
     "Mantis.Gpu/Browser/layout.js", "Mantis.Web/wwwroot/webgpu.js",
     "Mantis.Rendering/Text/Font.cs", "Mantis.Rendering/Text/brotli-tables.gz", "Mantis.Rendering/Text/brotli-LICENSE.txt",
+    "Mantis.Graphics/Shaders/flowxdog.frag.wgsl",
+    "Mantis.Rendering/ShaderPrimitives.cs", "Mantis.Rendering/ShaderPrimitives.Materials.cs",
+    "Mantis.Rendering/ShaderPrimitives.Noise.cs", "Mantis.Rendering/ShaderPrimitives.Illustration.cs",
+    "Mantis.Rendering/TonalArtMap.cs", "Mantis.Rendering/vgpu-LICENSE.txt",
     "Mantis.Rendering/Ui/UiScreen.cs", "Mantis.Graphics/Shaders/ui.frag.wgsl",
     "Mantis.Rendering/Skies/DaySky.cs", "Mantis.Rendering/Skies/sky.surface.gz",
     "Mantis.Rendering/Waters/WaterGeometry.cs", "Mantis.Rendering/Waters/sea.surface.gz", "Mantis.Rendering/Waters/river.surface.gz",
@@ -94,7 +98,9 @@ return await Check.Run(() =>
     Check.Equal(version, Execute(work, tool, "--version").Trim());
     var report = Mantis(work, "doctor", "--json");
     Check.That((bool)report["ready"]! && (string?)report["version"] == version && (string?)report["engine"] == "package", report);
-    Check.That((string?)report["project"]!["selection"] == "none" && report["targets"]!.AsObject().All(t => Truthy(t.Value)), report);
+    // The package has the files of every host. A phone may still need a workload or a Mac, and doctor says so.
+    Check.That((string?)report["project"]!["selection"] == "none"
+        && report["targets"]!.AsObject().All(t => Truthy(t.Value) || t.Key is "android" or "ios" && report["missing"]!.AsObject().ContainsKey(t.Key)), report);
     Check.That(((string)report["dotnet"]!["sdk"]!).StartsWith("11.") && (string?)report["format"] == "mantis.doctor/1", report);
     // A probe must leave even an invalid project entirely untouched and keep paths out of reports.
     var probe = Directory.CreateDirectory(Path.Combine(work, "private-project-name")).FullName;
@@ -207,7 +213,7 @@ return await Check.Run(() =>
             foreach (var name in new[] { "webgpu.js", "gpu.js", "layout.js" })
                 Check.That(new FileInfo(Path.Combine(output, name)).Length > 0, name);
             Check.That(!File.Exists(Path.Combine(output, "webgl.js")), "webgl.js");
-            foreach (var name in new[] { "brotli.txt", "webgpu-headers.txt" })
+            foreach (var name in new[] { "brotli.txt", "vgpu.txt", "webgpu-headers.txt" })
                 Check.That(new FileInfo(Path.Combine(output, name)).Length > 0, name);
         }
         else
@@ -215,7 +221,7 @@ return await Check.Run(() =>
             (entry, notices, license) = (OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop", Path.Combine(output, "licenses"), "Mantis.txt");
             if (!OperatingSystem.IsWindows())
                 Check.That(File.GetUnixFileMode(Path.Combine(output, entry)).HasFlag(UnixFileMode.UserExecute), bundle);
-            foreach (var name in new[] { "wgpu-native.txt", "wgpu-native-third-party.txt", "webgpu-headers.txt", "brotli.txt" })
+            foreach (var name in new[] { "wgpu-native.txt", "wgpu-native-third-party.txt", "webgpu-headers.txt", "brotli.txt", "vgpu.txt" })
                 Check.That(new FileInfo(Path.Combine(notices, name)).Length > 0, name);
             // The renderer loads wgpu-native from disk. A single-file publish must not drop it.
             var runtimes = Path.Combine(output, "runtimes");

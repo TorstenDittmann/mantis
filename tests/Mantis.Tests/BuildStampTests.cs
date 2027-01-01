@@ -64,6 +64,8 @@ public sealed class BuildStampTests : IDisposable
         Stale(_game, "New.cs", "class New;", true);
         Stale(_game, "Assets/manifest.json", "{ }", true);
         Stale(_root, "src/Mantis.Core/Clock.cs", "class Clock { }", true);
+        Stale(_root, "VERSION", "0.4.0", true);
+        Stale(_root, "REVISION", new string('a', 40), true);
         Stale(_host, "bin/Release/net11.0/Game.dll", "damaged", true);
         Stale(_root, "src/Mantis.Core/Mantis.Core.csproj", "<Project></Project>", false);
         Stale(_work.FullName, "Directory.Build.props", "<Project />", false);
@@ -130,8 +132,9 @@ public sealed class BuildStampTests : IDisposable
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "templates", "game", "Game.csproj")));
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "Directory.Build.props")));
         // BridgeWakes can embed files from a folder that a site export chooses. Spanbreaker compiles the source of BridgeWakes,
-        // Portcullis and Haymaker the mannequin of Drillyard, Nightcap the voice of Footlight, and Kerbside the houses of The Metropolis. These always build again.
-        string[] outside = ["BridgeWakes", "Spanbreaker", "Portcullis", "Haymaker", "Nightcap", "Kerbside"];
+        // Portcullis and Haymaker the mannequin of Drillyard, and Nightcap the voice of Footlight.
+        // Kerbside and Midnight use the houses of The Metropolis. Etch uses the mechanism of Ornithopter. These projects always build again.
+        string[] outside = ["BridgeWakes", "Spanbreaker", "Portcullis", "Haymaker", "Nightcap", "Kerbside", "Midnight", "Etch"];
         foreach (string path in Directory.GetFiles(Path.Combine(Root(), "samples"), "Game.csproj", SearchOption.AllDirectories))
             Assert.Equal(!outside.Any(name => path.Contains(name, StringComparison.Ordinal)), BuildStamp.Understood(path));
     }

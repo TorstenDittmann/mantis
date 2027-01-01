@@ -122,15 +122,28 @@ internal sealed class LightTracer
             // Older bakes stay valid.
             if (light.Falloff != 2) hash.Add(light.Falloff);
             if (light.IsArea) hash.Add(new Vector3(light.Size, 1)).Add(light.Up);
+            if (light.Pattern is { } pattern)
+            {
+                hash.Add(light.Up);
+                pattern.AddTo(hash);
+            }
             var key = hash.Finish();
             // Four lamps on a quarter of the surface each stand for an area light.
             var (side, rise) = light.IsArea ? light.Halves() : default;
+            var low = light.Position;
+            var high = light.Position;
             for (int part = 0; part < (light.IsArea ? 4 : 1); part++)
-                lights.Add((key, !light.IsArea ? light : light with
+            {
+                var sample = !light.IsArea ? light : light with
                 {
                     Position = light.Position + side * ((part & 1) - .5f) + rise * ((part >> 1) - .5f), Intensity = light.Intensity / 4
-                }));
-            Contents.Add(new(key, light.Position - new Vector3(light.Range), light.Position + new Vector3(light.Range), true));
+                };
+                lights.Add((key, sample));
+                // Direct tests the range from each sample. An edit must invalidate all four volumes.
+                low = Vector3.Min(low, sample.Position);
+                high = Vector3.Max(high, sample.Position);
+            }
+            Contents.Add(new(key, low - new Vector3(light.Range), high + new Vector3(light.Range), true));
         }
         _lights = [.. lights.OrderBy(l => l.Key).Select(l => (l.Light, l.Light.IsAimed ? Vector3.Normalize(l.Light.Direction) : default,
             l.Light.InnerCosine, l.Light.OuterCosine))];
@@ -202,7 +215,12 @@ internal sealed class LightTracer
         private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         public Hasher Bytes(ReadOnlySpan<byte> bytes) { _hash.AppendData(bytes); return this; }
         public Hasher Add<T>(T value) where T : unmanaged => Bytes(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in value)));
-        public UInt128 Finish() => MemoryMarshal.Read<UInt128>(_hash.GetHashAndReset());
+        public UInt128 Finish()
+        {
+            Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+            _hash.GetHashAndReset(digest);
+            return MemoryMarshal.Read<UInt128>(digest);
+        }
         public void Dispose() => _hash.Dispose();
     }
 
@@ -430,7 +448,7 @@ internal sealed class LightTracer
     /// Light one path collects: what the ray sees, then the direct light at each surface it visits.
     /// Marks the space it looked at.
     /// </summary>
-    public Vector3 Path(Vector3 origin, Vector3 direction, int bounces, ref uint random, LightVoxels voxels, out float distance, out bool back)
+    public Vector3 Path(Vector3 origin, Vector3 direction, int bounces, ref uint random, LightVoxels? voxels, out float distance, out bool back)
     {
         Vector3 sum = default, through = Vector3.One;
         distance = float.PositiveInfinity;
@@ -438,7 +456,7 @@ internal sealed class LightTracer
         for (int bounce = 0; ; bounce++)
         {
             bool found = Trace(origin, direction, float.MaxValue, false, out var hit);
-            voxels.Mark(origin, direction, found ? hit.T : float.PositiveInfinity);
+            voxels?.Mark(origin, direction, found ? hit.T : float.PositiveInfinity);
             if (bounce == 0 && found) (distance, back) = (hit.T, hit.Back && !Items[_triangles[hit.Triangle].Item].Look.DoubleSided);
             if (!found) return sum + Limit(through * Sky(direction));
             var (albedo, emissive, normal) = Shade(hit);
@@ -456,7 +474,7 @@ internal sealed class LightTracer
                 through /= keep;
             }
             origin = p;
-            direction = Hemisphere(normal, Next(ref random), Next(ref random));
+            direction = Hemisphere(normal, Frame(normal), Next(ref random), Next(ref random));
         }
 
         // A tiny, very bright patch found by one path in hundreds would leave a spot.
@@ -474,14 +492,14 @@ internal sealed class LightTracer
     }
 
     // Direct irradiance over pi, in the units of lit.frag.
-    private Vector3 Direct(Vector3 p, Vector3 n, LightVoxels voxels)
+    private Vector3 Direct(Vector3 p, Vector3 n, LightVoxels? voxels)
     {
         Vector3 sum = default;
         float nl = Vector3.Dot(n, _sun);
         if (nl > 0)
         {
             bool blocked = Trace(p, _sun, float.MaxValue, true, out var hit);
-            voxels.Mark(p, _sun, blocked ? hit.T : float.PositiveInfinity);
+            voxels?.Mark(p, _sun, blocked ? hit.T : float.PositiveInfinity);
             if (!blocked) sum += _sunLight * nl;
         }
         foreach (ref readonly var entry in _lights.AsSpan())
@@ -504,23 +522,25 @@ internal sealed class LightTracer
                 amount *= s * s * (3 - 2 * s);
             }
             if (amount <= 0) continue;
+            var color = light.Intensity;
+            if (light.Pattern != null && (color *= light.Pattern.Toward(light, -l)) == default) continue;
             bool blocked = Trace(p, l, d, true, out var hit);
-            voxels.Mark(p, l, blocked ? hit.T : d);
-            if (!blocked) sum += light.Intensity * amount;
+            voxels?.Mark(p, l, blocked ? hit.T : d);
+            if (!blocked) sum += color * amount;
         }
         return sum;
     }
 
     /// <summary>A cosine-weighted direction around a normal from two numbers in [0,1).</summary>
-    public static Vector3 Hemisphere(Vector3 n, float a, float b)
+    public static Vector3 Hemisphere(Vector3 n, (Vector3 X, Vector3 Y) frame, float a, float b)
     {
         float r = MathF.Sqrt(a), z = MathF.Sqrt(1 - a);
         var (sin, cos) = MathF.SinCos(MathF.Tau * b);
-        var (x, y) = Frame(n);
+        var (x, y) = frame;
         return Vector3.Normalize(x * (r * cos) + y * (r * sin) + n * MathF.Max(z, 1e-3f));
     }
 
-    private static (Vector3 X, Vector3 Y) Frame(Vector3 n)
+    public static (Vector3 X, Vector3 Y) Frame(Vector3 n)
     {
         var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(n.Y) < .9f ? Vector3.UnitY : Vector3.UnitX, n));
         return (x, Vector3.Cross(n, x));
@@ -551,22 +571,37 @@ internal sealed class LightVoxels(float size, Vector3 min, Vector3 max)
     {
         // Clip to the traced space. Rays can start outside it when a probe does.
         float near = 0, far = distance;
-        for (int i = 0; i < 3; i++)
+        if (Vector3.GreaterThanOrEqualAll(Vector3.Abs(direction), new Vector3(1e-12f)))
         {
-            if (MathF.Abs(direction[i]) < 1e-12f)
+            var a = (min - origin) / direction;
+            var b = (max - origin) / direction;
+            var low = Vector3.Min(a, b);
+            var high = Vector3.Max(a, b);
+            near = MathF.Max(0, MathF.Max(low.X, MathF.Max(low.Y, low.Z)));
+            far = MathF.Min(distance, MathF.Min(high.X, MathF.Min(high.Y, high.Z)));
+        }
+        else
+        {
+            // Parallel to a slab. Avoid dividing by zero, including on its faces.
+            for (int i = 0; i < 3; i++)
             {
-                if (origin[i] < min[i] || origin[i] > max[i]) return;
-                continue;
+                if (MathF.Abs(direction[i]) < 1e-12f)
+                {
+                    if (origin[i] < min[i] || origin[i] > max[i]) return;
+                    continue;
+                }
+                float a = (min[i] - origin[i]) / direction[i], b = (max[i] - origin[i]) / direction[i];
+                near = MathF.Max(near, MathF.Min(a, b));
+                far = MathF.Min(far, MathF.Max(a, b));
             }
-            float a = (min[i] - origin[i]) / direction[i], b = (max[i] - origin[i]) / direction[i];
-            near = MathF.Max(near, MathF.Min(a, b));
-            far = MathF.Min(far, MathF.Max(a, b));
         }
         if (!(near <= far)) return;
         var p = (origin + direction * near) * _inverse;
         var q = (origin + direction * far) * _inverse;
         int x = Floor(p.X), y = Floor(p.Y), z = Floor(p.Z);
         int ex = Floor(q.X), ey = Floor(q.Y), ez = Floor(q.Z);
+        Set(x, y, z);
+        if (x == ex && y == ey && z == ez) return;
         int sx = ex > x ? 1 : -1, sy = ey > y ? 1 : -1, sz = ez > z ? 1 : -1;
         var d = q - p;
         float dx = d.X != 0 ? MathF.Abs(1 / d.X) : float.PositiveInfinity, dy = d.Y != 0 ? MathF.Abs(1 / d.Y) : float.PositiveInfinity,
@@ -576,7 +611,6 @@ internal sealed class LightVoxels(float size, Vector3 min, Vector3 max)
         float tz = d.Z == 0 ? float.PositiveInfinity : MathF.Abs((sz > 0 ? z + 1 - p.Z : p.Z - z) * dz);
         // Step exactly as many cells as separate the ends, so rounding cannot run past them.
         int nx = Math.Abs(ex - x), ny = Math.Abs(ey - y), nz = Math.Abs(ez - z);
-        Set(x, y, z);
         while (nx + ny + nz > 0)
         {
             if (nx > 0 && (tx <= ty || ny == 0) && (tx <= tz || nz == 0)) { x += sx; tx += dx; nx--; }

@@ -38,7 +38,8 @@ If a scene draws with a pipeline that is still being built, that frame waits for
 
 - Prepare a scene as the game would draw it: the same effects, materials, lights and quality. Batches behind the camera and lamps out of view count too, and so do moving shadow casters and camera cuts. A batch without instances and a material that is not in the scene do not.
 - The order of the looks does not matter. A plain title before a game with reflections, lamps or rain adds no lit programs of its own, because the richer ones draw it too. This holds until the first `BuildPrepared`.
-- Water and glass that see through to the world behind them change the lit programs of the whole frame when they appear. Prepare one scene that holds them. It then also covers views without them.
+- If one look has rain and another has lamps, the same material can draw both and a rainy night with the lamps on. Before compilation the renderer combines features that already have runtime checks. It keeps the other choices separate, including sun texture dimensions, lightmaps, depth state, target formats and sample counts. A program already building or in use keeps its specialization.
+- Water and glass that see through to the world behind them need a copy of the opaque scene. Prepare one look that holds them. The transparent programs can then also draw views without refraction. Opaque draws leave transmission out.
 - With `CompactGeometry`, a terrain grid that moves between two levels has other pipelines than one that stands still. Preparing a `Terrain` in either state covers both.
 - With `SunShadows.ReuseTiles`, every lit program exists twice: with and without a second layer of sun depth for what moves. `LayeredDepth = false` copies the static depth instead and needs only one.
 - HDR and multisampling change the lit programs. If the game can turn `HdrExposure` or `Temporal` on and off, prepare a scene for each.
@@ -47,7 +48,9 @@ If a scene draws with a pipeline that is still being built, that frame waits for
 
 `BuiltPipelines` lists every pipeline built so far by name, with its time and whether it was prepared. Compare its length before and after a change to see what the change needed: `lit (rgba16f, Cascades + CloudShadows + Weather)` names the program, its target format and the features it keeps. The [frame trace](frame-traces.md) names the pipelines that slowed a frame down.
 
-Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on while pipelines build, and that a menu between lit frames, prepared weather, a turning camera and a change of antialiasing build nothing in play.
+Two builds with the same name can bind different textures or vertex layouts. Compare `FragmentSignature` and `VertexSignature` to distinguish them. Each texture slot uses one bit in each of four 16-bit masks, from low to high for unfilterable, volume, multisampled and depth array textures. The vertex signature also includes the geometry layout. Read `Drawn` from the list after playing to find builds that no draw bound. A native cache hit has no new build record.
+
+Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on while pipelines build, and that a menu between lit frames, prepared weather, a turning camera and a change of antialiasing build nothing in play. [The web check](../tests/shader-stalls-web.cs) compares the exported game's prepared transitions with fresh native captures. [The route benchmark](progress/2026-12-27-scale-06-shaders.md) reports compile counts and frame times for Courtyard and Undercroft.
 
 ### Let the standard hosts do it
 
@@ -155,7 +158,7 @@ In the browser, `renderer.pipelines()` returns the page's counters and `renderer
 
 ## Measure first use
 
-[tests/pipeline-cache-smoke.cs](../tests/pipeline-cache-smoke.cs) draws a courtyard that adds one feature per step: lit materials, sun cascades, shadowed point and spot lights, ambient occlusion, screen reflections, temporal anti-aliasing, bloom, exposure and grading, depth of field, motion blur, fog with cloud shadows, rain and a project surface shader. The first frame of each step is the first use of that feature's pipelines. The test prints the time of each first frame with a cold and a warm cache on Lavapipe and on SwiftShader in Chromium. It also checks that a warm run compiles nothing and draws identical pixels, that an edited surface shader recompiles only its own pipelines, that the stale entries are pruned, that a changed driver stamp discards the cache, and that a run which prepares every step compiles nothing when it draws them.
+[tests/pipeline-cache-smoke.cs](../tests/pipeline-cache-smoke.cs) draws lit geometry, then adds a custom surface shader. This isolates the pipelines that should change after a shader edit from those that should stay cached. The first frame of each step is the first use of that feature's pipelines. The test prints the time of each first frame with a cold and a warm cache on Lavapipe and on SwiftShader in Chromium. It also checks that a warm run compiles nothing and draws identical pixels, that an edited surface shader recompiles only its own pipelines, that the stale entries are pruned, that a changed driver stamp discards the cache, and that a run which prepares every step compiles nothing when it draws them.
 
 Software rasterizers compile slowly, so they show the stall clearly, but they cannot qualify hardware. On a GPU, run the smoke test or compare `compiled` and `compileMs` in a profile of the first frames, cold and warm.
 

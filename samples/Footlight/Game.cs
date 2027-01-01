@@ -177,15 +177,26 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         _stage ??= new(Rig);
         _stage.Pose.Blend(_before, _bones, _shapesBefore, _shapes, blend);
         // A cut happens on its tick, so the frames before it still belong to the old shot.
+        float tick = MathF.Max(0, Tick - 1 + blend);
         int shot = Shots.Length - 1;
-        while (shot > 0 && Tick <= Shots[shot].Tick) shot--;
-        float seconds = MathF.Max(0, Tick - 1 + blend) * Dt;
+        while (shot > 0 && tick < Shots[shot].Tick) shot--;
+        float seconds = tick * Dt;
         var (start, side, height, distance, aim, drift) = Shots[shot];
         float angle = side + drift * (seconds - start * Dt) / 4;
         var eye = new Vector3(distance * Sin(angle), height, .07f + distance * Cos(angle));
+        // Keep the top of the knitted cap and both shoulders in the close shots. On a phone,
+        // preserve enough horizontal space for the turns towards the audience.
+        float frame = Max(.184f, .145f / aspect);
+        float lens = 2 * Atan(Max(Tan(.25f), frame / distance));
         string? words = null;
+        float opacity = 0;
         foreach (var line in Lines)
-            if (Tick >= line.Tick && Tick < line.Tick + line.Seconds * 60 + 24) words = line.Text;
-        return _stage.Draw(new(eye, new(0, aim, .07f), .5f), aspect, seconds, shot, words);
+        {
+            float age = tick - line.Tick, left = line.Seconds * 60 + 24 - age;
+            if (age < 0 || left < 0) continue;
+            words = line.Text;
+            opacity = Storyteller.Ease(0, 1, Min(age / 5, left / 10));
+        }
+        return _stage.Draw(new(eye, new(0, aim + .006f, .07f), lens), aspect, seconds, shot, words, opacity);
     }
 }

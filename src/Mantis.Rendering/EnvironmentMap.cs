@@ -133,12 +133,15 @@ public sealed class EnvironmentMap
         public Filter(int size, int samples, int width, int height)
         {
             (_width, _height) = (width, height);
-            _template = Bake(1, 1, [Vector3.Zero], size, samples);
+            // Map replaces all seven rows of radiance. Only the BRDF depends on the
+            // sample sequence alone, so there is no panorama to filter here.
+            _template = new EnvironmentMap(size);
+            var sequence = Hammersley(samples);
+            _template.IntegrateBrdf(sequence, new Vector3[samples], default);
             _normals = new Vector3[6 * (size + 2) * (size + 2)];
             for (int face = 0, i = 0; face < 6; face++)
                 for (int y = -1; y <= size; y++)
                     for (int x = -1; x <= size; x++) _normals[i++] = Direction(face, (2 * x + 1f) / size - 1, (2 * y + 1f) / size - 1);
-            var sequence = Hammersley(samples);
             for (int row = 1; row <= 6; row++)
             {
                 bool diffuse = row == 6;
@@ -151,7 +154,8 @@ public sealed class EnvironmentMap
                 }
                 float total = diffuse ? kernel.Count : kernel.Sum(l => l.Z);
                 _weights[row - 1] = [.. kernel.Select(l => (diffuse ? 1 : l.Z) / total)];
-                var taps = new List<int>();
+                var taps = new int[checked(_normals.Length * kernel.Count)];
+                int at = 0;
                 foreach (var n in _normals)
                 {
                     var up = MathF.Abs(n.Y) > .999f ? Vector3.UnitZ : Vector3.UnitY;
@@ -162,10 +166,10 @@ public sealed class EnvironmentMap
                         var d = tangent * l.X + bitangent * l.Y + n * l.Z;
                         int x = (int)((.5f + MathF.Atan2(d.Z, d.X) / MathF.Tau) * width);
                         int y = (int)((.5f - MathF.Asin(Math.Clamp(d.Y, -1, 1)) / MathF.PI) * height);
-                        taps.Add(Math.Clamp(y, 0, height - 1) * width + Math.Clamp(x, 0, width - 1));
+                        taps[at++] = Math.Clamp(y, 0, height - 1) * width + Math.Clamp(x, 0, width - 1);
                     }
                 }
-                _taps[row - 1] = [.. taps];
+                _taps[row - 1] = taps;
             }
         }
 
@@ -220,8 +224,9 @@ public sealed class EnvironmentMap
         public EnvironmentMap Map(ReadOnlySpan<Vector3> light)
         {
             var map = new EnvironmentMap(_template.Size);
-            _template.Pixels.CopyTo(map.Pixels, 0);
             int pitch = map.Size + 2, at = 0;
+            int brdf = Rows * pitch * map.Width * 4;
+            _template.Pixels.AsSpan(brdf).CopyTo(map.Pixels.AsSpan(brdf));
             for (int row = 0; row < Rows; row++)
                 for (int face = 0; face < 6; face++)
                     for (int y = -1; y <= map.Size; y++)
@@ -233,6 +238,7 @@ public sealed class EnvironmentMap
                             map.Pixels[offset] = (Half)color.X;
                             map.Pixels[offset + 1] = (Half)color.Y;
                             map.Pixels[offset + 2] = (Half)color.Z;
+                            map.Pixels[offset + 3] = (Half)1;
                         }
                     }
             return map;

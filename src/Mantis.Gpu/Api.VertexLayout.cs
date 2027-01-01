@@ -71,24 +71,32 @@ public static unsafe partial class Api
         };
     }
 
-    // The vertex module for a layout with a reference for the caller, compiled on first use and kept with the device.
+    // The vertex module for the layouts in a signature with a reference for the caller, compiled on first use and kept with the device.
     // Builder threads call this too.
-    private static nint LoadVertexModule(Pipeline pipeline, GPUVertexLayout layout, out double ms)
+    private static nint LoadVertexModule(Pipeline pipeline, ulong signature, out double ms)
     {
         var (device, shader) = (pipeline.Device, pipeline.Vertex);
-        if (layout == GPUVertexLayout.Full) return LoadModule(device, shader, out ms);
+        var (layout, instances) = (LayoutOf(signature), InstancesOf(signature));
+        if (layout == GPUVertexLayout.Full && instances == GPUInstanceLayout.Full) return LoadModule(device, shader, out ms);
         var code = shader.Code ??= device.Cache is { } cache && shader.Hash is { } hash ? File.ReadAllBytes(ShaderPath(cache, hash))
             : throw new InvalidOperationException("The text of a vertex shader is missing.");
-        var key = (shader.Hash ?? Hash(code), layout);
+        var key = (shader.Hash ?? Hash(code), layout, instances);
         ShaderSource? source;
         bool added = false;
         lock (device.CompactModules)
             if (added = !device.CompactModules.TryGetValue(key, out source))
                 device.CompactModules.Add(key, source = new(
-                    () => Encoding.UTF8.GetBytes(CompactVertexShader(Encoding.UTF8.GetString(code), layout)), null) { Recorded = true });
+                    () =>
+                    {
+                        string text = Encoding.UTF8.GetString(code);
+                        if (layout != GPUVertexLayout.Full) text = CompactVertexShader(text, layout);
+                        if (instances != GPUInstanceLayout.Full)
+                            text = IndexedInstanceShader(text, instances, 2 * shader.Samplers, pipeline.Attributes, pipeline.Buffers);
+                        return Encoding.UTF8.GetBytes(text);
+                    }, null) { Recorded = true });
         // The recipe names the original text, which nothing compiles when every mesh is compact.
-        if (added && device.Cache is { } store && shader.Hash is { } text)
-            lock (store.Modules) StoreText(device, store, text, code);
+        if (added && device.Cache is { } store && shader.Hash is { } original)
+            lock (store.Modules) StoreText(device, store, original, code);
         return source!.Load(device, out ms);
     }
 
