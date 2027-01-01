@@ -15,12 +15,12 @@ internal static class Paint
     public const float Splash = 15, Sparks = 34, Dab = 9;
     private static readonly ShaderMaterial Ink = Assets.Load(typeof(ProjectGame).Assembly).Surface("blade_rim").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None, Fog = false });
     private static readonly PbrMaterial Thick = new(Vector4.One, 0, .75f), Iron = new(new(.80f, .84f, .86f, 1), 0, .8f);
-    private static readonly Mesh[] Blots = [Blot(1), Blot(2), Blot(3)];
+    internal static readonly Mesh[] Blots = [Blot(1), Blot(2), Blot(3)];
     // Sparks cool from almost white over gold to red. Each heat is a mesh of its own, and a spark goes from one to the next.
     private static readonly Mesh[] Heats = [Drawn(new(.95f, .80f, .52f, 1), new(.15f, .070f, .012f)), Drawn(new(.80f, .42f, .08f, 1), new(.17f, .058f, .006f)), Drawn(new(.50f, .13f, .03f, 1), new(.07f, .012f, .002f))];
     private static readonly Mesh Stroke = Dabbed(), Light = Drawn(new(.98f, .92f, .74f, 1), new(.42f, .29f, .11f));
     /// <summary>For the loading bar.</summary>
-    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Heats, Light, Stroke, Earth, Pale_, Blots[0].WithShading(Ink)];
+    public static IEnumerable<Mesh> Meshes => [.. Blots, .. Heats, Light, Stroke, Give.Gash, Earth, Pale_, Blots[0].WithShading(Ink)];
     /// <summary>The same ink around a body that bends, for the loading bar.</summary>
     public static Mesh Inked(Mesh mesh) => mesh.WithShading(Ink);
 

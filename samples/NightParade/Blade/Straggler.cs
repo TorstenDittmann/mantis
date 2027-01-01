@@ -127,6 +127,7 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
         if (answer == Answer.Miss && h.Dodging && Mood == Alone.Fights && Stroke != 2) { if (Stroke == Long) (Stroke, Ticks, _hit, _low) = (2, Winds[2] - 30, false, true); else _long = true; return; }
         if (answer == Answer.Parried) { Answered++; w.Cue("wood", on, 1); if (Stroke == Long) { (Stroke, Ticks, _hit, _low) = (2, Winds[2] - 24, false, true); return; } if (Mood == Alone.Fights) { _long = true; _way = Scale(Right(Ahead), Age % 2 * 2 - 1); _rest = 66; var rest = _rest; Go(Alone.Reels); _rest = rest; } } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); else if (answer == Answer.Blocked) w.Cue("wood", on, .8f);
     }
+    public override Blade.Coat Wears(int part) => part == Shaft ? Blade.Coat.Wood : Blade.Coat.Plate;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Stands) return 0; Struck_ = (Age, at); w.Cue("wood", at, .7f); w.Facts["road.lost"] = "struck"; _meant = true;
