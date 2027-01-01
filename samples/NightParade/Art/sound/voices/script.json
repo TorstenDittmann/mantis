@@ -550,6 +550,13 @@
   "how": "serious, exact, looking at the sea"
  },
  {
+  "id": "103d1d78",
+  "who": "isa",
+  "says": "I turn them when they come in.",
+  "text": "“I turn them when they come in,” says Isa.",
+  "how": "short, quiet, looking at the wall"
+ },
+ {
   "id": "4b62be05",
   "who": "isa",
   "says": "It is full. Then she has read the star. Close the eighth for me, the needle is still in it.",
@@ -2706,6 +2713,13 @@
   "text": "“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away."
  },
  {
+  "id": "a4a0b605",
+  "who": "boatman",
+  "says": "Home.",
+  "text": "“Home,” says somebody down on the sand.",
+  "how": "breathing out, tired, relieved"
+ },
+ {
   "id": "e9418ac4",
   "who": "-",
   "says": "The hunter.",
@@ -2864,6 +2878,62 @@
   "says": "Ask him for me whether it was the flag.",
   "text": "“Ask him for me whether it was the flag,” he whispers.",
   "how": "whispering"
+ },
+ {
+  "id": "3a8d0650",
+  "who": "monk-broom-aloud",
+  "says": "He was wrong about the flag. I told him so. Loudly!",
+  "text": "“He was wrong about the flag,” says the monk with the broom. “I told him so. Loudly!”",
+  "how": "proud, aloud, almost laughing"
+ },
+ {
+  "id": "30b4a4ea",
+  "who": "monk-broom-aloud",
+  "says": "You are standing in my leaves. Stay there. It annoys him.",
+  "text": "“You are standing in my leaves,” he says. “Stay there. It annoys him.”",
+  "how": "pleased, aloud"
+ },
+ {
+  "id": "1b727586",
+  "who": "monk-cook-aloud",
+  "says": "Too much salt. The youngest told me. To my face!",
+  "text": "“Too much salt,” says the cook. “The youngest told me. To my face!”",
+  "how": "indignant and proud, aloud"
+ },
+ {
+  "id": "1646376f",
+  "who": "monk-cook-aloud",
+  "says": "I think it is good. We are still talking about it.",
+  "text": "“I think it is good,” he says. “We are still talking about it.”",
+  "how": "content, aloud"
+ },
+ {
+  "id": "fbd75cd9",
+  "who": "monk-old-aloud",
+  "says": "I said no this morning. It was only about the tea.",
+  "text": "“I said no this morning,” says the old monk. “It was only about the tea.”",
+  "how": "secretly delighted, aloud"
+ },
+ {
+  "id": "3d01b89a",
+  "who": "monk-old-aloud",
+  "says": "I take it back. No. I do not.",
+  "text": "“I take it back,” he says. “No. I do not.”",
+  "how": "thinks about it, then decides, aloud"
+ },
+ {
+  "id": "27e50afd",
+  "who": "monk-young-aloud",
+  "says": "Four hundred and twelve. The old one says eleven.",
+  "text": "“Four hundred and twelve,” says the youngest, and moves a bead. “The old one says eleven.”",
+  "how": "sure of himself, aloud"
+ },
+ {
+  "id": "f0ca59a7",
+  "who": "monk-young-aloud",
+  "says": "It was the wind. Tomorrow I say it was the flag.",
+  "text": "“It was the wind,” he says. “Tomorrow I say it was the flag.”",
+  "how": "proud, aloud"
  },
  {
   "id": "007845be",
@@ -4303,10 +4373,10 @@
   "how": "soft, whispering"
  },
  {
-  "id": "c8cab0ed",
+  "id": "4343b479",
   "who": "-",
-  "says": "One for each child of the tea and of the silk. The small green one was born in the rain.",
-  "text": "“One for each child of the tea and of the silk. The small green one was born in the rain.”"
+  "says": "One for each night on which nobody was fetched. Ropes are in the box.",
+  "text": "“One for each night on which nobody was fetched. Ropes are in the box.”"
  },
  {
   "id": "7c6b0dca",
