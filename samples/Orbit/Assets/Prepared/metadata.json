@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "8545703320a426d451ed39492e36cc455dad36b29650cd462dc7f25ed3537e51",
+  "fingerprint": "549172aa3676ea43984cf5ca01b238d6108ff6a9ad01d7d678ceb4defe95a2b7",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original Mantis demonstration, MIT. Shader primitives adapted from vgpu.sh (MIT).",
@@ -12,8 +12,8 @@
     }
   },
   "files": {
-    "Prepared/d4d04d1d86db52b61bb9a824c100d77ad428b4d5839e98c2d9f898b1cb31d66a.surface": "c4fde92c3bc80afa0e1766ac0f6296dd71833a609b063edaeb7e6669745d976a",
-    "manifest.json": "bf23e3211cd11326b892118699af88e17c277725c8939cd5134d11d97c5c98b2"
+    "Prepared/6bbae00135ff6dfd595a2fcebf2b41deefa324ca439859266172c9a45145b1fc.surface": "c4fde92c3bc80afa0e1766ac0f6296dd71833a609b063edaeb7e6669745d976a",
+    "manifest.json": "ba2948132cd09afa5f147dcdf802fc9bc86856761fbdf1e06a1d4cd10c2292b3"
   },
   "toolVersion": "0.4",
   "target": "universal"

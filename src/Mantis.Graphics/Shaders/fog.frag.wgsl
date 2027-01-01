@@ -876,7 +876,7 @@ fn phase_u0028_f1_u003b_f1_u003b(g: ptr<function, f32>, c_3: ptr<function, f32>)
     return ((1f - (_e316 * _e317)) / ((12.566371f * _e320) * sqrt(_e322)));
 }
 
-fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<function, vec2<i32>>, patternUv: ptr<function, vec2<f32>>, patternSize: ptr<function, i32>, patternPlain: ptr<function, bool>) -> vec3<f32> {
+fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<function, vec2<i32>>, patternSpot: ptr<function, vec2<f32>>, patternMip: ptr<function, i32>, patternPlain: ptr<function, bool>) -> vec3<f32> {
     var patternCount: i32;
     var patternAt: vec2<f32>;
     var patternEntry: vec2<i32>;
@@ -887,9 +887,9 @@ fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<f
     var patternGreen: vec4<f32>;
     var patternBlue: vec4<f32>;
 
-    let _e317 = (*patternSize);
+    let _e317 = (*patternMip);
     patternCount = (256i >> u32(_e317));
-    let _e320 = (*patternUv);
+    let _e320 = (*patternSpot);
     let _e324 = patternCount;
     patternAt = ((clamp(_e320, vec2(0f), vec2(1f)) * f32((_e324 - 1i))) + vec2(0.5f));
     let _e330 = patternAt;
@@ -898,9 +898,9 @@ fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<f
     let _e336 = patternAt;
     let _e337 = patternEntry;
     patternPart = (_e336 - vec2<f32>(_e337));
-    let _e340 = (*patternSize);
+    let _e340 = (*patternMip);
     if (_e340 > 0i) {
-        let _e342 = (*patternSize);
+        let _e342 = (*patternMip);
         let _e347 = patternEntry;
         patternEntry = (_e347 + vec2<i32>(256i, (256i - (512i >> u32(_e342)))));
     }
@@ -955,14 +955,14 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
     var patternY: vec2<f32>;
     var patternAhead: f32;
     var patternKind: i32;
-    var patternUv_1: vec2<f32>;
+    var patternSpot_1: vec2<f32>;
     var patternBlur: f32;
     var patternFar: f32;
     var patternOut: f32;
     var local_13: f32;
     var patternLine: vec3<f32>;
     var patternTurn: f32;
-    var patternSize_1: f32;
+    var patternMip_1: f32;
     var patternSharp: i32;
     var patternMix: f32;
     var patternCorner_1: vec2<i32>;
@@ -1019,7 +1019,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         patternFlat = (_e384 / vec2(_e383));
         let _e388 = patternFlat[0u];
         let _e390 = patternFlat[1u];
-        patternUv_1 = (vec2(0.5f) + (vec2<f32>(_e388, -(_e390)) * 0.5f));
+        patternSpot_1 = (vec2(0.5f) + (vec2<f32>(_e388, -(_e390)) * 0.5f));
         let _e396 = patternX;
         let _e397 = patternFlat;
         let _e398 = (*dx);
@@ -1054,7 +1054,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         let _e441 = local_13;
         let _e442 = patternAhead;
         let _e444 = patternFar;
-        patternUv_1 = vec2<f32>(_e441, (acos(clamp((-(_e442) / _e444), -1f, 1f)) / 3.1415927f));
+        patternSpot_1 = vec2<f32>(_e441, (acos(clamp((-(_e442) / _e444), -1f, 1f)) / 3.1415927f));
         let _e450 = (*ray_2);
         let _e451 = patternFar;
         patternLine = (_e450 / vec3(_e451));
@@ -1081,10 +1081,10 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         patternBlur = (max(dot(_e476, _e477), dot(_e479, _e480)) / (_e483 * _e484));
     }
     let _e487 = patternBlur;
-    patternSize_1 = clamp((0.5f * log2(max((_e487 * 65025f), 1f))), 0f, 7f);
-    let _e493 = patternSize_1;
+    patternMip_1 = clamp((0.5f * log2(max((_e487 * 65025f), 1f))), 0f, 7f);
+    let _e493 = patternMip_1;
     patternSharp = i32(_e493);
-    let _e495 = patternSize_1;
+    let _e495 = patternMip_1;
     let _e496 = patternSharp;
     patternMix = (_e495 - f32(_e496));
     let _e499 = patternPlace;
@@ -1093,7 +1093,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
     patternPlain_1 = ((_e502 & 2i) != 0i);
     let _e505 = patternCorner_1;
     param_20 = _e505;
-    let _e506 = patternUv_1;
+    let _e506 = patternSpot_1;
     param_21 = _e506;
     let _e507 = patternSharp;
     param_22 = _e507;
@@ -1108,7 +1108,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         let _e516 = patternSharp;
         let _e518 = patternCorner_1;
         param_24 = _e518;
-        let _e519 = patternUv_1;
+        let _e519 = patternSpot_1;
         param_25 = _e519;
         param_26 = (_e516 + 1i);
         let _e520 = patternPlain_1;

@@ -381,12 +381,12 @@ vec2 areaNearest(vec3 from, vec3 ray, vec3 side, vec3 rise) {
 }
 
 // Shared with lit.frag. One version of a lamp's pattern at a place from 0 to 1. Each texel holds four neighbors. See LampPattern.Tile.
-vec3 patternLevel(ivec2 patternCorner, vec2 patternUv, int patternSize, bool patternPlain) {
-    int patternCount = 256 >> patternSize;
-    vec2 patternAt = clamp(patternUv, 0., 1.) * float(patternCount - 1) + .5;
+vec3 patternLevel(ivec2 patternCorner, vec2 patternSpot, int patternMip, bool patternPlain) {
+    int patternCount = 256 >> patternMip;
+    vec2 patternAt = clamp(patternSpot, 0., 1.) * float(patternCount - 1) + .5;
     ivec2 patternEntry = min(ivec2(patternAt), ivec2(patternCount - 1));
     vec2 patternPart = patternAt - vec2(patternEntry);
-    if (patternSize > 0) patternEntry += ivec2(256, 256 - (512 >> patternSize));
+    if (patternMip > 0) patternEntry += ivec2(256, 256 - (512 >> patternMip));
     vec4 patternFour = texelFetch(localLightData, patternCorner + patternEntry, 0);
     vec4 patternShare = vec4((1. - patternPart.x) * (1. - patternPart.y), patternPart.x * (1. - patternPart.y),
         (1. - patternPart.x) * patternPart.y, patternPart.x * patternPart.y);
@@ -409,20 +409,20 @@ vec3 lampPattern(int patternRecord, vec3 patternAxis, vec3 ray, vec3 dx, vec3 dy
     vec2 patternX = vec2(dot(dx, patternRight), dot(dx, patternRise));
     vec2 patternY = vec2(dot(dy, patternRight), dot(dy, patternRise));
     float patternAhead = dot(ray, patternAxis);
-    vec2 patternUv;
+    vec2 patternSpot;
     float patternBlur;
     int patternKind = int(patternPlace.z);
     if ((patternKind & 1) == 0) {
         if (patternAhead <= 1e-5) return vec3(0.);
         patternFlat /= patternAhead;
-        patternUv = .5 + .5 * vec2(patternFlat.x, -patternFlat.y);
+        patternSpot = .5 + .5 * vec2(patternFlat.x, -patternFlat.y);
         patternX = .5 * (patternX - patternFlat * dot(dx, patternAxis)) / patternAhead;
         patternY = .5 * (patternY - patternFlat * dot(dy, patternAxis)) / patternAhead;
         patternBlur = max(dot(patternX, patternX), dot(patternY, patternY));
     } else {
         // Turns around the axis, and down from the side behind the lamp.
         float patternFar = max(length(ray), 1e-5), patternOut = length(patternFlat);
-        patternUv = vec2(patternOut > 1e-6 * patternFar ? fract(atan(patternFlat.x, patternFlat.y) / 6.283185307179586) : 0.,
+        patternSpot = vec2(patternOut > 1e-6 * patternFar ? fract(atan(patternFlat.x, patternFlat.y) / 6.283185307179586) : 0.,
             acos(clamp(-patternAhead / patternFar, -1., 1.)) / 3.141592653589793);
         vec3 patternLine = ray / patternFar;
         dx -= patternLine * dot(dx, patternLine);
@@ -430,14 +430,14 @@ vec3 lampPattern(int patternRecord, vec3 patternAxis, vec3 ray, vec3 dx, vec3 dy
         float patternTurn = 3.141592653589793 * patternFar * clamp(2. * patternOut / patternFar, .5, 1.);
         patternBlur = max(dot(dx, dx), dot(dy, dy)) / (patternTurn * patternTurn);
     }
-    float patternSize = clamp(.5 * log2(max(patternBlur * 65025., 1.)), 0., 7.);
-    int patternSharp = int(patternSize);
-    float patternMix = patternSize - float(patternSharp);
+    float patternMip = clamp(.5 * log2(max(patternBlur * 65025., 1.)), 0., 7.);
+    int patternSharp = int(patternMip);
+    float patternMix = patternMip - float(patternSharp);
     ivec2 patternCorner = ivec2(patternPlace.xy);
     bool patternPlain = (patternKind & 2) != 0;
-    vec3 patternLight = patternLevel(patternCorner, patternUv, patternSharp, patternPlain);
+    vec3 patternLight = patternLevel(patternCorner, patternSpot, patternSharp, patternPlain);
     if (patternMix > 0. && patternSharp < 7)
-        patternLight = mix(patternLight, patternLevel(patternCorner, patternUv, patternSharp + 1, patternPlain), patternMix);
+        patternLight = mix(patternLight, patternLevel(patternCorner, patternSpot, patternSharp + 1, patternPlain), patternMix);
     return patternLight;
 }
 

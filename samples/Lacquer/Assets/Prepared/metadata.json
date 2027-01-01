@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "2ad1af1881cfab37a83ea9e67cdc187e47efd773456beb31bbcba73688b2df31",
+  "fingerprint": "cb056f3cf504a5394589636a1d7db8e283ce4eb6a55464302afcf66a431d8946",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions for Lacquer, MIT",
@@ -17,9 +17,9 @@
     }
   },
   "files": {
-    "Prepared/329a68c7f220293a2b2cec1ad53ad25b6c7c6c8a3e3e022b1f862708223cccd8.surface": "6467bd1749b32d4f9a938dd7301141ed8da7c62cddfdc6192bdff68e3e0cd71f",
-    "Prepared/5b3b654d5c87b9e0d04eb03ea8502be128313a0add364e05272497c2129ab3f0.surface": "d46f3c7d2005512959a5a021589a479b1d72c3ab4d9cc88e8445c9838231df8d",
-    "manifest.json": "fccb87b6f8cfadcc349d31acfc17302b1611c7fc07b020ef6ba9044466ee6965"
+    "Prepared/b706de64f11eaa74d624fdb550a4eaa79d9d4bd462ce8ee3273b4f829862b10b.surface": "b8205ee16a01ea05ee93cfc4b63430b11aba83a88271efca63654d23e26c73ef",
+    "Prepared/f5ce1eca6f50d365fefe7193d8ed5df9e80e1fc70291082fd226ced64b21aedc.surface": "9f1baccce40e572090ad88d65f3971fc2f878e95347ca6ac4e2df88ef7a9c266",
+    "manifest.json": "9de1748704d862c2b8d3adcc4c10f9dac915f02961f9afdf169a4b66783f8485"
   },
   "toolVersion": "0.4",
   "target": "universal"

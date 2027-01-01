@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "cb6b2c20774a421addea8d057a888ca6721657172e61a704e32aaea5f34fd1ee",
+  "fingerprint": "9ac9b8ba0a78daad6b07289633aee054e775a5edf10efb9ca62ea0118062b9ca",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original Mantis art, MIT. Mechanism from Ornithopter. Shader primitives adapted from vgpu.sh (MIT).",
@@ -17,9 +17,9 @@
     }
   },
   "files": {
-    "Prepared/6f6e0490571ee9792af08d5f2da1af9ea7eaccd5733cfb95f1387fbe508db916.surface": "5f949c4bee24f2fd27cd19f67ac47915dd1ca5b6ff508df6462fe4122e7227b5",
-    "Prepared/d14b00c6fc89fba9e57be954a68c18201db87c9876960e96264731c8b7672ab2.surface": "99fa5fe2cfe80a7f608c0d370f9455c6198d60fa45760aa160370e63100693ef",
-    "manifest.json": "14e4b4c1139a93677aa3b98bca6b1f4bbb4527a844526ab543aaa427cbdf5fee"
+    "Prepared/08b79ed9af20fd6a626f868843455f0b4c5c68f44dadf57e4d7ff0beb14cf9bd.surface": "5f949c4bee24f2fd27cd19f67ac47915dd1ca5b6ff508df6462fe4122e7227b5",
+    "Prepared/4d3f017ad6c4893c52c120f8fbc56606330bf3354b410a1fab928751983a3c77.surface": "6c4fdbb41d99d3446cafbcd58a639954ed45cc63a8069a71074c88ab336874f5",
+    "manifest.json": "caf5f608d5d6c48ba7aff89f5a5a54e9a825cb6a3c7bebd59410750a5e76bb96"
   },
   "toolVersion": "0.4",
   "target": "universal"

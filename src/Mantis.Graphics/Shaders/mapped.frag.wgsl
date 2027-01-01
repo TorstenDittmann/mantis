@@ -3845,7 +3845,7 @@ fn localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b
     return mix(mix(mix(_e656, _e657, _e659), mix(_e661, _e662, _e664), _e667), 1f, fract(_e669));
 }
 
-fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<function, vec2<i32>>, patternUv: ptr<function, vec2<f32>>, patternSize: ptr<function, i32>, patternPlain: ptr<function, bool>) -> vec3<f32> {
+fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<function, vec2<i32>>, patternSpot: ptr<function, vec2<f32>>, patternMip: ptr<function, i32>, patternPlain: ptr<function, bool>) -> vec3<f32> {
     var patternCount: i32;
     var patternAt: vec2<f32>;
     var patternEntry: vec2<i32>;
@@ -3856,9 +3856,9 @@ fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<f
     var patternGreen: vec4<f32>;
     var patternBlue: vec4<f32>;
 
-    let _e352 = (*patternSize);
+    let _e352 = (*patternMip);
     patternCount = (256i >> u32(_e352));
-    let _e355 = (*patternUv);
+    let _e355 = (*patternSpot);
     let _e359 = patternCount;
     patternAt = ((clamp(_e355, vec2(0f), vec2(1f)) * f32((_e359 - 1i))) + vec2(0.5f));
     let _e365 = patternAt;
@@ -3867,9 +3867,9 @@ fn patternLevel_u0028_vi2_u003b_vf2_u003b_i1_u003b_b1_u003b(patternCorner: ptr<f
     let _e371 = patternAt;
     let _e372 = patternEntry;
     patternPart = (_e371 - vec2<f32>(_e372));
-    let _e375 = (*patternSize);
+    let _e375 = (*patternMip);
     if (_e375 > 0i) {
-        let _e377 = (*patternSize);
+        let _e377 = (*patternMip);
         let _e382 = patternEntry;
         patternEntry = (_e382 + vec2<i32>(256i, (256i - (512i >> u32(_e377)))));
     }
@@ -3924,14 +3924,14 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
     var patternY: vec2<f32>;
     var patternAhead: f32;
     var patternKind: i32;
-    var patternUv_1: vec2<f32>;
+    var patternSpot_1: vec2<f32>;
     var patternBlur: f32;
     var patternFar: f32;
     var patternOut: f32;
     var local_29: f32;
     var patternLine: vec3<f32>;
     var patternTurn: f32;
-    var patternSize_1: f32;
+    var patternMip_1: f32;
     var patternSharp: i32;
     var patternMix: f32;
     var patternCorner_1: vec2<i32>;
@@ -3988,7 +3988,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         patternFlat = (_e419 / vec2(_e418));
         let _e423 = patternFlat[0u];
         let _e425 = patternFlat[1u];
-        patternUv_1 = (vec2(0.5f) + (vec2<f32>(_e423, -(_e425)) * 0.5f));
+        patternSpot_1 = (vec2(0.5f) + (vec2<f32>(_e423, -(_e425)) * 0.5f));
         let _e431 = patternX;
         let _e432 = patternFlat;
         let _e433 = (*dx);
@@ -4023,7 +4023,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         let _e476 = local_29;
         let _e477 = patternAhead;
         let _e479 = patternFar;
-        patternUv_1 = vec2<f32>(_e476, (acos(clamp((-(_e477) / _e479), -1f, 1f)) / 3.1415927f));
+        patternSpot_1 = vec2<f32>(_e476, (acos(clamp((-(_e477) / _e479), -1f, 1f)) / 3.1415927f));
         let _e485 = (*ray_3);
         let _e486 = patternFar;
         patternLine = (_e485 / vec3(_e486));
@@ -4050,10 +4050,10 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         patternBlur = (max(dot(_e511, _e512), dot(_e514, _e515)) / (_e518 * _e519));
     }
     let _e522 = patternBlur;
-    patternSize_1 = clamp((0.5f * log2(max((_e522 * 65025f), 1f))), 0f, 7f);
-    let _e528 = patternSize_1;
+    patternMip_1 = clamp((0.5f * log2(max((_e522 * 65025f), 1f))), 0f, 7f);
+    let _e528 = patternMip_1;
     patternSharp = i32(_e528);
-    let _e530 = patternSize_1;
+    let _e530 = patternMip_1;
     let _e531 = patternSharp;
     patternMix = (_e530 - f32(_e531));
     let _e534 = patternPlace;
@@ -4062,7 +4062,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
     patternPlain_1 = ((_e537 & 2i) != 0i);
     let _e540 = patternCorner_1;
     param_177 = _e540;
-    let _e541 = patternUv_1;
+    let _e541 = patternSpot_1;
     param_178 = _e541;
     let _e542 = patternSharp;
     param_179 = _e542;
@@ -4077,7 +4077,7 @@ fn lampPattern_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(patternRec
         let _e551 = patternSharp;
         let _e553 = patternCorner_1;
         param_181 = _e553;
-        let _e554 = patternUv_1;
+        let _e554 = patternSpot_1;
         param_182 = _e554;
         param_183 = (_e551 + 1i);
         let _e555 = patternPlain_1;
@@ -4148,12 +4148,12 @@ fn coatLight_u0028_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b_vf3_u003b(a2_1: ptr<fun
     return vec3((((((_e404 * _e405) * _e407) / (_e409 * _e410)) * (0.5f / _e413)) * (0.04f + (0.96f * pow((1f - clamp(dot(_e416, _e417), 0f, 1f)), 5f)))));
 }
 
-fn throughCoat_u0028_f1_u003b_vf3_u003b_vf3_u003b_vf3_u003b(coat: ptr<function, f32>, n_14: ptr<function, vec3<f32>>, v_8: ptr<function, vec3<f32>>, l_3: ptr<function, vec3<f32>>) -> f32 {
+fn throughCoat_u0028_f1_u003b_vf3_u003b_vf3_u003b_vf3_u003b(coatShare: ptr<function, f32>, n_14: ptr<function, vec3<f32>>, v_8: ptr<function, vec3<f32>>, l_3: ptr<function, vec3<f32>>) -> f32 {
     let _e343 = (*n_14);
     let _e344 = (*v_8);
     let _e351 = (*n_14);
     let _e352 = (*l_3);
-    let _e360 = (*coat);
+    let _e360 = (*coatShare);
     return mix(1f, ((0.96f - (0.96f * pow((1f - clamp(dot(_e343, _e344), 0f, 1f)), 5f))) * (0.96f - (0.96f * pow((1f - clamp(dot(_e351, _e352), 0f, 1f)), 5f)))), _e360);
 }
 
@@ -6790,8 +6790,8 @@ fn physicalColor_u0028_() -> vec4<f32> {
     var roughness_9: f32;
     var ao_3: f32;
     var thin: vec3<f32>;
-    var coat_1: f32;
-    var coatRoughness: f32;
+    var coatShare_1: f32;
+    var coatLobe: f32;
     var weather: bool;
     var b_6: vec3<f32>;
     var param_320: vec3<f32>;
@@ -7234,9 +7234,9 @@ fn physicalColor_u0028_() -> vec4<f32> {
     let _e792 = unnamed.drawThin;
     thin = _e792.xyz;
     let _e796 = unnamed.drawFiber[0u];
-    coat_1 = _e796;
+    coatShare_1 = _e796;
     let _e799 = unnamed.drawFiber[1u];
-    coatRoughness = clamp(_e799, 0.045f, 1f);
+    coatLobe = clamp(_e799, 0.045f, 1f);
     let _e804 = unnamed_1.weatherData[1i][3u];
     let _e805 = (_e804 > 0f);
     phi_10016_ = _e805;
@@ -7343,7 +7343,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
         smoothNormal_1 = -(_e896);
     }
     let _e900 = unnamed.drawFiber[3u];
-    let _e902 = coat_1;
+    let _e902 = coatShare_1;
     let _e905 = snowCover;
     isCoated = (((_e900 < -0.5f) && (_e902 > 0f)) && (_e905 < 1f));
     if NO_CLEAR_COAT {
@@ -7353,12 +7353,12 @@ fn physicalColor_u0028_() -> vec4<f32> {
     let _e908 = isCoated;
     if _e908 {
         let _e909 = snowCover;
-        let _e911 = coat_1;
-        coat_1 = (_e911 * (1f - _e909));
-        let _e913 = coatRoughness;
-        let _e914 = coatRoughness;
-        let _e916 = coatRoughness;
-        let _e918 = coatRoughness;
+        let _e911 = coatShare_1;
+        coatShare_1 = (_e911 * (1f - _e909));
+        let _e913 = coatLobe;
+        let _e914 = coatLobe;
+        let _e916 = coatLobe;
+        let _e918 = coatLobe;
         coatA2_ = (((_e913 * _e914) * _e916) * _e918);
         let _e920 = filterGloss;
         if _e920 {
@@ -7615,7 +7615,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
             let _e1134 = isCoated;
             if _e1134 {
                 let _e1135 = direct_1;
-                let _e1136 = coat_1;
+                let _e1136 = coatShare_1;
                 param_371 = _e1136;
                 let _e1137 = smoothNormal_1;
                 param_372 = _e1137;
@@ -7624,7 +7624,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
                 let _e1139 = l_10;
                 param_374 = _e1139;
                 let _e1140 = throughCoat_u0028_f1_u003b_vf3_u003b_vf3_u003b_vf3_u003b((&param_371), (&param_372), (&param_373), (&param_374));
-                let _e1142 = coat_1;
+                let _e1142 = coatShare_1;
                 let _e1143 = coatA2_;
                 param_375 = _e1143;
                 param_376 = 1f;
@@ -7983,7 +7983,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
                 if _e1555 {
                     param_406 = vec3<f32>(0f, 0f, 0f);
                     param_407 = 0f;
-                    let _e1556 = coatRoughness;
+                    let _e1556 = coatLobe;
                     param_408 = _e1556;
                     let _e1558 = settings_1[3u];
                     param_409 = _e1558;
@@ -8151,7 +8151,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
                     coatReflected = _e1680;
                 }
                 let _e1681 = reflected;
-                let _e1682 = coat_1;
+                let _e1682 = coatShare_1;
                 param_459 = _e1682;
                 let _e1683 = smoothNormal_1;
                 param_460 = _e1683;
@@ -8160,7 +8160,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
                 let _e1685 = toward;
                 param_462 = _e1685;
                 let _e1686 = throughCoat_u0028_f1_u003b_vf3_u003b_vf3_u003b_vf3_u003b((&param_459), (&param_460), (&param_461), (&param_462));
-                let _e1688 = coat_1;
+                let _e1688 = coatShare_1;
                 let _e1689 = coatReflected;
                 reflected = ((_e1681 * _e1686) + (_e1689 * _e1688));
             }
@@ -8231,20 +8231,20 @@ fn physicalColor_u0028_() -> vec4<f32> {
         let _e1737 = ambient_1;
         let _e1738 = reflection_2;
         let _e1740 = coatFresnel;
-        let _e1743 = coat_1;
+        let _e1743 = coatShare_1;
         spread_2 = ((_e1737 - _e1738) * mix(1f, ((1f - _e1740) * 0.9143f), _e1743));
         let _e1746 = coatFresnel;
         let _e1748 = coatFresnel;
-        let _e1751 = coat_1;
+        let _e1751 = coatShare_1;
         let _e1753 = reflection_2;
         reflection_2 = (_e1753 * mix(1f, ((1f - _e1746) * (1f - _e1748)), _e1751));
-        let _e1755 = coat_1;
+        let _e1755 = coatShare_1;
         let _e1756 = coatFresnel;
         let _e1759 = emission;
         emission = (_e1759 * (1f - (_e1755 * _e1756)));
         param_477 = vec3<f32>(0f, 0f, 0f);
         param_478 = 0f;
-        let _e1761 = coatRoughness;
+        let _e1761 = coatLobe;
         param_479 = _e1761;
         let _e1762 = ao_3;
         param_480 = _e1762;
@@ -8255,7 +8255,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
         let _e1765 = indirectLight_u0028_vf3_u003b_f1_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b_vf3_u003b((&param_477), (&param_478), (&param_479), (&param_480), (&param_481), (&param_482), (&param_483));
         let _e1766 = param_483;
         coatMirror = _e1766;
-        let _e1767 = coat_1;
+        let _e1767 = coatShare_1;
         let _e1768 = coatMirror;
         let _e1770 = reflection_2;
         reflection_2 = (_e1770 + (_e1768 * _e1767));
@@ -8319,7 +8319,7 @@ fn physicalColor_u0028_() -> vec4<f32> {
         let _e1833 = isCoated;
         if _e1833 {
             let _e1834 = fresnelLoss;
-            let _e1836 = coat_1;
+            let _e1836 = coatShare_1;
             let _e1837 = smoothNormal_1;
             let _e1838 = v_15;
             fresnelLoss = (1f - ((1f - _e1834) * (1f - (_e1836 * (0.04f + (0.96f * pow((1f - clamp(dot(_e1837, _e1838), 0f, 1f)), 5f)))))));

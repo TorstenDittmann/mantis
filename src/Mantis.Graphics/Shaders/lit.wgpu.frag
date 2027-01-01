@@ -1134,12 +1134,12 @@ vec3 strandAxis(vec3 dpdx, vec3 dpdy) {
 }
 
 // Shared with fog.frag. One version of a lamp's pattern at a place from 0 to 1. Each texel holds four neighbors. See LampPattern.Tile.
-vec3 patternLevel(ivec2 patternCorner, vec2 patternUv, int patternSize, bool patternPlain) {
-    int patternCount = 256 >> patternSize;
-    vec2 patternAt = clamp(patternUv, 0., 1.) * float(patternCount - 1) + .5;
+vec3 patternLevel(ivec2 patternCorner, vec2 patternSpot, int patternMip, bool patternPlain) {
+    int patternCount = 256 >> patternMip;
+    vec2 patternAt = clamp(patternSpot, 0., 1.) * float(patternCount - 1) + .5;
     ivec2 patternEntry = min(ivec2(patternAt), ivec2(patternCount - 1));
     vec2 patternPart = patternAt - vec2(patternEntry);
-    if (patternSize > 0) patternEntry += ivec2(256, 256 - (512 >> patternSize));
+    if (patternMip > 0) patternEntry += ivec2(256, 256 - (512 >> patternMip));
     vec4 patternFour = texelFetch(localLightData, patternCorner + patternEntry, 0);
     vec4 patternShare = vec4((1. - patternPart.x) * (1. - patternPart.y), patternPart.x * (1. - patternPart.y),
         (1. - patternPart.x) * patternPart.y, patternPart.x * patternPart.y);
@@ -1162,20 +1162,20 @@ vec3 lampPattern(int patternRecord, vec3 patternAxis, vec3 ray, vec3 dx, vec3 dy
     vec2 patternX = vec2(dot(dx, patternRight), dot(dx, patternRise));
     vec2 patternY = vec2(dot(dy, patternRight), dot(dy, patternRise));
     float patternAhead = dot(ray, patternAxis);
-    vec2 patternUv;
+    vec2 patternSpot;
     float patternBlur;
     int patternKind = int(patternPlace.z);
     if ((patternKind & 1) == 0) {
         if (patternAhead <= 1e-5) return vec3(0.);
         patternFlat /= patternAhead;
-        patternUv = .5 + .5 * vec2(patternFlat.x, -patternFlat.y);
+        patternSpot = .5 + .5 * vec2(patternFlat.x, -patternFlat.y);
         patternX = .5 * (patternX - patternFlat * dot(dx, patternAxis)) / patternAhead;
         patternY = .5 * (patternY - patternFlat * dot(dy, patternAxis)) / patternAhead;
         patternBlur = max(dot(patternX, patternX), dot(patternY, patternY));
     } else {
         // Turns around the axis, and down from the side behind the lamp.
         float patternFar = max(length(ray), 1e-5), patternOut = length(patternFlat);
-        patternUv = vec2(patternOut > 1e-6 * patternFar ? fract(atan(patternFlat.x, patternFlat.y) / 6.283185307179586) : 0.,
+        patternSpot = vec2(patternOut > 1e-6 * patternFar ? fract(atan(patternFlat.x, patternFlat.y) / 6.283185307179586) : 0.,
             acos(clamp(-patternAhead / patternFar, -1., 1.)) / 3.141592653589793);
         vec3 patternLine = ray / patternFar;
         dx -= patternLine * dot(dx, patternLine);
@@ -1183,14 +1183,14 @@ vec3 lampPattern(int patternRecord, vec3 patternAxis, vec3 ray, vec3 dx, vec3 dy
         float patternTurn = 3.141592653589793 * patternFar * clamp(2. * patternOut / patternFar, .5, 1.);
         patternBlur = max(dot(dx, dx), dot(dy, dy)) / (patternTurn * patternTurn);
     }
-    float patternSize = clamp(.5 * log2(max(patternBlur * 65025., 1.)), 0., 7.);
-    int patternSharp = int(patternSize);
-    float patternMix = patternSize - float(patternSharp);
+    float patternMip = clamp(.5 * log2(max(patternBlur * 65025., 1.)), 0., 7.);
+    int patternSharp = int(patternMip);
+    float patternMix = patternMip - float(patternSharp);
     ivec2 patternCorner = ivec2(patternPlace.xy);
     bool patternPlain = (patternKind & 2) != 0;
-    vec3 patternLight = patternLevel(patternCorner, patternUv, patternSharp, patternPlain);
+    vec3 patternLight = patternLevel(patternCorner, patternSpot, patternSharp, patternPlain);
     if (patternMix > 0. && patternSharp < 7)
-        patternLight = mix(patternLight, patternLevel(patternCorner, patternUv, patternSharp + 1, patternPlain), patternMix);
+        patternLight = mix(patternLight, patternLevel(patternCorner, patternSpot, patternSharp + 1, patternPlain), patternMix);
     return patternLight;
 }
 
@@ -1215,8 +1215,8 @@ vec3 directBrdf(vec3 base, float metallic, float a2, float highlight, vec3 n, ve
 }
 
 // What a clear coat lets through to the paint and back out, for light from l. The rest stays in its own reflection.
-float throughCoat(float coat, vec3 n, vec3 v, vec3 l) {
-    return mix(1., (.96 - .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.)) * (.96 - .96 * pow(1. - clamp(dot(n, l), 0., 1.), 5.)), coat);
+float throughCoat(float coatShare, vec3 n, vec3 v, vec3 l) {
+    return mix(1., (.96 - .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.)) * (.96 - .96 * pow(1. - clamp(dot(n, l), 0., 1.), 5.)), coatShare);
 }
 
 // The coat's own highlight. Its base color is black, so only the white reflection of a surface that is not metal is left.
@@ -1942,13 +1942,13 @@ vec4 physicalColor() {
     keptPuddles = clamp(s.puddles, 0., 1.);
     keptSnow = clamp(s.snow, 0., 1.);
     keptWet = clamp(s.wet, 0., 1.);
-    float coat = clamp(s.clearCoat, 0., 1.), coatRoughness = clamp(s.clearCoatRoughness, .045, 1.);
+    float coatShare = clamp(s.clearCoat, 0., 1.), coatLobe = clamp(s.clearCoatRoughness, .045, 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
     float ao = mix(1., orm.r, metalRoughOcclusion.z);
     vec3 thin = drawThin.rgb;
-    float coat = drawFiber.x, coatRoughness = clamp(drawFiber.y, .045, 1.);
+    float coatShare = drawFiber.x, coatLobe = clamp(drawFiber.y, .045, 1.);
 #ifdef IMPOSTOR
     thin *= bakedMaterial.a;
 #endif
@@ -1982,12 +1982,12 @@ vec4 physicalColor() {
 #endif
     // A clear coat is smooth, so it keeps the shape of the mesh while the normal map shapes the paint below it. Snow
     // covers it, and rain already makes the paint glossy.
-    bool isCoated = drawFiber.w < -.5 && coat > 0. && snowCover < 1.;
+    bool isCoated = drawFiber.w < -.5 && coatShare > 0. && snowCover < 1.;
     if (NO_CLEAR_COAT) isCoated = false;
     float coatA2 = 1.;
     if (isCoated) {
-        coat *= 1. - snowCover;
-        coatA2 = coatRoughness * coatRoughness * coatRoughness * coatRoughness;
+        coatShare *= 1. - snowCover;
+        coatA2 = coatLobe * coatLobe * coatLobe * coatLobe;
 #ifndef IMPOSTOR
         if (filterGloss) coatA2 = max(coatA2, minCoatSquared);
 #endif
@@ -2036,7 +2036,7 @@ vec4 physicalColor() {
                 * (skinShadow(shadow, scatter) / shadow);
             else direct = directBrdf(shadedBase, metallic, a2, 1., n, v, l);
             if (translucent) direct += farBase * (.96 * max(-dot(n, l), 0.));
-            if (isCoated) direct = direct * throughCoat(coat, smoothNormal, v, l) + coat * coatLight(coatA2, 1., smoothNormal, v, l);
+            if (isCoated) direct = direct * throughCoat(coatShare, smoothNormal, v, l) + coatShare * coatLight(coatA2, 1., smoothNormal, v, l);
             direct *= skyLight[0].rgb * shadow;
         }
     }
@@ -2123,7 +2123,7 @@ vec4 physicalColor() {
             if (solidAngle <= 1e-9) continue;
             toward = areaArriving / solidAngle;
             attenuation *= max(d2, .0001) * solidAngle / lampMore.z;
-            if (isCoated) coatReflected = areaHighlight(vec3(0.), 0., coatRoughness, settings.w, smoothNormal, v, delta, areaSide.xyz,
+            if (isCoated) coatReflected = areaHighlight(vec3(0.), 0., coatLobe, settings.w, smoothNormal, v, delta, areaSide.xyz,
                 areaRise.xyz, cone.xyz, solidAngle);
             float areaUpright = dot(n, toward);
             if (!litThrough) {
@@ -2147,7 +2147,7 @@ vec4 physicalColor() {
         if (translucent) reflected += farBase * (.96 * max(-dot(n, toward), 0.));
         if (isCoated) {
             if (!isArea) coatReflected = coatLight(coatA2, settings.w, smoothNormal, v, toward);
-            reflected = reflected * throughCoat(coat, smoothNormal, v, toward) + coat * coatReflected;
+            reflected = reflected * throughCoat(coatShare, smoothNormal, v, toward) + coatShare * coatReflected;
         }
         direct += reflected * intensity.rgb * (attenuation / 3.141592653589793);
     }
@@ -2164,20 +2164,20 @@ vec4 physicalColor() {
         // The coat returns a part of the light on its way in and another on its way out. Light that the paint spreads
         // arrives from all sides, where the reflection of a smooth coat averages .0857.
         float coatFresnel = .04 + .96 * pow(1. - clamp(dot(smoothNormal, v), 0., 1.), 5.);
-        vec3 spread = (ambient - reflection) * mix(1., (1. - coatFresnel) * .9143, coat);
-        reflection *= mix(1., (1. - coatFresnel) * (1. - coatFresnel), coat);
-        emission *= 1. - coat * coatFresnel;
+        vec3 spread = (ambient - reflection) * mix(1., (1. - coatFresnel) * .9143, coatShare);
+        reflection *= mix(1., (1. - coatFresnel) * (1. - coatFresnel), coatShare);
+        emission *= 1. - coatShare * coatFresnel;
 #ifdef CUSTOM
         float paintSpecular = keptSpecular;
         keptSpecular = 1.;
 #endif
         vec3 coatMirror;
         // With a black base it returns the reflection alone.
-        indirectLight(vec3(0.), 0., coatRoughness, ao, smoothNormal, v, coatMirror);
+        indirectLight(vec3(0.), 0., coatLobe, ao, smoothNormal, v, coatMirror);
 #ifdef CUSTOM
         keptSpecular = paintSpecular;
 #endif
-        reflection += coat * coatMirror;
+        reflection += coatShare * coatMirror;
         ambient = spread + reflection;
     }
     // A lightning flash lights the surface directly, so the debug passes count it with the sun.
@@ -2192,7 +2192,7 @@ vec4 physicalColor() {
     if (transmittedFraction > 0.) {
         // Light fresnelLoss at the surface does not pass through it.
         float fresnelLoss = keptSpecular * (.04 + .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.));
-        if (isCoated) fresnelLoss = 1. - (1. - fresnelLoss) * (1. - coat * (.04 + .96 * pow(1. - clamp(dot(smoothNormal, v), 0., 1.), 5.)));
+        if (isCoated) fresnelLoss = 1. - (1. - fresnelLoss) * (1. - coatShare * (.04 + .96 * pow(1. - clamp(dot(smoothNormal, v), 0., 1.), 5.)));
         radiance += transmittedLight(n, v, roughness) * base.rgb * (transmittedFraction * (1. - fresnelLoss));
     }
 #endif
