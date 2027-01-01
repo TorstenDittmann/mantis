@@ -48,7 +48,7 @@ internal sealed class Satori : Foe
 
     public override bool Here => Mood != Hears.Gone;
     public override bool Hostile => Mood is not (Hears.Gone or Hears.Kneels);
-    public override bool Open => Mood is Hears.Startled or Hears.Struck or Hears.Bitten or Hears.Turned;
+    public override bool Open => Mood is Hears.Startled or Hears.Struck or Hears.Bitten or Hears.Turned || Unguarded > 0;
     public override bool Reachable => Hostile; public override bool Bitten => Mood == Hears.Bitten;
     /// <summary>It hears every cut. What it does not hear is what lies in the fire, and what lies on the boughs.</summary>
     public override (string Do, Vector3 At)? Helps
@@ -133,6 +133,8 @@ internal sealed class Satori : Foe
         if (!_own) { Evades++; Says("“You whistled. I heard you.”", 60); Slip(1); return false; }
         if (Mood is not (Hears.Listens or Hears.Turned)) return false; Accidents++; _bled = 0; Go(Hears.Bitten); return true;
     }
+    /// <summary>Its eyes are blind. It only hears that somebody holds up a light.</summary>
+    public override Blade.Minds Minds => Blade.Minds.Stares; public override void Lit() { _saidAt = -999; Says(Dark ? "“Your light. It shows you, not me.”" : "“You lift a light. It is for you.”"); }
     public override void Gnaw() { Lose(1.2f, false); Hurt[Legs] += 1.2f; }
 
     private void Hark(Vector3 at) { Noise = (at, Age); if (Mood is Hears.Listens or Hears.Strikes) { _bled = Most - 6; Go(Hears.Turned); } }
@@ -227,6 +229,8 @@ internal sealed class Satori : Foe
     private const float Most = 9;
     private float Lose(float cost, bool slips) { cost = MathF.Min(cost, Most - _bled); if (!Dark) cost = MathF.Min(cost, Health - 48); if (cost <= 0) cost = .4f; _bled += cost; Health -= cost; if (Health <= 0) { Health = 0; _w.Hush(); Go(Hears.Kneels); _w.Cue("breath", Head, 1); _saidAt = -999; Says("“You do not want this.”"); } else if (slips && _bled >= Most - .1f) Slip(1); return cost; }
     public override Blade.Coat Wears(int part) => Blade.Coat.Hair; public override Blade.Drift? Drifts => Blade.Drift.Bamboo; public override float Recoils => .7f;
+    public override void Topples(Vector3 at) { _bled = 0; _way = Unit(Flat(Feet - at)); Go(Hears.Struck); Ticks = 60; _w.Cue("breath", Head, 1.3f); }
+    public override void Anew(int ticks) { if (Open) (_bled, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; float cost = force * (part == Head_ ? 1.25f : part >= Legs ? .8f : 1); Hurt[part] += cost; _w.Cue("cut", at, .9f); _w.Cue("flesh", at, .6f);

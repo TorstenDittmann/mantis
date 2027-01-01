@@ -170,7 +170,7 @@ public sealed partial class ProjectGame
             if (Running == null || _story == null) return;
             if (_story.MoveNext()) continue;
             if (Running == null) return;
-            if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
+            if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; Dog.Returns(); }
         }
     }
 
@@ -196,7 +196,7 @@ public sealed partial class ProjectGame
     {
         if (Running == null) return;
         Facts.Remove("hunt." + Running.Id); Facts["rest." + Running.Id] = step;
-        Running.Clear(this); Running = null; _story = null; _check = Spot();
+        Running.Clear(this); Running = null; _story = null; Dog.Returns(); _check = Spot();
         if (Profile.Enabled) Save();
     }
 
@@ -216,7 +216,7 @@ public sealed partial class ProjectGame
     {
         if (Running == null) return;
         Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); Facts.Remove("fell." + Running.Id); Facts.Remove("left." + Running.Id); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
-        Running.Clear(this); Running = null; _story = null; _check = Spot();
+        Running.Clear(this); Running = null; _story = null; Dog.Returns(); _check = Spot();
         if (Profile.Enabled) Save();
     }
 

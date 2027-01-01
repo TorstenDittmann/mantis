@@ -31,6 +31,10 @@ void Watch(ProjectGame g)
     Console.WriteLine($"{g.Tick,6} {now - known} more | {g.Chapter} {g.Running?.Id} {g.Hour:F1} h at {g.Hunter.Feet:F0} {g.Here?.Id} {g.Weather}"); late += now - known; known = now;
     if (args.Contains("--build")) { host.BuildPrepared(wait: true); for (; built < host.BuiltPipelines.Count; built++) Console.WriteLine($"       {host.BuiltPipelines[built].Name}"); }
 }
-if (args.Length > 2 && args[2].Contains(':')) { var g = new ProjectGame { Staged = args[2], Output = new(160, 90) }; g.Reset(); var hands = new Pilot(g, 11, .8f); while (g.Tick < to) { g.StepCommand(hands.Think()); Watch(g); } }
+if (args.Length > 2 && args[2].Contains(':')) { var g = new ProjectGame { Staged = args[2], Output = new(160, 90) }; g.Reset(); var hands = new Pilot(g, 11, .8f); 
+    // TOOL=hold, lamp, bow, ... fights with that instead, see Blade/ToolGuide.cs.
+    var tool = Environment.GetEnvironmentVariable("TOOL") is { } with ? new MantisProject.Blade.ToolGuide(with, true) : null;
+    while (g.Tick < to) { var press = hands.Think(); g.StepCommand(g.Foes.FirstOrDefault(f => f.Here && f.Hostile) is { } foe ? tool?.Press(g, foe) ?? press : press); Watch(g); }
+}
 else if (args.Length > 2 && !args[2].StartsWith("--")) Pilot.Record(to, contract: args[2], watch: (g, _) => Watch(g)); else Newcomer.Record(to, watch: (g, _) => Watch(g));
 Console.WriteLine($"{late} programs are built during play, {clock.Elapsed.TotalSeconds:F0} s"); return late == 0 ? 0 : 1;

@@ -45,7 +45,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     /// <summary>Nobody sees the third one, but the owl does.</summary>
     public override Vector3? Lurks => role == 2 && !Out && all.Mood is Asks.Waits or Asks.Asks ? Feet : null;
     public bool There => all.Mood != Asks.Away; public override bool Here => There && !Out && all.Mood is Asks.Waits or Asks.Asks or Asks.Ready or Asks.Fights or Asks.Lets && There; public override bool Hostile => Here && all.Mood == Asks.Fights;
-    public override bool Open => Mood == Bears_.Reels; public override bool Hard(int part) => part is Steel or Skull; public override bool Reachable => Hostile && role != 2; public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Body[Chest].A;
+    public override bool Open => Mood == Bears_.Reels || Unguarded > 0; public override bool Hard(int part) => part is Steel or Skull; public override bool Reachable => Hostile && role != 2; public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Body[Chest].A;
     public override string ToString() => $"{(role switch { 0 => "Hyogo", 1 => "Denji", _ => "Moku" })} {Mood} {Ticks} health {Health:F0} at {Feet:F1}";
     /// <summary>The middle of the lantern that hangs from the stick in his left hand.</summary>
     public Vector3 Paper => Pose.World(new(-.26f, .78f + .30f * _hands - .4f * _low, .62f));
@@ -119,6 +119,9 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     private void Loses() { Go(Bears_.Reels); Armed = false; all.Flung(this, Pose.World(_steel.Hilt)); w.Cue("clash", Pose.World(_steel.Hilt), .8f); }
 
     public override Coat Wears(int part) => part == Skull ? Coat.Hair : part == Lamp && role == 1 && all.Lit ? Coat.Paper : part == Steel ? Coat.None : Coat.Cloth;
+    public override void Startles(Vector3 at) { if (!Hostile) return; _way = Unit(Flat(Feet - at)); Go(Bears_.Reels); }
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
+    public override Minds Minds => Out ? Minds.Nothing : Minds.Dazzled; public override void Lit() => w.Once("The light stings in their eyes. They strike where you stood.", 200);
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Here) return 0; Struck_ = (Age, at); if (role == 1 && part == Lamp && all.Lit) { all.Darkens(Paper); w.Cue("paper", at, 1); all.Struck(this); return 0; }
@@ -225,7 +228,7 @@ internal sealed class Askers
     private void Fights(Hunter h, float far, Vector3 to)
     {
         // By lantern light everybody sees everybody. Without it they see whoever carries a light himself, hear whoever runs or strikes, and else only know where you were.
-        bool mine = h.Lamp.Lit && h.Lamp.Yours; float near = 99; foreach (var m in Men) if (!m.Out) near = MathF.Min(near, Far(m.Feet, h.Feet)); Knows = Lit || mine || near < 1.5f || h.Noise > .4f && near < 9 || h.Act is Act.Cut && near < 7; if (Knows) { Known = h.Feet; _lost = 0; } else _lost++;
+        bool mine = h.Lamp.Lit && h.Lamp.Yours; float near = 99; foreach (var m in Men) if (!m.Out) near = MathF.Min(near, Far(m.Feet, h.Feet)); Knows = Lit || mine || near < 1.5f || h.Noise > .4f && near < 9 || h.Act is Act.Cut && near < 7; bool dazzled = false; foreach (var m in Men) if (!m.Out && m.Armed && Raised.On(_w, m) > .5f) dazzled = true; if (dazzled) _lost = 0; /* They strike where you stood when it blinded them. */ else if (Knows) { Known = h.Feet; _lost = 0; } else _lost++;
         bool alone = Denji.Out; int striking = 0; foreach (var m in Men) if (m.Strikes) striking++; if (_wait > 0) _wait--; var from = Unit(Flat(Hyogo.Feet - Known) + new Vector3(.001f, 0, 0)); float gap = Far(Hyogo.Feet, Known);
         foreach (var m in Men) m.Looks = Known; Hyogo.Speed = 2.3f; Hyogo.Goal = gap > 3.0f ? Known + Scale(from, 2.6f) : gap < 1.9f ? Hyogo.Feet + Scale(from, .6f) : Hyogo.Feet + Scale(Right(from), Age / 240 % 2 == 0 ? .5f : -.5f);
         var side = Unit(Scale(from, .35f) + Right(from)); Denji.Speed = 2.1f; if (!Denji.Out) Denji.Goal = Known + Scale(side, 3.1f);

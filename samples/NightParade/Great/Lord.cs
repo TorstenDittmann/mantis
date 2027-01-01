@@ -34,7 +34,7 @@ internal sealed class Lord : Foe
     public override bool Cuttable => false;
     public override Vector3 Ink => new(.10f, .40f, .88f); public override bool Here => Mood != Order.Gone;
     public override bool Hostile => Mood is not (Order.Gone or Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers);
-    public override bool Open => Mood == Order.Bursts; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
+    public override bool Open => Mood == Order.Bursts || Unguarded > 0; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
     public override float Force => Patient ? .55f : 1;
     /// <summary>No steel goes through his ice, but his own strokes do.</summary>
     public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut where the ice has burst", Heart) : Mood == Order.Commands ? ("Stand as still as his spears do", Heart) : Ice == 0 ? ("[fire] He has no ice left. Cut him, but not inside his strokes", Heart)
@@ -70,7 +70,8 @@ internal sealed class Lord : Foe
                 if (Breaths > 0 && Breaths - _ordered > (Warm ? 3 : 1) && Beat is > 260 and < 600 && Ticks > 6 && far > 1.9f && Guard.Over && Guard.Awake > 1) { _ordered = Breaths; Go(Order.Commands); break; }
                 // A fire is an insult. He goes to it before he does anything else.
                 if (_fire >= 0) { if (!Fires.Contains((char)('a' + _fire))) _fire = -1; else { goal = Castle.Hall + Castle.Basins[_fire]; if (Far(goal, Feet) < 1.75f && Beat > 70) { Go(Order.Snuffs); break; } speed *= 1.1f + .10f * Fires.Length; } }
-                if (_shoved > 0) _shoved--; if (far < 1.90f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
+                if (_shoved > 0) _shoved--; /* Somebody stands in his way to the fire and does not move. */ if (_fire < 0 || far > 2.3f || Far(Feet, _stood) > .5f) (_blocked, _stood) = (0, Feet); else _blocked++; if (_blocked > 60) goal = h.Feet;
+                if (far < (_blocked > 60 ? 2.3f : 1.90f) && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
                 if (_fire < 0) { if (strikes && far < 3.0f && Ticks > 16) { Kind = _struck == 0 && _dice.Chance(.6f) ? Cuts.Cleave : (Cuts)_dice.Next(0, 3); Go(Order.Strikes); break; } if (far < (strikes ? 2.6f : 2.2f)) speed = 0; }
                 // Chest to chest nobody can strike, and nobody can see. After the hilt he takes his distance again.
                 bool back = _fire < 0 && far < 2.5f && _shoved > 0; toward = Unit(Flat(goal - Feet)); if (back) { retreat = true; speed = 1.1f; }
@@ -106,6 +107,8 @@ internal sealed class Lord : Foe
             var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Wide); }
         }
         if (Mood is not (Order.Sits or Order.Rises)) Feet = Guard.Beside(Feet, Wide);
+        // You cannot go out by the white door, so he does not stand in it either. He knelt there once where no blade reached him.
+        if (Mood is not (Order.Sits or Order.Rises) && Feet.Z > Castle.Hall.Z + 15) Feet = Feet with { Z = MathF.Max(Castle.Hall.Z + 15, Feet.Z - .08f) };
         Stand(); Shape();
     }
 
@@ -194,6 +197,8 @@ internal sealed class Lord : Foe
     }
 
     public override Blade.Coat Wears(int part) => Ice != 0 ? Blade.Coat.Ice : Blade.Coat.Plate; public override Blade.Drift? Drifts => Blade.Drift.Rime; public override float Recoils => .9f;
+    private int _blocked; private Vector3 _stood;
+    public override void Anew(int ticks) { if (Open) (_bled, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (!Open && Ice != 0) { _w.Cue("ice-chip", at, 1); _w.Once("No blade goes through this ice.", 200); return .1f; }

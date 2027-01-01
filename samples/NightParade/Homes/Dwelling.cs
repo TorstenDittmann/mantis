@@ -17,10 +17,10 @@ internal sealed class Dwelling
     public readonly Townhouse House; public readonly Homestead Lot, Home; private readonly House _shut; private readonly Action<Dwelling, Maker, Maker> _things;
     private float Dice(int k) => Maker.Dice(k + Number * 211, 2400);
 
-    public Dwelling(Townhouse house, Homestead lot, float deep, int side, Action<Dwelling, Maker, Maker> things)
+    public Dwelling(Townhouse house, Homestead lot, float deep, int side, Action<Dwelling, Maker, Maker> things, float daylit = .55f)
     {
         House = house; Lot = lot; Number = house.Seed; Side = side; _things = things; Door = Array.IndexOf(house.Front, Opening.Door); X = house.X - .08f; Z = deep / 2; float left = -house.X + Door * Ken; Edge = side > 0 ? left + Ken + .02f : left - .02f;
-        Home = new() { House = new($"dwelling-{Number}", Build, house.X + 1.4f) { Plain = 6 }, At = lot.On(0, 0, house.Z - .08f - Z), Turn = lot.Turn, Aloft = true, Near = house.X + 2.4f, Room = new(X, 0, Z), Daylit = .55f, Moonlit = .16f, Window = new(side * X * .30f, 1.78f, Z - .42f), Rise = Raised * .3f, Walls = Boxes, Step = 1.2f };
+        Home = new() { House = new($"dwelling-{Number}", Build, house.X + 1.4f) { Plain = 6 }, At = lot.On(0, 0, house.Z - .08f - Z), Turn = lot.Turn, Aloft = true, Near = house.X + 2.4f, Room = new(X, 0, Z), Daylit = daylit, Moonlit = .16f, Window = new(side * X * .30f, 1.78f, Z - .42f), Rise = Raised * .3f, Walls = Boxes, Step = 1.2f };
         _shut = new($"dwelling-shade-{Number}", (m, _, _) => m.Flat(Looks.Dark, new(left, -.1f, Z), new(Ken, 0, 0), new(0, Lintel + .4f, 0), Vector3.UnitZ), 2);
     }
     public Vector3 On(Vector3 p) => Home.On(p.X, p.Y, p.Z);
@@ -35,7 +35,9 @@ internal sealed class Dwelling
     // ---------------------------------------------------------------- whoever comes in
 
     private string Fact => "door." + Number;
-    public bool Open(ProjectGame w) => w.Fact(Fact) == "open";
+    public bool Open(ProjectGame w) => w.Fact(Fact) == "open" || Held?.Invoke(w) == true;
+    /// <summary>Whether somebody who lives here keeps the door open. Then nobody else shuts it.</summary>
+    public Func<ProjectGame, bool>? Held;
     public Vector3 Local(Vector3 p) { var o = Home.On(0, 0, 0); var x = Home.On(1, 0, 0) - o; var z = Home.On(0, 0, 1) - o; p -= o; return new(Exact.Dot(p, x), p.Y, Exact.Dot(p, z)); }
     public bool Inside(Vector3 feet) { var p = Local(feet); return Math.Abs(p.X) < X && p.Z > -Z && p.Z < Z + .04f && p.Y is > -.2f and < 2.4f; }
     public void Tick(ProjectGame w)
@@ -51,13 +53,13 @@ internal sealed class Dwelling
         Box(c, d, -Z, front, -.3f, Earth); Box(a, b, -Z, Z, -.3f, Raised); if (House.Tall) Box(-X, X, -Z, Z, Top + .05f, tall);
         var door = On(new(Left + .80f, 1.16f, Z + .06f));
         plan.Handles.Add(new($"dwelling.{Number}.open", door, "Slide the door open", g => { if (bolted?.Invoke(g) is { } why && !Inside(g.Hunter.Feet)) { g.Cue("wood", door, .5f); g.Tell(why, 220); return; } g.Facts[Fact] = "open"; g.Cue("door", door, .7f); }) { Reach = 1.9f, When = g => !Open(g) });
-        plan.Handles.Add(new($"dwelling.{Number}.shut", door, "Slide the door shut", g => { g.Facts.Remove(Fact); g.Cue("door", door, .6f); }) { Reach = 1.7f, When = g => Open(g) && Exact.Dot(g.Hunter.Sight, Exact.Unit(door - g.Hunter.Eyes)) > .93f });
+        plan.Handles.Add(new($"dwelling.{Number}.shut", door, "Slide the door shut", g => { g.Facts.Remove(Fact); g.Cue("door", door, .6f); }) { Reach = 1.7f, When = g => Open(g) && Held?.Invoke(g) != true && Exact.Dot(g.Hunter.Sight, Exact.Unit(door - g.Hunter.Eyes)) > .93f });
     }
 
     // ---------------------------------------------------------------- the picture
 
     /// <summary>Behind shut paper nobody sees the room.</summary>
-    public bool Shows(Canvas canvas, ProjectGame w) { float far = Vector3.Distance(canvas.Eye, Home.On(0, 1, 0)); return far < 40 && (Inside(canvas.Eye - new Vector3(0, 1.5f, 0)) || Inside(w.Hunter.Feet) || w.Fact(Fact) == "open" || Slit(canvas, w)); }
+    public bool Shows(Canvas canvas, ProjectGame w) { float far = Vector3.Distance(canvas.Eye, Home.On(0, 1, 0)); return far < 40 && (Inside(canvas.Eye - new Vector3(0, 1.5f, 0)) || Inside(w.Hunter.Feet) || Open(w) || Slit(canvas, w)); }
     /// <summary>Through a door that stands ajar one sees the room from a few steps away. From farther off the gap is dark.</summary>
     private bool Slit(Canvas canvas, ProjectGame w) => Three.Ajar(w, Number) > 0 && Local(canvas.Eye) is var p && p.Z > Z && Vector3.Distance(canvas.Eye, On(new(Left + .5f, 1.2f, Z))) < 6;
     public void Shade(Canvas canvas, ProjectGame w) { if (!Open(w) && Vector3.Distance(canvas.Eye, Home.At) < 30) _shut.Draw(canvas, Home.Place, Three.Ajar(w, Number) > 0 && !Shows(canvas, w) ? RenderPass.Both : RenderPass.Shadow); }

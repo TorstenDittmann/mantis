@@ -57,6 +57,8 @@ internal struct KappaPose
             {
                 float k = t % 3.2f, lift = Hill(.35f, .95f, 1.20f, 1.38f, k), stamp = Hill(1.32f, 1.42f, 1.5f, 2.1f, k); p.Sink = .10f - .06f * lift + .10f * stamp; p.Lean = .42f; p.Apart = .11f; p.Sway = -.10f * lift; p.Tilt = -.34f * lift; p.Hands(.235f, .335f, .17f, .9f); p.RightUp += .14f * lift; p.RightOut += .06f * lift; p.Jaw = .05f + .22f * stamp; p.Puff = .8f * lift; p.Elbows = 1.2f; p.Curl = .5f; break;
             }
+            // Somebody holds a light up to it: one hand before the eyes, the face turned away, and the other one feels for the way back.
+            case "shade": p.Sink = .05f; p.Lean = .06f; p.Shift = -.05f; p.Look = .42f; p.Nod = .16f; p.Shut = .55f; p.RightOut = .055f; p.RightUp = .865f + .012f * S(t * 3.1); p.RightAhead = .37f; p.RightHand = -1.5f; p.LeftOut = .30f; p.LeftUp = .34f; p.LeftAhead = -.06f; p.Spread = .9f; p.Curl = .12f; p.Elbows = 1.1f; p.Jaw = .08f; p.Apart = .05f; p.Stagger = -.06f; break;
             case "ready": p.Sink = .15f; p.Lean = .62f; p.Apart = .10f; p.RightOut = .18f; p.RightUp = .10f; p.RightAhead = .27f; p.RightHand = 1.1f; p.LeftOut = .22f; p.LeftUp = .34f; p.LeftAhead = .16f; p.Curl = .85f; p.Elbows = .9f; break;
             // The long arm: it draws back until the other one hangs far out, and then all of the arm is on one side.
             case "reach":
