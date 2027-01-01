@@ -404,6 +404,10 @@
       "path": "sound/made/bed_still_street_0.ogg",
       "stream": true
     },
+    "bed_stilts_0": {
+      "path": "sound/made/bed_stilts_0.ogg",
+      "stream": true
+    },
     "bed_temple_choir": {
       "path": "sound/made/bed_temple_choir.ogg",
       "stream": true
@@ -626,6 +630,31 @@
     },
     "burn_2": {
       "path": "sound/made/burn_2.ogg",
+      "stream": true
+    },
+    "call_child_0": {
+      "path": "sound/made/call_child_0.ogg",
+      "stream": true
+    },
+    "call_child_1": "sound/made/call_child_1.ogg",
+    "call_child_2": {
+      "path": "sound/made/call_child_2.ogg",
+      "stream": true
+    },
+    "call_father_0": {
+      "path": "sound/made/call_father_0.ogg",
+      "stream": true
+    },
+    "call_father_1": {
+      "path": "sound/made/call_father_1.ogg",
+      "stream": true
+    },
+    "call_father_2": {
+      "path": "sound/made/call_father_2.ogg",
+      "stream": true
+    },
+    "call_father_3": {
+      "path": "sound/made/call_father_3.ogg",
       "stream": true
     },
     "camp_0": {
@@ -1059,6 +1088,23 @@
     "embers_1": "sound/made/embers_1.ogg",
     "embers_2": "sound/made/embers_2.ogg",
     "embers_3": "sound/made/embers_3.ogg",
+    "flag_flap_0": "sound/made/flag_flap_0.ogg",
+    "flag_flap_1": {
+      "path": "sound/made/flag_flap_1.ogg",
+      "stream": true
+    },
+    "flag_flap_2": "sound/made/flag_flap_2.ogg",
+    "flag_flap_3": "sound/made/flag_flap_3.ogg",
+    "flag_flap_4": {
+      "path": "sound/made/flag_flap_4.ogg",
+      "stream": true
+    },
+    "flag_rope_0": "sound/made/flag_rope_0.ogg",
+    "flag_rope_1": "sound/made/flag_rope_1.ogg",
+    "flag_rope_2": "sound/made/flag_rope_2.ogg",
+    "flag_rope_3": "sound/made/flag_rope_3.ogg",
+    "flag_rope_4": "sound/made/flag_rope_4.ogg",
+    "flag_rope_5": "sound/made/flag_rope_5.ogg",
     "flood_0": {
       "path": "sound/made/flood_0.ogg",
       "stream": true
@@ -1926,6 +1972,51 @@
     "meow_3": "sound/made/meow_3.ogg",
     "meow_4": "sound/made/meow_4.ogg",
     "meow_5": "sound/made/meow_5.ogg",
+    "met_cloth_0": "sound/made/met_cloth_0.ogg",
+    "met_cloth_1": "sound/made/met_cloth_1.ogg",
+    "met_cloth_2": "sound/made/met_cloth_2.ogg",
+    "met_cloth_3": "sound/made/met_cloth_3.ogg",
+    "met_cloth_4": "sound/made/met_cloth_4.ogg",
+    "met_feather_0": "sound/made/met_feather_0.ogg",
+    "met_feather_1": "sound/made/met_feather_1.ogg",
+    "met_feather_2": "sound/made/met_feather_2.ogg",
+    "met_feather_3": "sound/made/met_feather_3.ogg",
+    "met_feather_4": "sound/made/met_feather_4.ogg",
+    "met_ice_0": "sound/made/met_ice_0.ogg",
+    "met_ice_1": "sound/made/met_ice_1.ogg",
+    "met_ice_2": "sound/made/met_ice_2.ogg",
+    "met_ice_3": "sound/made/met_ice_3.ogg",
+    "met_ice_4": "sound/made/met_ice_4.ogg",
+    "met_paper_0": "sound/made/met_paper_0.ogg",
+    "met_paper_1": "sound/made/met_paper_1.ogg",
+    "met_paper_2": "sound/made/met_paper_2.ogg",
+    "met_paper_3": "sound/made/met_paper_3.ogg",
+    "met_paper_4": "sound/made/met_paper_4.ogg",
+    "met_plate_0": "sound/made/met_plate_0.ogg",
+    "met_plate_1": "sound/made/met_plate_1.ogg",
+    "met_plate_2": "sound/made/met_plate_2.ogg",
+    "met_plate_3": "sound/made/met_plate_3.ogg",
+    "met_plate_4": "sound/made/met_plate_4.ogg",
+    "met_shell_0": "sound/made/met_shell_0.ogg",
+    "met_shell_1": "sound/made/met_shell_1.ogg",
+    "met_shell_2": "sound/made/met_shell_2.ogg",
+    "met_shell_3": "sound/made/met_shell_3.ogg",
+    "met_shell_4": "sound/made/met_shell_4.ogg",
+    "met_straw_0": "sound/made/met_straw_0.ogg",
+    "met_straw_1": "sound/made/met_straw_1.ogg",
+    "met_straw_2": "sound/made/met_straw_2.ogg",
+    "met_straw_3": "sound/made/met_straw_3.ogg",
+    "met_straw_4": "sound/made/met_straw_4.ogg",
+    "met_water_0": "sound/made/met_water_0.ogg",
+    "met_water_1": "sound/made/met_water_1.ogg",
+    "met_water_2": "sound/made/met_water_2.ogg",
+    "met_water_3": "sound/made/met_water_3.ogg",
+    "met_water_4": "sound/made/met_water_4.ogg",
+    "met_wood_0": "sound/made/met_wood_0.ogg",
+    "met_wood_1": "sound/made/met_wood_1.ogg",
+    "met_wood_2": "sound/made/met_wood_2.ogg",
+    "met_wood_3": "sound/made/met_wood_3.ogg",
+    "met_wood_4": "sound/made/met_wood_4.ogg",
     "mirror_cloth_0": "sound/made/mirror_cloth_0.ogg",
     "mirror_cloth_1": "sound/made/mirror_cloth_1.ogg",
     "mirror_cloth_2": "sound/made/mirror_cloth_2.ogg",
@@ -7800,6 +7891,25 @@
     "tit_6": "sound/made/tit_6.ogg",
     "tit_7": "sound/made/tit_7.ogg",
     "tit_8": "sound/made/tit_8.ogg",
+    "tower_oil_0": {
+      "path": "sound/made/tower_oil_0.ogg",
+      "stream": true
+    },
+    "tower_oil_1": {
+      "path": "sound/made/tower_oil_1.ogg",
+      "stream": true
+    },
+    "tower_oil_2": {
+      "path": "sound/made/tower_oil_2.ogg",
+      "stream": true
+    },
+    "tower_shuts_0": "sound/made/tower_shuts_0.ogg",
+    "tower_shuts_1": "sound/made/tower_shuts_1.ogg",
+    "tower_shuts_2": "sound/made/tower_shuts_2.ogg",
+    "tower_shutter_0": "sound/made/tower_shutter_0.ogg",
+    "tower_shutter_1": "sound/made/tower_shutter_1.ogg",
+    "tower_shutter_2": "sound/made/tower_shutter_2.ogg",
+    "tower_shutter_3": "sound/made/tower_shutter_3.ogg",
     "tray_0": "sound/made/tray_0.ogg",
     "tray_1": "sound/made/tray_1.ogg",
     "tray_2": "sound/made/tray_2.ogg",
@@ -7818,6 +7928,11 @@
     "trunk_5": "sound/made/trunk_5.ogg",
     "trunk_6": "sound/made/trunk_6.ogg",
     "trunk_7": "sound/made/trunk_7.ogg",
+    "tub_0": "sound/made/tub_0.ogg",
+    "tub_1": "sound/made/tub_1.ogg",
+    "tub_2": "sound/made/tub_2.ogg",
+    "tub_3": "sound/made/tub_3.ogg",
+    "tub_4": "sound/made/tub_4.ogg",
     "tune_dawn_0": {
       "path": "sound/made/tune_dawn_0.ogg",
       "stream": true
@@ -8149,6 +8264,12 @@
     "wood_tap_3": "sound/made/wood_tap_3.ogg",
     "wood_tap_4": "sound/made/wood_tap_4.ogg",
     "wood_tap_5": "sound/made/wood_tap_5.ogg",
+    "wooden_fish_0": "sound/made/wooden_fish_0.ogg",
+    "wooden_fish_1": "sound/made/wooden_fish_1.ogg",
+    "wooden_fish_2": "sound/made/wooden_fish_2.ogg",
+    "wooden_fish_3": "sound/made/wooden_fish_3.ogg",
+    "wooden_fish_4": "sound/made/wooden_fish_4.ogg",
+    "wooden_fish_5": "sound/made/wooden_fish_5.ogg",
     "woodpecker_0": {
       "path": "sound/made/woodpecker_0.ogg",
       "stream": true

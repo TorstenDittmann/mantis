@@ -24,7 +24,7 @@ internal sealed class Asked
         else if (!_plain && Goals.Stands(w) > 60 * 60) { _plain = true; if (_next == "") (_next, _late) = ("goal-plain", 0); }
         if (_next == "") return; if (_next != "goal-plain" && _said.Contains(_id)) { _next = ""; return; }
         // What comes too late is not said any more: the line has been read by then.
-        if (w.Rival != null || ++_late > 420) { _next = ""; return; } if (w.VoiceTicks > 0 || w.Reading || w.Choosing || _late < 45 || _since < (_next == "goal-new" ? New : Done)) return;
+        if (w.Rival != null || ++_late > 420) { _next = ""; return; } if (w.VoiceTicks > 0 || w.Reading || w.Choosing || w.StreetQuiet || _late < 45 || _since < (_next == "goal-new" ? New : Done)) return;
         _said.Enqueue(_id); if (_said.Count > 6) _said.Dequeue(); (Now, _next, _since) = (_next, "", 0);
     }
 }
