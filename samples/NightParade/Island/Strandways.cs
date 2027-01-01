@@ -79,7 +79,7 @@ internal static class Strandways
 
     // ---------------------------------------------------------------- what lies there
 
-    private static readonly Look Grey = new("cedar", new Wear(.7f, .16f, .30f, .5f) { Uneven = 1, Relief = 1.2f, Tint = new(1.02f, .98f, .93f, 1) }), Old = new("cedar", new Wear(.75f, .5f, .25f, .6f) { Uneven = 1, Relief = 1.3f, Tint = new(.62f, .58f, .54f, 1) });
+    private static readonly Look Grey = new("cedar", new Wear(.7f, .16f, .30f, .5f) { Uneven = 1, Relief = 1.2f, Tint = new(1.02f, .98f, .93f, 1) }), Old = new("cedar", new Wear(.75f, .5f, .25f, .6f) { Uneven = 1, Relief = 1.3f, Tint = new(.62f, .58f, .54f, 1) }), Strake = new("cedar", new Wear(.75f, .5f, .25f, .6f) { Uneven = 1, Both = true, Tint = new(.66f, .62f, .57f, 1) });
     private static readonly Vector2 Hull = new(-38.5f, -38.5f), Anchor = new(8.2f, -37.6f); private const float Lies = .95f, Long = 7.4f;
 
     /// <summary>What a boat leaves when nobody mends it any more: the keel, the stem, and ribs that stand out of the sand on both sides, the lee side deeper.</summary>
@@ -94,7 +94,7 @@ internal static class Strandways
         }
         // Three planks still hold on the high side, and one has come down.
         foreach (var (y, from, to) in ((float, float, float)[])[(.24f, .06f, .94f), (.52f, .12f, .86f), (.80f, .22f, .74f), (1.08f, .40f, .66f)])
-            m.Sheet(Old, (u, v) => { float t = from + (to - from) * u, w = Half(t), high = y + .25f * (v - .5f) + .03f * Sin(u * 17 + y * 9) * v; return new(-(w * Pow(Math.Clamp(high / 1.5f, 0, 1), .34f) + .12f), high, -Long / 2 + Long * t); }, 14, 1, -Vector3.UnitX, (u, v) => new(u * Long * (to - from), v * .24f), (u, _) => new(new Vector3(1, .97f, .93f) * (.75f + .3f * Dice((int)(y * 50), 23)), 1));
+            m.Sheet(Strake, (u, v) => { float t = from + (to - from) * u, w = Half(t), high = y + .25f * (v - .5f) + .03f * Sin(u * 17 + y * 9) * v; return new(-(w * Pow(Math.Clamp(high / 1.5f, 0, 1), .34f) + .12f), high, -Long / 2 + Long * t); }, 14, 1, -Vector3.UnitX, (u, v) => new(u * Long * (to - from), v * .24f), (u, _) => new(new Vector3(1, .97f, .93f) * (.75f + .3f * Dice((int)(y * 50), 23)), 1));
         m.Timber(Old, new(1.35f, .05f, -1.7f), new(1.9f, .09f, .9f), .22f, .035f, Vector3.UnitX, Tone(), .01f);
         // Sand that the wind has laid against it.
         for (int i = 0; i < 4; i++) fine.Stone(Looks.Field, new(.5f + .6f * Dice(i, 24), .02f, -2.6f + 1.7f * i), new Vector3(.24f, .14f, .20f) * (.7f + .8f * Dice(i, 25)), i, .5f, new(.8f), 8);
