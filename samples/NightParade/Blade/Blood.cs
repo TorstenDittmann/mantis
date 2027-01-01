@@ -4,8 +4,8 @@ using Mantis.Rendering;
 
 namespace MantisProject.Blade;
 
-/// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. Whoever draws a foe may bend it by the last one.</summary>
-internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false, Coat Coat = Coat.None, Foe? Who = null)
+/// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. On is the same place as seen from the bone that it hit: to the right, up, and ahead. Whoever draws a foe may bend it by the last one.</summary>
+internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false, Coat Coat = Coat.None, Foe? Who = null, bool Hard = false, int Part = -1, Vector3 On = default)
 {
     /// <summary>The colour of the splash.</summary>
     public Vector3 Ink => Who?.Ink ?? new(.40f, .012f, .010f);

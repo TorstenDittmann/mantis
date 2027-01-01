@@ -217,6 +217,7 @@ internal sealed partial class Kappa : Foe
     public override void Stabbed(int count) { _w.Cue("flesh", Heart, .8f); if (count < 4) return; Release(false); if (Visiting) { Go(KappaMood.Stumble); return; } Health -= 5; Motion.Jolt(Scale(Ahead, -.14f)); Go(KappaMood.Hurt); End(); }
 
     public override Blade.Coat Wears(int part) => part == Shell ? Blade.Coat.Shell : Blade.Coat.None;
+    public override Blade.Drift? Drifts => Blade.Drift.Water; public override float Recoils => .35f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Visiting) return Nicked(part, force, at); if (Mood is KappaMood.Kneel or KappaMood.Dead or KappaMood.Flood) return 0; if (Mood == KappaMood.Under) { _w.Cue("stone", at, 1); return 0; }

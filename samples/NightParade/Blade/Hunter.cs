@@ -452,7 +452,7 @@ internal sealed partial class Hunter(ProjectGame game)
             // It lies in what is before you, not at the rim of it, on the side that you see. The wound is there too.
             var bone = foe.Body[hit.Part]; var (_, along, _) = Closest(Eyes, Eyes + Scale(Sight, 3), bone.A, bone.B); var core = Mix(bone.A, bone.B, along); hit.At = Mix(hit.At, core + Scale(Unit(Eyes - core), bone.Radius), .7f);
             if (Way != Way.Thrust) { _lies = (foe, hit.Part, hit.At - bone.A); _lie = 1; Sword = Laid(Sword, hit.At, 1); }
-            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry, foe.Wears(hit.Part), foe));
+            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry, foe.Wears(hit.Part), foe, foe.Hard(hit.Part), hit.Part, Give.On(foe, hit.Part, hit.At)));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;
         }

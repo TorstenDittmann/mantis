@@ -165,10 +165,10 @@ internal sealed class Silk
         if (Mood == Reeling.Pulls)
         {
             if (Ticks < Strains && Ticks % 26 == 4) w.Cue(On == 2 ? "stone" : "wood", To(Weights[On].At), .5f + Ticks / 120f); var at = Path(On, Way(Ticks)); var was = Path(On, Way(Ticks - 1));
-            if (Ticks == Strains) w.Cue("whoosh-big", To(at), 1.2f); if (Ticks > Strains && Ticks % 9 == 0) w.Cue("thud", To(at), .8f);
+            if (Ticks == Strains) w.Cue("whoosh-big", To(at), 1.2f); if (Ticks > Strains && Ticks % 9 == 0) w.Cue(On == 2 ? "stone" : "wood", To(at), .9f);
             // Whoever stands in its way goes along.
             if (Ticks > Strains + 4 && Far(at, was) > .02f && Far(at, p) < .85f && p.Y < 1.6f && h.Act != Act.Thrown) { h.Seated = false; h.Throw(To(new(p.X < at.X ? -2.2f : 2.2f, 0, .5f)) - To(default), .3f, 18); }
-            if (Ticks == Strains + 40) { w.Cue("bar-break", To(Mouth), 1.4f); w.Cue("splinters", To(Mouth), 1.3f); }
+            if (Ticks == Strains + 40) { w.Cue("bar-break", To(Mouth), .8f); w.Cue("splinters", To(Mouth), .6f); }
             if (Ticks >= Pulls) { (Took, Left) = (On, Weights[On].Busy); Drop(); Go(Reeling.Busy); Hears = 0; w.Once("The paper is torn, and the light behind it still burns.", 240); }
         }
         if (Mood == Reeling.Busy && --Left <= 0) { if (Within(p)) Comes(w); else Go(Reeling.Dark); }

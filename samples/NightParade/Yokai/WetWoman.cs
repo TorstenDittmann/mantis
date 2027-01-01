@@ -282,6 +282,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     public override void Startles(Vector3 at) { Go(Wets.Reels); Ticks = 52; w.Cue("hiss", Head, .8f); }
     private bool Cut(Hunter h) => h.JustSwung && !Carried && Far(h.Feet, Feet) < 2.6f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .4f;
     private void Hit(Hunter h) { if (Mood == Wets.Lies) { Ends("killed"); return; } if (Mood != Wets.Coils) { w.Cue("scream", Head, .8f); Fight(h); } }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Hair; public override Blade.Drift? Drifts => Blade.Drift.Water; public override float Recoils => .8f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is Wets.Lies) { Ends("killed"); return force; } if (!Hostile) { Fight(w.Hunter); return 0; }

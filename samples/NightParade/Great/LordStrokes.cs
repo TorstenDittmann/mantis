@@ -67,6 +67,8 @@ internal sealed class IceStroke
     private static float D(int i, int k) => Maker.Dice(i + k * 977, 4177);
 
     /// <param name="near">How soon the castle breathes, from 0 to 1.</param>
+    /// <summary>Whoever strikes now has to see him, so what flies right past the eyes is small.</summary>
+    private static float Clear(Canvas canvas, Vector3 at) => Math.Clamp((Vector3.Distance(at, canvas.Eye) - .7f) / 2.6f, .02f, 1);
     public void Draw(Canvas canvas, float near)
     {
         var place = new Matrix4x4(X.X, X.Y, X.Z, 0, Y.X, Y.Y, Y.Z, 0, N.X, N.Y, N.Z, 0, Pivot.X, Pivot.Y, Pivot.Z, 1); float t = canvas.Blend - 1;
@@ -78,7 +80,7 @@ internal sealed class IceStroke
             {
                 float u = D(i + Number * 7, 1), k = Gone + t - u * 7, r = float.Lerp(Near, Reach, MathF.Sqrt(D(i, 2))), a = float.Lerp(from, to, u); var way = Vector3.Normalize((Scale(X, -MathF.Sin(a)) + Scale(Y, MathF.Cos(a))) * turn); var at = On(a, r); float s = MathF.Max(0, k) / 60;
                 at += way * (3.4f * (.4f + D(i, 3)) * (1 - MathF.Exp(-s * 3)) / 1.6f) + N * ((D(i, 4) - .5f) * 2.2f * s) + new Vector3(0, .9f * D(i, 5) * s - 4.2f * s * s, 0); float floor = Castle.Hall.Y + .02f, spin = i + s * 9 * (D(i, 6) - .2f); if (at.Y < floor) (at.Y, spin) = (floor, i);
-                float size = (.025f + .24f * MathF.Pow(D(i, 7), 5)) * Math.Clamp((80 - Gone) / 25f, 0, 1); all[i] = new(Matrix4x4.CreateScale(size * (.6f + D(i, 9)), size * 1.7f, size) * Matrix4x4.CreateRotationX(spin) * Matrix4x4.CreateRotationZ(spin * .7f + i) * Matrix4x4.CreateTranslation(at), Vector4.One);
+                float size = (.025f + .24f * MathF.Pow(D(i, 7), 5)) * Math.Clamp((80 - Gone) / 25f, 0, 1) * Clear(canvas, at); all[i] = new(Matrix4x4.CreateScale(size * (.6f + D(i, 9)), size * 1.7f, size) * Matrix4x4.CreateRotationX(spin) * Matrix4x4.CreateRotationZ(spin * .7f + i) * Matrix4x4.CreateTranslation(at), Vector4.One);
             }
             Shard.Many(canvas, all, "stroke" + Number);
         }
@@ -89,7 +91,7 @@ internal sealed class IceStroke
         const int many = 300; var all = new Instance[many]; float s = t / 60, floor = Castle.Hall.Y + .02f; for (int i = 0; i < many; i++)
         {
             float a = D(i + seed, 11) * MathF.Tau, up = D(i + seed, 12) * 2 - 1, pace = 1.4f + 3.2f * D(i, 13); var out_ = Vector3.Normalize(new Vector3(MathF.Cos(a), up, MathF.Sin(a)) + way * .8f); var p = at + out_ * (.30f + pace * (1 - MathF.Exp(-s * 2.4f)) / 2.4f) + new Vector3(0, 1.3f * s - 4.6f * s * s, 0); float spin = i + s * 11 * (D(i, 14) - .3f); if (p.Y < floor) (p.Y, spin) = (floor, i);
-            float size = (.03f + .34f * MathF.Pow(D(i, 15), 5)) * Math.Clamp((220 - t) / 60f, 0, 1); all[i] = new(Matrix4x4.CreateScale(size * (.6f + D(i, 9)), size * 1.5f, size) * Matrix4x4.CreateRotationX(spin) * Matrix4x4.CreateRotationZ(spin * .7f + i) * Matrix4x4.CreateTranslation(p), Vector4.One);
+            float size = (.03f + .34f * MathF.Pow(D(i, 15), 5)) * Math.Clamp((220 - t) / 60f, 0, 1) * Clear(canvas, p); all[i] = new(Matrix4x4.CreateScale(size * (.6f + D(i, 9)), size * 1.5f, size) * Matrix4x4.CreateRotationX(spin) * Matrix4x4.CreateRotationZ(spin * .7f + i) * Matrix4x4.CreateTranslation(p), Vector4.One);
         }
         Shard.Many(canvas, all, "burst" + seed);
     }

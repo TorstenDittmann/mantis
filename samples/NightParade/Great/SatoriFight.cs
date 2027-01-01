@@ -40,6 +40,8 @@ internal static class SatoriFight
     private static float D(int a, int b) => SeededNoise.At(a, b, 861);
 
     /// <summary>What is left of a flame when Satori stands beside it, from 1 down to a tenth. It lies flat, as the fire did.</summary>
+    /// <summary>After the silence of its last blow the night opens, and one sees who sits there.</summary>
+    private static float Seen(Satori it, float blend) => it.Mood == Hears.Kneels ? Easing.Smooth(Math.Clamp((it.Ticks + blend - Satori.Kindles + 20) / 70, 0, 1)) * 1.25f : 0;
     public static float Cowers(Canvas canvas, ProjectGame w, Vector3 lamp) => Fireside.Of(w).It is { Here: true } it ? .06f + .94f * Easing.Smooth(Math.Clamp((Vector3.Distance(it.Feet with { Y = lamp.Y }, lamp) - .7f) / 4.3f, 0, 1)) : 1;
 
     /// <summary>White hair needs a fraction of the light that dark hair needs, and in the dark even less.</summary>
@@ -48,7 +50,7 @@ internal static class SatoriFight
     public static void Draw(Canvas canvas, ProjectGame w, Satori it)
     {
         // The eye would make a bright day of an evening in the snow. Here it stays evening.
-        if (it.Late > 0 && canvas.Scene.HdrExposure is { } stops) canvas.Scene.HdrExposure = stops - 2.1f * MathF.Min(1, it.Late * 1.8f);
+        if (it.Late > 0 && canvas.Scene.HdrExposure is { } stops) canvas.Scene.HdrExposure = stops - 2.1f * MathF.Min(1, it.Late * 1.8f) * (1 - Seen(it, canvas.Blend));
         if (it.Bamboo != null) Canes.Draw(canvas, Matrix4x4.CreateTranslation(Charcoal.Fire)); else if (it is { Stock: > 0, Dark: false }) Canes.Draw(canvas, Matrix4x4.CreateRotationY(1.9f) * Matrix4x4.CreateTranslation(Charcoal.On(-1.15f, .35f, -.03f)));
         var snow = new List<Instance>(); var crumbs = new List<Instance>(); void Bit(Vector3 at, Vector3 size, float turn, float tip) => crumbs.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateRotationX(tip) * Matrix4x4.CreateTranslation(at), Vector4.One)); void Lump(Vector3 at, Vector3 size, float turn = 0) => snow.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), Vector4.One));
         for (int k = 0; k < it.Boughs.Count; k++)

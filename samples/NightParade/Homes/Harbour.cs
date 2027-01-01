@@ -168,6 +168,10 @@ internal static class Harbour
     }
     private static readonly Vector3[] Eyes = [new(-256, 0, 501), new(-344, 0, 618)];
 
+    /// <summary>The wall beside the door of each hut, at the height of the eyes. See Folk/Bailed.cs.</summary>
+    public static Matrix4x4[] Doors => _doors ??= [.. Huts.Select(h => Matrix4x4.CreateTranslation(new Vector3(h.Kind == 0 ? -2.45f : h.Kind == 1 ? 1.72f : 1.12f, Floor + 1.22f, Sizes[h.Kind].Z + .07f)) * Set(On(h.X, h.Z), h.Turn, h.Size))];
+    private static Matrix4x4[]? _doors;
+
     public static IEnumerable<Action> Parts() { foreach (var one in (House[])[.. Made, .. Panes, Tower, Bright, Fish, Rack, Mast, .. Banner]) yield return () => { while (one.Ahead()) { } }; }
 
     /// <summary>In which hours the lamp of the tower burns. Whoever tends it is late in the morning.</summary>
@@ -184,9 +188,10 @@ internal static class Harbour
             Panes[kind].Draw(canvas, at, RenderPass.Color, copy: i, light: .25f + .60f * burns); if (burns <= .02f || far > 90) continue; var (wx, wy, ww, wh) = Windows(kind)[0]; canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new(wx + ww / 2, wy + wh * .4f, Sizes[kind].Z + .9f), at), warm * (.55f * burns * (1 + .04f * Sin(t * 7 + i))), 8, false) with { Falloff = 1.3f, Scatter = .15f });
         }
         for (int i = 0; i < Racks.Length; i++) { var (x, z, turn) = Racks[i]; if (canvas.Sees(On(x, z, 1), 4, 200)) Rack.Draw(canvas, Set(On(x, z), turn), copy: i); }
-        foreach (var (x, z, kind) in Flags)
+        // As long as something asks for a ladle out there nobody has a catch to show.
+        bool tied = Folk.Bailed.Fears(w); foreach (var (x, z, kind) in Flags)
         {
-            var foot = On(x, z); if (!canvas.Sees(foot + new Vector3(0, 5, 0), 6, 380)) continue; float blow = 2.3f + .22f * Sin(t * .7f + x) + .10f * Sin(t * 1.9f + z); var at = Matrix4x4.CreateScale(1.25f) * Matrix4x4.CreateRotationY(blow) * Matrix4x4.CreateTranslation(foot); Mast.Draw(canvas, at, moves: true, copy: (int)x + 60); Banner[kind].Draw(canvas, at, moves: true, copy: (int)x + 60);
+            var foot = On(x, z); if (!canvas.Sees(foot + new Vector3(0, 5, 0), 6, 380)) continue; float blow = 2.3f + .22f * Sin(t * .7f + x) + .10f * Sin(t * 1.9f + z); var at = Matrix4x4.CreateScale(1.25f) * Matrix4x4.CreateRotationY(blow) * Matrix4x4.CreateTranslation(foot); Mast.Draw(canvas, at, moves: true, copy: (int)x + 60); (tied ? Folk.Bailed.Furled : Banner[kind]).Draw(canvas, at, moves: true, copy: (int)x + 60);
         }
         var base_ = On(Light.X, Light.Y); if (!canvas.Sees(base_ + new Vector3(0, 10, 0), 14, 560)) return; var tower = Set(base_, 0, Grand); Tower.Draw(canvas, tower); Fish.Draw(canvas, Matrix4x4.CreateScale(Grand) * Matrix4x4.CreateRotationY(.8f + .5f * Sin(t * .23f) + .15f * Sin(t * 1.1f)) * Matrix4x4.CreateTranslation(base_ + new Vector3(0, (Deck + 6.4f) * Grand, 0)), RenderPass.Color, moves: true);
         dark = Lit(w); Bright.Draw(canvas, tower, RenderPass.Color, light: .25f + .55f * dark); LightTower.Draw(canvas, w); if (dark <= 0) return; var flame = base_ + new Vector3(0, Lamp * Grand, 0); float near = Vector3.Distance(canvas.Eye, flame), wide = Math.Clamp((near - 40) / 120, 0, 1), flicker = 1 + .05f * Sin(t * 6.1f) + .04f * Sin(t * 15.7f);

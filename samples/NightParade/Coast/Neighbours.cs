@@ -102,7 +102,9 @@ internal sealed class Neighbours
     private static readonly Vector3 Homeward = Shore(3, -62);
     /// <summary>Whether Heita kneels at the new boards with the mallet, and does not speak.</summary>
     public bool Nails(ProjectGame w) => this["heita"] is { Settled: true } a && Now == Hours.Day && a.At is { } its && Mended["heita"] == its && Tale.Seat.Lips(w, "heita") == null;
-    private static Post? Place(ProjectGame w, string id, Hours now) => now is Hours.Day or Hours.Nets && Mends(w, id) && !(now == Hours.Nets && Evening.ContainsKey((id, now))) ? Mended[id] : now is not (Hours.Nets or Hours.Supper) ? Posts.GetValueOrDefault((id, now)) : Evening.TryGetValue((id, now), out var post) && (id is not ("isa" or "sango" or "umi") || Opens(w)) ? post : Posts.GetValueOrDefault((id, now == Hours.Nets ? Hours.Day : Hours.Rain));
+    /// <summary>Since nobody has to bail any more, the children do it for fun, see <see cref="Folk.Bailed"/>.</summary>
+    private static readonly Dictionary<string, Post> Bails = new[] { "sango", "umi" }.ToDictionary(id => id, id => { var (at, to) = Folk.Bailed.Bench(id == "sango"); return new Post(at, to, false, Work.Wets, Way: [.. Steps_, Shore(10.5f, -34.6f)]); });
+    private static Post? Place(ProjectGame w, string id, Hours now) => now == Hours.Day && Bails.TryGetValue(id, out var bails) && Folk.Bailed.Plays(w) ? bails : now is Hours.Day or Hours.Nets && Mends(w, id) && !(now == Hours.Nets && Evening.ContainsKey((id, now))) ? Mended[id] : now is not (Hours.Nets or Hours.Supper) ? Posts.GetValueOrDefault((id, now)) : Evening.TryGetValue((id, now), out var post) && (id is not ("isa" or "sango" or "umi") || Opens(w)) ? post : Posts.GetValueOrDefault((id, now == Hours.Nets ? Hours.Day : Hours.Rain));
 
     // ---------------------------------------------------------------- how they get there
 
