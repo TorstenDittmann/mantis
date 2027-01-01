@@ -14,7 +14,7 @@ internal static class Waded
 {
     private const string Hunt = "mill";
     public static bool Fears(ProjectGame w) => Tale.Givers.Fears(w, "momiji") == Hunt;
-    private static bool Free(ProjectGame w) => Lane.Free(w) && w.Running == null && !Tale.Quiet.Here(w);
+    private static bool Free(ProjectGame w) => Lane.Free(w) && w.Running is not Tale.Basket && !Tale.Quiet.Here(w);
     /// <summary>Whether Mei is at the water now, and so neither with her mother's bucket nor at the gate.</summary>
     public static bool Has(ProjectGame w) => Lane.Free(w) && !Hounds.Fort.Out(w, "kichi") && (Fears(w) ? w.Hour is > 6.4f and < 17.8f : Plays(w));
     /// <summary>In the hours when it is warm. They come and go while nobody is close enough to see it.</summary>
