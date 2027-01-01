@@ -145,7 +145,7 @@ internal static partial class Isa
     }
 
     /// <summary>A squid, split and dried flat: a kite, a neck, and ten arms that have curled.</summary>
-    private static void Dried(Maker m)
+    internal static void Dried(Maker m)
     {
         m.Sheet(Squid, (u, v) => { float s = u * 2 - 1, w = v < .28f ? .085f * Sin(v / .28f * PI / 2) + .012f : .062f - .012f * (v - .28f), curl = .018f * s * s * Sin(v * 5); return new(s * w, -.01f - v * .235f, curl + .008f * Sin(v * 11 + s * 2)); }, 10, 16, Vector3.UnitZ, (u, v) => new(u * .2f, v * .25f), (u, v) => new(new Vector3(1, .90f, .80f) * (.95f - .45f * Exp(-Pow((u - .5f) * 14, 2)) + .10f * Maker.Wave(u * 6, v * 8, 971)), 1));
         for (int i = 0; i < 8; i++) { float x = -.038f + i * .011f, l = .10f + .05f * Dice(i + 460); m.Tube(Squid, [new(x, -.24f, 0), new(x * 1.2f, -.24f - l * .5f, .010f * (i % 3 - 1)), new(x * 1.5f + .012f * (Dice(i + 470) - .5f), -.24f - l, .022f * (Dice(i + 480) - .3f))], t => .0042f * (1 - .7f * t), null, 5); }

@@ -17,7 +17,7 @@ internal static class Bailed
     public static bool Fears(ProjectGame w) => Tale.Givers.Fears(w, "amagaura") == Hunt;
     private static bool Free(ProjectGame w) => Lane.Free(w) && w.Running == null && !Tale.Quiet.Here(w);
     /// <summary>Whether anybody rows out at all these days.</summary>
-    private static bool Rows(ProjectGame w) => Lane.Free(w) && !Tale.Quiet.Here(w) && Lend.Six_(w) && Answers.How(w, Hunt) is "settled" or "bound";
+    internal static bool Rows(ProjectGame w) => Lane.Free(w) && !Tale.Quiet.Here(w) && Lend.Six_(w) && Answers.How(w, Hunt) is "settled" or "bound";
     /// <summary>How many metres from the shed a boat is on its way. They leave one after the other in the morning, and are back before it is dark. What is bound comes with the rain: the harder it falls, the nearer they are.</summary>
     private static (float Gone, bool Home) Way(ProjectGame w, int i)
     {
