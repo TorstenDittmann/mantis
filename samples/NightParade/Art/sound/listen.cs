@@ -166,6 +166,11 @@ else if (what.StartsWith("binds:"))
         if (t % 60 == 0) Console.WriteLine($"{t / 60,4}  {game.Chapter} {game.Ape.Mood} tied {game.Bound:F2} pictures {game.Pictures}");
     }
 }
+else if (what == "birds:rises")
+{
+    // All of them sit, and in the sixth second they see who stands there.
+    var game = new ProjectGame { Staged = "birds:tame@" + Flag("--hour", "10") }; game.Reset(); game.StepCommand(begin); while (game.Tick < last) { if (game.Tick == 360) game.Facts.Remove("birds"); game.StepCommand(default); Hear(game); }
+}
 else if (what.StartsWith("three:"))
 {
     // three:kill fights the three on the road who ask for the sword. three:kill:heavy holds every cut until it is a heavy one, so that they stagger.
@@ -182,7 +187,7 @@ else if (what.StartsWith("coldfire:"))
 }
 else
 {
-    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = what.StartsWith("left:") || what.StartsWith("shoes") || what.StartsWith("street:") || what.StartsWith("beach:") || what.StartsWith("cave:") || what.StartsWith("fort:") || what.StartsWith("bees:") || what.StartsWith("well:") || what.StartsWith("dry:") || what.StartsWith("row:") || what.StartsWith("count:") || what.StartsWith("tanuki:") || what.StartsWith("salt:") || what.StartsWith("umbrellas:") || what.StartsWith("monkeys:") || what.StartsWith("travellers:") || what.StartsWith("longroads:") || what.StartsWith("nozuchi:") || what.StartsWith("temple:") || what.StartsWith("roots:") || what.StartsWith("wetwoman:") || what.StartsWith("skiff:") || what.StartsWith("ferry:") || what.StartsWith("lord:") || what.StartsWith("ladle:") || what.StartsWith("ape:") || what.StartsWith("wary:") || what.StartsWith("parade:") || what.StartsWith("seat:") || what.StartsWith("wreck:") || what.StartsWith("isa:") ? what : (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
+    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = what.StartsWith("left:") || what.StartsWith("shoes") || what.StartsWith("street:") || what.StartsWith("beach:") || what.StartsWith("birds:") || what.StartsWith("nets:") || what.StartsWith("cave:") || what.StartsWith("fort:") || what.StartsWith("bees:") || what.StartsWith("well:") || what.StartsWith("dry:") || what.StartsWith("row:") || what.StartsWith("count:") || what.StartsWith("tanuki:") || what.StartsWith("salt:") || what.StartsWith("umbrellas:") || what.StartsWith("monkeys:") || what.StartsWith("travellers:") || what.StartsWith("longroads:") || what.StartsWith("nozuchi:") || what.StartsWith("temple:") || what.StartsWith("roots:") || what.StartsWith("wetwoman:") || what.StartsWith("skiff:") || what.StartsWith("ferry:") || what.StartsWith("lord:") || what.StartsWith("ladle:") || what.StartsWith("ape:") || what.StartsWith("wary:") || what.StartsWith("parade:") || what.StartsWith("seat:") || what.StartsWith("wreck:") || what.StartsWith("isa:") ? what : (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
     // well:close --press calls into the well three times and takes the first answer each time.
     if (what.StartsWith("well:") && args.Contains("--press")) while (game.Tick < last) { if (game.Tick % 400 == 100) MantisProject.Hounds.Backchat.Handles(game).FirstOrDefault(h => h.Id == "well.call")?.Use(game); game.StepCommand(game.Tick % 400 == 160 ? new PlayerCommand(Held: Mantis.Game.PlayerButtons.Interact, Pressed: Mantis.Game.PlayerButtons.Interact) : default); Hear(game); }
     while (game.Tick < last) { game.StepCommand(what.StartsWith("walk") || args.Contains("--walk") ? new PlayerCommand(MoveY: 1) : default); Hear(game); }

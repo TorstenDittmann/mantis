@@ -66,6 +66,12 @@ internal sealed class Shores
         if (_bay && Harbour.Lit(w) is > .02f and var lit) at("bed_flame", Harbour.LampAt, .35f + .65f * lit, 3, 34);
         if (_bay) at("bed_isa", Coast.Isa.Home.On(0, .6f, 0), .9f, 4, 16);
         if (_hold > .01f) at("bed_hold", Stranger.In(1, Stranger.Hold + 1, 0), _hold, 9, 30);
+        // The island of the birds mutters by day, and all of it screams while they are in the air. Who has given the egg back may stay, and they go on muttering.
+        if (Far(w.Hunter.Feet, Coast.Birds.Middle) < 260)
+        {
+            float up = Coast.Birds.Air(w), day = Easing.Smooth((w.Hour - 4.8f) / .8f) * (1 - Easing.Smooth((w.Hour - 18.6f) / 1.2f)); if (up > .01f) at("colony_air", Coast.Birds.Middle + new Vector3(0, 9, 0), up, 15, 260);
+            if (up < .99f && day > .01f) at("colony_sits", Coast.Birds.Middle + new Vector3(0, 2, 0), .9f * day * (1 - up), 9, 150);
+        }
         if (_deep > 0) at("bed_stilts", _wet, .55f + .45f * _deep, 26, 300);
     }
 }

@@ -335,6 +335,7 @@ internal static class Layers
         // A tree full of bees. Nothing of it goes into the echo of the wood, because the moment in which it stops is the one that counts.
         On("bees", new Layer("bees", 1, 2.2f, 34) { Dry = true, Vary = .01f, Dull = 2600, Priority = 4 }); On("bees-angry", new Layer("bees_angry", 1, 1.6f, 26) { Dry = true, Vary = .03f, Priority = 5 }); On("sting", new Layer("sting", .9f) { Close = true, Dry = true, Vary = .08f, Priority = 5 }); On("strike", new Layer("strike", .9f, 1.6f, 34) { Vary = .05f });
         // The narrows by day. A gull is far, and one looks up for it. The oar speaks once for every stroke, and the wet rope for every pull.
+        On("birds-rise", new Layer("colony_up", 1.25f, 15, 320) { Vary = .03f, Priority = 4 });
         On("gull", new Layer("gull", .8f, 26, 330) { Vary = .05f, Dull = 5200 }); On("scull", new Layer("scull", 1, 2, 24) { Vary = .05f }); On("rope-wet", new Layer("rope_wet", .9f, 2, 45) { Vary = .06f });
         // In a small boat at night. Everything that pours is close and on one side, so that one knows where the ladles are without looking.
         On("ladle-dips", new Layer("ladle_dips", .55f, 1.8f, 26) { Vary = .06f }); On("ladle-pours", new Layer("ladle_pours", 1, 2.4f, 40) { Vary = .05f, Priority = 4, Clear = true }); On("hands-pour", new Layer("hands_pour", .8f, 1.8f, 30) { Vary = .06f, Priority = 3 });

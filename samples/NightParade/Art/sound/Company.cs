@@ -73,5 +73,19 @@ static class Company
         double[] packs = [4.72, 10.15, 14.75, 18.55, 21.8]; book.Takes("frame_creak", 5, (k, d) => T(280239, packs[k], .6).Speed(.85).High(140).Low(4500).Even().Fade(.02, .2), -22, 3);
         double[] bleats = [.36, 3.05, 5.75, 8.3]; book.Takes("goat_bleat", 4, (k, d) => T(273911, bleats[k], .95).High(220).Low(9000).Even().Fade(.02, .15), -19, 4);
         double[] bites = [.45, 1.75, 3.55, 7.0, 17.5]; book.Takes("goat_rip", 5, (k, d) => Rows(.8, (T(414539, bites[k], .7).High(300).Low(9000).Even().Fade(.03, .15), 1, 0), (T(560274, .5 + .25 * k, .28).High(400).Low(8000).Even().Fade(.02, .1), .6, .04)), -23, 3);
+
+        // The island of the birds: Coast.Birds. As long as nobody lands it mutters; then all of it goes up at once, and the noise stays in the air above one's head.
+        double[] lifts = [2.6, 17.4, 21.6];
+        book.Takes("colony_up", 3, (k, d) => Rows(6.5, (T(463381, lifts[k], 5.5).Speed(.86).High(120).Low(7500).Swell(.12, 3.4).Even(), 1, 0), (T(463381, lifts[(k + 1) % 3] + .4, 4.5).Speed(1.12).High(200).Low(8500).Swell(.3, 2.6).Even(), .8, .22), (T(463381, lifts[(k + 2) % 3], 4).Speed(.7).High(90).Low(5000).Swell(.5, 2.4).Even(), .7, .55), (T(537853, 4 + 8 * k, 6).High(1100).Low(9000).Swell(.5, 2.5).Even(), .9, .15), (T(317676, 59.5 + 1.5 * k, 5).High(1100).Low(8000).Swell(.35, 2).Even(), .8, .3)), -20, 4);
+        book.Bed("colony_air", 1, d =>
+        {
+            var y = Rows(27, (T(537853, 1, 28).High(1100).Low(9500).Even(), 1, 0), (T(537853, 2, 27).Speed(.89).High(1000).Low(8000).Even(), .8, 0), (T(317676, 30, 30).High(1150).Low(8500).Even(), .8, 0), (T(317676, 58, 32).Speed(1.08).High(1150).Low(8500).Even(), .6, 0), (T(463381, 14, 28).High(250).Low(6000).Even(), .30, 0));
+            return new Stereo(y, (double[])y.Clone()).Weave(3).L;
+        }, -22, 3);
+        book.Bed("colony_sits", 1, d =>
+        {
+            var y = Rows(27, (T(537853, 2, 27).Speed(.89).High(900).Low(4200).Even(), 1, 0), (T(630433, 8, 28).High(800).Low(4500).Even(), .6, 0));
+            return new Stereo(y, (double[])y.Clone()).Weave(3).L;
+        }, -28, 2);
     }
 }

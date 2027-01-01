@@ -891,6 +891,26 @@
       "path": "sound/made/cock_1.ogg",
       "stream": true
     },
+    "colony_air_0": {
+      "path": "sound/made/colony_air_0.ogg",
+      "stream": true
+    },
+    "colony_sits_0": {
+      "path": "sound/made/colony_sits_0.ogg",
+      "stream": true
+    },
+    "colony_up_0": {
+      "path": "sound/made/colony_up_0.ogg",
+      "stream": true
+    },
+    "colony_up_1": {
+      "path": "sound/made/colony_up_1.ogg",
+      "stream": true
+    },
+    "colony_up_2": {
+      "path": "sound/made/colony_up_2.ogg",
+      "stream": true
+    },
     "contract_taken_0": {
       "path": "sound/made/contract_taken_0.ogg",
       "stream": true
