@@ -69,7 +69,7 @@ internal static class Ledges
         for (float z = 590; z < 930; z += step) for (float x = -330; x < 40; x += step)
         {
             float off = Bay.Off(x, z); if (off > 40) { x += step * 4; continue; } float h = H(x, z); if (h is < -.5f or > .5f) continue; const float d = 2; var fall = new Vector2(H(x - d, z) - H(x + d, z), H(x, z - d) - H(x, z + d)) / (2 * d); float steep = fall.Length(); if (steep < .42f) continue;
-            var at = new Vector3(x, Isle.Sea, z); if (Isle.RoadOff(x, z) < 9 || Exact.Far(at, DryStep.Middle) < 16 || Exact.Far(at, Cave.Mouth) < 15 || Exact.Far(at, Amagaura.On(0, 0, 0)) < 34 || Exact.Far(at, Isle.Of("salt").At) < 34 || Isle.Places.Any(p => Exact.Far(at, p.At) < p.Radius + 14)) continue; k++; float size = .95f + 1.75f * Pow(Maker.Dice((int)(x / 7) * 91 + (int)(z / 7), 4505), 1.6f); if (Maker.Wave(x * .045f, z * .045f, 4507) < -.30f || all.Any(o => Vector3.Distance(o.Item1, at) < 6.4f * (size + o.Item3) / 2)) continue; all.Add((at, k % Kinds, size, Atan2(fall.X, fall.Y) + .3f * (Maker.Dice(k, 4506) - .5f)));
+            var at = new Vector3(x, Isle.Sea, z); if (Isle.RoadOff(x, z) < 9 || Exact.Far(at, DryStep.Middle) < 16 || Exact.Far(at, Birds.Middle) < 20 || Exact.Far(at, Cave.Mouth) < 15 || Exact.Far(at, Amagaura.On(0, 0, 0)) < 34 || Exact.Far(at, Isle.Of("salt").At) < 34 || Isle.Places.Any(p => Exact.Far(at, p.At) < p.Radius + 14)) continue; k++; float size = .95f + 1.75f * Pow(Maker.Dice((int)(x / 7) * 91 + (int)(z / 7), 4505), 1.6f); if (Maker.Wave(x * .045f, z * .045f, 4507) < -.30f || all.Any(o => Vector3.Distance(o.Item1, at) < 6.4f * (size + o.Item3) / 2)) continue; all.Add((at, k % Kinds, size, Atan2(fall.X, fall.Y) + .3f * (Maker.Dice(k, 4506) - .5f)));
         }
         return [.. all];
     });
@@ -77,7 +77,7 @@ internal static class Ledges
     internal static void Draw(Canvas canvas, ProjectGame w)
     {
         float t = canvas.Time, sea = Tides.Level(w); foreach (var lace in _laces) lace.Clear();
-        if (canvas.Eye.X is < -560 or > 260 || canvas.Eye.Z is < 420 or > 1200) return; int i = 0; foreach (var (at, kind, size, turn) in (IEnumerable<(Vector3 At, int Kind, float Size, float Turn)>)[.. All.Value, .. Wedded.Foams]) { i++; float far = Vector3.Distance(canvas.Eye, at); if (far > 300) continue; if (kind >= 0) Shapes[kind].Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), copy: i);
+        if (canvas.Eye.X is < -560 or > 260 || canvas.Eye.Z is < 420 or > 1200) return; int i = 0; foreach (var (at, kind, size, turn) in (IEnumerable<(Vector3 At, int Kind, float Size, float Turn)>)[.. All.Value, .. Wedded.Foams, .. Birds.Foams]) { i++; float far = Vector3.Distance(canvas.Eye, at); if (far > 300) continue; if (kind >= 0) Shapes[kind].Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), copy: i);
             if (far > 130 || !canvas.Sees(at, 6 * size, 130)) continue; float rough = .55f + .75f * MathF.Min(1, Tides.Swell(at));
             for (int two = 0; two < 2; two++)
             {
