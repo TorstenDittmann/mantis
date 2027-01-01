@@ -20,7 +20,7 @@ internal static class Harbour
     /// <summary>Where each hut stands, how it is turned, of which kind it is and how large.</summary>
     internal static readonly (float X, float Z, float Turn, int Kind, float Size)[] Huts = [(30, -53, 2.75f, 2, 1), (42, -46, 3.45f, 0, 1.04f), (7, -71, .30f, 0, 1), (-5, -77, -.20f, 1, 1.12f), (-26, -63.5f, .55f, 1, 1), (-43, -67, -.15f, 2, 1.1f)];
     internal static readonly (float X, float Z, int Kind)[] Flags = [(3.9f, -38.4f, 0), (-4.4f, -39.2f, 1), (28.5f, -60.5f, 1), (-26.8f, -41.8f, 2)];
-    private static readonly Vector2 Light = new(31, -34.5f);
+    internal static readonly Vector2 Light = new(31, -34.5f);
     internal const float Grand = 1.5f, Foot = 2.7f, Deck = 8.6f; private const float Lamp = Deck + 1.25f, Floor = .9f;
 
     /// <summary>A point of the tower in the world. X runs to the left of who looks out to sea, Z out to sea, and Y from the ground up, all before it was made larger.</summary>
