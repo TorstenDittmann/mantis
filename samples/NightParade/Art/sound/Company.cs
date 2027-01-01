@@ -87,5 +87,15 @@ static class Company
             var y = Rows(27, (T(537853, 2, 27).Speed(.89).High(900).Low(4200).Even(), 1, 0), (T(630433, 8, 28).High(800).Low(4500).Even(), .6, 0));
             return new Stereo(y, (double[])y.Clone()).Weave(3).L;
         }, -28, 2);
+
+        // White.Days and Folk.Mornings. An axe goes through a round of wood, and the two halves fall beside the block, one after the other.
+        double[] splits = [17.52, 63.23, 69.95, 72.01];
+        book.Takes("axe_split", 4, (k, d) => Rows(1.7, (T(533571, splits[k] - .04, .75).Speed(d.Between(.84, .92)).High(70).Low(8000).Fade(.002, .35).Even(), 1, 0), (T(386222, new[] { 0, 3.0, 12.02, 15.0 }[k] - .01, .3).Speed(.8).High(60).Low(4200).Fade(.002, .15).Even(), .55, .02), (Hits(512874, 4, 20, 55, .4, .45)[k].Speed(.95).High(110).Low(5000).Even().Fade(.002, .2), .42, d.Between(.20, .27)), (Hits(512874, 8, 20, 60, .4, .45)[k + 4].Speed(1.1).High(130).Low(4500).Even().Fade(.002, .2), .28, d.Between(.40, .55))), -18, 4);
+        // Ten pegs of oak in dry sand, drawn slowly toward the feet.
+        double[] draws = [4.15, 5.43, 7.27, 9.70]; book.Takes("rake_sand", 4, (k, d) => Rows(1.5, (T(496721, draws[k], .62).Speed(.55).High(350).Low(7000).Swell(.15, .5).Even(), 1, 0), (T(496721, draws[3 - k], .6).Speed(.48).High(300).Low(4500).Swell(.3, .5).Even(), .6, .18)), -23, 3);
+        // A spade of wood goes into the snow and comes up full. What it throws lands on a heap, or in hot water, where it is gone with a hiss.
+        double[] digs = [.36, 2.49, 5.64, 7.63, 9.76]; book.Takes("snow_shovel", 5, (k, d) => T(201888, digs[k], .8).Speed(d.Between(.82, .95)).High(160).Low(6500).Swell(.05, .35).Even(), -21, 4);
+        double[] lands = [45.38, 52.1, 58.69, 65.77]; double[] Lands(int k, double low) => T(615841, lands[k], .5).Speed(.62).High(60).Low(low).Fade(.006, .4).Even(); book.Takes("snow_lands", 4, (k, d) => Lands(k, 2400), -24, 3);
+        book.Takes("snow_hisses", 4, (k, d) => Rows(2.1, (Lands(k, 900), .55, 0), (T(334672, .3 + 1.1 * k, 2.0).High(1200).Low(9500).Swell(.07, 1.7).Even(), 1, .05), (T(334672, 5 + k, 1.6).Speed(.6).High(250).Low(2200).Swell(.1, 1.1).Even(), .5, .06)), -23, 4);
     }
 }

@@ -65,6 +65,13 @@ internal static class Mornings
         float all = Clock(w, blend) / Each, place = Floor(all / Throws), on = all - place * Throws, step = Math.Clamp((on - Throws + .30f) / .30f, 0, 1); int k = (int)(place % (2 * Places)); static float At(int i) { i %= 2 * Places; return (i < Places ? i : 2 * Places - i) / (float)Places; } return (float.Lerp(At(k), At(k + 1), step), k, step, on < Throws - .30f ? on / (Throws - .30f) * Throws % 1 : 0);
     }
 
+    /// <summary>For the ears: what the spade does in this tick, and where. Going out the snow lands in the hot brook, on the way back on the heaps.</summary>
+    internal static (string Cue, Vector3 At)? Heard(ProjectGame w)
+    {
+        if (Cooks(w) && w.Tick % 660 == 330) return ("net-lifted", Brook.Value.Water); if (!Shovels(w)) return null; var (s, k, step, t) = Place(w, 0); float was = Place(w, -1).T; if (step > 0) return null; var at = Spot(s); var down = Vector3.Normalize((Spot(s + .05f) - Spot(s - .05f)) with { Y = 0 }); if (k >= Places) down = -down; var left = new Vector3(down.Z, 0, -down.X);
+        return t >= .03f && (was < .03f || was > t) ? ("snow-dug", at + down * .9f) : t >= .72f && was < .72f ? (k < Places ? "snow-hisses" : "snow-lands", at + left * 2.1f + down * .6f) : null;
+    }
+
     private static void Snow(Canvas canvas, ProjectGame w)
     {
         if (!canvas.Sees(Spot(.5f), 7, 130)) return; var out_ = new Vector3(-.30f, 0, .95f);

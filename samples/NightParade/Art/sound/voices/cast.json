@@ -486,6 +486,14 @@
   "burner": {
    "how": "A charcoal burner of fifty-five, hoarse smoky low male voice, short of words, gloomy and kind, a slight Japanese accent, like an actor in a serious film",
    "says": "You do not see the fire, you only see what it leaves. I stay awake beside it. Somebody has to."
+  },
+  "roku": {
+   "how": "A strong plain man of forty from a snowy mountain village, mid-low friendly male voice, unhurried, a little out of breath, easily pleased, a slight Japanese accent, like an actor in a serious film",
+   "says": "There is always a little more of it than yesterday. I do not mind. Somebody has to show the stones where the street is."
+  },
+  "mender": {
+   "how": "A fisherman of forty-five who mends nets at night, quiet warm rough male voice, close, half a smile in it, a slight Japanese accent, like an actor in a serious film",
+   "says": "Sit down by the fire, it is only us. Hold this end for me. No, the other one. You have never done this, have you?"
   }
  }
 }

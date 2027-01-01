@@ -195,6 +195,10 @@
       "path": "sound/ogg/asleep_2.ogg",
       "stream": true
     },
+    "axe_split_0": "sound/made/axe_split_0.ogg",
+    "axe_split_1": "sound/made/axe_split_1.ogg",
+    "axe_split_2": "sound/made/axe_split_2.ogg",
+    "axe_split_3": "sound/made/axe_split_3.ogg",
     "back_down_0": "sound/made/back_down_0.ogg",
     "back_down_1": "sound/made/back_down_1.ogg",
     "back_down_2": "sound/made/back_down_2.ogg",
@@ -2451,6 +2455,10 @@
       "path": "sound/made/rail_under_2.ogg",
       "stream": true
     },
+    "rake_sand_0": "sound/made/rake_sand_0.ogg",
+    "rake_sand_1": "sound/made/rake_sand_1.ogg",
+    "rake_sand_2": "sound/made/rake_sand_2.ogg",
+    "rake_sand_3": "sound/made/rake_sand_3.ogg",
     "reel_stops_0": {
       "path": "sound/made/reel_stops_0.ogg",
       "stream": true
@@ -7786,6 +7794,31 @@
       "path": "sound/made/snow_gives_2.ogg",
       "stream": true
     },
+    "snow_hisses_0": {
+      "path": "sound/made/snow_hisses_0.ogg",
+      "stream": true
+    },
+    "snow_hisses_1": {
+      "path": "sound/made/snow_hisses_1.ogg",
+      "stream": true
+    },
+    "snow_hisses_2": {
+      "path": "sound/made/snow_hisses_2.ogg",
+      "stream": true
+    },
+    "snow_hisses_3": {
+      "path": "sound/made/snow_hisses_3.ogg",
+      "stream": true
+    },
+    "snow_lands_0": "sound/made/snow_lands_0.ogg",
+    "snow_lands_1": "sound/made/snow_lands_1.ogg",
+    "snow_lands_2": "sound/made/snow_lands_2.ogg",
+    "snow_lands_3": "sound/made/snow_lands_3.ogg",
+    "snow_shovel_0": "sound/made/snow_shovel_0.ogg",
+    "snow_shovel_1": "sound/made/snow_shovel_1.ogg",
+    "snow_shovel_2": "sound/made/snow_shovel_2.ogg",
+    "snow_shovel_3": "sound/made/snow_shovel_3.ogg",
+    "snow_shovel_4": "sound/made/snow_shovel_4.ogg",
     "spade_0": {
       "path": "sound/made/spade_0.ogg",
       "stream": true

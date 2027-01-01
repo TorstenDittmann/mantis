@@ -792,6 +792,54 @@
   "text": "“A rat,”"
  },
  {
+  "id": "6b21ace3",
+  "who": "toyo",
+  "says": "Here the yellow gets firm first. The white takes longer.",
+  "text": "“Here the yellow gets firm first,” says Toyo. “The white takes longer.”"
+ },
+ {
+  "id": "971904e8",
+  "who": "toyo",
+  "says": "She has never come to this water. It is too hot for her.",
+  "text": "“She has never come to this water,” says Toyo. “It is too hot for her.”"
+ },
+ {
+  "id": "335be1eb",
+  "who": "toyo",
+  "says": "One of them is for whoever comes back.",
+  "text": "“One of them is for whoever comes back,” says Toyo."
+ },
+ {
+  "id": "7f2ef505",
+  "who": "roku",
+  "says": "Yesterday I was here too. So was the snow.",
+  "text": "“Yesterday I was here too,” says Roku. “So was the snow.”"
+ },
+ {
+  "id": "e1fccc26",
+  "who": "roku",
+  "says": "In the brook it is gone at once. I like to watch that.",
+  "text": "“In the brook it is gone at once,” says Roku. “I like to watch that.”"
+ },
+ {
+  "id": "f116f1c8",
+  "who": "roku",
+  "says": "At noon I lie in the water. Until then I shovel.",
+  "text": "“At noon I lie in the water,” says Roku. “Until then I shovel.”"
+ },
+ {
+  "id": "7b0319b3",
+  "who": "toyo",
+  "says": "The brook has never been so hot. They are done before I have sat down.",
+  "text": "“The brook has never been so hot,” says Toyo. “They are done before I have sat down.”"
+ },
+ {
+  "id": "d72e108e",
+  "who": "roku",
+  "says": "There is less of it every morning. I go slower, so that it lasts.",
+  "text": "“There is less of it every morning,” says Roku. “I go slower, so that it lasts.”"
+ },
+ {
   "id": "e4564224",
   "who": "-",
   "says": "And the soup is good, and nobody asked what it cost.",
@@ -4119,6 +4167,30 @@
   "who": "roof",
   "says": "No.",
   "text": "“No,” says the voice on the roof, and it is glad."
+ },
+ {
+  "id": "27b8f9df",
+  "who": "mender",
+  "says": "You are late. Good. Come in.",
+  "text": "“You are late,” says somebody behind the wall. “Good. Come in.”"
+ },
+ {
+  "id": "d43b7416",
+  "who": "mender",
+  "says": "It is open.",
+  "text": "“It is open,” says somebody behind the wall."
+ },
+ {
+  "id": "616199d6",
+  "who": "mender",
+  "says": "Tighter. It is older than both of you.",
+  "text": "“Tighter. It is older than both of you.”"
+ },
+ {
+  "id": "a15c90c1",
+  "who": "mender",
+  "says": "That one holds.",
+  "text": "“That one holds,” says the one who mends, and pulls at it for a long time."
  },
  {
   "id": "777b29ba",

@@ -34,6 +34,7 @@ internal sealed class Shores
             if (--_vane <= 0) { _vane = _dice.Next(900, 1900); Now.Add(("vane", On(Harbour.Light.X, Harbour.Light.Y, 21), _dice.Range(.6f, 1))); }
         }
         Rooms(w);
+        if (_bath && Folk.Mornings.Heard(w) is { } works) Now.Add((works.Cue, works.At, _dice.Range(.7f, 1)));
         // Whoever has bathed rinses the tub and sets it down, and mostly somebody else does the same a little later.
         if (_bath && w.Hour is > 6 and < 22 && --_tub <= 0) { if (_row <= 0) _row = _dice.Next(2, 5); bool last = --_row == 0; _tub = last ? _dice.Next(500, 1300) : _dice.Next(50, 170); var (s, c) = SinCos(_dice.Range(0, 6.283f)); Now.Add(("tub", Pass.BathYard.On(2.5f * s, 2.5f * c, .3f), _dice.Range(.6f, 1))); }
     }

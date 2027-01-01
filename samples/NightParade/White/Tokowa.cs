@@ -153,7 +153,7 @@ internal static class Tokowa
         var bells = Startled(w); foreach (string id in Here(w))
         {
             if (id == "sen") continue; var s = Where(w, id); var (says, since) = Neighbours.Says(w, id); float near = Vector3.Distance(canvas.Eye, s.Feet); Vector3? look = says != null ? canvas.Eye : bells ?? (s.Does is Work.None or Work.Leans ? s.Speed > 0 ? null : near < 5 ? canvas.Eye : s.Feet + s.Ahead * 9 + new Vector3(1.6f * Sin(canvas.Time * .21f + id.Length), 1.0f, 0) : null);
-            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: id == "denzo" && says == null && Answers.Digs(w) ? Answers.Swings(Answers.Turn(w, canvas.Blend)) : s.Shuts >= 0 ? EarlyDoor.Pushes(s.Shuts) : Days.Stance(w, s, canvas.Blend), Idles: s.Shuts < 0 && s.Deed == Days.Deed.None && !(id == "denzo" && Answers.Digs(w))));
+            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : s.Does == Work.Rakes ? Days.Strokes(w, canvas.Blend) : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: id == "denzo" && says == null && Answers.Digs(w) ? Answers.Swings(Answers.Turn(w, canvas.Blend)) : s.Shuts >= 0 ? EarlyDoor.Pushes(s.Shuts) : Days.Stance(w, s, canvas.Blend), Idles: s.Shuts < 0 && s.Deed == Days.Deed.None && !(id == "denzo" && Answers.Digs(w))));
         }
     }
 

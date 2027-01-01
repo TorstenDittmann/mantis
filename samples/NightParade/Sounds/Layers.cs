@@ -335,6 +335,8 @@ internal static class Layers
         // A tree full of bees. Nothing of it goes into the echo of the wood, because the moment in which it stops is the one that counts.
         On("bees", new Layer("bees", 1, 2.2f, 34) { Dry = true, Vary = .01f, Dull = 2600, Priority = 4 }); On("bees-angry", new Layer("bees_angry", 1, 1.6f, 26) { Dry = true, Vary = .03f, Priority = 5 }); On("sting", new Layer("sting", .9f) { Close = true, Dry = true, Vary = .08f, Priority = 5 }); On("strike", new Layer("strike", .9f, 1.6f, 34) { Vary = .05f });
         // The narrows by day. A gull is far, and one looks up for it. The oar speaks once for every stroke, and the wet rope for every pull.
+        // The mornings of Tokowa and Yunomori. The axe is the only thing of the village without colors that carries as far as the gate.
+        On("axe-splits", new Layer("axe_split", 1.5f, 13, 200) { Vary = .03f, Clear = true }); On("rake-draws", new Layer("rake_sand", 1, 5, 50) { Vary = .05f, Clear = true }); On("snow-dug", new Layer("snow_shovel", 1.3f, 6, 80) { Vary = .05f }); On("snow-lands", new Layer("snow_lands", 1, 4.5f, 50) { Vary = .06f }); On("snow-hisses", new Layer("snow_hisses", 1.5f, 6, 60) { Vary = .05f }); On("net-lifted", new Layer("hands_pour", .7f, 2, 20) { Pitch = 1.15f, Vary = .06f });
         On("birds-rise", new Layer("colony_up", 1.25f, 15, 320) { Vary = .03f, Priority = 4 });
         On("gull", new Layer("gull", .8f, 26, 330) { Vary = .05f, Dull = 5200 }); On("scull", new Layer("scull", 1, 2, 24) { Vary = .05f }); On("rope-wet", new Layer("rope_wet", .9f, 2, 45) { Vary = .06f });
         // In a small boat at night. Everything that pours is close and on one side, so that one knows where the ladles are without looking.
