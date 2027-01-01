@@ -41,7 +41,7 @@ internal static class Gulls
         for (int i = 0; i < 2; i++) { var on = DryStep.On(i == 0 ? -1.9f : 1.15f, 4.98f + .15f, DryStep.Gate); float turns = DryStepTurn + (i == 0 ? .5f : -2.3f) + .4f * Sin(Floor(t * .17f + i * .4f) * 2.3f); Bird(canvas, on, turns, 0, 0, 0, true, Many + i); }
     }
     private static float DryStepTurn { get { var way = DryStep.On(0, 0, 1) - DryStep.On(0, 0, 0); return Atan2(way.X, way.Z); } }
-    private static void Bird(Canvas canvas, Vector3 at, float turn, float bank, float arm, float hand, bool stands, int copy)
+    internal static void Bird(Canvas canvas, Vector3 at, float turn, float bank, float arm, float hand, bool stands, int copy)
     {
         if (!canvas.Sees(at, 1, 400)) return; var body = Matrix4x4.CreateScale(stands ? 1 : 1.35f) * Matrix4x4.CreateRotationZ(bank) * Matrix4x4.CreateRotationX(stands ? -.35f : 0) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Body.Draw(canvas, body, moves: true, copy: copy);
         if (stands) Legs.Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), moves: true, copy: copy);
