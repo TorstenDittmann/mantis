@@ -209,11 +209,14 @@ internal static class Layers
         On("tower-shines", new Layer("burn", .6f, 2, 24) { Pitch = .6f, Hush = .9f, Priority = 4 });
         // A swordsman who was hit hard: he catches himself, and the breath goes out of him. At the second heavy blow his blade drops its line, and for half a second he stands open. The world steps back to let one hear it.
         On("stagger", new Layer("stagger", .9f, 5, 60) { Priority = 4, Vary = .05f }, new Layer("cloth", .6f, 3, 30) { After = .09f }, new Layer("pressed", .8f, 4, 50) { Priority = 4, After = .05f, Vary = .04f, Throat = true });
-        On("steel-drops", new Layer("steel_drops", 1, 7, 90) { Priority = 5, Clear = true, Vary = .04f, After = .07f });
+        On("steel-drops", new Layer("steel_drops", 1.4f, 7, 90) { Priority = 5, Clear = true, Vary = .04f, After = .07f });
         On("opening", new Layer("pressed", 1, 6, 70) { Priority = 6, Pitch = .84f, Clear = true, Hush = .9f }, new Layer("sub", .24f, 5, 40) { Priority = 5, Pitch = 1.1f }, new Layer("arm_swing", .6f, 5, 40) { Pitch = .6f, After = .05f });
         // A word is given, and the brush has written it. And an old woman takes the arm that is held out to her, and comes down one step.
         On("contract-taken", new Layer("contract_taken", .5f) { Close = true, Dry = true, Vary = 0, Priority = 5, After = .35f });
         On("arm-out", new Layer("cloth", .9f, 2.5f, 20) { Pitch = .9f }, new Layer("geta", .35f, 3, 25) { After = .75f, Pitch = .92f }, new Layer("geta", .45f, 3, 25) { After = 1.35f, Pitch = .88f });
+        On("scroll-open", new Layer("scroll_open", 1.1f, 3.5f, 40) { Vary = .03f, Priority = 4 }, new Layer("wood_tap", .3f, 2.5f, 20) { Pitch = 1.3f, Vary = .08f, After = .43f }); On("scroll-knot", new Layer("scroll_knot", 1, 3.5f, 30) { Vary = .02f, Priority = 4 });
+        On("scroll-ink", new Layer("scroll_ink", 1.2f, 5, 60) { Priority = 4, Hush = .4f }, new Layer("sub", .17f, 3, 30) { Dry = true, Pitch = .8f }); On("scroll-close", new Layer("scroll_close", .65f, 3.5f, 40) { Vary = .03f, Priority = 4 }, new Layer("wood_tap", .22f, 2.5f, 20) { Pitch = 1.5f, Vary = .08f, After = .42f });
+        On("argue-high", new Layer("argue_high", .8f, 5, 70) { Vary = .05f, Dull = 2200, Dry = true }); On("argue-low", new Layer("argue_low", .8f, 5, 70) { Vary = .05f, Dull = 2200, Dry = true }); On("monk-whisper", new Layer("monk_whisper", .55f, 3.5f, 30) { Vary = .05f, Clear = true });
         On("pump-stroke", new Layer("pump_stroke", 1, 4, 45) { Vary = .04f, Priority = 4 }); On("tags-click", new Layer("wood_tap", .5f, 2.2f, 16) { Pitch = 1.7f, Vary = .2f, Clear = true }, new Layer("wood_tap", .35f, 2.2f, 16) { Pitch = 1.9f, Vary = .2f, After = .11f });
         On("hold-drips", new Layer("drip", .9f, 6, 30) { Pitch = .74f, Vary = .08f, Clear = true });
         On("tower-lands", new Layer("hull_knock", .9f, 12, 140) { Priority = 4 }, new Layer("slam_dirt", .6f, 4, 60) { Pitch = .7f, After = .1f }, new Layer("call_child", 1, 16, 160) { Priority = 5, After = 1.1f }, new Layer("call_father", .9f, 16, 160) { Priority = 5, After = 2.6f });

@@ -146,6 +146,12 @@ else if (what.StartsWith("hands:"))
     var game = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X:F2},{at.Z:F2},0{(which == "pier" ? ":hunt.ladle=killed" : which == "hoe" ? ":hunt.roots=bound" : "")}@{Flag("--hour", which switch { "pier" => "10", "pot" => "18", "hoe" => "11", "shuts" => "16.9", _ => "4.6" })}") }; game.Reset(); game.StepCommand(begin);
     float was = -1; while (game.Tick < last) { game.StepCommand(default); Hear(game); if (which is "shuts" or "opens" && MantisProject.White.Tokowa.Opened(game) is var open && open != was) { if (was is 0 or 1 or -1 || open is 0 or 1 || MathF.Abs(open - was) > .2f) Console.WriteLine($"{game.Tick / 60.0,7:F2}  the door stands open {open:F2}"); was = open; } }
 }
+else if (what.StartsWith("three:"))
+{
+    // three:kill fights the three on the road who ask for the sword. three:kill:heavy holds every cut until it is a heavy one, so that they stagger.
+    var ask = what.Split(':'); var game = new ProjectGame { Staged = "longroads:ask@21" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Blade.AskGuide(ask[1]); int holds = 0;
+    while (game.Tick < last) { var press = guide.Press(game); if (ask.Length > 2 && (press.Pressed & PlayerButtons.Fire) != 0) holds = 44; if (holds-- > 0) press = press with { Held = press.Held | PlayerButtons.Fire }; game.StepCommand(press); Hear(game); }
+}
 else if (what.StartsWith("silk:")) { var game = new ProjectGame { Staged = "silk:guide@19.5" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.SilkGuide(what[5..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("beans:")) { var game = new ProjectGame { Staged = what + "@10" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.BeansGuide(what[6..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("coldfire:"))

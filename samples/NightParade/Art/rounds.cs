@@ -1913,9 +1913,12 @@ if (args is ["whole", ..])
     var g = new ProjectGame { Staged = Environment.GetEnvironmentVariable("FROM"), Leans = fool ? Verdict.None : Wanderer.Mild(kind) }; g.Reset(); if (g.Staged != null) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var player = new Wanderer(g, who, kind, fool); var dice = new Mantis.Core.SeededRandom(who, 4711); long opens = 60 * 60 * 4; int opened = 0; var facts = new Dictionary<string, string>(); string wish = "?", contract = "", place = ""; var worst = new Dictionary<string, int>(); var begun = new HashSet<string>(); int troubles = 0, falls = 0, empty = 0, longest = 0, none = 0; long freeAt = 0; var clock_ = Stopwatch.StartNew(); var visited = new List<string>(); var again = new ProjectGame(); again.Reset(); string At(long t) => $"{t / 216000}:{t / 3600 % 60:00}:{t / 60 % 60:00}"; void Say(string what) => Console.WriteLine($"{At(g.Tick)} {g.Hour,4:F1}h {what}");
     // AFTER=30 goes on for half an hour behind the last night.
     var eyes = new Onlooker(g); int found = 0, over = 0, beyond = 3600 * int.Parse(Environment.GetEnvironmentVariable("AFTER") ?? "0");
+    var tools = Environment.GetEnvironmentVariable("TOOLS") == null ? null : new SortedDictionary<string, int>(); MantisProject.Blade.Landed? lastCut = null, lastOther = null; int papers = 0, lured = 0, lures = 0;
     while (g.Tick < most)
     {
         g.StepCommand(eyes.Tries(player.Think()));
+        // TOOLS=1 says at the end how often each tool of the hunter met somebody: the blade, arrows, burning oil, teeth, papers with a name.
+        if (tools != null && g.Stage == Stage.Play) { void Meets(string with) => tools[with] = tools.GetValueOrDefault(with) + 1; if (g.Hunter.Blows is [.., var cut] && cut.Who != null && !Equals(cut, lastCut)) { lastCut = cut; Meets("blade"); } if (g.Hunter.Others is [.., var other] && !Equals(other, lastOther)) { lastOther = other; if (other.By != MantisProject.Blade.Tool.Dog || other.Heavy) Meets(other.By.ToString().ToLowerInvariant()); } if (g.Charms < papers) Meets("charm"); papers = g.Charms; if (g.Dog.Turned > lures) lured++; lures = g.Dog.Turned; }
         // WORDS=1: everything that a player reads or hears, when it comes for the first time: "V" somebody speaks, "T" one reads, "H" what the hands could do, "?" an answer.
         if (words != null)
         {
@@ -1930,7 +1933,6 @@ if (args is ["whole", ..])
         if (g.Falls > falls) { falls = g.Falls; Say($"  falls, {(g.Rival?.GetType().Name ?? "nobody")} in {contract}"); if (g.Running is { } hard) worst[hard.Id] = Math.Max(worst.GetValueOrDefault(hard.Id), g.Lost); } if (player.Free) { if (player.Wish == "") { empty++; none++; longest = Math.Max(longest, none); } else none = 0; }
         if (g.Tick % 20 == 0) foreach (var (k, v) in g.Facts) if ((k.EndsWith(".end") || k is "letter" or "told.board" or "castle" or "silk" or "temple") && facts.GetValueOrDefault(k) != v) { facts[k] = v; Say($"  {k} = {v}"); }
         if (player.Free && g.Tick % 36000 == 0) Say($"MINUTE {g.Tick / 3600}: {MantisProject.Tale.Town.Mon(g)} mon, knows {player.Knows.Count}, has been at {visited.Count}, wants {player.Wants.Count()}: {string.Join(", ", player.Wants)}");
-        if (Environment.GetEnvironmentVariable("TRACE") is { } often && g.Tick % (60 * int.Parse(often)) == 0) Say($"    at {g.Hunter.Feet:0.0} {g.Hunter.Act} seated {g.Hunter.Seated} asks {g.Choosing} offer {g.Offer?.Id} foe {g.Rival?.GetType().Name} {g.Rival} hand {player.Hands} wish {player.Wish} | {g.Line} | {g.Voice} | facts {string.Join(",", g.Facts.Where(f => g.Running != null && f.Key.StartsWith(g.Running.Id + ".")).Select(f => f.Key + "=" + f.Value))} read {g.Reading} ape {g.Ape.Here} {g.Ape.Mood} {g.Ape.Feet:0} pictures {g.Pictures} | near {string.Join(",", g.Noticed?.Select(x => x.Id) ?? [])}");
         // Somebody stops for tonight and goes on tomorrow, at any moment. What is lost then is lost for the player too.
         if (g.Tick >= opens && g.Hunter.Act != Act.Down)
         {
@@ -1947,7 +1949,7 @@ if (args is ["whole", ..])
         catch (Exception x) { Say("SAVED GAME BROKEN " + (x.InnerException ?? x).ToString().Split((char)10).Take(6).Aggregate((a, b) => a + " |" + b)); }
         if (g.Fact("parade.end") != "" && g.Running == null) { if (over == 0) { over = g.Tick; Say("THE LAST NIGHT IS OVER"); } if (g.Tick - over >= beyond) break; }
     }
-    Console.WriteLine("falls in one contract: " + string.Join(", ", worst.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
+    if (tools != null) Console.WriteLine($"tools: {string.Join(", ", tools.Select(t => $"{t.Key} {t.Value}"))}, turned by the dog {lured}"); Console.WriteLine("falls in one contract: " + string.Join(", ", worst.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
     foreach (string part in (string[])["castle.", "gate.", "orchard.", "sarugami.", "hermit.", "eve.", "said.castle", "lantern.", "wind.", "own.", "letter", "roots.", "child.", "snare", "kihachi", "astray.", "dog.", "fan.", "charcoal."]) Console.WriteLine($"facts {part} " + string.Join(", ", g.Facts.Where(f => f.Key.StartsWith(part)).Select(f => f.Key[part.Length..] + "=" + f.Value)));
     if (fool) Console.WriteLine("follies: " + string.Join(", ", player.Follies.Select(f => $"{f.Key} {f.Value}"))); Say($"opened again {opened} times"); Say($"the end after {clock_.Elapsed.TotalSeconds:F0} s. {kind} {who}: first hour {At(freeAt)}, wanted nothing for {At(empty)}, at most {longest / 60} s on end, falls {g.Falls}"); Console.WriteLine("never heard of: " + string.Join(", ", Isle.Places.Where(p => !player.Knows.ContainsKey(p.Id)).Select(p => p.Id))); Console.WriteLine("known and never seen: " + string.Join(", ", player.Knows.Keys.Where(k => !visited.Contains(k))));
     Console.WriteLine("tally: " + string.Join(", ", MantisProject.Hunt.All.Select(q => $"{q.Id} {(visited.Contains(q.Where.Id) ? 1 : 0)} {(begun.Contains(q.Id) ? 1 : 0)} {(g.Fact("hunt." + q.Id) is { Length: > 0 } v ? v : "-")}")));
@@ -2201,6 +2203,27 @@ if (args is ["curve", ..])
     float Hurt(int a) => Enumerable.Range(0, runs).Average(c => found[a, 1, c].Hurt); if (Hurt(0) + Hurt(1) + Hurt(2) > Hurt(7) + Hurt(8) + Hurt(9)) Wrong("the first three fights are harder than the last three");
     wrong_ += View(["view", "3"]);
     Console.WriteLine($"{wrong_} wrong"); return wrong_ > 0 ? 1 : 0;
+}
+if (args is ["tools", ..])
+{
+    // rounds.cs -- tools [runs] [id or id=stage ...]: is it ever worth it to leave the blade? Four players do what stands on the screen. One has only the blade, the others also shoot, throw the lantern, or send the dog, whenever that is possible. Prints the seconds of fighting, the damage, how often one went down, and how often the tool met somebody.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; string[] ids = args.Length > 2 ? args[2..] : ["ape", "mill", "lantern", "satori", "sarugami", "tengu", "temple", "water", "lord", "roots", "soldiers=marsh:fight:south@22", "askers=longroads:ask:fight@21", "lost=longroads:fight@22", "wheel=longroads:wheel@21"], hands = ["blade", "bow", "lamp", "hold", "dog", "set"];
+    var cost = new (float Hurt, int Falls, int Ticks, int Uses, int Ends)[ids.Length, hands.Length, runs]; var all = from a in Enumerable.Range(0, ids.Length) from b in Enumerable.Range(0, hands.Length) from c in Enumerable.Range(0, runs) select (a, b, c);
+    Parallel.ForEach(all, new() { MaxDegreeOfParallelism = 4 }, x =>
+    {
+        string id = ids[x.a].Split('=')[0]; int seed = x.c * 7 + 1, fights = 0, over = 0, uses = 0, empty = 0; bool ape = id == "ape", small = ids[x.a].Contains('='); var g = new ProjectGame { Staged = small ? ids[x.a].Split('=')[1] : ape ? "litter" : "hunt:" + id + (seed % 3 == 0 ? "@20.6" : "@16.5") }; g.Reset(); if (small) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+        var pilot = new Pilot(g, seed, .8f); var reads = new MantisProject.Blade.Reader("signs", seed); var guide = x.b == 0 ? null : new MantisProject.Blade.ToolGuide(hands[x.b], false); MantisProject.Blade.Landed? last = null; int bites = 0;
+        while (g.Tick < 60 * 60 * (small ? 4 : 25) && over < 60 && g.Falls < 8 && fights < 60 * 60 * 8 && empty < 900)
+        {
+            var c = pilot.Think(); var foe = g.Stage == Stage.Play && g.Hunter.Act != Act.Down && !g.Reading ? g.Foes.Where(f => f.Hostile && f.Here && Exact.Far(f.Feet, g.Hunter.Feet) < 26).MinBy(f => Exact.Far(f.Feet, g.Hunter.Feet)) : null; if (x.b == 1 && g.Stage == Stage.Play && g.Chapter != Chapter.Litter) { if (!g.Hunter.Bow.Owned) g.Hunter.Bow.Give(); if (foe == null && g.Hunter.Bow.Arrows < 7 && g.Tick % 60 == 0) g.Hunter.Bow.Arrows++; }
+            if (foe != null) { fights++; empty = 0; c = guide?.Press(g, foe) ?? reads.Press(g, foe); } else if (small && fights > 0) empty++;
+            g.StepCommand(c); if (g.Hunter.Others is [.., var now] && !Equals(now, last)) { last = now; if (now.By != MantisProject.Blade.Tool.Dog || now.Heavy) uses++; } if (g.Ape.Here && g.Dog.Turned + g.Dog.Bites > bites) { bites = g.Dog.Turned + g.Dog.Bites; uses++; }
+            string end = small ? "" : ape ? g.Chapter == Chapter.Page ? "page" : "" : g.Fact("hunt." + id); if (ape ? end != "" : g.Chapter == Chapter.Free && end is "killed" or "bound" or "settled" or "none") over++;
+        }
+        cost[x.a, x.b, x.c] = (g.Taken, g.Falls, fights, uses, small ? empty >= 900 ? 1 : 0 : over > 0 ? 1 : 0);
+    });
+    Console.WriteLine($"{"",-10}{string.Concat(hands.Select(p => $"| {p,-29}"))}"); Console.WriteLine($"{"",-10}{string.Concat(hands.Select(_ => $"| {"sec",4} {"hurt",4} {"down",4} {"uses",4} {"ends",6}    "))}");
+    for (int a = 0; a < ids.Length; a++) Console.WriteLine($"{ids[a].Split('=')[0],-10}{string.Concat(Enumerable.Range(0, hands.Length).Select(b => { var r = Enumerable.Range(0, runs).Select(c => cost[a, b, c]).ToArray(); return $"| {r.Average(f => f.Ticks / 60f),4:0} {r.Average(f => f.Hurt),4:0} {r.Average(f => f.Falls),4:0.0} {r.Average(f => f.Uses),4:0} {r.Sum(f => f.Ends),3}/{runs,-2}    "; }))}"); return 0;
 }
 if (args is ["view", ..]) return View(args) > 0 && args is [_, "check", ..] ? 1 : 0;
 int View(string[] args)

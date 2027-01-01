@@ -25,6 +25,20 @@ static class Company
             return new Stereo(y, (double[])y.Clone()).Weave(4).L;
         }, -22, 2);
 
+        // The same nine on their mats in the open yard: no wall between, and the sky above instead of a roof.
+        book.Bed("bed_sutra_open", 1, d =>
+        {
+            var y = Rows(44, (T(149093, 4, 48).High(90).Low(3600).Even(), 1, 0), (T(149093, 52, 50).Speed(.94).High(90).Low(2800).Even(), .6, 0));
+            return new Stereo(y, (double[])y.Clone()).Weave(4).L;
+        }, -22, 2);
+        // Men who are of two minds. One hears who is angry and not what he says: each turn is two stretches of speech laid over one another, without the top on which the words stand.
+        double[] loud = [.1, 2.5, 4.75], calm = [9.9, 40.1, 47, 51.4];
+        book.Takes("argue_high", 6, (k, d) => Rows(2.5, (T(491831, loud[k % 3], 2.3).Speed(k < 3 ? .86 : .78).High(130).Low(1900).Even().Fade(.05, .25), 1, 0), (T(491831, loud[(k + 1) % 3] + .3, 1.9).Speed(.8).High(130).Low(1200).Even().Fade(.1, .3), .45, .12)), -20, 3);
+        book.Takes("argue_low", 6, (k, d) => Rows(2.5, (T(382581, calm[k % 4], 2.2).Speed(k < 4 ? .84 : .74).High(110).Low(1700).Even().Fade(.06, .3), 1, 0), (T(382581, calm[(k + 2) % 4] + .2, 1.9).Speed(.76).High(110).Low(1100).Even().Fade(.1, .3), .5, .15)), -20, 3);
+        // Two who whisper, because there is somebody on the roof.
+        double[] hush = [1.3, 2.7, 4.1, 5.3, 2.0];
+        book.Takes("monk_whisper", 5, (k, d) => Rows(2.1, (T(517868, hush[k], 1.7).Speed(k % 2 == 0 ? .84 : .92).High(700).Low(6500).Even().Fade(.05, .3), 1, 0)), -24, 3);
+
         // Under a floor on stilts the sea has a room of its own, and the boards say when it is full.
         book.Bed("bed_isa", 1, d =>
         {
@@ -42,5 +56,15 @@ static class Company
         // A pump of wood and leather: the bar goes down, something below it draws breath, and the water is late.
         double[] strokes = [1.42, 5.27, 7.07, 9.77], bars = [1.0, 3.6, 6.2, 8.6];
         book.Takes("pump_stroke", 4, (k, d) => Rows(1.5, (T(515292, strokes[k], 1.15).Speed(d.Between(.74, .80)).High(90).Low(2600).Swell(.05, .4).Even(), 1, 0), (T(444793, bars[k], .9).Speed(.8).High(90).Low(3000).Swell(.06, .4).Even(), .7, .02)), -20, 4);
+
+        // The scroll that takes a beast: Great.Binding. Long paper from a roller in less than half a second, and back.
+        double[] runs = [.15, 1.75, 2.9], snaps = [1.18, 5.12, 9.72];
+        book.Takes("scroll_open", 3, (k, d) => Rows(.8, (T(522185, runs[k], 1.0).Speed(2.1).High(300).Low(11000).Swell(.06, .1).Even(), 1, 0), (T(409789, .3, .6).Speed(1.25).High(250).Even().Fade(.02, .1), .7, .02), (T(112579, snaps[k], .3).High(180).Low(8000).Even().Fade(.004, .15), .5, .36)), -20, 4);
+        book.Takes("scroll_close", 3, (k, d) => Rows(.8, (T(522185, runs[2 - k] + .1, 1.0).Speed(2.3).High(350).Low(9000).Even().Fade(.02, .05), .9, 0), (T(k < 2 ? 131341 : 131335, 0, .3).High(160).Low(5000).Even().Fade(.003, .15), .8, .41)), -21, 4);
+        // Cord that is pulled until it holds, and a brush that is already wet.
+        double[] pulls = [10.5, 11.7, 21.0];
+        book.Takes("scroll_knot", 3, (k, d) => Rows(1.5, (T(596513, pulls[k], 1.35).High(140).Low(6500).Swell(.5, .15).Even(), 1, 0), (T(487810, .55 + .4 * k, .9).Speed(.7).High(250).Low(4500).Swell(.5, .25).Even(), .45, .15)), -22, 4);
+        // What had weight becomes wet, and the paper drinks it: a broad brush that gets slower, and the small dry sound of something that soaks.
+        book.Takes("scroll_ink", 2, (k, d) => Rows(1.5, (T(487810, .7 + .9 * k, 1.1).Speed(.55).High(90).Low(3200).Swell(.12, .9).Even(), 1, 0), (T(369689, 5.4, 1.3).High(900).Low(9000).Swell(.35, .7).Even(), .55, .1), (T(522185, 2.2, .9).Speed(.6).High(70).Low(900).Swell(.1, .8).Even(), .5, 0)), -20, 4);
     }
 }

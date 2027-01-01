@@ -71,11 +71,11 @@ internal static class Give
     public static Vector3 Push(Canvas canvas, ProjectGame game, Foe foe)
     {
         if (foe.Recoils <= 0) return default; var push = Vector3.Zero;
-        foreach (var b in game.Hunter.Blows)
+        foreach (var b in game.Hunter.Felt)
         {
             if (b.Who != foe) continue; float age = game.Tick - b.Tick + canvas.Turns; if (age is < 0 or >= Lasts) continue;
             // It goes with the steel, and away from whoever struck.
-            var away = b.At - game.Hunter.Eyes; var way = b.Way with { Y = 0 } * 1.0f + Vector3.Normalize(away with { Y = 0 } + new Vector3(0, 0, .001f)) * .75f; if (way.LengthSquared() < .01f) continue;
+            var away = b.At - game.Hunter.Eyes; var way = b.Way with { Y = 0 } * 1.0f + Vector3.Normalize(away with { Y = 0 } + new Vector3(0, 0, .001f)) * (b.By == Tool.Blade ? .75f : 0); if (way.LengthSquared() < .01f) continue;
             push += Vector3.Normalize(way) * (Way(age, b.Hard) * (b.Hard ? .30f : 1) * (b.Heavy ? 1 : .55f));
         }
         float much = push.Length(); return much < .002f ? default : push * (MathF.Min(much, 1.3f) / much * foe.Recoils);
