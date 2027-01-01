@@ -48,7 +48,7 @@ internal sealed class Offering : Hunt
         else if (Tale.Quiet.Here(w)) yield return new("sarugami.nobody", at, "Kneel down and wait", g => { g.Cue("cloth", g.Hunter.Feet, .7f); g.Tell("Nobody comes. The dog has lain down in the straw.", 380); }) { Reach = 2.6f };
         else yield return new("sarugami.kneel", at, "Kneel down and wait", g => { g.Facts["orchard.kneels"] = "1"; Kneel.GetValue(g, _ => new()).At = g.Tick; g.Cue("cloth", g.Hunter.Feet, .7f); }) { Reach = 2.6f };
     }
-    internal static string? Thought(ProjectGame w) => w.Fact("hunt.sarugami") switch { "killed" => "They still dance on some nights. They get as far as the third step.", "bound" => "The hall is empty. The baskets are full again.", "settled" => "It bowed first.", _ => w.Fact("rest.sarugami") == "fight" ? "It has not come after me. It stands before its hall." : Asked(w) ? "One night beside a chest, for fruit." : null };
+    internal static string? Thought(ProjectGame w) => w.Fact("hunt.sarugami") switch { "killed" => w.Fact("orchard.danced") != "" ? "They still dance on some nights. Now they get to the end." : "They still dance on some nights. They get as far as the third step.", "bound" => "The hall is empty. The baskets are full again.", "settled" => "It bowed first.", _ => w.Fact("rest.sarugami") == "fight" ? "It has not come after me. It stands before its hall." : Asked(w) ? "One night beside a chest, for fruit." : null };
 
     /// <summary>The ticks at which things happen, counted from the moment in which you let go of the lid.</summary>
     internal const int Shut = 34, Roof = 90, Climb = 190, Still = 510, Comes = 552, Lays = 666, Presses = 712, Face = 800, Goes = 1050, Ends = 1300;
