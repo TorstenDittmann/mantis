@@ -39,7 +39,7 @@ internal sealed class Hanzaki : Foe
     private static float Sine(float a) => SinCos(a).Sin; private static float Cosine(float a) => SinCos(a).Cos;
 
     public Hanzaki(ProjectGame w, TheLid.Now n, int seed) : base(9) { _w = w; _n = n; _dice = new SeededRandom(seed, 77); Health = 100; }
-    public override Vector3 Ink => new(.46f, .16f, .34f); public override bool Here => Mood != Deep.Gone; public override bool Hostile => Mood is not (Deep.Gone or Deep.Stops or Deep.Falls or Deep.Turns or Deep.Home); public override bool Open => Mood is Deep.Sings or Deep.Gulps && Ticks > Lifts || Mood == Deep.Reels || Stuck; /// <summary>It has struck the floor and has not yet pulled its head out: the neck is stretched and bare.</summary>
+    public override Vector3 Ink => new(.46f, .16f, .34f); public override bool Here => Mood != Deep.Gone; public override bool Hostile => Mood is not (Deep.Gone or Deep.Stops or Deep.Falls or Deep.Turns or Deep.Home); public override bool Open => Mood is Deep.Sings or Deep.Gulps && Ticks > Lifts || Mood == Deep.Reels || Stuck || Unguarded > 0; /// <summary>It has struck the floor and has not yet pulled its head out: the neck is stretched and bare.</summary>
     public bool Stuck => Mood == Deep.Snaps && !Twice && !_met /* its teeth are in the floor, not in you */ && Ticks > Blow + 4 && Ticks < Blow + Lain - 14;
     /// <summary>How long it lies there after a snap. With every cut in the neck there it gets up sooner; a voice lets it forget that.</summary>
     public bool Twice => Half && !_again && !_met && Since < 22 && !Patient;
@@ -254,6 +254,8 @@ internal sealed class Hanzaki : Foe
     public override (Vector3 At, float Wide) RisesFrom => (Heart with { Y = Sunken.Middle.Y + MathF.Max(_n.Level, Sunken.Floor) }, 1.9f);
     public override void AtLast() { Drops(Heart, 150, 2.8f, 5.5f); for (int i = 0; i < 9; i++) { var (sin, cos) = SinCos(i * MathF.Tau / 9); _n.Choir?.Splash(Feet + new Vector3(sin * 1.8f, 0, cos * 1.8f), 1.3f, .30f); } }
     public override Blade.Coat Wears(int part) => part == Skull && Wears_ ? Blade.Coat.Shell : Blade.Coat.None; public override Blade.Drift? Drifts => Blade.Drift.Water; public override float Recoils => .7f;
+    public override void Topples(Vector3 at) { if (Mood is Deep.Listens or Deep.Comes or Deep.Seeks or Deep.Draws or Deep.Snaps) { _hits = 0; Go(Deep.Reels); } }
+    public override void Anew(int ticks) { if (Open) (_hits, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (Bare && part <= Trunk) part = Throat; Hurt[part] += force; if (part == Skull && Wears_)

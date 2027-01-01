@@ -51,7 +51,7 @@ internal sealed class Nurse : Foe
     public void Halfway() => Health = MathF.Min(Health, 58);
 
     public Nurse(ProjectGame w, int seed) : base(7) { _w = w; Gift = new(w); _dice = new SeededRandom(seed, 67); Health = 100; Roots_ = [.. Enumerable.Range(0, 6).Select(i => new Creeper(w, i, new SeededRandom(seed * 7 + i, 71)) { Wait = 50 + 70 * i })]; }
-    public override Vector3 Ink => new(.34f, .40f, .10f); public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Feeds; public override bool Open => Mood == Care.Reels; public override bool Dry => true;
+    public override Vector3 Ink => new(.34f, .40f, .10f); public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Feeds; public override bool Open => Mood == Care.Reels || Unguarded > 0; public override bool Dry => true;
     public override bool Treads => false; public override bool Fills => true; public override float Force => Patient ? .6f : 1; public override Vector3 Striker => From(_pose.WristR); private Vector3 From(Vector3 p) => Feet + Scale(Right(Ahead), p.X * Size) + new Vector3(0, p.Y * Size, 0) - Scale(Ahead, p.Z * Size); public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public bool Late => Mood is Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Feeds or Care.Stops;
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} dark {Dark} {Turns} nights {Nights} cuts {Cuts} held {Held} blows {Blows} at {Feet - Roots.Middle:F1} roots {string.Join(" ", Roots_.Select(r => r.Mood == Creeps.Waits ? "." : $"{r.Mood.ToString()[0]}{r.Long:F0}"))}";
@@ -133,12 +133,14 @@ internal sealed class Nurse : Foe
     }
 
     public override Blade.Coat Wears(int part) => Blade.Coat.Wood; public override Blade.Drift? Drifts => Blade.Drift.Earth; public override float Recoils => .9f;
+    public override void Topples(Vector3 at) { if (Late && Mood is Care.Stands or Care.Sweeps) { Go(Care.Reels); _scorched = false; } }
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0;
         // She is wood, and dry. Oil that burns on her she tears off with both hands, once in each darkness, and that long she stands open.
         if (how == "fire") { _w.Cue("roots-tear", at, 1); Hurt[part] += force; Roots.Of(_w).Flinch = 40; bool first = _burnt != Nights; _burnt = Nights; if (!first || Spent) return .1f; float burns = force * .7f; Health = MathF.Max(Late ? 1 : 50, Health - burns); if (Late && Mood is Care.Stands or Care.Sweeps) { Go(Care.Reels); _scorched = true; _w.Once("She tears at the fire with both hands. Now.", 160); } return burns; }
-        _w.Cue("roots-cut", at, .7f); Hurt[part] += force; if (Mood == Care.Reels && Late && !Spent) { float cost = MathF.Min(force * .4f, 9); Health = MathF.Max(1, Health - cost); return cost; }
+        _w.Cue("roots-cut", at, .7f); Hurt[part] += force; if (Open && Late && !Spent) { float cost = MathF.Min(force * .4f, 9); Health = MathF.Max(1, Health - cost); return cost; }
         _w.Once("The cut has closed again while you looked at it.", 300); return .1f;
     }
 

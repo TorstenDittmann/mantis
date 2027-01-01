@@ -23,7 +23,7 @@ internal sealed class Boars : Wary.Band
     /// <summary>What a blade and an arrow find of her. The rest of her is in <see cref="Boars"/>.</summary>
     internal sealed class Tusker(Boars all) : Foe(3)
     {
-        public override bool Here => all.Now != Does.Dead && !all.Over; public override bool Hostile => Here && (all.Now is Does.Charge or Does.Brake or Does.Dazed || all.Now == Does.Warn && all._charges > 0); public override bool Open => all.Now == Does.Dazed; public override bool Hard(int part) => part == 0 && all.Now != Does.Dazed; public override Blade.Coat Wears(int part) => Blade.Coat.Hair;
+        public override bool Here => all.Now != Does.Dead && !all.Over; public override bool Hostile => Here && (all.Now is Does.Charge or Does.Brake or Does.Dazed || all.Now == Does.Warn && all._charges > 0); public override bool Open => all.Now == Does.Dazed || Unguarded > 0; public override bool Hard(int part) => part == 0 && all.Now != Does.Dazed; public override Blade.Coat Wears(int part) => Blade.Coat.Hair;
         public override Vector3 Head => all.Sow.Head; public override Vector3 Heart => Mix(Body[1].A, Body[1].B, .7f); public override bool Reachable => false; public override bool Treads => false;
         public override void Tick() { Array.Copy(Body, Before, Body.Length); Set(); }
         public void Set()

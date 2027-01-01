@@ -42,7 +42,7 @@ internal sealed class Sarugami : Foe
     }
     public override bool Here => Mood != Rite.Gone;
     public override bool Hostile => Mood is not (Rite.Gone or Rite.Kneels or Rite.Falls or Rite.Rises);
-    public override bool Open => Mood is Rite.Bitten or Rite.Dizzy;
+    public override bool Open => Mood is Rite.Bitten or Rite.Dizzy || Unguarded > 0;
     public override bool Reachable => Hostile && !Holds; public override bool Bitten => Mood == Rite.Bitten;
     /// <summary>It has eyes for one only, and steel does not bite what looks at it.</summary>
     public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut now, it does not look at you", Heart)
@@ -229,9 +229,11 @@ internal sealed class Sarugami : Foe
     private float Lose(float cost)
     {
         cost = MathF.Min(cost, (Mood == Rite.Dizzy ? Reels : Ashamed ? Most * 1.25f : Most) - _bled); if (!Ashamed) cost = MathF.Min(cost, Health - 46); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
-        Health = 0; Go(Rite.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.3f); Says("“Say it. Please. Somebody must still know it.”", 260); return cost;
+        if (Mood == Rite.Clasps) LetsGo(false); Health = 0; Go(Rite.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.3f); Says("“Say it. Please. Somebody must still know it.”", 260); return cost;
     }
     public override Blade.Coat Wears(int part) => Blade.Coat.Cloth; public override Blade.Drift? Drifts => Blade.Drift.Blossom; public override float Recoils => .9f;
+    public override void Topples(Vector3 at) { if (Mood is Rite.Runs or Rite.Drops) return; if (Mood == Rite.Clasps) LetsGo(false); _bled = 0; Go(Rite.Dizzy); Ticks = 150; _w.Cue("breath", Head, 1.4f); }
+    public override void Anew(int ticks) { if (Open) (_bled, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (Open) { float cost = force * .55f * (part is Head_ or Chest ? 1.2f : 1); Hurt[part] += cost; _w.Cue("flesh", at, .7f); return MathF.Max(.1f, Lose(cost)); }

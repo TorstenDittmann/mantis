@@ -19,7 +19,9 @@ internal sealed class Canvas(Scene scene)
     public Vector3 Eye { get; private set; }
     public Vector3 Front { get; private set; }
     /// <summary>How far the picture is between two ticks, and seconds for things that only sway.</summary>
-    public float Blend { get; private set; }
+    public float Blend { get => Still ? 1 : field; private set; }
+    /// <summary>Somebody holds what is drawn now: it has no way from one tick to the next.</summary>
+    public bool Still { get; set; }
     public float Time { get; private set; }
     /// <summary>The same for whatever counts from <c>Tick</c>. It goes on while a hit holds the world, and Blend then stays at 1.</summary>
     public float Turns { get; private set; }
