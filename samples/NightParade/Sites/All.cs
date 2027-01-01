@@ -53,6 +53,8 @@ internal static partial class All
         Stall,
         Guidepost, Beacons,
         Sticks,
+        NightTrunks,
+        NightStem,
         Tanuki,
         Tea,
         Temple,
