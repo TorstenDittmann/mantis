@@ -202,7 +202,7 @@ internal static class LightTower
     }
     /// <summary>A point before the bow, on the way that leaves the rock on the left and the pier on the left as well.</summary>
     internal static Vector3 Lead(ProjectGame w) => Lead(Of(w));
-    private static readonly Vector3[] Course = [new(-198, 0, 742), new(-222, 0, 672), Amagaura.On(-4, 0, 34), Amagaura.On(-13, 0, 10), Sand];
+    private static readonly Vector3[] Course = [new(-180, 0, 738), new(-189, 0, 706), new(-206, 0, 676), Amagaura.On(-4, 0, 34), Amagaura.On(-13, 0, 10), Sand];
     private static Vector3 Lead(Now n) { var best = Course[^1]; float least = Far(n.Boat, Sand); for (int i = 0; i < Course.Length; i++) if (Far(Course[i], Sand) < least - 6) { best = Course[i]; break; } var to = Flat(best - n.Boat); float l = Length(to); return l > 20 ? n.Boat + Scale(to, 20 / l) : best with { Y = n.Boat.Y }; }
     internal static bool Out(ProjectGame w) => Of(w).Out >= 0; internal static bool Holds(ProjectGame w) => Of(w).Holds; internal static bool Led(ProjectGame w) => Tonight(w, "tower.led"); internal static Vector3 BoatAt(ProjectGame w) => Of(w).Boat; internal static Vector3? HeadAt(ProjectGame w) => Of(w).Sea.FirstOrDefault(o => !o.Down)?.At; internal static bool Still(ProjectGame w) => !Windy(w); internal static Vector3 SpotAt(ProjectGame w) => Of(w).Spot;
 
