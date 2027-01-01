@@ -42,7 +42,7 @@ internal sealed partial class Kappa : Foe
 
     public override Vector3 Ink => new(.12f, .44f, .12f); public override bool Here => Mood != KappaMood.Gone;
     public override bool Hostile => Mood is not (KappaMood.Gone or KappaMood.Lurk or KappaMood.Rise or KappaMood.Kneel or KappaMood.Dead);
-    public override bool Open => Mood is KappaMood.Dry or KappaMood.Stumble || Mood == KappaMood.Bow && Ticks > 70;
+    public override bool Open => Mood is KappaMood.Dry or KappaMood.Stumble || Mood == KappaMood.Bow && Ticks > 70 || Unguarded > 0;
     public override bool Reachable => Hostile && Mood is not (KappaMood.Drag or KappaMood.Flood or KappaMood.Under);
     public override float Force => .92f * (.55f + .55f * Motion.Full) * Fury * (1 - .20f * Mercy);
     public override Vector3 Head => Motion.Now.Skull + new Vector3(0, .07f, 0);
@@ -130,7 +130,7 @@ internal sealed partial class Kappa : Foe
             case KappaMood.Stumble: face = false; if (Ticks > 58) After(); break;
             case KappaMood.Bitten: if (Ticks > 110) After(); break;
             case KappaMood.Flood:
-                float gone = Far(Feet, MillPond.Middle); if (gone > 1.2f && Ticks < 400) { way = Unit(Flat(MillPond.Middle - Feet)); speed = 5; face = false; Ahead = Turn(Ahead, way, .2f); Ticks = Math.Min(Ticks, 40); }
+                float gone = Far(Feet, MillPond.Middle); if (Ticks == 1) _wades = 0; if (gone > 1.2f && ++_wades < 300 /* somebody may stand in its way */) { way = Unit(Flat(MillPond.Middle - Feet)); speed = 5; face = false; Ahead = Turn(Ahead, way, .2f); Ticks = Math.Min(Ticks, 40); }
                 if (Ticks == 60) _w.Cue("kappa-cry", Head, .8f); if (Ticks is 121 or 313) _w.Quake(Feet, .7f); if (Ticks > 90) { Motion.Full = 1; }
                 if (Ticks > 330) { _flooded = Age; if (Risen > .3f) Go(KappaMood.Under); else Rest(50); }
                 break;
@@ -222,6 +222,8 @@ internal sealed partial class Kappa : Foe
 
     public override Blade.Coat Wears(int part) => part == Shell ? Blade.Coat.Shell : Blade.Coat.None;
     public override Blade.Drift? Drifts => Blade.Drift.Water; public override float Recoils => .35f;
+    private int _wades;
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Visiting) return Nicked(part, force, at); if (Mood is KappaMood.Kneel or KappaMood.Dead or KappaMood.Flood) return 0; if (Mood == KappaMood.Under) { _w.Cue("stone", at, 1); return 0; }

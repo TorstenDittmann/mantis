@@ -75,7 +75,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     public override Vector3 Ink => new(.06f, .36f, .38f); public override Vector3? Lurks => Mood is Wets.Washes or Wets.Offers ? Feet : null;
     public override bool Here => Mood is not (Wets.Away or Wets.Gone or Wets.Sits) && Sunk < .9f;
     public override bool Hostile => Mood is Wets.Circles or Wets.Lunges or Wets.Sweeps or Wets.Reels || Mood is Wets.Reads or Wets.Seeks or Wets.Coils;
-    public override bool Open => Mood is Wets.Reels or Wets.Coils || Mood == Wets.Lunges && Ticks > Darts + 6;
+    public override bool Open => Mood is Wets.Reels or Wets.Coils || Mood == Wets.Lunges && Ticks > Darts + 6 || Unguarded > 0;
     public override bool Treads => false; public override Vector3 Head => Body[0].A; public override Vector3 Heart => Body[1].A; public override bool Reachable => Mood is Wets.Circles or Wets.Reels or Wets.Coils or Wets.Seeks;
     public override string ToString() => $"{Mood} {Ticks} load {w.Hunter.Load:F2} print {_at} health {Health:F0} ring {_ring:F1}";
 

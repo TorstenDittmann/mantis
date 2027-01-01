@@ -40,7 +40,7 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
     public bool Stands => Mood is not (Alone.Away or Alone.Falls or Alone.Home);
     public override Vector3 Ink => new(.22f, .56f, .30f); public override Vector3? Lurks => Mood == Alone.Drills ? Feet : null;
     public override bool Here => Stands; public override bool Hostile => Mood == Alone.Fights || Mood == Alone.Reels && _rest > 0 || Mood == Alone.Drills && _meant;
-    public override bool Open => Mood == Alone.Reels; public override bool Dry => true; public override bool Hard(int part) => part == Shaft && !Short || part == Skull;
+    public override bool Open => Mood == Alone.Reels || Unguarded > 0; public override bool Dry => true; public override bool Hard(int part) => part == Shaft && !Short || part == Skull;
     public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f); public override bool Reachable => Hostile; public override bool Treads => true;
     public override string ToString() => $"{Mood} {Ticks} stroke {Stroke} answered {Answered} rounds {Rounds} health {Health:F0} at {Feet:F1}";
 
@@ -128,6 +128,7 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
         if (answer == Answer.Parried) { Answered++; w.Cue("wood", on, 1); if (Stroke == Long) { (Stroke, Ticks, _hit, _low) = (2, Winds[2] - 24, false, true); return; } if (Mood == Alone.Fights) { _long = true; _way = Scale(Right(Ahead), Age % 2 * 2 - 1); _rest = 66; var rest = _rest; Go(Alone.Reels); _rest = rest; } } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .7f); else if (answer == Answer.Blocked) w.Cue("wood", on, .8f);
     }
     public override Blade.Coat Wears(int part) => part == Shaft ? Blade.Coat.Wood : Blade.Coat.Plate;
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Stands) return 0; Struck_ = (Age, at); w.Cue("wood", at, .7f); w.Facts["road.lost"] = "struck"; _meant = true;
