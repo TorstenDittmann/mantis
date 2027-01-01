@@ -500,38 +500,51 @@ public sealed class SkinnedModel
 /// The GPU deformation of one rig part for one pose. Hosts upload <see cref="Palette"/> when
 /// <see cref="Revision"/> changes and deform the bind vertices of the mesh that carries it with
 /// <see cref="Weights"/> into a vertex buffer of their own. Treat every array as read-only.
+/// <see cref="HairRibbons"/> use the same buffers for guide points and ribbons, in a layout of their own.
 /// </summary>
 public sealed class GpuSkin
 {
-    private readonly SkinPart _part;
+    private readonly SkinPart? _part;
     private Vertex[]? _deformed;
     private ulong _deformedRevision = ulong.MaxValue;
 
     internal GpuSkin(SkinPart part)
     {
         _part = part;
+        (BindStore, WeightStore) = (part.Mesh.VertexStore, part.WeightStore);
         Palette = new Matrix4x4[part.Joints.Length];
         MorphWeights = part.Shapes == null ? MorphSet.EmptyWeights : new float[part.Shapes.Names.Length];
     }
 
+    internal GpuSkin(HairRibbons ribbons, GeometryStore<Vertex> bind, GeometryStore<SkinWeights> follow, int rows)
+    {
+        bind.Bind();
+        (Ribbons, BindStore, WeightStore) = (ribbons, bind, follow);
+        Palette = new Matrix4x4[rows];
+        MorphWeights = MorphSet.EmptyWeights;
+    }
+
+    /// <summary>Set if the vertices are ribbons around guides instead of a skinned rig.</summary>
+    internal HairRibbons? Ribbons { get; }
+
     /// <summary>The bind vertices the host deforms, shared by every pose of the rig.</summary>
-    public Vertex[] Bind => _part.Mesh.Vertices;
-    internal GeometryStore<Vertex> BindStore => _part.Mesh.VertexStore;
+    public Vertex[] Bind => _part?.Mesh.Vertices ?? BindStore.Load();
+    internal GeometryStore<Vertex> BindStore { get; }
     /// <summary>Number of bind vertices, also without a CPU copy.</summary>
-    public int VertexCount => _part.Mesh.VertexCount;
+    public int VertexCount => BindStore.Length;
     /// <summary>Normalized influences, one per bind vertex, shared by every pose of the rig.</summary>
-    public SkinWeights[] Weights => _part.Weights;
-    internal GeometryStore<SkinWeights> WeightStore => _part.WeightStore;
+    public SkinWeights[] Weights => WeightStore.Dropped is { } gone ? gone.ReadWeights() : WeightStore.Load();
+    internal GeometryStore<SkinWeights> WeightStore { get; }
     /// <summary>Rig-space joint transforms of this pose in row-vector order: inverse bind times joint world.</summary>
     public Matrix4x4[] Palette { get; }
     /// <summary>
     /// The part's shapes, shared by every pose of the rig: the first entry of each bind vertex and a final end, then
     /// seven words per entry with the shape's index, its position offset and its normal offset. One zero without shapes.
     /// </summary>
-    public uint[] MorphTable => _part.Shapes?.Table ?? MorphSet.EmptyTable;
-    internal GeometryStore<uint> MorphStore => _part.Shapes?.Store ?? MorphSet.EmptyStore;
+    public uint[] MorphTable => _part?.Shapes?.Table ?? MorphSet.EmptyTable;
+    internal GeometryStore<uint> MorphStore => _part?.Shapes?.Store ?? MorphSet.EmptyStore;
     /// <summary>Whether the part has shapes to blend.</summary>
-    public bool Morphs => _part.Shapes != null;
+    public bool Morphs => _part?.Shapes != null;
     /// <summary>This pose's weight of each of the part's shapes. One zero without shapes.</summary>
     public float[] MorphWeights { get; }
     /// <summary>Changes whenever the palette or the shape weights do. Starts at one.</summary>
@@ -550,7 +563,8 @@ public sealed class GpuSkin
         if (BindStore.Dropped is { CanReload: false } missing) missing.Read("Deformation needs");
         if (_deformedRevision == Revision && _deformed != null) return _deformed;
         _deformed ??= new Vertex[VertexCount];
-        _part.Deform(Palette, MorphWeights, _deformed);
+        if (Ribbons != null) Ribbons.Deform(Palette, _deformed);
+        else _part!.Deform(Palette, MorphWeights, _deformed);
         _deformedRevision = Revision;
         return _deformed;
     }

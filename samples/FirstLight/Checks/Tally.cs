@@ -13,8 +13,8 @@ partial class Film
         Jump(1500);
         // Logical payloads of the full-detail path. Packing, staging and multiple passes are separate costs.
         int stride = System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>();
-        Console.WriteLine($"Dynamic vertex bytes per rebuild: cape {cape.Vertices.Length * stride}, hair {hair.Vertices.Length * stride}. " +
-            $"Unexpanded guide positions: {Guides * Steps * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector3>()} bytes.");
+        Console.WriteLine($"Dynamic bytes per rebuild: cape {cape.Vertices.Length * stride}, hair {hair.PoseBytes}. " +
+            $"In full detail the hair takes {hair.Mesh.VertexCount * stride} bytes of vertices.");
         for (int tick = 1501; tick <= 1740; tick++)
         {
             Step();

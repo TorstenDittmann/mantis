@@ -1,7 +1,8 @@
 // Check GPU skinning and multi-mesh rigs against the CPU reference on the desktop and in the browser, then
 // measure a crowd of independently animated characters.
 //
-// The fixture draws a three-part rig (two skinned meshes with different palettes and a rigid hat, blending two shapes) deformed on
+// The fixture draws a three-part rig (two skinned meshes with different palettes and a rigid hat, blending two shapes) with a
+// plume of hair ribbons on the hat, deformed on
 // the CPU, deformed in the compute pass, and left at rest. The GPU frames must match the CPU frames through sun
 // cascades with a static cache, the camera depth prepass, ambient occlusion and temporal anti-aliasing, and their
 // motion vectors must agree. Unchanged poses must not be deformed again, and a character outside every pass must
@@ -24,6 +25,8 @@ const double EdgeShare = .004;
 const int Parts = 3, Visible = 9;
 // Bytes of one character's three joint palettes, and the frames of the "reveal" scenario with the one that pans.
 const int Palettes = 6 * 64, RevealFrames = 12, Pan = 10;
+// In "check" each character also wears a plume of ribbons: one more part, whose palette holds 2 matrices and 50 points.
+const int Worn = Parts + 1, Plume = (2 + 13) * 64;
 string[] modes = ["gpu", "cpu", "bind"];
 
 int crowd = 300, cohort = 60;
@@ -110,10 +113,10 @@ void Counters(Dictionary<string, JsonNode[]> reports, string host)
     {
         int parts = (int)gpu[i]["skinnedParts"]!, culled = (int)gpu[i]["skinsCulled"]!;
         // The far character stays culled, also when it is new, and the held frame deforms nothing.
-        var (wantParts, wantCulled) = (i == 2 ? 0 : Visible * Parts, Parts);
+        var (wantParts, wantCulled) = (i == 2 ? 0 : Visible * Worn, Worn);
         Check.That(parts == wantParts && culled == wantCulled, (host, i, "deformed and culled parts", parts, culled));
         Check.That((int)cpu[i]["skinnedParts"]! == 0, (host, i, "the CPU path used the compute pass"));
-        Check.Equal((long)wantParts / Parts * Palettes, (long)gpu[i]["paletteBytes"]!);
+        Check.Equal((long)wantParts / Worn * (Palettes + Plume), (long)gpu[i]["paletteBytes"]!);
         // A GPU pose uploads its palette, a CPU pose all of its vertices.
         long gpuUpload = (long)gpu[i]["uploadedBytes"]!, cpuUpload = (long)cpu[i]["uploadedBytes"]!;
         if (i > 0) Check.That(gpuUpload * 20 < cpuUpload, (host, i, "uploads", gpuUpload, cpuUpload));
