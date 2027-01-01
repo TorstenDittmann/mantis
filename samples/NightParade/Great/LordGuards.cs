@@ -14,7 +14,7 @@ namespace MantisProject.Great;
 internal sealed class LordGuards
 {
     /// <summary>How long the spears take to come down, how long the step lasts, and how long somebody who has been seen has before the spear is there.</summary>
-    public const int Warns = 78, Steps = 66, Comes = 46; private const int Level = 40, Jerk = 5, Grace = 14; private const float Spear = 2.95f;
+    public const int Warns = 78, Steps = 66, Comes = 46; private const int Level = 40, Jerk = 5, Grace = 14; private const float Spear = 2.95f, Apart = 1.25f;
     private sealed class Man { public Vector3 Feet, Was, Ahead, To; public int Drill, Drilled, Seen = -1, Sun; public bool Rests, Struck; }
     private readonly Man[] _men = [.. Castle.Watch.Select(p => { var at = Castle.Hall + p; var man = new Man { Feet = at, Was = at, To = at, Ahead = new(p.X < 0 ? 1 : -1, 0, 0) }; return man; })];
     private readonly ProjectGame _w; private Vector3 _you; private int _age;
@@ -59,7 +59,17 @@ internal sealed class LordGuards
         }
         foreach (var m in _men) if (m.Seen >= 0) Hunts(m, h);
         // Nobody walks through them.
-        foreach (var m in _men) { var o = Flat(h.Feet - m.Feet); float d = Length(o); if (d is > .01f and < .62f && h.Act != Act.Held) h.Shove(Scale(o, MathF.Min(.05f, .62f - d) / d)); }
+        foreach (var m in _men) { var o = Flat(h.Feet - m.Feet); float d = Length(o); if (d is > .01f and < .85f && h.Act != Act.Held) h.Shove(Scale(o, MathF.Min(.05f, .85f - d) / d)); }
+    }
+    /// <summary>Their lord walks between them and not through them: where he stands when they have kept their places. Only who has seen somebody runs, and goes round him himself.</summary>
+    public Vector3 Beside(Vector3 lord, float wide)
+    {
+        foreach (var m in _men)
+        {
+            var o = Flat(lord - m.Feet); float d = Length(o); if (d >= Apart) continue; var off = d > .01f ? Scale(o, 1 / d) : m.Ahead; if (m.Seen < 0) { lord = Ground.Walk(lord, Scale(off, MathF.Min(.05f, Apart - d)), wide); continue; }
+            var past = Right(off); if (Dot(past, Flat(_you - m.Feet)) < 0) past = -past; m.Feet = Ground.Walk(m.Feet, Scale(off, d - Apart) + Scale(past, m.Seen < Comes - 12 ? .08f : 0), .32f);
+        }
+        return lord;
     }
     private void Goes(Man m, Vector3 to, float speed) { var o = Flat(to - m.Feet); float l = Length(o); if (l < .02f) return; m.Feet = Ground.Walk(m.Feet, Scale(o, MathF.Min(1, speed / l)), .32f); }
 
