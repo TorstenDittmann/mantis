@@ -1242,6 +1242,11 @@
     "foot_wet_5": "sound/made/foot_wet_5.ogg",
     "foot_wet_6": "sound/made/foot_wet_6.ogg",
     "foot_wet_7": "sound/made/foot_wet_7.ogg",
+    "frame_creak_0": "sound/made/frame_creak_0.ogg",
+    "frame_creak_1": "sound/made/frame_creak_1.ogg",
+    "frame_creak_2": "sound/made/frame_creak_2.ogg",
+    "frame_creak_3": "sound/made/frame_creak_3.ogg",
+    "frame_creak_4": "sound/made/frame_creak_4.ogg",
     "freeze_run_0": "sound/made/freeze_run_0.ogg",
     "freeze_run_1": "sound/made/freeze_run_1.ogg",
     "freeze_run_2": "sound/made/freeze_run_2.ogg",
@@ -1337,6 +1342,15 @@
       "path": "sound/made/goal_plain_2.ogg",
       "stream": true
     },
+    "goat_bleat_0": "sound/made/goat_bleat_0.ogg",
+    "goat_bleat_1": "sound/made/goat_bleat_1.ogg",
+    "goat_bleat_2": "sound/made/goat_bleat_2.ogg",
+    "goat_bleat_3": "sound/made/goat_bleat_3.ogg",
+    "goat_rip_0": "sound/made/goat_rip_0.ogg",
+    "goat_rip_1": "sound/made/goat_rip_1.ogg",
+    "goat_rip_2": "sound/made/goat_rip_2.ogg",
+    "goat_rip_3": "sound/made/goat_rip_3.ogg",
+    "goat_rip_4": "sound/made/goat_rip_4.ogg",
     "growl_0": "sound/ogg/growl_0.ogg",
     "growl_1": {
       "path": "sound/ogg/growl_1.ogg",
@@ -2366,6 +2380,12 @@
       "path": "sound/made/pole_4.ogg",
       "stream": true
     },
+    "pole_creak_0": "sound/made/pole_creak_0.ogg",
+    "pole_creak_1": "sound/made/pole_creak_1.ogg",
+    "pole_creak_2": "sound/made/pole_creak_2.ogg",
+    "pole_creak_3": "sound/made/pole_creak_3.ogg",
+    "pole_creak_4": "sound/made/pole_creak_4.ogg",
+    "pole_creak_5": "sound/made/pole_creak_5.ogg",
     "pour_0": {
       "path": "sound/made/pour_0.ogg",
       "stream": true
@@ -7803,6 +7823,11 @@
     "stab_weight_0": "sound/made/stab_weight_0.ogg",
     "stab_weight_1": "sound/made/stab_weight_1.ogg",
     "stab_weight_2": "sound/made/stab_weight_2.ogg",
+    "staff_bell_0": "sound/made/staff_bell_0.ogg",
+    "staff_bell_1": "sound/made/staff_bell_1.ogg",
+    "staff_bell_2": "sound/made/staff_bell_2.ogg",
+    "staff_bell_3": "sound/made/staff_bell_3.ogg",
+    "staff_bell_4": "sound/made/staff_bell_4.ogg",
     "stag_0": {
       "path": "sound/made/stag_0.ogg",
       "stream": true

@@ -1549,6 +1549,12 @@
     "split": "train",
     "row": 257404
   },
+  "273911": {
+    "title": "goat.",
+    "by": "beskhu",
+    "license": "CC0-1.0",
+    "sha256": "f2524e0b92835d2a5c3e837f31b70d3aa11d68f781dd1c840061806c89b737aa"
+  },
   "274439": {
     "title": "Raven Caw.",
     "by": "KiddoFish86",
@@ -1578,6 +1584,12 @@
     "sha256": "7ef9158f9d10c0ed5fd0488b7e3974adbb1389fc4caaae809761fa18fe990dad",
     "split": "train",
     "row": 187355
+  },
+  "280239": {
+    "title": "Pick-Up-Suitcase.",
+    "by": "toefur",
+    "license": "CC0-1.0",
+    "sha256": "d2a004ab1ecaf5512e4b392602779a877c5e95ecab2446e378d3908af64eb32e"
   },
   "288940": {
     "title": "suitcase-down-1.",
@@ -1640,6 +1652,12 @@
     "sha256": "41ab066742438b4963eb7c62f9ef833d30fb79b2ebaeebe0623535d0877d1217",
     "split": "train",
     "row": 18465
+  },
+  "335891": {
+    "title": "Bamboo Creaking in Wind.",
+    "by": "Yoyodaman234",
+    "license": "CC0-1.0",
+    "sha256": "ea3695e0063cfede1de0086aa51ddf1912777b04780284bc3420d767971a2ba1"
   },
   "336391": {
     "title": "door knocking pounding.",
@@ -2292,6 +2310,12 @@
     "sha256": "f57eaff97295bc912cfcda54913f45549a3fb926463b0a242c91191bc27ea812",
     "split": "train",
     "row": 20702
+  },
+  "414539": {
+    "title": "Sheep Grazing 1.",
+    "by": "emilyws",
+    "license": "CC0-1.0",
+    "sha256": "e14053b70c96a02fe78a7a0e670d051770fc1fdb47457b572375819436d76858"
   },
   "415316": {
     "title": "grince31.",
@@ -3125,6 +3149,12 @@
     "license": "CC0-1.0",
     "sha256": "0d9e1169f55401f0eae28a28edf3a304ee73f7fa43d5bd18ce29b88508795d58"
   },
+  "499431": {
+    "title": "01 - Small metallic bell.",
+    "by": "16F.Panska.Capek_Tomas",
+    "license": "CC0-1.0",
+    "sha256": "7d3c4eae76048f57d4f103c548fac1d8004f1dd4dbafa04ef59912da5c11c511"
+  },
   "499709": {
     "title": "shakuhachi sound.",
     "by": "PhonosUPF",
@@ -3834,6 +3864,12 @@
     "sha256": "edf3f9264b833af275ccee52179048069b8acb2bc9e052e0a6d1b4dfed9c1159",
     "split": "train",
     "row": 30481
+  },
+  "560274": {
+    "title": "Grass Rip.",
+    "by": "RoyalRose",
+    "license": "CC0-1.0",
+    "sha256": "352614fec71d893083d9db419207a49e566993bef0669cfbd347e326ba446bc8"
   },
   "560772": {
     "title": "Rana.",

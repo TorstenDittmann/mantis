@@ -66,5 +66,12 @@ static class Company
         book.Takes("scroll_knot", 3, (k, d) => Rows(1.5, (T(596513, pulls[k], 1.35).High(140).Low(6500).Swell(.5, .15).Even(), 1, 0), (T(487810, .55 + .4 * k, .9).Speed(.7).High(250).Low(4500).Swell(.5, .25).Even(), .45, .15)), -22, 4);
         // What had weight becomes wet, and the paper drinks it: a broad brush that gets slower, and the small dry sound of something that soaks.
         book.Takes("scroll_ink", 2, (k, d) => Rows(1.5, (T(487810, .7 + .9 * k, 1.1).Speed(.55).High(90).Low(3200).Swell(.12, .9).Even(), 1, 0), (T(369689, 5.4, 1.3).High(900).Low(9000).Swell(.35, .7).Even(), .55, .1), (T(522185, 2.2, .9).Speed(.6).High(70).Low(900).Swell(.1, .8).Even(), .5, 0)), -20, 4);
+
+        // On the roads: a small bell on a staff, a pole that bends under two tubs, a frame of wood under forty bundles, and a goat.
+        book.Takes("staff_bell", 5, (k, d) => { double[] Ring(double pitch) => T(499431, 18.95, 1.3).Speed(pitch).High(500).Low(12000).Even().Fade(.002, .5); return Rows(1.5, (Ring(1), 1, 0), (Ring(1.057), d.Between(.3, .5), d.Between(.05, .09)), (Ring(.972), d.Between(.2, .35), d.Between(.12, .2))); }, -22, 4);
+        book.Takes("pole_creak", 6, (k, d) => T(335891, 11 + 1.4 * k, .62).Speed(d.Between(.9, 1.1)).High(250).Low(5000).Swell(.2, .3).Even(), -23, 3);
+        double[] packs = [4.72, 10.15, 14.75, 18.55, 21.8]; book.Takes("frame_creak", 5, (k, d) => T(280239, packs[k], .6).Speed(.85).High(140).Low(4500).Even().Fade(.02, .2), -22, 3);
+        double[] bleats = [.36, 3.05, 5.75, 8.3]; book.Takes("goat_bleat", 4, (k, d) => T(273911, bleats[k], .95).High(220).Low(9000).Even().Fade(.02, .15), -19, 4);
+        double[] bites = [.45, 1.75, 3.55, 7.0, 17.5]; book.Takes("goat_rip", 5, (k, d) => Rows(.8, (T(414539, bites[k], .7).High(300).Low(9000).Even().Fade(.03, .15), 1, 0), (T(560274, .5 + .25 * k, .28).High(400).Low(8000).Even().Fade(.02, .1), .6, .04)), -23, 3);
     }
 }

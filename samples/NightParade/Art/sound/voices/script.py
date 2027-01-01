@@ -47,5 +47,10 @@ for file in sorted(glob.glob(os.path.join(root, "**", "*.cs"), recursive=True)):
         # The vixen speaks with the voice of the one whose face she wears. Sounds/Voices.cs puts the name in front of the line when it is the bearer.
         if file.endswith("Coldfire.cs") and line["who"] != "-":
             worn = "jinbei: " + text; more = old.get(number(worn), {}); script.append({**line, "id": number(worn), "who": "jinbei", "text": worn, **{k: more[k] for k in ("how",) if k in more}})
+        # What those who pass by know of the hunter is said by whoever is met first, each in their own voice. Sounds/Voices.cs puts the name in front.
+        if re.search(r'\["passing\.[^"]+"\] = "' + re.escape(text), code):
+            line["who"] = who = "-"
+            for one in ("woodman", "palmer", "goatgirl", "oilman", "midwife", "burner"):
+                own = f"{one}: {text}"; more = old.get(number(own), {}); script.append({**line, "id": number(own), "who": one, "text": own, **{k: more[k] for k in ("how",) if k in more}})
         if not who: missing.append(f'{id} {os.path.basename(file)[:-3]} {text}')
 json.dump(script, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False); print(len(script), "lines"); print("\n".join(missing))

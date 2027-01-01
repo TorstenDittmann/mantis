@@ -146,6 +146,16 @@ else if (what.StartsWith("hands:"))
     var game = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X:F2},{at.Z:F2},0{(which == "pier" ? ":hunt.ladle=killed" : which == "hoe" ? ":hunt.roots=bound" : "")}@{Flag("--hour", which switch { "pier" => "10", "pot" => "18", "hoe" => "11", "shuts" => "16.9", _ => "4.6" })}") }; game.Reset(); game.StepCommand(begin);
     float was = -1; while (game.Tick < last) { game.StepCommand(default); Hear(game); if (which is "shuts" or "opens" && MantisProject.White.Tokowa.Opened(game) is var open && open != was) { if (was is 0 or 1 or -1 || open is 0 or 1 || MathF.Abs(open - was) > .2f) Console.WriteLine($"{game.Tick / 60.0,7:F2}  the door stands open {open:F2}"); was = open; } }
 }
+else if (what.StartsWith("meets:"))
+{
+    // meets:palmer@12.5 stands on the road before that person, turns to the edge and lets them go by. Ids are in Folk/Travellers.cs and Folk/Passing.cs, facts follow as in stand. --talks speaks to them.
+    string id = what[6..].Split('@')[0].Split(':')[0]; var game = new ProjectGame { Staged = "travellers:" + what[6..] }; game.Reset(); foreach (string fact in args.Where(a => a.Contains('=') && !a.StartsWith("--"))) game.Facts[fact.Split('=')[0]] = fact.Split('=')[1]; game.StepCommand(begin); bool said = false;
+    while (game.Tick < last)
+    {
+        var one = MantisProject.Folk.Travellers.Of(game, id); bool talks = args.Contains("--talks") && !said && game.Offer?.Text.Contains("alk") == true; if (talks) said = true; game.StepCommand(talks ? new(Pressed: PlayerButtons.Interact, Held: PlayerButtons.Interact) : game.Tick < 40 ? new(MoveX: 1) : default); Hear(game);
+        if (game.Tick % 180 == 0) Console.WriteLine($"{game.Tick / 60.0,7:F2}  {id} at {MantisProject.Exact.Far(one.Feet, game.Hunter.Feet):F1} m, {(one.There ? "on the road" : "not there")}, offer {game.Offer?.Text}");
+    }
+}
 else if (what.StartsWith("three:"))
 {
     // three:kill fights the three on the road who ask for the sword. three:kill:heavy holds every cut until it is a heavy one, so that they stagger.

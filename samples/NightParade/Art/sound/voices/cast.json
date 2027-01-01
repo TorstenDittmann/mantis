@@ -462,6 +462,30 @@
   "boatman": {
    "how": "A fisherman of forty-five, rough tired male voice, hoarse from salt and rowing, deeply relieved, a slight Japanese accent, like an actor in a serious film",
    "says": "We saw the light, and then we saw the stones. I have rowed this bay for thirty years, and never like tonight."
+  },
+  "woodman": {
+   "how": "A woodcutter of fifty, broad calm low male voice, a little out of breath, dry humour, a slight Japanese accent, like an actor in a serious film",
+   "says": "Forty bundles, and forty tomorrow. I have asked them to sleep in one room. They say that they would quarrel."
+  },
+  "palmer": {
+   "how": "A pilgrim of seventy-two, light dry old male voice, cheerful, in no hurry, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have been round this island three times. Each time somebody tells me that it is not far. They are right, it is never far."
+  },
+  "goatgirl": {
+   "how": "A girl of ten, clear quick young voice, stubborn, serious about her goat, a slight Japanese accent, like an actor in a serious film",
+   "says": "She does not like stairs, and she does not like the priest. I have told him that it is not because of him."
+  },
+  "oilman": {
+   "how": "A seller of forty, light careful male voice, polite, speaks slowly because he carries something that must not spill, a slight Japanese accent, like an actor in a serious film",
+   "says": "Please stay on that side, thank you. It is good oil, and it burns for nine hours. I would rather not see that here."
+  },
+  "midwife": {
+   "how": "A midwife of sixty, firm warm deep female voice, brisk, has seen everything, a slight Japanese accent, like an actor in a serious film",
+   "says": "Boil water, and then sit down somewhere else. That is what I tell the husbands. Most of them boil the water three times."
+  },
+  "burner": {
+   "how": "A charcoal burner of fifty-five, hoarse smoky low male voice, short of words, gloomy and kind, a slight Japanese accent, like an actor in a serious film",
+   "says": "You do not see the fire, you only see what it leaves. I stay awake beside it. Somebody has to."
   }
  }
 }
