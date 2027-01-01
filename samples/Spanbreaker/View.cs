@@ -1,3 +1,5 @@
+using Mantis.Core;
+
 namespace MantisProject;
 
 // Drawing only. Nothing here changes the race.
@@ -13,7 +15,7 @@ public sealed partial class ProjectGame
     private readonly Rider[] _shown = new Rider[Race.Field];
     private static Frame Blank() => new() { Riders = new Rider[Race.Field] };
 
-    private void Remember()
+    private void Remember(PlayerCommand input = default)
     {
         (_before, _now) = (_now, _before);
         race.Riders.CopyTo(_now.Riders, 0);
@@ -29,6 +31,10 @@ public sealed partial class ProjectGame
         _now.View = race.View;
         _now.Cuts = race.Cuts;
         _now.LookBack = race.LookBack;
+        float gas = (input.Held & PlayerButtons.Fire) != 0 || race.You.Burning ? 1 : Math.Clamp((float)input.MoveY, 0, 1);
+        if (race.You.Down > 0 || (input.Held & PlayerButtons.Aim) != 0) gas = 0;
+        if (race.Phase == Phase.Grid) gas = .55f * Max(0, Sin(race.Ticks * .115f)) * S(20, 60, race.Ticks);
+        _now.Throttle = race.Phase == Phase.Title ? 0 : float.Lerp(_before.Throttle, gas, race.Paused ? 0 : .24f);
     }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
@@ -41,6 +47,7 @@ public sealed partial class ProjectGame
             Riders = _shown, Ticks = Mix(_before.Ticks, _now.Ticks), Clock = Mix(_before.Clock, _now.Clock), Time = Mix(_before.Time, _now.Time),
             Film = Mix(_before.Film, _now.Film), Chase = Mix(_before.Chase, _now.Chase), ChaseHeight = Mix(_before.ChaseHeight, _now.ChaseHeight),
             Surge = Mix(_before.Surge, _now.Surge),
+            Throttle = Mix(_before.Throttle, _now.Throttle),
             Shake = Mix(_before.Shake, _now.Shake)
         };
         for (int i = 0; i < Race.Field; i++)
@@ -53,6 +60,7 @@ public sealed partial class ProjectGame
             r.S = a.S + (b.S - a.S) * blend;
             r.Z = Mix(a.Z, b.Z); r.Y = Mix(a.Y, b.Y); r.Speed = Mix(a.Speed, b.Speed); r.Drift = Mix(a.Drift, b.Drift);
             r.Lean = Mix(a.Lean, b.Lean); r.Nose = Mix(a.Nose, b.Nose); r.Fork = Mix(a.Fork, b.Fork); r.Slide = Mix(a.Slide, b.Slide);
+            r.Bars = Mix(a.Bars, b.Bars);
             r.Charge = Mix(a.Charge, b.Charge); r.Tow = Mix(a.Tow, b.Tow);
         }
         var scene = frame.Phase switch
@@ -92,7 +100,12 @@ public sealed partial class ProjectGame
         scout.Reset();
         foreach (int first in Firsts)
         {
-            for (; scout.race.Clock < first; scout.Remember()) scout.race.Step(CommandReplay.Inputs[scout.race.Clock].Input);
+            while (scout.race.Clock < first)
+            {
+                var input = CommandReplay.Inputs[scout.race.Clock].Input;
+                scout.race.Step(input);
+                scout.Remember(input);
+            }
             yield return scout.Draw(is3D, aspect, 0, 1);
         }
         // The leap at the end draws the rival bikes without the camera's depth, unlike the race. The film's last shot

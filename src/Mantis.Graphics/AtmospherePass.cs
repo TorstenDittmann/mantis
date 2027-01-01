@@ -11,7 +11,7 @@ public partial class GpuHost
     private readonly WeatherBuffer _weather = new();
     private nint _fogPipeline, _fogMarchPipeline;
     // The fog program can leave out clouds and the shadows of smoke. The other bits mean nothing to it.
-    private const UnusedFeatures AllFeatures = (UnusedFeatures)((1 << 14) - 1);
+    private const UnusedFeatures AllFeatures = (UnusedFeatures)((1 << 18) - 1);
     // Scattered light and transmittance of one ray for each 2 x 2 pixels. See Atmosphere.HalfResolution.
     private nint _marchedFog;
     private (int Width, int Height) _marchedShape;
@@ -34,7 +34,7 @@ public partial class GpuHost
         PrepareMarchedFog(_atmosphere.Active && scene.Atmosphere!.HalfResolution);
         PrepareClouds();
         _weather.Update(scene);
-        new Vector4(scene.SunLight, 0).CopyTo(_skyLight);
+        new Vector4(scene.SunLight, scene.SpecularAntialiasing ? 1 : 0).CopyTo(_skyLight);
         new Vector4(scene.LiveLight != null ? Vector3.One : scene.BakedLightTint, 0).CopyTo(_skyLight, 4);
         new Vector4(scene.HazeAway, 1 - (scene.Environment?.Reflections ?? 1)).CopyTo(_skyLight, 8);
         new Vector4(scene.HazeGlow, 0).CopyTo(_skyLight, 12);
@@ -53,12 +53,15 @@ public partial class GpuHost
     // One full-screen triangle blended over the resolved world: dst * transmittance + scattered light.
     private void DrawAtmosphere(nint commands)
     {
+        _atmosphere.Data[AtmosphereBuffer.FogSelectionOffset] = _localLights.FogSelection;
         DrawClouds(commands);
         if (_fogPipeline == 0) _fogPipeline = CreatePipeline("fog", FogSamplers, post: true, fog: true, format: _worldFormat);
         if (_marchedFog != 0)
         {
             if (_fogMarchPipeline == 0) _fogMarchPipeline = CreatePipeline("fog", FogSamplers, post: true, format: FloatColor);
+            if (_trace.Detailed && _gpuTiming) TraceNextGPUPass(commands, FrameTrace.FogMarch);
             DrawFogPass(commands, _fogMarchPipeline, _marchedFog, GPULoadOp.DontCare, 1);
+            if (_trace.Detailed && _gpuTiming) TraceNextGPUPass(commands, FrameTrace.FogResolve);
         }
         DrawFogPass(commands, _fogPipeline, _postColor != 0 ? _postColor : _color, GPULoadOp.Load, _marchedFog != 0 ? 2 : 0);
     }
@@ -72,6 +75,7 @@ public partial class GpuHost
             var unused = Specialize ? AllFeatures : UnusedFeatures.None;
             if (_atmosphere.HasClouds) unused &= ~UnusedFeatures.CloudShadows;
             if (_localLights.Smoke.Active) unused &= ~UnusedFeatures.SmokeShadows;
+            if (_localLights.PatternSlots > 0) unused &= ~UnusedFeatures.LampPatterns;
             _variant = new(unused, MovingSunDepth);
             BindGPUGraphicsPipeline(pass, Specialized(pipeline));
             ReadOnlySpan<GPUTextureSamplerBinding> textures =

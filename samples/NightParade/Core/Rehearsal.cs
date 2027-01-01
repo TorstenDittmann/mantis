@@ -108,7 +108,7 @@ public sealed partial class ProjectGame
             foreach (float far in (float[])[1.7f, 6]) { var h = scout.Hunter; h.Feet = h.FeetBefore = Ground.On(soul.Feet + Scale(soul.Ahead, far)); h.Face(soul.Feet); scout.StepCommand(default); yield return soul.Id; }
     }
 
-    /// <summary>The road from the ridge to the town, the street by day and by night, and the people in it.</summary>
+    /// <summary>The road from the ridge to the town, the street by day and by night, and the people in it. After the first steps it gives this game itself: the first hunt goes before the rest.</summary>
     private IEnumerable<ProjectGame> Walk()
     {
         var day = Scout("at:-80,-295,-100@9"); var road = Isle.Beds.First(); Vector3 last = new(1e6f);
@@ -116,7 +116,7 @@ public sealed partial class ProjectGame
         {
             foreach (var p in way) { if (Far(p, last) < 9) continue; var h = day.Hunter; h.Feet = h.FeetBefore = Ground.On(p); if (last.X < 1e5f) h.Face(p + p - last); last = p; day.StepCommand(default); yield return day; }
         }
-        foreach (var g in Along(road.Where(p => p.X < -78))) yield return g; foreach (var g in Along(Enumerable.Range(0, 9).Select(i => Tale.Wake.On(-30 + i * 9.5f, 0)))) yield return g;
+        int seen = 0; foreach (var g in Along(road.Where(p => p.X < -78))) { yield return g; if (++seen == 4) yield return this; } foreach (var g in Along(Enumerable.Range(0, 9).Select(i => Tale.Wake.On(-30 + i * 9.5f, 0)))) yield return g;
         for (int i = 0; i < 60; i++) day.StepCommand(default); foreach (string _ in Meet(day)) yield return day;
         day.Hour = 20.5f; last = new(1e6f); foreach (var g in Along(Enumerable.Range(0, 9).Select(i => Tale.Wake.On(46 - i * 9.5f, 0)))) yield return g;
     }
@@ -153,21 +153,24 @@ public sealed partial class ProjectGame
     /// <summary>What a host does behind the loading bar, without a graphics card. For tools that measure how the game plays afterwards.</summary>
     internal void Rehearse(bool everything = false) { foreach (float _ in Loading()) { } DrawFrame(true, 16 / 9f, 0); foreach (var _ in Looks(true, 16 / 9f)) if (LooksEnough && !everything) break; }
 
+    private const string Night = "hunt:mill:fight@20.6";
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
+        // A start whose programs are known ends after the first hunt. Whatever comes later is made on the way there, as Art/hitches.cs shows.
         if (!Rehearses) yield break; var view = _view ??= new(this); _looks = Backstage.Everybody = true; _enough = false; int at = 0; const float All = 165; Scene Of(ProjectGame g) { _shown = MathF.Min(1, ++at / All); return view.Draw(aspect, 1, g.Tick / 60f); }
         IEnumerable<Scene> At(string stage, bool plays, int[] ticks)
         {
             LookedAt = stage; var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
-            foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); yield return Of(scout); }
+            foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); var scene = Of(scout); /* Everything of the first hours at once, at night with a lamp, whose programs also draw a clear dawn. */ if (stage == Night) Ready.Show(scene, scout.Hunter.Eyes); yield return scene; }
         }
         try
         {
-            LookedAt = "walk"; foreach (var g in Walk()) { view.Turn(g); yield return Of(g); }
-            LookedAt = "hunts"; foreach (var g in Hunts()) { view.Turn(g); var scene = Of(g); /* At night with a lamp, whose programs also draw a clear dawn. */ if (g.Chapter == Chapter.Clearing) Ready.Show(scene, g.Hunter.Eyes); yield return scene; }
-            foreach (var (stage, plays, ticks) in Firsts) { int left = ticks.Length; foreach (var scene in At(stage, plays, ticks)) { _enough = --left == 0 && stage == Firsts[^1].Stage; yield return scene; } }
-            Yokai.SilkPicture.Early(); foreach (var part in Pass.Yunomori.Parts()) Backstage.Run(part, later: true); foreach (var (stage, plays, ticks) in Afterwards) foreach (var scene in At(stage, plays, ticks)) yield return scene;
+            LookedAt = "walk"; using var walk = Walk().GetEnumerator(); while (walk.MoveNext() && walk.Current != this) { view.Turn(walk.Current); yield return Of(walk.Current); }
+            LookedAt = "hunts"; foreach (var g in Hunts()) { view.Turn(g); var scene = Of(g); _enough = g.Chapter == Chapter.Page; yield return scene; }
+            LookedAt = "town"; while (walk.MoveNext()) { view.Turn(walk.Current); yield return Of(walk.Current); }
+            foreach (var (stage, plays, ticks) in Firsts) foreach (var scene in At(stage, plays, ticks)) yield return scene;
+            Yokai.SilkPicture.Early(); foreach (var (stage, plays, ticks) in Afterwards) foreach (var scene in At(stage, plays, ticks)) yield return scene;
         }
-        finally { _looks = Backstage.Everybody = false; view.Turn(this); view.Draw(aspect, 1, 0); /* What the scouts leave behind is more than a gigabyte. It goes back now, while the bar still stands. */ Sweep(); }
+        finally { _looks = Backstage.Everybody = false; foreach (var part in Pass.Yunomori.Parts()) Backstage.Run(part, later: true); /* Yunomori is large and far away. It is made while one plays. */ view.Turn(this); view.Draw(aspect, 1, 0); /* What the scouts leave behind is more than a gigabyte. It goes back now, while the bar still stands. */ Sweep(); }
     }
 }

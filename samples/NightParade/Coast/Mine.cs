@@ -92,7 +92,9 @@ internal sealed class Mine
             int side = cos >= 0 ? 1 : -1; if (side != _side) { _side = side; w.Cue("scull", To(Peg), .7f); w.Cue("wade", To(new(.2f * side, .1f, -4.6f)), .20f); }
         }
         // Whoever leans on the oar turns the boat, better when it goes.
-        world.ApplyForce(_body, Scale(right, -Leans * _lean * (.62f + .38f * MathF.Min(1, MathF.Abs(Speed) / 2))), To(new(0, .12f, -3)));
+        // Going backwards between the posts of the red gate the oar only holds it straight: whoever leans there lays it across between them.
+        float leans = _pull < 0 && DryStep.Lane(b.Position) ? .15f * _lean : _lean;
+        world.ApplyForce(_body, Scale(right, -Leans * leans * (.62f + .38f * MathF.Min(1, MathF.Abs(Speed) / 2))), To(new(0, .12f, -3)));
         // The wind takes the sail, and leans on the mast a little.
         if (_out || !Aboard) Rig.Set(w, false, To(Rig.Cleat)); var (blows, aside) = Rig.Step(w, ahead, Skies.Air.Over(w, b.Position).Wind, To(new(0, 2.6f, .5f))); if (blows != 0) { world.ApplyForce(_body, Scale(ahead, blows), To(new(0, .30f, .4f))); world.ApplyForce(_body, Scale(right, aside), To(new(0, .75f, -.12f))); }
         // The water lets it go along, and hardly across.
@@ -135,7 +137,7 @@ internal sealed class Mine
         }
         foreach (float t in (float[])[.03f, .25f, .5f, .74f, .97f]) foreach (int s in (int[])[-1, 1])
         {
-            var rim = To(new(s * Boat.Line(t, 2).X, .35f, Boat.Half * (2 * t - 1))); int x = (int)MathF.Floor(rim.X / 16), z = (int)MathF.Floor(rim.Z / 16); var (pillars, blocks) = Ground.In(x, z);
+            var rim = To(new(s * Boat.Line(t, 2).X, .35f, Boat.Half * (2 * t - 1))); int x = (int)MathF.Floor(rim.X / 16), z = (int)MathF.Floor(rim.Z / 16); var (_, blocks) = Ground.In(x, z);
             bool rock = Far(rim, DryStep.Middle) < 9; if (rock && DryStep.Holds(rim, b.Position) is { Deep: > 0 } held) Off(rim, held.Way, MathF.Min(held.Deep, .8f));
             foreach (var block in blocks)
             {
@@ -143,10 +145,26 @@ internal sealed class Mine
                 if (block.Top < rim.Y - .25f || block.Bottom > rim.Y + .5f) continue; var (a, c) = block.Inside(rim); float outX = block.Half.X + .06f - MathF.Abs(a), outZ = block.Half.Z + .06f - MathF.Abs(c); if (outX <= 0 || outZ <= 0) continue;
                 var way = outX < outZ ? Scale(Right(block.Front), a < 0 ? -1 : 1) : Scale(block.Front, c < 0 ? -1 : 1); Off(rim, way, MathF.Min(outX, outZ));
             }
-            foreach (var post in pillars) { float far = Far(rim, post.Foot); if (far < post.Radius + .06f && post.Foot.Y + post.Height > rim.Y - .2f && far > .001f) Off(rim, Unit(Flat(rim - post.Foot)), post.Radius + .06f - far); }
         }
+        Posts(b.Position, Off);
         if (_touch > 0) _touch--; if (most > .04f && _touch == 0 && Length(Flat(b.Velocity)) > .35f) { _touch = 90; w.Cue("wade", To(new(0, 0, 2.5f)), .5f); }
         void Off(Vector3 at, Vector3 way, float deep) { float into = -Dot(Goes(at), way); world.ApplyForce(_body, Scale(way, MathF.Min(6, 26 * deep) + 2.4f * MathF.Max(0, into)), at); if (into > .5f && _touch == 0) { _touch = 50; w.Cue("knock", at, MathF.Min(1, into * .5f)); } }
+    }
+
+    private readonly List<Vector3> _posts = [];
+    /// <summary>A post is thinner than the way between two points of the rim, so here the hull is asked and not the rim: a post in it pushes it aside, and near its ends also back to where it came from.</summary>
+    private void Posts(Vector3 middle, Action<Vector3, Vector3, float> off)
+    {
+        _posts.Clear(); var right = Unit(Flat(To(Vector3.UnitX) - middle)); var ahead = Ahead; bool gate = Far(middle, DryStep.Middle) < 22; if (gate) foreach (var foot in DryStep.Rows) One(foot, .27f);
+        for (int i = -1; i <= 1; i += 2) for (int k = -1; k <= 1; k += 2) foreach (var post in Ground.In((int)MathF.Floor((middle.X + 5 * i) / 16), (int)MathF.Floor((middle.Z + 5 * k) / 16)).Pillars)
+        {
+            if (gate || Far(post.Foot, middle) > Boat.Half + post.Radius || post.Foot.Y + post.Height < middle.Y + .15f || post.Foot.Y > middle.Y + .8f || _posts.Contains(post.Foot)) continue; _posts.Add(post.Foot); One(post.Foot, post.Radius);
+        }
+        void One(Vector3 foot, float wide)
+        {
+            var to = Flat(foot - middle); float x = Dot(to, right), z = Dot(to, ahead), t = z / (2 * Boat.Half) + .5f; if (t is <= 0 or >= 1) return; float deep = Boat.Line(t, 2).X + wide + .04f - MathF.Abs(x); if (deep <= 0) return; float end = z / Boat.Half;
+            off(middle + to + new Vector3(0, .35f, 0), Unit(Scale(right, x < 0 ? 1 : -1) + Scale(ahead, -1.2f * end)), MathF.Min(deep, .5f));
+        }
     }
 
     // ---------------------------------------------------------------- who is in it
@@ -210,7 +228,7 @@ internal sealed class Mine
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) yield break; var n = Of(w);
-        if (!Owned(w)) { if (Lend.Done(w) != "" && w.Running == null && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4) yield return new("boat.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa whose boat lies at the pier", g => { g.Facts["boat.mine"] = "1"; g.Speak("“Yours,” says Isa. “Genpachi has closed the holes. It leaks less than you do.” She thinks. “Low water is in the morning and before the evening. Look at the water before you go.”", 560); }) { Reach = 3 }; yield break; }
+        if (!Owned(w)) { if (Lend.Done(w) != "" && w.Running == null && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 5) yield return new("boat.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa whose boat lies at the pier", g => { g.Facts["boat.mine"] = "1"; g.Speak("“Yours,” says Isa. “Genpachi has closed the holes. It leaks less than you do.” She thinks. “Low water is in the morning and before the evening. Look at the water before you go.”", 560); }) { Reach = 4.2f }; yield break; }
         if (n.Busy(w) || Cave.Of(w).Lies) yield break;
         if (!n.Aboard) { yield return new("boat.in", n.To(new(0, .55f, -1.2f)), "Step into your boat", g => Of(g).Board(g)) { Reach = 6 }; yield break; }
         if (Cave.Within(n.To(default))) yield break; bool lands = MathF.Abs(n.Speed) < .9f && n.Shore(w) != null;

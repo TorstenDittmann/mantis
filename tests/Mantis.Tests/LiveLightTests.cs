@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Graphics;
 using Mantis.Rendering;
 using Xunit;
 
@@ -12,6 +13,22 @@ public sealed class LiveLightTests
     private static HashSet<uint> Probes(LiveLightPlan plan) => [.. plan.Entries.ToArray().Select(e => e.Probe & 0xffff)];
 
     [Fact]
+    public void GrowingLiveStorageAlwaysFitsTheLastProbe()
+    {
+        const int stride = 121 * sizeof(float);
+        foreach (int probes in new[] { 125, 126, 127, 128, 729, 2197, 9261, LiveLight.ProbeLimit })
+        {
+            int bytes = probes * stride;
+            Assert.Equal(bytes, GpuHost.LiveCapacity(8 * stride, bytes));
+            Assert.InRange(GpuHost.LiveCapacity(bytes - stride, bytes), bytes, bytes * 3 / 2);
+        }
+        // The frame ends with a pair of words per probe after the header and lamps.
+        const int header = 112 + LocalLight.Limit * 64;
+        int list = header + 9261 * 8;
+        Assert.Equal(list, GpuHost.LiveCapacity(header + 512 * 8, list));
+    }
+
+    [Fact]
     public void ProbesFillTheBoxInTheLayoutOfABake()
     {
         var light = new LiveLight(Room);
@@ -21,6 +38,7 @@ public sealed class LiveLightTests
         {
             light = new(Room, spacing);
             var (width, height) = light.Size;
+            Assert.True(int.IsPow2(width / LightBaker.ProbeWidth));
             Assert.Equal(0, width * 8 % 256);
             Assert.True(width / LightBaker.ProbeWidth * (height / LightBaker.ProbeHeight) >= light.Probes);
             Assert.True(width <= 64 || width <= 4 * height);

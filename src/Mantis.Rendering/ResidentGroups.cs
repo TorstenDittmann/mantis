@@ -65,7 +65,7 @@ public sealed class ResidentPart
         foreach (var entry in entries)
         {
             var batch = entry.Cell.Batch;
-            Bounds = Union(Bounds, batch.Bounds ?? InstanceBlocks.Of(batch).Box);
+            Bounds = Union(Bounds, batch.Bounds ?? entry.Cell.Bounds.Box);
             if (meshes.Add(batch.Mesh)) ResidentGroups.PrepareUpload?.Invoke(batch.Mesh);
         }
         Entries = [.. entries];
@@ -402,17 +402,25 @@ public sealed class ResidentGroups
         // The scenes are not touched until every pack is taken. Edits settle the swap first.
         swap.Pages = [.. swap.Scenes.SelectMany(static scene => scene.Unpacked().Select(page => (scene, page)))];
         swap.Packs = new Task<Batch>[swap.Pages.Length];
+        // Levels and parts of the same objects share one copy of their instances, as they do when a scene packs them.
+        var packs = new Dictionary<(object, float[]?), int>();
         for (int i = 0; i < swap.Packs.Length; i++)
         {
             var (scene, page) = swap.Pages[i];
+            var lowest = page.Cells.Values.First();
+            bool sameBoxes = false;
+            Task<Batch>? like = null;
+            if (packs.TryGetValue((lowest.Origin, lowest.Reaches), out int other) && ResidentScene.SamePlants(page, swap.Pages[other].Page, out sameBoxes))
+                like = swap.Packs[other];
+            else packs[(lowest.Origin, lowest.Reaches)] = i;
             Batch Pack()
             {
-                var batch = scene.Pack(page);
+                var batch = scene.Pack(page, like?.GetAwaiter().GetResult().Resident, sameBoxes);
                 // The renderer asks for the winding of a page. Measure it here.
                 InstanceBlocks.Measure(batch);
                 return batch;
             }
-            swap.Packs[i] = Threads ? Task.Run(Pack) : Task.FromResult(Pack());
+            swap.Packs[i] = !Threads ? Task.FromResult(Pack()) : like == null ? Task.Run(Pack) : like.ContinueWith(_ => Pack(), TaskScheduler.Default);
         }
         _swap = swap;
     }
@@ -441,7 +449,9 @@ public sealed class ResidentGroups
     internal void Settle()
     {
         if (_swap is not { } swap) return;
-        for (int i = 0; i < swap.Pages.Length; i++) swap.Pages[i].Page.Packed = swap.Packs[i].GetAwaiter().GetResult();
+        // The cells move into the packed pages, so every worker must be done with them.
+        var packs = Array.ConvertAll(swap.Packs, static pack => pack.GetAwaiter().GetResult());
+        for (int i = 0; i < packs.Length; i++) swap.Pages[i].Page.Show(packs[i]);
         foreach (var scene in swap.Scenes) scene.Show();
         _collected.AddRange(swap.Changes);
         _replaced.Clear();

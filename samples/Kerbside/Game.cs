@@ -50,7 +50,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         Vector2 look = input.AbsoluteLook ? new Vector2((float)input.LookX, (float)input.LookY) - _turn : new((float)input.LookX, (float)input.LookY);
         _idle = look == default ? _idle + 1 : 0;
         _turn += look;
-        if (_idle >= Patience) _turn *= .95f;
+        // Ease into the return instead of jumping several degrees as soon
+        // as the viewer's four seconds are up.
+        if (_idle >= Patience)
+        {
+            float ease = Math.Min(1, (_idle - Patience) / 36f);
+            _turn *= 1 - .05f * ease * ease * (3 - 2 * ease);
+        }
         if (_turn.LengthSquared() < 1e-7f) _turn = default;
         _turn = new(Math.Clamp(_turn.X, -1.2f, 1.2f), Math.Clamp(_turn.Y, -.9f, .9f));
 

@@ -68,6 +68,43 @@ public sealed class LocalShadowTests
         Assert.InRange(buffer.ShadowFaces, 1, LocalLight.ShadowFaceLimit);
     }
 
+    [Fact]
+    public void EachShadowFadesAgainstTheFirstRequestItCannotFitBeside()
+    {
+        LocalLight[] lights = [Lamp(0, -5), Lamp(0, -5), Torch(1, 3), Torch(1, 3), Lamp(0, 26, 1000),
+            LocalLight.Area(new(1, 2, 4), new(3), 6, -Vector3.UnitY, 2, 1, shadows: true),
+            Torch(-1, -6), Lamp(0, -7), Torch(0, -9), Lamp(0, 0, 0)];
+        var scene = View(new(0, 3, 14), new(0, 2, 0), lights);
+        var slots = new LocalShadowSlots();
+        var ranked = lights.Select((light, i) =>
+        {
+            float score = LocalShadowSlots.Score(scene, light, out bool seen);
+            return (i, score, seen, cost: light.IsSpot ? 1 : 6);
+        }).Where(x => x.score > 0).OrderByDescending(x => x.score).ToArray();
+        for (int budget = 0; budget <= ranked.Sum(x => x.cost); budget++)
+        {
+            scene.LocalShadowBudget = budget;
+            slots.Update(scene);
+            var expected = new float[lights.Length];
+            foreach (var item in ranked.Where(x => x.seen))
+            {
+                // Count the faces ahead of this light, then fill the remaining space with competitors.
+                int remaining = budget - item.cost;
+                if (remaining < 0) continue;
+                float strength = 1;
+                foreach (var other in ranked)
+                {
+                    if (other.i == item.i) continue;
+                    if ((remaining -= other.cost) >= 0) continue;
+                    strength = other.score >= item.score ? 0 : ScreenWeight.Fade(-item.score, -other.score);
+                    break;
+                }
+                if (strength > 1e-3f) expected[item.i] = strength;
+            }
+            Assert.Equal(expected, Enumerable.Range(0, lights.Length).Select(slots.Strength));
+        }
+    }
+
     // Walk and turn along a street of mixed lights. No shadow may jump, and the choice must not remember the way here.
     [Theory]
     [InlineData(12)]

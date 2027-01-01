@@ -106,22 +106,28 @@ public static class SunCascades
         if (!float.IsFinite(toSun.LengthSquared()) || toSun.LengthSquared() < 1e-8f)
             throw new ArgumentException("Expected a finite nonzero sun direction.", nameof(toSun));
 
-        Span<Vector3> near = stackalloc Vector3[4], far = stackalloc Vector3[4];
+        // A distant far plane comes from subtracting nearly equal float columns. Its slight
+        // tilt can move the far corners by meters as the camera turns. Only intersect it
+        // on the center ray. Advance the four side rays by the same depth in parallel planes.
+        var forward = Axis(viewProjection, out var nearCenter, out var farCenter);
+        float depthRate = Vector3.Dot(forward, new(viewProjection.M13, viewProjection.M23, viewProjection.M33));
+        Span<Vector3> near = stackalloc Vector3[4], rays = stackalloc Vector3[4];
         for (int i = 0; i < 4; i++)
         {
             float x = (i & 1) == 0 ? -1 : 1, y = (i & 2) == 0 ? -1 : 1;
-            if (!Corner(viewProjection, x, y, 0, out near[i]) || !Corner(viewProjection, x, y, 1, out far[i]))
+            if (!Corner(viewProjection, x, y, 0, out near[i], out var ray))
                 throw new ArgumentException("The camera view-projection is not invertible.", nameof(viewProjection));
+            rays[i] = ray * depthRate;
         }
-        var nearCenter = (near[0] + near[1] + near[2] + near[3]) * .25f;
-        var farCenter = (far[0] + far[1] + far[2] + far[3]) * .25f;
-        var forward = Vector3.Normalize(farCenter - nearCenter);
         float nearDepth = Vector3.Dot(nearCenter - eye, forward), farDepth = Vector3.Dot(farCenter - eye, forward);
         if (!float.IsFinite(nearDepth) || !float.IsFinite(farDepth) || farDepth <= nearDepth)
             throw new ArgumentException("Expected a finite camera frustum in front of the eye.", nameof(viewProjection));
 
         int count = settings.Cascades;
         float first = MathF.Max(nearDepth, .01f), last = MathF.Min(farDepth, MathF.Max(first + .01f, settings.Distance));
+        // Logarithmic splits amplify tiny errors in near depth far from the origin. Round
+        // the input to millimeters for split placement only. Keep the true transition bounds.
+        float splitNear = settings.StableTexels ? MathF.Round(first * 1000) / 1000 : first;
         var direction = Vector3.Normalize(toSun);
         var up = MathF.Abs(direction.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
         var rotation = Matrix4x4.CreateLookAt(Vector3.Zero, -direction, up);
@@ -130,21 +136,22 @@ public static class SunCascades
         for (int c = 0; c < count; c++)
         {
             float t = (c + 1f) / count;
-            float split = c == count - 1 ? last : float.Lerp(first + (last - first) * t,
-                first * MathF.Pow(last / first, t), settings.SplitBlend);
+            float split = c == count - 1 ? last : float.Lerp(splitNear + (last - splitNear) * t,
+                splitNear * MathF.Pow(last / splitNear, t), settings.SplitBlend);
             // Start early enough to contain the previous cascade's transition band.
             float start = c == 0 ? nearDepth : prior - (prior - (c == 1 ? first : cascades[c - 2].Far)) * settings.Transition;
             start = MathF.Max(nearDepth, start);
             for (int i = 0; i < 4; i++)
             {
-                corners[i] = Vector3.Lerp(near[i], far[i], (start - nearDepth) / (farDepth - nearDepth));
-                corners[i + 4] = Vector3.Lerp(near[i], far[i], (split - nearDepth) / (farDepth - nearDepth));
+                corners[i] = near[i] + rays[i] * (start - nearDepth);
+                corners[i + 4] = near[i] + rays[i] * (split - nearDepth);
             }
             var center = Vector3.Zero;
             foreach (var corner in corners) center += corner;
             center /= 8;
-            float radius = 0;
-            foreach (var corner in corners) radius = MathF.Max(radius, Vector3.Distance(corner, center));
+            float radiusSquared = 0;
+            foreach (var corner in corners) radiusSquared = MathF.Max(radiusSquared, Vector3.DistanceSquared(corner, center));
+            float radius = MathF.Sqrt(radiusSquared);
             // Rotation changes the corners only by rounding error. Quantize the radius so
             // the projection keeps its exact size.
             float slice = settings.StableTexels ? MathF.Ceiling(radius * 16 + .5f) / 16 : radius;
@@ -195,7 +202,7 @@ public static class SunCascades
     // The world point at a position in normalized device coordinates, where three planes of the projection meet. A near
     // plane at centimeters and a far one at a kilometer leave a float inverse with errors of decimeters, so a map would
     // change its size from frame to frame. Doubles keep the corners on their rays.
-    private static bool Corner(in Matrix4x4 m, double x, double y, double z, out Vector3 point)
+    private static bool Corner(in Matrix4x4 m, double x, double y, double z, out Vector3 point, out Vector3 ray)
     {
         double ax = m.M11 - x * m.M14, ay = m.M21 - x * m.M24, az = m.M31 - x * m.M34, aw = m.M41 - x * m.M44;
         double bx = m.M12 - y * m.M14, by = m.M22 - y * m.M24, bz = m.M32 - y * m.M34, bw = m.M42 - y * m.M44;
@@ -204,23 +211,23 @@ public static class SunCascades
         double determinant = ax * ux + ay * uy + az * uz;
         double vx = cy * az - cz * ay, vy = cz * ax - cx * az, vz = cx * ay - cy * ax;
         double wx = ay * bz - az * by, wy = az * bx - ax * bz, wz = ax * by - ay * bx;
-        point = new((float)(-(aw * ux + bw * vx + cw * wx) / determinant),
-            (float)(-(aw * uy + bw * vy + cw * wy) / determinant), (float)(-(aw * uz + bw * vz + cw * wz) / determinant));
+        // The cross product of the two side plane normals points along the ray.
+        // Dividing by its dot with the third normal gives one unit of travel in that plane's depth.
+        double scale = 1 / determinant;
+        ray = new((float)(wx * scale), (float)(wy * scale), (float)(wz * scale));
+        point = new((float)(-(aw * ux + bw * vx + cw * wx) * scale),
+            (float)(-(aw * uy + bw * vy + cw * wy) * scale), (float)(-(aw * uz + bw * vz + cw * wz) * scale));
         return determinant != 0 && double.IsFinite(determinant);
     }
 
     /// <summary>Camera forward direction from a view-projection, matching the shader's cascade selection.</summary>
-    public static Vector3 Forward(Matrix4x4 viewProjection)
-    {
-        if (!Matrix4x4.Invert(viewProjection, out var inverse))
-            throw new ArgumentException("The camera view-projection is not invertible.", nameof(viewProjection));
-        return Vector3.Normalize(Unproject(inverse, new(0, 0, 1)) - Unproject(inverse, new(0, 0, 0)));
-    }
+    public static Vector3 Forward(Matrix4x4 viewProjection) => Axis(viewProjection, out _, out _);
 
-    private static Vector3 Unproject(Matrix4x4 inverse, Vector3 ndc)
+    private static Vector3 Axis(in Matrix4x4 viewProjection, out Vector3 near, out Vector3 far)
     {
-        var p = Vector4.Transform(new Vector4(ndc, 1), inverse);
-        return new Vector3(p.X, p.Y, p.Z) / p.W;
+        if (!Corner(viewProjection, 0, 0, 0, out near, out _) || !Corner(viewProjection, 0, 0, 1, out far, out _))
+            throw new ArgumentException("The camera view-projection is not invertible.", nameof(viewProjection));
+        return Vector3.Normalize(far - near);
     }
 }
 
@@ -276,7 +283,7 @@ public sealed class CascadeBuffer
             Data[100 + i] = c.Texel;
             Data[104 + i] = c.DepthRange;
         }
-        var forward = SunCascades.Forward(scene.ViewProjection);
+        var forward = SunCascades.Forward(fitCamera);
         (Data[108], Data[109], Data[110], Data[111]) = (forward.X, forward.Y, forward.Z, Count);
         (Data[112], Data[113], Data[114], Data[115]) =
             // The near plane positions the first transition band like a previous split.

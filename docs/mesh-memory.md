@@ -102,6 +102,22 @@ It keeps the material, the maps and the skin of the first mesh. Keep the mesh it
 
 The [geometry audit](geometry-audit.md) skips the index check of dropped meshes and reports them as `droppedCpuCopy`.
 
+## Drop the pixels of images
+
+An [`Atlas`](../src/Mantis.Rendering/Scene.cs) keeps its pixels too, and an image from the asset pipeline keeps every encoding it was loaded with. Materials only need them for the upload:
+
+```csharp
+var bark = LoadBark();
+bark.DropCpuCopy(LoadBark);
+var maps = new SurfaceMaps(BaseColor: new(bark));
+```
+
+The renderer lets go of the bytes once a material has put the image on the graphics card. The image itself, its size and the materials that use it stay as they are. Whatever reads `Pixels` or `TextureChain.Data` later loads the image again: picking through a cutout, [light baking](baked-light.md), software rendering, or the next upload after the image left the scene.
+
+Images always need the reload function, because their textures leave the graphics card with the materials that use them. It must return a new image with the same size, encodings and bytes. It can run on any thread, also in the middle of a draw, so read from disk or a compressed copy and not from the network. The result stays for a few seconds.
+
+Use it for images that only materials draw. One that is also a `Scene.Texture` loads its pixels again for each upload there. The game must not hold the arrays either. The pixels of a dropped image cannot change, and render textures and `Atlas.White` have nothing to drop.
+
 ## Let go of a rig
 
 `Assets` decodes every rig in the manifest once and keeps it. A game that builds its own `SkinnedModel` from a rig, with other shaders or a common skeleton, holds both. Skinned vertices take 48 bytes and their weights 32, so that adds up for detailed figures:

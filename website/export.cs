@@ -1,5 +1,6 @@
 // Build the site-local cinema players. Run from any directory.
-// Usage: dotnet run website/export.cs -- [--reuse] [--games] [--films] [--bridge] [--stream] [--stage directory]
+// Usage: dotnet run website/export.cs -- [--reuse] [--games] [--game NAME] [--films] [--bridge] [--stream] [--stage directory]
+// --game exports one game, such as Gloop. The deploy workflow exports them side by side.
 // --reuse patches existing exports without rebuilding the CLI or exporting again.
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -44,13 +45,21 @@ if (args.Contains("--stream") && !reuse)
 }
 if (!reuse)
     Run("build", "src/Mantis.Cli", "-c", "Release");
-// Oathbreaker and Spanbreaker build their own pages, without the engine's replay and debug controls.
+string[] games = ["Oathbreaker", "Spanbreaker", "Hush", "Kerfuffle", "Switchback", "Holdfast", "Deepglow", "Slipface", "Emberdeep", "Halves", "Gloop"];
+int one = Array.IndexOf(args, "--game");
+if (one >= 0)
+{
+    if (one + 1 == args.Length || !games.Contains(args[one + 1])) throw new ArgumentException($"--game takes one of {string.Join(", ", games)}.");
+    games = [args[one + 1]];
+}
 if (!reuse && !args.Contains("--bridge") && !args.Contains("--films"))
 {
-    Run("run", "samples/Oathbreaker/Art/recipes.cs");
-    Run(cli, "prepare", "--project", "samples/Oathbreaker");
-    foreach (var name in new[] { "Oathbreaker", "Spanbreaker" })
+    foreach (var name in games)
     {
+        // Their prepared assets are too large for Git.
+        if (name == "Oathbreaker") Run("run", "samples/Oathbreaker/Art/recipes.cs");
+        if (name == "Hush") Run("run", "samples/Hush/Art/forge.cs", "--", "samples/Hush/Art");
+        if (name is "Oathbreaker" or "Hush") Run(cli, "prepare", "--project", "samples/" + name);
         var output = Path.GetFullPath(Path.Combine(publicFolder, "games", name));
         if (Directory.Exists(output))
         {
@@ -58,10 +67,12 @@ if (!reuse && !args.Contains("--bridge") && !args.Contains("--films"))
             Directory.Delete(output, true);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        Run("run", $"samples/{name}/Web/release.cs", "--", output);
+        // Oathbreaker and Spanbreaker make their models or textures smaller first.
+        if (name is "Oathbreaker" or "Spanbreaker") Run("run", $"samples/{name}/Web/release.cs", "--", output);
+        else Run(cli, "export", "web", "--player", "--aot", "--project", "samples/" + name, "--out", output);
     }
-    if (args.Contains("--games")) return 0;
 }
+if (one >= 0 || args.Contains("--games")) return 0;
 string[] films = args.Contains("--bridge") ? ["BridgeWakes"]
     : ["BridgeWakes", "Pelagic", "Ornithopter", "Clerestory", "FirstLight"];
 foreach (var name in films)

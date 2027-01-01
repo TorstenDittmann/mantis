@@ -15,7 +15,8 @@ namespace Mantis.Probe;
 // One frame of the study. A null feedback draws without temporal anti-aliasing. A yaw draws the tower instead, and with
 // a sky, that stands in a box of sky with a crowd behind the camera.
 internal sealed record Shot(string Name, float? Feedback, float CameraX, float CameraY, float BoxX, float LeafX,
-    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw, bool Sky);
+    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw, bool Sky, int Edits,
+    bool Flash, bool Reactive);
 internal sealed record Study(Shot[] Shots);
 internal sealed record Probe(string Kind, int X, int Y, float[] Expected);
 internal sealed record Report(string Name, int Frame, int Resets, string? Reason, string Status, Probe[] Probes,
@@ -41,7 +42,12 @@ internal static partial class Program
     // A tower against an empty background, which no surface covers in the motion pass.
     private static readonly Scene Tower = new() { ClearColor = new(.25f, .45f, .8f, 1), HdrExposure = 0 };
     private static readonly Scene Outdoors = new() { ClearColor = new(0, 0, 0, 1) };
-    private static readonly DynamicInstances Box = new(1);
+    // Keep the visible box in a buffer large enough for sparse edits. The motion probes
+    // then check that the renderer preserved its previous pose through buffer swaps.
+    private static readonly DynamicInstances Box = new(Enumerable.Repeat(
+        new Instance(Matrix4x4.CreateTranslation(0, 0, 10), Vector4.One), 8192).ToArray());
+    private static readonly Mesh Flash = Quad(-.5f, .5f, -.4f, .4f,
+        new PbrMaterial(new(0, 0, 0, .65f), 0, 1, new Vector3(3, 1, .1f)));
     private static Mesh _wavy = null!;
     private static Vertex[] _wavyRest = null!;
     private static int _leafBatch, _coarseBatch;
@@ -82,7 +88,7 @@ internal static partial class Program
     {
         _study = JsonSerializer.Deserialize(json, ProbeJson.Default.Study)!;
         World.Lighting = new Lighting(Matrix4x4.Identity, new(0, 0, 4, 0), new(0, 0, -1, 1), default, default);
-        Add(Quad(-8, 8, -5, 5, Glow(.05f, .07f, .16f)), Matrix4x4.CreateTranslation(0, 0, -2));
+        Add(Quad(-8, 8, -5, 5, Glow(.05f, .07f, .16f), new SurfaceMaps(DoubleSided: true)), Matrix4x4.CreateTranslation(0, 0, -2));
         var bar = Glow(2, 2, 2);
         for (int k = 0; k < 12; k++)
         {
@@ -107,7 +113,7 @@ internal static partial class Program
         _wavyRest = Quad(1.6f, 2.4f, -1.4f, -.8f, Glow(.8f, .1f, .7f)).Vertices;
         _wavy = new Mesh(_wavyRest.ToArray(), [0, 1, 2, 0, 2, 3]) { Material = Glow(.8f, .1f, .7f) };
         Add(_wavy, Matrix4x4.CreateTranslation(0, 0, .1f));
-        World.Batches.Add(Box.Bind(Quad(-.25f, .25f, -.25f, .25f, Glow(1.5f, .55f, .1f)), RenderPass.Color));
+        World.Batches.Add(Box.Bind(Quad(-.25f, .25f, -.25f, .25f, Glow(1.5f, .55f, .1f), new SurfaceMaps()), RenderPass.Color));
 
         Tower.Lighting = World.Lighting;
         Tower.Batches.Add(new(Quad(-.4f, .4f, -5, 5, Glow(.05f, .03f, .02f)), [new(Matrix4x4.Identity, Vector4.One)])
@@ -145,11 +151,19 @@ internal static partial class Program
             scene.Lighting = scene.Lighting!.Value with { EyeTime = new(Eye(s), 0) };
             return scene;
         }
-        World.Temporal = s.Feedback is { } feedback ? new TemporalAntialiasing(feedback) : null;
+        World.Temporal = s.Feedback is { } feedback ? new TemporalAntialiasing(feedback) { Reactive = s.Reactive } : null;
+        if (World.Batches[^1].Mesh == Flash) World.Batches.RemoveAt(World.Batches.Count - 1);
+        if (s.Flash)
+            World.Batches.Add(new(Flash, [new(Matrix4x4.CreateTranslation(0, 0, 1), Vector4.One)]) { Passes = RenderPass.Transparent });
         World.CameraShot = s.CameraShot;
         World.ViewProjection = Camera(s);
         World.Lighting = World.Lighting!.Value with { EyeTime = new(Eye(s), 0) };
         Box[0] = new(BoxModel(s), Vector4.One);
+        // Move the other slots behind the camera. The same visible box must have the
+        // same motion whether the destination needs 129 runs, 513 edits or a full copy.
+        int stride = s.Edits == 129 ? 61 : 1;
+        for (int i = 1; i < s.Edits; i++)
+            Box[i * stride] = new(Matrix4x4.CreateTranslation(s.BoxX, 0, 10), Vector4.One);
         // Replace the leaves' instance arrays, as a game that rebuilds its scene each frame would.
         var leaf = World.Batches[_leafBatch];
         World.Batches[_leafBatch] = leaf with { Instances = [new(LeafModel(s, 0), Vector4.One)] };

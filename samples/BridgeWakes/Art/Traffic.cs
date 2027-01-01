@@ -30,7 +30,7 @@ internal sealed partial class Traffic
         new("cab",46.6f,-3.24f), new("saloon",48.92f,-1.28f), new("van",51.43f,2.99f)
     ];
     public static int LampCount => Vehicles.Length;
-    private readonly Rig[] cars;
+    private readonly Rig[] cars, rims;
     private readonly Rig train, shuttle, portals, contact, express;
     private const int Convoy = 90;
     private static readonly Vector3[] PaintColors =
@@ -80,6 +80,8 @@ internal sealed partial class Traffic
             return new(name,list.ToArray(),count);
         }
         cars = Vehicles.Select((q,i)=>Vehicle(q.Model,i,1)).ToArray();
+        var wheel = WheelFace().Build([]);
+        rims = Vehicles.Select(_ => new Rig("wheelFace", wheel, 4)).ToArray();
         train = Vehicle("train",1,10);
         shuttle = Vehicle("shuttle",0,12);
         express = new("avenues", Commuter().Build([]), Convoy*4);
@@ -105,6 +107,44 @@ internal sealed partial class Traffic
         var shadow = assets.Surface("contact").CreateMaterial(new(Vector4.One,0,1));
         contact = new("contact",mask.Build([],(_,m)=>new Mesh(m.Vertices,m.Indices)
             { Shading = shadow, Maps = new(Alpha: AlphaMode.Blend), Uv1 = m.Vertices.Select(v=>v.UV).ToArray() }),Vehicles.Length+3);
+    }
+
+    // Cover the smooth wheel discs in the source model with a recessed centre,
+    // a turned lip and swept spokes. All four faces share one instanced draw.
+    private static Model WheelFace()
+    {
+        static Vector3 Radial(float a) => V(Cos(a), Sin(a), 0);
+        var m = new Model();
+        m.Tube(Steel, Dark, -Z * .04f, Z * .01f, 1, 32);
+        m.Ring(Steel, Edge, .03f * Z, .94f, .052f, .038f, 32, 6);
+        m.Tube(Steel, Gun, Vector3.Zero, Z * .09f, .28f, 12);
+        m.Tube(Steel, Edge, Z * .09f, Z * .13f, .16f, 12);
+        for (int i = 0; i < 7; i++)
+        {
+            float a = i * Tau / 7;
+            m.Beam(Steel, Edge * .72f, .19f * Radial(a) + .063f * Z,
+                .93f * Radial(a + .24f) + .031f * Z, .136f, .047f);
+        }
+        return m;
+    }
+
+    private void Roll(Scene scene, int index, Vector3 pos, float origin)
+    {
+        // Axle centres and outer faces measured on the three traffic meshes.
+        var (rear, front, radius, halfWidth, rim) = Vehicles[index].Model switch
+        {
+            "cab" => (-1.1925f, 1.4875f, .305f, .809f, .18f),
+            "van" => (-1.655f, 2.005f, .352f, .975f, .204f),
+            _ => (-1.355f, 1.475f, .334f, .915f, .23f)
+        };
+        var turn = CreateRotationZ(-(pos.X + origin) / radius);
+        for (int i = 0; i < 4; i++)
+        {
+            int side = Sides[i % 2];
+            var hub = pos + V(i < 2 ? rear : front, radius, side * halfWidth);
+            rims[index].Put(CreateScale(rim * side, rim, rim * side) * turn * CreateTranslation(hub), i);
+        }
+        rims[index].Draw(scene, RenderPass.Color);
     }
 
     // The secondary avenues are well below the actor, but they cross the
@@ -258,6 +298,7 @@ internal sealed partial class Traffic
                 && scene.Lighting is { } sun && !Geometry.Visible(pos-extent,pos+extent,sun.LightViewProjection)) continue;
             cars[i].Put(CreateTranslation(pos));
             cars[i].Draw(scene);
+            if (Abs(pos.X - cam.Eye.X) < 55) Roll(scene, i, pos, origin);
         }
         // Feathered occlusion under the tires and engine. Fade it at the lip of the ramp.
         float opacity = 1-S(55,56,p.T)+S(65.65f,66.1f,p.T);

@@ -234,6 +234,7 @@ public partial class GpuHost
         if (_prepassImpostorPipeline != 0) ReleasePipeline(_prepassImpostorPipeline);
         _prepassPipeline = _prepassCutoutPipeline = _prepassImpostorPipeline = 0;
         ReleaseCulled(_prepassCutoutCulled);
+        ReleaseCulled(_prepassCulled);
     }
 
     private void ReleaseDepthResolve()

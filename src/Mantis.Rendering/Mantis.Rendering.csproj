@@ -23,5 +23,7 @@
     <EmbeddedResource Include="Text/brotli-tables.gz" LogicalName="Mantis.Rendering.brotli-tables.gz" WithCulture="false" />
     <None Include="Text/brotli-LICENSE.txt" Link="licenses/brotli.txt"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="vgpu-LICENSE.txt" Link="licenses/vgpu.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

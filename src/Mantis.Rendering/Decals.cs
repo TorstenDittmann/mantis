@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace Mantis.Rendering;
 
@@ -103,13 +102,12 @@ public sealed record DecalMaterial(PbrMaterial Factors, SurfaceMaps Maps)
 public static class DecalProjector
 {
     private readonly record struct Point(Vector3 Box, Vector3 Normal);
-    private static readonly ConditionalWeakTable<Mesh, object> Projected = new();
 
     /// <summary>
     /// True for a mesh made by <see cref="Project"/>. Transparent sorting leaves these batches in place,
     /// so decals keep their placement order beneath other transparent layers.
     /// </summary>
-    public static bool IsDecal(Mesh mesh) => mesh != null && Projected.TryGetValue(mesh, out _);
+    public static bool IsDecal(Mesh mesh) => mesh is { ProjectedDecal: true };
 
     /// <summary>
     /// Build the triangle index of a mesh now, for example on the worker that builds a breakable part. Projection then
@@ -233,12 +231,11 @@ public static class DecalProjector
         {
             if (_triangles.Count == 0) return null;
             var result = _output.ToArray();
-            var mesh = new Mesh(result, _triangles.ToArray())
+            return new Mesh(result, _triangles.ToArray())
             {
+                ProjectedDecal = true,
                 Material = _material.Factors, Maps = _material.Maps, Uv1 = Array.ConvertAll(result, v => v.UV)
             };
-            Projected.Add(mesh, _material);
-            return mesh;
         }
     }
 

@@ -53,7 +53,7 @@ internal sealed partial class Library
         Point(b, u + .117f, .03f);
         Point(c, u + .117f, .97f);
         _indices.AddRange([n, n + 1, n + 2]);
-        if (d == a) return; // The inner ring is a fan of triangular panes.
+        if (d == a || d == b) return; // A triangular pane needs only one face.
         Point(d, u, .97f);
         _indices.AddRange([n, n + 2, n + 3]);
     }
@@ -81,6 +81,14 @@ internal sealed partial class Library
             Pane(foot, left, apex, right, i % 2 == 0 ? 1 : 4);
             var point = P(i % 2 == 0 ? 1.96f : 1.46f, mid) + .024f * Z;
             Pane(P(.45f, a) + .024f * Z, point, P(.45f, b) + .024f * Z, point, 6);
+            // Bicolour lozenges inside the alternating petals. Keep these
+            // between the glowing panes and the raised ironwork.
+            var tip = P(2.2f, mid) + .029f * Z;
+            var root = P(1.65f, mid) + .029f * Z;
+            var port = P(1.91f, mid - .059f) + .029f * Z;
+            var starboard = P(1.91f, mid + .059f) + .029f * Z;
+            Pane(root, port, tip, root, i % 2 == 0 ? 2 : 5);
+            Pane(root, tip, starboard, root, i % 2 == 0 ? 0 : 3);
             foreach (var v in new[] { left, right })
             {
                 Beam(_iron, foot, v, .046f, Lead);
@@ -124,6 +132,10 @@ internal sealed partial class Library
                 var q = p - j * .6f * Y;
                 int color = i is -3 or 2 ? 0 : j == 0 ? 4 : i is -1 or 0 ? 6 : 1;
                 Pane(q, q + .56f * Z, q + .56f * Z - .6f * Y, q - .6f * Y, color);
+                // Carry the rose motif around the sides of the gallery.
+                var jewel = q + .28f * Z - .3f * Y - .014f * side * X;
+                Pane(jewel + .25f * Y, jewel + .19f * Z, jewel - .25f * Y,
+                    jewel - .19f * Z, color switch { 0 => 1, 1 => 2, 4 => 5, _ => 4 });
                 Beam(_iron, q, q + .56f * Z, .065f, Lead);
             }
             Beam(_iron, p, p - 2.4f * Y, .07f, Lead);

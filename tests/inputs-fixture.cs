@@ -20,6 +20,9 @@ internal static partial class Program
     private static readonly Vector4 Wall = new(.1f, .3f, .6f, 1), Floor = new(.8f, .2f, .1f, 1);
     private static Dictionary<string, SurfaceShader>? _shaders;
     private static MaterialGlobals? _globals;
+    private static StaticGeometry? _split;
+    private static readonly Vector4[] Data = [new(1, 0, .5f, 0), new(0, .75f, 0, 0)];
+    private static bool _swapped;
 
     private static Mesh Rect(float x0, float y0, float x1, float y1, float z, ShaderMaterial material)
     {
@@ -51,7 +54,7 @@ internal static partial class Program
     private static TextureMap Image(int width, int height, byte[] pixels) =>
         new(new Atlas(width, height, pixels), 0, 33071, 33071, 9728, 9728);
 
-    private static Scene Build(string surfaces)
+    private static Scene Build(string surfaces, int frame)
     {
         _shaders ??= JsonSerializer.Deserialize<Dictionary<string, string>>(surfaces)!
             .ToDictionary(kv => kv.Key, kv => SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(kv.Value))));
@@ -88,10 +91,18 @@ internal static partial class Program
         // Two instances, the upper and the lower half, each with its own data. Column 5 has none.
         var half = Rect(Left(4), 0, Left(5), 2, -.5f, Material("data"));
         Matrix4x4[] models = [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, -2, 0)];
-        scene.Batches.Add(new Batch(half, [new(models[0], Vector4.One), new(models[1], Vector4.One)])
+        var colored = new Batch(half, [new(models[0], Vector4.One), new(models[1], Vector4.One)])
         {
-            Passes = RenderPass.Color, Data = [new(1, 0, .5f, 0), new(0, .75f, 0, 0)]
-        });
+            Passes = RenderPass.Color, Data = Data
+        };
+        if (_swapped != (frame == 2))
+        {
+            (Data[0], Data[1]) = (Data[1], Data[0]);
+            InstanceData.MarkChanged(Data);
+            _swapped = frame == 2;
+        }
+        if (frame == 0) scene.Batches.Add(colored);
+        else (_split ??= new StaticGeometry([colored], 1)).AppendVisible(scene);
         var bare = Rect(Left(5), 0, Left(6), 2, -.5f, Material("data"));
         scene.Batches.Add(new Batch(bare, [new(models[0], Vector4.One), new(models[1], Vector4.One)]) { Passes = RenderPass.Color });
         scene.Batches.Add(Draw(Cube(10, Material("sky", new() { Fog = false })), Vector4.One, RenderPass.Color));
@@ -108,7 +119,7 @@ internal static partial class Program
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
     [JSExport]
-    public static void Render(string surfaces) => Renderer.Render(Build(surfaces));
+    public static void Render(string surfaces, int frame) => Renderer.Render(Build(surfaces, frame));
 #else
     public static void Main(string[] args)
     {
@@ -116,7 +127,7 @@ internal static partial class Program
         using var host = new NativeHost(192, 96, true, "Inputs", args[0]);
         for (int i = 1; i < args.Length; i++)
         {
-            host.Draw(Build(surfaces), $"{args[0]}-{i - 1}.png");
+            host.Draw(Build(surfaces, int.Parse(args[i])), $"{args[0]}-{i - 1}.png");
             Console.WriteLine(JsonSerializer.Serialize(new { pipelines = host.SurfacePipelines, samples = host.LitSamples }));
         }
     }

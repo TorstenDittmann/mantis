@@ -105,20 +105,25 @@ public sealed class MotionMatcher
 
         ref readonly var source = ref _database.Sources[_source];
         float before = _time;
+        var step = MotionDatabase.Travel(source, before, before + seconds);
         _time += seconds;
-        var step = MotionDatabase.Travel(source, before, _time);
         // The pace fades like the pose, so the character's speed does not jump either.
-        float keep = MathF.Exp(-2 * Ln2 / FadeHalfLife * seconds);
+        float decay = 2 * Ln2 / FadeHalfLife;
+        float keep = MathF.Exp(-decay * seconds);
         RootDelta = new(step.Move + _paceMove * seconds, step.Turn + _paceTurn * seconds);
         (_paceMove, _paceTurn) = (_paceMove * keep, _paceTurn * keep);
         for (int b = 0; b < _offsets.Length; b++)
         {
             ref var o = ref _offsets[b];
-            Fade(ref o.Move, ref o.MoveRate, seconds);
-            Fade(ref o.Turn, ref o.TurnRate, seconds);
+            Fade(ref o.Move, ref o.MoveRate, seconds, decay, keep);
+            Fade(ref o.Turn, ref o.TurnRate, seconds, decay, keep);
         }
         bool ended = false;
-        if (source.Loop) _time -= MathF.Floor(_time / source.Clip.Duration) * source.Clip.Duration;
+        if (source.Loop)
+        {
+            if (source.Clip.Duration > 0) _time -= MathF.Floor(_time / source.Clip.Duration) * source.Clip.Duration;
+            else _time = 0;
+        }
         else if (_time >= source.Clip.Duration) (_time, ended) = (source.Clip.Duration, true);
 
         bool abrupt = !_hasPath;
@@ -133,9 +138,8 @@ public sealed class MotionMatcher
         Search(ended);
     }
 
-    private void Fade(ref Vector3 value, ref Vector3 rate, float seconds)
+    private static void Fade(ref Vector3 value, ref Vector3 rate, float seconds, float y, float e)
     {
-        float y = 2 * Ln2 / FadeHalfLife, e = MathF.Exp(-y * seconds);
         var j = rate + value * y;
         value = e * (value + j * seconds);
         rate = e * (rate - j * y * seconds);

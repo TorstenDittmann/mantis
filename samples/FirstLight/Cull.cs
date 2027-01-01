@@ -167,7 +167,7 @@ partial class Film
         if (cut == 0) return;
         float now = time;
         Direct(cut);
-        ViewPlanes(new CameraPose(eye, aim, fov * PI / 180).ViewProjection(aspect, .06f, 350));
+        ViewPlanes(new CameraPose(eye, aim, FieldOfView(aspect)).ViewProjection(aspect, .06f, 350));
         float allowed = AllowedError();
         foreach (var cell in floor.Concat(cells))
             if (InView(cell.Center, cell.Radius)) upcoming.Add((cell, LevelAt(cell, eye, allowed).Color));

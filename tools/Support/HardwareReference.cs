@@ -23,6 +23,7 @@ public static partial class HardwareReference
     public static readonly string[] Fixed = ["scenario", "build", "rendererBuild", "seed", "runId", "tick", "state", "completed",
         "succeeded", "view", "yaw", "width", "height", "quality", "stages", "hdrStatus", "worldFormat"];
     public static readonly string[] Last = ["tick", "width", "height", "view", "yaw", "stages", "hdrStatus", "worldFormat"];
+    private static readonly string[] RendererFields = ["rendererModules", "sourceRevision"];
     private static readonly string[] StageOrder = ["shadow", "opaque", "transparent", "postProcess", "hud"];
     private const string Usage = """
         usage: hardware_reference {capture,import,review,compare} ...
@@ -125,6 +126,14 @@ public static partial class HardwareReference
 
     private static bool Contains(JsonNode? list, string value) => list is JsonArray a && a.Any(n => Is(n, value));
 
+    private static void SameRenderer(JsonNode a, JsonNode b, string source)
+    {
+        // Omitted metadata identifies a legacy receipt. An explicit null revision means the source is unknown.
+        foreach (var key in RendererFields)
+            Require(a.AsObject().ContainsKey(key) == b.AsObject().ContainsKey(key) && JsonNode.DeepEquals(a[key], b[key]),
+                $"{source} {key} mismatch");
+    }
+
     private static void CheckFrame(JsonNode frame, JsonNode? exposure)
     {
         Require(frame is JsonObject o && Fixed.All(o.ContainsKey), "Incomplete desktop receipt");
@@ -132,6 +141,12 @@ public static partial class HardwareReference
             "Expected replay-following project state");
         Require(Regex.IsMatch(Str(Get(frame, "build")), @"^[0-9a-f]{32}(/[0-9a-f]{32}){2}\z")
             && Regex.IsMatch(Str(Get(frame, "rendererBuild")), @"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z"), "Invalid game or renderer build");
+        if (RendererFields.Any(frame.AsObject().ContainsKey))
+            Require(frame["rendererModules"] is JsonObject modules && JsonNode.DeepEquals(modules["native"], frame["rendererBuild"])
+                && new[] { "native", "graphics", "gpu" }.All(k => Text(modules[k])
+                    && Guid.TryParseExact(Str(modules[k]), "D", out var id) && id != Guid.Empty), "Invalid rendererModules");
+        if (frame["sourceRevision"] is { } revision)
+            Require(Text(revision) && Str(revision).Length is 40 or 64 && Str(revision).All(char.IsAsciiHexDigit), "Invalid sourceRevision");
         var runId = Get(frame, "runId");
         Require(runId is null || Regex.IsMatch(Str(runId), @"^[0-9a-f]{32}\z"), "Invalid trace runId");
         Require(ValidInt(Get(frame, "tick")) && ValidInt(Get(frame, "seed"), int.MinValue, int.MaxValue)
@@ -162,6 +177,7 @@ public static partial class HardwareReference
         if (benchmark is null)
             return null;
         Same(receipt, benchmark, [.. Fixed, "driver", "followingReplay", "targetCount", "hdrReason"], "Benchmark");
+        SameRenderer(receipt, benchmark, "Benchmark");
         var m = Get(benchmark, "measurements");
         var last = Get(m, "lastFrame");
         Same(receipt, last, Last, "Benchmark last frame");
@@ -171,8 +187,12 @@ public static partial class HardwareReference
         Require(Get(benchmark, "path") is null && ValidInt(Get(m, "frames"), 1, BigInteger.Min(36000, tick))
             && PyJson.Serialize(Get(Get(last, "textures"), "targetCount")) == PyJson.Serialize(Get(receipt, "targetCount")),
             "Inconsistent benchmark metadata");
+        var peak = Get(m, "peakWorkingSetBytes");
+        var reason = m!["peakWorkingSetReason"];
+        Require(peak is null ? Text(reason) : ValidInt(peak, 1, long.MaxValue) && reason is null,
+            "Expected positive peakWorkingSetBytes or null with a peakWorkingSetReason");
         var counts = new List<(string, JsonNode?)>();
-        foreach (var k in new[] { "frames", "peakWorkingSetBytes", "totalUploadBytes" })
+        foreach (var k in new[] { "frames", "totalUploadBytes" })
             counts.Add((k, Get(m, k)));
         foreach (var k in new[] { "uploadedBytes", "geometryBytes", "triangles", "drawCalls" })
             counts.Add((k, Get(last, k)));
@@ -182,7 +202,9 @@ public static partial class HardwareReference
         Require(counts.All(c => ValidInt(c.Item2)) && times.All(t => Finite(t.Item2) && Number(t.Item2) >= 0)
             && Number(times[1].Item2) <= Number(times[2].Item2) && Number(times[2].Item2) <= Number(times[3].Item2)
             && Number(times[3].Item2) <= Number(times[4].Item2), "Invalid memory or timing measurements");
-        var profile = new JsonObject();
+        var profile = new JsonObject { ["peakWorkingSetBytes"] = peak?.DeepClone() };
+        if (reason is not null)
+            profile["peakWorkingSetReason"] = reason.DeepClone();
         foreach (var (k, v) in counts.Concat(times))
             profile[k] = v?.DeepClone();
         profile["viewProjection"] = matrix!.DeepClone();
@@ -231,6 +253,9 @@ public static partial class HardwareReference
         var frame = new JsonObject();
         foreach (var k in Fixed.Where(k => k != "state"))
             frame[k] = Get(receipt, k)?.DeepClone();
+        foreach (var k in RendererFields)
+            if (receipt.AsObject().ContainsKey(k))
+                frame[k] = receipt[k]?.DeepClone();
         var summary = new JsonObject
         {
             ["recordSha256"] = Sha(PyJson.Bytes(record)), ["pngSha256"] = Sha(png), ["device"] = device,
@@ -451,6 +476,7 @@ public static partial class HardwareReference
         var (before, reference, left) = Load(args.Reference!);
         var (after, candidate, right) = Load(args.Candidate!);
         Same(before, after, Fixed, "Frame");
+        SameRenderer(before, after, "Frame");
         Same(reference, candidate, ["revision", "exposureStops"], "Source");
         if (!args.CrossDevice)
             Same(Get(reference, "device"), Get(candidate, "device"), Get(reference, "device")!.AsObject().Select(p => p.Key).ToList(), "Device");
@@ -460,10 +486,12 @@ public static partial class HardwareReference
             var other = Get(candidate, "profile") as JsonObject;
             Require(other is { Count: > 0 }, "The reference includes a benchmark. Supply a matching candidate benchmark.");
             Same(profile, other, ["viewProjection", "frames"], "Camera or workload");
+            Require((profile["peakWorkingSetBytes"] is null) == (other!["peakWorkingSetBytes"] is null),
+                "Process peak availability mismatch");
             delta = new JsonObject();
             foreach (var (key, value) in profile)
                 if (key.EndsWith("Ms", StringComparison.Ordinal) || key.EndsWith("Bytes", StringComparison.Ordinal))
-                    delta[key] = Subtract(Get(other, key), value);
+                    delta[key] = value is null ? null : Subtract(Get(other, key), value);
         }
         int[] limits;
         if (args.ReviewSha is not null)

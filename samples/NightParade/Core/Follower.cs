@@ -30,6 +30,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Tick - _still > 60 * 120) { Faults.Add($"{game.Tick / 3600.0:0.0} min {game.Hour:0.0} h: two minutes without a step at {game.Hunter.Feet:0} [{game.Running?.Id} {(game.Running is { } x ? game.Fact("hunt." + x.Id) : "")}] {Now}, {Tale.Goals.Left(game):0} m, offered: {game.Offer?.Id}, foe {game.Foes.FirstOrDefault()}"); _still = game.Tick; _helped = game.Tick + 60 * 100; }
         if (game.Hunter.Act == Act.Down || game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         if (game.Tick < _helped && (game.Running != null || game.Chapter != Chapter.Free)) return _hands.Think();
+        if (goal?.Id == "ape.above" && game.Hunter.Act == Act.Ready) return goal.At is { } eyes ? Look(eyes, default) : default; // Stand still, and keep the eyes on it: it does what the line says, and nothing cleverer.
         if (game.Reading) return Scroll(goal); if (game.Rival is { Hostile: true } || game.Hunter.Act == Act.Held && game.Rival != null) return _hands.Think();
         if (game.Hunter.Bow.Out && game.Rival == null && game.Tick % 40 == 0) return new(Held: Aim, Pressed: Aim); // The bow is put away when nothing is there to shoot at.
         if (game.Chapter is Chapter.Judge || game.Running?.Asks(game) == true && (game.Running.Choices(game) is not { } ends || ends[0].Do.StartsWith("[fire]"))) return _hands.Think(); if (game.Choosing) return Answer(); _asked = 0; if (goal == null) return default;
@@ -63,7 +64,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (h.Seated && far <= 3 && (key == "" || offers || game.Tick - _still < 60 * 6)) { var c0 = Look(at, default); return key != "" && Math.Abs(c0.LookX) + Math.Abs(c0.LookY) > .0012 ? c0 : Look(at, Press(default)); }
         if (key == "look" && offers && (far < 4.5f || far < 6.5f && game.Offer != null && Length(game.Offer.At - at) < .06f) && (game.Near != null || Length(game.Offer!.At - at) < .06f || far < 1.2f && !game.Everything().Any(x => Length(x.At - at) < Math.Min(.5f, Length(game.Offer.At - at) - .02f)))) return Look(at, Press(low));
         // What lies lower than the edge one stands on, as a boat beside a pier, is looked at from there for a moment.
-        if (key == "look" && !offers && far < 2.4f && at.Y < h.Feet.Y - .4f && _out.Count == 0 && (game.Tick - _still) % 480 is > 60 and < 240) return Look(at, default);
+        if (key == "look" && !offers && (far < 2.4f && _out.Count == 0 || far < 6 && goal.Do.Contains("into your boat")) && at.Y < h.Eyes.Y - (far < 2.4f ? 2 : .5f) && (game.Tick - _still) % 480 is > 60 and < 240) return Look(at, default);
         if (far < (goal.Corner ? .25f : key == "look" ? .9f : goal.Person != "" ? 2 : press != None ? goal.Do.Contains("nearer") ? 1.2f : 3.5f : .8f) && _out.Count == 0) return Look(at, key == "look" && game.Tick % 240 < 60 ? new(MoveX: game.Tick % 480 < 240 ? 1 : -1, MoveY: .4) : key == "look" ? default : Press(default));
         // It goes round walls as a person does who sees them.
         if (_out.Count > 0) { while (_out.Count > 0 && Far(_out[0], h.Feet) < .45f) _out.RemoveAt(0); if (++_outs > 60 * 20) _out = []; if (_out.Count > 0) return Walk(_out[0], false); }
@@ -80,6 +81,7 @@ internal sealed class Follower(ProjectGame game, int seed)
         if (game.Offer is { } hand && Length(hand.At - at) < .1f && goal.Do.Contains("sail")) return Look(at, press(default)); if (goal.Do.Contains("Take the sail")) return Look(at, default);
         if (game.Offer != null && game.Offer.Id is not ("boat.sail" or "line.out") && (far < 7 || Far(game.Offer.At, at) < 1.5f) && MathF.Abs(boat.Speed) < 1.1f && (game.Tick - _still) % 2400 < 1500) return Look(at, press(default));
         if (_outs > 0) { _outs--; return new(MoveX: _aside > 0 ? 1 : -1, MoveY: -1); } if (far > 6 && MathF.Abs(boat.Speed) < .08f) { if (++_stuck > 60 * 6) (_stuck, _outs, _aside) = (0, 60 * 5, _random.Value() < .5f ? 1 : -1); } else _stuck = 0;
+        if (goal.Do.Contains("stern first")) return Look(at, new(MoveY: -1));
         if (front < -.6f && far is > 6 and < 30) return Look(at, new(MoveX: Math.Clamp(side * 1.5f, -1, 1), MoveY: -1)); // What lies close behind it is reached backwards.
         return Look(at, new(MoveX: front < 0 ? MathF.Sign(side) : Math.Clamp(side * 2.5f, -1, 1), MoveY: far < 3 ? 0 : boat.Speed > (far > 28 ? 9 : front < .7f ? .5f : far < 9 ? .9f : 2) ? -1 : 1));
     }

@@ -100,6 +100,28 @@ public sealed class BakedLightTests
     }
 
     [Fact]
+    public void ChangingAWideLampInvalidatesTheProbesNearItsEnds()
+    {
+        // Only one end of the lamp reaches the floor. Its center is ten units away.
+        var floor = Box(new(9, -.5f, -1), new(11, 0, 1));
+        var lamp = LocalLight.Area(new(0, 1, 0), new(20), 3, -Vector3.UnitY, 40, 2);
+        var at = new Vector3(10, .5f, 0);
+        var cache = new LightBakeCache();
+        foreach (LocalLight[] lamps in new LocalLight[][] { [], [lamp], [lamp with { Intensity = new(6) }], [] })
+        {
+            var bake = new LightBake("wide") { LocalLights = lamps, Samples = 64, ProbeVolume = new(at, at) }.Add(floor, false);
+            var (light, report) = LightBaker.Bake(bake, cache);
+            Assert.Equal(1, report.BlocksBaked);
+            Assert.Equal(Bytes(LightBaker.Bake(bake).Light), Bytes(light));
+            using var stream = new MemoryStream();
+            cache.Save(stream);
+            stream.Position = 0;
+            cache = LightBakeCache.Load(stream);
+            Assert.Equal(0, LightBaker.Bake(bake, cache).Report.BlocksBaked);
+        }
+    }
+
+    [Fact]
     public void ARedWallTintsTheFloorNextToIt()
     {
         var wall = Box(new(2, 0, -4), new(2.5f, 3, 4), Paint(new(.9f, .05f, .05f)));
@@ -189,6 +211,43 @@ public sealed class BakedLightTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void AOneOffBakeMatchesBothCachePaths(int inside)
+    {
+        // With no blockers, with several rings of hidden probes, and with no visible probe.
+        var bake = new LightBake("grid")
+        {
+            Samples = 17, ProbeSpacing = 1, ProbeVolume = new(new(-2), new(2))
+        };
+        if (inside > 0) bake.Add(Box(new(-inside * .5f), new(inside * .5f)), lightmap: false);
+        var (once, report) = LightBaker.Bake(bake, threads: 1);
+        Assert.Equal(inside * inside * inside, report.InvalidProbes);
+        Assert.Equal(125, report.BlocksBaked);
+        // The fragment shader addresses tiles by shift and mask and only reads
+        // the validity flag for a zero mean distance, even on a tile border.
+        int columns = once.Width / LightBaker.ProbeWidth, hidden = 0;
+        Assert.True(int.IsPow2(columns));
+        for (int i = 0; i < report.Probes; i++)
+        {
+            int x = i % columns * LightBaker.ProbeWidth, y = once.ProbeRow + i / columns * LightBaker.ProbeHeight;
+            if (Texel(once, x + 3, y).X >= .5f) continue;
+            hidden++;
+            for (int dy = 1; dy < LightBaker.ProbeHeight; dy++)
+                for (int dx = 0; dx < LightBaker.ProbeWidth; dx++)
+                    Assert.Equal(0f, Texel(once, x + dx, y + dy).X);
+        }
+        Assert.Equal(report.InvalidProbes, hidden);
+        var cache = new LightBakeCache();
+        var (first, _) = LightBaker.Bake(bake, cache, threads: 3);
+        var (second, reused) = LightBaker.Bake(bake, cache, threads: 2);
+        Assert.Equal(0, reused.BlocksBaked);
+        Assert.Equal(Bytes(once), Bytes(first));
+        Assert.Equal(Bytes(once), Bytes(second));
+    }
+
+    [Theory]
     [InlineData("add")]
     [InlineData("move")]
     [InlineData("remove")]
@@ -266,12 +325,16 @@ public sealed class BakedLightTests
         var expected = lit.Instances.Zip(lit.Lightmap!.Charts).ToDictionary(p => p.First.Model.Translation.X, p => p.Second);
         Assert.Equal(40, expected.Values.Distinct().Count());
         var scene = new Scene { ViewProjection = Matrix4x4.CreateOrthographic(200, 200, -100, 100), Lighting = new Lighting() };
-        new StaticGeometry([lit], 8).AppendVisible(scene);
+        var data = lit.Instances.Select(i => new Vector4(i.Model.Translation, 1)).ToArray();
+        new StaticGeometry([lit with { Data = data }], 8).AppendVisible(scene);
         Assert.True(scene.Batches.Count > 1);
         Assert.Equal(40, scene.Batches.Sum(b => b.Instances.Length));
         foreach (var batch in scene.Batches)
             for (int i = 0; i < batch.Instances.Length; i++)
+            {
                 Assert.Equal(expected[batch.Instances[i].Model.Translation.X], batch.Lightmap!.Charts[i]);
+                Assert.Equal(new Vector4(batch.Instances[i].Model.Translation, 1), batch.Data![i]);
+            }
     }
 
     [Fact]

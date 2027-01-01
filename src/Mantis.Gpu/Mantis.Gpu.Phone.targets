@@ -9,6 +9,7 @@
     <_MantisNotice Include="$(MSBuildThisFileDirectory)webgpu-headers-LICENSE.txt" Link="licenses/webgpu-headers.txt" />
     <_MantisNotice Include="$(MSBuildThisFileDirectory)../../LICENSE" Link="licenses/Mantis.txt" />
     <_MantisNotice Include="$(MSBuildThisFileDirectory)../Mantis.Rendering/Text/brotli-LICENSE.txt" Link="licenses/brotli.txt" />
+    <_MantisNotice Include="$(MSBuildThisFileDirectory)../Mantis.Rendering/vgpu-LICENSE.txt" Link="licenses/vgpu.txt" />
     <_MantisNotice Include="$(NetCoreRoot)LICENSE.txt" Link="licenses/DOTNET.txt" Condition="Exists('$(NetCoreRoot)LICENSE.txt')" />
     <_MantisNotice Include="$(NetCoreRoot)ThirdPartyNotices.txt" Link="licenses/THIRD-PARTY-NOTICES.txt" Condition="Exists('$(NetCoreRoot)ThirdPartyNotices.txt')" />
   </ItemGroup>

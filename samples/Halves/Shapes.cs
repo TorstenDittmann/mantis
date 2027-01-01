@@ -76,6 +76,52 @@ internal static class Shapes
         return Of(Solid.Cone(start, end, length, 20), (from + to) / 2, Toward(Unit(along)), finish);
     }
 
+    // Carve the fingers as part of the forearm mesh. They follow the same cuts and never become
+    // separate simulated bodies. The guard grips the hilt, the bearer cups the lower sides of the globe.
+    private static Part Forearm(Vector3 elbow, Vector3 wrist, float radius, bool globe = false)
+    {
+        var arm = Limb(elbow, wrist, radius, .045f);
+        return arm with { Mesh = Carved };
+
+        Mesh Carved()
+        {
+            var source = arm.Mesh();
+            var vertices = new List<Vertex>(source.Vertices);
+            var indices = new List<uint>(source.Indices);
+            var local = Quaternion.Conjugate(arm.Shape.Rotation);
+            var round = Solid.Sphere(1, 12, 8).Mesh;
+            void Carve(Vector3 at, Vector3 radii, float roll = 0)
+            {
+                var rotation = local * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll);
+                var center = Vector3.Transform(at - arm.Shape.Position, local);
+                uint first = (uint)vertices.Count;
+                foreach (var v in round.Vertices)
+                {
+                    var normal = Vector3.Normalize(Vector3.Transform(v.Normal / radii, rotation));
+                    vertices.Add(v with { Position = center + Vector3.Transform(v.Position * radii, rotation), Normal = normal });
+                }
+                foreach (uint i in round.Indices) indices.Add(first + i);
+            }
+            int side = Math.Sign(wrist.X);
+            if (globe)
+            {
+                Carve(new(.345f * side, 1.844f, 0), new(.036f, .072f, .061f), -.55f * side);
+                for (int i = 0; i < 4; i++)
+                    Carve(new(.379f * side, 1.907f, .042f - i * .028f), new(.015f, i == 3 ? .045f : .055f, .014f), -.32f * side);
+                Carve(new(.318f * side, 1.852f, .068f), new(.024f, .05f, .025f), .32f * side);
+            }
+            else
+            {
+                float y = 1.139f + .048f * side;
+                Carve(new(.045f * side, y, .36f), new(.04f, .054f, .044f));
+                for (int i = 0; i < 4; i++)
+                    Carve(new(.012f * side, y + .032f - i * .022f, .393f), new(.042f, .012f, .015f));
+                Carve(new(.031f * side, y + .018f, .404f), new(.015f, .037f, .013f), -.65f * side);
+            }
+            return new([.. vertices], [.. indices]);
+        }
+    }
+
     private static Part Slab(float width, float height, float depth, float y = 0) =>
         Of(Solid.RoundedBox(new(width, height, depth), .02f, 2), new(0, y + height / 2, 0));
 
@@ -94,8 +140,8 @@ internal static class Shapes
         Egg(new(.115f, .1f, .115f), new(.25f, 1.47f, 0)),
         Limb(new(-.28f, 1.46f, 0), new(-.27f, 1.17f, .13f), .08f, .065f),
         Limb(new(.28f, 1.46f, 0), new(.27f, 1.17f, .13f), .08f, .065f),
-        Limb(new(-.28f, 1.17f, .12f), new(-.03f, 1.12f, .36f), .066f, .045f),
-        Limb(new(.28f, 1.17f, .12f), new(.03f, 1.12f, .36f), .066f, .045f),
+        Forearm(new(-.28f, 1.17f, .12f), new(-.03f, 1.12f, .36f), .066f),
+        Forearm(new(.28f, 1.17f, .12f), new(.03f, 1.12f, .36f), .066f),
         // The sword.
         Of(Solid.Box(new(.09f, .88f, .028f)), new(0, .56f, .36f), finish: Finish.Bronze),
         Of(Solid.Box(new(.34f, .05f, .06f)), new(0, 1.02f, .36f), finish: Finish.Bronze),
@@ -116,9 +162,9 @@ internal static class Shapes
         Limb(new(0, 1.36f, 0), new(0, 1.46f, .06f), .07f, .062f),
         Egg(new(.1f, .125f, .115f), new(0, 1.53f, .1f), Unit(.22f, 0, 0, 1)),
         Limb(new(-.22f, 1.32f, -.02f), new(-.42f, 1.52f, 0), .078f, .062f),
-        Limb(new(-.42f, 1.5f, 0), new(-.27f, 1.86f, 0), .063f, .045f),
+        Forearm(new(-.42f, 1.5f, 0), new(-.27f, 1.86f, 0), .063f, globe: true),
         Limb(new(.22f, 1.32f, -.02f), new(.42f, 1.52f, 0), .078f, .062f),
-        Limb(new(.42f, 1.5f, 0), new(.27f, 1.86f, 0), .063f, .045f),
+        Forearm(new(.42f, 1.5f, 0), new(.27f, 1.86f, 0), .063f, globe: true),
         Of(Solid.Sphere(.38f, 40, 20), new(0, 2.05f, -.02f), finish: Finish.Bronze)
     ];
 

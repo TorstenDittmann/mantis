@@ -59,7 +59,9 @@ internal static class Astray
         foreach (var l in All)
         {
             var a = l.From; var on = l.To - a; float dx = p.X - l.To.X, dz = p.Z - l.To.Z; if (dx * dx + dz * dz < l.Clear * l.Clear) return true; float long_ = on.X * on.X + on.Z * on.Z, t = ((p.X - a.X) * on.X + (p.Z - a.Z) * on.Z) / long_; if (t is < 0 or > 1) continue;
-            float off = ((p.X - a.X) * -on.Z + (p.Z - a.Z) * on.X) / MathF.Sqrt(long_) - l.Aside(t); if (off * off < 1.7f) return true;
+            // The way swings no further than this, and most plants of the island stand beyond it.
+            float side = (p.X - a.X) * -on.Z + (p.Z - a.Z) * on.X, most = 1.45f * MathF.Abs(l.Bend) + 1.4f; if (side * side > most * most * long_) continue;
+            float off = side / MathF.Sqrt(long_) - l.Aside(t); if (off * off < 1.7f) return true;
         }
         return false;
     }
@@ -73,6 +75,9 @@ internal static class Astray
         Moods.Sad => does == "there" ? stands ? "grieves" : "glum" : "glum",
         _ => stands ? does == "behind" ? "fear" : does == "there" ? "danger" : "harks" : does == "behind" ? "fear" : null
     };
+
+    /// <summary>Whether somebody who follows the dog goes through here. No tree stands so close to that way: the branches of a spruce begin below the eyes, and one would see nothing but them.</summary>
+    public static bool Follows(Vector3 p, float room = 2.4f) { foreach (var l in All) { var a = l.Way[0]; if (Ground.SegmentFar(p, a, l.Way[^1]) > MathF.Abs(l.Bend) * 1.5f + 3) continue; foreach (var q in l.Way) if (Far(q, p) < room) return true; } return false; }
 
     /// <summary>Where one stands at the start of a way, and looks along it.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, Lead l, string[] words)

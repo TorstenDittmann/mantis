@@ -257,6 +257,12 @@ internal sealed class Hollow : Place
         // The far end of the grotto is ice as well, and gives back the light of the lantern.
         if (eye.X > Foot.X + 4) Frozen.Wall(scene, At(21.6f, 1.2f, -45.6f), false); if (Lamp is { } lamp) { float flame = 1 + .05f * MathF.Sin(sight.Seconds * 9) + .04f * MathF.Sin(sight.Seconds * 23); Lantern.Draw(scene, lamp + new Vector3(0, .34f, 0), flame, 0, default, .1f); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lamp + new Vector3(0, .34f, 0)), new Vector3(1, .66f, .36f) * (26 * flame), 13, shadows: true)); sight.Lights.Add(LocalLight.Point(At(20.6f, 1.6f, -45.4f), new Vector3(.55f, .80f, .82f) * (5 * flame), 7, shadows: false)); }
         // He has laid the lamp down beside him to have both hands free.
+        if (world.Role is Chip)
+        {
+            // A fixed pool of light on the ice and gloves as he turns to each block.
+            var beside = Ice + new Vector3(-.98f, .34f, -.28f);
+            sight.Lights.Add(LocalLight.Point(beside, new Vector3(1, .84f, .64f) * 2.4f, 2.6f, shadows: false) with { Specular = .2f });
+        }
         if (world.Role is Examine) { var over = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Point(sight.Eye - over * .35f + new Vector3(0, .22f, 0) + sight.Forward * .05f, new Vector3(1, .84f, .64f) * 2.4f, 2.6f, shadows: false) with { Specular = 0 }); }
         if (Used > 0) { sight.Lights.Add(LocalLight.Point(At(-13.0f, .75f, -35.6f), new Vector3(.42f, .62f, .90f) * (110 * Used), 16, shadows: true) with { Specular = .4f }); sight.Lights.Add(LocalLight.Point(eye + new Vector3(0, .5f, 0), new Vector3(.42f, .62f, .90f) * (.05f * Used), 3, shadows: false) with { Specular = 0 }); }
         Halls.Bounce(world, sight, .7f);

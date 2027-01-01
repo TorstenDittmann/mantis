@@ -8,7 +8,7 @@ namespace MantisProject;
 internal sealed partial class Conservatory
 {
     private static Vector3 Radial(float a) => new(Cos(a), 0, Sin(a));
-    private static readonly int[] Greens = [0x41985e, 0x268461, 0x87b648, 0x105c52, 0x166c5f, 0x2d844f];
+    private static readonly int[] Greens = [0x31794f, 0x246d51, 0x759f43, 0x10473e, 0x185649, 0x256338];
 
     private void PlantBeds()
     {
@@ -43,7 +43,10 @@ internal sealed partial class Conservatory
                     for (int j = 0; j < count; j++)
                     {
                         var q = p + new Vector3(.037f * Cos(2 * j + k), -.117f, .038f * Sin(j));
-                        Blade(p, q - p + Radial(j * 2.4f) * .186f, .047f, .084f, Greens[(k + j) % 6], 2);
+                        // One trailing vine carries all the leaves and moves with them in the breeze.
+                        var stem = UnitX * .007f;
+                        _leaves.Quad(p - stem, p + stem, q + stem, q - stem, UnitZ, Rgb(0x537333), Rgb(0x688632));
+                        Blade(p, q - p + Radial(j * 2.4f) * .186f, .047f, .084f, Greens[(k + j) % 6], 4);
                         p = q;
                     }
                 }
@@ -58,7 +61,7 @@ internal sealed partial class Conservatory
             float a = i * 2.4f;
             float height = .14f + i / 14f;
             var delta = Radial(a) * (1.17f - height * .81f) + UnitY * height;
-            Blade(basePoint, delta * size, size * Range(.2f, .54f), size * .158f, Greens[_random.Next(6)], 5);
+            Blade(basePoint, delta * size, size * Range(.2f, .54f), size * .158f, Greens[_random.Next(6)], 8);
         }
     }
 
@@ -83,7 +86,7 @@ internal sealed partial class Conservatory
                 foreach (int sign in Signs)
                 {
                     var end = dir * .48f + sign * side * (.66f - t * .46f) - UnitY * (.18f + .4f * t);
-                    Blade(previous, end, .03f, .081f, green, 2);
+                    Blade(previous, end, .087f, .064f, green, 4);
                 }
                 previous = stem;
             }
@@ -94,7 +97,7 @@ internal sealed partial class Conservatory
     {
         var side = Normalize(Cross(delta, UnitY));
         var root = Rgb(color);
-        var tip = root + new Vector4(.175f, .126f, -.016f, 0);
+        var tip = root + new Vector4(.116f, .092f, .006f, 0);
         var prev = p;
         var prevEdge = Zero;
         var prevColor = root * new Vector4(.37f, .52f, .65f, 1);
@@ -102,15 +105,18 @@ internal sealed partial class Conservatory
         {
             float t = j / (float)steps;
             var mid = p + delta * t + UnitY * (lift * 4 * t * (1 - t));
-            float size = width * Sin(t * MathF.PI);
+            float size = j == steps ? 0 : width * Sin(t * MathF.PI) * (1.2f - .45f * t);
             var edge = side * size;
             var tint = Vector4.Lerp(root, tip, t);
             var normal = Normalize(Cross(side, mid - prev));
             foreach (int sign in Signs)
             {
-                var n = Normalize(normal + side * (.41f * sign));
-                _leaves.Quad(prev, prev + sign * prevEdge - UnitY * (.21f * prevEdge.Length()),
-                    mid + sign * edge - UnitY * (.21f * size), mid, n, prevColor, tint);
+                // A folded blade with a lighter midrib. Wind both halves towards the same side.
+                var n = Normalize(normal + side * (.28f * sign));
+                var a = prev + sign * prevEdge - UnitY * (.28f * prevEdge.Length());
+                var b = mid + sign * edge - UnitY * (.28f * size);
+                if (sign > 0) _leaves.Quad(prev, a, b, mid, n, prevColor, tint, sign);
+                else _leaves.Quad(a, prev, mid, b, n, prevColor, tint, sign);
             }
             prev = mid;
             prevEdge = edge;
@@ -135,7 +141,7 @@ internal sealed partial class Conservatory
             for (int j = 0; j < 7; j++)
             {
                 var petal = Radial(j * 2.4f) * (.26f - j * .025f) + UnitY * .19f;
-                Blade(bloom + UnitY * (j * .057f), petal, .004f, .068f, j < 5 ? color : 0xffc338, 2);
+                Blade(bloom + UnitY * (j * .057f), petal, .022f, .068f, j < 5 ? color : 0xffc338, 4);
             }
         }
     }

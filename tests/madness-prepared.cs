@@ -1,7 +1,6 @@
 // Make the assets of At the Mountains of Madness, which stay out of Git, and check the whole game on the CPU: its replay,
 // a start from every type, all fourteen chapters from start to end, what the hosts rehearse behind the title, and a save at every beat.
 // Usage: dotnet run tests/madness-prepared.cs
-// CI games (Madness): Prepare At the Mountains of Madness, verify its replay and play all fourteen chapters
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using Mantis.TestSupport;

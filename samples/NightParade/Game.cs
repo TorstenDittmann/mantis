@@ -638,15 +638,17 @@ public sealed partial class ProjectGame : MenuGame
         }
         Hunter.Feet = Ground.Walk(Ape.Feet + Scale(back, 3.1f), default, .34f); Ape.Ahead = back; Hunter.Face(Ape.Feet);
         (Knelt, KneltTo) = (Ape.Feet, back);
-        Speak(Nature.Plea, 520);
     }
 
     private static bool Free(Vector3 at) => Far(Ground.Walk(at, default, .34f), at) < .01f;
 
     // ---------------------------------------------------------------- the end of it
 
+    /// <summary>First it is quiet, then it whimpers, and then somebody speaks for it.</summary>
+    internal const int Pleads = 155;
     private void Decide(PlayerCommand input)
     {
+        if (Since == Pleads) Speak(Nature.Plea, 520);
         if (Since < 90) return;
         if ((input.Held & (Reload | Inventory)) != 0)
         {

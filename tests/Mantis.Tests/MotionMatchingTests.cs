@@ -59,6 +59,31 @@ public sealed class MotionMatchingTests
     }
 
     [Fact]
+    public void ALoopWithOneKeyStaysAtZeroAndRestores()
+    {
+        var clip = RootMotion.Extract(Rig(), Walk("still", 0, 0, 0), "root");
+        var db = new MotionDatabase(Rig(clip), Features, new MotionSource("still", true));
+        var matcher = new MotionMatcher(db, "still");
+        var path = new MotionTarget[Features.Horizons.Length];
+        for (int i = 0; i < 12; i++) matcher.Update(Tick, path);
+        Assert.Equal(0, matcher.ClipTime);
+        Assert.Equal(default, matcher.RootDelta);
+        matcher.Restore(matcher.Capture());
+        Assert.True(float.IsFinite(matcher.Cost));
+    }
+
+    [Fact]
+    public void AnExcessiveExtrapolationDoesNotLeaveTheCurrentClip()
+    {
+        var matcher = new MotionMatcher(Database, "stop", .5f);
+        var path = new MotionTarget[Features.Horizons.Length];
+        Assert.Throws<ArgumentOutOfRangeException>(() => matcher.Update(float.MaxValue, path));
+        Assert.Equal(.5f, matcher.ClipTime);
+        matcher.Update(Tick, path);
+        Assert.True(float.IsFinite(matcher.ClipTime));
+    }
+
+    [Fact]
     public void SteeringPredictsWhatItThenDoes()
     {
         var body = new MotionSteering();

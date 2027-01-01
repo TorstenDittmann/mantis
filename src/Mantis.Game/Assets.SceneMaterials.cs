@@ -179,8 +179,9 @@ public sealed partial class Assets
                 "BLEND" => AlphaMode.Blend,
                 _ => throw new InvalidDataException($"Unknown glTF alphaMode '{mode}'.")
             };
-            // KHR_materials_transmission, KHR_materials_ior and the thickness of KHR_materials_volume.
-            float transmission = 0, ior = 1.5f, thickness = 0;
+            // KHR_materials_transmission, KHR_materials_ior, the thickness of KHR_materials_volume and the factors of
+            // KHR_materials_clearcoat.
+            float transmission = 0, ior = 1.5f, thickness = 0, coat = 0, coatRoughness = 0;
             if (material.TryGetProperty("extensions", out var extensions) && extensions.ValueKind == JsonValueKind.Object)
             {
                 if (extensions.TryGetProperty("KHR_materials_transmission", out var transmits))
@@ -193,6 +194,11 @@ public sealed partial class Assets
                 }
                 if (extensions.TryGetProperty("KHR_materials_volume", out var volume))
                     thickness = Factor(volume, "thicknessFactor", 0, float.MaxValue);
+                if (extensions.TryGetProperty("KHR_materials_clearcoat", out var clear))
+                {
+                    coat = Factor(clear, "clearcoatFactor", 0);
+                    coatRoughness = Factor(clear, "clearcoatRoughnessFactor", 0);
+                }
             }
             var glow = Map(material, "emissiveTexture");
             // These factors scale a texture. Without the texture they would turn the whole surface to metal or light.
@@ -205,7 +211,7 @@ public sealed partial class Assets
             {
                 Transmission = transmission, Ior = ior, Thickness = thickness
             };
-            return new(name, new PbrMaterial(color, metal, roughness, emission, scale, strength), maps);
+            return new(name, new PbrMaterial(color, metal, roughness, emission, scale, strength) { ClearCoat = coat, ClearCoatRoughness = coatRoughness }, maps);
         }
     }
 }

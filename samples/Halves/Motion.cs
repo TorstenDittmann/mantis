@@ -50,9 +50,7 @@ public sealed partial class ProjectGame
     {
         // In slow motion the world stands still for some ticks, and its two poses stay the same.
         if (_clock.Ticks > 0) ReadPoses();
-        _aimBefore = _trail.Count > 0 ? _trail[^1].Aim : _aim;
         if (_swinging) _trail.Add((_aim, Tick));
-        else if (_trail.Count > 0) _aimBefore = _aim;
         _trail.RemoveAll(p => Tick - p.Tick > 9);
         _walkBefore = _phase == Phase.Walk && _steps <= 1 ? 0 : _walk;
         _walk = _phase == Phase.Walk ? Math.Min(1, _steps / (float)WalkTicks) : 1;
@@ -66,9 +64,10 @@ public sealed partial class ProjectGame
             if (slash.Tick == Tick && slash.Broke) _shake.AddAt(Crash, slash.Point, Here.Eye, 20);
     }
 
-    internal CameraPose Camera(float blend)
+    internal CameraPose Camera(float blend, float aspect)
     {
-        const float open = 2 * .4061f; // Twice the angle whose tangent is Course.View.
+        // Leave room for the reticle at the ends of its travel, even on a narrow screen.
+        float open = 2 * MathF.Atan(MathF.Max(Course.View, (ReachX + .02f) / aspect));
         var to = new CameraPose(Here.Eye, Here.Target, open);
         float t = float.Lerp(_walkBefore, _walk, blend);
         if (t < 1 && _course > 0)

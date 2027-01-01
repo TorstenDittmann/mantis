@@ -55,7 +55,7 @@ internal static class Yunomori
     private static readonly Vector2[] Bow = [new(.17f, .12f), new(.12f, .34f), new(.13f, .56f), new(.19f, .74f), new(.24f, .56f), new(.36f, .37f), new(.55f, .27f), new(.74f, .31f), new(.86f, .46f), new(.83f, .63f), new(.69f, .74f), new(.52f, .73f), new(.41f, .63f)], Stem = [new(.54f, .05f), new(.585f, .28f), new(.575f, .54f), new(.50f, .77f), new(.33f, .95f)];
     private static Vector2 Round(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float t) => .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * (t * t) + (3 * b - a - 3 * c + d) * (t * t * t));
     /// <summary>Whether a point of a square lies on the brush strokes of ゆ, hot water.</summary>
-    private static bool Yu(float x, float y)
+    internal static bool Yu(float x, float y)
     {
         static float Off(Vector2[] line, Vector2 p) { float best = 9; for (int i = 0; i + 1 < line.Length; i++) for (int k = 0; k < 6; k++) { Vector2 a = line[Math.Max(0, i - 1)], b = line[i], c = line[i + 1], d = line[Math.Min(line.Length - 1, i + 2)]; best = Min(best, Vector2.Distance(Round(a, b, c, d, k / 6f), p) - .012f * Sin((i + k / 6f) / line.Length * PI)); } return best; }
         var at = new Vector2(x, y); return x is > -.05f and < 1.05f && y is > -.05f and < 1.05f && (Off(Bow, at) < .046f || Off(Stem, at) < .050f);
@@ -103,7 +103,7 @@ internal static class Yunomori
     private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Sturdy = true, Snowy = true, Rear = true, Steep = .74f + .05f * (seed % 4) }, Place.At + new Vector3(x, 0, z), turn);
 
     /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>
-    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; foreach (var part in Footbath.Parts()) yield return part; foreach (var part in Field.Parts()) yield return part; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame, BathYard.Eleventh]) while (thing.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; foreach (var part in Footbath.Parts()) yield return part; foreach (var part in Field.Parts()) yield return part; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame, BathYard.Eleventh, BathYard.Bar]) while (thing.Ahead()) { } }; }
 
     public static void Solids(Plan plan)
     {
@@ -125,23 +125,23 @@ internal static class Yunomori
         return made;
     });
     private static readonly House Lamp = new("yunomori-lamp", (m, _, _) => { Dress.Lantern(m, default, .17f, Looks.Lit, .30f); }, 1), Out = new("yunomori-lamp-out", (m, _, _) => Dress.Lantern(m, default, .17f, Looks.Pane, .30f), 1);
-    private static readonly PuffField Steam = new(700, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
+    private static readonly PuffField Steam = new(760, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
     private static ParticleEmitter[]? _fire;
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 620 || !Coming.Ready(far)) return; float hour = game.Hour, glow = Homestead.Glow(canvas); bool lit = (hour is > 15.8f or < 7.2f) && !ColdWater.Dark(game); string end = game.Fact("hunt.water");
         Bath.Value.Draw(canvas, lit, lit ? glow * 1.1f : glow); // On a dark day of snow three houses have lit their lamps at noon.
-        bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit && Awake(i, hour) && !(end == "bound" && i % 2 == 1) || dull && i is 0 or 1 or 8; var one = Village.Value[i]; one.Draw(canvas, lamp, lamp ? glow * 1.4f : glow); if (lamp && lit && far < 90) AtHome.Draw(canvas, one.House, one.At); } if (lit && far < 90) { AtHome.Draw(canvas, Bath.Value.House, Bath.Value.At); AtHome.Fall(canvas); Threshold(canvas); } if (far > 190) return; Field.Draw(canvas); if (far > 160) return;
+        bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit && Awake(i, hour, Folk.Relief.Fears(game)) && !(end == "bound" && i % 2 == 1) || dull && i is 0 or 1 or 8; var one = Village.Value[i]; one.Draw(canvas, lamp, lamp ? glow * 1.4f : glow); if (lamp && lit && far < 90) AtHome.Draw(canvas, one.House, one.At); } if (lit && far < 90) { AtHome.Draw(canvas, Bath.Value.House, Bath.Value.At); AtHome.Fall(canvas); Threshold(canvas); } if (far > 190) return; Field.Draw(canvas); if (far > 160) return;
         var here = Matrix4x4.CreateTranslation(middle); var (near, fine, snow, floor, street, water, thaw, heavy, casts, close) = Yard.Value; void Add(Mesh mesh, string id, RenderPass passes = RenderPass.Both, int maps = Batch.AllCascades) => canvas.Scene.Batches.Add(new(mesh, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-" + id, Passes = passes, ShadowCascades = maps, Layers = id[0] != 'y' || mesh.Indices.Length > 40_000 ? Shades.Fine : 1 });
         // The two near shadow maps end fifteen steps before the eye, so nothing of the yard reaches them from further than eighty.
         for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, RenderPass.Color); bool within = Rooms.Within(canvas); if (far < 80) { Add(casts, "yard-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); Add(heavy, "heavy-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); } if (far < 60 && !within) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, RenderPass.Color); if (far < 60 && !within) Add(close, "close-casts", RenderPass.Shadow, 0b0001); Add(snow, "loads", RenderPass.Color); float ice = ColdWater.Iced(game); foreach (var (mesh, id) in ((Mesh, string)[])[(floor, "floor"), (street, "street"), (water, "water")]) canvas.Scene.Batches.Add(new(mesh, [new(here, new Vector4(1, 1, 1, 1 - ice))]) { StaticTransforms = ice == 0, Id = "yunomori-" + id, Passes = RenderPass.Color, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
         if (far < 70 && !within && end == "settled" && Tale.Evening.Towel(game) is { } left) BathYard.Eleventh.Draw(canvas, here * Matrix4x4.CreateTranslation(-BathYard.Steams(BathYard.Frozen)) * Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(left)); if (far < 70 && !within && end != "settled" && game.Fact("water.towel") == "") (end == "killed" ? BathYard.Dry : BathYard.Eleventh).Draw(canvas, here);
-        Lights(game, canvas, lit, glow, ColdWater.Iced(game) > .12f); if (!within) Steams(canvas, ColdWater.Still(game), end switch { "killed" => 1.5f, "bound" => .45f, _ => 1 - ColdWater.Iced(game) }, lit ? Math.Clamp(glow * 1.6f, .30f, 1) : 0); People(canvas, game); Rooms.Draw(canvas, game);
+        if (end != "settled" && far < 90) BathYard.Bar.Draw(canvas, here); Lights(game, canvas, lit, glow, ColdWater.Iced(game) > .12f); if (!within) Steams(canvas, ColdWater.Still(game), end switch { "killed" => 1.5f, "bound" => .45f, _ => 1 - ColdWater.Iced(game) }, lit ? Math.Clamp(glow * 1.6f, .30f, 1) : 0); People(canvas, game); Rooms.Draw(canvas, game);
     }
 
-    /// <summary>Whether there is light in a house of the village. They light their lamps one after the other and go to bed one after the other. In the one at the edge of the fields nobody lives any more, and the first in the street has its fire all night.</summary>
-    private static bool Awake(int i, float hour) { if (i == 0) return true; if (i == 7) return false; float own = Dice(i + 5310), late = Dice(i + 5330); return hour > 15.8f + .9f * own && hour < 21.2f + 2.2f * late || hour > 4.9f + .8f * own && hour < 7.2f; }
+    /// <summary>Whether there is light in a house of the village. They light their lamps one after the other and go to bed one after the other, and while somebody knocks at night they put them out early. In the one at the edge of the fields nobody lives any more, and the first in the street has its fire all night.</summary>
+    private static bool Awake(int i, float hour, bool fears) { if (i == 0) return true; if (i == 7) return false; float own = Dice(i + 5310), late = Dice(i + 5330); return hour > 15.8f + .9f * own && hour < (fears ? 18.6f + 1.2f * late : 21.2f + 2.2f * late) || hour > 4.9f + .8f * own && hour < 7.2f; }
     /// <summary>The door of the fishers stands open for whoever comes in from the ice, and their fire lies on the step and on the road, with the posts and whoever stands in the door as shadows in it.</summary>
     private static void Threshold(Canvas canvas)
     {
@@ -154,7 +154,7 @@ internal static class Yunomori
         var p = at - On(0, 0); if (p.X * p.X + p.Z * p.Z > 70 * 70) return false;
         if (BathYard.FromPool(p.X, p.Z) < 1.4f || Vector2.Distance(new(p.X, p.Z), BathYard.Stove) < 3.2f || Abs(p.X - Hall.X) < 6.5f && p.Z < Hall.Z + 7 && p.Z > Hall.Z - 5) return true;
         bool lit = game.Hour is > 15.8f or < 7.2f, dull = Skies.Air.Over(game, On(0, 0)).Snow > .30f;
-        for (int i = 0; i < Village.Value.Length; i++) if ((lit && Awake(i, game.Hour) || dull && i is 0 or 1 or 8) && Vector3.Distance(Village.Value[i].At.At with { Y = at.Y }, at) < 6.2f) return true;
+        for (int i = 0; i < Village.Value.Length; i++) if ((lit && Awake(i, game.Hour, false) || dull && i is 0 or 1 or 8) && Vector3.Distance(Village.Value[i].At.At with { Y = at.Y }, at) < 6.2f) return true;
         return false;
     }
 
@@ -186,7 +186,7 @@ internal static class Yunomori
         if (much <= .01f) return;
         Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); int id = 0;
         // Steam before a lamp has the colour of the lamp.
-        var hall = Bath.Value.At; Vector3[] shine = [BathYard.Hook - new Vector3(0, .34f, 0), BathYard.Light + new Vector3(0, .15f, 0), hall.On(-1.28f, 2.0f, 3.6f + Reach), hall.On(1.28f, 2.0f, 3.6f + Reach)];
+        var hall = Bath.Value.At; Vector3[] shine = [BathYard.Hook - new Vector3(0, .34f, 0), BathYard.Light + new Vector3(0, .15f, 0), hall.On(-1.28f, 2.0f, 3.6f + Reach), hall.On(1.28f, 2.0f, 3.6f + Reach), Homes.Boiler.Mouth];
         Vector3 Tinted(Vector3 p) { float near = 0; if (lamps > 0) foreach (var one in shine) near += Exp(-Vector3.DistanceSquared(p, one) / 5.5f); return Vector3.Min(Vector3.Lerp(pale, new(1.25f, .74f, .38f), Min(.8f, near) * lamps), Vector3.One); } // The engine takes no colour above 1.
         void Rise(Vector3 from, float life, float high, float from_, float to, float cover, Vector3 blow, int own)
         {
@@ -197,6 +197,8 @@ internal static class Yunomori
         for (int i = 0; i < 150; i++) { float a = Dice(i + 100) * Tau, r = Sqrt(Dice(i + 200)); Rise(On(BathYard.Pool.X + Cos(a) * r * 3.3f, BathYard.Pool.Y + Sin(a) * r * 2.4f, .25f), 6 + 4 * Dice(i + 300), 1.1f + 2.3f * Pow(Dice(i + 400), 2), .55f, 1.9f, .20f + .14f * Dice(i + 450), wind, i); }
         for (int i = 0; i < 130; i++) { var p = BathYard.Stream((i + .5f) / 130); if (Vector3.Distance(p, canvas.Eye) < 70) Rise(p, 3 + 2 * Dice(i + 500), .5f + .5f * Dice(i + 520), .22f, .80f, .11f, wind, i + 1200); }
         var vent = Bath.Value.At.On(0, Bath.Value.Roof(0) + .45f, 0); for (int i = 0; i < 44; i++) Rise(vent + new Vector3(2.0f * (Dice(i + 600) - .5f), 0, (i % 2 * 2 - 1) * .55f), 9 + 4 * Dice(i + 620), 5 + 3 * Dice(i + 640), .7f, 4.2f, .60f, wind * 2.2f, i + 1300);
+        // The great barrel behind the bath: the column that one sees from the roads.
+        var barrel = Homes.Boiler.Mouth; for (int i = 0; i < 48; i++) { float a = Dice(i + 740) * Tau; Rise(barrel + new Vector3(Cos(a) * 2.8f, .2f * Dice(i + 760), Sin(a) * 2.8f), 11 + 5 * Dice(i + 780), 10 + 8 * Dice(i + 800), 2.2f, 8.5f, .62f, wind * 3.4f, i + 1700); }
         for (int i = 0; i < BathYard.Towels * 5; i++) if (i % BathYard.Towels != BathYard.Frozen) Rise(BathYard.Steams(i % BathYard.Towels), 2.4f + 1.4f * Dice(i + 700), .75f, .15f, .45f, .28f, wind, i + 1400);
         if (Steam.Count > 0) Steam.Draw(canvas.Scene);
     }

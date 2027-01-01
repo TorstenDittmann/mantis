@@ -24,14 +24,30 @@ public static unsafe partial class Api
         public readonly List<(uint Start, uint Size)> Free = [];
         public int Parts;
 
+        // Different strides leave many small alignment gaps. Remember how large the first
+        // gaps can be so the next mesh need not visit them all. A smaller part still gets first fit.
+        private int _gaps;
+        private uint _largestGap;
+
         public bool Take(uint size, uint stride, out uint start)
         {
-            for (int i = 0; i < Free.Count; i++)
+            if (size <= _largestGap)
+            {
+                _gaps = 0;
+                _largestGap = 0;
+            }
+            // Only entries strictly before the chosen one survive a split unchanged.
+            for (int i = _gaps; i < Free.Count; i++)
             {
                 var (first, room) = Free[i];
                 start = (first + stride - 1) / stride * stride;
                 uint before = start - first;
-                if (before > room || room - before < size) continue;
+                if (before > room || room - before < size)
+                {
+                    _largestGap = Math.Max(_largestGap, room);
+                    _gaps = i + 1;
+                    continue;
+                }
                 uint after = room - before - size;
                 if (before != 0 && after != 0)
                 {
@@ -50,9 +66,13 @@ public static unsafe partial class Api
 
         public void Give(uint start, uint size)
         {
+            _gaps = 0;
+            _largestGap = 0;
             Parts--;
             int low = 0, high = Free.Count;
-            while (low < high)
+            // Returning parts in reverse order extends the free tail.
+            if (high > 0 && start + size == Free[high - 1].Start) low = high - 1;
+            else while (low < high)
             {
                 int middle = (low + high) / 2;
                 if (Free[middle].Start < start) low = middle + 1;
@@ -112,9 +132,14 @@ public static unsafe partial class Api
             var chunk = buffer.Shared!;
             chunk.Give((uint)buffer.Offset, (uint)buffer.Size);
             // Keep the last chunk of a kind, since a scene change usually fills it again.
-            if (!chunk.Empty || device.SharedChunks.Count(c => c.Usage == chunk.Usage) == 1) return;
-            device.SharedChunks.Remove(chunk);
-            W.BufferRelease(chunk.Handle);
+            if (!chunk.Empty) return;
+            foreach (var other in device.SharedChunks)
+                if (other != chunk && other.Usage == chunk.Usage)
+                {
+                    device.SharedChunks.Remove(chunk);
+                    W.BufferRelease(chunk.Handle);
+                    return;
+                }
         }
     }
 
@@ -147,7 +172,7 @@ public static unsafe partial class Api
     }
 
     private static nint Whole(Buffer buffer) => buffer.Shared == null ? buffer.Handle
-        : throw new InvalidOperationException("A compute pass cannot bind a buffer created with a stride.");
+        : throw new InvalidOperationException("A shader cannot read a buffer created with a stride as storage.");
 
     // Bind the vertex and index buffers that the next draw reads. A direct draw reaches into a shared chunk through its
     // own offsets, so the chunk stays bound from one mesh to the next. The arguments of an indirect one are already on
@@ -198,12 +223,14 @@ public static unsafe partial class Api
     }
 
     private static uint Stride(RenderPass pass, Pipeline pipeline, in GPUVertexBufferDescription description) =>
-        pipeline.DrawsVertices && HoldsVertices(description) ? (uint)GPUVertexSize(pass.Layout) : description.Pitch;
+        pipeline.DrawsVertices && HoldsVertices(description) ? (uint)GPUVertexSize(pass.Layout)
+        : pipeline.DrawsInstances && HoldsInstances(description) ? (uint)GPUInstanceSize(pass.InstanceLayout) : description.Pitch;
 
     private static ulong Before(ulong offset, ulong skipped) => offset >= skipped ? offset - skipped
         : throw new InvalidOperationException("An indirect draw starts after the beginning of a bound buffer.");
 
-    // The element at which every buffer of one step rate starts inside its chunk, or 0 when they do not agree.
+    // The element at which every buffer of one step rate starts inside its chunk or at its offset, or 0 when they do not
+    // agree.
     private static long Base(RenderPass pass, Pipeline pipeline, GPUVertexInputRate rate)
     {
         long common = -1;
@@ -211,7 +238,7 @@ public static unsafe partial class Api
         {
             if (description.InputRate != rate) continue;
             ref var wanted = ref pass.VertexBuffers[description.Slot];
-            if (wanted.Buffer is not { Shared: not null } buffer) return 0;
+            if (wanted.Buffer is not { } buffer) return 0;
             uint stride = Stride(pass, pipeline, description);
             ulong offset = buffer.Offset + wanted.Offset;
             if (stride == 0 || offset % stride != 0) return 0;

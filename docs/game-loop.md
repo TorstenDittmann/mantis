@@ -126,10 +126,10 @@ for (int i = 0; i < ticks; i++)
 | `Muted`, `ToggleMute()` | Silence every voice and refuse new ones. Loops return on the first tick after unmuting. |
 | `Stop()` | Cut every voice and effect tail, such as on a respawn or level change |
 | `Rumble(new(strong, weak, ms))` | Rumble the pad that sent the latest pad event, or the first pad. `host.Rumble` does the same. |
-| `Record(path)`, `StopRecording()` | Write what the device plays to a 32-bit float stereo WAV |
+| `Record(path)`, `StopRecording()` | Write what the device plays to a 32-bit float stereo WAV. Headless audio mixes one tick of sound for each `EndTick`. |
 | `Report()` | Driver, rate, voices started, stolen and dropped, rumbles. Part of `host.Report()`. |
 
-Focus loss leaves sound playing, as in the generated desktop host, while `ActionInput` releases every control. Pause or mute on `FocusLost` if the game wants silence in the background. A game without a window, such as a server, a bot or a test, creates `new LoopAudio(options, headless: true)`. Offscreen hosts get headless audio too. Headless audio never opens a device and never decodes a clip: it follows each voice by its clip's header and the tick clock, so stealing and loop restarts still happen as they would on a device.
+Focus loss leaves sound playing, as in the generated desktop host, while `ActionInput` releases every control. Pause or mute on `FocusLost` if the game wants silence in the background. A game without a window, such as a server, a bot or a test, creates `new LoopAudio(options, headless: true)`. Offscreen hosts get headless audio too. Headless audio never opens a device and decodes clips only [for a recording](audio.md#record-the-sound): it follows each voice by its clip's header and the tick clock, so stealing and loop restarts still happen as they would on a device.
 
 `LoopOptions.Parse` reads `--mute`, `--record-audio FILE.wav` and `--audio-trace FILE.json`. A trace writes every voice command on exit and adds a hash of them to the report. Traced audio answers from the tick clock even when a device plays, so a headless run and a windowed run of the same input issue the same commands.
 
@@ -151,7 +151,7 @@ Focus loss leaves sound playing, as in the generated desktop host, while `Action
 | `--watch-assets DIR` | Reload assets whenever a file under DIR changes |
 | `--reload-captures DIR` | Capture the frame after each reload outcome to `DIR/reload-NNNNNN.png`, named by the revision, and record it in the outcome |
 | `--mute` | Start with sound muted |
-| `--record-audio FILE.wav` | Write what the audio device plays to a new WAV file |
+| `--record-audio FILE.wav` | Write what the audio device plays to a new WAV file. With `--offscreen` it is mixed tick by tick, in time with the frames of a `--lockstep` run. |
 | `--audio-trace FILE.json` | Write every voice command and add their hash to the report, as [above](#sound-and-rumble) |
 
 Two choices have no option on the command line. `LoopOptions.AntialiasLitScenes` turns multisampling on or off for every lit scene; left null, the [quality preset](render-profiling.md#choose-quality) decides. A settings screen can change it between frames with `host.Renderer.AntialiasLitScenes`, and `host.Renderer.Anisotropy` from 1 to 16 sets the [texture filtering](surface-maps.md) of every material, or null for each texture's own. `host.Renderer.SmoothEdges` turns on [cheap edge smoothing](edge-smoothing.md) and `host.Renderer.HdrOutput` uses the range of an [HDR screen](hdr.md#show-highlights-on-an-hdr-screen). `host.Renderer.Prepare(scene)` builds the shaders of a scene [before it shows](pipeline-cache.md#prepare-what-a-game-will-need), so new weather does not stall play.

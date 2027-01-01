@@ -64,8 +64,8 @@ public sealed partial class ProjectGame : CommandGame
         _blows.Clear();
         _shake.Clear();
         _figure = new(_tower.World, _climber, _facing);
-        // A slab that flies past does not push the camera.
-        _camera = new(Framing, Focus, (float)_yaw, (float)_pitch, CameraProbes.Rigid(_tower.World, new() { Dynamic = false }));
+        // Follow swinging floors and stairs as well as fixed walls. Ignore flying rubble.
+        _camera = new(Framing, Focus, (float)_yaw, (float)_pitch, CameraProbes.Rigid(_tower.World, new() { Layers = ~RigidFilter.Only(Tower.RubbleLayer) }));
         KeepPoses(true);
     }
 

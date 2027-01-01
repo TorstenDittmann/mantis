@@ -1,0 +1,11 @@
+<Project>
+  <!-- Keep the experiment's assemblies and their consumers separate from normal builds. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('Mantis.'))">
+    <IntermediateOutputPath>$(IntermediateOutputPath)batch/</IntermediateOutputPath>
+    <OutputPath>$(OutputPath)batch/</OutputPath>
+    <DefineConstants Condition="'$(MSBuildProjectName)' == 'Mantis.Gpu'">$(DefineConstants);MANTIS_BATCH_BENCHMARK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Mantis.Gpu'">
+    <Compile Include="$(MSBuildThisFileDirectory)RenderBatch.cs" />
+  </ItemGroup>
+</Project>

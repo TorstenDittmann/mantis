@@ -87,6 +87,8 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
         Vector3 At(float t) { float s = t * bits; int i = Math.Min((int)s, bits - 1); if (!fine) return Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s - i); s -= i; Vector3 b = limb.Line[i], c = limb.Line[i + 1], a = i > 0 ? limb.Line[i - 1] : b * 2 - c, d = i + 2 <= bits ? limb.Line[i + 2] : c * 2 - b; return .5f * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - a - 3 * c + d) * s * s * s); }
         var at = At(t); var way = Vector3.Normalize(At(Min(t + .12f, 1)) - At(Max(t - .12f, 0))); var side = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var up = Vector3.Cross(side, way);
         float wide = float.Lerp(limb.Wide, limb.Thin, t), y = Max(at.Y, 0); if (low) wide *= 1 + Exp(-y / (Radius * (Few ? 1.1f : 1.5f))) * (Few ? .30f : .38f) + Exp(-y / (Radius * 1.1f)) * ((Few ? .75f : 1.15f) * Pow(.5f + .5f * Cos(a * 5 + Seed), 1.6f)) + .06f * Sin(a * 3 + y * 1.4f + Seed);
+        // The trunk closes between the limbs that it forks into, and each of them grows out of it with a neck. Else one sees the end of a pipe there.
+        if (!fine && low) wide *= 1 - .86f * Pow(Clamp01((t - .74f) / .26f), 1.7f); else if (!fine && limb.Depth == 1) wide *= 1 + .55f * Exp(-t * 6);
         if (fine)
         {
             // An old trunk closes between its limbs, and limbs and roots grow out of it with a thick neck. Muscles run along all of them.

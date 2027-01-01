@@ -80,7 +80,7 @@ static class Oven
     public static void Pictures(string folder, string name, Clay clay, int w, int h)
     {
         var clock = Stopwatch.StartNew(); var d = Quick(clay); var skin = new Skin(clay, d); var at = new Vector3[w * h]; var high = new float[w * h]; var color = new byte[w * h * 3]; var facts = new byte[w * h * 3];
-        Parallel.For(0, h, y => { float last = .125f; for (int x = 0; x < w; x++) { float u = (x + .5f) / w * 2 - 1, a = Math.Sign(u) * Unbend(Abs(u)) * 180, m = Top - (y + .5f) / h * (Top - Low); var p = Head.Around(d, a, m, Min(.125f, last + .02f)); last = new Vector2(p.X, p.Z - Head.Axis(p.Y)).Length(); at[y * w + x] = p; high[y * w + x] = skin.Height(p); } });
+        Parallel.For(0, h, y => { float last = .125f; /* From both edges inward: a row that came out of the mouth would draw its corner too long on one side. */ for (int k = 0; k < w; k++) { int x = k < w / 2 ? k : w - 1 - (k - w / 2); if (k == w / 2) last = .125f; float u = (x + .5f) / w * 2 - 1, a = Math.Sign(u) * Unbend(Abs(u)) * 180, m = Top - (y + .5f) / h * (Top - Low); var p = Head.Around(d, a, m, Min(.125f, last + .02f)); last = new Vector2(p.X, p.Z - Head.Axis(p.Y)).Length(); at[y * w + x] = p; high[y * w + x] = skin.Height(p); } });
         Console.WriteLine($"  relief {clock.Elapsed.TotalSeconds:0.0} s");
         Parallel.For(0, h, y =>
         {

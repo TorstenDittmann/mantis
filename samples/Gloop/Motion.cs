@@ -12,12 +12,13 @@ public sealed partial class ProjectGame
     {
         public Vector3 Left, Right, Mouth;
         public Vector2 Look;
-        public float Open, Squint;
+        public float Open, Squint, Size;
 
         public static Face Lerp(in Face a, in Face b, float t) => new()
         {
             Left = Vector3.Lerp(a.Left, b.Left, t), Right = Vector3.Lerp(a.Right, b.Right, t), Mouth = Vector3.Lerp(a.Mouth, b.Mouth, t),
-            Look = Vector2.Lerp(a.Look, b.Look, t), Open = float.Lerp(a.Open, b.Open, t), Squint = float.Lerp(a.Squint, b.Squint, t)
+            Look = Vector2.Lerp(a.Look, b.Look, t), Open = float.Lerp(a.Open, b.Open, t), Squint = float.Lerp(a.Squint, b.Squint, t),
+            Size = float.Lerp(a.Size, b.Size, t)
         };
     }
 
@@ -28,6 +29,7 @@ public sealed partial class ProjectGame
 
     private void ResetView()
     {
+        Array.Clear(_faces);
         for (int i = 0; i < 3; i++) Read(i, 1);
         Array.Copy(_faces, _facesBefore, 3);
         var (eye, target) = Wish();
@@ -52,9 +54,11 @@ public sealed partial class ProjectGame
         // Look a little ahead, and step back in a tank to show all of it.
         if (_phase == Phase.Served) return (Pipes.Plate + new Vector3(-.2f, 1.7f, 5.6f), Pipes.Plate + new Vector3(0, .75f, 0));
         var ahead = Pipes.Places[Math.Min(_jelly.Place + 14, Pipes.Places.Length - 1)].At - here.At;
-        float back = 6.6f + 2.2f * MathF.Min(1.6f, here.Radius);
-        at = Vector3.Lerp(at, here.At, MathF.Min(.6f, here.Radius * .3f)) + ahead * .3f;
-        return (at + new Vector3(.4f, 1.1f, back), at);
+        float back = 5.65f + 1.85f * MathF.Min(1.6f, here.Radius);
+        // Follow a reversal and let the camera fall away from the tap with the player.
+        float look = Math.Clamp(.31f + .07f * Vector3.Dot(here.Along, me.Velocity), -.1f, .5f);
+        if (!_jelly.Out) at = Vector3.Lerp(at, here.At, MathF.Min(.6f, here.Radius * .3f)) + ahead * look;
+        return (at + new Vector3(.34f, .84f, back), at);
     }
 
     internal CameraPose Camera(float blend, float aspect)
@@ -80,15 +84,17 @@ public sealed partial class ProjectGame
         // The guests look over to the tap.
         face.Look += (look - face.Look) * (.4f * quick);
         float width = body.Max.X - body.Min.X, height = body.Max.Y - body.Min.Y;
-        float apart = Math.Clamp(width * .19f, .07f, .2f) * (i == 0 ? 1 : .8f), x = body.Center.X + face.Look.X * width * .15f, y = body.Center.Y + height * .12f + face.Look.Y * height * .12f;
+        float apart = Math.Clamp(width * .185f, .07f, .195f), x = body.Center.X + face.Look.X * width * .115f, y = body.Center.Y + height * .105f + face.Look.Y * height * .08f;
+        // Leave room between the eyes when the jelly is squeezed vertically.
+        face.Size = Math.Clamp(MathF.Min(apart / .15f, height * 1.55f), .42f, i == 0 ? 1 : .72f);
         face.Left += (Surface(id, x - apart, y, body.Center.Z) - face.Left) * MathF.Max(quick, .75f);
         face.Right += (Surface(id, x + apart, y, body.Center.Z) - face.Right) * MathF.Max(quick, .75f);
         face.Mouth += (Surface(id, x, y - height * .2f, body.Center.Z) - face.Mouth) * MathF.Max(quick, .75f);
         bool wide = i == 0 && !_jelly.Tight && MathF.Abs(body.Velocity.Y) > 2.5f || i > 0 && _phase == Phase.Served && Since < 120;
         face.Open += ((wide ? 1 : 0) - face.Open) * .25f * quick / .3f;
         // Eyes narrow while it squeezes, and close for a moment now and then.
-        bool blink = (Tick + i * 71) % 230 < 7;
-        face.Squint += ((blink ? 1 : i == 0 ? .45f * _jelly.Softness : 0) - face.Squint) * .4f * quick / .3f;
+        bool blink = (Tick + 37 + i * 71) % 230 < 7;
+        face.Squint += ((blink ? 1 : i == 0 ? .36f * _jelly.Softness : 0) - face.Squint) * MathF.Min(1, .4f * quick / .3f);
     }
 
     private Vector3 Surface(int id, float x, float y, float z) =>

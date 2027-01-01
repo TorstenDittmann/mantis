@@ -23,10 +23,14 @@ Shot[] shots =
     new("base", a),
     new("occlusion", a, Occlusion: true),
     new("occlusion-half", a, Occlusion: true, Half: true),
+    new("rail", a, Rail: true),
+    new("rail-half", a, Occlusion: true, Half: true, Rail: true),
     new("trace-reset", a, Reflections: true),
     new("trace", a, Reflections: true),
     new("seek", a, Reflections: true, Seek: true),
     new("trace-again", a, Reflections: true),
+    new("green-post", a, Reflections: true, GreenPost: true),
+    new("red-post", a, Reflections: true),
     new("offscreen-off", b),
     new("offscreen-reset", b, Reflections: true),
     new("offscreen", b, Reflections: true),
@@ -143,6 +147,19 @@ Dictionary<string, Picture> Verify(Frame[] frames, string name, string? output)
         }
     }
 
+    // The half-size trace has no sample at the rail's depth. A dark patch of
+    // pavement must not be projected onto its otherwise evenly lit surface.
+    int column = (int)Point(reports["rail"], "rail")[0];
+    double RailError(Picture other) => Enumerable.Range(Height / 4, Height / 2).Max(y =>
+    {
+        int p = y * Width + column;
+        var a = images["rail"].At(p);
+        var b = other.At(p);
+        return Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
+    });
+    Check.That(RailError(plain) > 10, (name, "missing rail"));
+    Check.That(RailError(images["rail-half"]) <= 1, (name, "rail shadow", RailError(images["rail-half"])));
+
     // A reset frame draws exactly like a frame without reflections.
     foreach (var (reset, reference) in new[] { ("trace-reset", "base"), ("seek", "base"), ("offscreen-reset", "offscreen-off"), ("hdr-reset", "hdr-off") })
     {
@@ -163,6 +180,15 @@ Dictionary<string, Picture> Verify(Frame[] frames, string name, string? output)
     var again = images["trace-again"].Differences(traced).Max();
     Check.That(again <= 3, (name, "repeat", again));
     Check.That(Mean(Red(images["hdr"].Box(mirror))) >= .6, (name, "hdr mirror"));
+
+    // The post changes color for one frame. Its reflection must change exactly one frame later.
+    var post = Bounds(reports["trace"]["Pillar"]!);
+    Check.That(Mean(Red(images["green-post"].Box(post))) <= .05, (name, "post turns green"));
+    Check.That(Mean(Red(images["green-post"].Box(mirror))) >= .6, (name, "previous red reflection"));
+    Check.That(Mean(Red(images["red-post"].Box(post))) >= .6, (name, "post turns red"));
+    var greenMirror = images["red-post"].Box(mirror);
+    Check.That(Mean(Enumerable.Range(0, inside.Length).Select(p => greenMirror.At(p).G > greenMirror.At(p).R + 40)) >= .6,
+        (name, "previous green reflection"));
 
     // Offscreen fallback: with the post above the image its reflection comes from the probes and sky.
     var farBounds = Below(reports["offscreen"]);
@@ -245,7 +271,8 @@ static double Quantile(IEnumerable<double> values, double q)
 record Camera(double[] Eye, double[] Target);
 
 record Shot(string Name, Camera Camera, bool Occlusion = false, bool Reflections = false, bool Probes = false, double Shift = 0,
-    double[]? Occluder = null, bool Mirror = true, bool Hdr = false, bool Seek = false, bool Temporal = false, bool Half = false)
+    double[]? Occluder = null, bool Mirror = true, bool Hdr = false, bool Seek = false, bool Temporal = false, bool Half = false,
+    bool GreenPost = false, bool Rail = false)
 {
     public JsonObject Json() => new()
     {
@@ -254,7 +281,7 @@ record Shot(string Name, Camera Camera, bool Occlusion = false, bool Reflections
         ["Target"] = new JsonArray([.. Camera.Target.Select(v => JsonValue.Create(v))]),
         ["Occlusion"] = Occlusion, ["Half"] = Half, ["Reflections"] = Reflections, ["Probes"] = Probes, ["ProbeShift"] = Shift,
         ["Occluder"] = Occluder is null ? null : new JsonArray([.. Occluder.Select(v => JsonValue.Create(v))]),
-        ["Mirror"] = Mirror, ["Hdr"] = Hdr, ["Seek"] = Seek, ["Temporal"] = Temporal,
+        ["Mirror"] = Mirror, ["Hdr"] = Hdr, ["Seek"] = Seek, ["Temporal"] = Temporal, ["GreenPost"] = GreenPost, ["Rail"] = Rail,
     };
 }
 

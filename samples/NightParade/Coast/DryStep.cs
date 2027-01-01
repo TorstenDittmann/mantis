@@ -156,6 +156,10 @@ internal static class DryStep
         return beside || !before && x < z ? (Unit3(On(c.X < 0 ? -1 : 1, 0, 0) - On(0, 0, 0)), c.X * p.X < 0 ? wide + Abs(p.X) : x) : (Unit3(On(0, 0, 1) - On(0, 0, 0)), z);
         static Vector3 Unit3(Vector3 v) => Vector3.Normalize(v);
     }
+    /// <summary>Between the stair and the red gate, where a boat has no room to turn. Whoever is on the way out is out only with the whole boat and room to turn it.</summary>
+    internal static bool Lane(Vector3 boat, bool leaves = false) => In(boat) is { X: > -3.5f and < 3.5f, Z: > 6 } p && p.Z < Gate + (leaves ? 10 : 1.8f);
+    /// <summary>For a boat each leg of the gate is a row of posts without a gap. It has three, and a bow that had come in between two of them never got out again.</summary>
+    internal static readonly Vector3[] Rows = [.. new[] { -Legs, Legs }.SelectMany(x => Enumerable.Range(-4, 9).Select(k => On(x, -6, Gate + k * .34f)))];
     /// <summary>Where the stair goes into the water at low water.</summary>
     internal const float Wet = First + Tread * (Low + 1.5f);
     internal static Vector3 Bowl(int which) { var (y, z) = Step(Low); return On(which == 0 ? .34f : .56f, y + .005f, z + .02f); }

@@ -41,11 +41,11 @@ internal sealed class Shape(float detail = 1)
         foreach (uint i in Geometry.Cube.Indices) _indices.Add(first + i);
     }
 
-    /// <summary>Another mesh with one color.</summary>
-    public void Add(Mesh mesh, Matrix4x4 frame, Vector4 color)
+    /// <summary>Keep the vertex colors unless a replacement is supplied.</summary>
+    public void Add(Mesh mesh, Matrix4x4 frame, Vector4? color = null)
     {
         uint first = (uint)_vertices.Count;
-        foreach (var v in mesh.Vertices) _vertices.Add(new(Transform(v.Position, frame), Normalize(TransformNormal(v.Normal, frame)), color, v.UV));
+        foreach (var v in mesh.Vertices) _vertices.Add(new(Transform(v.Position, frame), Normalize(TransformNormal(v.Normal, frame)), color ?? v.Color, v.UV));
         foreach (uint i in mesh.Indices) _indices.Add(first + i);
     }
 

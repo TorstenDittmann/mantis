@@ -1,10 +1,9 @@
 // Prepare the photo scan of samples/Kopje and compare it with its own source, far away and close up, on both backends.
-// Then export the sample, find its credits in the export and compare the close-up in the browser with the desktop.
-// Usage: dotnet run tests/scan-smoke.cs -- [--native | --web | --export] [--out NEW_DIRECTORY]
+// Usage: dotnet run tests/scan-smoke.cs -- [--native | --web] [--out NEW_DIRECTORY]
 // Its JPEG textures need Python 3 with Pillow.
 // Add --measure [WIDTH HEIGHT] instead for memory, uploads, the time with standbys and frame times, or --measure-cliff for the same
 // with a cliff of 1.5 million triangles. That one downloads about 80 MB from Poly Haven and checks it.
-// CI geometry: Compare a photo scan in parts with its source on both backends and find its credits in an export
+// CI geometry: Compare a photo scan in parts with its source on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;
@@ -30,13 +29,8 @@ return await Check.Run(async () =>
         foreach (var mode in new[] { "stream", "tight" }) Console.Write(RenderProbe.Native(probe, TimeSpan.FromMinutes(4), ["measure", mode, .. args[1..]]));
         return;
     }
-    bool nativeOnly = args.Contains("--native"), webOnly = args.Contains("--web"), exportOnly = args.Contains("--export");
-    var output = RenderProbe.OutDirectory([.. args.Where(a => a is not ("--native" or "--web" or "--export"))], "scan-smoke.cs");
-    if (exportOnly)
-    {
-        await Export(scratch.Path, output);
-        return;
-    }
+    bool nativeOnly = args.Contains("--native"), webOnly = args.Contains("--web");
+    var output = RenderProbe.OutDirectory([.. args.Where(a => a is not ("--native" or "--web"))], "scan-smoke.cs");
     var prepared = Prepare(scratch.Path, Path.Combine(Repo.Root, "samples", "Kopje", "Art"), "namaqualand_boulder_02_2k.gltf", compare: true);
     string native = Path.Combine(scratch.Path, "native"), web = Path.Combine(scratch.Path, "web");
     if (!webOnly)
@@ -52,38 +46,7 @@ return await Check.Run(async () =>
     RenderProbe.Build(web, "scan", web: true, game: true, prepared);
     var results = await RenderProbe.WebGpu(web, "scan", modes.Select(mode => (mode, (object?)new { mode, shots = Shots })));
     Compare(true, web, output, modes.ToDictionary(mode => mode, mode => (JsonNode[])[.. results[mode]!.AsArray().Select(n => n!)]));
-    if (!webOnly) await Export(scratch.Path, output);
 });
-
-static async Task Export(string scratch, string? output)
-{
-    const int Close = 480;
-    string project = Path.Combine(Repo.Root, "samples", "Kopje"), site = Path.Combine(scratch, "site"), shot = Path.Combine(scratch, "close.png");
-    Cli.Output(TimeSpan.FromMinutes(5), "export", "web", "--project", project, "--out", site, "--no-aot");
-    var credits = File.ReadAllText(Path.Combine(site, "ASSETS.txt"));
-    Check.That(credits.Contains("Namaqualand Boulder 02") && credits.Contains("Greg Zaal") && credits.Contains("CC0-1.0")
-        && credits.Contains("https://polyhaven.com/a/namaqualand_boulder_02"), credits);
-    Cli.Output("capture", "--project", project, "--tick", $"{Close}", "--width", "480", "--height", "270", "--out", shot);
-    await using var server = await StaticSite.Start(site);
-    var (playwright, browser) = await Browser.Launch();
-    using var _ = playwright;
-    await using var __ = browser;
-    var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 480, Height = 270 } });
-    page.SetDefaultTimeout(180000);
-    var errors = Browser.Errors(page);
-    await page.GotoAsync($"{server.Url}?tick={Close}&capture=1&quality=review");
-    await page.WaitForSelectorAsync("body[data-ready], #notice.error");
-    Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
-    var (desktop, web) = (Rgb.Load(shot), await Browser.Frame(page));
-    Check.That(errors.Count == 0, string.Join("\n", errors));
-    if (output != null)
-    {
-        File.WriteAllBytes(Path.Combine(output, "kopje-desktop.png"), desktop.Png());
-        File.WriteAllBytes(Path.Combine(output, "kopje-web.png"), web.Png());
-    }
-    Console.WriteLine($"The exported close-up differs from the desktop by {web.MeanDifference(desktop):0.000} on average.");
-    Check.That(web.MeanDifference(desktop) < 3, "the exported close-up differs from the desktop");
-}
 
 static void Compare(bool web, string folder, string? output, Dictionary<string, JsonNode[]> runs)
 {

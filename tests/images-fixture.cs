@@ -13,11 +13,12 @@ namespace Mantis.Probe;
 
 // One changing picture as an interface image, the scene atlas, a mapped material at nine sizes and a leaf
 // whose cached shadow falls on a wall. Every step draws the images it kept and changed in place, then new
-// images with the same pixels, which upload whole.
+// images with the same pixels, which upload whole. The last two steps drop the pixels of the material images: once
+// after their upload, and again after they left the scene and came back from their reload function.
 internal static partial class Program
 {
     private const int Width = 640, Height = 360, Wide = 301, High = 173, Small = 48;
-    public const int Steps = 5;
+    public const int Steps = 7;
 
     private sealed class Pictures
     {
@@ -81,7 +82,7 @@ internal static partial class Program
             new(mesh, [new(Matrix4x4.CreateTranslation(0, 0, z), Vector4.One)]) { Passes = pass };
     }
 
-    private static readonly Pictures Kept = new(Noise(), Solid());
+    private static Pictures Kept = new(Noise(), Solid());
 
     private static byte[] Noise()
     {
@@ -134,12 +135,34 @@ internal static partial class Program
                 var hole = new ImageRegion(14, 10, 20, 24);
                 Kept.Leaf.Update(hole, Fill(hole, 255, 255, 255, 0));
                 break;
+            case 5:
+                Drop();
+                break;
         }
     }
 
+    private static readonly List<WeakReference> Dropped = [];
+    private static int Reloads;
+    // What the dropped images load again. Reading their own pixels for the copy would load them too early.
+    private static byte[]? _paint, _leaf;
+
+    private static void Drop()
+    {
+        byte[] paint = _paint = [.. Kept.Paint.Pixels], leaf = _leaf = [.. Kept.Leaf.Pixels];
+        Kept = new([.. paint], [.. leaf]);
+        foreach (var (image, pixels) in new[] { (Kept.Paint, paint), (Kept.Leaf, leaf) })
+        {
+            Dropped.Add(new(image.Pixels));
+            image.DropCpuCopy(() => { Reloads++; return new(image.Width, image.Height, [.. pixels]); });
+        }
+    }
+
+    // Images that left the scene are uploaded again when they come back.
+    private static Scene Empty() => new() { Lighting = new Lighting() };
+
     // The kept images, or new ones with the same pixels. Each frame draws three times so the shadow cache settles.
     private static Scene Frame(bool copy) =>
-        (copy ? new Pictures([.. Kept.Paint.Pixels], [.. Kept.Leaf.Pixels]) : Kept).Scene();
+        (copy ? new Pictures([.. _paint ?? Kept.Paint.Pixels], [.. _leaf ?? Kept.Leaf.Pixels]) : Kept).Scene();
 
 #if WEB
     private static readonly WebRenderer Renderer = new();
@@ -148,6 +171,13 @@ internal static partial class Program
     public static void Render(int step, bool copy)
     {
         if (!copy) Change(step);
+        if (!copy && step == 6)
+        {
+            int before = Reloads;
+            for (int i = 0; i < 3; i++) Renderer.Render(Empty());
+            Renderer.Render(Kept.Scene());
+            if (Reloads != before + 2) throw new InvalidOperationException($"{Reloads - before} images were loaded again instead of 2.");
+        }
         var scene = Frame(copy);
         for (int i = 0; i < 3; i++) Renderer.Render(scene);
     }
@@ -159,16 +189,24 @@ internal static partial class Program
         for (int step = 0; step < Steps; step++)
         {
             Change(step);
+            int reloads = Reloads, alive = 0;
+            if (step == 6)
+            {
+                GC.Collect();
+                alive = Dropped.Count(static pixels => pixels.IsAlive);
+                for (int i = 0; i < 3; i++) kept.Draw(Empty(), "empty.png");
+            }
             var scene = Frame(false);
             kept.Draw(scene, $"kept-{step}.png");
             int uploaded = kept.UploadedBytes;
             for (int i = 0; i < 2; i++) kept.Draw(scene, $"kept-{step}.png");
             int still = kept.UploadedBytes;
+            reloads = Reloads - reloads;
             var copy = Frame(true);
             fresh.Draw(copy, $"copy-{step}.png");
             int whole = fresh.UploadedBytes;
             for (int i = 0; i < 2; i++) fresh.Draw(copy, $"copy-{step}.png");
-            Console.WriteLine(JsonSerializer.Serialize(new { uploaded, still, whole }));
+            Console.WriteLine(JsonSerializer.Serialize(new { uploaded, still, whole, reloads, alive }));
         }
     }
 #endif

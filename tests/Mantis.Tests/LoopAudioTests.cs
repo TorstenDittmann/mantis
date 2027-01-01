@@ -126,7 +126,97 @@ public sealed class LoopAudioTests : IDisposable
         Assert.Equal(0, (int)report["decoded"]!);
         Assert.False(shot.IsDecoded);
         Assert.False(wind.IsDecoded);
-        Assert.Throws<InvalidOperationException>(() => audio.Record(Path.Combine(_work, "x.wav")));
+    }
+
+    private static (int Rate, float[] Samples) ReadWave(string path)
+    {
+        var clip = SoundClip.Load(File.ReadAllBytes(path));
+        return (clip.Rate, clip.Samples);
+    }
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(7)]
+    public void AHeadlessRecordingLastsAsLongAsItsTicks(int rate)
+    {
+        string path = Path.Combine(_work, "run.wav");
+        var shot = Recording(.1f);
+        using (var audio = new LoopAudio(new LoopOptions { TicksPerSecond = rate, RecordAudio = path }, headless: true))
+        {
+            Assert.Equal(48_000, audio.SampleRate);
+            for (int tick = 0; tick < rate; tick++)
+            {
+                if (tick == rate / 2) audio.Play(new(shot));
+                audio.EndTick();
+            }
+            Assert.Equal(0, audio.Faults);
+        }
+        var (sampleRate, samples) = ReadWave(path);
+        Assert.Equal(48_000, sampleRate);
+        Assert.Equal(2 * 48_000, samples.Length);
+        // The shot starts on its own tick, not a buffer later.
+        int start = 2 * (int)((long)(rate / 2) * 48_000 / rate);
+        Assert.All(samples[..start], sample => Assert.Equal(0, sample));
+        Assert.Contains(samples[start..(start + 400)], sample => MathF.Abs(sample) > .05f);
+    }
+
+    [Fact]
+    public void ARecordingStartedLaterJoinsTheVoicesThatPlay()
+    {
+        // One recording of the whole run and one of its second half hold the same sound over that half.
+        float[] Run(string name, int from)
+        {
+            string path = Path.Combine(_work, name + ".wav");
+            var wind = Recording(.31f);
+            var shot = Recording(.8f);
+            using (var audio = Headless(name + ".json"))
+            {
+                for (int tick = 0; tick < 60; tick++)
+                {
+                    if (tick == from) audio.Record(path);
+                    if (tick == 10) audio.Play(new(shot));
+                    audio.Loops.Add("wind", new(wind));
+                    audio.EndTick();
+                }
+                Assert.Equal(1, (int)audio.Report()["loopStarts"]!);
+                audio.StopRecording();
+                audio.EndTick();
+            }
+            return ReadWave(path).Samples;
+        }
+        var whole = Run("whole", 0);
+        var half = Run("half", 30);
+        Assert.Equal(2 * 48_000, whole.Length);
+        Assert.Equal(48_000, half.Length);
+        for (int i = 0; i < half.Length; i++) Assert.Equal(whole[48_000 + i], half[i], .02f);
+        Assert.Contains(half, sample => MathF.Abs(sample) > .1f);
+    }
+
+    [Fact]
+    public void AHeadlessRecordingFollowsMuteStopAndKeepsTheCommands()
+    {
+        string Run(string name, bool record)
+        {
+            var wind = Recording(.5f);
+            using var audio = Headless(name + ".json");
+            if (record) audio.Record(Path.Combine(_work, name + ".wav"));
+            for (int tick = 0; tick < 40; tick++)
+            {
+                if (tick == 10) audio.Muted = true;
+                if (tick == 20) audio.Muted = false;
+                if (tick == 30) audio.Stop();
+                if (tick < 30) audio.Loops.Add("wind", new(wind));
+                audio.EndTick();
+            }
+            return (string)audio.Report()["commandHash"]!;
+        }
+        Assert.Equal(Run("plain", false), Run("recorded", true));
+        var samples = ReadWave(Path.Combine(_work, "recorded.wav")).Samples;
+        float Peak(int fromTick, int toTick) => samples[(fromTick * 1600)..(toTick * 1600)].Max(MathF.Abs);
+        Assert.True(Peak(0, 10) > .1f);
+        Assert.Equal(0, Peak(10, 20));
+        Assert.True(Peak(20, 30) > .1f);
+        Assert.Equal(0, Peak(30, 40));
     }
 
     [Fact]
@@ -192,7 +282,6 @@ public sealed class LoopAudioTests : IDisposable
         Assert.Equal("audio.json", options.AudioTrace);
         Assert.Equal(["--seed", "4"], rest);
         Assert.Throws<ArgumentException>(() => LoopOptions.Parse(["--record-audio", "run.mp3"], out _));
-        Assert.Throws<ArgumentException>(() => new LoopAudio(options with { AudioTrace = null }, headless: true));
         using var muted = new LoopAudio(new LoopOptions { Mute = true }, headless: true);
         Assert.True(muted.Muted);
     }

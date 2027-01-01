@@ -126,7 +126,9 @@ internal static class Patterns
         {
             float u = (i % Size + .5f) / Size, v = (i / Size + .5f) / Size;
             float flame = Exp(-5 * Pow(v - .56f, 2) - 1.6f * Pow(u - .5f, 2));
-            float frost = .78f + .34f * Cloud(u * 13, v * 21);
+            // Soot accumulates where the rising flame touches the brass rim.
+            float soot = Smooth(.64f, .92f, 1 - v) * (.52f + .32f * Cloud(9 * u, 5 * v));
+            float frost = (.78f + .34f * Cloud(u * 13, v * 21)) * (1 - soot);
             Write(light, i, new Vector3(.59f + .4f * flame, .25f + .73f * flame, flame * flame) * frost);
         }
         return new(Emissive: new(Size, Size, light));

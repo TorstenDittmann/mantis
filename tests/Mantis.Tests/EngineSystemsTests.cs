@@ -64,10 +64,10 @@ public sealed class EngineSystemsTests
         Assert.Equal(new InstanceRange(11, 1), ranges[0]);
         Assert.Equal(0, values.ChangesSince(values.Revision, ranges));
         Assert.Equal(1, values.ChangesSince(original, ranges[..1]));
-        Assert.Equal(new InstanceRange(0, 10_000), ranges[0]);
+        Assert.Equal(new InstanceRange(5, 8), ranges[0]);
         for (int i = 100; i < 700; i++) values[i] = marker;
         Assert.Equal(1, values.ChangesSince(second, ranges));
-        Assert.Equal(new InstanceRange(0, 10_000), ranges[0]);
+        Assert.Equal(new InstanceRange(0, 704), ranges[0]);
     }
 
     [Fact]

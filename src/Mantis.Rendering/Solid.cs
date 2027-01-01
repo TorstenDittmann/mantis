@@ -287,10 +287,17 @@ public sealed partial class Solid
         var mesh = new SolidMesh();
         var strip = Strip.Of(line.Flatten(detail), line.IsClosed);
         double length = strip[^1].Along;
+        int previous = -1;
+        double sin = 0, cos = 0;
         mesh.Strips(sides + 1, strip, (k, p) =>
         {
             // The first side faces -Z, and the texture runs to the right as seen from outside.
-            double turn = k % sides / (double)sides - .5, sin = ShapeMath.Sin(turn), cos = ShapeMath.Cos(turn);
+            if (k != previous)
+            {
+                double turn = k % sides / (double)sides - .5;
+                (sin, cos) = (ShapeMath.Sin(turn), ShapeMath.Cos(turn));
+                previous = k;
+            }
             return (new(p.X * sin, p.Y, p.X * cos), new(p.Normal.X * sin, p.Normal.Y, p.Normal.X * cos), new(k / (double)sides, 1 - p.Along / length));
         });
         return mesh.Finish();
@@ -354,13 +361,9 @@ public sealed partial class Solid
 
         bool plain = extra == 0;
 
-        Double3 Place(Vector2D p, double distance)
-        {
-            var frame = path.Sample(distance);
-            double part = distance / path.Total, w = Wide(part);
-            if (twist != 0) p = Spin(p, twist * part);
-            return frame.Position + frame.Side * (p.X * w) + frame.Up * (p.Y * w);
-        }
+        Func<double, double> widthAt = Wide;
+        Double3 Place(Vector2D p, double distance) =>
+            InFrame(p, path.Sample(distance), distance / path.Total, twist, widthAt);
 
         // The parts share their places with the finest mesh, so they differ only across a bent or twisted step.
         var steps = path.Steps(24, extra, 0, 1);
@@ -394,7 +397,7 @@ public sealed partial class Solid
             }
             return error;
         }
-        return new(detail => SweepMesh(outlines, path, detail, extra, twist, Wide, Place), () =>
+        return new(detail => SweepMesh(outlines, path, detail, extra, twist, widthAt), () =>
         {
             var parts = new List<RigidShape?>();
             for (int i = 0; i < outlines.Length; i++)
@@ -409,12 +412,22 @@ public sealed partial class Solid
         return new(p.X * cos - p.Y * sin, p.X * sin + p.Y * cos);
     }
 
-    private static MeshLevel SweepMesh(Outline[] outlines, Curve path, double detail, double extra, float twist, Func<double, double> wide, Func<Vector2D, double, Double3> place)
+    private static Double3 InFrame(Vector2D p, in Curve.Frame frame, double part, float twist, Func<double, double> wide)
+    {
+        double w = wide(part);
+        if (twist != 0) p = Spin(p, twist * part);
+        return frame.Position + frame.Side * (p.X * w) + frame.Up * (p.Y * w);
+    }
+
+    private static MeshLevel SweepMesh(Outline[] outlines, Curve path, double detail, double extra, float twist, Func<double, double> wide)
     {
         var mesh = new SolidMesh();
         var steps = path.Steps(24, extra, 8 * Math.Abs((double)twist), detail);
         double length = path.Total, nudge = length * 1e-5;
-        bool plain = extra == 0;
+        bool slope = extra != 0 || path.Bends;
+        int previous = -1;
+        double at = 0, from = 0, to = 0;
+        Curve.Frame frame = default, before = default, after = default;
         foreach (var outline in outlines)
         {
             foreach (var loop in outline.Loops)
@@ -422,38 +435,45 @@ public sealed partial class Solid
                 var strip = Strip.Of(loop.Flatten(detail), true);
                 mesh.Strips(steps.Length, strip, (k, p) =>
                 {
-                    // Closed curves return to exactly the same place.
-                    double at = path.Closed && k == steps.Length - 1 ? 0 : steps[k];
+                    // The curve and both slope samples are common to the whole cross section.
+                    // Keep evaluating the caller's width function in the original vertex order.
+                    if (previous != k)
+                    {
+                        previous = k;
+                        at = path.Closed && k == steps.Length - 1 ? 0 : steps[k];
+                        frame = path.Sample(at);
+                        if (slope)
+                        {
+                            from = at - nudge;
+                            to = at + nudge;
+                            if (from < 0) from = path.Closed ? from + length : 0;
+                            if (to > length) to = path.Closed ? to - length : length;
+                            after = path.Sample(to);
+                            before = path.Sample(from);
+                        }
+                    }
                     var section = new Vector2D(p.X, p.Y);
-                    var frame = path.Sample(at);
                     var n = twist == 0 ? p.Normal : Spin(p.Normal, twist * at / length);
                     var normal = frame.Side * n.X + frame.Up * n.Y;
-                    if (!plain || path.Bends)
+                    if (slope)
                     {
                         // Follow the slope along the path, which a width or a twist tilts.
-                        double from = path.Closed ? at - nudge : Math.Max(0, at - nudge), to = path.Closed ? at + nudge : Math.Min(length, at + nudge);
-                        var along = Along(section, from, to);
+                        var along = InFrame(section, after, to / length, twist, wide) - InFrame(section, before, from / length, twist, wide);
                         var across = frame.Side * -n.Y + frame.Up * n.X;
                         var tilted = Double3.Cross(along, across).Unit();
                         if (Double3.Dot(tilted, normal) > 0) normal = tilted;
                     }
-                    return (place(section, at), normal, new(p.Along, steps[k]));
+                    return (InFrame(section, frame, at / length, twist, wide), normal, new(p.Along, steps[k]));
                 }, alongFirst: false);
             }
             if (path.Closed) continue;
             var (points, triangles) = outline.Triangulate(detail);
-            mesh.Cap(points, triangles, p => place(p, 0), path.Sample(0).Tangent * -1, false);
-            mesh.Cap(points, triangles, p => place(p, length), path.Sample(length).Tangent, true);
+            var start = path.Sample(0);
+            var end = path.Sample(length);
+            mesh.Cap(points, triangles, p => InFrame(p, start, 0, twist, wide), start.Tangent * -1, false);
+            mesh.Cap(points, triangles, p => InFrame(p, end, 1, twist, wide), end.Tangent, true);
         }
         return mesh.Finish();
-
-        Double3 Along(Vector2D section, double from, double to)
-        {
-            if (!path.Closed) return place(section, to) - place(section, from);
-            // Past the seam, count the twist and the width on from the other end.
-            double a = from < 0 ? from + length : from, b = to > length ? to - length : to;
-            return place(section, b) - place(section, a);
-        }
     }
 
     // ---- Buildings.

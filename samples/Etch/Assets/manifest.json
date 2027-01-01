@@ -1,0 +1,14 @@
+{
+  "surfaces": {
+    "binding": "Prepared/4d3f017ad6c4893c52c120f8fbc56606330bf3354b410a1fab928751983a3c77.surface",
+    "specimen": "Prepared/08b79ed9af20fd6a626f868843455f0b4c5c68f44dadf57e4d7ff0beb14cf9bd.surface"
+  },
+  "globals": {
+    "flight": [
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

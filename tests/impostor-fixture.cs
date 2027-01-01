@@ -93,7 +93,7 @@ public static partial class Program
         ("above", new(18, 17, 14), new(-.6f, .7f, .2f)), ("snow", new(-20, 5, 16), new(.2f, .7f, .6f)),
         ("night", new(10, 4, 23), default), ("sway", new(-14, 5, 21), new(.7f, .6f, .3f)),
     ];
-    private static readonly Batch[] MeshTrees, CardTrees, ShyTrees;
+    private static readonly Batch[] MeshTrees, CardTrees, ShyTrees, GlossyTrees, DullTrees;
 
     static Program()
     {
@@ -105,6 +105,10 @@ public static partial class Program
         // The snow slides off these leaves, but not off the trunk.
         var shy = Impostor.Bake([Trunk, Crown], new() { Columns = 8, Rows = 2, Size = 64, Samples = 2, Sway = Sway, Shade = static (Mesh mesh, ref ImpostorSample s) => s.Snow = mesh.Maps != null ? 0 : 1 });
         ShyTrees = [new(shy.Mesh, trees) { Passes = RenderPass.Color }, caster];
+        // Glossy leaves that lean up mirror the sun behind them, unless the card keeps no highlight.
+        var glossy = new ImpostorOptions { Columns = 8, Rows = 2, Size = 64, Samples = 2, Sway = Sway, Shade = static (Mesh _, ref ImpostorSample s) => (s.Normal, s.Roughness) = (Vector3.UnitY, .4f) };
+        GlossyTrees = [new(Impostor.Bake([Trunk, Crown], glossy).Mesh, trees) { Passes = RenderPass.Color }, caster];
+        DullTrees = [new(Impostor.Bake([Trunk, Crown], glossy with { Specular = 0 }).Mesh, trees) { Passes = RenderPass.Color }, caster];
         static Instance Tree(Vector3 at, float scale, float turn, Vector3 tint) =>
             new(Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), new(tint, 1));
     }
@@ -131,13 +135,12 @@ public static partial class Program
             scene.Temporal = new();
         }
         scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]));
-        if (mode != "empty") scene.Batches.AddRange(mode == "mesh" ? MeshTrees : mode == "shy" ? ShyTrees : CardTrees);
+        if (mode != "empty") scene.Batches.AddRange(mode == "mesh" ? MeshTrees : mode == "shy" ? ShyTrees : mode == "glossy" ? GlossyTrees : mode == "dull" ? DullTrees : CardTrees);
         return scene;
     }
 
-    // A wood that begins where a tree is 60 pixels high, drawn with the leafy meshes, with few large leaves as the
-    // simplest mesh, or with cards.
-    private static Scene Wood(string mode, int step)
+    // Compare simple meshes and cards with and without the depth prepass.
+    private static Scene Wood(string mode)
     {
         bool early = mode.EndsWith("-early");
         if (early) mode = mode[..^6];
@@ -150,7 +153,7 @@ public static partial class Program
             trees[i] = new(Matrix4x4.CreateScale(.8f + .5f * random.NextSingle()) * Matrix4x4.CreateRotationY(7 * random.NextSingle())
                 * Matrix4x4.CreateTranslation(x, 0, z), new(.8f + .3f * random.NextSingle(), 1, .8f, 1));
         }
-        var eye = new Vector3(.5f * step, 14, 75);
+        var eye = new Vector3(0, 14, 75);
         var sun = Vector3.Normalize(new(.4f, .6f, .5f));
         var scene = new Scene
         {
@@ -160,7 +163,7 @@ public static partial class Program
             ClearColor = new(.45f, .58f, .75f, 1),
         };
         scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
-        Mesh[] meshes = mode switch { "wood-mesh" => [Trunk, Crown], "wood-simple" => [Trunk, Simple], _ => [Card.Mesh] };
+        Mesh[] meshes = mode == "wood-simple" ? [Trunk, Simple] : [Card.Mesh];
         foreach (var mesh in meshes) scene.Batches.Add(new(mesh, trees) { Passes = RenderPass.Color, StaticTransforms = true });
         if (early) DepthFirst(scene);
         return scene;
@@ -239,10 +242,10 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain, the hedge with its depth drawn first, three rows in gusts and trees whose leaves hold no snow.</summary>
-    private const int Shots = 22;
+    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain, the hedge with its depth drawn first, three rows in gusts, trees whose leaves hold no snow and glossy trees against the sun with their highlight and without it.</summary>
+    private const int Shots = 24;
     private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12)
-        : i == 21 ? Look(mode == "impostor" ? "shy" : mode, 3, 0) : i > 17 ? Gusts(mode, i - 18) : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
+        : i > 21 ? Look(mode == "impostor" ? i == 22 ? "glossy" : "dull" : mode, 1, 0) : i == 21 ? Look(mode == "impostor" ? "shy" : mode, 3, 0) : i > 17 ? Gusts(mode, i - 18) : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
@@ -259,32 +262,18 @@ public static partial class Program
         // One process draws every mode, because a bake takes longer than the frames.
         if (args[0].StartsWith("wood"))
         {
-            // Offscreen frames wait for the device, so a frame takes as long as its drawing. Moving the eye keeps nothing.
-            using var wide = new NativeHost(1920, 1080, true, "Wood", "review");
-            foreach (var mode in args) Time(wide, mode);
+            using var wide = new NativeHost(960, 540, true, "Wood", "review");
+            foreach (var mode in args)
+            {
+                wide.Draw(Wood(mode), $"{mode}.png");
+                var result = JsonNode.Parse(wide.ProfileJson())!;
+                result["compares"] = wide.BuiltPipelines.Count(p => p.Name.Contains("DepthDrawnBefore"));
+                Console.WriteLine(result.ToJsonString());
+            }
             return;
         }
         using var host = new NativeHost(Width, Height, true, "Impostors", "review") { CaptureMotion = true };
         foreach (var mode in args) Capture(host, mode);
-
-        static void Time(NativeHost wide, string mode)
-        {
-            var scenes = Enumerable.Range(0, 24).Select(i => Wood(mode, i)).ToArray();
-            foreach (var scene in scenes[..4]) wide.Draw(scene, null);
-            var times = new List<double>();
-            foreach (var scene in scenes[4..])
-            {
-                long start = System.Diagnostics.Stopwatch.GetTimestamp();
-                wide.Draw(scene, null);
-                times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
-            }
-            times.Sort();
-            wide.Draw(scenes[0], $"{mode}.png");
-            var result = JsonNode.Parse(wide.ProfileJson())!;
-            result["ms"] = times[times.Count / 2];
-            result["compares"] = wide.BuiltPipelines.Count(p => p.Name.Contains("DepthDrawnBefore"));
-            Console.WriteLine(result.ToJsonString());
-        }
     }
 
     private static void Capture(NativeHost host, string mode)

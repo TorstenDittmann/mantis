@@ -79,9 +79,13 @@ internal sealed class View
         var sea = game.Waves with { Time = t };
         if (now.First.Height > 0) sea = sea with { First = now.First.After((blend - 1) / 60) };
         if (now.Second.Height > 0) sea = sea with { Second = now.Second.After((blend - 1) / 60) };
-        var camera = Camera = Look(game, pose, at, t, blend, sea);
-        var forward = Vector3.Normalize(camera.Target - camera.Eye);
         bool film = Film(now), below = now.Walker.Area == Area.Hold && !film;
+        var camera = Look(game, pose, at, t, blend, sea);
+        // Keep the tool in view as the viewport narrows.
+        if (!film && aspect < 1.35f)
+            camera = camera with { FieldOfView = 2 * Atan(Tan(camera.FieldOfView / 2) * Min(1.45f, 1.35f / aspect)) };
+        Camera = camera;
+        var forward = Vector3.Normalize(camera.Target - camera.Eye);
         var lamps = new List<LocalLight>();
         var globals = _ocean.Globals;
         Hull(globals, at, now.Stage is Stage.Fallen or Stage.Fire);
@@ -100,8 +104,8 @@ internal sealed class View
                 HdrExposure = 1.7f, Grading = new ColorGrading(Contrast: 1.08f), CameraShot = Shot(game)
             };
             _below.Append(scene, lamps, game, at, clock, blend, power);
-            Torch(lamps, camera, forward, 20, .05f, .46f, true);
-            _hands.Append(scene, game, camera, at, blend, true);
+            _hands.Append(scene, game, camera, at, blend, true, out var beam);
+            Torch(lamps, camera, forward, beam, 20, .05f, .46f, true);
             Pane(scene, _eyes, camera, .128f, aspect, new(.10f, 0, splash, 0), new(.10f, .13f, .14f, 100 + age * 1.7f));
         }
         else scene = Outside(game, pose, at, camera, forward, sea, lamps, clock, blend, aspect, film, splash, age);
@@ -179,13 +183,18 @@ internal sealed class View
         DrawCargo(scene, game, at, blend);
         Lamps(lamps, game, at, t, grid);
         if (search > .01f) lamps.Add(LocalLight.Spot(beam, new Vector3(1, .97f, .90f) * (45000 * search), 900, beamway, .02f, .055f, shadows: false) with { Scatter = 0 });
-        if (now.Walker.OnDeck && !film && !(now.Stage == Stage.Fire && now.Armed)) Torch(lamps, camera, forward, now.Stage == Stage.Fallen ? 7 : now.Power ? 2.5f : 9, .02f, now.Power ? .60f : .46f, false);
         var way = moved(game) ? now.Ship.Way : Vector2.Normalize(Vector2.Lerp(game.Before.Ship.Way, now.Ship.Way, blend));
         _around.Append(scene, lamps, game, at, sea, camera.Eye, t, blend);
         _flight.Append(scene, lamps, game, at, way, clock);
         if (inside || now.IntroLeft > 0) Room(scene, lamps, game, at, mood, t, grid, blend);
-        _effects.Append(scene, lamps, game, at, camera.Eye, forward, inside, bolts, sea, t, blend);
-        if (!film) _hands.Append(scene, game, camera, at, blend, now.Walker.OnDeck && (!now.Power || now.Stage == Stage.Fallen));
+        Vector3? nozzle = null;
+        if (!film)
+        {
+            nozzle = _hands.Append(scene, game, camera, at, blend, now.Walker.OnDeck && (!now.Power || now.Stage == Stage.Fallen), out var torchBeam);
+            if (now.Walker.OnDeck && !(now.Stage == Stage.Fire && now.Armed))
+                Torch(lamps, camera, forward, torchBeam, now.Stage == Stage.Fallen ? 7 : now.Power ? 2.5f : 9, .02f, now.Power ? .60f : .46f, false);
+        }
+        _effects.Append(scene, lamps, game, at, camera.Eye, forward, inside, bolts, sea, t, blend, nozzle);
         Vector3 rain = new Vector3(-17 * mood.Wind, -9, 3) - new Vector3(now.Ship.Way.X, 0, now.Ship.Way.Y) * now.Ship.Ahead;
         Pane(scene, _air, camera, .3f, aspect, new(rain, inside || boxed ? .55f * mood.Rain : 0), new(.34f * grid, Min(flash, 2) * .10f, 0, 0));
         if (now.Walker.OnDeck && !film) Pane(scene, _eyes, camera, .128f, aspect, new(boxed ? .1f : .5f * mood.Rain, 0, splash, 0), new(.10f, .13f, .14f, 100 + age * 1.7f));
@@ -195,12 +204,17 @@ internal sealed class View
     }
 
     /// <summary>The light of a torch falls off slowly, so that a wall close by does not turn white.</summary>
-    private static void Torch(List<LocalLight> lamps, in CameraPose camera, Vector3 forward, float power, float inner, float outer, bool shadows)
+    private static void Torch(List<LocalLight> lamps, in CameraPose camera, Vector3 forward, Matrix4x4 beam, float power, float inner, float outer, bool shadows)
     {
-        var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
-        lamps.Add(LocalLight.Spot(camera.Eye + right * .30f - Vector3.UnitY * .28f + forward * .35f, new Vector3(1, .93f, .80f) * power, 48, Vector3.Normalize(forward + right * -.02f), inner, outer, shadows: shadows) with { Scatter = .5f, Layers = 1, Falloff = 1.1f });
+        // Carry the beam with the right wrist through pitch and roll. A longer shadow near plane
+        // gives the far wall of the hold enough depth precision to stay smooth in the spotlight.
+        var lamp = Vector3.Transform(Vector3.UnitY * Tools.Lens, beam);
+        var direction = Vector3.TransformNormal(Vector3.UnitY, beam);
+        lamps.Add(LocalLight.Spot(lamp, new Vector3(1, .93f, .80f) * power, 38, direction, inner, outer, shadows: shadows)
+            with { Scatter = .5f, Layers = 1, ShadowLayers = 1, Near = .26f, Falloff = 1.1f });
         // Light that comes back from the walls shows the hands.
-        lamps.Add(LocalLight.Point(camera.Eye + forward * .15f + Vector3.UnitY * .25f, new Vector3(1, .92f, .82f) * .10f, 1.6f) with { Layers = 2, Scatter = 0 });
+        lamps.Add(LocalLight.Point(camera.Eye + forward * .17f, new Vector3(1, .92f, .82f) * .22f, 1.6f)
+            with { Layers = 2, Scatter = 0, Specular = .35f });
     }
 
     private static bool Inside(Vector3 eye, JointPose pose)
@@ -260,18 +274,25 @@ internal sealed class View
         var before = game.Before.Walker;
         bool jumped = before.Area != walker.Area;
         var eye = jumped ? walker.Eye : Vector3.Lerp(before.Eye, walker.Eye, blend);
+        float brace = jumped ? walker.Brace : float.Lerp(before.Brace, walker.Brace, blend);
+        if (brace > 0)
+        {
+            var lean = jumped ? Hands.Lean(walker) : Vector3.Lerp(Hands.Lean(before), Hands.Lean(walker), blend);
+            eye += (lean - Vector3.UnitY * .195f) * Sea.Smooth(0, 1, brace);
+        }
         float yaw = walker.Yaw, pitch = walker.Pitch, stride = walker.Stride, down = walker.Down;
         if (!jumped)
         {
             yaw = before.Yaw + Sea.Wrap(walker.Yaw - before.Yaw) * blend;
             (pitch, stride, down) = (float.Lerp(before.Pitch, pitch, blend), float.Lerp(before.Stride, stride, blend), float.Lerp(before.Down, down, blend));
         }
-        // Steps rock the head a little.
+        // Settle back to eye level when stopping to work a valve or brace on a rail.
         stride *= 4.1f;
-        eye += new Vector3(0, .028f * Sin(stride * 2), .018f * Sin(stride) * Cos(yaw));
+        float gait = Sea.Smooth(0, 4.5f, float.Lerp(before.Speed.Length(), walker.Speed.Length(), blend));
+        eye += new Vector3(-Sin(yaw) * .014f * Sin(stride), .02f * Sin(stride * 2), Cos(yaw) * .014f * Sin(stride)) * gait;
         eye += Vector3.Lerp(game.Before.Unrest.Sway, now.Unrest.Sway, blend);
         float shake = float.Lerp(game.Before.Shake, now.Shake, blend);
-        shake *= shake;
+        shake *= shake * .72f;
         yaw += shake * .035f * (Sin(t * 47) + .6f * Sin(t * 71 + 1));
         pitch += shake * .040f * (Sin(t * 53 + 2) + .6f * Sin(t * 83));
         Vector3 to = new(Cos(pitch) * Cos(yaw), Sin(pitch), Cos(pitch) * Sin(yaw));

@@ -79,7 +79,7 @@ public sealed class ProjectGame : CommandGame
     private View? _view;
     private float _yaw, _pitch, _heading, _stride, _walked, _hour, _progress, _breath, _effort, _focus, _focusBefore, _calm;
     private Vector2 _lean;
-    private Vector3 _gaze, _shift, _mantleFrom, _mantleTo, _lipL, _lipR, _head;
+    private Vector3 _gaze, _shift, _mantleFrom, _mantleTo, _lipL, _lipR, _head, _headBefore;
     private Vector3 _haulFrom;
     private float _hauled, _haulHeading;
     private int _mantle, _haulTick, _fade, _fadeLength, _bookmark, _cuts, _flagTick, _takeover, _takeovers, _sceneTick, _climbs;
@@ -130,7 +130,6 @@ public sealed class ProjectGame : CommandGame
     private static IkLimb[] MakeLimbs()
     {
         var bones = Climber.Model.Bones;
-        Vector3 Knuckle(string side) => bones[Climber.Model.FindBone("middle_01_" + side)].Translation * .95f;
         // Boots stand on the tips of their soles.
         Vector3 Toe(string side)
         {
@@ -140,8 +139,8 @@ public sealed class ProjectGame : CommandGame
         }
         return
         [
-            new("left hand", "upperarm_l", "lowerarm_l", "hand_l", new(.7f, -1, -.3f)) { Contact = Knuckle("l") },
-            new("right hand", "upperarm_r", "lowerarm_r", "hand_r", new(-.7f, -1, -.3f)) { Contact = Knuckle("r") },
+            new("left hand", "upperarm_l", "lowerarm_l", "hand_l", new(.7f, -1, -.3f)) { Contact = Grip.Knuckle(0) },
+            new("right hand", "upperarm_r", "lowerarm_r", "hand_r", new(-.7f, -1, -.3f)) { Contact = Grip.Knuckle(1) },
             new("left foot", "thigh_l", "calf_l", "foot_l", new(.6f, .2f, 1)) { Contact = Toe("l") },
             new("right foot", "thigh_r", "calf_r", "foot_r", new(-.6f, .2f, 1)) { Contact = Toe("r") },
         ];
@@ -156,7 +155,9 @@ public sealed class ProjectGame : CommandGame
     /// <summary>The hour of the day, which follows how far she has come and not the clock.</summary>
     internal float Hour => _hour;
     internal float FlagTop(float blend) => FlagLow + _hauledBefore + (_hauled - _hauledBefore) * blend;
-    private float _hauledBefore;
+    internal float GripOnLine(float blend) => float.Lerp(_onLineBefore, _onLine, blend);
+    internal float PullAt(float blend) => float.Lerp(_hauledBefore, _hauled, blend) / Stroke;
+    private float _hauledBefore, _onLine, _onLineBefore;
     internal float Raised => (_hauled) / (FlagHigh - FlagLow);
     internal bool Hauling => _mode == Mode.Haul;
     /// <summary>What the player can do now, for the interface.</summary>
@@ -177,6 +178,7 @@ public sealed class ProjectGame : CommandGame
         _ascent = null;
         _mode = Mode.Walk;
         _pitch = _stride = _walked = _progress = _breath = _effort = _focus = _focusBefore = _calm = _hauled = _hauledBefore = 0;
+        _onLine = _onLineBefore = 0;
         _lean = default;
         _worstHold = _worstGap = _worstStep = _worstTurn = _worstSlip = _worstInside = 0;
         _prints.Clear();
@@ -185,7 +187,10 @@ public sealed class ProjectGame : CommandGame
         _yaw = -.25f;
         _heading = -.3f;
         _hour = Hours(0);
-        _gaze = -Vector3.UnitZ;
+        _eyes = _gaze = -Vector3.UnitZ;
+        _gazeAt = "far";
+        _gust = 0;
+        Array.Clear(_shapes);
         _shift = default;
         _mantle = _haulTick = _fade = _cuts = _flagTick = _takeovers = _climbs = 0;
         _takeover = _sceneTick = -1;
@@ -200,7 +205,7 @@ public sealed class ProjectGame : CommandGame
         _camera.Look(-_yaw, 0);
         _camera.Cut(Follow, new(_motor.Feet));
         _last = _camera.Pose;
-        _head = _motor.Feet + new Vector3(0, 1.62f, 0);
+        _headBefore = _head = _motor.Feet + new Vector3(0, 1.62f, 0);
     }
 
     protected override void OnCommand(PlayerCommand command)
@@ -218,6 +223,7 @@ public sealed class ProjectGame : CommandGame
         (_shapesBefore, _shapes) = (_shapes, _shapesBefore);
         _placeBefore = _place;
         _hauledBefore = _hauled;
+        _headBefore = _head;
 
         Act(command, stick);
         var feet = _mode switch
@@ -228,6 +234,8 @@ public sealed class ProjectGame : CommandGame
             _ => Haul(command, stick)
         };
         float pace = (feet - before).Length() / Dt;
+        _onLineBefore = _onLine;
+        _onLine = _mode == Mode.Haul ? Ease(14, 40, _haulTick) : Max(0, _onLine - Dt * 5);
         Live(feet, pace);
         _animator.Update(Dt);
         Pose(feet);
@@ -558,6 +566,7 @@ public sealed class ProjectGame : CommandGame
         if (Tick == 0) at = _motor.Feet;
         _animator.Evaluate(_animated);
         Breathe(_animated);
+        if (_onLine > 0) Grip.TakeStrain(_animated, _hauled / Stroke, _onLine);
         _calm += ((_mode == Mode.Climb ? 1 : 0) - _calm) * (1 - Exp(-Dt / .25f));
         if (_mode is Mode.Climb or Mode.Mantle)
         {
@@ -588,10 +597,15 @@ public sealed class ProjectGame : CommandGame
                 {
                     var free = Vector3.Transform(Limbs[i].Contact, Dress.World(_bones, Ends[i]) * _place);
                     var hold = i < 2 ? Vector3.Lerp(Held(i), i == 0 ? _lipL : _lipR, reach) + Arc(reach) : Held(i);
-                    goals[count++] = new(i, _body.Over(i, Vector3.Lerp(free, hold, i < 2 ? hands : feet), Dt));
+                    var contact = _body.Over(i, Vector3.Lerp(free, hold, i < 2 ? hands : feet), Dt);
+                    goals[count++] = i < 2
+                        ? Grip.PressOnLip(i, contact, Quaternion.CreateFromRotationMatrix(Dress.World(_bones, Ends[i]) * _place), reach * hands)
+                        : new(i, contact);
                 }
             }
             _grip.Solve(_bones.AsSpan(), _place, goals[..count]);
+            for (int i = 0; i < 2 && Grip.EaseWrists(_bones, _place, goals); i++)
+                _grip.Solve(_bones.AsSpan(), _place, goals[..count]);
             _body.Settle(_bones, _place, holding, Dt);
             if (_mode == Mode.Climb && _fade == 0) _worstInside = Max(_worstInside, _body.Inside);
             if (_mode == Mode.Climb && _fade == 0)
@@ -624,11 +638,17 @@ public sealed class ProjectGame : CommandGame
             if (_mode != Mode.Walk) _planted[0] = _planted[1] = 0;
             if (_mode == Mode.Haul)
             {
-                float on = Ease(14, 40, _haulTick), s = _hauled / Stroke, f = s - (int)s;
+                float on = _onLine, s = _hauled / Stroke, f = s - (int)s;
                 bool left = (int)s % 2 == 0;
-                float down = 1.62f - Stroke * f, rise = 1.08f + Stroke * f, away = .07f * Sin(PI * f);
-                Vector3 Line(float y, float off) => new(Pole.X, Stand.Y + y, Pole.Z + .08f + off);
-                Span<IkGoal> hands = [new(0, Line(left ? down : rise, left ? 0 : away)) { Weight = on }, new(1, Line(left ? rise : down, left ? away : 0)) { Weight = on }];
+                IkGoal Hand(int hand, bool pulling)
+                {
+                    // The working hand follows the rope. Let the other hand open at
+                    // the bottom, pass the fist, then settle onto the line above it.
+                    float height = pulling ? 1 - f : Ease(.055f, .95f, f);
+                    var line = new Vector3(Pole.X, Stand.Y + 1.08f + Stroke * height, Pole.Z + .08f);
+                    return Grip.OnLine(hand, line, height, pulling ? 0 : Sin(PI * Ease(0, 1, f)), on);
+                }
+                Span<IkGoal> hands = [Hand(0, left), Hand(1, !left)];
                 _grip.Solve(_bones.AsSpan(), _place, hands);
             }
         }
@@ -700,7 +720,7 @@ public sealed class ProjectGame : CommandGame
     {
         Vector3 ahead = new(Sin(_heading), 0, -Cos(_heading));
         var head = Dress.World(_bones, Climber.Head) * _place;
-        Vector3 want = ahead, eyes;
+        Vector3 want = ahead;
         float speed = .22f;
         if (_scene.Playing)
         {
@@ -729,16 +749,23 @@ public sealed class ProjectGame : CommandGame
         want = Vector3.Normalize(want);
         _gaze = Vector3.Normalize(_gaze + (want - _gaze) * (1 - Exp(-Dt / speed)));
         // Eyes jump ahead of the head and never stand quite still.
-        int look = Tick / 47;
-        eyes = want + new Vector3(Hash(look, 1) - .5f, (Hash(look, 2) - .5f) * .6f, Hash(look, 3) - .5f) * (_gazeAt == "camera" ? .015f : .07f);
+        int interval = Tick / 60;
+        int look = Tick % 60 < 12 + 32 * Hash(interval, 4) ? interval : interval + 1;
+        var fixation = want + new Vector3(Hash(look, 1) - .5f, (Hash(look, 2) - .5f) * .6f, Hash(look, 3) - .5f) * (_gazeAt == "camera" ? .015f : .07f);
 
         Aim(Climber.Neck, _gaze, .35f, .5f);
         Aim(Climber.Head, _gaze, .62f, .6f);
-        Aim(Climber.EyeL, eyes, 1, .42f);
-        Aim(Climber.EyeR, eyes, 1, .42f);
+        // A saccade takes a few ticks. Converge on the lens when she meets our eyes.
+        _eyes = Vector3.Normalize(Vector3.Lerp(_eyes, fixation, .52f));
+        var convergence = (_gazeAt == "camera" ? .5f : 0) *
+            ((Dress.World(_bones, Climber.EyeL) * _place).Translation - (Dress.World(_bones, Climber.EyeR) * _place).Translation);
+        Aim(Climber.EyeL, _eyes - convergence, 1, .42f);
+        Aim(Climber.EyeR, _eyes + convergence, 1, .42f);
         _head = (Dress.World(_bones, Climber.Head) * _place).Translation + new Vector3(0, .06f, 0);
     }
 
+    private Vector3 _eyes;
+    private float _gust;
     private string _gazeAt = "far";
     private static float Hash(int a, int b) => Peak.Pick(new(a * 1.37f, 0, b * 2.11f), 77);
 
@@ -757,6 +784,46 @@ public sealed class ProjectGame : CommandGame
     }
 
     // ---- Camera and face
+
+    // Layer short reactions over the slower expression changes, on the same clock as the body.
+    private void React()
+    {
+        ref float Shape(string name) => ref _shapes[Climber.Model.FindMorph(name)];
+        float phase = _breath - Floor(_breath);
+        float inhale = Ease(0, .26f, phase) * Ease(.52f, .33f, phase);
+        float exhale = Ease(.39f, .63f, phase) * Ease(.93f, .68f, phase);
+        float strain = Shape("mouthPressLeft") / .45f;
+        float smile = Shape("mouthSmileLeft");
+        float air = (.035f + .13f * _effort) * (1 - strain) * (1 - .75f * smile);
+        Shape("jawOpen") += air * (.48f * inhale + exhale);
+        Shape("mouthShrugLower") += .38f * air * exhale;
+        Shape("noseSneerLeft") += .08f * inhale * _effort;
+        Shape("noseSneerRight") += .07f * inhale * _effort;
+
+        // Lids follow the vertical component of the eye rotation relative to the skull.
+        var up = Vector3.Transform(Vector3.UnitY, Spun(_bones, Climber.Head) * Quaternion.Inverse(Rests[Climber.Head]));
+        float pitch = Vector3.Dot(Vector3.TransformNormal(up, _place), _eyes);
+        float wind = -Vector3.Dot(Weather.Wind(Tick).At(_head), _eyes) * Gale();
+        _gust = float.Lerp(_gust, Ease(3, 10, wind), .085f);
+        // A quick protective blink when the glare hits, then another as she looks down.
+        float glare = Ease(132, 136, _sceneTick) * Ease(151, 140, _sceneTick);
+        float glance = Ease(232, 236, _sceneTick) * Ease(246, 238, _sceneTick);
+        float blink = Max(Shape("eyeBlinkLeft"), Max(glare, glance));
+        Shape("eyeBlinkLeft") = Shape("eyeBlinkRight") = blink;
+        float open = 1 - blink;
+        Shape("eyeLookDownLeft") = Shape("eyeLookDownRight") = .55f * Ease(0, -.42f, pitch) * open;
+        Shape("eyeLookUpLeft") = Shape("eyeLookUpRight") = .38f * Ease(0, .42f, pitch) * open;
+        float squint = .21f * _gust * (1 - Shape("eyeWideLeft") * 3);
+        Shape("eyeSquintLeft") = Min(1, Shape("eyeSquintLeft") + squint) * open;
+        Shape("eyeSquintRight") = Min(1, Shape("eyeSquintRight") + .82f * squint) * open;
+        Shape("eyeWideLeft") *= open;
+        Shape("eyeWideRight") *= open;
+        Shape("cheekSquintLeft") += .11f * _gust;
+        Shape("cheekSquintRight") += .09f * _gust;
+
+        // One corner lifts first as she begins to smile.
+        Shape("mouthSmileRight") *= .62f + .38f * Ease(.14f, .67f, smile);
+    }
 
     private void Film(PlayerCommand command, Vector3 feet)
     {
@@ -810,6 +877,7 @@ public sealed class ProjectGame : CommandGame
         Array.Clear(_shapes);
         for (int i = 0; i < _shapes.Length; i++) _shapes[i] = Climber.Model.MorphDefaults[i];
         _face.Evaluate(_shapes);
+        React();
 
         var pose = _camera.Pose;
         if (_camera.Shot == shot)
@@ -899,6 +967,7 @@ public sealed class ProjectGame : CommandGame
                 ["face"] = new JsonObject
                 {
                     ["expression"] = _face.Expression, ["smile"] = Q(Shape("mouthSmileLeft")), ["wonder"] = Q(Shape("browInnerUp")), ["blink"] = Q(Shape("eyeBlinkLeft")), ["strain"] = Q(Shape("browDownLeft")),
+                    ["jaw"] = Q(Shape("jawOpen")), ["smileRight"] = Q(Shape("mouthSmileRight")), ["down"] = Q(Shape("eyeLookDownLeft")),
                 },
                 ["scene"] = new JsonObject { ["tick"] = _sceneTick, ["seen"] = _sceneDone, ["takeovers"] = _takeovers, ["returning"] = _takeover >= 0 },
                 ["flag"] = new JsonObject { ["raised"] = Q(Raised), ["up"] = _flagTick > 0 },
@@ -919,7 +988,8 @@ public sealed class ProjectGame : CommandGame
         Matrix4x4.Decompose(_placeBefore, out _, out var from, out var a);
         Matrix4x4.Decompose(_place, out _, out var to, out var b);
         var place = Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(from, to, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(a, b, blend));
-        return (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend), blend, new(_bonesBefore, _bones, _shapesBefore, _shapes, place, float.Lerp(_focusBefore, _focus, blend), _head));
+        return (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend), blend,
+            new(_bonesBefore, _bones, _shapesBefore, _shapes, place, float.Lerp(_focusBefore, _focus, blend), Vector3.Lerp(_headBefore, _head, blend)));
     }
 }
 

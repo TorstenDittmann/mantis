@@ -216,10 +216,12 @@ internal sealed class Maker
         return Sheet(look, At, columns, rows, out_, (u, v) => new Vector2(u * l, -v * h) + shift, (u, v) => color?.Invoke(corner + along * u + up * v) * c ?? c);
     }
 
+    /// <summary>A sheet of the plain copy has a third of its columns. A stone with fewer than these would be left with two and one row, and that is flat: it is gone, and one sees what lies behind it.</summary>
+    private const int Fewest = 12;
     /// <summary>A stone from a river: a ball that has been squeezed, with flat places and soft corners.</summary>
     public Maker Stone(Look look, Vector3 at, Vector3 size, float turn = 0, float angular = .5f, Vector3? tint = null, int sides = 20)
     {
-        if (Spare) sides = Math.Max(10, sides * 3 / 4); int seed = ++_count * 23; Span<Vector4> cuts = stackalloc Vector4[9]; for (int i = 0; i < 9; i++) { float a = Dice(seed + i, 1) * MathF.Tau, h = Dice(seed + i, 2) * 2 - 1, r = MathF.Sqrt(1 - h * h); cuts[i] = new(r * MathF.Cos(a), h, r * MathF.Sin(a), .72f + .25f * Dice(seed + i, 3)); }
+        if (Coarse) sides = Math.Max(sides, Fewest); if (Spare) sides = Math.Max(10, sides * 3 / 4); int seed = ++_count * 23; Span<Vector4> cuts = stackalloc Vector4[9]; for (int i = 0; i < 9; i++) { float a = Dice(seed + i, 1) * MathF.Tau, h = Dice(seed + i, 2) * 2 - 1, r = MathF.Sqrt(1 - h * h); cuts[i] = new(r * MathF.Cos(a), h, r * MathF.Sin(a), .72f + .25f * Dice(seed + i, 3)); }
         var flat = cuts.ToArray(); var rot = Matrix4x4.CreateRotationY(turn); float tone = .8f + .4f * Dice(seed, 5);
         Vector3 At(float u, float v)
         {
@@ -238,7 +240,7 @@ internal sealed class Maker
             float a = u * MathF.Tau, b = (v - .5f) * MathF.PI; var d = new Vector3(MathF.Cos(b) * MathF.Cos(a), MathF.Sin(b), MathF.Cos(b) * MathF.Sin(a)); float r = MathF.Pow(MathF.Pow(MathF.Abs(d.X), square) + MathF.Pow(MathF.Abs(d.Y), square) + MathF.Pow(MathF.Abs(d.Z), square), -1 / square);
             var p = d * r; p *= new Vector3(1 + .06f * Wave(p.Z * 1.4f + seed, p.Y, 35), 1 + .05f * Wave(p.X * 1.5f, p.Z * 1.5f + seed, 36), 1 + .10f * Wave(p.X * 1.4f, seed + p.Y, 37)); p *= 1 + .018f * Wave(p.X * 5 + p.Y * 3, p.Z * 5 + seed, 38); if (worn != null && p.Y > .3f) p.Y -= worn(p); return at + Vector3.Transform(p * size / 2, rot);
         }
-        int many = sides > 0 ? sides : size.X * size.Z > 1.2f || worn != null ? 60 : 36; if (Spare) many = Math.Max(14, many * 5 / 8); return Sheet(look, At, many, many * 4 / 7, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(tint ?? Vector3.One, .4f + .6f * v), (u, v, n) => { var o = At(u, v) - at; return v is < .001f or > .999f ? new(0, v - .5f, 0) : Vector3.Dot(n, o) < 0 ? -n : n; });
+        int many = sides > 0 ? sides : size.X * size.Z > 1.2f || worn != null ? 60 : 36; if (Coarse) many = Math.Max(many, Fewest); if (Spare) many = Math.Max(14, many * 5 / 8); return Sheet(look, At, many, many * 4 / 7, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(tint ?? Vector3.One, .4f + .6f * v), (u, v, n) => { var o = At(u, v) - at; return v is < .001f or > .999f ? new(0, v - .5f, 0) : Vector3.Dot(n, o) < 0 ? -n : n; });
     }
 
     /// <summary>Something turned on a wheel or a lathe: radius and height from bottom to top. It may go inside again.</summary>

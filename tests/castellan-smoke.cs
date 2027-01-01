@@ -1,7 +1,6 @@
 // WORLD-11. Raise three castles on the CPU and let the knight take the crown of the third, then again in the web export.
 // Every tick must have the same state, so a seed gives the same castle and the same way through it in WebAssembly.
 // Usage: dotnet run tests/castellan-smoke.cs [-- --headless | --out DIR]
-// CI motion (Castellan): Raise three castles from their seeds and take a crown, and match every tick in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -38,11 +37,7 @@ return await Check.Run(async () =>
     var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 960, Height = 540 } });
     page.SetDefaultTimeout(600000);
     var errors = Browser.Errors(page);
-    await page.GotoAsync($"{server.Url}?tick=2350&capture=1");
-    await page.WaitForSelectorAsync("body[data-ready], #notice.error");
-    Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
-    var picture = await Browser.Frame(page);
-    if (args is ["--out", var output]) File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(output).FullName, "castellan-web.png"), picture.Png());
+    await Browser.OpenReplay(page, server.Url, args, 2350, "castellan-web.png");
     var web = JsonNode.Parse(await page.EvaluateAsync<string>("""
         async last => {
             const runtime = getDotnetRuntime(0)
