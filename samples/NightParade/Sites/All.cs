@@ -69,6 +69,7 @@ internal static partial class All
         WetWoman,
         Whale,
         Harbour, Tower,
+        Strandways,
         Boiler,
         Wreck, Kite,
     ];
