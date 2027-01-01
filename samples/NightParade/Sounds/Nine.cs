@@ -23,10 +23,10 @@ internal sealed class Nine
     public void Tick(ProjectGame w)
     {
         Now.Clear(); if (_tick++ % 60 == 0) _here = Far(w.Hunter.Feet, LongWind.Home.At) < 150; if (w.Rival != null) return;
-        string? end = w.Fact("hunt.tengu"); bool over = end is "killed" or "bound" or "settled"; Prays(w, over);
+        bool over = w.Fact("hunt.tengu") is "killed" or "bound" or "settled"; string end = Folk.Answers.How(w, "tengu"); Prays(w, over);
         if (!_here || w.Hour is < Out or > In || --_next > 0) return;
-        if (!over) Whisper(w); else if (end == "killed") { Now.Add(("broom", Yard(-1.5f, 9.5f, .1f), _dice.Range(.35f, .55f))); _next = _dice.Next(0, 5) == 0 ? _dice.Next(600, 1300) : _dice.Next(170, 230); }
-        else if (end == "bound") { float same = _dice.Range(.8f, .95f); Now.Add(("broom", Yard(-7, 8.5f, .1f), same)); Now.Add(("broom", Yard(7, 8.5f, .1f), same)); _next = 96; }
+        if (!over) Whisper(w); else if (end == "") return; else if (end == "killed") { if (LongWind.Sweeps(w, 7) is { } one) Now.Add(("broom", one, _dice.Range(.35f, .55f))); _next = _dice.Next(0, 5) == 0 ? _dice.Next(600, 1300) : _dice.Next(170, 230); }
+        else if (end == "bound") { float same = _dice.Range(.8f, .95f); if (LongWind.Sweeps(w, 0) is { } one) Now.Add(("broom", one, same)); if (LongWind.Sweeps(w, 6) is { } other) Now.Add(("broom", other, same)); _next = 96; }
         else Argue();
     }
 
@@ -48,8 +48,8 @@ internal sealed class Nine
 
     private void Argue()
     {
-        // Three places, and in each of them two who do not wait until the other has finished.
-        int place = _turn % 3, man = _turn / 3 & 1; _turn++; var at = place switch { 0 => Yard(-3.3f, 15, 1.55f), 1 => Yard(3.7f, 14.2f, 1.55f), _ => Yard(.3f, 8.6f, 1.5f) };
+        // Four places, and in each of them two who do not wait until the other has finished.
+        int place = _turn % 4, man = _turn / 4 & 1; _turn++; var at = place switch { 0 => Yard(-3.3f, 15, 1.55f), 1 => Yard(3.7f, 14.2f, 1.55f), 2 => Yard(.3f, 8.6f, 1.5f), _ => .5f * (LongWind.Mat(5) + LongWind.Mat(6)) + new Vector3(0, .8f, 0) };
         Now.Add((man == 0 ? "argue-high" : "argue-low", at + new Vector3(man == 0 ? -.5f : .5f, 0, 0), _dice.Range(.65f, 1))); _next = _turn % 17 == 0 ? _dice.Next(280, 620) : 52;
         // Two have brooms and have begun on the same stones from both sides.
         if (_turn % 2 == 0) Now.Add(("broom", Yard(man == 0 ? -.6f : 1.2f, 8.6f, .1f), _dice.Range(.7f, 1)));
