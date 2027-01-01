@@ -41,18 +41,19 @@ internal static class Reasons
             if (w.Fact("mill.drawing") == "") yield return new("mill.drawing", mill.On(Drawn.X, Drawn.Y, Drawn.Z + .02f), "Look at the drawing", g => { g.Facts["mill.drawing"] = "1"; g.Cue("paper", g.Hunter.Eyes, .5f); g.Tell("A child has drawn it. She bows, and the green one has to bow too. Its head is a bowl, and the water runs out.", 420); }) { Reach = 2.6f };
             if (w.Hunter.Health < 100) yield return new("mill.kettle", mill.On(Farmhouse.Fire.X, Farmhouse.Raised + .46f, Farmhouse.Fire.Z), "Drink from the kettle", g => { g.Hunter.Health = 100; g.Cue("pour", g.Hunter.Eyes, .7f); g.Cue("gulp", g.Hunter.Eyes, .5f); g.Tell("Barley, roasted nearly black. It goes down into your fingers, and nothing hurts any more.", 300); }) { Reach = 2.3f };
         }
-        var bath = Rooms.All[0]; if (!Warms(w) && Near(feet, bath.At with { Y = feet.Y }, 7)) yield return new("bath.stone", bath.On(Bundle.X, Bundle.Y + .12f, Bundle.Z), "Put a hot stone into your sleeve", g => { g.Facts["stone.warm"] = Stays.ToString(); g.Cue("stone", g.Hunter.Eyes, .5f); g.Cue("cloth", g.Hunter.Eyes, .7f); g.Tell("Each house takes one home at night. As long as it is warm, the snow does not get into your hands.", 360); }) { Reach = 2.2f };
+        var bath = Rooms.All[0]; if (Near(feet, bath.At with { Y = feet.Y }, 7)) yield return new("bath.basket", bath.On(Rooms.Hers.X, Rooms.Hers.Y, Rooms.Hers.Z), "Look into the grey basket", g => { g.Cue("cloth", g.Hunter.Eyes, .4f); bool first = g.Fact("bath.basket") == ""; g.Facts["bath.basket"] = "1"; g.Tell(first ? "A white robe, folded small. The dust on it lies as thick as snow, and all the other baskets are wiped each evening." : "The white robe. Nobody has come back for it.", first ? 420 : 240); }) { Reach = 2.0f };
+        if (!Warms(w) && Near(feet, bath.At with { Y = feet.Y }, 7)) yield return new("bath.stone", bath.On(Bundle.X, Bundle.Y + .12f, Bundle.Z), "Put a hot stone into your sleeve", g => { g.Facts["stone.warm"] = Stays.ToString(); g.Cue("stone", g.Hunter.Eyes, .5f); g.Cue("cloth", g.Hunter.Eyes, .7f); g.Tell("Each house takes one home at night. As long as it is warm, the snow does not get into your hands.", 360); }) { Reach = 2.2f };
     }
 
     /// <summary>At the lamp lighter's, where three jars stand on the bench.</summary>
     public static void Oil(ProjectGame g) { g.Facts["lamp.oil"] = "1"; g.Cue("pour", g.Hunter.Eyes, .8f); g.Tell("Good oil, the one for feast days. The next time you throw your lantern, it burns twice as hot.", 340); }
 
-    /// <summary>"reasons:oil", "reasons:stone", "reasons:drawing" and "reasons:kettle" stand before each of them.</summary>
+    /// <summary>"reasons:oil", "reasons:stone", "reasons:basket", "reasons:drawing" and "reasons:kettle" stand before each of them.</summary>
     private static float _tilt;
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         string which = words.Length > 1 ? words[1] : "oil"; var a = Three.All[0];
-        var (home, from, to) = which switch { "stone" => (Rooms.All[0], new Vector3(1.0f, .6f, 1.65f), Bundle), "drawing" => (Homestead.Mill, new(.30f, Farmhouse.Raised, -1.35f), Drawn), "kettle" => (Homestead.Mill, new(-.30f, Farmhouse.Raised, 1.75f), Farmhouse.Fire), _ => (a.Home, new Vector3(a.Edge + .85f, Dwelling.Earth, -.30f), new Vector3(a.Edge + Feast.X, 1.1f, -a.Z + Feast.Z)) };
+        var (home, from, to) = which switch { "stone" => (Rooms.All[0], new Vector3(1.0f, .6f, 1.65f), Bundle), "basket" => (Rooms.All[0], Rooms.Hers with { X = Rooms.Hers.X + 1.15f, Y = .6f }, Rooms.Hers), "drawing" => (Homestead.Mill, new(.30f, Farmhouse.Raised, -1.35f), Drawn), "kettle" => (Homestead.Mill, new(-.30f, Farmhouse.Raised, 1.75f), Farmhouse.Fire), _ => (a.Home, new Vector3(a.Edge + .85f, Dwelling.Earth, -.30f), new Vector3(a.Edge + Feast.X, 1.1f, -a.Z + Feast.Z)) };
         // "reasons:stone:door" and so on: the first look into the room, one step behind the threshold.
         if (words.Contains("door")) (from, to) = which switch { "stone" => (new Vector3(.45f, .3f, Rooms.All[0].Room.Z - .45f), new Vector3(.9f, 1.3f, 0)), "oil" => (new(a.Left + .5f, Dwelling.Earth, a.Z - .45f), new(a.Left + .7f, 1.3f, -a.Z)), _ => (new(-.42f, Farmhouse.Raised, Farmhouse.Z + .55f), new(.3f, 1.5f, -Farmhouse.Z)) };
         var at = home.On(from.X, from.Y, from.Z); var way = home.On(to.X, 0, to.Z) - home.On(from.X, 0, from.Z); _tilt = -Atan2(from.Y + 1.55f - to.Y, new Vector2(way.X, way.Z).Length()); return (at, Atan2(-way.X, -way.Z));
