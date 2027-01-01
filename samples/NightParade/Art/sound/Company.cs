@@ -1,0 +1,46 @@
+using static System.Math;
+using static Tapes;
+
+/// <summary>What people do with their weight: two swordsmen who lose it for a moment, nine monks who have their voices back, a house that stands over the tide, and the hold of a ship that will not sail again.</summary>
+static class Company
+{
+    private static double[] T(int id, double from = 0, double length = 1e6) => Mono(id, from, length);
+
+    public static void Make(Book book)
+    {
+        // One foot goes back and catches everything, the sole drags after it, and the cloth arrives last.
+        double[] catches = [.44, 1.74, .84, 1.74, .44];
+        book.Takes("stagger", 5, (k, d) => Rows(.95, (T(575313, catches[k], .85).Speed(d.Between(.78, .92)).High(55).Low(5200).Fade(.002, .25).Even(), 1, 0), (T(452633, 4.0 + 7.3 * k, .5).Speed(.8).High(200).Low(4800).Swell(.05, .25).Even(), .30, .08)), -25, 4);
+        // The breath that a blow presses out of somebody. He did not want to give it away.
+        double[] pressed = [78.65, 82.40, 85.90, 88.50, 95.40];
+        book.Takes("pressed", 5, (k, d) => T(444726, pressed[k] - .02, .75).Speed(d.Between(.88, .95)).High(110).Low(5200).Fade(.004, .3).Even(), -18, 4);
+        // The blade loses its line: it slides along something, turns over in the hand, and rings a little too long.
+        (int Id, double At, double Long)[] slides = [(585245, .18, .9), (585241, .08, .8), (342392, .02, 1.3), (585245, .18, .9)];
+        book.Takes("steel_drops", 4, (k, d) => Rows(1.5, (T(slides[k].Id, slides[k].At, slides[k].Long).Speed(k == 3 ? .68 : d.Between(.78, .90)).High(260).Low(9000).Fade(.002, .4).Even(), 1, 0), (T(342392, .05, 1.2).Speed(new[] { .62, .70, .55, .66 }[k]).High(300).Low(5200).Swell(.08, .7).Even(), .35, .06)), -14, 4);
+
+        // Nine men behind a wall of wood. No word comes through, only that they say it together, and that one of them is always a little late.
+        book.Bed("bed_sutra", 1, d =>
+        {
+            var a = T(149093, 4, 48).High(90).Low(1500).Even(); var y = Rows(44, (a, 1, 0), (T(149093, 52, 50).Speed(.94).High(90).Low(1300).Even(), .7, 0), (T(149093, 30, 46).Speed(.89).High(80).Low(1100).Even(), .55, 0));
+            return new Stereo(y, (double[])y.Clone()).Weave(4).L;
+        }, -22, 2);
+
+        // Under a floor on stilts the sea has a room of its own, and the boards say when it is full.
+        book.Bed("bed_isa", 1, d =>
+        {
+            var sea = T(571022, 16, 46).High(70).Low(3200).Even(); var y = Dsp.New(44).Mix(sea, 0, 1); double[] creaks = [3, 9.5, 20, 33];
+            for (int i = 0; i < 4; i++) y.Mix(T(452107, 20 + 31 * i, 1.6).Speed(.8).High(120).Low(2200).Swell(.3, .6).Even(), creaks[i] + d.Between(0, 2), .22);
+            return new Stereo(y, (double[])y.Clone()).Weave(4).L;
+        }, -28, 2);
+        // The hold of a ship that lies on dry land. Its ribs settle a little further every year, and the wind comes in between the planks and through the grating.
+        book.Bed("bed_hold", 1, d =>
+        {
+            var y = Dsp.New(44).Mix(T(212076, 30, 46).High(60).Low(1700).Even(), 0, .7); double[] groans = [3, 13, 24, 34];
+            for (int i = 0; i < 4; i++) y.Mix(T(452107, 44 + 31 * i, 3.2).Speed(.62).High(45).Low(1500).Swell(.6, 1.2).Even(), groans[i] + d.Between(0, 2), .75);
+            return new Stereo(y, (double[])y.Clone()).Weave(4).L;
+        }, -24, 2);
+        // A pump of wood and leather: the bar goes down, something below it draws breath, and the water is late.
+        double[] strokes = [1.42, 5.27, 7.07, 9.77], bars = [1.0, 3.6, 6.2, 8.6];
+        book.Takes("pump_stroke", 4, (k, d) => Rows(1.5, (T(515292, strokes[k], 1.15).Speed(d.Between(.74, .80)).High(90).Low(2600).Swell(.05, .4).Even(), 1, 0), (T(444793, bars[k], .9).Speed(.8).High(90).Low(3000).Swell(.06, .4).Even(), .7, .02)), -20, 4);
+    }
+}
