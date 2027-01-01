@@ -10,7 +10,7 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
     float ash = (1. - smoothstep(.028, .046, max(i.color.r, max(i.color.g, i.color.b)) - min(i.color.r, min(i.color.g, i.color.b)))) * i.color.a;
     // The weight of the path is a ramp up to the middle of the way, so the shader knows where the wheels went. Its edge comes and goes.
     // In the south few walk, and the grass takes back the sides of the way.
-    float farm = south * (1. - ash), way = share.z / max(1. - share.w, .02), trod = smoothstep(.20 + .20 * farm, .34 + .16 * farm, way + .30 * (mid - .5) + .16 * (fine - .5)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
+    float farm = south * (1. - ash) * smoothstep(260., 320., length(off)), way = share.z / max(1. - share.w, .02), trod = smoothstep(.20 + .20 * farm, .34 + .16 * farm, way + .30 * (mid - .5) + .16 * (fine - .5)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
     float side = (way - .80 + .012 * (cloud(p.xz * .5) - .5)) / .055, rut = exp(-side * side) * smoothstep(.30, .50, cloud(p.xz * .17 + 9.) + .2), damp = smoothstep(.42, .58, cloud(p.xz * .31 + 5.));
     // Moss creeps out of its beds in tongues.
     float creep = smoothstep(.48, .56, mid + .22 * (fine - .5)) * smoothstep(.30, .46, cloud(p.xz * .19 + 2.1)) * .85 * share.x; share.x -= creep; share.y += creep;
