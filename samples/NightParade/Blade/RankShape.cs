@@ -9,6 +9,8 @@ namespace MantisProject.Blade;
 internal readonly record struct RankPose(Vector3 Feet, Vector3 Ahead, float Up, float Level, float Reach, float Lean, float Sway, float Step, Vector3 Aim)
 {
     public static RankPose Between(in RankPose a, in RankPose b, float t) => new(Vector3.Lerp(a.Feet, b.Feet, t), Turn(a.Ahead, b.Ahead, t), float.Lerp(a.Up, b.Up, t), float.Lerp(a.Level, b.Level, t), float.Lerp(a.Reach, b.Reach, t), float.Lerp(a.Lean, b.Lean, t), float.Lerp(a.Sway, b.Sway, t), float.Lerp(a.Step, b.Step, t), Turn(a.Aim, b.Aim, t));
+    /// <summary>Hit, it bends to where the steel went, see <see cref="Give"/>.</summary>
+    public RankPose Gives(Vector3 push) => push == default ? this : this with { Lean = Lean + .34f * Vector3.Dot(push, Ahead), Sway = Sway + .34f * Vector3.Dot(push, new(-Ahead.Z, 0, Ahead.X)), Feet = Feet + push * .06f };
     private static Vector3 Turn(Vector3 a, Vector3 b, float t) { var m = Vector3.Lerp(a, b, t); return m.LengthSquared() > 1e-6f ? Vector3.Normalize(m) : b; }
 }
 
