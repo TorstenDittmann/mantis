@@ -93,7 +93,7 @@ internal sealed class Grave
         if (w.Fact("grave.read") == "") yield return new("grave.read", On(0, .80f, .04f), "Read the board", g => { g.Facts["grave.read"] = "1"; g.Tell("She came back by herself every time.", 260); }) { Reach = 2.8f };
         else if (Taken(w)) yield return new("grave.back", On(0, .60f, .06f), "Put the paper back", g => { if (g.Charms > 0) g.Charms--; g.Facts["grave.paper"] = ""; g.Cue("paper", On(0, .6f, .06f), .6f); g.Cue("bell", On(0, .6f, .06f), .2f); }) { Reach = 2.6f };
         else yield return new("grave.paper", On(0, .60f, .06f), "Take the paper out of the cord", g => { g.Charms++; g.Facts["grave.paper"] = "taken"; g.Cue("paper", On(0, .6f, .06f), .6f); g.Cue("whine", g.Dog.Feet, .6f); }) { Reach = 2.4f };
-        if (n.Now == Does.Home && !Taken(w) && !Rested(w) && Far(dog.Feet, At) < 4) yield return new("grave.sit", Beside + new Vector3(0, .15f, 0), "Sit down beside him", g =>
+        if ((n.Now == Does.Home || n.Now == Does.Goes && Far(n.Feet, At) > 12) && !Taken(w) && !Rested(w) && Far(dog.Feet, At) < 4) yield return new("grave.sit", Beside + new Vector3(0, .15f, 0), "Sit down beside him", g =>
         {
             var m = Of(g); (m._sat, m._stood) = (0, g.Hunter.Feet);
         }) { Reach = 2.8f };

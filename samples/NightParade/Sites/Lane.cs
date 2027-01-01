@@ -14,6 +14,8 @@ internal static partial class All
         // What it shows of the pond, at the channel in the street, and of the light on the road to the mill.
         Waded = new("waded") { At = () => Homes.Momiji.On(40, 0), Reach = 180, Ahead = 200, Parts = Folk.Waded.Parts, Tick = Folk.Waded.Tick, Forget = Folk.Waded.Forget, Draw = Folk.Waded.Draw, Stage = Folk.Waded.Stage },
         Dimmed = new("dimmed") { At = () => Yokai.Walker.At(100), Reach = 300, Ahead = 220, Parts = Folk.Dimmed.Parts, Draw = Folk.Dimmed.Draw, Stage = Folk.Dimmed.Stage },
+        // What it shows of the house to let, in the paper of its windows.
+        Pasted = new("pasted") { At = () => Homes.Momiji.On(33, 0), Reach = 200, Ahead = 200, Parts = Folk.Pasted.Parts, Draw = Folk.Pasted.Draw, Stage = Folk.Pasted.Stage },
         // The yard of the monastery by day, before and after the one on the roof. LongWind draws them, this is only the place to look from.
         Argued = new("argued") { At = () => Homes.LongWind.Home.At, Stage = Folk.Argued.Stage },
         Snowed = new("snowed") { At = () => Pass.BathYard.On(12, -6), Reach = 240, Ahead = 180, Parts = Folk.Shovelled.Parts, Tick = Folk.Shovelled.Tick, Forget = Folk.Shovelled.Forget, Draw = Folk.Shovelled.Draw, Stage = Folk.Shovelled.Stage },
