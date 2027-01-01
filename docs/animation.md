@@ -73,13 +73,13 @@ pose.SetLocal(local);
 
 ## Skin on the GPU
 
-Create the pose with `rig.CreatePose(SkinningMode.Gpu)`, or set `pose.Mode` later. Sampling then computes only the joint palette on the CPU. Each mesh part keeps its bind vertices and weights on the GPU, and a compute pass writes the deformed vertices once per frame for every pose whose palette changed. Nothing else changes in your draw code.
+Create the pose with `rig.CreatePose(SkinningMode.Gpu)`, or set `pose.Mode` later. Sampling then computes only the joint palette on the CPU. Each mesh part keeps its bind vertices and weights on the GPU, and a compute pass writes the deformed vertices once per frame for every pose in view whose palette changed. Nothing else changes in your draw code.
 
 - [Morph targets](faces.md) are blended in the same pass before the skeleton. A pose uploads one weight per shape.
 - A pose sampled to the same palette and weights as the previous frame is not deformed or uploaded again.
-- Bounds are conservative: each joint keeps the bind-space box of the vertices it influences, and the pose box is the union of those boxes under the palette. Culling uses these bounds for the camera, every sun cascade and local shadow faces. A skin that no pass can see is not deformed until it becomes visible.
+- Bounds are conservative: each joint keeps the bind-space box of the vertices it influences, and the pose box is the union of those boxes under the palette. Culling uses these bounds for the camera, camera views, live reflections, every sun cascade and local shadow faces. A skin that no pass can see uploads no palette and is not deformed until it becomes visible, and a new one has no deformed vertex buffer until then. [Prepare](pipeline-cache.md) still deforms the whole scene behind a loading screen.
 - GPU-skinned meshes always count as moving shadow casters, so [cached cascades](sun-shadows.md#cache-static-casters) redraw them every frame while static casters stay cached.
-- Picking, geometry audits and `GpuSkin.Deformed()` use a CPU copy computed only on request. Temporal antialiasing keeps the previous deformed buffer for motion vectors.
+- Picking, geometry audits and `GpuSkin.Deformed()` use a CPU copy computed only on request. Temporal antialiasing keeps the previous deformed buffer for motion vectors. In the frame a character comes into view it has none, so its motion vectors hold its placement's and the camera's motion without the clip's.
 - The CPU mode is the reference. Use it when a game reads deformed vertices every frame.
 
 ### Share parts between characters
