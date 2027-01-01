@@ -48,8 +48,8 @@ internal sealed class Follower(ProjectGame game, int seed)
 
     private PlayerCommand Does(Tale.Goal goal)
     {
-        var h = game.Hunter; int beat = (int)(game.Tick % 30); int open = goal.Do.IndexOf('['); string key = open >= 0 ? goal.Do[(open + 1)..goal.Do.IndexOf(']')] : ""; PlayerButtons press = key switch { "look" => Interact, "scroll" => Reload, "fire" => Fire, "dog" => Vault, "charm" => Use, "rope" or "lamp" => Prone, "low" => Crouch, _ => goal.Do.Contains(" low") ? Crouch : None };
-        PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch || goal.Do.Contains("Hold") ? c with { Held = c.Held | press, Pressed = goal.Do.Contains("Hold") && game.Tick % 240 == 0 ? press : c.Pressed } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
+        var h = game.Hunter; int beat = (int)(game.Tick % 30); int open = goal.Do.IndexOf('['); string key = open >= 0 ? goal.Do[(open + 1)..goal.Do.IndexOf(']')] : ""; PlayerButtons press = key switch { "look" => Interact, "scroll" => Reload, "fire" => Fire, "dog" => Vault, "charm" => Use, "rope" or "lamp" => Prone, "low" => Crouch, "guard" when goal.Do.Contains("hold ") => Aim, _ => goal.Do.Contains(" low") ? Crouch : None };
+        PlayerCommand Press(PlayerCommand c) => press == None ? c : press == Crouch || goal.Do.Contains("Hold") || key == "guard" && goal.Do.Contains("hold ") ? c with { Held = c.Held | press, Pressed = goal.Do.Contains("Hold") && game.Tick % 240 == 0 ? press : c.Pressed } : beat == 0 ? c with { Held = c.Held | press, Pressed = c.Pressed | press } : c;
         if (goal.Id == "temple.strike") { bool lifts = Coast.Choir.Of(game).Lifts; if (!lifts) _saw = 0; else if (++_saw == 14) return new(Held: Interact, Pressed: Interact); return default; } // It sees the bell lift.
         if (key == "guard" && Coast.Skiff.Of(game).Aboard) return _hands.Think(); // The boat hook needs hands that see a ladle come up.
         if (Coast.Mine.Of(game) is { Aboard: true } mine) return Sculls(goal, mine, Press);
