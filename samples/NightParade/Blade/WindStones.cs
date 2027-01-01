@@ -21,6 +21,19 @@ internal static class WindStones
     private static readonly Vector3 Root = new(-489.5f, 55.2f, -167.5f), Tip = new(-477.2f, 51.0f, -180.2f); private const float Tongue = 2.0f;
     public static Vector3 Middle => On(2); private static Vector3 On(int i) => new(Stones[i].X, Stones[i].Top, Stones[i].Z);
     internal static Vector3 Spot(int i) => i < 0 ? Tip : On(i);
+    /// <summary>Whoever has stepped a hand too far to the side of the tongue stands on a slope that nobody climbs. There one pulls oneself up again, and whoever runs is over it before that.</summary>
+    internal static void Tick(ProjectGame w)
+    {
+        var h = w.Hunter; var p = h.Feet; if (!Close(p.X, p.Z) || h.Act != Act.Ready || h.Leaping || h.Grips || h.Roped) return; var (off, along) = Beside(p.X, p.Z); float top = Mix(Root.Y, Tip.Y, along);
+        if (along is < .1f or > .99f || off < Tongue - 1.1f || off > Tongue + 1.6f || p.Y > top - .18f || p.Y < top - 2.2f || p.Y > Ground.Height(p.X, p.Z) + .1f) return;
+        var on = Vector3.Lerp(Root, Tip, along); var q = p + Scale(Unit(Flat(on - p)), .035f); h.Feet = q with { Y = MathF.Max(p.Y, Ground.Height(q.X, q.Z)) };
+    }
+    /// <summary>The way down for whoever stands out there and has seen enough: from stone to stone. Null where one can walk again.</summary>
+    internal static (string Do, Vector3 At)? Down(Vector3 feet)
+    {
+        if (!Close(feet.X, feet.Z) || Length(Flat(feet - Tip)) < 3 || feet.Y < Stones[^1].Top - 1.5f || From(feet) > 1.5f && feet.Y <= Ground.Floor(feet) + .5f) return null;
+        for (int i = 0; i < Stones.Length; i++) if (Stones[i].Top < feet.Y - .6f) return ("[leap] Run and leap down to the next stone", On(i)); return null;
+    }
     /// <summary>The next leap on the way to the papers, from wherever one stands: out on the tongue, then down from one stone to the next. The papers lie on the third.</summary>
     public static (string Do, Vector3 At) Onward(Vector3 feet)
     {

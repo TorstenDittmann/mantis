@@ -130,6 +130,12 @@ internal static partial class Roots
         }
         return !Is(w, "read") ? ("[look] Read the board at the head of the grave", In(Head) + new Vector3(0, 1.1f, .05f)) : !Is(w, "called") ? ("[look] Read the nineteen names aloud", In(Head) + new Vector3(.55f, .9f, .1f)) : null;
     }
+    /// <summary>For whoever hangs on the rope below the branch.</summary>
+    internal static IEnumerable<Handle> AtBough(ProjectGame w)
+    {
+        if (!w.Hunter.Hanging || w.Hunter.Over.Id != "bough") yield break;
+        yield return new("roots.threads", Tied, "Look at the threads", g => { g.Facts["roots.threads"] = "1"; g.Cue("cloth", Tied, .4f); g.Tell("Nineteen threads, each tied with another knot. The lowest is as high as a child can climb on the shoulders of a child.", 420); }) { Reach = 2.0f };
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var p = w.Hunter.Feet - Middle; if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land - 2) yield break; bool over = Over(w); if (Hunted(w)) yield break;
