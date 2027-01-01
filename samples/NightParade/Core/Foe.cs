@@ -37,6 +37,14 @@ internal abstract class Foe(int bones)
     public virtual Vector3? Lurks => null;
     public virtual Vector3 Head => Body[0].B;
     public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
+    /// <summary>How far its body gives way to a cut, see <see cref="Blade.Give"/>. 1 is a man, less is heavier, and 0 is for whoever bends by themselves.</summary>
+    public virtual float Recoils => 1;
+    /// <summary>What lies about where it falls and flies up at the last blow, see <see cref="Blade.LastCut"/>. Null for whoever is not the end of a hunt.</summary>
+    public virtual Blade.Drift? Drifts => null;
+    /// <summary>The middle of the ring in which that flies up, on the ground or on the water, and how far from it the body reaches.</summary>
+    public virtual (Vector3 At, float Wide) RisesFrom => (Feet, 0);
+    /// <summary>What else happens around it at that moment.</summary>
+    public virtual void AtLast() { }
     /// <summary>It is so large that the eyes of whoever stands close would be inside it. Then it is kept out of them, see <see cref="Blade.Room"/>.</summary>
     public virtual bool Fills => false;
     /// <summary>What strikes: a hand, a blade, a jaw. For the tests that ask whether one can see it come, see Art/rounds.cs -- view.</summary>

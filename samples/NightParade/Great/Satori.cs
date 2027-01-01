@@ -22,6 +22,9 @@ internal sealed class Satori : Foe
     public (Vector3 At, int Age) Noise = (default, -9999);
     /// <summary>It has put out the fire.</summary>
     public bool Dark { get; private set; }
+    /// <summary>In how many ticks after its last blow the fire that it has blown out catches again. Then one sees who sits there.</summary>
+    public const int Kindles = 84;
+    public bool Burns => !Dark || Mood == Hears.Kneels && Ticks > Kindles;
     /// <summary>How many accidents have thrown it down.</summary>
     public int Accidents { get; private set; }
     /// <summary>What the player tried in vain, for the tests.</summary>
@@ -174,7 +177,7 @@ internal sealed class Satori : Foe
                 // It carries snow in both arms.
                 var fire = Charcoal.Fire; float left_ = Far(Feet, fire); way = Unit(Flat(fire - Feet)); face = false; Ahead = Turn(Ahead, way, .15f); if (left_ > 1.0f && Ticks < 400) { speed = 4.2f; if (Ticks > 60 && left_ < 1.6f) speed = 2; } else if (_slip == 0) { _slip = Ticks; _w.Cue("brush", Feet, 1); }
                 if (_slip > 0 && Ticks == _slip + 26) { Dark = true; Bamboo = null; Doused = _w.Tick; _w.Cue("blow", fire, 1.3f); _w.Cue("breath", fire, 1); _saidAt = -999; Says("“Now nothing cracks.”"); } if (_slip > 0 && Ticks > _slip + 60) { Rest(); _wait = 170; } break;
-            case Hears.Kneels: face = far < 6; Feet = Aftermath.Apart(Feet, Ahead, h, 2.5f, 1.2f, .26f, Ticks); break;
+            case Hears.Kneels: if (Dark && Ticks == Kindles) { _w.Cue("kindle", Charcoal.Fire, 1.2f); _w.Cue("branch", Charcoal.Fire, .8f); } face = far < 6; Feet = Aftermath.Apart(Feet, Ahead, h, 2.5f, 1.2f, .26f, Ticks); break;
         }
         if (face && far > .2f) Ahead = Turn(Ahead, toward, .10f); 
         // A slip can end between stems that let nobody out again. After four seconds on one spot it climbs over them.
@@ -222,7 +225,8 @@ internal sealed class Satori : Foe
 
     /// <summary>What one opening may cost it. Then it slips out of it.</summary>
     private const float Most = 9;
-    private float Lose(float cost, bool slips) { cost = MathF.Min(cost, Most - _bled); if (!Dark) cost = MathF.Min(cost, Health - 48); if (cost <= 0) cost = .4f; _bled += cost; Health -= cost; if (Health <= 0) { Health = 0; Go(Hears.Kneels); _w.Cue("breath", Head, 1); _saidAt = -999; Says("“You do not want this.”"); } else if (slips && _bled >= Most - .1f) Slip(1); return cost; }
+    private float Lose(float cost, bool slips) { cost = MathF.Min(cost, Most - _bled); if (!Dark) cost = MathF.Min(cost, Health - 48); if (cost <= 0) cost = .4f; _bled += cost; Health -= cost; if (Health <= 0) { Health = 0; _w.Hush(); Go(Hears.Kneels); _w.Cue("breath", Head, 1); _saidAt = -999; Says("“You do not want this.”"); } else if (slips && _bled >= Most - .1f) Slip(1); return cost; }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Hair; public override Blade.Drift? Drifts => Blade.Drift.Bamboo; public override float Recoils => .7f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; float cost = force * (part == Head_ ? 1.25f : part >= Legs ? .8f : 1); Hurt[part] += cost; _w.Cue("cut", at, .9f); _w.Cue("flesh", at, .6f);

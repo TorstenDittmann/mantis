@@ -44,7 +44,7 @@ internal static class Steps
     private static (string, Vector3)? OnRoad(ProjectGame w)
     {
         var n = Nights.Of(w);
-        if (n.Three.Mood is Asks.Asks or Asks.Waits) return ("They want your sword. [look] Share your rice, [guard] refuse, or walk past them", n.Three.Men[0].Heart); if (n.Three.Mood is Asks.Ready or Asks.Fights) return ("[guard] Beat his blade aside twice, and it is over", n.Three.Men[0].Heart);
+        if (n.Three.Mood is Asks.Asks or Asks.Waits && Far(n.Three.Men[0].Feet, w.Hunter.Feet) < 26) return ("They want your sword. [look] Share your rice, [guard] refuse, or walk past them", n.Three.Men[0].Heart); if (n.Three.Mood is Asks.Ready or Asks.Fights) return ("[guard] Beat his blade aside twice, and it is over", n.Three.Men[0].Heart);
         if (n.Three.Mood == Asks.Shares && w.Fact("road.fourth") == "") return ("[look] Take the fourth part", n.Three.Cloth);
         return n.Lost.Mood switch
         {

@@ -131,6 +131,7 @@ internal sealed class Nurse : Foe
         var a = h.Struck(wall ? 13 : 16, Feet, true, wall ? "nurse.hand" : "nurse.sweep"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried && room) Go(Care.Reels);
     }
 
+    public override Blade.Coat Wears(int part) => Blade.Coat.Wood; public override Blade.Drift? Drifts => Blade.Drift.Earth; public override float Recoils => .9f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; _w.Cue("roots-cut", at, .7f); Hurt[part] += force; if (Mood == Care.Reels && Late && !Spent) { float cost = MathF.Min(force * .4f, 9); Health = MathF.Max(1, Health - cost); return cost; }

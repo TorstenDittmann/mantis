@@ -177,12 +177,12 @@ internal sealed class Fireside : Hunt
         if (w.Running is not Fireside || Of(w) is not { T: > Speaks } n) return 1; float t = n.T + blend, hard = Easing.Smooth((t - Speaks - 30) / 150); if (t > Cracks) hard = MathF.Max(1 - Easing.Smooth((t - Cracks) / 7), .8f * Easing.Smooth((t - Cracks - 50) / 160)); return 1 - .38f * hard * (1 - Easing.Smooth((t - Lies) / 12));
     }
     /// <summary>How flat the flame lies: twice for a moment, without any wind.</summary>
-    private static float Flame(Now n, float t) { float One(int at) => Easing.Smooth((t - at) / 8) * (1 - Easing.Smooth((t - at - 26) / 30)); return n.T < 0 ? 0 : MathF.Max(One(Flat), One(Lies)); }
+    private static float Flame(Now n, float t) { float One(int at) => Easing.Smooth((t - at) / 8) * (1 - Easing.Smooth((t - at - 26) / 30)); if (n.It is { Dark: true, Burns: true } fell) return Easing.Smooth((fell.Ticks - Satori.Kindles) / 10f) * (1 - .55f * Easing.Smooth((fell.Ticks - Satori.Kindles - 30) / 90f)); return n.T < 0 ? 0 : MathF.Max(One(Flat), One(Lies)); }
     /// <summary>The place is there for everybody. Who sits in it is only there in this story.</summary>
     public static void Place(Canvas canvas, ProjectGame w)
     {
         Offering.Place(canvas, w);
-        if (!canvas.Sees(Charcoal.Fire, 9, 260)) return; Repairs.Kiln(canvas, w); var n = w.Running is Fireside ? Of(w) : null; Charcoal.Draw(canvas, n == null ? 0 : Flame(n, n.T + canvas.Blend), n is { It: null } or { It.Dark: false } || n == null && Burns(w), n == null ? w.Fact("hunt.satori") is not ("killed" or "bound") : n is not { Here: true } and not { It: not null });
+        if (!canvas.Sees(Charcoal.Fire, 9, 260)) return; Repairs.Kiln(canvas, w); var n = w.Running is Fireside ? Of(w) : null; Charcoal.Draw(canvas, n == null ? 0 : Flame(n, n.T + canvas.Blend), n is { It: null } or { It.Burns: true } || n == null && Burns(w), n == null ? w.Fact("hunt.satori") is not ("killed" or "bound") : n is not { Here: true } and not { It: not null });
         if (n?.It is { } it) SatoriFight.Draw(canvas, w, it);
         if (n is not { Here: true }) return; SatoriLook.Draw(canvas, n.Body, n.Poses, Charcoal.Other, MathF.PI);
         // It holds the second bowl in both hands, until the log cracks. Then nobody holds it.

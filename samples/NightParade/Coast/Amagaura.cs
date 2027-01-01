@@ -46,6 +46,8 @@ internal static class Amagaura
     private static readonly float Level = Ground.Height(On(Aside, 0, Behind).X, On(Aside, 0, Behind).Z);
     /// <summary>A point of the shed.</summary>
     public static Vector3 In(float x, float y, float z) => On(Aside + x, 0, Behind + z) with { Y = Level + y };
+    /// <summary>Whether a floor or a boat of the pier, the shed or of the house beside it lies there.</summary>
+    internal static bool Taken(float x, float z) { var d = new Vector3(x, 0, z) - End; float a = d.X * Bay.Out.Z - d.Z * Bay.Out.X, o = d.X * Bay.Out.X + d.Z * Bay.Out.Z; return MathF.Abs(a - Aside) < Shed.Half + 1.2f && o > Behind - Shed.Deep - .8f && o < Behind + 5 || MathF.Abs(a - 14.5f) < 5.5f && MathF.Abs(o + 41.5f) < 5; }
     private static float Low(float x, float z) { var p = In(x, 0, z); return Ground.Height(p.X, p.Z) - Level; }
     private static Matrix4x4 Stand(Vector3 at, float turn = 0, float pitch = 0) => Matrix4x4.CreateRotationX(pitch) * Matrix4x4.CreateRotationY(turn + Turn) * Matrix4x4.CreateTranslation(In(at.X, at.Y, at.Z));
     private static readonly House Roofed = Shed.Made(Low), Dry = new("coast-dry", (m, fine, _) => Boat.Build(m, fine, 0, false), 3.6f) { Plain = 15, Within = Shades.Rooms };

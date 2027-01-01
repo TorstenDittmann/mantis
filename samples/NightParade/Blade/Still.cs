@@ -77,6 +77,7 @@ internal sealed class Stander : Foe
         if (answer == Answer.Parried) { Turned++; int met = Met(_w) + 1; _w.Facts["still.met"] = $"{met}"; _w.Cue("clash", h.Eyes + Scale(Ahead, -.7f), 1); if (met == 1) _w.Tell("Nobody stands there. A stem is still shaking.", 240); Leaves(); return; }
         Struck_++; if (answer == Answer.Hit) _w.Cue("flesh", h.Feet, .7f); if (_w.Fact("still.hurt") == "") { _w.Facts["still.hurt"] = "1"; _w.Tell("Somebody has struck you, and there are only stems.", 300); }
     }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Wood;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         // A blade that finds him before he has shown himself finds bamboo.
