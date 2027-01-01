@@ -6,15 +6,16 @@ namespace Mantis.Rendering;
 public sealed partial class WaterGeometry
 {
     // Rays of 0.7 degrees. Along each one the steps grow with the distance, so a hill is missed rather than invented.
-    private const int Rays = 512, Steps = 112;
-    private const float FirstStep = 12, Growth = 1.05f;
+    private const int Rays = 512, Steps = 72;
+    private const float FirstStep = 12, Growth = 1.08f;
     // The drawn ground may lie a little lower than the bed, by metres from near and by pixels from afar.
     private const float Sunk = 1, Slack = .004f;
     private static readonly float[] Reached = [.. Enumerable.Range(0, Steps).Select(i => FirstStep * Pow(Growth, i))];
     private static readonly float LogGrowth = Log(Growth);
 
+    // For each ray how steep the ground rises up to each step, and how many steps are known.
     private float[]? _rise;
-    private readonly bool[] _walked = new bool[Rays];
+    private readonly int[] _walked = new int[Rays];
     private bool _looksOver;
 
     /// <summary>
@@ -50,28 +51,40 @@ public sealed partial class WaterGeometry
         }
         int from = (int)Floor((way + least) / Tau * Rays), to = (int)Ceiling((way + most) / Tau * Rays);
         for (int ray = from; ray <= to; ray++)
-            if (Rise(eye, ray & (Rays - 1), step) < highest) return false;
+            if (!Rises(eye, ray & (Rays - 1), step, highest)) return false;
         return true;
     }
 
-    /// <summary>The steepest way up to the ground along a ray, as far as a step.</summary>
-    private float Rise(Vector3 eye, int ray, int step)
+    /// <summary>Whether the ground along a ray rises so steeply before a step. It walks no further than it has to.</summary>
+    private bool Rises(Vector3 eye, int ray, int step, float steep)
     {
         _rise ??= new float[Rays * Steps];
-        int row = ray * Steps;
-        if (_walked[ray]) return _rise[row + step];
-        _walked[ray] = true;
+        int row = ray * Steps, known = _walked[ray];
+        if (known > step) return _rise[row + step] >= steep;
+        float rise = known == 0 ? float.NegativeInfinity : _rise[row + known - 1];
+        if (rise >= steep) return true;
         var bed = _water.Bed!;
+        var samples = bed.Samples;
+        float cells = (bed.Resolution - 1) / bed.Size, unit = (bed.High - bed.Low) / 65535, low = bed.Low - Sunk - eye.Y;
         var (sin, cos) = SinCos(ray * Tau / Rays);
-        float rise = float.NegativeInfinity;
-        for (int i = 0; i < Steps; i++)
+        float x0 = (eye.X - bed.Corner.X) * cells, z0 = (eye.Z - bed.Corner.Y) * cells;
+        for (; known <= step; known++)
         {
-            float far = Reached[i], x = eye.X + cos * far, z = eye.Z + sin * far;
+            float far = Reached[known], x = x0 + cos * far * cells, z = z0 + sin * far * cells;
             // The bed repeats its edge out there, which is no ground.
-            if (x >= bed.Corner.X && z >= bed.Corner.Y && x <= bed.Corner.X + bed.Size && z <= bed.Corner.Y + bed.Size)
-                rise = Max(rise, (bed.Height(x, z) - Sunk - eye.Y) / far);
-            _rise[row + i] = rise;
+            if (x >= 0 && z >= 0 && x < bed.Resolution - 1 && z < bed.Resolution - 1)
+            {
+                // No place between four samples lies lower than the lowest of them.
+                int at = (int)z * bed.Resolution + (int)x;
+                int least = Math.Min(Math.Min(samples[at], samples[at + 1]), Math.Min(samples[at + bed.Resolution], samples[at + bed.Resolution + 1]));
+                rise = Max(rise, (low + least * unit) / far);
+            }
+            _rise[row + known] = rise;
+            if (rise < steep) continue;
+            _walked[ray] = known + 1;
+            return true;
         }
-        return _rise[row + step];
+        _walked[ray] = known;
+        return false;
     }
 }
