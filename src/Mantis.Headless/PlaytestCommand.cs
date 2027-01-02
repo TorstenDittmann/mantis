@@ -19,7 +19,7 @@ internal static class PlaytestCommand
 
     public static int Run(string[] args, Game.Game game, TextWriter output)
     {
-        string? from = null, files = null;
+        string? from = null, files = null, cheating = "auto";
         int seed = 0, moments = 12, players = FirstTimer.Players;
         int? until = null;
         for (int i = 0; i < args.Length; i += 2)
@@ -33,6 +33,7 @@ internal static class PlaytestCommand
                 case "--until": until = Number(); break;
                 case "--pictures": moments = Number(); break;
                 case "--players": players = Number(); break;
+                case "--cheater": cheating = args[i + 1]; break;
                 case "--files": files = args[i + 1]; break;
                 default: throw new ArgumentException($"Unknown playtest option '{args[i]}'.");
             }
@@ -124,6 +125,14 @@ internal static class PlaytestCommand
                 }));
         }
 
+        // Commands can only be forged where a server takes them from somebody else's computer, unless asked for.
+        JsonObject? cheater = null;
+        if (cheating == "on" || cheating == "auto" && game is IOnlineGame)
+        {
+            if (end != null) cheater = Cheater.Run(game, session, reached, files, faults, skipped);
+            else skipped.Add((JsonNode)new JsonObject { ["part"] = "cheater", ["reason"] = "The game stops with an error during its own recording. Fix that first." });
+        }
+
         // Last, because they play the same game object in their own way.
         string? unable = "Not asked for, because players is 0.";
         var first = players > 0 ? FirstTimer.Run(game, players, Math.Min(until ?? int.MaxValue, FirstTimer.MostTicks), files, faults, out unable) : null;
@@ -137,7 +146,7 @@ internal static class PlaytestCommand
             ["measurements"] = new JsonObject
             {
                 ["tickMs"] = new JsonObject { ["median"] = At(.5), ["p99"] = At(.99), ["worst"] = At(1) },
-                ["scenes"] = scenes, ["sound"] = heard, ["run"] = played, ["firstTime"] = first
+                ["scenes"] = scenes, ["sound"] = heard, ["run"] = played, ["firstTime"] = first, ["cheater"] = cheater
             },
             ["skipped"] = skipped,
             ["faults"] = new JsonArray([.. faults.Select(f => f.ToJson())])

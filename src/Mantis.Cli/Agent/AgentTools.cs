@@ -174,13 +174,14 @@ internal sealed class AgentTools(string workspace)
             ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
             ["delete"] = new("boolean", "Delete the named bookmark.")
         }),
-        ["playtest"] = new("Play the game and look for faults: crashes, flicker, black or frozen pictures, surfaces that overlap or face the wrong way, broken sound, slow ticks and frames, a stuck player and long stretches without an event. Players who know only the game's CurrentGoal also try it for the first time and report where they get lost. Returns the faults with their tick and evidence, and one sheet of pictures over time as an image. Takes minutes on a large game.", new()
+        ["playtest"] = new("Play the game and look for faults: crashes, flicker, black or frozen pictures, surfaces that overlap or face the wrong way, broken sound, slow ticks and frames, a stuck player and long stretches without an event. Players who know only the game's CurrentGoal also try it for the first time and report where they get lost. In an online game a cheating player also presses buttons on every tick, uses things from far away and sends extreme numbers, and reports what the rules let through. Returns the faults with their tick and evidence, and one sheet of pictures over time as an image. Takes minutes on a large game.", new()
         {
             ["runId"] = RunId with { Required = false, Description = "Play a saved run. Defaults to the game's own replay." },
             ["seed"] = Seed,
             ["until"] = new("integer", "Last tick to play. Defaults to the whole replay."),
             ["pictures"] = new("integer", "Pictures on the sheet, 2 to 48. Defaults to 12."),
             ["players"] = new("integer", "How many players try the game for the first time, 0 to 8. Defaults to 3."),
+            ["cheater"] = new("string", "Whether a player with made-up commands looks for what the rules let through. auto does it for games that play online, on for every command game.", Choices: ["auto", "on", "off"]),
             ["quality"] = Quality,
             ["web"] = new("boolean", "Also export the web page and load it in an installed Chromium browser as a player does, with its loading step. Slow."),
             ["noBuild"] = NoBuild
@@ -392,6 +393,7 @@ internal sealed class AgentTools(string workspace)
                 Option("until");
                 Option("pictures");
                 Option("players");
+                Option("cheater");
                 Option("quality");
                 if (args["web"]?.GetValue<bool>() == true) command.Add("--web");
                 if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");

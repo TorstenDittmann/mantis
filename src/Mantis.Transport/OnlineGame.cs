@@ -53,6 +53,17 @@ public abstract class OnlineGame<T>(int eventCapacity = 32) : CommandGame(eventC
         return Convert.ToHexStringLower(SHA256.HashData(_encoded.AsSpan(0, Codec.Write(state, _encoded))));
     }
 
+    /// <summary>What goes wrong when the codec writes the current state and a player reads it, or null.</summary>
+    public string? Unsendable
+    {
+        get
+        {
+            _encoded ??= new byte[Policy.MaxStateBytes];
+            try { return Codec.TryRead(_encoded.AsSpan(0, Codec.Write(_confirmed, _encoded)), out _) ? null : "The codec writes this state but refuses to read it, so every player loses the connection."; }
+            catch (Exception e) { return $"The codec cannot write this state ({e.GetType().Name}: {e.Message}), so no player gets it."; }
+        }
+    }
+
     public void Join(string invitation)
     {
         if (_room != null) throw new InvalidOperationException("This game already joined a room.");

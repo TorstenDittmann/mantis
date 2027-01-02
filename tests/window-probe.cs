@@ -353,6 +353,8 @@ static void LoseDrawable(NativeHost host)
         finally { File.Delete(png); }
         Check.Equal(hidden.Submissions + 1, host.Presentation.Submissions);
         Check.That(host.DrawableLost, stub);
+        // The time to restore counts from the last probe. Without one here it would include writing the capture.
+        host.Draw(scene);
         // Restoring the surface shows the next frame within one probe interval.
         host.SurfaceStub = GPUSwapchainStub.None;
         host.Draw(scene);

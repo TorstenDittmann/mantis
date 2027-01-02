@@ -82,6 +82,10 @@ A room decides the score itself. For games that are played alone, [a server can 
 
 An authority knows its players by their tickets. It has no accounts, no matchmaking and no protection against a flood of traffic beyond these limits. Put it behind a firewall or proxy that has some before you publish an address.
 
+## Keep cheaters out
+
+The authority decides everything, so a changed client can only send commands. It refuses commands with the wrong player, a tick twice, and numbers out of range. Everything else is up to `Rule`: how often a weapon fires, how near a player must be to a door, and what happens when all buttons go down at once. Run [`mantis playtest`](playtest.md#a-player-who-cheats). A cheating player tries such commands and reports what your rules let through.
+
 ## Check it
 
 `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~WebRoom` covers refusals, hostile messages, pacing, delay, loss and rejoining on loopback.

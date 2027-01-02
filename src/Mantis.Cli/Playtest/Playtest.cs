@@ -14,7 +14,7 @@ internal sealed partial class GameProject
     private const string PlaytestFormat = "mantis.playtest/1", SheetName = "sheet.png", ReportName = "report.json";
 
     private sealed record PlaytestOptions(string Out, string? From, string? Seed, int? Until, int Pictures, int Players, int Width, int Height, string Quality,
-        int Budget, bool Web, string? Page, bool NoBuild);
+        int Budget, bool Web, string? Page, bool NoBuild, string Cheater);
 
     private static PlaytestOptions ParsePlaytest(string path, string[] args)
     {
@@ -25,7 +25,7 @@ internal sealed partial class GameProject
             string name = args[i];
             if (name == "--web") { web = true; continue; }
             if (name == "--no-build") { noBuild = true; continue; }
-            if (name is not ("--out" or "--from" or "--seed" or "--until" or "--pictures" or "--players" or "--width" or "--height" or "--quality" or "--budget" or "--page"))
+            if (name is not ("--out" or "--from" or "--seed" or "--until" or "--pictures" or "--players" or "--cheater" or "--width" or "--height" or "--quality" or "--budget" or "--page"))
                 throw new ArgumentException($"Unknown playtest option '{name}'.");
             if (i + 1 == args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"Missing value for {name}.");
             if (!values.TryAdd(name, args[++i])) throw new ArgumentException($"Repeated option '{name}'.");
@@ -40,13 +40,15 @@ internal sealed partial class GameProject
         if (Text("--page") is { } page && !File.Exists(Path.Combine(page, "index.html"))) throw new ArgumentException($"No index.html in '{page}'.");
         string quality = Text("--quality") ?? "auto";
         if (quality is not ("auto" or "review" or "standard" or "cinematic")) throw new ArgumentException("--quality expects auto, review, standard or cinematic.");
+        string cheater = Text("--cheater") ?? "auto";
+        if (cheater is not ("auto" or "on" or "off")) throw new ArgumentException("--cheater expects auto, on or off.");
         string? target = Text("--out");
         if (target != null && Path.Exists(target)) throw new ArgumentException("Choose a new directory for --out.");
         for (int n = 1; target == null; n++)
             if (Path.Combine(path, "artifacts", "playtest", n.ToString("D3")) is var next && !Path.Exists(next)) target = next;
         return new(Path.GetFullPath(target), Text("--from") is { } from ? Path.GetFullPath(from) : null, Text("--seed"), Number("--until", 1, TraceArchive.MaxTick),
             Number("--pictures", 2, 48) ?? 12, Number("--players", 0, 8) ?? 3, Number("--width", 320, 1920) ?? 640, Number("--height", 180, 1080) ?? 360, quality,
-            Number("--budget", 10, 3600) ?? 240, web, Text("--page") is { } existing ? Path.GetFullPath(existing) : null, noBuild);
+            Number("--budget", 10, 3600) ?? 240, web, Text("--page") is { } existing ? Path.GetFullPath(existing) : null, noBuild, cheater);
     }
 
     private int Playtest(string[] args, TextWriter output, TextWriter error, CancellationToken token)
@@ -56,7 +58,7 @@ internal sealed partial class GameProject
         string[] source = options.From != null ? ["--from", options.From] : options.Seed != null ? ["--seed", options.Seed] : [];
         string[] range = options.Until is { } until ? ["--until", until.ToString(CultureInfo.InvariantCulture)] : [];
         int status = Part("headless", ["playtest", .. source, .. range, "--pictures", $"{options.Pictures}",
-            "--players", $"{options.Players}", "--files", options.Out, .. build], out var played, error, token);
+            "--players", $"{options.Players}", "--cheater", options.Cheater, "--files", options.Out, .. build], out var played, error, token);
         if (played == null) return status;
         Directory.CreateDirectory(options.Out);
         var faults = new List<JsonNode>();
