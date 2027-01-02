@@ -49,7 +49,8 @@ internal static class Noodles
         var (stands, _) = g.In.On(g.In.Long); return (stands, Vector3.Normalize((g.Looks - stands) with { Y = 0 }), 0, true, 99);
     }
     /// <summary>Whether the fire burns and the lantern is lit: as long as he stands behind it.</summary>
-    private static bool Open(ProjectGame w) => Is(w, All.Value[0]) is { There: true };
+    /// <summary>He stands behind it and the pot is on. Sounds/Hands.cs asks.</summary>
+    internal static bool Open(ProjectGame w) => Is(w, All.Value[0]) is { There: true };
     /// <summary>How far a door stands open because one of them comes out or goes in.</summary>
     public static float Width(ProjectGame w, int house)
     {

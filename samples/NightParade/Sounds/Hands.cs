@@ -33,6 +33,8 @@ internal sealed class Hands
 
     public void Loops(ProjectGame w, Action<string, Vector3, float, float, float> at)
     {
+        // At night beside the gate of Momiji the wood goes under the pot that nobody has bought by day.
+        if (Far(w.Hunter.Feet, Noodles.Middle) < 50 && Noodles.Open(w)) { at("camp", Noodles.Middle + new Vector3(0, .5f, 0), .9f, 2, 32); at("bed_pot", Noodles.Middle + new Vector3(0, 1.05f, 0), 1.3f, 1.8f, 20); }
         if (Far(w.Hunter.Feet, Supper.Fire) > 60 || Supper.Burns(w, Neighbours.Of(w)) is not (> .02f and var burns)) return;
         at("camp", Supper.Fire + new Vector3(0, .2f, 0), .75f * burns, 2, 34); if (burns > .5f) at("bed_pot", Supper.Fire + new Vector3(0, .5f, 0), .55f, 1.3f, 14);
     }

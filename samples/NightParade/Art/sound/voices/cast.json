@@ -494,6 +494,10 @@
   "mender": {
    "how": "A fisherman of forty-five who mends nets at night, quiet warm rough male voice, close, half a smile in it, a slight Japanese accent, like an actor in a serious film",
    "says": "Sit down by the fire, it is only us. Hold this end for me. No, the other one. You have never done this, have you?"
+  },
+  "kanbei": {
+   "how": "A huge woodcutter of forty-seven, very low slow thick male voice from a broad chest, sleepy, friendly, as dry as bark, a slight Japanese accent, like an actor in a serious film",
+   "says": "I fell the cedars above the pass. In the evening I lie in the water, and then I am one of them. Nobody asks me to move."
   }
  }
 }

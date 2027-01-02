@@ -840,6 +840,66 @@
   "text": "“There is less of it every morning,” says Roku. “I go slower, so that it lasts.”"
  },
  {
+  "id": "6f032e43",
+  "who": "toyo",
+  "says": "My feet have been cold since six. Take an egg. There is no room on the plank.",
+  "text": "“My feet have been cold since six,” says Toyo. “Take an egg. There is no room on the plank.”"
+ },
+ {
+  "id": "74963d5a",
+  "who": "toyo",
+  "says": "He eats them with the shell. I have stopped looking.",
+  "text": "“He eats them with the shell,” says Toyo. “I have stopped looking.”"
+ },
+ {
+  "id": "e4f438bd",
+  "who": "kanbei",
+  "says": "In winter wood weighs more. Or I eat too many eggs.",
+  "text": "“In winter wood weighs more,” says Kanbei. “Or I eat too many eggs.”"
+ },
+ {
+  "id": "f44cd9bc",
+  "who": "kanbei",
+  "says": "I have three toes that I no longer feel. In here I count five again.",
+  "text": "“I have three toes that I no longer feel,” says Kanbei. “In here I count five again.”"
+ },
+ {
+  "id": "16c7acc8",
+  "who": "woodman",
+  "says": "By day I carry wood. At night I burn what nobody has bought.",
+  "text": "“By day I carry wood,” says Gosuke. “At night I burn what nobody has bought.”"
+ },
+ {
+  "id": "b89e0a00",
+  "who": "woodman",
+  "says": "The carter says it is too salty. He has said so since he came, and he always drinks it up.",
+  "text": "“The carter says it is too salty,” says Gosuke. “He has said so since he came, and he always drinks it up.”"
+ },
+ {
+  "id": "75d5cf6d",
+  "who": "woodman",
+  "says": "For a year I cooked for one, and that was me. Now it is dead, and I need more bowls.",
+  "text": "“For a year I cooked for one, and that was me,” says Gosuke. “Now it is dead, and I need more bowls.”"
+ },
+ {
+  "id": "8c98bf77",
+  "who": "woodman",
+  "says": "They ask me whether paper will hold it. I say: eat, it gets cold.",
+  "text": "“They ask me whether paper will hold it,” says Gosuke. “I say: eat, it gets cold.”"
+ },
+ {
+  "id": "bae50083",
+  "who": "woodman",
+  "says": "I put one bowl behind the gate each night. In the morning it is washed.",
+  "text": "“I put one bowl behind the gate each night,” says Gosuke. “In the morning it is washed.”"
+ },
+ {
+  "id": "032a7dd1",
+  "who": "woodman",
+  "says": "The other half when you have been paid.",
+  "text": "He looks at your purse and fills the bowl half. “The other half when you have been paid,” he says."
+ },
+ {
   "id": "e4564224",
   "who": "-",
   "says": "And the soup is good, and nobody asked what it cost.",
@@ -2897,6 +2957,12 @@
   "says": "A rope.",
   "text": "“A rope,” it says, and steps over it.",
   "how": "amused, bored"
+ },
+ {
+  "id": "42b088a7",
+  "who": "roof",
+  "says": "Take that away! I want to see who contradicts me!",
+  "text": "“Take that away! I want to see who contradicts me!”"
  },
  {
   "id": "bf7f9a60",
