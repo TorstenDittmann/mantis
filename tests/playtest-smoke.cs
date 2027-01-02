@@ -36,7 +36,11 @@ return await Check.Run(() =>
     var first = good["measurements"]!["firstTime"]!;
     Check.That((int)first["finished"]! == 3 && File.Exists((string)first["runs"]![0]!["file"]!), first);
 
-    var bad = Play(game, 1, "bad", "--no-build");
+    // Nobody else plays this game, so a cheating player only tries it when asked, and finds no button that does anything.
+    Check.That(good["measurements"]!["cheater"] == null, good["measurements"]!["cheater"]);
+
+    var bad = Play(game, 1, "bad", "--no-build", "--cheater", "on");
+    Check.That((int)bad["measurements"]!["cheater"]!["tricks"]! > 100, bad["measurements"]!["cheater"]);
     var restarts = Fault(bad, "soundRestarts", "fault");
     Check.That((string?)restarts["evidence"]!["sound"] == "organ" && (int)restarts["evidence"]!["starts"]! > 800, restarts);
     var inward = Fault(bad, "facesInward", "fault");

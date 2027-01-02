@@ -7,7 +7,7 @@ mantis playtest --project MyGame
 mantis playtest --project MyGame --web
 ```
 
-It plays the replay that is built into the game, and then lets [three players](#players-who-see-the-game-for-the-first-time) try the game who have never seen it. `--from run.json` plays a [saved run](replay.md) instead, and `--seed N` changes the seed. Most faults can only be found where the replay goes, so record one that visits every place.
+It plays the replay that is built into the game, and then lets [three players](#players-who-see-the-game-for-the-first-time) try the game who have never seen it. In a game that plays online, [a cheating player](#a-player-who-cheats) also looks for holes in the rules. `--from run.json` plays a [saved run](replay.md) instead, and `--seed N` changes the seed. Most faults can only be found where the replay goes, so record one that visits every place.
 
 The report goes to standard output as JSON. The folder `artifacts/playtest/001`, or the new one named with `--out`, gets `report.json`, the inputs of the first-time players and `sheet.png`: pictures spread over the run, each with its number, time and tick. A red frame marks an area that flickers. The exit code is 0 without a fault, 1 with at least one, and 2 when the game cannot be played at all.
 
@@ -16,6 +16,7 @@ The report goes to standard output as JSON. The folder `artifacts/playtest/001`,
 | `--from FILE`, `--seed N` | Play a saved run, or the built-in replay with another seed. |
 | `--until N` | Stop at this tick, the first-time players too. |
 | `--players N` | How many players try the game for the first time, 0 to 8. The default is 3. |
+| `--cheater auto` | `auto` sends the cheating player into games that play online, `on` into every command game and `off` into none. |
 | `--pictures N` | Pictures on the sheet, 2 to 48. The default is 12. More pictures also find more flicker. |
 | `--width`, `--height`, `--quality` | Size and [preset](projects.md) of the pictures. The default is 640 by 360 and `auto`. |
 | `--budget SECONDS` | Time to look for flicker, 240 by default. After it, the sheet is still completed with single pictures. |
@@ -47,6 +48,8 @@ A `fault` is something a player will notice. A `warning` is likely wrong but may
 | `firstTimeNoGoalShown` | The game showed no goal for 30 seconds after it had shown one. |
 | `firstTimeThrownBack` | One failure cost a minute of play or more. |
 | `firstTimeKeepsFailing`, `firstTimeFellOut` | Eight failures at one goal, or a fall out of the level that does not end. |
+| `cheaterCrash`, `cheaterBreaksState` | Made-up commands stop the game, or lead to a state with broken numbers or one that a server cannot send. |
+| `cheaterTooFast`, `cheaterReachesFar` | A button pressed on every tick brings far more than a fast finger gets, or a button works on something far away. |
 | `soundRestarts` | A sound starts again on every tick or two, so it buzzes. |
 | `soundClips`, `soundFails` | The mix is too loud and gets cut off, or a sound cannot be played. |
 | `silence`, `noSound` | Nothing sounds for 20 seconds, or at all. |
@@ -86,6 +89,26 @@ A finding of all three players is a `fault`, and of one or two a `warning`. `mea
 
 These players are simple. They see walls, steps and edges in the picture, and after a while they notice that a boat or a car goes where its bow points. But they know no enemy's plan, no puzzle and no hint in a drawing. They fight badly, and in a flat game they learn of a gap by falling into it. So `firstTimeKeepsFailing` is only a warning. When they finish, the way is clear. That does not make the game fun: for that, let a person play.
 
+## A player who cheats
+
+In an [online game](online.md), a changed client can send commands that no hand can make. The server refuses malformed ones, but only your rules know how often a gun may fire. So a playtest also lets a cheating player into every game that derives from `OnlineGame<T>`. It starts at several moments of the replay and tries three kinds of tricks:
+
+- **Every tick.** It presses each button 60 times per second. The same moment is also played with the button held, and tapped up to ten times per second. `cheaterTooFast` reports an event, a new object in `State` or a distance that the cheater gets at least 1.6 times as often or as far.
+- **From far away.** It presses `Interact` and `Use` where the player in the replay was still far from the object. `cheaterReachesFar` needs the player and the object in `State` with a position, and an event with the ID of the object.
+- **Extreme numbers.** It sends full turns, all buttons at once, random commands and movement so small that its square is zero. An error in the rules ends the room for everybody, and so does a state that the codec cannot write and read again.
+
+```json
+{"code":"cheaterTooFast","severity":"warning","tick":0,
+ "message":"Who presses Fire on every tick gets 120 times \"fired\" in two seconds, and a fast finger 24.",
+ "evidence":{"buttons":["fire"],"effects":{"fired":{"cheater":120,"person":24}},"file":"artifacts/playtest/001/cheater-1.json"}}
+```
+
+`tick` is where the cheating begins. `file` has all inputs from the start, for `mantis play --steps`. A crash and a broken state are faults. An advantage is a warning, because a button may be meant to work that often. To close a hole, keep the tick of the last use in the state and check distances in the rules. A pause in the picture or the sound stops nobody.
+
+A game without a server does not need this. If you check its high scores on a server, ask for it with `--cheater on`. Events named `rejected`, `refused`, `denied` or `blocked` count as the rule at work.
+
+The cheater only does what the replay gives it a chance to do, so let the replay use every weapon and every door. It takes up to 30 seconds. With slow ticks it covers only the beginning, and `skipped` says so. It doesn't find inhuman aim, several players who work together, or a player who sees what the picture hides. No finding means that these tricks failed, not that the game is safe.
+
 ## What each part needs
 
 The first part needs only the .NET SDK. It runs `Loading` as the hosts do, plays the replay twice, listens to it through the game's own mixer and looks at the surfaces on the processor.
@@ -96,4 +119,4 @@ The pictures need a graphics device. In a container without a graphics card, Mes
 
 ## Use it from an agent
 
-The [MCP server](agents.md) has the tool `playtest`. Its arguments are `runId`, `seed`, `until`, `pictures`, `players`, `quality`, `web` and `noBuild`, all optional. The result holds the same report, and the sheet comes back as an image that the agent sees directly. A playtest that finds faults is a successful call. Only a game that cannot be built or played is an error.
+The [MCP server](agents.md) has the tool `playtest`. Its arguments are `runId`, `seed`, `until`, `pictures`, `players`, `cheater`, `quality`, `web` and `noBuild`, all optional. The result holds the same report, and the sheet comes back as an image that the agent sees directly. A playtest that finds faults is a successful call. Only a game that cannot be built or played is an error.

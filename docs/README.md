@@ -167,7 +167,7 @@ New to Mantis? [Install Mantis](install.md), then read [Build your own game](pro
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 
 - [Play as an agent](agent-play.md): walk to places and press buttons in a game without a window, see the result, and save the way as its replay
-- [Playtests](playtest.md) that play a whole game and report flicker, black pictures, surfaces that overlap or face the wrong way, broken sound, slow spots and a stuck player, with one sheet of pictures over time
+- [Playtests](playtest.md) that play a whole game and report flicker, black pictures, surfaces that overlap or face the wrong way, broken sound, slow spots, a stuck player and holes for cheaters in an online game, with one sheet of pictures over time
 
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
 

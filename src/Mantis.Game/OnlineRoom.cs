@@ -39,4 +39,6 @@ public interface IOnlineGame
     void Leave();
     /// <summary>Null while the game plays offline.</summary>
     RoomInfo? Room { get; }
+    /// <summary>Why an authority could not send the current state to its players, or null. A playtest asks after made-up commands.</summary>
+    string? Unsendable => null;
 }

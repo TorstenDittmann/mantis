@@ -648,18 +648,24 @@ internal sealed class FirstTimer
         {
             if (files == null) return null;
             Directory.CreateDirectory(files);
-            var raw = new JsonArray();
-            for (int i = 0; i < inputs.Count;)
-            {
-                int first = i;
-                while (++i < inputs.Count && JsonNode.DeepEquals(inputs[i], inputs[first])) { }
-                raw.Add((JsonNode)new JsonObject { ["ticks"] = i - first, ["input"] = inputs[first].DeepClone() });
-            }
             string path = File(files, n);
-            System.IO.File.WriteAllText(path, RecordedPlay.Write(game.Seed, [new JsonObject { ["inputs"] = raw }], inputs,
-                input => input is JsonObject { Count: 0 } || input is JsonValue v && v.TryGetValue(out string? text) && text == "none"));
+            FirstTimer.Save(path, game.Seed, inputs);
             return path;
         }
+    }
+
+    /// <summary>Write the inputs of each tick as a file that mantis play --steps repeats.</summary>
+    internal static void Save(string path, int seed, List<JsonNode> inputs)
+    {
+        var raw = new JsonArray();
+        for (int i = 0; i < inputs.Count;)
+        {
+            int first = i;
+            while (++i < inputs.Count && JsonNode.DeepEquals(inputs[i], inputs[first])) { }
+            raw.Add((JsonNode)new JsonObject { ["ticks"] = i - first, ["input"] = inputs[first].DeepClone() });
+        }
+        System.IO.File.WriteAllText(path, RecordedPlay.Write(seed, [new JsonObject { ["inputs"] = raw }], inputs,
+            input => input is JsonObject { Count: 0 } || input is JsonValue v && v.TryGetValue(out string? text) && text == "none"));
     }
 
     private static string File(string folder, int player) => Path.Combine(folder, $"first-time-player-{player}.json");

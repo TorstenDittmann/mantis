@@ -94,7 +94,8 @@ public static class Command
         playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
                            that overlap or face the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
                            pictures over time. Three players who know only the goal that the game shows also try it,
-                           or as many as --players says. --web also loads the exported page. Returns 1 when it finds a fault.
+                           or as many as --players says. In an online game, or with --cheater on, a cheating player
+                           looks for what the rules let through. --web also loads the exported page. Returns 1 when it finds a fault.
         prepare            Pack assets for universal (default), web, desktop or phone. --check returns 1 for stale outputs.
                            --rebuild replaces generated files that no longer match their receipt.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
