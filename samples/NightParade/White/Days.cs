@@ -84,7 +84,7 @@ internal static class Days
 
     // ---------------------------------------------------------------- the axe
 
-    private const float Stroke = 7.5f, Hit = .50f; private static float S(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    private const float Stroke = 7.5f; public const float Hit = .50f; private static float S(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     /// <summary>The handle from its end to the iron, in the measure of a body of a metre and a half. It goes up over the shoulder, falls, stays in the block, and is drawn out again.</summary>
     private static (Vector3 End, Vector3 Way) Axe(float t)
     {
@@ -92,6 +92,8 @@ internal static class Days
         // While the left hand puts up the next piece, the right one holds the axe beside the knee.
         return (Vector3.Lerp(grip, new(-.25f, .80f, .06f), aside), Vector3.Normalize(Vector3.Lerp(way, new(-.18f, -.55f, .80f), aside)));
     }
+    /// <summary>How many strokes of the rake there have been. A rake is set down at each whole number.</summary>
+    public static float Strokes(ProjectGame w, float blend) => (w.Tick % 90000 + blend) / 60f * .33f;
     public static float Turn(ProjectGame w, float blend) => (w.Tick % 90000 + blend) / 60f / Stroke % 1;
     private static Action<Stance> Chops(float t) => s =>
     {

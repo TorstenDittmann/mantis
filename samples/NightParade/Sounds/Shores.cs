@@ -34,6 +34,7 @@ internal sealed class Shores
             if (--_vane <= 0) { _vane = _dice.Next(900, 1900); Now.Add(("vane", On(Harbour.Light.X, Harbour.Light.Y, 21), _dice.Range(.6f, 1))); }
         }
         Rooms(w);
+        if (_bath && Folk.Mornings.Heard(w) is { } works) Now.Add((works.Cue, works.At, _dice.Range(.7f, 1)));
         // Whoever has bathed rinses the tub and sets it down, and mostly somebody else does the same a little later.
         if (_bath && w.Hour is > 6 and < 22 && --_tub <= 0) { if (_row <= 0) _row = _dice.Next(2, 5); bool last = --_row == 0; _tub = last ? _dice.Next(500, 1300) : _dice.Next(50, 170); var (s, c) = SinCos(_dice.Range(0, 6.283f)); Now.Add(("tub", Pass.BathYard.On(2.5f * s, 2.5f * c, .3f), _dice.Range(.6f, 1))); }
     }
@@ -66,6 +67,12 @@ internal sealed class Shores
         if (_bay && Harbour.Lit(w) is > .02f and var lit) at("bed_flame", Harbour.LampAt, .35f + .65f * lit, 3, 34);
         if (_bay) at("bed_isa", Coast.Isa.Home.On(0, .6f, 0), .9f, 4, 16);
         if (_hold > .01f) at("bed_hold", Stranger.In(1, Stranger.Hold + 1, 0), _hold, 9, 30);
+        // The island of the birds mutters by day, and all of it screams while they are in the air. Who has given the egg back may stay, and they go on muttering.
+        if (Far(w.Hunter.Feet, Coast.Birds.Middle) < 260)
+        {
+            float up = Coast.Birds.Air(w), day = Easing.Smooth((w.Hour - 4.8f) / .8f) * (1 - Easing.Smooth((w.Hour - 18.6f) / 1.2f)); if (up > .01f) at("colony_air", Coast.Birds.Middle + new Vector3(0, 9, 0), up, 15, 260);
+            if (up < .99f && day > .01f) at("colony_sits", Coast.Birds.Middle + new Vector3(0, 2, 0), .9f * day * (1 - up), 9, 150);
+        }
         if (_deep > 0) at("bed_stilts", _wet, .55f + .45f * _deep, 26, 300);
     }
 }

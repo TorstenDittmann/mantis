@@ -29,6 +29,9 @@ internal sealed class Streets
         {
             // Kume holds that broom, so it is heard where it touches the ground, and when. A stroke begins with every whole beat.
             var kume = White.Tokowa.Where(w, "kume"); if (kume.Does == Folk.Work.Sweeps && (int)(w.Tick / 60f * .42f) != (int)((w.Tick - 1) / 60f * .42f)) Now.Add(("broom-tokowa", kume.Feet + kume.Ahead * .8f, _dice.Range(.7f, 1)));
+            // The axe falls where Kyubei lets it fall, and the sand sounds as often as Denzo draws the rake through it.
+            if (White.Tokowa.Where(w, "kyubei") is { Deed: White.Days.Deed.Chops } chops && White.Days.Turn(w, 0) >= White.Days.Hit && White.Days.Turn(w, -1) < White.Days.Hit) Now.Add(("axe-splits", chops.Feet + chops.Ahead * .9f + new Vector3(0, .4f, 0), _dice.Range(.8f, 1)));
+            if (White.Tokowa.Where(w, "denzo") is { Does: Folk.Work.Rakes } rakes && (int)White.Days.Strokes(w, 0) != (int)White.Days.Strokes(w, -1)) Now.Add(("rake-draws", rakes.Feet + rakes.Ahead * 1.2f, _dice.Range(.7f, 1)));
             return;
         }
         float h = w.Hour; bool wake = w.Fact("hunt.wake") == "wake";

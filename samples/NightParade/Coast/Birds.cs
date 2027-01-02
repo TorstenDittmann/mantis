@@ -79,7 +79,7 @@ internal static class Birds
     internal static void Tick(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) return; var n = Of(w); n.Was = n.Air; float off = Off(w.Hunter.Feet); if (n.Put < 1 << 20) n.Put++; if (off > 190) return; bool fears = off < 14.5f && !Tame(w) && w.Hour is > 5 and < 20.5f;
-        if (fears && n.Air == 0) { w.Cue("wings", Middle + new Vector3(0, 3, 0), 1); w.Cue("gull", Middle + new Vector3(0, 5, 0), 1); } n.Air = Math.Clamp(n.Air + (fears ? 1 / 170f : -1 / 420f), 0, 1);
+        if (fears && n.Air == 0) { w.Cue("birds-rise", Middle + new Vector3(0, 4, 0), 1); } n.Air = Math.Clamp(n.Air + (fears ? 1 / 170f : -1 / 420f), 0, 1);
         if (n.Air > .05f && --n.Cries <= 0) { n.Cries = 26 + (int)(70 * Dice((int)(w.Tick % 997), 9)); float a = w.Tick * .7f; w.Cue(n.Cries % 3 == 0 ? "wings" : "gull", Middle + new Vector3(12 * Cos(a), 9, 12 * Sin(a)), .5f + .4f * n.Air); } else if (off < 120 && w.Hour is > 5.2f and < 18.6f && w.Tick % 430 == 0) w.Cue("gull", Middle + new Vector3(0, 12, 0), .7f);
         if (n.Put == 260) w.Tell("The nest is lined with hair, black and very long.", 300);
     }
