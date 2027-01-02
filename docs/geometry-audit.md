@@ -1,4 +1,4 @@
-# Find costly or broken geometry without a GPU
+# Find costly, broken or overlapping geometry without a GPU
 
 Use `audit` to inspect one draw list from a trusted game. It runs the same C# simulation and camera code as the visual hosts. It needs no window, GPU or browser. An audit can identify a mesh worth simplifying. Use a [frame profile](render-profiling.md) to measure actual rendering cost.
 
@@ -34,11 +34,35 @@ Read the reported build, run ID, seed, tick, view and dimensions before comparin
 | `projectedPixels` | Sum of clipped triangle areas before depth testing, occlusion, face culling, masks or shader displacement. Overlapping triangles contribute separately. |
 | `fullyVisibleTriangles`, `subpixelTriangles` | Positive-area triangles entirely inside the clip volume, and the subset smaller than one pixel in area. A thin triangle may span many pixels along its long edge. |
 | `candidates` | World draws with at least 32 subpixel triangles making up at least one quarter of the fully in-frame triangles. Sorted by subpixel count, then total triangles, bytes and draw order. HUD and sky draws are excluded. Inspect the silhouette at several distances before editing. |
-| `truncated`, `incomplete` | Output is capped at 32 findings, 64 draws and 16 candidates. Truncation preserves aggregate counts. An incomplete scan stopped before the next batch, so even its totals are partial. Inspect smaller groups if there are over 16,384 batches or the combined counts of vertices, indices, instances and projected triangles exceed 12 million. |
+| `overlaps` | Pairs of objects with [faces in the same plane](#overlapping-faces), which flicker. The most visible pair comes first. Each is also an `overlappingFaces` warning in `issues`. |
+| `truncated`, `incomplete` | Output is capped at 32 findings, 64 draws, 16 candidates and 16 overlaps. Truncation preserves aggregate counts. An incomplete scan stopped before the next batch, so even its totals are partial. Inspect smaller groups if there are over 16,384 batches or the combined counts of vertices, indices, instances and projected triangles exceed 12 million. |
 
 For [GPU particle emitters](particles.md), the audit checks that the packed motion data is finite and counts all allocated quad slots and their buffers. The vertex shader constructs the billboards, so these draws contribute zero to projected area and subpixel counts.
 
 Exit 0 allows warnings and optimization suggestions. Exit 1 returns a report with errors or an incomplete scan. Exit 2 indicates an invalid request, failed build, missing embedded resource, invalid recording or game failure. Inspect stderr or the MCP error text. A missing source image can fail [preparation](preparation.md) before a scene exists. A missing in-memory atlas or texture binding with invalid storage produces a scene diagnostic.
+
+## Overlapping faces
+
+When two faces lie in the same plane, the graphics card has no stable order for them. Each pixel shows one or the other, and the pattern changes as the camera moves. This is called z-fighting. It is hard to see in a single picture, so the audit looks for it in the geometry of everything that the scene draws, also behind the camera and behind walls.
+
+```json
+{"first":{"objectId":"floor"},"second":{"objectId":"rug"},"count":1,"area":1.97,"gap":0,"move":0.01,"normal":[0,1,0],
+ "message":"\"rug\" and \"floor\" have faces in the same plane at (0.31, 0, 0.12), so they flicker.",
+ "fix":"Move \"rug\" by 0.01 or more along (0, 1, 0) so that it stands out, or the other way so that it is hidden. ...",
+ "places":[{"position":[0.31,0,0.12],"area":1.97,"firstInstance":0,"secondInstance":0,"seen":true,"pixels":31250,"x":0.52,"y":0.49}]}
+```
+
+- `second` is the smaller object. Move it by at least `move` along `normal`, or by as much the other way so that the face sinks in. Or remove the covered face.
+- `places` has up to eight places, the most visible first, and `count` says how many there are. `seen` is true when the camera of this tick looks at the place and nothing stands in between. `x` and `y` are then shares of the picture.
+- An overlap inside one mesh says "Two faces of". Look for two parts of that mesh that end at the same height or depth.
+- Give batches an `Id`. Without one the report can only say `draw-12`.
+- From C#, call [SurfaceOverlaps.Find(scene, width, height, limit, places)](../src/Mantis.Rendering/SurfaceOverlaps.cs) to get more pairs and places, for example to go over a whole world at once.
+
+The check sees only what `Draw` submits at this tick. Audit a tick after the title screen, and one in each part of a world that loads as the player moves. If the game builds meshes in the background, the first frames lack them and the check finds nothing. From C#, draw until the number of batches stays the same.
+
+It leaves out what does not flicker or what nobody sees: faces that look the same, the same triangles drawn twice, faces inside a solid, undersides of things that stand on the ground, two transparent surfaces, and strips narrower than about two pixels or 2 centimeters. It cannot judge surfaces that move on the graphics card: skinned meshes, foliage, water and materials with a vertex function. It also skips alpha cutouts, [clusters](clusters.md), and first-person batches. At some distance depth gets coarser. So faces that are almost in one plane count if they are less than about 0.1 millimeters apart, or 3 millionths of the distance to the camera when that is more.
+
+`dotnet run tests/overlap-smoke.cs` draws plates at different gaps, distances and angles and checks that every gap that loses pixels is found.
 
 ## Check a proposed fix
 

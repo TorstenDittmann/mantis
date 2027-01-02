@@ -52,6 +52,7 @@ A `fault` is something a player will notice. A `warning` is likely wrong but may
 | `silence`, `noSound` | Nothing sounds for 20 seconds, or at all. |
 | `facesInward`, `normalsInward` | A surface shows its undrawn back to the camera, or is lit from the wrong side. The evidence has its place in the picture as a share of width and height. |
 | `geometry` | An error that an [audit](geometry-audit.md) also reports. |
+| `overlappingFaces` | Two objects have [faces in the same plane](geometry-audit.md#overlapping-faces), which flicker as the camera moves. It names both, the place and how far to move one. Pairs that fill little of the picture share one `note`. |
 | `flicker` | Pixels jump between light and dark from frame to frame. The evidence has the area and the surface in it. |
 | `blackPicture`, `blackFlash`, `emptyPicture`, `frozenPicture` | Pictures are black, black for one frame, one plain color, or do not change while the game does. |
 | `slowTicks`, `slowScenes`, `slowSoundCalls` | Processor time of a tick, of `Draw` and of the sound methods. |
