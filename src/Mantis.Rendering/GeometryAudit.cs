@@ -17,7 +17,11 @@ public sealed record GeometryDraw(int Draw, int Instances, long Triangles, long 
 public sealed record GeometryReport(int Width, int Height, int BatchCount, int InspectedDraws,
     long Triangles, long Bytes, long FullyVisibleTriangles, long SubpixelTriangles, double ProjectedPixels,
     int Errors, int Warnings, bool Incomplete, bool Truncated,
-    GeometryIssue[] Issues, GeometryDraw[] Draws, GeometryDraw[] Candidates);
+    GeometryIssue[] Issues, GeometryDraw[] Draws, GeometryDraw[] Candidates)
+{
+    /// <summary>Faces that lie in the same plane and flicker, the most visible first. Each is also a warning in Issues.</summary>
+    public SurfaceOverlap[] Overlaps { get; init; } = [];
+}
 
 /// <summary>On-demand CPU preflight. Never mutates geometry or submits work to a renderer.</summary>
 public static class GeometryAudit
@@ -32,8 +36,12 @@ public static class GeometryAudit
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-        return new Scan(scene, width, height).Run();
+        return new Scan(scene, width, height).Run(SurfaceOverlaps.Find(scene, width, height));
     }
+
+    /// <summary>Everything but the overlaps, which a playtest looks for by itself.</summary>
+    internal static GeometryReport InspectDraws(Scene scene, int width, int height) =>
+        new Scan(scene, width, height).Run(new(0, false, []));
 
     private sealed class Scan(Scene scene, int width, int height)
     {
@@ -50,7 +58,7 @@ public static class GeometryAudit
         // a partial result repeatable across machines and prevents unbounded input walks.
         private long _remaining = 12_000_000;
 
-        public GeometryReport Run()
+        public GeometryReport Run(SurfaceOverlapReport overlaps)
         {
             bool cameraValid = Finite(scene.ViewProjection) && scene.ViewProjection != default;
             if (!cameraValid)
@@ -71,12 +79,21 @@ public static class GeometryAudit
                 }
             }
 
+            foreach (var overlap in overlaps.Overlaps)
+            {
+                _index = overlap.Second.Draw;
+                _reported.Clear();
+                Issue("overlappingFaces", overlap.Places[0].SecondInstance, overlap.Message, overlap.Fix, warning: true);
+            }
+
             var ranked = _candidates.OrderByDescending(d => d.SubpixelTriangles)
                 .ThenByDescending(d => d.Triangles).ThenByDescending(d => d.Bytes).ThenBy(d => d.Draw)
                 .Take(MaxCandidates).ToArray();
-            bool truncated = _inspected > MaxDraws || _errors + _warnings > MaxIssues || _candidates.Count > MaxCandidates;
+            bool truncated = _inspected > MaxDraws || _errors + _warnings > MaxIssues || _candidates.Count > MaxCandidates
+                || overlaps.Total > overlaps.Overlaps.Length || overlaps.Incomplete && !_incomplete;
             return new(width, height, scene.Batches.Count, _inspected, _triangles, _bytes, _visible, _tiny,
-                Math.Round(_pixels, 4), _errors, _warnings, _incomplete, truncated, [.. _issues], [.. _draws], ranked);
+                Math.Round(_pixels, 4), _errors, _warnings, _incomplete, truncated, [.. _issues], [.. _draws], ranked)
+                { Overlaps = overlaps.Overlaps };
         }
 
         private void Issue(string code, int? index, string message, string fix, bool warning = false)

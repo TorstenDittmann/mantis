@@ -2,7 +2,8 @@
 // Usage: dotnet run tests/playtest-smoke.cs -- [--out NEW_DIRECTORY]
 //
 // The seed picks the faults, so one build shows both sides. The faulty run must name the restarting loop, the crate
-// that faces inward, the wall that holds the player, the flickering lamp and the black pictures, each with its tick.
+// that faces inward, the rug that lies exactly in the floor, the wall that holds the player, the flickering lamp and the
+// black pictures, each with its tick.
 // The healthy run must be silent. MCP must return the sheet as an image. The exported page must load as a player loads
 // it, and a page whose loading step throws must be reported although captures skip that step. --out keeps both sheets.
 // CI input: Find known faults with a playtest, in pictures, sound and the exported page, and none in a healthy game
@@ -46,7 +47,9 @@ return await Check.Run(() =>
     Check.That((string?)flicker["evidence"]!["surface"] == "lamp", flicker);
     var black = Fault(bad, "blackPicture", "warning");
     Check.That(black["evidence"]!["ticks"]!.AsArray().All(t => (int)t! is >= 650 and < 800), black);
-    Check.That((int)bad["found"]!["faults"]! == 4, bad["found"]);
+    var rug = Fault(bad, "overlappingFaces", "fault");
+    Check.That((string?)rug["evidence"]!["second"] == "\"rug\"" && (double)rug["evidence"]!["move"]! == .01, rug);
+    Check.That((int)bad["found"]!["faults"]! == 5, bad["found"]);
     Check.That(bad["skipped"]!.AsArray().Count == 1, bad["skipped"]);
 
     using (var mcp = Mcp.Start(game.Folder, environment: new Dictionary<string, string> { ["MANTIS_ROOT"] = Repo.Root }))
@@ -69,7 +72,7 @@ return await Check.Run(() =>
 
     if (output != null)
         foreach (string name in (string[])["good", "bad"]) File.Copy(Path.Combine(scratch.Path, name, "sheet.png"), Path.Combine(output, name + ".png"));
-    Console.WriteLine("Passed a playtest with five known faults, a healthy game, the MCP picture and a page that fails while it loads.");
+    Console.WriteLine("Passed a playtest with six known faults, a healthy game, the MCP picture and a page that fails while it loads.");
     return Task.CompletedTask;
 
     JsonNode Play(GameProject project, int seed, string name, params string[] options)
@@ -152,6 +155,8 @@ partial class Program
                 Put("player", Outward, new(x - 4, .5f, 2), .5f, new(.9f, .6f, .2f, 1));
                 Put("crate", Bad ? Inward : Outward, new(2.5f, 1, 0), 1, new(.6f, .4f, .25f, 1));
                 float light = Bad && Tick % 2 == 0 ? .15f : .8f;
+                // Its top lies exactly in the floor.
+                Put("rug", Outward, new(0, Bad ? -1 : -.95f, 3), 1, new(.6f, .1f, .1f, 1));
                 Put("lamp", Outward, new(-2.5f, 1, -1), .8f, new(light, light, light, 1));
                 return scene;
 

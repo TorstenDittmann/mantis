@@ -131,7 +131,7 @@ internal sealed class AgentTools(string workspace)
             ["player"] = new("boolean", "Export the page for players: the game alone, without replay and debug controls. Leave it out for a bundle that review links to.")
         }),
         ["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new()),
-        ["audit"] = new("Inspect one frame without a GPU. Report geometry and texture errors and rank dense world draws by subpixel triangle count. Defaults to tick 0 at 1280 by 720.", new()
+        ["audit"] = new("Inspect one frame without a GPU. Report geometry and texture errors, name objects with overlapping faces that flicker and how far to move them, and rank dense world draws by subpixel triangle count. Defaults to tick 0 at 1280 by 720.", new()
         {
             ["runId"] = RunId with { Required = false },
             ["tick"] = Tick,
@@ -167,7 +167,7 @@ internal sealed class AgentTools(string workspace)
             ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
             ["delete"] = new("boolean", "Delete the named bookmark.")
         }),
-        ["playtest"] = new("Play the game and look for faults: crashes, flicker, black or frozen pictures, surfaces facing the wrong way, broken sound, slow ticks and frames, a stuck player and long stretches without an event. Players who know only the game's CurrentGoal also try it for the first time and report where they get lost. Returns the faults with their tick and evidence, and one sheet of pictures over time as an image. Takes minutes on a large game.", new()
+        ["playtest"] = new("Play the game and look for faults: crashes, flicker, black or frozen pictures, surfaces that overlap or face the wrong way, broken sound, slow ticks and frames, a stuck player and long stretches without an event. Players who know only the game's CurrentGoal also try it for the first time and report where they get lost. Returns the faults with their tick and evidence, and one sheet of pictures over time as an image. Takes minutes on a large game.", new()
         {
             ["runId"] = RunId with { Required = false, Description = "Play a saved run. Defaults to the game's own replay." },
             ["seed"] = Seed,

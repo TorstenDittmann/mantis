@@ -4,6 +4,8 @@
 
 A decal paints grime, damage, footprints or a wet patch onto existing geometry. Mantis projects an image through an oriented box, clips the surface triangles inside the box on the CPU and draws the result as a blended PBR mesh over the surface. The clipped mesh follows its surface when the surface moves, fades in and out over a lifetime, leaves when a set is full and disappears with the wall underneath. The desktop and browser hosts draw decals with the same transparent pass as other blended [surface maps](surface-maps.md), so they need no extra shader, target or render stage.
 
+Use a decal instead of a thin plate that lies on the surface. Two faces in one plane [flicker](making-games.md#keep-faces-apart), and a decal does not.
+
 ## Place a decal
 
 Give each surface that can carry decals a batch `Id`. Create a `DecalMaterial` and a `DecalSet` once, then add decals and submit the set every frame.

@@ -15,6 +15,7 @@ internal static class PlaytestCommand
 {
     private const double TickBudgetMs = 1000.0 / Game.Game.TicksPerSecond;
     private const int Width = 192, Height = 108;
+    private const double OverlapSeconds = 30;
 
     public static int Run(string[] args, Game.Game game, TextWriter output)
     {
@@ -87,6 +88,7 @@ internal static class PlaytestCommand
 
         // Compilation and collection make single ticks slow. Work that is slow by itself is slow both times.
         var scenes = new JsonObject();
+        var skipped = new JsonArray();
         if (end != null && last > 0)
         {
             session.Seek(0);
@@ -101,7 +103,7 @@ internal static class PlaytestCommand
                     "Run mantis run --verify to find the first tick that differs. Look for wall clocks, unseeded random numbers and state that OnReset does not restore."));
         }
         int[] at = Moments(reached, moments);
-        if (end != null) scenes = Look(session, at, faults);
+        if (end != null) scenes = Look(session, at, faults, skipped);
 
         double[] sorted = [.. ticks.Skip(1).Take(reached).Order()];
         Slow("slowTicks", "Ticks", "the simulation", ticks, "Profile with mantis benchmark --headless. Spread the work over several ticks, or search less often.");
@@ -125,7 +127,6 @@ internal static class PlaytestCommand
         // Last, because they play the same game object in their own way.
         string? unable = "Not asked for, because players is 0.";
         var first = players > 0 ? FirstTimer.Run(game, players, Math.Min(until ?? int.MaxValue, FirstTimer.MostTicks), files, faults, out unable) : null;
-        var skipped = new JsonArray();
         if (first == null) skipped.Add((JsonNode)new JsonObject { ["part"] = "firstTime", ["reason"] = unable });
 
         output.WriteLine(new JsonObject
@@ -159,14 +160,16 @@ internal static class PlaytestCommand
     }
 
     // What the pictures of these ticks consist of. The camera is the player's.
-    private static JsonObject Look(GameSession session, int[] moments, List<PlaytestFault> faults)
+    private static JsonObject Look(GameSession session, int[] moments, List<PlaytestFault> faults, JsonArray skipped)
     {
         var game = session.Game;
         var times = new List<double>();
         var through = new Dictionary<string, (double Share, int Tick, PickFacing Facing, int Seen)>();
         var averted = new Dictionary<string, (double Share, int Tick, PickFacing Facing, int Away, int Seen)>();
         var broken = new Dictionary<string, (int Tick, GeometryIssue Issue, string Name)>();
-        int slowest = 0;
+        var overlapping = new Dictionary<(string, string), (int Tick, SurfaceOverlap Overlap)>();
+        var searching = new Stopwatch();
+        int slowest = 0, unsearched = 0;
         session.Seek(0);
         try
         {
@@ -188,6 +191,7 @@ internal static class PlaytestCommand
                 if (!JsonNode.DeepEquals(before, session.Snapshot()) && !faults.Exists(f => f.Code == "drawChangesState"))
                     faults.Add(new("drawChangesState", PlaytestFault.Fault, tick, "Drawing a picture changed the state of the game.",
                         "Change gameplay state only in OnTick and OnReset. Draw runs a different number of times on every display."));
+                if (searching.Elapsed.TotalSeconds > OverlapSeconds) unsearched++;
                 foreach (var shown in scene!.Shown) Inspect(shown, tick);
             }
         }
@@ -205,6 +209,13 @@ internal static class PlaytestCommand
                 "Negate its normals, or compute them from the triangles.", Where(facing, share, seen)));
         foreach (var (code, (tick, issue, name)) in broken.Take(8))
             faults.Add(new("geometry", PlaytestFault.Fault, tick, $"{name}: {issue.Message}", issue.Fix, new() { ["issue"] = issue.Code, ["draw"] = issue.Draw }));
+        Overlapping();
+        if (unsearched > 0)
+            skipped.Add((JsonNode)new JsonObject
+            {
+                ["part"] = "overlappingFaces",
+                ["reason"] = $"The scenes are large, so {unsearched} of {moments.Length} moments were not searched for overlapping faces. Use mantis audit at a tick of your choice."
+            });
         if (times.Count == 0) return [];
         double[] sorted = [.. times.Order()];
         double median = sorted[sorted.Length / 2], worst = sorted[^1];
@@ -215,9 +226,46 @@ internal static class PlaytestCommand
                 new() { ["medianMs"] = PlaytestFault.Round(median), ["worstMs"] = PlaytestFault.Round(worst), ["measuredOn"] = "the processor of this machine" }));
         return new() { ["medianMs"] = PlaytestFault.Round(median, 3), ["worstMs"] = PlaytestFault.Round(worst, 3) };
 
+        // One finding for each pair that fills some of the picture. The rest are many and small, so they share a note.
+        void Overlapping()
+        {
+            const double picture = 1280 * 720;
+            var all = overlapping.Values.OrderByDescending(o => Share(o.Overlap)).ThenByDescending(o => o.Overlap.Area).ToArray();
+            var shown = all.Where(o => Share(o.Overlap) >= .0001).Take(6).ToArray();
+            foreach (var (tick, o) in shown)
+            {
+                var place = o.Places[0];
+                faults.Add(new("overlappingFaces", Share(o) >= .005 ? PlaytestFault.Fault : PlaytestFault.Warning, tick, o.Message, o.Fix, new()
+                {
+                    ["share"] = PlaytestFault.Round(Share(o), 4), ["first"] = Name(o.First), ["second"] = Name(o.Second),
+                    ["position"] = PlaytestFault.List(place.Position), ["normal"] = PlaytestFault.List(o.Normal), ["move"] = o.Move,
+                    ["places"] = o.Count, ["x"] = place.X, ["y"] = place.Y
+                }));
+            }
+            if (all.Length == shown.Length) return;
+            var (at, next) = all[shown.Length];
+            int more = all.Length - shown.Length;
+            faults.Add(new("overlappingFaces", PlaytestFault.Note, at,
+                $"{more} {(more == 1 ? "pair" : "pairs")} of objects overlap where the camera hardly looked, for example: {next.Message}",
+                "Run mantis audit at this tick for the full list with places. " + next.Fix, new() { ["pairs"] = more }));
+
+            static double Share(SurfaceOverlap o) => Math.Min(1, o.Places.Sum(p => p.Pixels) / picture);
+        }
+
         void Inspect(Scene scene, int tick)
         {
-            foreach (var issue in GeometryAudit.Inspect(scene, 1280, 720).Issues)
+            if (searching.Elapsed.TotalSeconds <= OverlapSeconds)
+            {
+                searching.Start();
+                foreach (var overlap in SurfaceOverlaps.Find(scene, 1280, 720, limit: 64).Overlaps)
+                {
+                    var key = (Name(overlap.First), Name(overlap.Second));
+                    if (!overlapping.TryGetValue(key, out var known) || overlap.Places.Sum(p => p.Pixels) > known.Overlap.Places.Sum(p => p.Pixels))
+                        overlapping[key] = (tick, overlap);
+                }
+                searching.Stop();
+            }
+            foreach (var issue in GeometryAudit.InspectDraws(scene, 1280, 720).Issues)
                 if (issue.Severity == "error" && !Meant(scene, issue))
                     broken.TryAdd($"{issue.Code}", (tick, issue, issue.Draw < 0 ? "The scene" : Name(ScenePicker.DescribeDraw(scene, issue.Draw))));
             foreach (var facing in ScenePicker.Facing(scene, Width, Height))
@@ -252,9 +300,5 @@ internal static class PlaytestCommand
         };
     }
 
-    internal static string Name(PickObject o)
-    {
-        string detail = o.Source?.Part ?? o.Material.Shader ?? o.Material.Name ?? "";
-        return detail.Length > 0 && detail != o.ObjectId ? $"\"{o.ObjectId}\" ({detail})" : $"\"{o.ObjectId}\"";
-    }
+    internal static string Name(PickObject o) => SurfaceOverlaps.Name(o);
 }
