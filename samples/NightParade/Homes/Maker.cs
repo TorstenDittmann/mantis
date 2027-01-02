@@ -35,6 +35,9 @@ internal sealed class Maker
     /// <summary>Below 1, faces that look up look more to the side for the light and the weather, so that less snow lies on a small thing of many parts.</summary>
     public float Steep = 1;
     private int _count;
+    /// <summary>What a part lacks on each side. No two are cut exactly alike: two faces in one plane flicker, and the hair between these shows nowhere. Always less, never more, so that nothing thin is buried. Two that follow each other are never close.</summary>
+    /// <param name="half">Half of its measure there.</param> <param name="k">0, 1 or 2, one for each of its directions.</param>
+    private float Hair(float half, int k) { float some = _count * .618034f + k * .2764f; return MathF.Min(Coarse ? .009f : .005f, half * .12f) * (some - MathF.Floor(some)); }
 
     private (List<Vertex> Points, List<uint> Corners) Part(Look look) { if (!_parts.TryGetValue(look, out var part)) _parts[look] = part = ([], []); return part; }
     public static float Dice(int a, uint b = 0) => SeededNoise.At(a, seed: b);
@@ -66,10 +69,10 @@ internal sealed class Maker
     /// <param name="hewn">How far its faces wander in metres. Boards have next to nothing, beams from an adze a centimetre.</param>
     public Maker Timber(Look look, Vector3 a, Vector3 b, float wide, float thick, Vector3? side = null, Vector3? tint = null, float hewn = .003f, Vector3 bow = default, float edge = 0)
     {
-        int seed = ++_count * 7 + (int)(a.X * 31) + (int)(a.Z * 57); var way = b - a; float length = way.Length(); way /= length;
+        int seed = ++_count * 7 + (int)(a.X * 31) + (int)(a.Z * 57); var way = b - a; float length = way.Length(); way /= length; float less = Hair(length / 2, 2); a += way * less; b -= way * less; length -= 2 * less;
         var x = side ?? (MathF.Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.Cross(Vector3.UnitY, way)); x = Vector3.Normalize(x - way * Vector3.Dot(x, way)); var y = Vector3.Cross(way, x);
         int steps = Math.Clamp((int)(length / (hewn > .004f ? Spare ? .5f : .16f : Spare ? 1.2f : .5f)), 1, 40); if (hewn < .001f && bow == default) steps = 1;
-        float e = edge > 0 ? edge : MathF.Min(.012f, MathF.Min(wide, thick) * .13f), w = wide / 2, t = thick / 2, tone = .86f + .28f * Dice(seed, 1); var color = (tint ?? Vector3.One) * tone; var shift = new Vector2(Dice(seed, 2) * 7, Dice(seed, 3) * 7);
+        float e = edge > 0 ? edge : MathF.Min(.012f, MathF.Min(wide, thick) * .13f), w = wide / 2 - Hair(wide / 2, 0), t = thick / 2 - Hair(thick / 2, 1), tone = .86f + .28f * Dice(seed, 1); var color = (tint ?? Vector3.One) * tone; var shift = new Vector2(Dice(seed, 2) * 7, Dice(seed, 3) * 7);
         if (Coarse)
         {
             float inside = hewn * 1.8f; w -= MathF.Min(inside, w * .3f); t -= MathF.Min(inside, t * .3f);
@@ -263,6 +266,7 @@ internal sealed class Maker
 
     public Maker Box(Look look, Vector3 size, Matrix4x4 at, Vector3? tint = null, float edge = .006f)
     {
+        size -= 2 * new Vector3(Hair(size.X / 2, 0), Hair(size.Y / 2, 1), Hair(size.Z / 2, 2));
         if (!Coarse) return Rounded(look, size, at, tint, edge);
         // From afar six plain faces are a box.
         ++_count; var color = new Vector4(tint ?? Vector3.One, 1); var h = size / 2; Vector3 X = new(h.X, 0, 0), Y = new(0, h.Y, 0), Z = new(0, 0, h.Z);
