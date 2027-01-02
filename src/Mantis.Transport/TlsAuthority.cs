@@ -27,8 +27,10 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
     private readonly Ingress _ingress;
     private long _auth, _denied, _busy, _protocol, _limited, _timeouts, _disconnects;
 
+    /// <param name="view">What each player may know. Without it every player receives the whole state.</param>
     public TlsAuthority(IPEndPoint bind, TransportPolicy policy, X509Certificate2 identity, X509Certificate2 trustedRoot,
-        IEnumerable<ClientGrant> grants, T initial, int slots, NetworkStep<T> step, IStateCodec<T> codec, int window = 32)
+        IEnumerable<ClientGrant> grants, T initial, int slots, NetworkStep<T> step, IStateCodec<T> codec, int window = 32,
+        NetworkView<T>? view = null)
     {
         policy.Validate();
         if (!identity.HasPrivateKey) throw new ArgumentException("The server identity needs its private key.");
@@ -36,7 +38,7 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
         _identity = identity;
         _root = trustedRoot;
         _codec = codec ?? throw new ArgumentNullException(nameof(codec));
-        _room = new(initial, slots, step, window);
+        _room = new(initial, slots, step, window, view: view);
         _active = new bool[slots];
         _requests = new TokenBucket[slots];
         for (int i = 0; i < slots; i++) _requests[i] = new(policy.RequestsPerSecond);
