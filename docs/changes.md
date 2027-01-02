@@ -2,6 +2,25 @@
 
 What each release adds and what to do with an existing game. [Upgrade a game](upgrades.md) has the steps that are the same for every release. The website reads its list of releases from this page.
 
+## 0.4.3
+
+2 January 2027
+
+- Clear coats for paint and varnish, lamp patterns from pictures, profiles or IES files, and lens flares for lamps and the sun
+- Flow XDoG ink lines and vGPU shading helpers in project shaders, with four samples: Midnight, Lacquer, Etch and Orbit
+- `HairRibbons` builds hair from guides you move yourself on the GPU
+- Optional specular antialiasing for glossy glints and reactive TAA for bright flashes
+- Steadier sun shadows on long camera views, no pose updates for unseen characters, and render and compute GPU timings in the browser
+- `audit` finds faces lying in the same plane that flicker
+
+<!-- picture: rain-lamps, Lamps in the rain -->
+
+### Upgrade from 0.4.2
+
+Rebuild the game. All new effects default to off.
+
+- **Custom surface shaders.** The lit shader template changed, so games with surface or unlit functions in `Art/prepare.json` must run `mantis prepare` with the same target as before, or export stops with a "stale" error. Models and textures you prepared stay current, and `coat`, `coatRoughness`, `patternUv` and `patternSize` are free to use as your own names again. Screen, resolve and vertex functions do not have to be prepared again.
+
 ## 0.4.2
 
 29 December 2026
