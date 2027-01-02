@@ -80,7 +80,8 @@ public static class Command
         --after-png FILE   Include a native capture of the newer run in a review.
         --save             Write the complete trace to a new file.
         --verify           Repeat and check every input, state and ordered event.
-        audit              Inspect geometry and textures without a GPU. Invalid or incomplete scans return 1.
+        audit              Inspect geometry and textures without a GPU, and find faces that overlap and flicker.
+                           Invalid or incomplete scans return 1.
         pick               Report the object, source asset, material and visibility at a pixel without a GPU.
                            --map writes every pixel for review --before-pick and --after-pick.
         bookmark           List, save or delete named cameras in the project's cameras.json.
@@ -91,7 +92,7 @@ public static class Command
                            Only changed parts are traced again. --check returns 1 for missing or stale light.
         --force            Trace everything again, without the cache in obj/.
         playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
-                           facing the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
+                           that overlap or face the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
                            pictures over time. Three players who know only the goal that the game shows also try it,
                            or as many as --players says. --web also loads the exported page. Returns 1 when it finds a fault.
         prepare            Pack assets for universal (default), web, desktop or phone. --check returns 1 for stale outputs.

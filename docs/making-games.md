@@ -69,12 +69,25 @@ This is for the look that the owner chose. You do not need asset files for this.
 - **Air.** A little [fog](atmosphere.md) separates near from far, carries light and hides where the world ends.
 - **No flat colors.** Real surfaces vary: brick by brick in tone, worn at the edges, dirty near the ground, wet in the low places. The [materials example](../examples/materials.cs) makes stone, wood and metal with normal and roughness maps in code. See [materials](materials.md) and [surface shaders](surface-shaders.md).
 - **No bare boxes.** Round the edges so that they catch light. Build shapes from [outlines, sweeps and lathes](shapes.md). Give things a size that a person fits to: a door is 2 meters, a step 18 centimeters.
+- **No two faces in one plane.** They flicker as the camera moves. See [below](#keep-faces-apart).
 - **Three sizes of detail.** Large forms that you know by their outline, middle parts such as beams and windows, and small ones such as bolts, leaves and cracks. A place that lacks one of the three looks empty or noisy.
 - **Things that belong there.** Ask who lives here and what happened. Tracks, a chair that fell over and a lamp that is still on tell more than text.
 - **Everything moves a little.** [Wind](wind.md) in the grass, dust in the light, flames, [water](water.md), cloth, a flickering lamp.
 - **People move like people.** Weight shifts, arms swing against the legs, feet stay where they stand, the head looks where the character goes. The [figure example](../examples/figure.cs) does it without an animation file. See [animation](animation.md) for imported clips.
 - **Few colors.** Three or four that fit together, and one bright color only for what matters to the player.
 - **End with the picture as a whole:** [exposure](hdr.md), bloom, ambient occlusion and [color grading](post-effects.md). They help a good scene. They do not rescue a flat one.
+
+### Keep faces apart
+
+Two surfaces in the same place flicker: the graphics card cannot tell which one is in front, and picks another one for each pixel and frame. It happens easily when code places things by round numbers, and a still picture hardly shows it. Build so that it cannot happen:
+
+- **Sink or lift, never line up.** Let a post go 5 centimeters into the ground and a beam 2 centimeters into the wall. Let a rug, a sign or a door frame stand out by 1 centimeter or more. Two boxes that cross must not end at the same height or depth: make one of them a little smaller.
+- **Vary the parts a little.** When code builds a world from many beams, boards and boxes, make each part up to a few millimeters smaller, by an amount that differs from part to part. Derive it from the seed or the part's number. Never make a part larger, or it buries thin things. In Night Parade this one change removed most overlaps.
+- **Leave out what is hidden.** Do not build a floor under a floor, or the same wall twice for two rooms that share it.
+- **Use a [decal](decals.md) for flat details** such as dirt, cracks, signs, road markings and puddles. A thin plate on the surface is the usual cause. A decal needs no gap.
+- **Keep overlapping layers in order.** When a path, a square and a road meet, give each its own height, 1 centimeter apart, or cut them so that they only touch.
+
+[`mantis playtest`](playtest.md) and [`mantis audit`](geometry-audit.md#overlapping-faces) find the places that you missed, as `overlappingFaces`. They name both objects, the place and the distance to move one. Give batches an `Id`, so that the names tell you something.
 
 ## Make it sound real
 
@@ -94,7 +107,7 @@ Show it instead. A player reads a few words on a sign, one line of [dialogue](di
 
 A first version is a draft. Do at least three rounds before you show it.
 
-1. **Run [`mantis playtest`](playtest.md).** It finds faults such as flicker, buzzing sounds and a player who is stuck, lets three players try the game who know only the goal it shows, and draws a sheet of the whole run.
+1. **Run [`mantis playtest`](playtest.md).** It finds faults such as flicker, faces that overlap, buzzing sounds and a player who is stuck, lets three players try the game who know only the goal it shows, and draws a sheet of the whole run.
 2. **Take pictures** of the start, the busiest moment, the darkest place and the end, with `capture` or `sequence`. Open the images and look at them. `sequence` can also [write the sound](audio.md#record-the-sound) of the same ticks to a file.
 3. **Name the three worst things,** as if somebody else had made it. Be exact: "the floor is one flat gray", "the guard slides when he turns", "nothing says that the door is open". "Could be more polished" is not a finding.
 4. **Fix the three,** the worst first.
