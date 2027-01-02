@@ -30,7 +30,8 @@ internal sealed class Raised
     private static readonly ConditionalWeakTable<ProjectGame, Raised> All = []; private readonly ConditionalWeakTable<Foe, One> _foes = [];
     public static void Forget(ProjectGame w) => All.Remove(w);
     /// <summary>For how many ticks it works, and how far it reaches.</summary>
-    public const int Lasts = 260; public const float Reach = 8;
+    public const int Lasts = 260; public const float Reach = 8; /// <summary>Whoever comes down out of the dark sees it from further off.</summary>
+    private const float Above = 14;
 
     /// <summary>The lantern is up and burns, and nothing else is in it.</summary>
     public static bool Up(ProjectGame w) => w.Hunter.Lamp is { Lit: true, Taken: false, Where: LampAt.Hand };
@@ -44,8 +45,8 @@ internal sealed class Raised
         bool up = Up(w); if (!up && !All.TryGetValue(w, out _)) return; var n = All.GetValue(w, _ => new()); var h = w.Hunter;
         foreach (var foe in w.Foes)
         {
-            if (foe.Minds == Minds.Nothing) continue; var one = n._foes.GetValue(foe, _ => new()); one.Was = one.Much; var to = Flat(foe.Feet - h.Feet);
-            bool lit = up && foe.Here && foe.Hostile && Length(to) < Reach && Dot(Unit(to), h.Ahead) > .55f; one.Long = Math.Clamp(one.Long + (lit ? 1 : -1), 0, Lasts + 240); bool minds = lit && one.Long < Lasts;
+            if (foe.Minds == Minds.Nothing && !n._foes.TryGetValue(foe, out _)) continue; var one = n._foes.GetValue(foe, _ => new()); one.Was = one.Much; var to = Flat(foe.Feet - h.Feet);
+            bool lit = up && foe.Minds != Minds.Nothing && foe.Here && foe.Hostile && Length(to) < (foe.Minds == Minds.Dazzled && !foe.Treads ? Above : Reach) && Dot(Unit(to), h.Ahead) > .55f; one.Long = Math.Clamp(one.Long + (lit ? 1 : -1), 0, Lasts + 240); bool minds = lit && one.Long < Lasts;
             if (minds && one.Much == 0 && one.Long < 30) foe.Lit(); one.Much = Math.Clamp(one.Much + (minds ? .07f : -.03f), 0, 1);
         }
     }
