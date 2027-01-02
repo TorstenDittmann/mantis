@@ -82,6 +82,7 @@ This is for the look that the owner chose. You do not need asset files for this.
 Two surfaces in the same place flicker: the graphics card cannot tell which one is in front, and picks another one for each pixel and frame. It happens easily when code places things by round numbers, and a still picture hardly shows it. Build so that it cannot happen:
 
 - **Sink or lift, never line up.** Let a post go 5 centimeters into the ground and a beam 2 centimeters into the wall. Let a rug, a sign or a door frame stand out by 1 centimeter or more. Two boxes that cross must not end at the same height or depth: make one of them a little smaller.
+- **Vary the parts a little.** When code builds a world from many beams, boards and boxes, make each part up to a few millimeters smaller, by an amount that differs from part to part. Derive it from the seed or the part's number. Never make a part larger, or it buries thin things. In Night Parade this one change removed most overlaps.
 - **Leave out what is hidden.** Do not build a floor under a floor, or the same wall twice for two rooms that share it.
 - **Use a [decal](decals.md) for flat details** such as dirt, cracks, signs, road markings and puddles. A thin plate on the surface is the usual cause. A decal needs no gap.
 - **Keep overlapping layers in order.** When a path, a square and a road meet, give each its own height, 1 centimeter apart, or cut them so that they only touch.

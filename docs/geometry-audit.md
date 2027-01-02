@@ -58,6 +58,8 @@ When two faces lie in the same plane, the graphics card has no stable order for 
 - Give batches an `Id`. Without one the report can only say `draw-12`.
 - From C#, call [SurfaceOverlaps.Find(scene, width, height, limit, places)](../src/Mantis.Rendering/SurfaceOverlaps.cs) to get more pairs and places, for example to go over a whole world at once.
 
+The check sees only what `Draw` submits at this tick. Audit a tick after the title screen, and one in each part of a world that loads as the player moves. If the game builds meshes in the background, the first frames lack them and the check finds nothing. From C#, draw until the number of batches stays the same.
+
 It leaves out what does not flicker or what nobody sees: faces that look the same, the same triangles drawn twice, faces inside a solid, undersides of things that stand on the ground, two transparent surfaces, and strips narrower than about two pixels or 2 centimeters. It cannot judge surfaces that move on the graphics card: skinned meshes, foliage, water and materials with a vertex function. It also skips alpha cutouts, [clusters](clusters.md), and first-person batches. At some distance depth gets coarser. So faces that are almost in one plane count if they are less than about 0.1 millimeters apart, or 3 millionths of the distance to the camera when that is more.
 
 `dotnet run tests/overlap-smoke.cs` draws plates at different gaps, distances and angles and checks that every gap that loses pixels is found.
