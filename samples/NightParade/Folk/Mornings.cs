@@ -7,14 +7,16 @@ using static System.MathF;
 namespace MantisProject.Folk;
 
 /// <summary>
-/// The morning of Yunomori, before anybody bathes. Toyo kneels at the hot brook beside the street and cooks eggs in it: the net hangs in the water, and now and then she lifts it and looks. Roku clears the street. Going out he throws the snow into the hot water, where it is gone at once, and on the way back to the other side. In the afternoon he does it again.
-/// Both follow from the clock of the game alone.
+/// The morning of Yunomori, before anybody bathes. Toyo kneels at the hot brook beside the street and cooks eggs in it: the net hangs in the water, and now and then she lifts it and looks. Roku clears the street. Going out he throws the snow into the hot water, where it is gone at once, and on the way back to the other side. Shortly before noon he shoulders the spade, goes into the bath house, and then he lies in the water.
+/// Toyo carries her bowl to the plank where the hot water runs along the street. Kanbei comes out to her, and the two sit there with their feet in the water and eat the eggs, until they go into the bath house as well.
+/// All of it follows from the clock of the game alone.
 /// </summary>
 internal static class Mornings
 {
     private static float S(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
-    private static bool Cooks(ProjectGame w) => Lane.Free(w) && w.Hour is > 6.2f and < 11.6f;
-    private static bool Shovels(ProjectGame w) => Lane.Free(w) && w.Hour is > 6.6f and < 11.2f or > 13 and < 15.5f;
+    private static bool Cooks(ProjectGame w) => Lane.Free(w) && w.Hour is > 6.2f and < Carries;
+    private static bool Shovels(ProjectGame w) => Lane.Free(w) && w.Hour is > 6.6f and < Leaves;
+    private const float Leaves = 11.2f, Carries = 11.6f, Ends = 14.6f, Seconds = 150;
     private static float Clock(ProjectGame w, float blend) => (w.Tick % 1000000 + blend) / 60f;
 
     // ---------------------------------------------------------------- the eggs
@@ -78,19 +80,99 @@ internal static class Mornings
         else if (t is >= .53f and < .72f) { var (e, v) = Shovel(.53f); var left = Vector3.Transform(e + v * 1.10f, body); float fly = (t - .53f) / .19f; var lands = left with { Y = feet.Y + .25f } + Vector3.TransformNormal(new(v.X, 0, v.Z * .4f), body) * (k < Places ? 1.25f : .75f); if (k < Places) lands.Y -= .45f; Lump.Draw(canvas, Matrix4x4.CreateRotationX(fly * 2) * Matrix4x4.CreateTranslation(Vector3.Lerp(left, lands, fly) + new Vector3(0, .5f * fly * (1 - fly), 0)), moves: true); }
     }
 
+    // ---------------------------------------------------------------- the way to the bath house
+
+    /// <summary>Behind the blue curtain, on the trodden way before it, and where that way comes over the channel.</summary>
+    private static readonly Vector3[] Hall = [On(-7.9f, -16.6f), On(-7.7f, -19.2f)], Yard = [On(-5.4f, -6.9f), On(-6.7f, -9.8f), On(-7.6f, -13)];
+    private static Vector3 On(float x, float z) => BathYard.On(x, z);
+    private static Vector3 Snowy(Vector3 at) { var o = BathYard.On(0, 0); return BathYard.Stand(at.X - o.X, at.Z - o.Z); }
+    private static Footway? _home; private static int _from = -1;
+    /// <summary>The spade lies on his shoulder, and the end of it is before his chest.</summary>
+    private static readonly Vector3 Before = new(-.19f, 1.06f, .24f), Over = Vector3.Normalize(new Vector3(-.03f, .52f, -.85f));
+    private static void Homeward(Canvas canvas, ProjectGame w)
+    {
+        if (!Lane.Free(w) || w.Hour is < Leaves or > 12.2f) return; float gone = (w.Hour - Leaves) * Seconds + canvas.Blend / 60, all = (w.Tick % 1000000 + canvas.Blend) / 60f - gone; int place = (int)(Floor(all / Each / Throws) % (2 * Places));
+        // He goes from wherever he has thrown last.
+        if (_home == null || _from != place) { _from = place; float at = (place < Places ? place : 2 * Places - place) / (float)Places; _home = new([.. Way.Select((p, i) => (p, At: i / (float)(Way.Length - 1))).Where(p => p.At < at - .05f).Select(p => On(p.p.X, p.p.Y)).Append(Spot(at)).Reverse(), On(22, -12.8f), On(15, -9.1f), On(8, -5.1f), On(2.5f, -3.4f), On(-2.6f, -2.6f), .. Yard, .. Hall]) { Lies = Snowy }; }
+        float s = gone * 1.05f; if (s > _home.Long) return; var (feet, ahead) = _home.On(s); if (!canvas.Sees(feet, 2, 120)) return; People.Draw(canvas, new("roku/morning", feet, ahead, null, Speed: 1.05f, Idles: false, Stance: b => b.Hold(false, Before + Over * .05f, Over, new(.3f, .2f, .9f), 1, new(-.9f, -.6f, 0))));
+        if (People.Has("roku")) Spade.Draw(canvas, Matrix4x4.CreateWorld(Before, -Over, Vector3.UnitY) * People.Place("roku/morning"), moves: true);
+    }
+
+    // ---------------------------------------------------------------- feet in the water
+
+    /// <summary>Whoever sits on the plank: where on it, how tall, the way there and the way from there into the bath house.</summary>
+    private sealed record Sitter(string Id, float X, float Tall, float Comes, Footway In, Footway Out, float Pace) { public Vector3 Feet => Footbath.Feet(X, Tall); }
+    private static readonly Lazy<Sitter[]> Two = new(() =>
+    {
+        var o = On(0, 0); Vector3 Behind(float x) { var p = Footbath.Feet(x, 1) - o; return On(p.X, p.Z - .98f); } var back = new Vector3(0, 0, -.7f); Vector3 a = Behind(.52f), b = Behind(-.52f), knees = Brook.Value.Knees; var west = On(-.5f, -7.5f);
+        return [new("toyo", .52f, .97f, Carries, new(knees, On(11.5f, -10.6f), On(7.6f, -8.0f), a + back, a) { Lies = Snowy }, new(a, On(3.2f, -7.7f), west, On(-4.4f, -8.3f), Yard[1], Yard[2], Hall[0], Hall[1]) { Lies = Snowy }, .85f),
+            new("kanbei", -.52f, 1.10f, 11.75f, new(Hall[1], Hall[0], Yard[2], Yard[1], On(-4.4f, -8.2f), west, b + back, b) { Lies = Snowy }, new(b, On(2.3f, -7.5f), west, On(-4.4f, -8.3f), Yard[1], Yard[2], Hall[0], Hall[1]) { Lies = Snowy }, 1)];
+    });
+    private const float Down = 3.2f, Puts = 1.7f;
+    /// <summary>Where one of them is: on the way with so much speed, or how far they have sat down, from 0 behind the plank to 1 with the feet in the water. Before that Toyo puts down the bowl, from -1 to 0.</summary>
+    private static (Vector3 At, Vector3 Ahead, float Pace, float Sat)? Is(ProjectGame w, Sitter p, float blend = 0)
+    {
+        if (!Lane.Free(w) || w.Hour < p.Comes || w.Hour > 15.1f) return null; float t = (w.Hour - p.Comes) * Seconds + blend / 60, s = t * p.Pace, left = (w.Hour - Ends) * Seconds + blend / 60 - (p.Id == "toyo" ? 4 : 0);
+        if (s < p.In.Long) { var (at, ahead) = p.In.On(s); return (at, ahead, p.Pace, 0); } if (left * p.Pace > p.Out.Long + Down * p.Pace) return null; if (left > Down) { var (at, ahead) = p.Out.On((left - Down) * p.Pace); float turned = S(0, 1.1f, left - Down); if (turned < 1) ahead = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, Atan2(ahead.X, ahead.Z) * turned)); return (at, ahead, p.Pace, 0); }
+        float there = t - p.In.Long / p.Pace, puts = p.Id == "toyo" ? Puts : 0; var (from, _) = p.In.On(p.In.Long); if (there < puts) return (from, Vector3.UnitZ, 0, there / puts - 1.0001f);
+        float sat = Math.Clamp((there - puts) / Down, 0, 1) * (1 - Math.Clamp(left / Down, 0, 1)); return (Root(from, p.Feet, sat), Vector3.UnitZ, 0, sat);
+    }
+    private static Vector3 Root(Vector3 from, Vector3 feet, float sat) => Vector3.Lerp(from, feet, S(.10f, .66f, sat));
+    /// <summary>One leg goes over the plank and then the other, and only then one sits down.</summary>
+    private static Action<Stance> Over_(Vector3 from, Vector3 feet, float tall, float sat) => s =>
+    {
+        var root = Root(from, feet, sat); float hip = s.At("hips").Y, sinks = S(.64f, 1, sat), leans = Sin(Math.Clamp((sat - .05f) / .9f, 0, 1) * PI); s.Hips(new(0, (.47f - hip) * sinks - .05f * leans, -.40f * sinks), 0, -.05f * sinks + .12f * leans).Bend("spine", 0, .10f * sinks + .16f * leans).Bend("neck", 0, .10f * leans);
+        foreach (bool left in (bool[])[true, false])
+        {
+            float x = left ? 1 : -1, q = left ? S(.04f, .36f, sat) : S(.40f, .72f, sat); var rest = s.At(left ? "foot.L" : "foot.R"); var at = (Vector3.Lerp(from + rest * tall, feet + new Vector3(x * .085f, .065f, .035f) * tall, q) - root) / tall + new Vector3(0, .46f * Sin(q * PI), 0); s.Leg(left, at, new(x * .10f, .5f * sinks, 1), new(x * .12f, 0, 1));
+            s.Arm(left, Vector3.Lerp(new(x * .30f, .86f, .10f), new(x * .115f, .595f, -.12f), sinks), new(-x * .25f, -.3f, 1), new(0, -1, -.1f), .15f);
+        }
+    };
+    /// <summary>Somebody who sits there. Every nine seconds an egg goes to the mouth, in two bites.</summary>
+    private static Action<Stance> Sits(float t, float quick) => s =>
+    {
+        Footbath.Sits(t, quick)(s); float up = Lifts(t); s.Arm(false, Vector3.Lerp(new(-.10f, .66f, -.08f), new(-.035f, .875f, -.165f), up), new(.45f, .55f, -.2f), new(.8f, 0, -.6f), .75f, new(-.9f, -.6f, 0)).Bend("neck", 0, .12f * up);
+    };
+    private static float Lifts(float t) { t %= 9; return S(1.0f, 1.9f, t) * (1 - .55f * S(2.5f, 2.9f, t) * (1 - S(3.4f, 3.8f, t))) * (1 - S(4.4f, 5.2f, t)); }
+    private static readonly House One_ = new("mornings-egg", (m, _, _) => Egg(m, default, 2), .2f) { Plain = 9 }, Half = new("mornings-half", (m, _, _) => { m.Turned(Looks.Lime, default, [new(0, -.030f), new(.016f, -.024f), new(.023f, -.006f), new(.022f, .004f), new(.013f, .003f), new(0, .004f)], new(1.02f, .96f, .88f), 10); m.Turned(Looks.Lime, new(0, .004f, 0), [new(.012f, 0), new(0, .003f)], new(1.25f, .72f, .16f), 10); }, .2f) { Plain = 9 };
+    private static readonly Vector3 Lap = new(0, .93f, .30f);
+    private static Vector3 Bowl_ => Two.Value[0].Feet with { Y = Footbath.Top.Y } + new Vector3(.47f, 0, -.44f);
+
+    private static Action<Stance> Bears(Vector3 mid, float k) => b => { foreach (bool left in (bool[])[true, false]) { float x = left ? 1 : -1; var rest = new Vector3(x * .26f, .80f, .06f); b.Arm(left, Vector3.Lerp(rest, mid + new Vector3(x * .19f, 0, 0), Math.Clamp(k, 0, 1)), new(-x * .5f, .1f, .8f), new(-x * .8f, .5f, 0), .5f, new(x * .8f, -.7f, 0)); } };
+
+    private static void Feet(Canvas canvas, ProjectGame w)
+    {
+        foreach (var p in Two.Value)
+        {
+            if (Is(w, p, canvas.Blend) is not { } now || !canvas.Sees(now.At, 2, 110)) continue; bool eggs = p.Id == "toyo", bears = eggs && now.Sat <= 0 && w.Hour < 13; float puts = now.Pace > 0 ? 0 : S(-.95f, -.35f, now.Sat) * (1 - S(-.30f, 0, now.Sat)), place = now.Pace > 0 ? 0 : S(-.95f, -.35f, now.Sat); string id = p.Id + "/feet"; float near = Vector3.Distance(canvas.Eye, now.At), t = canvas.Time + (eggs ? 0 : 4.3f); var (says, since) = Lips(w, p.Id == "toyo" ? "toyo.feet" : "kanbei.feet");
+            if (now.Pace > 0) People.Draw(canvas, new(id, now.At, now.Ahead, null, Speed: now.Pace, Idles: false, Stance: bears ? Bears(Lap, 1) : null));
+            else if (now.Sat <= 0) People.Draw(canvas, new(id, now.At, now.Ahead, Bowl_, Idles: false, Stance: b => { b.Hips(new(0, -.10f * puts, -.10f * puts), 0, .30f * puts).Bend("spine", -.15f * puts, .30f * puts).Bend("chest", -.10f * puts, .20f * puts); Bears(Vector3.Lerp(Lap, (Bowl_ + new Vector3(0, .06f, 0) - now.At) / p.Tall, place), puts + (place < 1 ? 1 - place : 0))(b); }));
+            else if (now.Sat < .999f) People.Draw(canvas, new(id, now.At, now.Ahead, p.Feet + new Vector3(0, .2f, 0), Barefoot: true, Idles: false, Stance: Over_(p.In.On(99).At, p.Feet, p.Tall, now.Sat)));
+            else People.Draw(canvas, new(id, now.At, now.Ahead, says != null || near < 4.5f && t % 9 > 5.4f ? canvas.Eye : Two.Value[eggs ? 1 : 0].Feet + new Vector3(0, t % 9 < 5 ? .3f : .8f, .2f), Says: says, Since: since, Barefoot: now.Sat > .5f, Idles: false, Stance: Sits(t, eggs ? 1.2f : .7f)));
+            if (!People.Has(p.Id)) continue; if (bears) { var held = Vector3.Transform(Lap - new Vector3(0, .06f, 0), People.Place(id)); Cooked.Draw(canvas, Matrix4x4.CreateTranslation(Vector3.Lerp(held, Bowl_, place)), moves: true); continue; }
+            if (now.Sat > .999f && says == null && near < 30 && t % 9 is > .7f and < 4.1f) { var hand = People.Tools(id).Right; (t % 9 < 2.4f ? One_ : Half).Draw(canvas, Matrix4x4.CreateTranslation(hand.Translation + new Vector3(0, .012f, 0)), moves: true); }
+        }
+        // The bowl stays on the plank until the night.
+        if (Lane.Free(w) && (Is(w, Two.Value[0]) is { Sat: > 0 } || w.Hour is > Ends)) Cooked.Draw(canvas, Matrix4x4.CreateTranslation(Bowl_));
+    }
+
     // ---------------------------------------------------------------- what they say
 
     private static readonly string[] Toyo = ["“Here the yellow gets firm first,” says Toyo. “The white takes longer.”", "“She has never come to this water,” says Toyo. “It is too hot for her.”", "“One of them is for whoever comes back,” says Toyo."], Roku = ["“Yesterday I was here too,” says Roku. “So was the snow.”", "“In the brook it is gone at once,” says Roku. “I like to watch that.”", "“At noon I lie in the water,” says Roku. “Until then I shovel.”"];
     private static readonly string[] Killed = ["“The brook has never been so hot,” says Toyo. “They are done before I have sat down.”", "“There is less of it every morning,” says Roku. “I go slower, so that it lasts.”"];
-    private static IEnumerable<(string Id, string Called, Vector3 Mouth)> There(ProjectGame w) { if (Cooks(w)) yield return ("toyo", "Talk to the woman with the eggs", Brook.Value.Knees + new Vector3(0, .95f, 0)); if (Shovels(w)) yield return ("roku", "Talk to the man with the spade", Spot(Place(w, 0).S) + new Vector3(0, 1.4f, 0)); }
+    private static readonly string[] Plank = ["“My feet have been cold since six,” says Toyo. “Take an egg. There is no room on the plank.”", "“He eats them with the shell,” says Toyo. “I have stopped looking.”"], Woods = ["“In winter wood weighs more,” says Kanbei. “Or I eat too many eggs.”", "“I have three toes that I no longer feel,” says Kanbei. “In here I count five again.”"];
+    private static IEnumerable<(string Id, string Called, Vector3 Mouth)> There(ProjectGame w) { foreach (var p in Two.Value) if (Is(w, p) is { Sat: > .98f }) yield return (p.Id + ".feet", p.Id == "toyo" ? "Talk to the woman with the eggs" : "Talk to the woodcutter", p.Feet + new Vector3(0, .95f, -.25f)); if (Cooks(w)) yield return ("toyo", "Talk to the woman with the eggs", Brook.Value.Knees + new Vector3(0, .95f, 0)); if (Shovels(w)) yield return ("roku", "Talk to the man with the spade", Spot(Place(w, 0).S) + new Vector3(0, 1.4f, 0)); }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        foreach (var (id, called, mouth) in There(w)) yield return new("morning." + id, mouth, called, x => { string key = "said.morning." + id, text; if (Relief.Of(x) == Relief.Mood.Killed) text = Killed[id == "toyo" ? 0 : 1]; else { int i = int.TryParse(x.Fact(key), out int n) ? n : 0; x.Facts[key] = $"{i + 1}"; var all = id == "toyo" ? Toyo : Roku; if (i == 1 && id == "toyo" && Relief.Of(x) != Relief.Mood.Fears) i = 2; text = all[Math.Min(i, all.Length - 1)]; } x.Speak(text, 90 + text.Length * 4); }) { Reach = 2.8f };
+        if (w.Fact("mornings.egg") == "" && Is(w, Two.Value[0]) is { Sat: > .98f }) yield return new("morning.egg", Bowl_ + new Vector3(0, .12f, 0), "Take an egg", x => { x.Facts["mornings.egg"] = "1"; x.Hunter.Health = MathF.Min(100, x.Hunter.Health + 20); x.Cue("gulp", x.Hunter.Eyes, .4f); x.Tell("The white is soft and the yellow is firm. It smells of the brook.", 260); }) { Reach = 2.6f };
+        foreach (var (id, called, mouth) in There(w)) yield return new("morning." + id, mouth, called, x => { string key = "said.morning." + id, text; if (id.EndsWith(".feet")) { int i = int.TryParse(x.Fact(key), out int n) ? n : 0; x.Facts[key] = $"{i + 1}"; text = (id[0] == 't' ? Plank : Woods)[i % 2]; } else if (Relief.Of(x) == Relief.Mood.Killed) text = Killed[id == "toyo" ? 0 : 1]; else { int i = int.TryParse(x.Fact(key), out int n) ? n : 0; x.Facts[key] = $"{i + 1}"; var all = id == "toyo" ? Toyo : Roku; if (i == 1 && id == "toyo" && Relief.Of(x) != Relief.Mood.Fears) i = 2; text = all[Math.Min(i, all.Length - 1)]; } x.Speak(text, 90 + text.Length * 4); }) { Reach = 2.8f };
     }
-    private static (string? Text, float Since) Lips(ProjectGame w, string id) => w.VoiceTicks > 0 && (id == "toyo" ? Toyo.Contains(w.Voice) || w.Voice == Killed[0] : Roku.Contains(w.Voice) || w.Voice == Killed[1]) ? (w.Voice, (90 + w.Voice.Length * 4 - w.VoiceTicks) / 60f) : (null, 0);
+    private static (string? Text, float Since) Lips(ProjectGame w, string id) => w.VoiceTicks > 0 && (id.EndsWith(".feet") ? (id[0] == 't' ? Plank : Woods).Contains(w.Voice) : id == "toyo" ? Toyo.Contains(w.Voice) || w.Voice == Killed[0] : Roku.Contains(w.Voice) || w.Voice == Killed[1]) ? (w.Voice, (90 + w.Voice.Length * 4 - w.VoiceTicks) / 60f) : (null, 0);
 
-    public static IEnumerable<Action> Parts() { foreach (var house in (House[])[Net, Cooked, Cord, Spade, Lump, Heap]) yield return () => { while (house.Ahead()) { } }; foreach (var part in People.Ahead(("toyo", default, true), ("roku", default, false))) yield return part; }
-    public static void Draw(Canvas canvas, ProjectGame w) { if (Cooks(w)) Eggs(canvas, w); Snow(canvas, w); }
-    /// <summary>mornings:eggs, and mornings:snow.</summary>
-    public static (Vector3, double) Stage(ProjectGame w, string[] words) { bool snow = words.Length > 1 && words[1].StartsWith("snow"); var to = snow ? Spot(.5f) : Brook.Value.Knees; var at = snow ? BathYard.On(36.2f, -15.6f) : BathYard.On(12.6f, -7.2f); var way = to - at; return (at, Math.Atan2(-way.X, -way.Z)); }
+    public static IEnumerable<Action> Parts() { foreach (var house in (House[])[Net, Cooked, Cord, Spade, Lump, Heap, One_, Half]) yield return () => { while (house.Ahead()) { } }; foreach (var part in People.Ahead(("toyo", default, true), ("roku", default, false), ("toyo", default, false), ("kanbei", default, false))) yield return part; }
+    public static void Draw(Canvas canvas, ProjectGame w) { if (Cooks(w)) Eggs(canvas, w); Snow(canvas, w); Homeward(canvas, w); Feet(canvas, w); }
+    /// <summary>The next morning one may take an egg again.</summary>
+    public static void Tick(ProjectGame w) { if (w.Hour < 10 && w.Fact("mornings.egg") != "") w.Facts.Remove("mornings.egg"); }
+    /// <summary>mornings:eggs, mornings:snow, mornings:feet@13, and mornings:yard@14.7.</summary>
+    public static (Vector3, double) Stage(ProjectGame w, string[] words) { if (words.Length > 1 && words[1] is "feet" or "yard") { bool feet = words[1] == "feet"; Vector3 there = feet ? Two.Value[0].Feet + new Vector3(-.5f, 0, 0) : On(-7, -14), here = feet ? On(5.9f, -3.2f) : On(-2.0f, -6.9f), look = there - here; return (here, Math.Atan2(-look.X, -look.Z)); } bool snow = words.Length > 1 && words[1].StartsWith("snow"); var to = snow ? Spot(.5f) : Brook.Value.Knees; var at = snow ? BathYard.On(36.2f, -15.6f) : BathYard.On(12.6f, -7.2f); var way = to - at; return (at, Math.Atan2(-way.X, -way.Z)); }
 }

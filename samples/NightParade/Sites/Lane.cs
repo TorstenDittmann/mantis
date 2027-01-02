@@ -20,7 +20,9 @@ internal static partial class All
         Argued = new("argued") { At = () => Homes.LongWind.Home.At, Stage = Folk.Argued.Stage },
         Snowed = new("snowed") { At = () => Pass.BathYard.On(12, -6), Reach = 240, Ahead = 180, Parts = Folk.Shovelled.Parts, Tick = Folk.Shovelled.Tick, Forget = Folk.Shovelled.Forget, Draw = Folk.Shovelled.Draw, Stage = Folk.Shovelled.Stage },
         // Before anybody bathes: eggs in the hot brook, and a man with a spade in the snow.
-        Mornings = new("mornings") { At = () => Pass.BathYard.On(20, -15), Reach = 240, Ahead = 180, Parts = Folk.Mornings.Parts, Draw = Folk.Mornings.Draw, Handles = Folk.Mornings.Handles, Stage = Folk.Mornings.Stage },
+        Mornings = new("mornings") { At = () => Pass.BathYard.On(20, -15), Reach = 240, Ahead = 180, Parts = Folk.Mornings.Parts, Draw = Folk.Mornings.Draw, Tick = Folk.Mornings.Tick, Handles = Folk.Mornings.Handles, Stage = Folk.Mornings.Stage },
+        // At night a man cooks noodles beside the gate of Momiji, as soon as nobody fears the ape.
+        Noodles = new("noodles") { At = () => Folk.Noodles.Middle, Reach = 200, Ahead = 220, Parts = Folk.Noodles.Parts, Solids = Folk.Noodles.Solids, Tick = Folk.Noodles.Tick, Handles = Folk.Noodles.Handles, Draw = Folk.Noodles.Draw, Stage = Folk.Noodles.Stage },
         // What people do there since a great contract has come to its end.
         Bowed = new("bowed") { At = () => Great.Shrine.Middle, Reach = 110, Ahead = 180, Parts = Folk.Answers.OrchardParts, Draw = Folk.Answers.Orchard },
         Sacks = new("sacks") { At = () => Homes.Homestead.Mill.At, Reach = 130, Ahead = 180, Parts = Folk.Answers.MillParts, Draw = Folk.Answers.Mill };
