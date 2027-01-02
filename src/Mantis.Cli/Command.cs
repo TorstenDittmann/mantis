@@ -29,6 +29,7 @@ public static class Command
           mantis run --project DIR [--seed N] [--until TICK] [--stop EVENT] [--replay FILE]
                      [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT[.FIELD]=JSON]
                      [--json | --trace] [--no-build]
+          mantis score --project DIR [RUN | --save FILE] [--seed N|any] [--seconds N] [--max-ticks N] [--no-build]
           mantis benchmark --project DIR --headless
           mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic] [--windowed] [--trace FILE.json]
           mantis capture --project DIR --out FILE.png [--tick N] [--quality PRESET] [--pass NAME] [--x X --y Y]
@@ -49,6 +50,7 @@ public static class Command
           mantis export desktop --project DIR --out DIR [--target all|RID,...] [--archive] [--assets embedded|packs]
           mantis export android --project DIR --out DIR [--target android-arm64,android-x64]
           mantis export ios --project DIR --out DIR [--target ios-arm64|iossimulator-arm64|iossimulator-x64]
+          mantis export checker --project DIR --out DIR [--target linux-x64|linux-arm64|win-x64|win-arm64|osx-arm64|osx-x64]
           mantis live --project DIR [--port N]
           mantis live --project DIR --out DIR [--update FILE] [--note TEXT]
           mantis mcp --project DIR
@@ -91,6 +93,9 @@ public static class Command
         bake               Trace indirect light for static surfaces and probes into Assets/Baked, on the CPU.
                            Only changed parts are traced again. --check returns 1 for missing or stale light.
         --force            Trace everything again, without the cache in obj/.
+        score              Play the inputs of a run that a player sent and accept only the score they give. Without RUN it
+                           checks the game's own replay, which --save writes as a run. Returns 1 for a refused run.
+        export checker     Write the same check as one program for a server. See docs high-scores.
         playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
                            that overlap or face the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
                            pictures over time. Three players who know only the goal that the game shows also try it,
@@ -161,7 +166,7 @@ public static class Command
                     var change = ProjectTrace.Difference(ProjectTrace.Read(before), ProjectTrace.Read(after));
                     output.WriteLine(JsonSerializer.Serialize(new { equal = change == null, difference = change }));
                     return change == null ? 0 : 1;
-                case ["run" or "play" or "capture" or "benchmark" or "sequence" or "export" or "mcp" or "check" or "audit" or "pick" or "bookmark" or "bake" or "live" or "playtest", ..]:
+                case ["run" or "play" or "capture" or "benchmark" or "sequence" or "export" or "mcp" or "check" or "audit" or "pick" or "bookmark" or "bake" or "live" or "playtest" or "score", ..]:
                     throw new ArgumentException($"No game to {args[0]}. Add --project DIR or start in a folder with a Game.csproj. " +
                         "Create one with 'mantis new DIR', or try samples/LockedGate in the engine's repository.");
                 default:

@@ -247,6 +247,8 @@ Read it in `OnReset` with `Profile.Current?.Data`, and write it at the end of a 
 if (Profile.Enabled) Profile.SaveInBackground(new() { ["best"] = _best });
 ```
 
+For a list that all players share, [let a server check each score](high-scores.md).
+
 ## Make the replay
 
 A replay has to get to the end of the game, so it changes whenever the game does. Let the tool find the way instead of writing inputs by hand. See [play the game as an agent](agent-play.md).

@@ -82,6 +82,7 @@ public sealed class PhonePlayer
         if (_game is ICrashReportGame crashed && crashes.TakePrevious() is { } previous) crashed.PreviousCrash(previous);
         _session = new GameSession(_game, 0);
         _session.KeepRecentInputs();
+        _session.ReportRuns();
         crashes.Session = _session;
         _session.Seek(0);
         ILiveControls? controls = _game.Cinematic ? null : _game switch

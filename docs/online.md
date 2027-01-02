@@ -116,6 +116,8 @@ A WebSocket runs over TCP, which resends what gets lost. A lost packet therefore
 
 The [transport limits](transport.md#limits-and-operations) apply here too: sessions, admissions per second, messages per second per slot, state size and deadlines. A message holds up to 16 commands. A slot serves one connection at a time. The upgrade request may have 8 KB of headers and must name the `mantis.1` subprotocol. Compression is off. Messages that break the format close the connection.
 
+A room decides the score itself. For games that are played alone, [a server can check high scores](high-scores.md).
+
 An authority knows its players by their tickets. It has no accounts, no matchmaking and no protection against a flood of traffic beyond these limits. Put it behind a firewall or proxy that has some before you publish an address.
 
 ## Check it

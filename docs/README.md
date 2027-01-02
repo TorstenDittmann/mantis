@@ -42,6 +42,8 @@ New to Mantis? [Install Mantis](install.md), then read [Build your own game](pro
 
 - Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
 
+- [High scores that a server checks](high-scores.md) by playing the inputs of each run again
+
 - [Player profiles](saves.md) with save migration and recovery from a backup
 
 - [Crash reports](crash-reports.md) that name the error, versions and hardware, and play the crash again from its inputs

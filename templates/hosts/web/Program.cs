@@ -157,6 +157,8 @@ internal static partial class Program
         if (!game.Cinematic && game is IProfileGame player)
             player.Profile.OpenBrowser(ReadProfile, WriteProfile);
         _session = new GameSession(game, seed);
+        // A room decides the score itself, and its run does not follow from this player's inputs.
+        if (invitation.Length == 0) _session.ReportRuns();
         _plays = true;
     }
 
