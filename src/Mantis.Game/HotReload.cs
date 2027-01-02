@@ -107,6 +107,7 @@ public sealed partial class GameSession
     partial void RestartHistory()
     {
         if (!_history) return;
+        StartRun();
         lock (_historyGate) Restart();
     }
 
@@ -142,6 +143,7 @@ public sealed partial class GameSession
     // The player went back. What they did after this tick never happened.
     private void ForgetInputsAfter(int tick)
     {
+        _over = false;
         lock (_historyGate)
         {
             _inputLog?.RemoveAll(entry => entry.Tick > tick);

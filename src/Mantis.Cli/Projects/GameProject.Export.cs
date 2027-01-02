@@ -25,7 +25,8 @@ internal sealed partial class GameProject
         "Expected export desktop --out DIR [--target all|RID,...] [--assets embedded|packs] [--archive], " +
         "export web --out DIR [--player] [--assets files|embedded|packs] [--aot|--no-aot], " +
         "export android --out DIR [--target android-arm64,android-x64], " +
-        "or export ios --out DIR [--target ios-arm64|iossimulator-arm64|iossimulator-x64].";
+        "export ios --out DIR [--target ios-arm64|iossimulator-arm64|iossimulator-x64], " +
+        "or export checker --out DIR [--target RID].";
 
     internal sealed record ExportOptions(string Platform, string Out, string[] Targets, string? Assets, bool Archive, bool? Aot, bool Player = false);
 
@@ -66,6 +67,67 @@ internal sealed partial class GameProject
         if (list.Distinct().Count() != list.Length) throw new ArgumentException("Name each target once.");
         if (archive && list.Length == 0) throw new ArgumentException("--archive needs --target.");
         return new(platform, output, list, assets, archive, aot, player);
+    }
+
+    private static readonly string[] CheckerTargets = ["linux-x64", "linux-arm64", "win-x64", "win-arm64", "osx-arm64", "osx-x64"];
+
+    /// <summary>
+    /// Publish the program that checks scores on a server: the game without its hosts, in one file that needs no .NET.
+    /// </summary>
+    private int ExportChecker(string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    {
+        string? folder = null, target = null;
+        for (int i = 0; i < args.Length; i += 2)
+        {
+            if (i + 1 == args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"Missing value for {args[i]}.");
+            if (args[i] == "--out" && folder == null) folder = args[i + 1];
+            else if (args[i] == "--target" && target == null) target = args[i + 1];
+            else throw new ArgumentException("Expected export checker --out DIR [--target RID].");
+        }
+        if (folder == null) throw new ArgumentException("Expected export checker --out DIR [--target RID].");
+        target ??= System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier;
+        if (!CheckerTargets.Contains(target))
+            throw new ArgumentException($"Unknown target '{target}'. Expected one of {string.Join(", ", CheckerTargets)}.");
+        string destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (Path.Exists(destination)) throw new ArgumentException("Choose a new output directory for the checker.");
+        var timer = Stopwatch.StartNew();
+        AssetPrep.CheckExport(_path, "desktop", token);
+        // The game's own replay has to pass, or every player would be refused.
+        using var result = new StringWriter();
+        int status = Invoke("headless", ["score"], result, error, token);
+        if (status != 0)
+        {
+            error.WriteLine($"The checker does not accept the game's own replay. {result.ToString().Trim()}".Trim());
+            return status;
+        }
+        string project = Prepare("checker");
+        string parent = Path.GetDirectoryName(destination) ?? throw new ArgumentException("Choose an output directory.");
+        Directory.CreateDirectory(parent);
+        string stage = Path.Combine(parent, $".mantis-{Guid.NewGuid():N}");
+        try
+        {
+            // Each check starts the program, so compile ahead of time instead of at every start.
+            Publish(PublishArguments(project, target, stage, singleFile: true, ["-p:PublishReadyToRun=true"]), target, token);
+            string extension = target.StartsWith("win", StringComparison.Ordinal) ? ".exe" : "", entry = "checker" + extension;
+            // In two steps, because some file systems take both names for one.
+            File.Move(Path.Combine(stage, "Checker" + extension), Path.Combine(stage, "checker.tmp"));
+            File.Move(Path.Combine(stage, "checker.tmp"), Path.Combine(stage, entry));
+            ReadNotices(token).Write(stage);
+            token.ThrowIfCancellationRequested();
+            var files = Directory.GetFiles(stage, "*", SearchOption.AllDirectories);
+            long bytes = files.Sum(f => new FileInfo(f).Length);
+            Directory.Move(stage, destination);
+            output.WriteLine(new JsonObject
+            {
+                ["directory"] = destination, ["entry"] = entry, ["target"] = target, ["files"] = files.Length, ["bytes"] = bytes,
+                ["elapsedMs"] = timer.ElapsedMilliseconds
+            }.ToJsonString());
+            return 0;
+        }
+        finally
+        {
+            if (Directory.Exists(stage)) Directory.Delete(stage, true);
+        }
     }
 
     private int Export(ExportOptions options, TextWriter output, TextWriter error, CancellationToken token, params string[] extra)

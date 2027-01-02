@@ -19,6 +19,8 @@ public static class GameRunner
             // Keep incidental project logging out of the CLI and MCP result stream.
             var output = Console.Out;
             Console.SetOut(Console.Error);
+            // A checker makes its own games.
+            if (args is ["score", .. var scoring]) return ScoreCommand.Run(scoring, create, output);
             var game = running = create();
             var assets = Assets.Load(game.GetType().Assembly);
             if (args is ["benchmark", "--headless"])
@@ -175,7 +177,7 @@ public static class GameRunner
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
-                throw new ArgumentException("Expected check, audit, pick, play, bake, playtest, benchmark --headless, or run [options].");
+                throw new ArgumentException("Expected check, audit, pick, play, bake, playtest, score, benchmark --headless, or run [options].");
             return Run(args, game, create, output, Console.Error);
         }
         catch (Exception ex)

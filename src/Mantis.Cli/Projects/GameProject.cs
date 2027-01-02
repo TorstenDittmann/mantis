@@ -226,6 +226,8 @@ internal sealed partial class GameProject
         using var lease = ProjectLease.Acquire(path, token);
         var project = new GameProject(path, source);
         bool? aot = Hosts.AotOption(ref args);
+        if (args is ["export", "checker", .. var checker])
+            return project.ExportChecker(checker, output, error, token);
         if (args is ["export", ..])
         {
             var export = ParseExport(args, aot);
@@ -248,7 +250,8 @@ internal sealed partial class GameProject
             "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error, token),
             "bake" => project.Invoke("headless", [.. args, "--project-directory", path], output, error, token),
             "playtest" => project.Playtest(args, output, error, token),
-            "run" or "check" or "audit" or "pick" => project.Invoke("headless", args, output, error, token),
+            "score" when args.Contains("-") => throw new ArgumentException("mantis score reads a file. An exported checker also reads standard input."),
+            "run" or "score" or "check" or "audit" or "pick" => project.Invoke("headless", args, output, error, token),
             "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error, token),
             _ => throw new ArgumentException("Unknown project operation. See --help.")
         };

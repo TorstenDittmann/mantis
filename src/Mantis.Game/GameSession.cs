@@ -140,7 +140,11 @@ public sealed partial class GameSession
             if (input.HasValue) return _byParty ? StepParty(default) : StepCommand(default);
         }
         else if (input.HasValue && Direct(default, input.Value) is { } directed) return directed;
-        if (!input.HasValue) FinishTimeControl();
+        if (!input.HasValue)
+        {
+            FinishTimeControl();
+            _followed = true;
+        }
         if (Game.IsComplete) return false;
         if (_byParty) return AdvanceParty(null);
         if (_byCommand) return AdvanceCommand(null);
@@ -196,6 +200,7 @@ public sealed partial class GameSession
         if (!_branched) RememberCheckpoint();
         KeepForRewind();
         Played = true;
+        ReportRun();
         return true;
     }
 

@@ -61,6 +61,7 @@ const plan: [string, [string, string][]][] = [
       ["traffic", "Traffic"],
       ["game-feel", "Game feel"],
       ["saves", "Saves"],
+      ["high-scores", "High scores"],
     ],
   ],
   [

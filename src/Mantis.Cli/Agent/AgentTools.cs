@@ -130,6 +130,13 @@ internal sealed class AgentTools(string workspace)
         {
             ["player"] = new("boolean", "Export the page for players: the game alone, without replay and debug controls. Leave it out for a bundle that review links to.")
         }),
+        ["score"] = new("Check a score as the game's server would: play the run again and accept only the score that its inputs give. "
+            + "The game must implement IScoredGame. Without run it checks the game's own replay, which finds a score that depends on the clock, a profile or the picture. See the guide high-scores.", new()
+        {
+            ["run"] = new("string", "Workspace-relative JSON file with a run from ScoredRun.ToJson. Defaults to the game's own replay."),
+            ["seed"] = Seed with { Description = "The seed that the run must have. Defaults to 0." },
+            ["noBuild"] = NoBuild
+        }),
         ["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new()),
         ["audit"] = new("Inspect one frame without a GPU. Report geometry and texture errors, name objects with overlapping faces that flicker and how far to move them, and rank dense world draws by subpixel triangle count. Defaults to tick 0 at 1280 by 720.", new()
         {
@@ -373,6 +380,11 @@ internal sealed class AgentTools(string workspace)
                 if (args["force"]?.GetValue<bool>() == true) command.Add("--force");
                 if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
                 break;
+            case "score":
+                if (args["run"] is { } scored) command.Add(ReplayFile(scored.ToString()));
+                Option("seed");
+                if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
+                break;
             case "playtest":
                 command.AddRange(["--out", Artifact("playtests", id)]);
                 if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
@@ -482,8 +494,8 @@ internal sealed class AgentTools(string workspace)
             data["pickId"] = id;
         }
         if (diagnostics.Length > 0) data["diagnostics"] = diagnostics;
-        // A comparison that differs and a playtest that finds faults have both done their work.
-        return (data, status != 0 && name is not ("compare" or "playtest"));
+        // A comparison that differs, a playtest that finds faults and a check that refuses a run have all done their work.
+        return (data, status != 0 && name is not ("compare" or "playtest" or "score"));
 
         string Trace(string key)
         {

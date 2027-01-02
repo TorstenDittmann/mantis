@@ -88,6 +88,7 @@
     <None Include="../../templates/driving/**/*" Exclude="../../templates/driving/bin/**;../../templates/driving/obj/**;../../templates/driving/Mantis.local.props" Pack="true" PackagePath="$(SdkFolder)/templates/driving/" />
     <None Include="../../templates/hosts/desktop/*.csproj;../../templates/hosts/desktop/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/desktop/" />
     <None Include="../../templates/hosts/headless/*.csproj;../../templates/hosts/headless/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/headless/" />
+    <None Include="../../templates/hosts/checker/*.csproj;../../templates/hosts/checker/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/checker/" />
     <None Include="../../templates/hosts/android/*.csproj;../../templates/hosts/android/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/android/" />
     <None Include="../../templates/hosts/ios/*.csproj;../../templates/hosts/ios/*.cs;../../templates/hosts/ios/*.plist" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/ios/" />
     <None Include="../../templates/hosts/web/*.csproj;../../templates/hosts/web/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/web/" />
