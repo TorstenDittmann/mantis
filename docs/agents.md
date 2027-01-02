@@ -70,6 +70,8 @@ To try something as a player would, call `play` with `{"steps":[{"walkTo":"door"
 
 To [find faults in the whole game](playtest.md), call `playtest` with `{}`, or with `{"web":true}` to load the exported page as well. It returns `faults`, each with a tick, evidence and a way to fix it, and one sheet of pictures over time as an image. Read `skipped` to see which parts did not run.
 
+To [check a score as a server would](high-scores.md), call `score` with `{}` for the game's own replay, or with `{"run":"run.json"}`. Read `accepted` and `problem`.
+
 To [pick an object](picking.md), call `pick` with `{"runId":"A","tick":0,"width":640,"height":360,"x":319,"y":226}`. Read `hit.objectId`, `hit.source.file`, `hit.material` and `hit.decision`, then `layers` for the surfaces behind it. Save a camera with `bookmark` and `{"name":"entrance","tick":0,"width":640,"height":360}`, then pass `"bookmark":"entrance"` to `pick` or `audit`. For a material comparison, call `pick` with `"map":true` on each build and give the returned `pickId` values to `review` as `beforePickId` and `afterPickId`.
 
 For a [debug capture](render-debug.md), call `capture` with `"pass"` set to `albedo`, `normals`, `roughness`, `depth`, `ids`, `direct`, `indirect`, `reflections`, `shadows`, `motion`, `overdraw` or `probes`. Add `"x"` and `"y"` to read `debug.pixel.hit`, the draw and source file the renderer drew at that pixel. An `ids` capture lists every draw's color in `debug.draws`.

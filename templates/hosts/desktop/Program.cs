@@ -169,6 +169,8 @@ try
     }
     else session = new GameSession(game, seed);
     if (reloadSignal != null) session.KeepInputHistory();
+    // A room decides the score itself, and its run does not follow from this player's inputs.
+    if (mode == "play" && from == null && join == null) session.ReportRuns();
     if (crashes != null)
     {
         session.KeepRecentInputs();
