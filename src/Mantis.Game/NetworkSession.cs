@@ -10,7 +10,14 @@ public delegate TState NetworkStep<TState>(TState state, int tick, ReadOnlySpan<
 /// </summary>
 public delegate PlayerCommand NetworkGuess<TState>(in TState state, int tick, int slot) where TState : struct;
 
-/// <summary>Full state after Tick. All input through that tick is final, including missing commands.</summary>
+/// <summary>
+/// What the player in a slot may know of the state after a tick. Blank the rest, and everything that gives it away, such as
+/// a random generator. The result must be a state that the rule can step, because clients predict from it. It must depend
+/// on its arguments only.
+/// </summary>
+public delegate TState NetworkView<TState>(in TState state, int tick, int slot) where TState : struct;
+
+/// <summary>State after Tick, as far as the peer may know it. All input through that tick is final, including missing commands.</summary>
 public readonly record struct NetworkSnapshot<TState>(NetworkPeer Peer, int Slots, int Window, int Tick, TState State)
     where TState : struct;
 
@@ -43,6 +50,7 @@ public static class NetworkLimits
 public sealed class NetworkAuthority<TState> where TState : struct
 {
     private readonly NetworkStep<TState> _step;
+    private readonly NetworkView<TState>? _view;
     private readonly Guid[] _peers;
     private readonly NetworkCommand[] _queue;
     private readonly PlayerCommand[] _inputs;
@@ -53,6 +61,7 @@ public sealed class NetworkAuthority<TState> where TState : struct
     public int Slots => _peers.Length;
     public int Window { get; }
     public int Tick { get; private set; }
+    /// <summary>Everything, including what no player may know. Send players a <see cref="Snapshot"/> instead.</summary>
     public TState State { get; private set; }
     public ulong MissingMask { get; private set; }
     public ReadOnlySpan<PlayerCommand> LastInputs => _inputs;
@@ -63,10 +72,13 @@ public sealed class NetworkAuthority<TState> where TState : struct
     /// Apply button presses, releases and relative look of commands that arrive too late together with the player's next
     /// command. Without it they are lost. Movement and held buttons of a late command never count.
     /// </param>
-    public NetworkAuthority(TState initial, int slots, NetworkStep<TState> step, int window = 32, bool carryLate = false)
+    /// <param name="view">What each player may know. Without it every snapshot holds the whole state.</param>
+    public NetworkAuthority(TState initial, int slots, NetworkStep<TState> step, int window = 32, bool carryLate = false,
+        NetworkView<TState>? view = null)
     {
         NetworkLimits.Check(slots, window);
         _step = step ?? throw new ArgumentNullException(nameof(step));
+        _view = view;
         State = initial;
         Window = window;
         _peers = new Guid[slots];
@@ -171,10 +183,17 @@ public sealed class NetworkAuthority<TState> where TState : struct
         MissingMask = missing;
     }
 
+    /// <summary>The state as the player in a slot may know it, or all of it without a view.</summary>
+    public TState ViewFor(int slot)
+    {
+        if ((uint)slot >= Slots) throw new ArgumentOutOfRangeException(nameof(slot));
+        return _view == null ? State : _view(State, Tick, slot);
+    }
+
     public NetworkSnapshot<TState> Snapshot(NetworkPeer peer)
     {
         if (!Active(peer)) throw new InvalidOperationException("Peer is disconnected.");
-        return new(peer, Slots, Window, Tick, State);
+        return new(peer, Slots, Window, Tick, ViewFor(peer.Slot));
     }
 }
 

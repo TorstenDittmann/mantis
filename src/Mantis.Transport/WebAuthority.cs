@@ -36,7 +36,8 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
     private readonly Dictionary<string, int> _grants = [];
     private readonly Session?[] _sessions;
     private readonly TokenBucket[] _requests;
-    private readonly byte[] _hello;
+    private readonly byte[] _hello, _viewHello;
+    private readonly bool _views;
     private readonly int _interval;
     private readonly Ingress _ingress;
     private long _auth, _denied, _busy, _protocol, _limited, _timeouts, _disconnects;
@@ -48,9 +49,13 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
     /// <param name="origins">Where the game's pages are served, such as https://play.example. Players' browsers send it.</param>
     /// <param name="window">Ticks a command may be early. It also bounds how far a client predicts, so it must exceed the round trip.</param>
     /// <param name="snapshotTicks">Ticks between states. Three sends 20 per second.</param>
+    /// <param name="view">
+    /// What each player may know, the same as <see cref="OnlineGame{T}.View"/>. Nothing else leaves the authority. Without it
+    /// every player receives the whole state. It runs between ticks for each state that is sent, so keep it short.
+    /// </param>
     public WebAuthority(IPEndPoint bind, TransportPolicy policy, X509Certificate2? identity, IEnumerable<string> origins,
         IEnumerable<TicketGrant> grants, T initial, int slots, NetworkStep<T> step, IStateCodec<T> codec,
-        int window = 64, int snapshotTicks = 3)
+        int window = 64, int snapshotTicks = 3, NetworkView<T>? view = null)
     {
         policy.Validate();
         if (identity == null && !IPAddress.IsLoopback(bind.Address))
@@ -65,7 +70,7 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
         foreach (string origin in _origins)
             if (!Uri.TryCreate(origin, UriKind.Absolute, out var page) || page.GetLeftPart(UriPartial.Authority) != origin)
                 throw new ArgumentException($"Expected an origin such as https://play.example instead of '{origin}'.", nameof(origins));
-        _room = new(initial, slots, step, window, carryLate: true);
+        _room = new(initial, slots, step, window, carryLate: true, view);
         _sessions = new Session?[slots];
         _requests = new TokenBucket[slots];
         for (int i = 0; i < slots; i++) _requests[i] = new(policy.RequestsPerSecond);
@@ -74,7 +79,9 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
                 !_grants.TryAdd(Fingerprint(secret), grant.Slot))
                 throw new ArgumentException("Invalid ticket or slot, or a repeated ticket.", nameof(grants));
         if (_grants.Count == 0) throw new ArgumentException("No tickets.", nameof(grants));
-        _hello = WebFrames.WriteHello(policy.BuildId, new byte[Invitation.TicketSize])[..22];
+        _hello = WebFrames.WriteHello(policy.BuildId, new byte[Invitation.TicketSize], view: false)[..22];
+        _viewHello = WebFrames.WriteHello(policy.BuildId, new byte[Invitation.TicketSize], view: true)[..22];
+        _views = view != null;
         _ingress = new(bind, policy, ServeAsync);
         _ingress.Start();
     }
@@ -83,7 +90,10 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
     /// <summary>Faults when the listener or the game's codec fails.</summary>
     public Task Completion => _ingress.Completion;
     public int Tick { get { lock (_gate) return _room.Tick; } }
+    /// <summary>Everything, including what no player may know.</summary>
     public T State { get { lock (_gate) return _room.State; } }
+    /// <summary>The state as the player in a slot may know it. That player's last confirmed state equals this at the end.</summary>
+    public T ViewFor(int slot) { lock (_gate) return _room.ViewFor(slot); }
     /// <summary>Called on the simulation thread after each tick. Set it before the first Step and keep it short.</summary>
     public NetworkStepped<T>? Stepped { get; set; }
 
@@ -183,7 +193,13 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
             Interlocked.Increment(ref _protocol);
             return RoomRefusal.Protocol;
         }
-        if (!buffer.AsSpan(0, _hello.Length).SequenceEqual(_hello))
+        bool wantsView = buffer.AsSpan(0, _viewHello.Length).SequenceEqual(_viewHello);
+        if (wantsView && !_views)
+        {
+            Interlocked.Increment(ref _protocol);
+            return RoomRefusal.NoView;
+        }
+        if (!wantsView && !buffer.AsSpan(0, _hello.Length).SequenceEqual(_hello))
         {
             Interlocked.Increment(ref _protocol);
             return RoomRefusal.Incompatible;

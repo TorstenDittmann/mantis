@@ -31,6 +31,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
     private readonly NetworkStep<T> _step;
     private readonly NetworkGuess<T>? _guess;
     private readonly int _lead;
+    private readonly bool _needsView;
     private readonly CancellationTokenSource _closed = new();
     private readonly SemaphoreSlim _ticked = new(0, 1);
     private readonly object _gate = new();
@@ -47,12 +48,13 @@ public sealed class RoomClient<T> : IDisposable where T : struct
     private int _moved, _extra, _skip, _calm, _spare;
 
     /// <param name="lead">Ticks that commands should arrive before their deadline. More hides more jitter and shows corrections later.</param>
+    /// <param name="needsView">Refuse a room whose authority has no view and so sends every player the whole state.</param>
     public RoomClient(Invitation invitation, TransportPolicy policy, IStateCodec<T> codec, NetworkStep<T> step,
-        NetworkGuess<T>? guess = null, int lead = 3)
-        : this(invitation, policy, codec, step, guess, lead, Task.Delay) { }
+        NetworkGuess<T>? guess = null, int lead = 3, bool needsView = false)
+        : this(invitation, policy, codec, step, guess, lead, Task.Delay, needsView) { }
 
     internal RoomClient(Invitation invitation, TransportPolicy policy, IStateCodec<T> codec, NetworkStep<T> step,
-        NetworkGuess<T>? guess, int lead, Func<int, CancellationToken, Task> retryDelay)
+        NetworkGuess<T>? guess, int lead, Func<int, CancellationToken, Task> retryDelay, bool needsView = false)
     {
         policy.Validate();
         if (lead is < 1 or > 30) throw new ArgumentOutOfRangeException(nameof(lead));
@@ -62,6 +64,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
         _step = step ?? throw new ArgumentNullException(nameof(step));
         _guess = guess;
         _lead = lead;
+        _needsView = needsView;
         Completion = ConnectAsync(retryDelay);
     }
 
@@ -211,7 +214,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
             // Every failure of a connection ends here, from a DNS error to a frame that makes no sense. Attempts are limited.
             catch (Exception e) { problem = e.GetBaseException().Message; }
             failures = joined ? 1 : failures + 1;
-            bool final = refusal is RoomRefusal.Protocol or RoomRefusal.Incompatible or RoomRefusal.Unauthorized;
+            bool final = refusal is RoomRefusal.Protocol or RoomRefusal.Incompatible or RoomRefusal.NoView or RoomRefusal.Unauthorized;
             lock (_gate)
             {
                 if (token.IsCancellationRequested) return;
@@ -220,6 +223,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
                 {
                     RoomRefusal.None => problem ?? "The connection closed.",
                     RoomRefusal.Incompatible => "The room runs another version of this game.",
+                    RoomRefusal.NoView => "The room would send hidden information to every player. Its authority needs the View of this game.",
                     RoomRefusal.Unauthorized => "The room does not know this invitation.",
                     RoomRefusal.Busy => "This invitation is already in use.",
                     RoomRefusal.RateLimited => "This player sent too much.",
@@ -257,7 +261,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
         await socket.ConnectAsync(_invitation.Address, token).ConfigureAwait(false);
         if (!Invitation.TryDecode(_invitation.Ticket, out var ticket)) throw new FormatException("Invalid ticket.");
         long asked = Stopwatch.GetTimestamp();
-        await socket.SendAsync(WebFrames.WriteHello(_policy.BuildId, ticket), WebSocketMessageType.Binary, true, token).ConfigureAwait(false);
+        await socket.SendAsync(WebFrames.WriteHello(_policy.BuildId, ticket, _needsView), WebSocketMessageType.Binary, true, token).ConfigureAwait(false);
 
         var buffer = new byte[WebFrames.Header + _policy.MaxStateBytes + 1];
         var sending = Task.CompletedTask;

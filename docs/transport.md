@@ -16,7 +16,7 @@ The supported test configuration is a single-host private bridge with known part
 
 ## Host integration
 
-Choose an immutable value type for game state and implement [`IStateCodec<T>`](../src/Mantis.Transport/TransportPolicy.cs) for your game's snapshot format. The same codec can serve several connections concurrently. Return the number of bytes written, validate lengths and values on read, and avoid serializing private game state into a public snapshot. The server sends the full encoded state to each participant.
+Choose an immutable value type for game state and implement [`IStateCodec<T>`](../src/Mantis.Transport/TransportPolicy.cs) for your game's snapshot format. The same codec can serve several connections concurrently. Return the number of bytes written, validate lengths and values on read, and avoid serializing private game state into a public snapshot. The server sends the full encoded state to each participant. Pass a `view` to the constructor to [hide what a player may not know](online.md#hide-what-a-player-may-not-know). `TlsPlayer` does not check whether the server has one.
 
 ```csharp
 // The host loads its identity and private CA, then maps known client certificates to slots.

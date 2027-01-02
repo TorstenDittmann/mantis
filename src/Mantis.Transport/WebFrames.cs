@@ -12,6 +12,8 @@ public enum RoomRefusal
     Protocol = 4000,
     /// <summary>Another build, command version or tick rate.</summary>
     Incompatible = 4001,
+    /// <summary>The game hides part of the state from its players, and this authority would send all of it.</summary>
+    NoView = 4002,
     /// <summary>An unknown ticket.</summary>
     Unauthorized = 4003,
     /// <summary>The slot still has a connection. It frees up when that one closes or times out.</summary>
@@ -31,10 +33,11 @@ internal static class WebFrames
     /// <summary>The margin in a snapshot when no command arrived since the one before it.</summary>
     internal const short NoMargin = short.MaxValue;
 
-    internal static byte[] WriteHello(Guid build, byte[] ticket)
+    /// <param name="view">Ask for a room that hides what this player may not know.</param>
+    internal static byte[] WriteHello(Guid build, byte[] ticket, bool view)
     {
         var bytes = new byte[Hello];
-        "MWS1"u8.CopyTo(bytes);
+        (view ? "MWV1"u8 : "MWS1"u8).CopyTo(bytes);
         bytes[4] = NetworkCommand.Version;
         bytes[5] = Game.Game.TicksPerSecond;
         build.TryWriteBytes(bytes.AsSpan(6), bigEndian: true, out _);
