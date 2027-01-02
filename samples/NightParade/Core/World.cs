@@ -121,7 +121,7 @@ public sealed partial class ProjectGame
         {
             if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to); if (Noticed != null && far < 9 && h.When?.Invoke(this) != false) Noticed.Add(h);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
-            float straight = Dot(Unit(to), Hunter.Sight) + (Tale.Goals.Asks(this, h.At) ? .1f : 0); // What the mark stands on comes before what hangs beside it.
+            float straight = Dot(Unit(to), Hunter.Sight); straight += Tale.Goals.Asks(this, h.At) ? .1f : straight > .985f ? .09f : 0; // What the mark stands on comes before what hangs beside it, unless one looks straight at that.
             if (straight > near) (best, near) = (h, straight);
         }
         foreach (var h in Everything()) Try(h);
@@ -170,7 +170,7 @@ public sealed partial class ProjectGame
             if (Running == null || _story == null) return;
             if (_story.MoveNext()) continue;
             if (Running == null) return;
-            if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
+            if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; Dog.Returns(); }
         }
     }
 
@@ -196,7 +196,7 @@ public sealed partial class ProjectGame
     {
         if (Running == null) return;
         Facts.Remove("hunt." + Running.Id); Facts["rest." + Running.Id] = step;
-        Running.Clear(this); Running = null; _story = null; _check = Spot();
+        Running.Clear(this); Running = null; _story = null; Dog.Returns(); _check = Spot();
         if (Profile.Enabled) Save();
     }
 
@@ -216,7 +216,7 @@ public sealed partial class ProjectGame
     {
         if (Running == null) return;
         Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); Facts.Remove("fell." + Running.Id); Facts.Remove("left." + Running.Id); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
-        Running.Clear(this); Running = null; _story = null; _check = Spot();
+        Running.Clear(this); Running = null; _story = null; Dog.Returns(); _check = Spot();
         if (Profile.Enabled) Save();
     }
 

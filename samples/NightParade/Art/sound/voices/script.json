@@ -550,6 +550,13 @@
   "how": "serious, exact, looking at the sea"
  },
  {
+  "id": "103d1d78",
+  "who": "isa",
+  "says": "I turn them when they come in.",
+  "text": "“I turn them when they come in,” says Isa.",
+  "how": "short, quiet, looking at the wall"
+ },
+ {
   "id": "4b62be05",
   "who": "isa",
   "says": "It is full. Then she has read the star. Close the eighth for me, the needle is still in it.",
@@ -783,6 +790,114 @@
   "who": "-",
   "says": "A rat.",
   "text": "“A rat,”"
+ },
+ {
+  "id": "6b21ace3",
+  "who": "toyo",
+  "says": "Here the yellow gets firm first. The white takes longer.",
+  "text": "“Here the yellow gets firm first,” says Toyo. “The white takes longer.”"
+ },
+ {
+  "id": "971904e8",
+  "who": "toyo",
+  "says": "She has never come to this water. It is too hot for her.",
+  "text": "“She has never come to this water,” says Toyo. “It is too hot for her.”"
+ },
+ {
+  "id": "335be1eb",
+  "who": "toyo",
+  "says": "One of them is for whoever comes back.",
+  "text": "“One of them is for whoever comes back,” says Toyo."
+ },
+ {
+  "id": "7f2ef505",
+  "who": "roku",
+  "says": "Yesterday I was here too. So was the snow.",
+  "text": "“Yesterday I was here too,” says Roku. “So was the snow.”"
+ },
+ {
+  "id": "e1fccc26",
+  "who": "roku",
+  "says": "In the brook it is gone at once. I like to watch that.",
+  "text": "“In the brook it is gone at once,” says Roku. “I like to watch that.”"
+ },
+ {
+  "id": "f116f1c8",
+  "who": "roku",
+  "says": "At noon I lie in the water. Until then I shovel.",
+  "text": "“At noon I lie in the water,” says Roku. “Until then I shovel.”"
+ },
+ {
+  "id": "7b0319b3",
+  "who": "toyo",
+  "says": "The brook has never been so hot. They are done before I have sat down.",
+  "text": "“The brook has never been so hot,” says Toyo. “They are done before I have sat down.”"
+ },
+ {
+  "id": "d72e108e",
+  "who": "roku",
+  "says": "There is less of it every morning. I go slower, so that it lasts.",
+  "text": "“There is less of it every morning,” says Roku. “I go slower, so that it lasts.”"
+ },
+ {
+  "id": "6f032e43",
+  "who": "toyo",
+  "says": "My feet have been cold since six. Take an egg. There is no room on the plank.",
+  "text": "“My feet have been cold since six,” says Toyo. “Take an egg. There is no room on the plank.”"
+ },
+ {
+  "id": "74963d5a",
+  "who": "toyo",
+  "says": "He eats them with the shell. I have stopped looking.",
+  "text": "“He eats them with the shell,” says Toyo. “I have stopped looking.”"
+ },
+ {
+  "id": "e4f438bd",
+  "who": "kanbei",
+  "says": "In winter wood weighs more. Or I eat too many eggs.",
+  "text": "“In winter wood weighs more,” says Kanbei. “Or I eat too many eggs.”"
+ },
+ {
+  "id": "f44cd9bc",
+  "who": "kanbei",
+  "says": "I have three toes that I no longer feel. In here I count five again.",
+  "text": "“I have three toes that I no longer feel,” says Kanbei. “In here I count five again.”"
+ },
+ {
+  "id": "16c7acc8",
+  "who": "woodman",
+  "says": "By day I carry wood. At night I burn what nobody has bought.",
+  "text": "“By day I carry wood,” says Gosuke. “At night I burn what nobody has bought.”"
+ },
+ {
+  "id": "b89e0a00",
+  "who": "woodman",
+  "says": "The carter says it is too salty. He has said so since he came, and he always drinks it up.",
+  "text": "“The carter says it is too salty,” says Gosuke. “He has said so since he came, and he always drinks it up.”"
+ },
+ {
+  "id": "75d5cf6d",
+  "who": "woodman",
+  "says": "For a year I cooked for one, and that was me. Now it is dead, and I need more bowls.",
+  "text": "“For a year I cooked for one, and that was me,” says Gosuke. “Now it is dead, and I need more bowls.”"
+ },
+ {
+  "id": "8c98bf77",
+  "who": "woodman",
+  "says": "They ask me whether paper will hold it. I say: eat, it gets cold.",
+  "text": "“They ask me whether paper will hold it,” says Gosuke. “I say: eat, it gets cold.”"
+ },
+ {
+  "id": "bae50083",
+  "who": "woodman",
+  "says": "I put one bowl behind the gate each night. In the morning it is washed.",
+  "text": "“I put one bowl behind the gate each night,” says Gosuke. “In the morning it is washed.”"
+ },
+ {
+  "id": "032a7dd1",
+  "who": "woodman",
+  "says": "The other half when you have been paid.",
+  "text": "He looks at your purse and fills the bowl half. “The other half when you have been paid,” he says."
  },
  {
   "id": "e4564224",
@@ -1652,6 +1767,1153 @@
   "text": "“There is a paper on the board in Momiji,” says Kinu. “Nobody stands in front of it.”"
  },
  {
+  "id": "520a6176",
+  "who": "woodman",
+  "says": "Forty bundles for the monks. They are never warm, they talk too much.",
+  "text": "“Forty bundles for the monks,” says Gosuke. “They are never warm, they talk too much.”",
+  "how": "dry, a little out of breath"
+ },
+ {
+  "id": "22a0cd35",
+  "who": "woodman",
+  "says": "Uphill it is wood. Downhill it is only a frame.",
+  "text": "“Uphill it is wood,” says Gosuke. “Downhill it is only a frame.”",
+  "how": "dry, a little out of breath"
+ },
+ {
+  "id": "316e2ebb",
+  "who": "palmer",
+  "says": "This is my fourth pair of sandals. The road is still the first one.",
+  "text": "“This is my fourth pair of sandals,” says Yoen. “The road is still the first one.”",
+  "how": "cheerful, calm"
+ },
+ {
+  "id": "c4a3dc25",
+  "who": "palmer",
+  "says": "I ring so that nobody is startled by me. It startles everybody.",
+  "text": "“I ring so that nobody is startled by me,” says Yoen. “It startles everybody.”",
+  "how": "cheerful, calm"
+ },
+ {
+  "id": "5e8cf54a",
+  "who": "goatgirl",
+  "says": "She came out of the sea, with the ship. She eats rope.",
+  "text": "“She came out of the sea, with the ship,” says Hana. “She eats rope.”",
+  "how": "serious, quick"
+ },
+ {
+  "id": "dfe31e13",
+  "who": "goatgirl",
+  "says": "I do not lead her. I only hold the end.",
+  "text": "“I do not lead her,” says Hana. “I only hold the end.”",
+  "how": "serious, quick"
+ },
+ {
+  "id": "8ca71d5f",
+  "who": "oilman",
+  "says": "If I stumble, the whole road burns. So I do not hurry.",
+  "text": "“If I stumble, the whole road burns,” says Heiji. “So I do not hurry.”",
+  "how": "careful, polite"
+ },
+ {
+  "id": "2bbb41e8",
+  "who": "oilman",
+  "says": "Everybody pays for light. Nobody wants to carry it.",
+  "text": "“Everybody pays for light,” says Heiji. “Nobody wants to carry it.”",
+  "how": "careful, polite"
+ },
+ {
+  "id": "2e25294d",
+  "who": "midwife",
+  "says": "It comes when it comes, and always when it is dark.",
+  "text": "“It comes when it comes,” says Tose, “and always when it is dark.”",
+  "how": "brisk, warm"
+ },
+ {
+  "id": "55effba8",
+  "who": "midwife",
+  "says": "I have pulled half this coast into the world. They still do not greet me.",
+  "text": "“I have pulled half this coast into the world,” says Tose. “They still do not greet me.”",
+  "how": "brisk, warm"
+ },
+ {
+  "id": "c2bede25",
+  "who": "burner",
+  "says": "Your dog does not like my coat. It is right.",
+  "text": "“Your dog does not like my coat,” says Gensuke. “It is right.”",
+  "how": "short, gloomy, kind"
+ },
+ {
+  "id": "b3c3ea5c",
+  "who": "burner",
+  "says": "I set the basket before the gate. In the morning it is empty. I do not ask.",
+  "text": "“I set the basket before the gate,” says Gensuke. “In the morning it is empty. I do not ask.”",
+  "how": "short, gloomy, kind"
+ },
+ {
+  "id": "2ef30589",
+  "who": "burner",
+  "says": "The basket stays full now. I carry it up all the same.",
+  "text": "“The basket stays full now,” says Gensuke. “I carry it up all the same.”",
+  "how": "short, gloomy, kind"
+ },
+ {
+  "id": "5a311785",
+  "who": "-",
+  "says": "I have seen nobody, and you have not seen me.",
+  "text": "“I have seen nobody, and you have not seen me.”"
+ },
+ {
+  "id": "3b14bb54",
+  "who": "woodman",
+  "says": "I have seen nobody, and you have not seen me.",
+  "text": "woodman: “I have seen nobody, and you have not seen me.”",
+  "how": "quiet, does not want to be asked, looking away"
+ },
+ {
+  "id": "95fbf072",
+  "who": "palmer",
+  "says": "I have seen nobody, and you have not seen me.",
+  "text": "palmer: “I have seen nobody, and you have not seen me.”",
+  "how": "quiet, does not want to be asked, looking away"
+ },
+ {
+  "id": "b6cfcea8",
+  "who": "goatgirl",
+  "says": "I have seen nobody, and you have not seen me.",
+  "text": "goatgirl: “I have seen nobody, and you have not seen me.”",
+  "how": "quiet, does not want to be asked, looking away"
+ },
+ {
+  "id": "c39acb77",
+  "who": "oilman",
+  "says": "I have seen nobody, and you have not seen me.",
+  "text": "oilman: “I have seen nobody, and you have not seen me.”",
+  "how": "quiet, does not want to be asked, looking away"
+ },
+ {
+  "id": "1a8d47d4",
+  "who": "midwife",
+  "says": "I have seen nobody, and you have not seen me.",
+  "text": "midwife: “I have seen nobody, and you have not seen me.”",
+  "how": "quiet, does not want to be asked, looking away"
+ },
+ {
+  "id": "113a2ddd",
+  "who": "burner",
+  "says": "I have seen nobody, and you have not seen me.",
+  "text": "burner: “I have seen nobody, and you have not seen me.”",
+  "how": "quiet, does not want to be asked, looking away"
+ },
+ {
+  "id": "56b07f6d",
+  "who": "-",
+  "says": "The red litter stands in the street, and nobody has to sit in it.",
+  "text": "“The red litter stands in the street, and nobody has to sit in it.”"
+ },
+ {
+  "id": "e818d988",
+  "who": "woodman",
+  "says": "The red litter stands in the street, and nobody has to sit in it.",
+  "text": "woodman: “The red litter stands in the street, and nobody has to sit in it.”",
+  "how": "calm, a little surprised"
+ },
+ {
+  "id": "0a2dc18a",
+  "who": "palmer",
+  "says": "The red litter stands in the street, and nobody has to sit in it.",
+  "text": "palmer: “The red litter stands in the street, and nobody has to sit in it.”",
+  "how": "calm, a little surprised"
+ },
+ {
+  "id": "39d7deac",
+  "who": "goatgirl",
+  "says": "The red litter stands in the street, and nobody has to sit in it.",
+  "text": "goatgirl: “The red litter stands in the street, and nobody has to sit in it.”",
+  "how": "calm, a little surprised"
+ },
+ {
+  "id": "33bf6d1b",
+  "who": "oilman",
+  "says": "The red litter stands in the street, and nobody has to sit in it.",
+  "text": "oilman: “The red litter stands in the street, and nobody has to sit in it.”",
+  "how": "calm, a little surprised"
+ },
+ {
+  "id": "61ec8e08",
+  "who": "midwife",
+  "says": "The red litter stands in the street, and nobody has to sit in it.",
+  "text": "midwife: “The red litter stands in the street, and nobody has to sit in it.”",
+  "how": "calm, a little surprised"
+ },
+ {
+  "id": "bcc2ea55",
+  "who": "burner",
+  "says": "The red litter stands in the street, and nobody has to sit in it.",
+  "text": "burner: “The red litter stands in the street, and nobody has to sit in it.”",
+  "how": "calm, a little surprised"
+ },
+ {
+  "id": "34defd3e",
+  "who": "-",
+  "says": "They say the ape is in there. I will walk on the other side.",
+  "text": "“They say the ape is in there. I will walk on the other side.”"
+ },
+ {
+  "id": "e86a5e5d",
+  "who": "woodman",
+  "says": "They say the ape is in there. I will walk on the other side.",
+  "text": "woodman: “They say the ape is in there. I will walk on the other side.”",
+  "how": "wary, polite"
+ },
+ {
+  "id": "fbb695b3",
+  "who": "palmer",
+  "says": "They say the ape is in there. I will walk on the other side.",
+  "text": "palmer: “They say the ape is in there. I will walk on the other side.”",
+  "how": "wary, polite"
+ },
+ {
+  "id": "1f0395d9",
+  "who": "goatgirl",
+  "says": "They say the ape is in there. I will walk on the other side.",
+  "text": "goatgirl: “They say the ape is in there. I will walk on the other side.”",
+  "how": "wary, polite"
+ },
+ {
+  "id": "4c9782c8",
+  "who": "oilman",
+  "says": "They say the ape is in there. I will walk on the other side.",
+  "text": "oilman: “They say the ape is in there. I will walk on the other side.”",
+  "how": "wary, polite"
+ },
+ {
+  "id": "ed710fdd",
+  "who": "midwife",
+  "says": "They say the ape is in there. I will walk on the other side.",
+  "text": "midwife: “They say the ape is in there. I will walk on the other side.”",
+  "how": "wary, polite"
+ },
+ {
+  "id": "55cebc76",
+  "who": "burner",
+  "says": "They say the ape is in there. I will walk on the other side.",
+  "text": "burner: “They say the ape is in there. I will walk on the other side.”",
+  "how": "wary, polite"
+ },
+ {
+  "id": "e1e7530b",
+  "who": "-",
+  "says": "They say you let it go. We have put the bar on the door again.",
+  "text": "“They say you let it go. We have put the bar on the door again.”"
+ },
+ {
+  "id": "c9b38f50",
+  "who": "woodman",
+  "says": "They say you let it go. We have put the bar on the door again.",
+  "text": "woodman: “They say you let it go. We have put the bar on the door again.”",
+  "how": "matter of fact, slightly reproachful"
+ },
+ {
+  "id": "23979962",
+  "who": "palmer",
+  "says": "They say you let it go. We have put the bar on the door again.",
+  "text": "palmer: “They say you let it go. We have put the bar on the door again.”",
+  "how": "matter of fact, slightly reproachful"
+ },
+ {
+  "id": "7f2ff43c",
+  "who": "goatgirl",
+  "says": "They say you let it go. We have put the bar on the door again.",
+  "text": "goatgirl: “They say you let it go. We have put the bar on the door again.”",
+  "how": "matter of fact, slightly reproachful"
+ },
+ {
+  "id": "77c83079",
+  "who": "oilman",
+  "says": "They say you let it go. We have put the bar on the door again.",
+  "text": "oilman: “They say you let it go. We have put the bar on the door again.”",
+  "how": "matter of fact, slightly reproachful"
+ },
+ {
+  "id": "6d6e1cd0",
+  "who": "midwife",
+  "says": "They say you let it go. We have put the bar on the door again.",
+  "text": "midwife: “They say you let it go. We have put the bar on the door again.”",
+  "how": "matter of fact, slightly reproachful"
+ },
+ {
+  "id": "dde7e013",
+  "who": "burner",
+  "says": "They say you let it go. We have put the bar on the door again.",
+  "text": "burner: “They say you let it go. We have put the bar on the door again.”",
+  "how": "matter of fact, slightly reproachful"
+ },
+ {
+  "id": "73fcb75a",
+  "who": "-",
+  "says": "The wheel goes all night again. I had forgotten how loud it is.",
+  "text": "“The wheel goes all night again. I had forgotten how loud it is.”"
+ },
+ {
+  "id": "d3424bef",
+  "who": "woodman",
+  "says": "The wheel goes all night again. I had forgotten how loud it is.",
+  "text": "woodman: “The wheel goes all night again. I had forgotten how loud it is.”",
+  "how": "thinking of it"
+ },
+ {
+  "id": "d758ba29",
+  "who": "palmer",
+  "says": "The wheel goes all night again. I had forgotten how loud it is.",
+  "text": "palmer: “The wheel goes all night again. I had forgotten how loud it is.”",
+  "how": "thinking of it"
+ },
+ {
+  "id": "e773576b",
+  "who": "goatgirl",
+  "says": "The wheel goes all night again. I had forgotten how loud it is.",
+  "text": "goatgirl: “The wheel goes all night again. I had forgotten how loud it is.”",
+  "how": "thinking of it"
+ },
+ {
+  "id": "37ff86c0",
+  "who": "oilman",
+  "says": "The wheel goes all night again. I had forgotten how loud it is.",
+  "text": "oilman: “The wheel goes all night again. I had forgotten how loud it is.”",
+  "how": "thinking of it"
+ },
+ {
+  "id": "72f00c6f",
+  "who": "midwife",
+  "says": "The wheel goes all night again. I had forgotten how loud it is.",
+  "text": "midwife: “The wheel goes all night again. I had forgotten how loud it is.”",
+  "how": "thinking of it"
+ },
+ {
+  "id": "8846d742",
+  "who": "burner",
+  "says": "The wheel goes all night again. I had forgotten how loud it is.",
+  "text": "burner: “The wheel goes all night again. I had forgotten how loud it is.”",
+  "how": "thinking of it"
+ },
+ {
+  "id": "0048ab2d",
+  "who": "-",
+  "says": "One can wash in the mill pond again. I let others go first.",
+  "text": "“One can wash in the mill pond again. I let others go first.”"
+ },
+ {
+  "id": "cbf07ef4",
+  "who": "woodman",
+  "says": "One can wash in the mill pond again. I let others go first.",
+  "text": "woodman: “One can wash in the mill pond again. I let others go first.”",
+  "how": "friendly, careful"
+ },
+ {
+  "id": "8f096602",
+  "who": "palmer",
+  "says": "One can wash in the mill pond again. I let others go first.",
+  "text": "palmer: “One can wash in the mill pond again. I let others go first.”",
+  "how": "friendly, careful"
+ },
+ {
+  "id": "dbd9fb50",
+  "who": "goatgirl",
+  "says": "One can wash in the mill pond again. I let others go first.",
+  "text": "goatgirl: “One can wash in the mill pond again. I let others go first.”",
+  "how": "friendly, careful"
+ },
+ {
+  "id": "723d5437",
+  "who": "oilman",
+  "says": "One can wash in the mill pond again. I let others go first.",
+  "text": "oilman: “One can wash in the mill pond again. I let others go first.”",
+  "how": "friendly, careful"
+ },
+ {
+  "id": "4823f774",
+  "who": "midwife",
+  "says": "One can wash in the mill pond again. I let others go first.",
+  "text": "midwife: “One can wash in the mill pond again. I let others go first.”",
+  "how": "friendly, careful"
+ },
+ {
+  "id": "e1965b85",
+  "who": "burner",
+  "says": "One can wash in the mill pond again. I let others go first.",
+  "text": "burner: “One can wash in the mill pond again. I let others go first.”",
+  "how": "friendly, careful"
+ },
+ {
+  "id": "be9790ba",
+  "who": "-",
+  "says": "I bow to the mill pond now when I pass. One never knows.",
+  "text": "“I bow to the mill pond now when I pass. One never knows.”"
+ },
+ {
+  "id": "14291dc9",
+  "who": "woodman",
+  "says": "I bow to the mill pond now when I pass. One never knows.",
+  "text": "woodman: “I bow to the mill pond now when I pass. One never knows.”",
+  "how": "friendly, half joking"
+ },
+ {
+  "id": "a4bc0393",
+  "who": "palmer",
+  "says": "I bow to the mill pond now when I pass. One never knows.",
+  "text": "palmer: “I bow to the mill pond now when I pass. One never knows.”",
+  "how": "friendly, half joking"
+ },
+ {
+  "id": "48dd1aed",
+  "who": "goatgirl",
+  "says": "I bow to the mill pond now when I pass. One never knows.",
+  "text": "goatgirl: “I bow to the mill pond now when I pass. One never knows.”",
+  "how": "friendly, half joking"
+ },
+ {
+  "id": "da50f2a8",
+  "who": "oilman",
+  "says": "I bow to the mill pond now when I pass. One never knows.",
+  "text": "oilman: “I bow to the mill pond now when I pass. One never knows.”",
+  "how": "friendly, half joking"
+ },
+ {
+  "id": "899af749",
+  "who": "midwife",
+  "says": "I bow to the mill pond now when I pass. One never knows.",
+  "text": "midwife: “I bow to the mill pond now when I pass. One never knows.”",
+  "how": "friendly, half joking"
+ },
+ {
+  "id": "0a354822",
+  "who": "burner",
+  "says": "I bow to the mill pond now when I pass. One never knows.",
+  "text": "burner: “I bow to the mill pond now when I pass. One never knows.”",
+  "how": "friendly, half joking"
+ },
+ {
+  "id": "44a447fe",
+  "who": "-",
+  "says": "I thought of you just now, and nobody answered. That is better.",
+  "text": "“I thought of you just now, and nobody answered. That is better.”"
+ },
+ {
+  "id": "5580c1cb",
+  "who": "woodman",
+  "says": "I thought of you just now, and nobody answered. That is better.",
+  "text": "woodman: “I thought of you just now, and nobody answered. That is better.”",
+  "how": "relieved, low"
+ },
+ {
+  "id": "8c681b55",
+  "who": "palmer",
+  "says": "I thought of you just now, and nobody answered. That is better.",
+  "text": "palmer: “I thought of you just now, and nobody answered. That is better.”",
+  "how": "relieved, low"
+ },
+ {
+  "id": "d77167b7",
+  "who": "goatgirl",
+  "says": "I thought of you just now, and nobody answered. That is better.",
+  "text": "goatgirl: “I thought of you just now, and nobody answered. That is better.”",
+  "how": "relieved, low"
+ },
+ {
+  "id": "976c25a4",
+  "who": "oilman",
+  "says": "I thought of you just now, and nobody answered. That is better.",
+  "text": "oilman: “I thought of you just now, and nobody answered. That is better.”",
+  "how": "relieved, low"
+ },
+ {
+  "id": "f593424b",
+  "who": "midwife",
+  "says": "I thought of you just now, and nobody answered. That is better.",
+  "text": "midwife: “I thought of you just now, and nobody answered. That is better.”",
+  "how": "relieved, low"
+ },
+ {
+  "id": "868c1636",
+  "who": "burner",
+  "says": "I thought of you just now, and nobody answered. That is better.",
+  "text": "burner: “I thought of you just now, and nobody answered. That is better.”",
+  "how": "relieved, low"
+ },
+ {
+  "id": "50e8e109",
+  "who": "-",
+  "says": "Does it still hear what I think, in there?",
+  "text": "“Does it still hear what I think, in there?”"
+ },
+ {
+  "id": "211dc9ee",
+  "who": "woodman",
+  "says": "Does it still hear what I think, in there?",
+  "text": "woodman: “Does it still hear what I think, in there?”",
+  "how": "uneasy, curious"
+ },
+ {
+  "id": "ca6c3ec4",
+  "who": "palmer",
+  "says": "Does it still hear what I think, in there?",
+  "text": "palmer: “Does it still hear what I think, in there?”",
+  "how": "uneasy, curious"
+ },
+ {
+  "id": "2e33cb32",
+  "who": "goatgirl",
+  "says": "Does it still hear what I think, in there?",
+  "text": "goatgirl: “Does it still hear what I think, in there?”",
+  "how": "uneasy, curious"
+ },
+ {
+  "id": "9e965763",
+  "who": "oilman",
+  "says": "Does it still hear what I think, in there?",
+  "text": "oilman: “Does it still hear what I think, in there?”",
+  "how": "uneasy, curious"
+ },
+ {
+  "id": "50f95f6e",
+  "who": "midwife",
+  "says": "Does it still hear what I think, in there?",
+  "text": "midwife: “Does it still hear what I think, in there?”",
+  "how": "uneasy, curious"
+ },
+ {
+  "id": "f21718f1",
+  "who": "burner",
+  "says": "Does it still hear what I think, in there?",
+  "text": "burner: “Does it still hear what I think, in there?”",
+  "how": "uneasy, curious"
+ },
+ {
+  "id": "f3adb1b9",
+  "who": "-",
+  "says": "I think only of rice when I pass that fire. It must be tired of rice.",
+  "text": "“I think only of rice when I pass that fire. It must be tired of rice.”"
+ },
+ {
+  "id": "31304c0c",
+  "who": "woodman",
+  "says": "I think only of rice when I pass that fire. It must be tired of rice.",
+  "text": "woodman: “I think only of rice when I pass that fire. It must be tired of rice.”",
+  "how": "dry, amused"
+ },
+ {
+  "id": "46f9a60a",
+  "who": "palmer",
+  "says": "I think only of rice when I pass that fire. It must be tired of rice.",
+  "text": "palmer: “I think only of rice when I pass that fire. It must be tired of rice.”",
+  "how": "dry, amused"
+ },
+ {
+  "id": "6da20878",
+  "who": "goatgirl",
+  "says": "I think only of rice when I pass that fire. It must be tired of rice.",
+  "text": "goatgirl: “I think only of rice when I pass that fire. It must be tired of rice.”",
+  "how": "dry, amused"
+ },
+ {
+  "id": "3951a0eb",
+  "who": "oilman",
+  "says": "I think only of rice when I pass that fire. It must be tired of rice.",
+  "text": "oilman: “I think only of rice when I pass that fire. It must be tired of rice.”",
+  "how": "dry, amused"
+ },
+ {
+  "id": "6746088c",
+  "who": "midwife",
+  "says": "I think only of rice when I pass that fire. It must be tired of rice.",
+  "text": "midwife: “I think only of rice when I pass that fire. It must be tired of rice.”",
+  "how": "dry, amused"
+ },
+ {
+  "id": "6bf78111",
+  "who": "burner",
+  "says": "I think only of rice when I pass that fire. It must be tired of rice.",
+  "text": "burner: “I think only of rice when I pass that fire. It must be tired of rice.”",
+  "how": "dry, amused"
+ },
+ {
+  "id": "cc6d3f46",
+  "who": "-",
+  "says": "The monks are so quiet now that one hears the leaves.",
+  "text": "“The monks are so quiet now that one hears the leaves.”"
+ },
+ {
+  "id": "9e3fa92f",
+  "who": "woodman",
+  "says": "The monks are so quiet now that one hears the leaves.",
+  "text": "woodman: “The monks are so quiet now that one hears the leaves.”",
+  "how": "low, listening"
+ },
+ {
+  "id": "2d98ba1d",
+  "who": "palmer",
+  "says": "The monks are so quiet now that one hears the leaves.",
+  "text": "palmer: “The monks are so quiet now that one hears the leaves.”",
+  "how": "low, listening"
+ },
+ {
+  "id": "0165621b",
+  "who": "goatgirl",
+  "says": "The monks are so quiet now that one hears the leaves.",
+  "text": "goatgirl: “The monks are so quiet now that one hears the leaves.”",
+  "how": "low, listening"
+ },
+ {
+  "id": "b2e58df0",
+  "who": "oilman",
+  "says": "The monks are so quiet now that one hears the leaves.",
+  "text": "oilman: “The monks are so quiet now that one hears the leaves.”",
+  "how": "low, listening"
+ },
+ {
+  "id": "15aa05af",
+  "who": "midwife",
+  "says": "The monks are so quiet now that one hears the leaves.",
+  "text": "midwife: “The monks are so quiet now that one hears the leaves.”",
+  "how": "low, listening"
+ },
+ {
+  "id": "7ab2e2ee",
+  "who": "burner",
+  "says": "The monks are so quiet now that one hears the leaves.",
+  "text": "burner: “The monks are so quiet now that one hears the leaves.”",
+  "how": "low, listening"
+ },
+ {
+  "id": "f0427a2e",
+  "who": "-",
+  "says": "The wind has turned since you were up there.",
+  "text": "“The wind has turned since you were up there.”"
+ },
+ {
+  "id": "3dc464f1",
+  "who": "woodman",
+  "says": "The wind has turned since you were up there.",
+  "text": "woodman: “The wind has turned since you were up there.”",
+  "how": "thoughtful"
+ },
+ {
+  "id": "2fd0e0b3",
+  "who": "palmer",
+  "says": "The wind has turned since you were up there.",
+  "text": "palmer: “The wind has turned since you were up there.”",
+  "how": "thoughtful"
+ },
+ {
+  "id": "6b306605",
+  "who": "goatgirl",
+  "says": "The wind has turned since you were up there.",
+  "text": "goatgirl: “The wind has turned since you were up there.”",
+  "how": "thoughtful"
+ },
+ {
+  "id": "ec0275ac",
+  "who": "oilman",
+  "says": "The wind has turned since you were up there.",
+  "text": "oilman: “The wind has turned since you were up there.”",
+  "how": "thoughtful"
+ },
+ {
+  "id": "af13b671",
+  "who": "midwife",
+  "says": "The wind has turned since you were up there.",
+  "text": "midwife: “The wind has turned since you were up there.”",
+  "how": "thoughtful"
+ },
+ {
+  "id": "e68a3416",
+  "who": "burner",
+  "says": "The wind has turned since you were up there.",
+  "text": "burner: “The wind has turned since you were up there.”",
+  "how": "thoughtful"
+ },
+ {
+  "id": "ac0462d5",
+  "who": "-",
+  "says": "One hears the monks down here. They are quarrelling about the soup.",
+  "text": "“One hears the monks down here. They are quarrelling about the soup.”"
+ },
+ {
+  "id": "f0d32034",
+  "who": "woodman",
+  "says": "One hears the monks down here. They are quarrelling about the soup.",
+  "text": "woodman: “One hears the monks down here. They are quarrelling about the soup.”",
+  "how": "amused"
+ },
+ {
+  "id": "3355f5ba",
+  "who": "palmer",
+  "says": "One hears the monks down here. They are quarrelling about the soup.",
+  "text": "palmer: “One hears the monks down here. They are quarrelling about the soup.”",
+  "how": "amused"
+ },
+ {
+  "id": "507b5b28",
+  "who": "goatgirl",
+  "says": "One hears the monks down here. They are quarrelling about the soup.",
+  "text": "goatgirl: “One hears the monks down here. They are quarrelling about the soup.”",
+  "how": "amused"
+ },
+ {
+  "id": "8574b1b7",
+  "who": "oilman",
+  "says": "One hears the monks down here. They are quarrelling about the soup.",
+  "text": "oilman: “One hears the monks down here. They are quarrelling about the soup.”",
+  "how": "amused"
+ },
+ {
+  "id": "3611e8b4",
+  "who": "midwife",
+  "says": "One hears the monks down here. They are quarrelling about the soup.",
+  "text": "midwife: “One hears the monks down here. They are quarrelling about the soup.”",
+  "how": "amused"
+ },
+ {
+  "id": "19dc03fd",
+  "who": "burner",
+  "says": "One hears the monks down here. They are quarrelling about the soup.",
+  "text": "burner: “One hears the monks down here. They are quarrelling about the soup.”",
+  "how": "amused"
+ },
+ {
+  "id": "93af3602",
+  "who": "-",
+  "says": "This year nobody carries a chest to the orchard.",
+  "text": "“This year nobody carries a chest to the orchard.”"
+ },
+ {
+  "id": "4ff74c01",
+  "who": "woodman",
+  "says": "This year nobody carries a chest to the orchard.",
+  "text": "woodman: “This year nobody carries a chest to the orchard.”",
+  "how": "quietly glad"
+ },
+ {
+  "id": "78213fef",
+  "who": "palmer",
+  "says": "This year nobody carries a chest to the orchard.",
+  "text": "palmer: “This year nobody carries a chest to the orchard.”",
+  "how": "quietly glad"
+ },
+ {
+  "id": "74c0fdd5",
+  "who": "goatgirl",
+  "says": "This year nobody carries a chest to the orchard.",
+  "text": "goatgirl: “This year nobody carries a chest to the orchard.”",
+  "how": "quietly glad"
+ },
+ {
+  "id": "d3530e0c",
+  "who": "oilman",
+  "says": "This year nobody carries a chest to the orchard.",
+  "text": "oilman: “This year nobody carries a chest to the orchard.”",
+  "how": "quietly glad"
+ },
+ {
+  "id": "5daef581",
+  "who": "midwife",
+  "says": "This year nobody carries a chest to the orchard.",
+  "text": "midwife: “This year nobody carries a chest to the orchard.”",
+  "how": "quietly glad"
+ },
+ {
+  "id": "b72d6bfa",
+  "who": "burner",
+  "says": "This year nobody carries a chest to the orchard.",
+  "text": "burner: “This year nobody carries a chest to the orchard.”",
+  "how": "quietly glad"
+ },
+ {
+  "id": "b69139fe",
+  "who": "-",
+  "says": "The apes in the orchard sit there and wait for somebody.",
+  "text": "“The apes in the orchard sit there and wait for somebody.”"
+ },
+ {
+  "id": "0145ab2d",
+  "who": "woodman",
+  "says": "The apes in the orchard sit there and wait for somebody.",
+  "text": "woodman: “The apes in the orchard sit there and wait for somebody.”",
+  "how": "uneasy"
+ },
+ {
+  "id": "87b9bae3",
+  "who": "palmer",
+  "says": "The apes in the orchard sit there and wait for somebody.",
+  "text": "palmer: “The apes in the orchard sit there and wait for somebody.”",
+  "how": "uneasy"
+ },
+ {
+  "id": "059e8991",
+  "who": "goatgirl",
+  "says": "The apes in the orchard sit there and wait for somebody.",
+  "text": "goatgirl: “The apes in the orchard sit there and wait for somebody.”",
+  "how": "uneasy"
+ },
+ {
+  "id": "9e0a7fd0",
+  "who": "oilman",
+  "says": "The apes in the orchard sit there and wait for somebody.",
+  "text": "oilman: “The apes in the orchard sit there and wait for somebody.”",
+  "how": "uneasy"
+ },
+ {
+  "id": "771c44ad",
+  "who": "midwife",
+  "says": "The apes in the orchard sit there and wait for somebody.",
+  "text": "midwife: “The apes in the orchard sit there and wait for somebody.”",
+  "how": "uneasy"
+ },
+ {
+  "id": "74165a56",
+  "who": "burner",
+  "says": "The apes in the orchard sit there and wait for somebody.",
+  "text": "burner: “The apes in the orchard sit there and wait for somebody.”",
+  "how": "uneasy"
+ },
+ {
+  "id": "9b420f2c",
+  "who": "-",
+  "says": "The gate in the pass is open. Nobody wants to be the first.",
+  "text": "“The gate in the pass is open. Nobody wants to be the first.”"
+ },
+ {
+  "id": "af286f1d",
+  "who": "woodman",
+  "says": "The gate in the pass is open. Nobody wants to be the first.",
+  "text": "woodman: “The gate in the pass is open. Nobody wants to be the first.”",
+  "how": "low, serious"
+ },
+ {
+  "id": "df91eb73",
+  "who": "palmer",
+  "says": "The gate in the pass is open. Nobody wants to be the first.",
+  "text": "palmer: “The gate in the pass is open. Nobody wants to be the first.”",
+  "how": "low, serious"
+ },
+ {
+  "id": "223f2d11",
+  "who": "goatgirl",
+  "says": "The gate in the pass is open. Nobody wants to be the first.",
+  "text": "goatgirl: “The gate in the pass is open. Nobody wants to be the first.”",
+  "how": "low, serious"
+ },
+ {
+  "id": "e87c8e0e",
+  "who": "oilman",
+  "says": "The gate in the pass is open. Nobody wants to be the first.",
+  "text": "oilman: “The gate in the pass is open. Nobody wants to be the first.”",
+  "how": "low, serious"
+ },
+ {
+  "id": "2b5be79d",
+  "who": "midwife",
+  "says": "The gate in the pass is open. Nobody wants to be the first.",
+  "text": "midwife: “The gate in the pass is open. Nobody wants to be the first.”",
+  "how": "low, serious"
+ },
+ {
+  "id": "4a285da4",
+  "who": "burner",
+  "says": "The gate in the pass is open. Nobody wants to be the first.",
+  "text": "burner: “The gate in the pass is open. Nobody wants to be the first.”",
+  "how": "low, serious"
+ },
+ {
+  "id": "1fc40fa1",
+  "who": "-",
+  "says": "They say there is a whole castle in your scroll. Is it heavy?",
+  "text": "“They say there is a whole castle in your scroll. Is it heavy?”"
+ },
+ {
+  "id": "5c8aa790",
+  "who": "woodman",
+  "says": "They say there is a whole castle in your scroll. Is it heavy?",
+  "text": "woodman: “They say there is a whole castle in your scroll. Is it heavy?”",
+  "how": "curious, respectful"
+ },
+ {
+  "id": "3e78d7e2",
+  "who": "palmer",
+  "says": "They say there is a whole castle in your scroll. Is it heavy?",
+  "text": "palmer: “They say there is a whole castle in your scroll. Is it heavy?”",
+  "how": "curious, respectful"
+ },
+ {
+  "id": "ac2ff5e4",
+  "who": "goatgirl",
+  "says": "They say there is a whole castle in your scroll. Is it heavy?",
+  "text": "goatgirl: “They say there is a whole castle in your scroll. Is it heavy?”",
+  "how": "curious, respectful"
+ },
+ {
+  "id": "d84c0b87",
+  "who": "oilman",
+  "says": "They say there is a whole castle in your scroll. Is it heavy?",
+  "text": "oilman: “They say there is a whole castle in your scroll. Is it heavy?”",
+  "how": "curious, respectful"
+ },
+ {
+  "id": "c6141410",
+  "who": "midwife",
+  "says": "They say there is a whole castle in your scroll. Is it heavy?",
+  "text": "midwife: “They say there is a whole castle in your scroll. Is it heavy?”",
+  "how": "curious, respectful"
+ },
+ {
+  "id": "48e43409",
+  "who": "burner",
+  "says": "They say there is a whole castle in your scroll. Is it heavy?",
+  "text": "burner: “They say there is a whole castle in your scroll. Is it heavy?”",
+  "how": "curious, respectful"
+ },
+ {
+  "id": "c4b4fea7",
+  "who": "-",
+  "says": "That branch had blossom in the snow. Now it is bare.",
+  "text": "“That branch had blossom in the snow. Now it is bare.”"
+ },
+ {
+  "id": "c9f1dda4",
+  "who": "woodman",
+  "says": "That branch had blossom in the snow. Now it is bare.",
+  "text": "woodman: “That branch had blossom in the snow. Now it is bare.”",
+  "how": "sad, plain"
+ },
+ {
+  "id": "7f657e52",
+  "who": "palmer",
+  "says": "That branch had blossom in the snow. Now it is bare.",
+  "text": "palmer: “That branch had blossom in the snow. Now it is bare.”",
+  "how": "sad, plain"
+ },
+ {
+  "id": "32b36920",
+  "who": "goatgirl",
+  "says": "That branch had blossom in the snow. Now it is bare.",
+  "text": "goatgirl: “That branch had blossom in the snow. Now it is bare.”",
+  "how": "sad, plain"
+ },
+ {
+  "id": "5965a7b1",
+  "who": "oilman",
+  "says": "That branch had blossom in the snow. Now it is bare.",
+  "text": "oilman: “That branch had blossom in the snow. Now it is bare.”",
+  "how": "sad, plain"
+ },
+ {
+  "id": "364e9f24",
+  "who": "midwife",
+  "says": "That branch had blossom in the snow. Now it is bare.",
+  "text": "midwife: “That branch had blossom in the snow. Now it is bare.”",
+  "how": "sad, plain"
+ },
+ {
+  "id": "059de42f",
+  "who": "burner",
+  "says": "That branch had blossom in the snow. Now it is bare.",
+  "text": "burner: “That branch had blossom in the snow. Now it is bare.”",
+  "how": "sad, plain"
+ },
+ {
+  "id": "a67fcce0",
+  "who": "-",
+  "says": "Last night I dreamt of chestnuts.",
+  "text": "“Last night I dreamt of chestnuts.”"
+ },
+ {
+  "id": "8d6aa6c1",
+  "who": "woodman",
+  "says": "Last night I dreamt of chestnuts.",
+  "text": "woodman: “Last night I dreamt of chestnuts.”",
+  "how": "puzzled, quiet"
+ },
+ {
+  "id": "6511ca67",
+  "who": "palmer",
+  "says": "Last night I dreamt of chestnuts.",
+  "text": "palmer: “Last night I dreamt of chestnuts.”",
+  "how": "puzzled, quiet"
+ },
+ {
+  "id": "f2685fa5",
+  "who": "goatgirl",
+  "says": "Last night I dreamt of chestnuts.",
+  "text": "goatgirl: “Last night I dreamt of chestnuts.”",
+  "how": "puzzled, quiet"
+ },
+ {
+  "id": "aab674ca",
+  "who": "oilman",
+  "says": "Last night I dreamt of chestnuts.",
+  "text": "oilman: “Last night I dreamt of chestnuts.”",
+  "how": "puzzled, quiet"
+ },
+ {
+  "id": "24055b41",
+  "who": "midwife",
+  "says": "Last night I dreamt of chestnuts.",
+  "text": "midwife: “Last night I dreamt of chestnuts.”",
+  "how": "puzzled, quiet"
+ },
+ {
+  "id": "785057a8",
+  "who": "burner",
+  "says": "Last night I dreamt of chestnuts.",
+  "text": "burner: “Last night I dreamt of chestnuts.”",
+  "how": "puzzled, quiet"
+ },
+ {
+  "id": "18c1f6db",
+  "who": "-",
+  "says": "Somebody has filled the old grave. It took forty years.",
+  "text": "“Somebody has filled the old grave. It took forty years.”"
+ },
+ {
+  "id": "4ff8d77e",
+  "who": "woodman",
+  "says": "Somebody has filled the old grave. It took forty years.",
+  "text": "woodman: “Somebody has filled the old grave. It took forty years.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "1f810730",
+  "who": "palmer",
+  "says": "Somebody has filled the old grave. It took forty years.",
+  "text": "palmer: “Somebody has filled the old grave. It took forty years.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "9d2767aa",
+  "who": "goatgirl",
+  "says": "Somebody has filled the old grave. It took forty years.",
+  "text": "goatgirl: “Somebody has filled the old grave. It took forty years.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "60501281",
+  "who": "oilman",
+  "says": "Somebody has filled the old grave. It took forty years.",
+  "text": "oilman: “Somebody has filled the old grave. It took forty years.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "b34907fe",
+  "who": "midwife",
+  "says": "Somebody has filled the old grave. It took forty years.",
+  "text": "midwife: “Somebody has filled the old grave. It took forty years.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "a46f0b03",
+  "who": "burner",
+  "says": "Somebody has filled the old grave. It took forty years.",
+  "text": "burner: “Somebody has filled the old grave. It took forty years.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "85352991",
+  "who": "-",
+  "says": "The water in Yunomori is hot again. I put one foot in first.",
+  "text": "“The water in Yunomori is hot again. I put one foot in first.”"
+ },
+ {
+  "id": "6d8828ee",
+  "who": "woodman",
+  "says": "The water in Yunomori is hot again. I put one foot in first.",
+  "text": "woodman: “The water in Yunomori is hot again. I put one foot in first.”",
+  "how": "friendly"
+ },
+ {
+  "id": "77ce3494",
+  "who": "palmer",
+  "says": "The water in Yunomori is hot again. I put one foot in first.",
+  "text": "palmer: “The water in Yunomori is hot again. I put one foot in first.”",
+  "how": "friendly"
+ },
+ {
+  "id": "3a0ab09a",
+  "who": "goatgirl",
+  "says": "The water in Yunomori is hot again. I put one foot in first.",
+  "text": "goatgirl: “The water in Yunomori is hot again. I put one foot in first.”",
+  "how": "friendly"
+ },
+ {
+  "id": "7abfbffb",
+  "who": "oilman",
+  "says": "The water in Yunomori is hot again. I put one foot in first.",
+  "text": "oilman: “The water in Yunomori is hot again. I put one foot in first.”",
+  "how": "friendly"
+ },
+ {
+  "id": "72f39a6e",
+  "who": "midwife",
+  "says": "The water in Yunomori is hot again. I put one foot in first.",
+  "text": "midwife: “The water in Yunomori is hot again. I put one foot in first.”",
+  "how": "friendly"
+ },
+ {
+  "id": "19f7bcc9",
+  "who": "burner",
+  "says": "The water in Yunomori is hot again. I put one foot in first.",
+  "text": "burner: “The water in Yunomori is hot again. I put one foot in first.”",
+  "how": "friendly"
+ },
+ {
+  "id": "7946bb66",
+  "who": "-",
+  "says": "It snowed in Yunomori, and it was not cold.",
+  "text": "“It snowed in Yunomori, and it was not cold.”"
+ },
+ {
+  "id": "04cac19b",
+  "who": "woodman",
+  "says": "It snowed in Yunomori, and it was not cold.",
+  "text": "woodman: “It snowed in Yunomori, and it was not cold.”",
+  "how": "wondering, soft"
+ },
+ {
+  "id": "5583f521",
+  "who": "palmer",
+  "says": "It snowed in Yunomori, and it was not cold.",
+  "text": "palmer: “It snowed in Yunomori, and it was not cold.”",
+  "how": "wondering, soft"
+ },
+ {
+  "id": "34968e37",
+  "who": "goatgirl",
+  "says": "It snowed in Yunomori, and it was not cold.",
+  "text": "goatgirl: “It snowed in Yunomori, and it was not cold.”",
+  "how": "wondering, soft"
+ },
+ {
+  "id": "e1885988",
+  "who": "oilman",
+  "says": "It snowed in Yunomori, and it was not cold.",
+  "text": "oilman: “It snowed in Yunomori, and it was not cold.”",
+  "how": "wondering, soft"
+ },
+ {
+  "id": "db771a1b",
+  "who": "midwife",
+  "says": "It snowed in Yunomori, and it was not cold.",
+  "text": "midwife: “It snowed in Yunomori, and it was not cold.”",
+  "how": "wondering, soft"
+ },
+ {
+  "id": "364eb5de",
+  "who": "burner",
+  "says": "It snowed in Yunomori, and it was not cold.",
+  "text": "burner: “It snowed in Yunomori, and it was not cold.”",
+  "how": "wondering, soft"
+ },
+ {
   "id": "3d1d037f",
   "who": "suma",
   "says": "It is still hot.",
@@ -1695,6 +2957,12 @@
   "says": "A rope.",
   "text": "“A rope,” it says, and steps over it.",
   "how": "amused, bored"
+ },
+ {
+  "id": "42b088a7",
+  "who": "roof",
+  "says": "Take that away! I want to see who contradicts me!",
+  "text": "“Take that away! I want to see who contradicts me!”"
  },
  {
   "id": "bf7f9a60",
@@ -2224,6 +3492,20 @@
   "how": "quiet, friendly, very close, without hurry, certain"
  },
  {
+  "id": "20046c02",
+  "who": "satori",
+  "says": "Your light. It shows you, not me.",
+  "text": "“Your light. It shows you, not me.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "47425fe4",
+  "who": "satori",
+  "says": "You lift a light. It is for you.",
+  "text": "“You lift a light. It is for you.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
   "id": "2b9cd5a1",
   "who": "satori",
   "says": "What was that?",
@@ -2706,6 +3988,13 @@
   "text": "“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away."
  },
  {
+  "id": "a4a0b605",
+  "who": "boatman",
+  "says": "Home.",
+  "text": "“Home,” says somebody down on the sand.",
+  "how": "breathing out, tired, relieved"
+ },
+ {
   "id": "e9418ac4",
   "who": "-",
   "says": "The hunter.",
@@ -2866,6 +4155,62 @@
   "how": "whispering"
  },
  {
+  "id": "3a8d0650",
+  "who": "monk-broom-aloud",
+  "says": "He was wrong about the flag. I told him so. Loudly!",
+  "text": "“He was wrong about the flag,” says the monk with the broom. “I told him so. Loudly!”",
+  "how": "proud, aloud, almost laughing"
+ },
+ {
+  "id": "30b4a4ea",
+  "who": "monk-broom-aloud",
+  "says": "You are standing in my leaves. Stay there. It annoys him.",
+  "text": "“You are standing in my leaves,” he says. “Stay there. It annoys him.”",
+  "how": "pleased, aloud"
+ },
+ {
+  "id": "1b727586",
+  "who": "monk-cook-aloud",
+  "says": "Too much salt. The youngest told me. To my face!",
+  "text": "“Too much salt,” says the cook. “The youngest told me. To my face!”",
+  "how": "indignant and proud, aloud"
+ },
+ {
+  "id": "1646376f",
+  "who": "monk-cook-aloud",
+  "says": "I think it is good. We are still talking about it.",
+  "text": "“I think it is good,” he says. “We are still talking about it.”",
+  "how": "content, aloud"
+ },
+ {
+  "id": "fbd75cd9",
+  "who": "monk-old-aloud",
+  "says": "I said no this morning. It was only about the tea.",
+  "text": "“I said no this morning,” says the old monk. “It was only about the tea.”",
+  "how": "secretly delighted, aloud"
+ },
+ {
+  "id": "3d01b89a",
+  "who": "monk-old-aloud",
+  "says": "I take it back. No. I do not.",
+  "text": "“I take it back,” he says. “No. I do not.”",
+  "how": "thinks about it, then decides, aloud"
+ },
+ {
+  "id": "27e50afd",
+  "who": "monk-young-aloud",
+  "says": "Four hundred and twelve. The old one says eleven.",
+  "text": "“Four hundred and twelve,” says the youngest, and moves a bead. “The old one says eleven.”",
+  "how": "sure of himself, aloud"
+ },
+ {
+  "id": "f0ca59a7",
+  "who": "monk-young-aloud",
+  "says": "It was the wind. Tomorrow I say it was the flag.",
+  "text": "“It was the wind,” he says. “Tomorrow I say it was the flag.”",
+  "how": "proud, aloud"
+ },
+ {
   "id": "007845be",
   "who": "-",
   "says": "The wind.",
@@ -2902,6 +4247,30 @@
   "who": "roof",
   "says": "No.",
   "text": "“No,” says the voice on the roof, and it is glad."
+ },
+ {
+  "id": "27b8f9df",
+  "who": "mender",
+  "says": "You are late. Good. Come in.",
+  "text": "“You are late,” says somebody behind the wall. “Good. Come in.”"
+ },
+ {
+  "id": "d43b7416",
+  "who": "mender",
+  "says": "It is open.",
+  "text": "“It is open,” says somebody behind the wall."
+ },
+ {
+  "id": "616199d6",
+  "who": "mender",
+  "says": "Tighter. It is older than both of you.",
+  "text": "“Tighter. It is older than both of you.”"
+ },
+ {
+  "id": "a15c90c1",
+  "who": "mender",
+  "says": "That one holds.",
+  "text": "“That one holds,” says the one who mends, and pulls at it for a long time."
  },
  {
   "id": "777b29ba",
@@ -4303,10 +5672,10 @@
   "how": "soft, whispering"
  },
  {
-  "id": "c8cab0ed",
+  "id": "4343b479",
   "who": "-",
-  "says": "One for each child of the tea and of the silk. The small green one was born in the rain.",
-  "text": "“One for each child of the tea and of the silk. The small green one was born in the rain.”"
+  "says": "One for each night on which nobody was fetched. Ropes are in the box.",
+  "text": "“One for each night on which nobody was fetched. Ropes are in the box.”"
  },
  {
   "id": "7c6b0dca",
@@ -8423,6 +9792,24 @@
   "says": "Fourteen thousand six hundred and four. You may check.",
   "text": "“Fourteen thousand six hundred and four,” says Kyubei. “You may check.”",
   "how": "exact, a little proud"
+ },
+ {
+  "id": "19a1712d",
+  "who": "kume",
+  "says": "That was on my table. No. Leave it there.",
+  "text": "“That was on my table,” says Kume. “No. Leave it there.”"
+ },
+ {
+  "id": "d76b6773",
+  "who": "kume",
+  "says": "Licked clean. I have shut my door too early. All these years.",
+  "text": "“Licked clean,” says Kume. She has stopped sweeping. “I have shut my door too early. All these years.”"
+ },
+ {
+  "id": "2d49200c",
+  "who": "kume",
+  "says": "I leave it open now. Let them look.",
+  "text": "“I leave it open now,” says Kume. “Let them look.”"
  },
  {
   "id": "22dd2851",

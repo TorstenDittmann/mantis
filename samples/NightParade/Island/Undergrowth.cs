@@ -140,14 +140,14 @@ internal static class Undergrowth
     /// <summary>Sheaves of rice that hang over a bar to dry, their ears down. The bar runs along X.</summary>
     public static Mesh Sheaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(223); int many = level == 0 ? 15 : 9, straws = level == 0 ? 7 : 4;
+        var shape = new Shape(); var dice = new Dice(223); int many = level switch { 0 => 15, 1 => 9, _ => 6 }, straws = level switch { 0 => 7, 1 => 4, _ => 2 };
         for (int k = 0; k < many; k++) for (int s = -1; s <= 1; s += 2)
         {
             float x = (k + .5f) / many * 4.9f - 2.45f + dice.Around() * .04f, tone = dice.Between(.58f, 1.14f), sag = dice.Between(.70f, 1.10f);
             for (int i = 0; i < straws; i++)
             {
                 float u = straws == 1 ? 0 : (float)i / (straws - 1) * 2 - 1, bright = tone * dice.Between(.78f, 1.15f); var from = new Vector3(x + u * .06f, 1.47f + dice.Around() * .02f, s * .02f); var way = Vector3.Normalize(new(u * .55f + dice.Around() * .12f, .35f, s * dice.Between(.55f, 1.0f)));
-                Straw(shape, from, way, sag * dice.Between(.85f, 1.1f), level == 0 ? .032f : .065f, 6.5f, level == 0 ? 4 : 3, new(bright, bright, bright * .95f, 1), level == 0 ? 1.5f : 1.8f, Vector3.Normalize(new(u * .7f, .45f, s)));
+                Straw(shape, from, way, sag * dice.Between(.85f, 1.1f), level switch { 0 => .032f, 1 => .065f, _ => .17f }, level < 2 ? 6.5f : 2.6f, level switch { 0 => 4, 1 => 3, _ => 2 }, new(bright, bright, bright * .95f, 1), level == 0 ? 1.5f : 1.8f, Vector3.Normalize(new(u * .7f, .45f, s)));
             }
         }
         return shape.Done(leaf, maps);
@@ -156,7 +156,7 @@ internal static class Undergrowth
     /// <summary>The bar of a rack and its three pairs of legs.</summary>
     public static Mesh Rack(ShaderMaterial bark, int level)
     {
-        var shape = new Shape(); int sides = level == 0 ? 7 : 4; var tone = new Vector4(.85f, .1f, .4f, 1); Cedar.Tube(shape, [new(-2.75f, 1.47f, 0), new(0, 1.44f, .01f), new(2.75f, 1.48f, 0)], [.036f, .034f, .030f], sides, tone, 1.7f);
+        var shape = new Shape(); int sides = level switch { 0 => 7, 1 => 4, _ => 3 }; var tone = new Vector4(.85f, .1f, .4f, 1); Cedar.Tube(shape, [new(-2.75f, 1.47f, 0), new(0, 1.44f, .01f), new(2.75f, 1.48f, 0)], [.036f, .034f, .030f], sides, tone, 1.7f);
         foreach (float x in (float[])[-2.2f, 0, 2.2f]) for (int s = -1; s <= 1; s += 2) Cedar.Tube(shape, [new(x + s * .03f, -.15f, s * .52f), new(x, .75f, s * .22f), new(x - s * .03f, 1.68f, -s * .09f)], [.030f, .027f, .022f], sides, tone, 1.7f);
         return shape.Done(bark);
     }
@@ -164,9 +164,9 @@ internal static class Undergrowth
     /// <summary>Straw stacked round a pole, layer on layer, with a cap that sheds the rain.</summary>
     public static Mesh Stack(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(227); int sides = level == 0 ? 22 : 9; ReadOnlySpan<(float Y, float R)> form = [(-.1f, .78f), (.5f, .80f), (1.0f, .74f), (1.45f, .70f), (1.52f, .86f), (1.95f, .42f), (2.35f, .05f)]; var rows = form.ToArray();
+        var shape = new Shape(); var dice = new Dice(227); int sides = level switch { 0 => 22, 1 => 9, _ => 7 }; ReadOnlySpan<(float Y, float R)> form = [(-.1f, .78f), (.5f, .80f), (1.0f, .74f), (1.45f, .70f), (1.52f, .86f), (1.95f, .42f), (2.35f, .05f)]; var rows = form.ToArray();
         shape.Grid(sides, rows.Length - 1, true, (i, j) => { float a = i % sides * Tau / sides, r = rows[j].R * (1 + .05f * Sin(a * 3 + j)); float dark = j == 3 ? .30f : .52f; return (new Vector3(Cos(a) * r, rows[j].Y, Sin(a) * r), new Vector4(dark, dark, dark, 1), Spot); });
-        int many = level == 0 ? 170 : 60;
+        int many = level switch { 0 => 170, 1 => 60, _ => 0 };
         for (int k = 0; k < many; k++)
         {
             float a = k * 2.39996f + dice.Around() * .1f, t = (k + .5f) / many; bool cap = t > .55f; float y = cap ? 1.5f + (t - .55f) / .45f * .85f : .28f + t / .55f * 1.2f, r = cap ? .84f * (1 - (y - 1.5f) / .87f) + .03f : .80f, tone = dice.Between(.62f, 1.12f); var out_ = new Vector3(Cos(a), 0, Sin(a));

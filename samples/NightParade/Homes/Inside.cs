@@ -7,7 +7,7 @@ namespace MantisProject.Homes;
 /// <summary>What is under the roof of the miller. The family sleeps round the hearth since the thing in the pond has bowed to the girl.</summary>
 internal static partial class Farmhouse
 {
-    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Hounds.Few.Steps(shell, fine, inside); Shell(shell, fine); Rafters(shell, inside, Roof, X, Z); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 12 };
+    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Hounds.Few.Steps(shell, fine, inside); Shell(shell, fine); Rafters(shell, inside, Roof, X, Z); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); Lived(inside); }, 9) { Plain = 12 };
 
     /// <summary>The middle of the hearth, on the floor boards, and half its width.</summary>
     public static readonly Vector3 Fire = new(.95f, Raised, .25f);
@@ -28,6 +28,7 @@ internal static partial class Farmhouse
         Box(Rooms - t, Rooms + t, .92f, Z - .05f, Raised, Plate); Box(Rooms - t, Rooms + t, -Z, -1.75f, Raised, Plate); Box(Rooms - t, Rooms + t, -.12f, .10f, Raised, Plate); Box(Rooms, X - 1.0f, -.06f, .06f, Raised, Plate);
         Box(Step - .17f, Step + .17f, -.17f, .17f, 0, Plate); Box(Fire.X - Pit, Fire.X + Pit, Fire.Z - Pit, Fire.Z + Pit, Raised, Raised + .5f);
         // Stoves, jar, bales, chest.
+        Box(3.76f, 4.80f, 2.66f, 3.06f, Raised, Raised + .34f); Box(Rooms, Rooms + .36f, 1.34f, 3.4f, Raised, Raised + 1.36f);
         Box(-5.75f, -3.55f, -3.4f, -2.50f, 0, .85f); Box(-3.35f, -2.75f, -3.4f, -2.8f, 0, .8f); Box(-X, -5.35f, 1.35f, 3.3f, 0, 1.1f); Box(-.1f, 1.2f, -3.5f, -3.0f, Raised, Raised + 1.0f); Box(-3.05f, -2.45f, 1.55f, 2.15f, 0, .55f); Box(-2.65f, -.95f, Z + .1f, Z + .62f, 0, 1.1f);
     }
 

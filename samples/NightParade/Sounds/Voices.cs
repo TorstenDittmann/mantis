@@ -16,7 +16,9 @@ internal static class Voices
     internal static string Family(string text) { uint h = 2166136261; foreach (char c in text) h = (h ^ c) * 16777619; return $"say_x{h:x8}"; }
 
     /// <summary>The vixen speaks with the voice of the one whose face she wears. When it is the bearer's, her line has another recording.</summary>
-    internal static string Worn(ProjectGame w, string text) => Hounds.Coldfire.Of(w).Says(text) && Hounds.Coldfire.Face(w) == "jinbei" ? "jinbei: " + text : text;
+    internal static string Worn(ProjectGame w, string text) => Hounds.Coldfire.Of(w).Says(text) && Hounds.Coldfire.Face(w) == "jinbei" ? "jinbei: " + text : Passer(w, text) is { } id ? id + ": " + text : text;
+    /// <summary>What the people on the roads know of the hunter is said by whoever is met first. Each of the six has it in their own voice.</summary>
+    private static string? Passer(ProjectGame w, string text) { if (!text.StartsWith('“') || !text.EndsWith('”')) return null; foreach (var a in Folk.Travellers.Out(w)) if (a.Way.Plain && a.There && a.Text == text) return a.Way.Id; return null; }
 
     private static readonly (string Name, string Id)[] Names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "tadasuke"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("smith", "genzo"), ("Tokuji", "tokuji"), ("always this hot", "tokuji"), ("Genpachi", "genpachi"), ("old man with the net", "genpachi"), ("the tea seller", "shichi"), ("says the miller", "miller")];
 

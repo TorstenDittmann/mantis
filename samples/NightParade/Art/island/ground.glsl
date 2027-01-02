@@ -9,7 +9,8 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
     vec2 off = p.xz - vec2(-774., 99.); float south = smoothstep(-40., 40., off.y), white = south * smoothstep(40., -40., off.x) * smoothstep(300., 400., length(off));
     float ash = (1. - smoothstep(.028, .046, max(i.color.r, max(i.color.g, i.color.b)) - min(i.color.r, min(i.color.g, i.color.b)))) * i.color.a;
     // The weight of the path is a ramp up to the middle of the way, so the shader knows where the wheels went. Its edge comes and goes.
-    float way = share.z / max(1. - share.w, .02), trod = smoothstep(.20, .34, way + .30 * (mid - .5) + .16 * (fine - .5)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
+    // In the south few walk, and the grass takes back the sides of the way.
+    float farm = south * (1. - ash) * smoothstep(260., 320., length(off)), way = share.z / max(1. - share.w, .02), trod = smoothstep(.20 + .20 * farm, .34 + .16 * farm, way + .30 * (mid - .5) + .16 * (fine - .5)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
     float side = (way - .80 + .012 * (cloud(p.xz * .5) - .5)) / .055, rut = exp(-side * side) * smoothstep(.30, .50, cloud(p.xz * .17 + 9.) + .2), damp = smoothstep(.42, .58, cloud(p.xz * .31 + 5.));
     // Moss creeps out of its beds in tongues.
     float creep = smoothstep(.48, .56, mid + .22 * (fine - .5)) * smoothstep(.30, .46, cloud(p.xz * .19 + 2.1)) * .85 * share.x; share.x -= creep; share.y += creep;
@@ -23,14 +24,15 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
     vec3 e = mix(vec3(.130, .078, .050), vec3(.255, .170, .098), smoothstep(.36, .60, .5 * wide + .5 * fine)) * (1. - .45 * damp * (.35 + .65 * rut) - .36 * rut) * mix(.40, 1., i.color.a);
     // In a low sun the pale earth would be one flat pink. So stones look out of it, cool against the warm, with a dark foot, few in the ruts and many at the edge, and between the wheels grows something low.
     float knob = cloud(p.xz * 2.7 + 41.) + .055 * smoothstep(.62, .40, way) - .07 * rut, stone = smoothstep(.600, .625, knob); e *= 1. - .42 * smoothstep(.555, .600, knob) * (1. - stone); e = mix(e, mix(vec3(.084, .081, .088), vec3(.170, .160, .156), smoothstep(.62, .68, knob)) * mix(.5, 1., i.color.a), .85 * stone);
-    e = mix(e, mix(vec3(.085, .092, .040), vec3(.130, .125, .055), fine), .75 * smoothstep(.87, .94, way) * smoothstep(.40, .50, mid) * (1. - stone));
-    e = mix(e, a, smoothstep(.56, .64, mid + .10 * smoothstep(.87, .96, way) - .2 * rut + .12 * (1. - trod)) * .75);
+    float crown = smoothstep(mix(.87, .795, farm), mix(.94, .845, farm), way + .05 * (fine - .5)) * smoothstep(.40 - .14 * farm, .50 - .14 * farm, mid) * (1. - stone);
+    e = mix(e, mix(mix(vec3(.085, .092, .040), vec3(.130, .125, .055), fine), mix(vec3(.062, .100, .034), vec3(.120, .165, .050), smoothstep(.40, .56, fine)), farm), mix(.75, .95, farm) * crown);
+    e = mix(e, a, smoothstep(.56, .64, mid + .10 * smoothstep(.87, .96, way) - .2 * rut + .12 * (1. - trod)) * (.75 - .6 * farm * crown));
     // Stones by the stream, and by the sea in belts: small dark ones at the water, larger pale ones the further back it had to throw them.
     float high_ = p.y + 12., beach = max(smoothstep(430., 445., p.z), 1. - smoothstep(-260., -240., p.z)) * step(.004, share.w) * (1. - smoothstep(6., 9., high_)); vec3 d = mix(vec3(.062, .062, .072), vec3(.165, .152, .132), smoothstep(.38, .62, fine));
     if (beach > 0.) { float back = high_ + 1.5 * (cloud(p.xz * .21 + 3.) - .5) + .8 * (mid - .5); vec3 sand = mix(vec3(.105, .104, .110), vec3(.205, .185, .155), smoothstep(.45, 1.0, back)); sand = mix(sand, vec3(.330, .292, .232), smoothstep(1.6, 2.1, back)); d = mix(d, sand * mix(vec3(.80, .82, .90), vec3(1.14, 1.08, 1.), smoothstep(.42, .56, fine)), beach); }
     vec3 c = a * blend.x + b * blend.y + e * blend.z + d * blend.w; float high = dot(blend, vec4(mid, fine, .5 - .2 * rut, .5));
     // Petals lie thick where the wind lets them down.
-    if (white > .01) { float drift = smoothstep(.54, .60, cloud(p.xz * .33 + 53.) + .30 * (fine - .5)); c = mix(c, mix(vec3(.52, .37, .42), vec3(.72, .60, .62), smoothstep(.40, .60, fine)), (.10 + .72 * drift) * (1. - .8 * trod) * white * (1. - smoothstep(.3, .6, share.w))); }
+    if (white > .01) { float drift = smoothstep(.54, .60, cloud(p.xz * .33 + 53.) + .30 * (fine - .5)); c = mix(c, mix(vec3(.52, .37, .42), vec3(.72, .60, .62), smoothstep(.40, .60, fine)), max((.10 + .72 * drift) * (1. - .8 * trod), .85 * trod * max(rut * smoothstep(.40, .47, mid), drift * smoothstep(.62, .48, way))) * white * (1. - smoothstep(.3, .6, share.w))); }
     // From afar the ground is one colour, the same that the far land has. Close by the areas keep the way in which they differ from the floor of the first forest.
     vec3 one = i.color.rgb; float light = dot(c, vec3(.3, .55, .15)); c = mix(c, one * mix(vec3(clamp(light / .075, .5, 1.6)), clamp(c / vec3(.100, .092, .040), .40, 1.5), .36), i.color.a * .75 * (1. - blend.w) * (1. - blend.z));
     // Whatever the sea reaches is dark. Where the last wave ended lies weed, and higher up a line from the last storm that has dried.

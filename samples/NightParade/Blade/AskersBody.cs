@@ -28,6 +28,7 @@ internal static partial class AskersShape
         Vector3 Foot(bool left) { float at = (seen.Step + (left ? .5f : 0)) % 1, swing = at < .5f ? 1 - 4 * at : 4 * at - 3, lift = at < .5f ? 0 : MathF.Sin((at - .5f) * MathF.Tau); return (left ? new Vector3(.12f, .06f, -.20f) : new Vector3(-.10f, .06f, .21f)) + goes * (way * (.13f * swing) + new Vector3(0, .05f * lift, 0)); }
         string name = People.Has(Names[role]) ? Names[role] : "kyuzo", id = name + "/ask"; bool beaten = t.Mood == Asks.Beaten && role == 0 && t.Ticks < 335; float looks = beaten ? Easing.Smooth(Math.Clamp((t.Ticks - 30) / 40f, 0, 1)) * (1 - Easing.Smooth(Math.Clamp((t.Ticks - 300) / 30f, 0, 1))) : 0; bool lamp = role == 1 && t.Lit && !t.Set;
         var steel = p.Steel with { Hilt = Own(p.Steel.Hilt), Point = Vector3.Normalize(Own(p.Steel.Point)) }; float shakes = role == 2 && t.Mood == Asks.Fights ? .006f * MathF.Sin(canvas.Time * 41) : 0;
+        float dazzled = man.Out ? 0 : Easing.Smooth(Raised.Shown(canvas, w, man)); var flinch = man.Out ? default : Flinch.Of(canvas, w, man, p.Tall);
         void Stands(Stance s)
         {
             if (falls) { Down(s, p.Low, p.Fall); return; }
@@ -48,10 +49,13 @@ internal static partial class AskersShape
             if (role == 2 && p.Hands > .02f) { float h = Easing.Smooth(p.Hands); var shake = new Vector3(shakes, shakes * .7f, 0); s = s.Hold(false, Vector3.Lerp(s.At("hand.R"), Likeness.Sash + Out * .20f + shake, h), Out, new(.75f, -.55f, .1f), h, new(-.8f, -.7f, .1f)).Hold(true, Vector3.Lerp(s.At("hand.L"), Likeness.Sash + Out * .03f + shake, h), Out, new(-.55f, -.70f, .25f), h, new(.7f, -.5f, -.5f)); }
             // He looks at his hand. It is all there.
             if (looks > 0) s = s.Arm(false, Vector3.Lerp(s.At("hand.R"), new(-.085f, 1.055f, .255f), looks), new(.30f, .35f, .88f), new(.15f, .80f, -.55f), .25f + .10f * MathF.Sin(canvas.Time * 2.2f), new(-.6f, -1, -.1f));
+            // A raised lantern: the free hand goes up before the eyes, and the head away from it.
+            if (dazzled > 0) { var wrist = Vector3.Lerp(s.At("hand.L"), new(.07f, 1.35f, .29f), dazzled); s = s.Bend("neck", .34f * dazzled, .16f * dazzled, -.10f * dazzled); if (!lamp) s = s.Arm(true, wrist, new(-.85f, .50f, -.05f), new(0, .15f, 1), .18f, new(.9f, -.7f, .15f)); }
+            s = flinch.Does(s, !lamp);
         }
         if (w.VoiceTicks > 0 && Askers.By(w.Voice) == role) { if (seen.Says != w.Voice) (seen.Says, seen.Said) = (w.Voice, canvas.Time); } else seen.Says = "";
         Vector3 sees = looks > .3f ? p.World(new(.08f, 1.06f, .27f)) : t.Mood is Asks.Mourns && role > 0 ? t.Men[0].Feet : t.Mood == Asks.Shares && t.Ticks > 90 ? t.Cloth : canvas.Eye;
-        bool stance = k > 0 || rests > 0 || lamp || looks > 0 || role == 2 && p.Hands > .02f; People.Draw(canvas, new(id, p.Feet, p.Ahead, falls ? null : sees, Sits: sits, Bow: stance ? 0 : p.Bow, Says: seen.Says == "" ? null : seen.Says, Since: canvas.Time - seen.Said, Holds: stance, Asleep: falls && p.Fall > .7f, Stance: stance && !sits ? Stands : null, Treads: 1 - k));
+        bool stance = flinch.Any || dazzled > 0 || k > 0 || rests > 0 || lamp || looks > 0 || role == 2 && p.Hands > .02f; People.Draw(canvas, new(id, p.Feet, p.Ahead, falls ? null : sees, Sits: sits, Bow: stance ? 0 : p.Bow, Says: seen.Says == "" ? null : seen.Says, Since: canvas.Time - seen.Said, Holds: stance, Asleep: falls && p.Fall > .7f, Stance: stance && !sits ? Stands : null, Treads: 1 - k, Pain: MathF.Max(flinch.Pain, .5f * dazzled)));
         // What hangs in the belt: a scabbard, and the grip in it as long as it is there.
         var waist = People.Waist(id); if (rests > .5f) { var top = p.World(Own(cap)); var foot = p.World(Own(stands)); var down = Vector3.Normalize(foot - top); Steel(canvas, Grip(top + down * .14f * p.Tall, down, p.Ahead), "ask-belt0", false, true, 1, true); }
         else if (!sits && !falls && Vector3.Distance(canvas.Eye, p.Feet) < 40) { var place = Grip(Likeness.Sash + Out * .19f, -Out, new(0, 1, .3f)) * waist; bool inside = !man.Armed && !(role == 0 && t.Thrown.Age > -9000); Steel(canvas, place, "ask-belt" + role, false, true, role == 1 ? .64f : 1, inside); }

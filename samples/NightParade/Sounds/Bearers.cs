@@ -31,6 +31,8 @@ internal sealed class Bearers
             // Who carries in front and who carries behind do not walk in step, or it would swing.
             int beat = _since - 30 - (i switch { 0 => 0, 3 => 3, 1 => 13, _ => 16 }); if (beat >= 0 && beat % 26 == 0) { Now.Add(("carry", at, _dice.Range(.75f, 1.05f))); if (i == 0 && beat > 0) Now.Add(("pole", w.Hunter.Eyes + new Vector3(0, .6f, 0), .7f)); }
         }
+        // Why they do it: it calls a second time, and now it is on this side of the ridge.
+        if (_since == Down - 40) Now.Add(("ape-before", Ground.On(_from - Scale(_way, 60), 2), .8f));
         if (_since <= Down) return;
         for (int i = 0; i < 4; i++)
         {

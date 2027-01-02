@@ -73,7 +73,7 @@ internal sealed class Nozuchi : Foe
     // ---------------------------------------------------------------- the rules
 
     public override Vector3? Lurks => Mood is Blind.Lies or Blind.Listens or Blind.Feels or Blind.Near ? Spine[0] : null;
-    public override bool Here => Mood != Blind.Dead; public override bool Hostile => Mood is Blind.Snaps or Blind.Curls or Blind.Rolls or Blind.Uncurls or Blind.Stunned && Far(Spine[0], _w.Hunter.Feet) < 26; public override bool Open => Mood == Blind.Stunned; public override bool Reachable => false; public override Vector3 Head => Spine[0]; public override Vector3 Heart => Spine[5];
+    public override bool Here => Mood != Blind.Dead; public override bool Hostile => Mood is Blind.Snaps or Blind.Curls or Blind.Rolls or Blind.Uncurls or Blind.Stunned && Far(Spine[0], _w.Hunter.Feet) < 26; public override bool Open => Mood == Blind.Stunned || Unguarded > 0; public override bool Reachable => false; public override Vector3 Head => Spine[0]; public override Vector3 Heart => Spine[5];
     public bool Sure => _sure > .3f; public static bool Done(ProjectGame w) => w.Fact("nozuchi") != "";
     private void Go(Blind mood) { (Mood, Ticks, _hit) = (mood, 0, false); if (mood != Blind.Feels) _side = null; }
     private void Lay(Vector3 head, Vector3 way) { _trail.Clear(); Ahead = Unit(Flat(way)); for (int i = 70; i >= 0; i--) _trail.Add(Ground.On(head - Scale(Ahead, i * .08f))); Feet = _trail[^1]; _look = Ahead; Shape(); Array.Copy(Spine, SpineBefore, Joints); Side = SideBefore = Right(Ahead); }
@@ -259,6 +259,7 @@ internal sealed class Nozuchi : Foe
         }
     }
     public override bool Hard(int part) => Mood != Blind.Stunned;
+    public override Blade.Coat Wears(int part) => Mood == Blind.Stunned ? Blade.Coat.None : Blade.Coat.Shell; public override bool Scars(int part) => part > 1 || Gape < .25f; public override Blade.Drift? Drifts => Blade.Drift.Bamboo; public override float Recoils => .8f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is Blind.Dead or Blind.Bound or Blind.Sleeps) return 0; float cost = force * (Mood == Blind.Stunned ? 1.1f : .22f); Health -= cost; Hurt[part] += cost; if (Health <= 0) { Dies(); return cost; }

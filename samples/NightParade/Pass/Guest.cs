@@ -31,6 +31,9 @@ internal sealed class Guest : Foe
 
     public Guest(ProjectGame w, ColdWater.Now n, int seed) : base(5) { _w = w; _n = n; _dice = new SeededRandom(seed, 21); Health = 100; }
     public override bool Cuttable => false;
+    /// <summary>She is blind, and a flame before her is the sun. Whoever holds it up calls her.</summary>
+    public override Blade.Minds Minds => Mood is GuestMood.Kneels or GuestMood.Drinks or GuestMood.Freezes ? Blade.Minds.Nothing : Blade.Minds.Comes;
+    public override void Lit() { _w.Cue("her-draw", Head, .7f); _w.Once("She turns her face to your light as to the sun.", 200); if (Mood == GuestMood.Seeks) _wait = Math.Min(_wait, 50); }
     public override Vector3 Ink => new(.62f, .74f, .80f); public override bool Here => Mood != GuestMood.Gone;
     public override bool Hostile => Mood is not (GuestMood.Comes or GuestMood.Kneels or GuestMood.Drinks or GuestMood.Gone);
     public override bool Open => Mood is GuestMood.Holds or GuestMood.Bitten;
@@ -65,7 +68,7 @@ internal sealed class Guest : Foe
         (Vector3 At, float Score, string What)? best = null; var h = _w.Hunter;
         void Try(Vector3 at, float warm, string what) { float hides = 1 - .60f * Steam(at) * (1 - _n.Frost), score = warm * hides / (1 + .07f * Far(Flat(at), Flat(Feet))); if (score > .20f && (best is not { } b || score > b.Score)) best = (at, score, what); }
         if (_n.Stone is { } stone) Try(stone + new Vector3(0, .15f, 0), 4, "stone"); if (_n.Carries > 0) Try(Mine, 2.2f, "hunter");
-        var lamp = h.Lamp; if (lamp.Lit && lamp.Where != LampAt.Lost) Try(lamp.Yours ? Mine : lamp.At, lamp.Yours ? 1.1f : 1.5f, lamp.Yours ? "hunter" : "lamp");
+        var lamp = h.Lamp; if (lamp.Lit && lamp.Where != LampAt.Lost) Try(lamp.Yours ? Mine : lamp.At, lamp.Yours ? 1.1f + 1.1f * Blade.Raised.On(_w, this) : 1.5f, lamp.Yours ? "hunter" : "lamp");
         foreach (var (at, warm, _) in Breath.Hanging(_w)) Try(at, warm, "breath");
         if (_dog > 480) Try(_w.Dog.Feet + new Vector3(0, .5f, 0), 1.6f, "dog");
         // A body under winter clothes is warm only from close by. Whoever holds his breath is nearly nobody.
@@ -129,21 +132,26 @@ internal sealed class Guest : Foe
         }
         Took += Math.Clamp(reach - Took, -.05f, .075f); if (Mood is GuestMood.Goes or GuestMood.Shuts) { } else if (reach == 0) To = Feet + new Vector3(0, 1.2f, 0) + Scale(Ahead, .4f);
         if (Mood is not (GuestMood.Goes or GuestMood.Shuts or GuestMood.Kneels or GuestMood.Freezes) && Far(Feet, h.Feet) is < .6f and var near) { var apart = near > .01f ? Scale(Flat(h.Feet - Feet), 1 / near) : Ahead; h.Shove(Scale(apart, .6f - near)); }
-        Stand();
+        if (Has == "lamp") _w.Hunter.Lamp.Carry(Lantern); Stand();
     }
 
     /// <summary>Her hands close. What was warm there is snow.</summary>
     private void Close()
     {
         var h = _w.Hunter; Reached++; _w.Cue("ice-grow", To, 1); float much = Breath.Freeze(_w, To, 1.5f); _n.Grow(Floor(To + Scale(Ahead, .15f)), .3f, 3);
-        bool near = Far(Flat(h.Feet), Flat(To)) < 1.05f; var lamp = h.Lamp; if (lamp.Lit && (lamp.Yours ? near : lamp.At is var at && Far(Flat(at), Flat(To)) < 1)) { lamp.Lit = false; _w.Cue("lamp-out", lamp.At, 1); }
+        bool near = Far(Flat(h.Feet), Flat(To)) < 1.05f; var lamp = h.Lamp; if (lamp.Lit && (lamp.Yours ? near : lamp.At is var at && Far(Flat(at), Flat(To)) < 1)) {
+            // A lantern that stands alone is as warm as a stone. She lifts it up like a child, and so long as she has it, she is a body.
+            if (!lamp.Yours && !lamp.Hung && lamp.Where == LampAt.Ground && _n.Stone == null) { Take("lamp", 210); lamp.Lifted(Lantern); _w.Cue("her-draw", Head, .7f); _w.Once("She holds your lantern like a child. Now steel finds her.", 200); return; } lamp.Lit = false; _w.Cue("lamp-out", lamp.At, 1);
+        }
         if (_n.Stone is { } stone && Far(Flat(stone), Flat(To)) < 1.1f) { _n.Stone = null; if (Far(Flat(h.Feet), Flat(To)) < .55f) Touches(12, "guest-hands"); Take("stone", 330); return; }
         if (near && !_hit) { _hit = true; if (Touches(19, "guest-hands")) { if (_n.Carries > 0) { _n.Carries = 0; Take("stone", 150); } return; } }
         // A breath that somebody has held for long is large enough to lie in two hands.
         if (much >= 1.9f) Take("breath", (int)(80 + 55 * much + 15 * Mercy));
     }
     private void Take(string what, int ticks) { (Has, Left, All, _cost) = (what, ticks, ticks, 0); Go(GuestMood.Holds); _n.Held++; }
-    private void Drop() { Has = ""; _w.Cue("ice-grow", Feet, .6f); }
+    /// <summary>Where the hook of the lantern is while she holds it in both hands.</summary>
+    private Vector3 Lantern => To + new Vector3(0, HandLamp.Hangs * .55f, 0);
+    private void Drop() { if (Has == "lamp") _w.Hunter.Lamp.Dropped(Floor(Feet + Scale(Ahead, .5f))); Has = ""; _w.Cue("ice-grow", Feet, .6f); }
     private bool Touches(float damage, string how)
     {
         var answer = _w.Hunter.Struck(damage, Feet, false, how); if (answer == Answer.Miss) return false; Struck_++; _w.Cue("ice-touch", _w.Hunter.Eyes, 1); Cold.Add(_w, .35f); return answer == Answer.Hit;
@@ -158,7 +166,7 @@ internal sealed class Guest : Foe
     {
         if (Dips < 0) { if (Ticks < 40) return; if (Far(Flat(Water), Flat(Feet)) > .5f && Ticks < 400) { toward(Water, 4.5f, .15f); return; } Dips = 0; }
         Dips++; toward(BathYard.On(BathYard.Pool.X, BathYard.Pool.Y), 0, .1f); if (Dips == 40) _w.Speak("“They carried me in, singing,” she says. “It was so warm.”", 330); if (Dips == 170) { Second = true; _w.Cue("ice-burst", Feet, 1.2f); _w.Quake(Feet, .8f); } if (Dips is 250 or 330) _w.Quake(_w.Hunter.Feet, .25f);
-        if (Dips > 460) { Rest(60); _lost = _w.Hunter.Feet; }
+        if (Dips > 460) { if (_w.Hunter.Lamp.Yours) _w.Once("Nothing is warm here now but you. Or a light: [lamp] hold it up, [look] set it down.", 300); Rest(60); _lost = _w.Hunter.Feet; }
     }
     /// <summary>She sits on her heels at the water, or in the snow when it is over.</summary>
     public bool Sits => Mood is GuestMood.Kneels or GuestMood.Drinks || Dips is > 0 and < 440 && Mood == GuestMood.Freezes;
@@ -172,12 +180,15 @@ internal sealed class Guest : Foe
 
     // ---------------------------------------------------------------- the blade
 
+    public override Blade.Coat Wears(int part) => Blade.Coat.Ice; public override Blade.Drift? Drifts => Blade.Drift.Snow; public override float Recoils => Open ? 1 : .15f;
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is GuestMood.Kneels or GuestMood.Drinks or GuestMood.Gone or GuestMood.Freezes) return 0; _n.Chip(at, Open);
         if (Mood == GuestMood.Comes) { _w.Cue("snow-through", at, 1); _sure = 60; Go(GuestMood.Seeks); _wait = 10; return 0; }
         if (!Open)
         {
+            if (how == "fire") return 0; // It falls through her, and then it lies at her feet and is warm.
             // It is like a cut through falling snow. But now she knows where somebody warm stands.
             Passed++; _w.Cue("snow-through", at, 1); _sure = 50; if (Mood == GuestMood.Seeks) _wait = Math.Min(_wait, 85); return 0;
         }

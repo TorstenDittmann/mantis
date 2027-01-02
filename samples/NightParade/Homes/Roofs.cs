@@ -115,7 +115,7 @@ internal sealed class ThatchRoof
         m.Sheet(Looks.Thatch, At, Along(Top) + 4, 10, Vector3.UnitY, (u, v) => new(u * Top * 2 + 3, v * 1.7f), (u, v) => new(.62f, .54f, .46f, .3f + .3f * Maker.Wave(u * 9, v * 3, 17)));
         foreach (int x in (int[])[-1, 1]) m.Sheet(Looks.Ends, (u, v) => Vector3.Lerp(At(x < 0 ? 0 : 1, u), new(x * (Top + .10f), y0 - .02f, 0), v), 14, 3, new(x, 0, 0), (u, v) => new(u, v * .5f), (_, _) => new(.8f, .74f, .66f, 1));
         foreach (float a in (float[])[-1.30f, -.88f, 0, .88f, 1.30f]) for (int part = 0; part < 2; part++) { float x0 = part == 0 ? -Top - .42f : -.35f, x1 = part == 0 ? .30f : Top + .38f, lift = part * .05f; var o = new Vector3(0, Cos(a) * .53f, Sin(a) * (wide + .05f)); m.Bamboo(Looks.Bamboo, new Vector3(x0, y0 + lift, 0) + o, new Vector3(x1, y0 + lift - .02f, 0) + o, .037f - .005f * part); }
-        int many = (int)(Top * 2 / 1.45f);
+        int many = Math.Max((int)(Top * 2 / 1.45f), 1);
         for (int i = 0; i <= many; i++)
         {
             float x = float.Lerp(-Top + .25f, Top - .25f, i / (float)many) + .08f * (Maker.Dice(i, 31) - .5f);

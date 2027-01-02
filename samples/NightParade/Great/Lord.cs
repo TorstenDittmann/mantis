@@ -34,8 +34,10 @@ internal sealed class Lord : Foe
     public override bool Cuttable => false;
     public override Vector3 Ink => new(.10f, .40f, .88f); public override bool Here => Mood != Order.Gone;
     public override bool Hostile => Mood is not (Order.Gone or Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers);
-    public override bool Open => Mood == Order.Bursts; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
+    public override bool Open => Mood == Order.Bursts || Unguarded > 0; public override bool Dry => Ice != 0 || Mood is Order.Sits; public override bool Hard(int part) => Ice != 0;
     public override float Force => Patient ? .55f : 1;
+    /// <summary>A fire is an insult, also one in a hand. He goes straight at it and does not look what hangs in his way.</summary>
+    public override Minds Minds => Mood == Order.Walks ? Minds.Comes : Minds.Nothing; public override void Lit() => _w.Once("He wants your light out, and comes straight at it.", 200);
     /// <summary>No steel goes through his ice, but his own strokes do.</summary>
     public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut where the ice has burst", Heart) : Mood == Order.Commands ? ("Stand as still as his spears do", Heart) : Ice == 0 ? ("[fire] He has no ice left. Cut him, but not inside his strokes", Heart)
         : Strokes.Where(s => s.Gone < 0).OrderBy(s => Far(s.Middle, Feet)).FirstOrDefault() is { } hangs ? ("Stand behind the stroke that hangs, so that he walks into it", Behind(hangs)) : ("Steel does not go through his ice. Let him strike, and step aside", Heart);
@@ -65,17 +67,18 @@ internal sealed class Lord : Foe
         {
             case Order.Sits or Order.Rises or Order.Kneels or Order.Falls or Order.Remembers: turn = Mood == Order.Kneels ? .02f : 0; if (Mood == Order.Rises) Climbs(); if (Ticks == 12 && Mood != Order.Sits) { _w.Cue("armour", Heart, 1); if (Mood != Order.Rises) _w.Quake(Feet, .25f); } if (Mood == Order.Rises && Ticks is 70 or 130) _w.Cue("armour", Heart, .7f); break;
             case Order.Walks:
-                int most = (Late ? 4 : 3) - (Warm ? 1 : 0); /* By day he has less winter to strike with. */ bool strikes = _struck < most && Beat > Winds + 40; speed = Late ? 1.75f : 1.35f; if (Late && !strikes) speed = 2.1f;
+                int most = (Late ? 4 : 3) - (Warm ? 1 : 0); /* By day he has less winter to strike with. */ bool strikes = _struck < most && Beat > Winds + 40; speed = Late ? 1.75f : 1.35f; if (Late && !strikes) speed = 2.1f; speed *= 1 + .3f * Raised.On(_w, this);
                 // The order that he never finished. Once for each breath, when nothing is about to land.
                 if (Breaths > 0 && Breaths - _ordered > (Warm ? 3 : 1) && Beat is > 260 and < 600 && Ticks > 6 && far > 1.9f && Guard.Over && Guard.Awake > 1) { _ordered = Breaths; Go(Order.Commands); break; }
                 // A fire is an insult. He goes to it before he does anything else.
                 if (_fire >= 0) { if (!Fires.Contains((char)('a' + _fire))) _fire = -1; else { goal = Castle.Hall + Castle.Basins[_fire]; if (Far(goal, Feet) < 1.75f && Beat > 70) { Go(Order.Snuffs); break; } speed *= 1.1f + .10f * Fires.Length; } }
-                if (_shoved > 0) _shoved--; if (far < 1.90f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
+                if (_shoved > 0) _shoved--; /* Somebody stands in his way to the fire and does not move. */ if (_fire < 0 || far > 2.3f || Far(Feet, _stood) > .5f) (_blocked, _stood) = (0, Feet); else _blocked++; if (_blocked > 60) goal = h.Feet;
+                if (far < (_blocked > 60 ? 2.3f : 1.90f) && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
                 if (_fire < 0) { if (strikes && far < 3.0f && Ticks > 16) { Kind = _struck == 0 && _dice.Chance(.6f) ? Cuts.Cleave : (Cuts)_dice.Next(0, 3); Go(Order.Strikes); break; } if (far < (strikes ? 2.6f : 2.2f)) speed = 0; }
                 // Chest to chest nobody can strike, and nobody can see. After the hilt he takes his distance again.
                 bool back = _fire < 0 && far < 2.5f && _shoved > 0; toward = Unit(Flat(goal - Feet)); if (back) { retreat = true; speed = 1.1f; }
                 // Once a piece has gone he begins to remember where he struck. Then he looks at it, and goes round. What you have turned he does not know.
-                if (_wary && Beat < 190 && Strokes.FirstOrDefault(s => s.Gone < 0 && !s.Turned && s.Holds(Feet + Scale(toward, .9f), 1.9f, .5f)) is { } wall) { toward = Unit(Flat(Feet - wall.Middle) + Scale(Right(toward), .8f)); speed = MathF.Max(speed, 1.6f); }
+                if (_wary && Raised.On(_w, this) < .5f && Beat < 190 && Strokes.FirstOrDefault(s => s.Gone < 0 && !s.Turned && s.Holds(Feet + Scale(toward, .9f), 1.9f, .5f)) is { } wall) { toward = Unit(Flat(Feet - wall.Middle) + Scale(Right(toward), .8f)); speed = MathF.Max(speed, 1.6f); }
                 break;
             case Order.Strikes:
                 turn = Ticks < Winds - 9 ? .06f : 0; if (Ticks == 6) _w.Cue("armour", Heart, .7f); if (Ticks == Winds - 2) _w.Cue("whoosh-big", Heart, 1); if (Ticks < Winds && far > 2.9f) speed = .7f; if (Blade.Room.Back(far, 2.6f, Winds - Ticks, 2.0f) is > 0 and var goes) { retreat = true; speed = goes; }
@@ -97,7 +100,7 @@ internal sealed class Lord : Foe
         if (turn > 0) Ahead = Turn(Ahead, toward, turn);
         if (speed > 0)
         {
-            var step = Scale(Mood == Order.Strikes ? Ahead : toward, (retreat ? -speed : speed) / 60); if (_stuck > 0) { _stuck--; step = Scale(Unit(toward + Scale(Right(toward), 1.6f * (_number % 2 == 0 ? 1 : -1))), speed / 60); } var was = Feet; Feet = Ground.Walk(Feet, step, Wide); if (Far(Feet, was) < speed / 60 * .35f && _stuck == 0) _stuck = 50;
+            var step = Scale(Mood == Order.Strikes ? Ahead : toward, (retreat ? -speed : speed) / 60); if (_stuck > 0) { _stuck--; step = Scale(Unit(toward + Scale(Right(toward), 1.6f * (_number % 2 == 0 ? 1 : -1))), speed / 60); } var was = Feet; Feet = Guard.Beside(Ground.Walk(Feet, step, Wide), Wide); if (Far(Feet, was) < speed / 60 * .35f && _stuck == 0) _stuck = 50;
         }
         // Nobody stands so close that his armour is all one sees. You give way to him, and with a wall behind you he does.
         if (Mood is Order.Kneels or Order.Remembers or Order.Falls) Feet = Aftermath.Apart(Feet, Ahead, h, Mood == Order.Kneels ? 2.9f : 3.3f, Mood == Order.Kneels ? 1.7f : 2.8f, Wide, Ticks);
@@ -105,6 +108,9 @@ internal sealed class Lord : Foe
         {
             var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Wide); }
         }
+        if (Mood is not (Order.Sits or Order.Rises)) Feet = Guard.Beside(Feet, Wide);
+        // You cannot go out by the white door, so he does not stand in it either. He knelt there once where no blade reached him.
+        if (Mood is not (Order.Sits or Order.Rises) && Feet.Z > Castle.Hall.Z + 15) Feet = Feet with { Z = MathF.Max(Castle.Hall.Z + 15, Feet.Z - .08f) };
         Stand(); Shape();
     }
 
@@ -192,6 +198,9 @@ internal sealed class Lord : Foe
         float k = Easing.Smooth((Ticks - 70) / 70f); if (Ticks > 70) { var seat = Castle.Hall + Castle.Seat; Feet = Mix(new Vector3(seat.X, Castle.Hall.Y + .28f, seat.Z + .45f), new Vector3(seat.X, Castle.Hall.Y, seat.Z + 3.1f), k); Feet.Y = MathF.Max(Castle.Hall.Y, Feet.Y); }
     }
 
+    public override Blade.Coat Wears(int part) => Ice != 0 ? Blade.Coat.Ice : Blade.Coat.Plate; public override Blade.Drift? Drifts => Blade.Drift.Rime; public override float Recoils => .9f;
+    private int _blocked; private Vector3 _stood;
+    public override void Anew(int ticks) { if (Open) (_bled, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (!Open && Ice != 0) { _w.Cue("ice-chip", at, 1); _w.Once("No blade goes through this ice.", 200); return .1f; }
@@ -220,7 +229,7 @@ internal sealed class Lord : Foe
         {
             case Order.Sits: p = LordPose.Sit; p.Front = Vector3.Lerp(p.Front, Gaze(h.Eyes), Wakes); steps = false; quick = .03f; eyes = .8f * Wakes; break;
             case Order.Rises: float up = S((t - 20) / 70); p = SatoriPose.Mix(LordPose.Sit, LordPose.Stand, up); p.Spine.Z -= .55f * MathF.Sin(MathF.PI * Math.Clamp((t - 16) / 70, 0, 1)); p.Hips.Z -= .10f * MathF.Sin(MathF.PI * up); p.Front = Gaze(h.Eyes); steps = t > 100; quick = .12f; eyes = 1; break;
-            case Order.Walks: p.Front = Gaze(_wary && Strokes.FirstOrDefault(s => s.Gone < 0) is { } seen ? seen.Middle : h.Eyes); p.Twist = .10f * _soles.Arms; p.Hips.X += .018f * _soles.Arms; break;
+            case Order.Walks: float lit = Raised.On(_w, this); eyes += .3f * lit; p.Front = Gaze(lit > .5f ? h.Lamp.At : _wary && Strokes.FirstOrDefault(s => s.Gone < 0) is { } seen ? seen.Middle : h.Eyes); p.Twist = .10f * _soles.Arms; p.Hips.X += .018f * _soles.Arms; break;
             case Order.Strikes: p = Swing(p, t); quick = t < Winds - 6 ? .15f : .75f; eyes = t < Winds + 10 ? 1 : .4f; break;
             case Order.Snuffs: var over = S(t / 28) * (1 - S((t - 32) / 10)); p = LordPose.Held(p, new(.04f, 1.06f + .34f * over, -.38f), new(-.1f, -.35f + 1.2f * over, -1), new(0, -1, .1f)); p.Spine = new(0, 1, -.08f - .25f * S((t - 32) / 8) * (1 - S((t - 48) / 18))); quick = .25f; break;
             // He puts his head back, and it comes out of the iron mouth.
@@ -236,8 +245,8 @@ internal sealed class Lord : Foe
             // The word. He says it to the small door, and looks after whoever goes.
             case Order.Remembers: p = LordPose.Knee; p.Front = Vector3.Lerp(Gaze(h.Eyes), Gaze(Castle.Hall + Castle.Small + new Vector3(0, 1.5f, 0)), S((t - 90) / 60)); p.Waist = new(0, 1, -.08f); p.Spine = new(0, 1, -.12f); steps = false; quick = .05f; eyes = .15f; break;
         }
-        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); _eyesWas = _eyes; _eyes = cut ? eyes : float.Lerp(_eyes, eyes, .1f); _thaw = Mood is Order.Kneels or Order.Remembers or Order.Falls && Ice == 0 ? MathF.Min(1, _thaw + .006f) : _thaw;
-        var q = _pose; if (steps) { _soles.Step(ref q, Feet, Ahead, cut || !_walked); if (_soles.Down >= 0 && Far(Feet, _from) > .006f) { _w.Cue("armour-step", _soles.At(_soles.Down), .7f); _w.Quake(_soles.At(_soles.Down), .06f); } } _walked = steps; _motion.Tick(q, cut);
+        _pose = cut ? p : LordPose.Toward(_pose, p, quick); _eyesWas = _eyes; _eyes = cut ? eyes : float.Lerp(_eyes, eyes, .1f); _thaw = Mood is Order.Kneels or Order.Remembers or Order.Falls && Ice == 0 ? MathF.Min(1, _thaw + .006f) : _thaw;
+        var q = _pose; if (steps) { _soles.Step(ref q, Feet, Ahead, cut || !_walked); if (_soles.Down >= 0 && Far(Feet, _from) > .006f) { _w.Cue("armour-step", _soles.At(_soles.Down), .7f); _w.Quake(_soles.At(_soles.Down), .06f); } } _walked = steps; Flinches(ref q); _motion.Tick(q, cut);
     }
     /// <summary>The hands go round the same shoulder as the stroke that they leave behind.</summary>
     private SatoriPose Swing(in SatoriPose stand, float t)
@@ -245,8 +254,19 @@ internal sealed class Lord : Foe
         static float S(float x) => Easing.Smooth(x); var (from, to) = IceStroke.Arc(Kind); float turn = MathF.Sign(to - from), back = S(t / (Winds - 12f)), go = Math.Clamp((t - Winds) / IceStroke.Cut, 0, 1), home = S((t - Winds - 18) / 26); float a = from - turn * .30f * back * (1 - S((t - Winds + 5) / 5)); a = go > 0 ? float.Lerp(from, to + turn * .18f, 1 - (1 - go) * (1 - go) * .6f - .4f * (1 - go)) : a;
         // He draws it back over the right shoulder with its flat side toward you, and turns the edge only when he strikes. Otherwise one would see a thin line over his helmet.
         float shows = back * (1 - S((t - Winds + 7) / 7)); if (Kind == Cuts.Cleave && go <= 0) a = float.Lerp(a, 1.50f, shows);
-        var y = Kind switch { Cuts.Cleave => Vector3.Normalize(new(1.15f * shows, 1, 0)), Cuts.Sweep => Vector3.Normalize(new(1, .10f, 0)), _ => Vector3.Normalize(new(-.62f, .78f, 0)) }; var x = -Vector3.UnitZ; var (sin, cos) = MathF.SinCos(a); var way = x * cos + y * sin; var edge = (y * cos - x * sin) * turn; if (shows > 0) { var (rs, rc) = MathF.SinCos(1.05f * shows); edge = edge * rc + Vector3.Cross(way, edge) * rs; } var pivot = new Vector3(0, IceStroke.High(Kind) / Size, 0); if (Kind == Cuts.Cleave) pivot += new Vector3(.16f, .06f, -.05f) * shows;
-        var p = LordPose.Held(stand, pivot + way * .46f + x * .06f, way, edge); float hits = S((t - Winds + 2) / 6) * (1 - home); p.Hips = stand.Hips + new Vector3(0, -.05f * hits, .06f * back * (1 - hits) - .10f * hits); p.Spine = new(0, 1, .10f * back * (1 - hits) - .26f * hits); p.Twist = Kind switch { Cuts.Cleave => .10f, Cuts.Sweep => .55f, _ => -.45f } * (back * (1 - hits) - hits * (Kind == Cuts.Cleave ? 0 : 1)); p.Front = new(0, -.12f, -1); p.ElbowL = new(-1, -.2f, .1f); p.ElbowR = new(1, -.2f, .1f); return SatoriPose.Mix(SatoriPose.Mix(stand, p, S(t / 16)), stand, home);
+        var y = Kind switch { Cuts.Cleave => Vector3.Normalize(new(1.15f * shows, 1, 0)), Cuts.Sweep => Vector3.Normalize(new(1, .10f, 0)), _ => Vector3.Normalize(new(-.62f, .78f, 0)) }; var x = -Vector3.UnitZ; var (sin, cos) = MathF.SinCos(a); var way = x * cos + y * sin; if (Kind != Cuts.Cleave) way = Vector3.Normalize(Vector3.Lerp(way, Kind == Cuts.Sweep ? new(.96f, .22f, .10f) : new(.80f, -.52f, .12f), shows)); /* Each of the three begins somewhere else: over the shoulder, level at his side, low at his hip. */ var edge = (y * cos - x * sin) * turn; if (shows > 0) { var (rs, rc) = MathF.SinCos(1.05f * shows); edge = edge * rc + Vector3.Cross(way, Vector3.Normalize(edge - way * Vector3.Dot(way, edge))) * rs; } var pivot = new Vector3(0, IceStroke.High(Kind) / Size, 0); if (Kind == Cuts.Cleave) pivot += new Vector3(.16f, .06f, -.05f) * shows; else pivot += new Vector3(-.10f, Kind == Cuts.Sweep ? 0 : -.10f, -.16f) * shows;
+        var p = LordPose.Held(stand, pivot + way * .46f + x * .06f, way, edge); float hits = S((t - Winds + 2) / 6) * (1 - home); p.Hips = stand.Hips + new Vector3(0, -.05f * hits, .06f * back * (1 - hits) - .10f * hits); p.Spine = new(0, 1, .10f * back * (1 - hits) - .26f * hits); p.Twist = Kind switch { Cuts.Cleave => .10f, Cuts.Sweep => .55f, _ => -.45f } * (back * (1 - hits) - hits * (Kind == Cuts.Cleave ? 0 : 1)); p.Front = new(0, -.12f, -1); p.ElbowL = new(-1, -.2f, .1f); p.ElbowR = new(1, -.2f, .1f); return LordPose.Toward(LordPose.Toward(stand, p, S(t / 16), 9), stand, home, 9);
+    }
+
+    // The same that people do when they are cut, see Blade.Flinch, in iron: the helmet goes with the steel, one foot goes back and catches him, and after a heavy cut the left hand leaves the hilt and goes to the breast. While the ice still holds him up it is only his head.
+    private void Flinches(ref SatoriPose p)
+    {
+        if (!Hostile || _w.Hunter.Latest(this) is not { } b || b.Hard && !b.Heavy || _w.Tick - b.Tick is not (>= 0 and < 84 and var age)) return; static float S(float x) => Easing.Smooth(Math.Clamp(x, 0, 1));
+        var side = Right(Ahead); var from = Flat(Feet - _w.Hunter.Feet); var blow = Flat(b.Way); var go = Unit((Length(blow) > .01f ? Unit(blow) : default) + Scale(Unit(from), .75f)); var way = new Vector3(Dot(go, side), 0, -Dot(go, Ahead));
+        float much = (b.Heavy ? 1 : .6f) * (Open ? 1 : .45f), head = much * S((age + 1) / 3f) * (1 - S((age - 5) / 22f)), step = Open && _low < .2f ? much * S((age - 2) / 9f) * (1 - S((age - 44) / 18f)) : 0, hand = Open && b.Heavy ? S((age - 7) / 9f) * (1 - S((age - 56) / 26f)) : 0;
+        p.Front += new Vector3(way.X * .75f * head, (way.Z > 0 ? .55f : -.55f) * MathF.Abs(way.Z) * head - .30f * hand, 0); p.Tilt += way.X * .45f * head + .10f * hand; p.Spine += way * (.26f * head) + new Vector3(0, 0, -.20f * hand); p.Twist += way.X * .30f * head; p.Hips += way * (.07f * step) - new Vector3(0, .045f * step, 0);
+        var back = way * (.24f * step); if (way.X < 0) p.FootL += back; else p.FootR += back; if (hand <= 0) return;
+        p.WristL = Vector3.Lerp(p.WristL, p.Hips + new Vector3(-.06f, .34f, -.27f), hand); p.AlongL = Vector3.Lerp(p.AlongL, new(.9f, .15f, -.1f), hand); p.PalmL = Vector3.Lerp(p.PalmL, new(.1f, 0, 1), hand); p.ElbowL = Vector3.Lerp(p.ElbowL, new(-1, -.5f, .1f), hand); p.CurlL = float.Lerp(p.CurlL, .35f, hand);
     }
 
     public override void Draw(Canvas canvas)

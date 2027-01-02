@@ -33,7 +33,7 @@ internal sealed partial class Hunter
 {
     /// <summary>Ticks until it leaves the hand, until it lies over the beam, and until both hands have it.</summary>
     public const int Casts = 20, Catches = 44, Tight = 62; private const float Grip_ = 1.72f, Least_ = 1.15f, Weight_ = 9.8f / 3600, /* Over a drop one holds the rope lower down, falls a little, and it catches. */ Slack_ = 3.2f;
-    private int _ties = -1; private Beam _beam; private float _long; private Vector3 _swing; private bool _hangs_; private int _kicks;
+    private int _ties = -1; private Beam _beam; private float _long; private Vector3 _swing; private bool _hangs_; private int _kicks, _pulls;
     /// <summary>The rope is in the hands, or on its way. And one hangs on it, with nothing below the feet.</summary>
     public bool Roped => _ties >= 0; public bool Hanging => _ties >= Tight && _hangs_;
     /// <summary>How long ago it was thrown, in ticks, over what, and how much of it is between that and the hands.</summary>
@@ -49,7 +49,7 @@ internal sealed partial class Hunter
 
     internal void Throws(Beam beam)
     {
-        if (Roped || Act is Act.Down or Act.Held or Act.Thrown or Act.Stuck) return; (_ties, _beam, _hangs_, _swing, _kicks) = (0, beam, false, default, 0); (_put, _flick, Guarding, _dodge) = (-1, -1, false, 0); Bow.Drop(); Hook.Reset(); if (Act != Act.Ready) Go(Act.Ready); game.Cue("cloth", Eyes, .8f);
+        if (Roped || Act is Act.Down or Act.Held or Act.Thrown or Act.Stuck) return; (_ties, _beam, _hangs_, _swing, _kicks, _pulls) = (0, beam, false, default, 0, 0); (_put, _flick, Guarding, _dodge) = (-1, -1, false, 0); Bow.Drop(); Hook.Reset(); if (Act != Act.Ready) Go(Act.Ready); game.Cue("cloth", Eyes, .8f);
     }
 
     /// <summary>One tick with the rope. True as long as it is in the hands.</summary>
@@ -57,6 +57,8 @@ internal sealed partial class Hunter
     {
         (RopesBefore, ClimbedBefore) = (Ropes, Climbed); Freed_ = Math.Min(9999, Freed_ + 1); if (_kicks > 0) _kicks--;
         if (_ties >= 0 && (Deck != null || Act != Act.Ready || Seated || _swims || Leaping || Grips)) Unties();
+        // Whoever is somewhere else all at once, further away than it is long, no longer has it in the hands. Otherwise nobody could ever take a step again.
+        if (_ties >= 0 && Length(_beam.At - Holds_) > Beams.Long + 2.5f) Unties();
         if (_ties < 0) { Ropes = MathF.Max(0, Ropes - .09f); return false; }
         _ties++; Ropes = MathF.Min(1, Ropes + .10f); Crouched = false; var move = Walks(input); var way = Scale(Right(Ahead), move.X) + Scale(Ahead, move.Z);
         if (_ties == Casts) game.Cue("rope-throw", Eyes, 1); if (_ties == Catches - 3) game.Cue("rope-lands", _beam.At, 1); if (_ties == Tight) { game.Cue("rope-taut", _beam.At, .7f); Shake = .3f; _long = Length(_beam.At - Holds_); if (game.Fact("hands.rope.used") == "") { game.Facts["hands.rope.used"] = "1"; game.Tell("Look up and go forward to climb   [rise] Push off, and let go", 340); } }
@@ -68,7 +70,9 @@ internal sealed partial class Hunter
     {
         bool holds = _ties >= Tight; if (holds && (input.Pressed & (Crouch | Fire | Aim)) != 0) { Unties(); return; }
         var old = Feet; float pace = holds ? 2.4f / 60 : .8f / 60; Feet = Go(Scale(way, pace)); Gait.Walk(Far(old, Feet), 0, Yaw - YawBefore, Pitch - PitchBefore); Guard = MathF.Min(100, Guard + .5f); var to = _beam.At - Holds_;
-        if (Length(to) > Beams.Long) { Feet = old; to = _beam.At - Holds_; } if (!holds) return; _long = Length(to);
+        // Whoever was set down somewhere else has no rope in the hand any more, and whoever goes on and on against its end lets it go.
+        if (Length(_beam.At - (old + new Vector3(0, Grip_, 0))) > Beams.Long + 1) { Unties(); return; }
+        if (Length(to) > Beams.Long) { Feet = old; to = _beam.At - Holds_; if (holds && ++_pulls > 75) { Unties(); return; } } else _pulls = Math.Max(0, _pulls - 2); if (!holds) return; _long = Length(to);
         // Over the edge, off the ground, or up along the rope.
         bool climbs = Pitch > .5 && move.Z > .3f && Length(Flat(to)) < 2.6f, jumps = (input.Pressed & Jump) != 0, falls = Feet.Y < old.Y - .22f;
         if (falls) { Feet = Feet with { Y = old.Y }; _long = Length(_beam.At - Holds_); _swing = Feet - old; } else if (jumps) _swing = Scale(Length(way) > .2f ? way : Ahead, 4.6f / 60) + new Vector3(0, 2.3f / 60, 0); else if (climbs) (_swing, _long) = (new(0, .02f, 0), _long - .05f); else return;

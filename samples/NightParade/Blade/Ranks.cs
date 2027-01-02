@@ -110,6 +110,8 @@ internal sealed class Host
     public void Stand() { foreach (var m in Men) { m.Go(m.Stands ? Soldiers.Falls : Soldiers.Lies); _w.Foes.Remove(m); m.Mend(); } Chief = Men[Many]; Men[Many].Takes(); (_away, _fell, _volleys, _lost) = (0, 0, 0, 0); Go(Orders.Stands, 0); }
 
     /// <summary>One volley is one blow, however many points it has. True for the first that arrives.</summary>
+    /// <summary>One of this row has met the hunter already. The others do not run their points into the same place.</summary>
+    public bool Met => _met;
     public bool First() { if (_met) return false; _met = true; return true; }
     /// <summary>A shaft that is beaten aside takes the ones beside it along.</summary>
     public void Aside(Soldier from) { foreach (var m in _line) if (m != from && m.Mood == Soldiers.Thrusts && Far(m.Feet, from.Feet) < 1.3f) m.Go(Soldiers.Reels, 34); }
@@ -126,7 +128,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
     public Host Host => host; public int Number => number; public bool Leads { get; private set; } = chief;
     public Soldiers Mood { get; private set; } = Soldiers.Lies; public int Ticks { get; private set; } public int Age { get; private set; }
     /// <summary>His spear is cut in two.</summary>
-    public bool Short { get; private set; } private float _shaft; private int _wait, _rests, _near; private bool _hit; private Vector3 _aim = new(0, 0, 1), _way;
+    public bool Short { get; private set; } private float _shaft; private int _wait, _rests, _near; private bool _hit; private float _past; private Vector3 _aim = new(0, 0, 1), _way;
     /// <summary>Where he belongs in the line.</summary>
     public Vector3 To;
     public RankPose Pose, Was;
@@ -135,7 +137,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
 
     public bool Stands => Mood is not (Soldiers.Lies or Soldiers.Falls or Soldiers.Goes);
     public override Vector3 Ink => new(.22f, .56f, .30f); public override bool Here => Mood is not (Soldiers.Lies or Soldiers.Falls or Soldiers.Goes); public override bool Hostile => Stands;
-    public override bool Open => Mood is Soldiers.Reels or Soldiers.Bitten or Soldiers.Rises || host.Loose;
+    public override bool Open => Mood is Soldiers.Reels or Soldiers.Bitten or Soldiers.Rises || host.Loose || Unguarded > 0;
     public override bool Dry => true; public override bool Bitten => Mood == Soldiers.Bitten; public override bool Hard(int part) => part == Shaft && !Short || part == Skull;
     public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override string ToString() => $"{number}{(Leads ? "!" : "")} {Mood} {Ticks} health {Health:F0}{(Short ? " cut" : "")}";
@@ -159,13 +161,14 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
                 speed = host.Order is Orders.Back ? 2.3f : 1.9f; bool down = !Leads && host.Order is not (Orders.Rises or Orders.Lost) && !(host.Order == Orders.Back && host.Ticks < Host.Beat * 2); level = Mix(level, Leads ? host.Order == Orders.Lost ? 0 : .75f + .25f * SinCos(MathF.Min(1, (host.Age - host.Beaten.Age) / 16f) * 3.14).Sin : down ? 1 : host.Order == Orders.Lost ? .25f + .2f * SinCos(Age * .05 + number).Sin : .18f, .12f);
                 if (host.Order == Orders.Lost) look = Turn(Ahead, Around(number * 2.1 + Age * .01), .5f);
                 // He may point a little to the side, but he does not leave his place for it.
+                else if (Raised.On(w, this) > .3f) look = toward;
                 else if (far < 6) look = Dot(toward, host.Face) > .80f ? toward : Unit(host.Face + Scale(toward, .5f));
                 // Who comes under the point gets the shaft.
                 _near = far < (Leads ? 1.9f : 1.35f) && Dot(toward, Ahead) > .1f ? _near + 1 : Math.Max(0, _near - 1); if (_near > (Leads ? 26 : 34) && h.Act != Act.Down && host.Order != Orders.Lost) { _near = 0; Go(Soldiers.Shoves); } break;
             case Soldiers.Thrusts:
-                int t = Ticks - _wait; level = Mix(level, 1, .2f); if (t < Winds - 9) _aim = Aims(h); look = Flat(_aim); reach = t < 0 ? 0 : t < Winds ? -.30f * Easing.Smooth(t / 20f) : t < Arrives ? Mix(-.30f, .78f, Easing.OutQuad((t - Winds) / 7f)) : .78f * (1 - Easing.Smooth((t - Arrives - 7) / 19f)); lean = .22f * MathF.Max(0, reach); if (t == Winds) w.Cue("whoosh", Feet + Scale(Ahead, 1.5f), .5f); if (t > Ends) Go(Soldiers.Ranks); break;
+                int t = Ticks - _wait; level = Mix(level, 1, .2f); if (t < Winds - 9) _aim = Aims(h); look = Flat(_aim); reach = t < 0 ? 0 : t < Winds ? -.30f * Easing.Smooth(t / 20f) : t < Arrives ? Mix(-.30f, .78f, Easing.OutQuad((t - Winds) / 7f)) : .78f * (1 - Easing.Smooth((t - Arrives - 7) / 19f)); if (host.Met && t >= Winds) { Slides(h); reach = MathF.Min(reach, Mix(.78f, .28f, MathF.Abs(_past))); } lean = .22f * MathF.Max(0, reach); if (t == Winds) w.Cue("whoosh", Feet + Scale(Ahead, 1.5f), .5f); if (t > Ends) Go(Soldiers.Ranks); break;
             case Soldiers.Shoves: look = Ticks < 15 ? toward : Ahead; level = Leads ? Ticks < Shove - 5 ? 1 : .6f : Mix(level, .45f, .15f); reach = Ticks < Shove - 5 ? -.25f * Ticks / 19f : Ticks < Shove + 3 ? .55f : .55f * (1 - (Ticks - Shove - 3) / 20f); lean = reach * .3f; if (Ticks == Shove - 5) w.Cue("whoosh", Head, .6f); if (Ticks > Shove + 24) Go(Soldiers.Ranks); break;
-            case Soldiers.Reels: look = Ahead; level = Mix(level, .25f, .14f); sway = .30f * SinCos(Ticks * .20).Sin * MathF.Max(0, 1 - Ticks / 50f); lean = -.18f * MathF.Max(0, 1 - Ticks / 44f); if (Ticks < 12) Feet = Walk(Scale(_way == default ? Scale(Ahead, -1) : _way, .022f)); if (Ticks > _rests) { _way = default; Go(Soldiers.Ranks); } break;
+            case Soldiers.Reels: look = Ahead; if (Ticks < 30 && !Leads) Slides(h); level = Mix(level, .25f, .14f); sway = .30f * SinCos(Ticks * .20).Sin * MathF.Max(0, 1 - Ticks / 50f); lean = -.18f * MathF.Max(0, 1 - Ticks / 44f); if (Ticks < 12) Feet = Walk(Scale(_way == default ? Scale(Ahead, -1) : _way, .022f)); if (Ticks > _rests) { _way = default; Go(Soldiers.Ranks); } break;
             case Soldiers.Bitten: look = Ahead; level = Mix(level, 0, .1f); sway = .20f * SinCos(Ticks * .5).Sin; lean = .25f; if (Ticks > 110) Go(Soldiers.Reels, 40); break;
             case Soldiers.Falls: up = Math.Clamp(1 - Ticks / 34f, 0, 1); level = Pose.Level; look = Ahead; lean = .5f * (1 - up); if (Ticks == 20) { w.Cue("wade", Feet, 1); w.Cue("geta", Feet, .5f); Marsh.Splash(Feet, .5f, .25f); } if (Ticks > 36) { Go(Soldiers.Lies); up = 0; } break;
             case Soldiers.Goes:
@@ -175,8 +178,10 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         var old = Feet; var way = Flat(To - Feet); float left = Length(way); bool moves = speed > 0 && left > .04f; if (moves) Feet = Walk(Scale(way, MathF.Min(speed / 60, left * .2f) / left)); else Feet.Y = Ground.Floor(Feet);
         if (Stands && far < .55f && far > .01f) Feet = Walk(Scale(toward, -(.58f - far) * .5f)); if (Length(look) > .1f) Ahead = Turn(Ahead, Unit(Flat(look)), Mood == Soldiers.Goes ? .03f : .09f);
         float went = Far(old, Feet), step = Pose.Step; if (went > .003f) step = (step == 0 ? number * 1.0f + .01f : step) + went * 4.2f; else step = Mix(step, 0, .2f) is var s && s < .05f ? 0 : s; if (went > .003f && MathF.Floor(step / 3.1416f) != MathF.Floor(Pose.Step / 3.1416f)) { w.Cue("wade", Feet, .28f); Marsh.Splash(Feet, .16f, .06f); }
-        var aim = Mood == Soldiers.Thrusts ? _aim : Unit(Flat(Ahead) + new Vector3(0, -.03f, 0)); Pose = new(Feet, Ahead, up, level, reach, Mix(Pose.Lean, lean, .35f), Mix(Pose.Sway, sway, .4f), step, aim); Bones();
+        if (Mood is not (Soldiers.Thrusts or Soldiers.Reels) || Mood == Soldiers.Reels && Ticks >= 30 || !host.Met && Mood == Soldiers.Thrusts) _past = MathF.Abs(_past) < .02f ? 0 : _past * .85f; var aim = Mood == Soldiers.Thrusts ? _aim : Unit(Flat(Ahead) + new Vector3(0, -.03f, 0)); if (_past != 0) aim = Unit(aim + Scale(Right(Ahead), 1.1f * _past) + new Vector3(0, -.10f * MathF.Abs(_past), 0)); Pose = new(Feet, Ahead, up, level, reach, Mix(Pose.Lean, lean, .35f), Mix(Pose.Sway, sway, .4f), step, aim); Bones();
     }
+    /// <summary>A point that has missed goes past the hunter, out of the picture on the side where it already is, and not through the middle of it.</summary>
+    private void Slides(Hunter h) { float side = Dot(Flat(Spear(Pose).Tip - h.Eyes), Right(Ahead)); if (_past == 0) _past = (MathF.Abs(side) < .02f ? number % 2 * 2 - 1 : MathF.Sign(side)) * .01f; _past = Mix(_past, MathF.Sign(_past), .36f); }
     private static Vector3 Around(double a) { var (s, c) = SinCos(a); return new(s, 0, c); }
     private Vector3 Walk(Vector3 by) => Ground.Walk(Feet, by, .24f);
     /// <summary>At the breast of whoever stands there, as far as the line lets him turn.</summary>
@@ -203,7 +208,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         if (Mood == Soldiers.Thrusts && t is > Winds and <= Arrives + 2)
         {
             var (hand, tip) = Spear(Pose); var (_, _, d) = Closest(Mix(hand, tip, .5f), tip, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, 1.45f, 0)); if (d > .30f || Far(h.Feet, Feet) < 1.15f) return; _hit = true; if (!host.First()) return;
-            var answer = h.Struck(Short ? 8 : 15, Feet, true, "spear"); if (answer == Answer.Parried) { _way = Scale(Right(Ahead), number % 2 * 2 - 1); Go(Soldiers.Reels, 74); host.Aside(this); w.Cue("wood", tip, 1); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f); else if (answer == Answer.Blocked) w.Cue("wood", tip, .8f); else if (answer == Answer.Miss) w.Once("Past the points they cannot reach you.", 130);
+            var answer = h.Struck(Short ? 8 : 15, Feet, true, "spear"); if (answer == Answer.Parried) { Slides(h); _way = Scale(Right(Ahead), MathF.Sign(_past)); Go(Soldiers.Reels, 74); host.Aside(this); w.Cue("wood", tip, 1); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f); else if (answer == Answer.Blocked) w.Cue("wood", tip, .8f); else if (answer == Answer.Miss) w.Once("Past the points they cannot reach you.", 130);
         }
         if (Mood == Soldiers.Shoves && Ticks is >= Shove - 2 and <= Shove + 3)
         {
@@ -211,6 +216,9 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         }
     }
 
+    public override Blade.Coat Wears(int part) => part == Shaft ? Blade.Coat.Wood : Blade.Coat.Plate;
+    public override void Topples(Vector3 at) { Startles(at); Ticks = 0; Go(Soldiers.Reels, 110); }
+    public override void Anew(int ticks) { if (Open) Ticks = Math.Max(2, Ticks - ticks); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Stands) return 0; Struck_ = (Age, at); w.Cue("wood", at, .7f);
@@ -222,6 +230,8 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         if (Health <= 0) { Health = 0; w.Cue("breath", at, .8f); w.Cue("hat-struck", at, 1); Go(Soldiers.Falls); CutAt = Age; return cost; }
         _way = Unit(Flat(Feet - w.Hunter.Feet)); if (Mood != Soldiers.Thrusts || force > 8) Go(Soldiers.Reels, force > 8 ? 46 : 26); return cost;
     }
+    /// <summary>What lives in them are fireflies. They know a light when they see one, and every helmet turns to it.</summary>
+    public override Minds Minds => Minds.Stares; public override void Lit() => w.Once("Every helmet turns to your light.", 200);
     public override bool Worries => true; public override bool Heeds => Soon > 0; public override void Startles(Vector3 at) { Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); _way = Scale(Unit(Flat(at - Feet)), -1); Go(Soldiers.Reels, 52); }
     public override bool Reachable => Stands && host.Order != Orders.Rises; public override bool Bite() { if (!Stands || Leads && number == Host.Many) return false; Go(Soldiers.Bitten); return true; } public override void Gnaw() { Health = MathF.Max(1, Health - .05f); }
     /// <summary>Somebody calls a name. For a moment each of them thinks that it is his.</summary>

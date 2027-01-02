@@ -34,7 +34,7 @@ internal static partial class Round
         /// <summary>It does not want anything from you any more.</summary>
         public bool Still, Gap; public Vector3? Post; private bool _hit; private float _lift; private Vector3 _from, _to;
         public bool Up => Mood is not (Moods.Falls or Moods.Lies); public bool Comes => Mood is Moods.Circles or Moods.Calls or Moods.Strikes;
-        public override Vector3 Ink => new(.34f, .20f, .56f); public override bool Here => Up; public override bool Hostile => Up && !Still && !ring.Quiet; public override bool Open => Mood == Moods.Open; public override bool Dry => true; public override bool Treads => false; public override bool Reachable => false;
+        public override Vector3 Ink => new(.34f, .20f, .56f); public override bool Here => Up; public override bool Hostile => Up && !Still && !ring.Quiet; public override bool Open => Mood == Moods.Open || Unguarded > 0; public override bool Dry => true; public override bool Treads => false; public override bool Reachable => false;
         public override Vector3 Head => Body[2].B; public override Vector3 Heart => Mix(Body[1].A, Body[1].B, .5f);
         public override string ToString() => $"{Who.Kind}{Who.Seed} {Mood} {Ticks} {Health:0} {Lives}";
         public void Go(Moods mood) { (Mood, Ticks, _hit) = (mood, 0, false); Who.Act = ""; Who.Since = 0; }
@@ -102,6 +102,7 @@ internal static partial class Round
             if (Mood != Moods.Strikes || _hit) return; var h = w.Hunter; var (at, _, reach, parry, hurts, how) = Blow; if (Ticks < at || Ticks > at + 4 || h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); if (Length(to) > reach || Length(to) > .5f && Dot(Unit(to), Ahead) < .5f) return;
             _hit = true; if (Meets()) return; var answer = h.Struck(hurts, Feet, parry, how); var on = h.Eyes + Scale(h.Ahead, .6f); if (answer == Answer.Parried) { Go(Moods.Open); Ticks = -30; if (Who.Kind == Kind.Kasa) { Who.Act = "wide"; w.Cue("silk-tightens", on, 1); w.Cue("paper", on, 1.2f); } w.Cue(Sounds, on, 1); } else if (answer == Answer.Hit) { ring.Hurt(); w.Cue(Who.Kind == Kind.Lamp ? "breath" : Sounds, on, 1); }
         }
+        public override Blade.Coat Wears(int part) => Who.Kind switch { Kind.Kasa or Kind.Lamp => Blade.Coat.Paper, Kind.Doll => Blade.Coat.Straw, Kind.Armour => Blade.Coat.Plate, _ => Blade.Coat.Cloth };
         public override float Wound(int part, float force, Vector3 at, string how)
         {
             if (!Up) return 0; var a = Who;

@@ -442,6 +442,62 @@
    "how": "Somebody around thirty, androgynous, breathy half whisper, neither clearly man nor woman, tense and careful, like an actor in a serious film",
    "says": "Hello? Is somebody there? I am only passing. I do not want to wake anybody.",
    "note": "The recorded voice of the hunter itself. Said.cs puts it into the well."
+  },
+  "monk-broom-aloud": {
+   "how": "A monk of forty, dry clear male voice, amused, quick, speaks up with pleasure after years of whispering, a slight Japanese accent, like an actor in a serious film",
+   "says": "You begin on that side, and I begin on this side. Then we meet in the middle, and then you will see who is right."
+  },
+  "monk-cook-aloud": {
+   "how": "A fat monastery cook of fifty-five, broad low male voice, warm, sulky and happy at the same time, short of breath, a slight Japanese accent, like an actor in a serious film",
+   "says": "Radish on every day that has a name. He says it is too soft. I say his teeth are too hard. We go on tomorrow."
+  },
+  "monk-old-aloud": {
+   "how": "A very old monk of eighty, thin cracked male voice, slow, gentle, secretly delighted, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have been here longer than the bell. I was the first who agreed with him. Today I did not agree, and it did me good."
+  },
+  "monk-young-aloud": {
+   "how": "A novice of fifteen, clear young male voice, quick, honest, proud of himself, a slight Japanese accent, like an actor in a serious film",
+   "says": "I came in the spring. They told me not to answer. Now I answer all day, and nobody has sent me away."
+  },
+  "boatman": {
+   "how": "A fisherman of forty-five, rough tired male voice, hoarse from salt and rowing, deeply relieved, a slight Japanese accent, like an actor in a serious film",
+   "says": "We saw the light, and then we saw the stones. I have rowed this bay for thirty years, and never like tonight."
+  },
+  "woodman": {
+   "how": "A woodcutter of fifty, broad calm low male voice, a little out of breath, dry humour, a slight Japanese accent, like an actor in a serious film",
+   "says": "Forty bundles, and forty tomorrow. I have asked them to sleep in one room. They say that they would quarrel."
+  },
+  "palmer": {
+   "how": "A pilgrim of seventy-two, light dry old male voice, cheerful, in no hurry, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have been round this island three times. Each time somebody tells me that it is not far. They are right, it is never far."
+  },
+  "goatgirl": {
+   "how": "A girl of ten, clear quick young voice, stubborn, serious about her goat, a slight Japanese accent, like an actor in a serious film",
+   "says": "She does not like stairs, and she does not like the priest. I have told him that it is not because of him."
+  },
+  "oilman": {
+   "how": "A seller of forty, light careful male voice, polite, speaks slowly because he carries something that must not spill, a slight Japanese accent, like an actor in a serious film",
+   "says": "Please stay on that side, thank you. It is good oil, and it burns for nine hours. I would rather not see that here."
+  },
+  "midwife": {
+   "how": "A midwife of sixty, firm warm deep female voice, brisk, has seen everything, a slight Japanese accent, like an actor in a serious film",
+   "says": "Boil water, and then sit down somewhere else. That is what I tell the husbands. Most of them boil the water three times."
+  },
+  "burner": {
+   "how": "A charcoal burner of fifty-five, hoarse smoky low male voice, short of words, gloomy and kind, a slight Japanese accent, like an actor in a serious film",
+   "says": "You do not see the fire, you only see what it leaves. I stay awake beside it. Somebody has to."
+  },
+  "roku": {
+   "how": "A strong plain man of forty from a snowy mountain village, mid-low friendly male voice, unhurried, a little out of breath, easily pleased, a slight Japanese accent, like an actor in a serious film",
+   "says": "There is always a little more of it than yesterday. I do not mind. Somebody has to show the stones where the street is."
+  },
+  "mender": {
+   "how": "A fisherman of forty-five who mends nets at night, quiet warm rough male voice, close, half a smile in it, a slight Japanese accent, like an actor in a serious film",
+   "says": "Sit down by the fire, it is only us. Hold this end for me. No, the other one. You have never done this, have you?"
+  },
+  "kanbei": {
+   "how": "A huge woodcutter of forty-seven, very low slow thick male voice from a broad chest, sleepy, friendly, as dry as bark, a slight Japanese accent, like an actor in a serious film",
+   "says": "I fell the cedars above the pass. In the evening I lie in the water, and then I am one of them. Nobody asks me to move."
   }
  }
 }

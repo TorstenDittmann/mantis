@@ -154,11 +154,15 @@ internal static class UnderDam
 
     // ---------------------------------------------------------------- the hands
 
+    private static string Asks(string end) => end switch { "killed" => "Take the hand that floats there", "bound" => "Hold the page into the water", _ => "Give it your hand" };
+    /// <summary>What one can learn at the pond after its story, and where one can use it at once. Null when there is nothing of that here.</summary>
+    internal static (string Do, Vector3 At)? Next(ProjectGame w) => End(w) == "" || w.Fact("mill.night") == "" ? null : !Blade.Hands.Has(w, "breath") ? ("[look] " + Asks(End(w)), Reeds + new Vector3(0, .25f, 0)) : w.Fact("hands.breath.used") == "" ? ("[low] Go into the pond and dive where it is deep", At(Way[0].X, 0, -.3f)) : null;
+
     internal static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var n = Of(w); string end = End(w); if (n.Head >= 0) yield break;
         if (end != "" && w.Running == null && !Blade.Hands.Has(w, "breath") && w.Fact("mill.night") != "" && Far(w.Hunter.Feet, MillPond.Middle) < 14)
-            yield return new("under.head", Reeds + new Vector3(0, .25f, 0), end switch { "killed" => "Take the hand that floats there", "bound" => "Hold the page into the water", _ => "Give it your hand" }, g => { var m = Of(g); (m.Head, m.How) = (0, End(g)); }) { Reach = 2.8f };
+            yield return new("under.head", Reeds + new Vector3(0, .25f, 0), Asks(end), g => { var m = Of(g); (m.Head, m.How) = (0, End(g)); }) { Reach = 2.8f };
         if (Has(w) && w.Running == null)
         {
             if (w.Fact("under.at") == "") yield return new("under.door", Step + new Vector3(0, .15f, 0), "Put the sandals at the door", g => { g.Facts.Remove("under.has"); g.Facts["under.at"] = "door"; Of(g).Waits = 0; g.Cue("wood", Step, .2f); if (g.Hour is > 5 and < 17.5f) g.Tell("They stand there in the sun.", 220); else if (End(g) == "free" && g.Hour is >= 19.5f or < 5) g.Tell("Nobody is at home. The wheel turns.", 240); }) { Reach = 2.6f };

@@ -145,7 +145,7 @@ internal static partial class Isa
     }
 
     /// <summary>A squid, split and dried flat: a kite, a neck, and ten arms that have curled.</summary>
-    private static void Dried(Maker m)
+    internal static void Dried(Maker m)
     {
         m.Sheet(Squid, (u, v) => { float s = u * 2 - 1, w = v < .28f ? .085f * Sin(v / .28f * PI / 2) + .012f : .062f - .012f * (v - .28f), curl = .018f * s * s * Sin(v * 5); return new(s * w, -.01f - v * .235f, curl + .008f * Sin(v * 11 + s * 2)); }, 10, 16, Vector3.UnitZ, (u, v) => new(u * .2f, v * .25f), (u, v) => new(new Vector3(1, .90f, .80f) * (.95f - .45f * Exp(-Pow((u - .5f) * 14, 2)) + .10f * Maker.Wave(u * 6, v * 8, 971)), 1));
         for (int i = 0; i < 8; i++) { float x = -.038f + i * .011f, l = .10f + .05f * Dice(i + 460); m.Tube(Squid, [new(x, -.24f, 0), new(x * 1.2f, -.24f - l * .5f, .010f * (i % 3 - 1)), new(x * 1.5f + .012f * (Dice(i + 470) - .5f), -.24f - l, .022f * (Dice(i + 480) - .3f))], t => .0042f * (1 - .7f * t), null, 5); }
@@ -265,7 +265,7 @@ internal static partial class Isa
         float far = Vector3.Distance(canvas.Eye, Home.On(0, F, 0)); if (far > 260) return; if (hour is > 16.4f or < 7) Panes.Draw(canvas, Home.Place, RenderPass.Color, light: Homestead.Glow(canvas));
         // The boards of the floor have gaps, and her fire shines through them on the sand between the stilts. Through the window in the back it looks out toward the hills.
         if (far < 60 && hour is > 17.2f or < 6) { float t = canvas.Time, flicker = 1 + .08f * Sin(t * 8.7f) + .06f * Sin(t * 20.3f), seen = Math.Clamp((60 - far) / 12, 0, 1); canvas.Lights.Add(LocalLight.Point(Home.On(Fire.X * .5f, .55f, -.4f), new Vector3(1, .46f, .17f) * (.8f * flicker * seen), 7.5f, false) with { Falloff = 1.2f, Scatter = .1f, Specular = .2f }); Hatch.Draw(canvas, Home.Place, RenderPass.Color, light: Homestead.Glow(canvas)); canvas.Lights.Add(LocalLight.Spot(Home.On(X - 1.5f * Ken, F + 1.4f, -Z - .25f), new Vector3(1, .52f, .21f) * (3f * flicker * seen), 11, Vector3.Normalize(Home.On(0, -.62f, -1) - Home.On(0, 0, 0)), .35f, .95f) with { Falloff = 1.1f, Scatter = .1f, Specular = .2f }); }
-        if (far < 24) (hour is > 4.5f and < 6.2f ? Wet : Day(hour) ? Turned : Waits).Draw(canvas, Matrix4x4.CreateTranslation(Spare) * Home.Place); if (far < 24 && Day(hour)) Lifted(canvas, w);
+        if (far < 24) { Tags.Morning(canvas, w); Tags.Draw(canvas, w); } if (far < 24) (hour is > 4.5f and < 6.2f ? Wet : Day(hour) ? Turned : Waits).Draw(canvas, Matrix4x4.CreateTranslation(Spare) * Home.Place); if (far < 24 && Day(hour)) Lifted(canvas, w);
         if (far < 140) for (int i = 0; i < 2; i++) { var one = (_smoke ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.45f, .36f).Layers[0].Effect, 37 + (uint)s, Home.On(s * (Reed.Top - .1f), Reed.Gable + .5f, 0), 0))])[i]; one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
     private static ParticleEmitter[]? _smoke;

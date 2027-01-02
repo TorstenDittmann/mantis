@@ -246,7 +246,7 @@ internal sealed class Lend : Hunt
         {
             // It comes up slowly, still full, and nothing in it moves but the hands. If one has sunk it, it goes the same way back.
             float up = Easing.Smooth(Math.Clamp((n.Kneels + canvas.Blend) / 200f, 0, 1)); if (Step_(w) == "after") up = 1 - Easing.Smooth(Math.Clamp((n.Ticks - 30) / 260f, 0, 1)); if (up <= 0) return;
-            var old = Matrix4x4.CreateRotationZ(.05f * MathF.Sin(t * .5f)) * Matrix4x4.CreateRotationY(.10f) * Matrix4x4.CreateTranslation(2.35f, -.42f - 1.7f * (1 - up), .2f) * boat; Old.Draw(canvas, old, moves: true); if (up > .5f) Water(canvas, old, .56f); Sit(old, up, skiff.To(new(0, 1, 0)), false);
+            var old = Matrix4x4.CreateRotationZ(.05f * MathF.Sin(t * .5f)) * Matrix4x4.CreateRotationY(.10f) * Matrix4x4.CreateTranslation(2.35f, -.42f - 1.7f * (1 - up), .2f) * boat; int first = canvas.Scene.Batches.Count; Old.Draw(canvas, old, moves: true); if (up > .5f) Water(canvas, old, .56f); Sit(old, up, skiff.To(new(0, 1, 0)), false); if (Step_(w) == "fight") Great.Binding.Keep(canvas, w, n, [.. ((float[])[-3.0f, 0, 2.9f]).Select(z => (Vector3.Transform(new(0, .55f, z), old), .55f))], first);
         }
         if (n.Lights >= 0)
         {
@@ -274,6 +274,10 @@ internal sealed class Lend : Hunt
     /// <summary>Where the pier begins, and whether somebody stands on it: beside it the water soon gets too deep to walk.</summary>
     internal static Vector3 Shore => Amagaura.On(0, 0, -Pier.Long - 3);
     internal static Vector3 Boards => Amagaura.On(0, 0, -Pier.Long + 4);
+    /// <summary>Whether somebody stands on the boards. In the shallow water beside them one is not on the pier, however near it is.</summary>
+    internal static bool Stands(Vector3 feet) => Out(feet) && feet.Y > Amagaura.On(0, 0, 0).Y - .7f && Beside(feet) < Pier.Wide + .4f;
+    /// <summary>How far to the side of the middle of the pier, in metres.</summary>
+    internal static float Beside(Vector3 p) => MathF.Abs(Dot(Flat(p - Shore), Right(Unit(Flat(Boards - Shore)))));
     internal static bool Out(Vector3 p) => Far(p, Amagaura.On(0, 0, -Pier.Long * .5f)) < Pier.Long * .5f + 1;
     private static (string Id, Func<Vector3> Stands)? Next(ProjectGame w) { foreach (var c in Way) if (!Has(w, c.Id) || c.Id == "sixth" && w.Fact("ladle.kasa") == "") return c; return null; }
     /// <summary>A third of them only thrusts, a third only bails, and the rest pulls when a ladle is up and moves the lantern. Whoever went down three times has read by then what helps.</summary>

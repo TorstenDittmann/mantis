@@ -10,7 +10,7 @@ internal sealed record Riddle((string Picture, string Words)[] Found, (string Na
 /// <summary>The scroll: a strip of paper with the names first, then the map, then everything whose story you have ended.</summary>
 internal static class Leaves
 {
-    public const int Names = 0, Map = 1, Parade = 2, Hands = 3;
+    public const int Names = 0, Map = 1, Work = 2, Parade = 3, Hands = 4;
     /// <summary>The last leaf that has something on it.</summary>
     public static int End(ProjectGame w) => Blade.Hands.Learnt(w).Any() ? Hands : Parade;
 
@@ -84,13 +84,13 @@ internal static class Leaves
     /// <summary>What one thinks of a place. It never says what a thing means.</summary>
     public static string Thought(ProjectGame w, string place) => place switch
     {
-        "litter" => "Four dents in the stone, one for each foot of the litter.",
+        "litter" => Bride.Waits(w) ? "" : "What is left of a red litter. Nobody has come to fetch it.",
         "den" => w.Fact("hunt.ape") switch { "killed" => "Cold now. Eight bowls, stacked.", "bound" => "Somebody still keeps the fire.", "settled" => "The big bowl is full again.", _ => "" },
         "ridge" => "The bench looks the wrong way.",
         "hermit" when Eve.Nears(w) && !Eve.Called(w) && w.Fact("eve.spoken") != "" && w.Fact("hermit.stroke") == "" => "Every evening there is light in it, they say.",
         "hermit" when Eve.Called(w) => w.Fact("hermit.stroke") != "" ? "Fifty-nine strokes, and room for one." : "Every evening there is light in it, they say.",
         "lanterns" => Bride.Waits(w) ? "Seven lanterns. For two of them nobody brings oil." : "Seven lanterns, and a stack of stones.",
-        "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
+        "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : w.Fact("hunt.wake") == "none" && w.Fact("hunt.home") == "none" ? "One passes the board, whichever way one goes." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("mill.suzu") == "free" ? "At night somebody counts at the mill." : w.Fact("mill.suzu") == "given" ? "It is quiet. That is what the paper said." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
         "silk" => w.Fact("silk") switch { "opened" => "Nine pairs of sandals, and they point to the road.", "cut" => "One of them was breathing.", _ => w.Fact("silk.loft") != "" ? "Something hangs in the loft, and some of it breathes." : w.Fact("silk.cut") != "" ? "She feels it when one cuts." : w.Fact("silk.sandals") != "" ? "Nine pairs of sandals. All of them point into the house." : w.Fact("silk.met") != "" ? "A lady who reels, and never shows her face." : "" },
         _ => string.Join('\n', new[] { Sites.All.Of(place)?.Thought?.Invoke(w) ?? "", Omens.Note(w, place) }.Where(s => s != ""))

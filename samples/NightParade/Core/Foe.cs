@@ -37,8 +37,20 @@ internal abstract class Foe(int bones)
     public virtual Vector3? Lurks => null;
     public virtual Vector3 Head => Body[0].B;
     public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
+    /// <summary>How far its body gives way to a cut, see <see cref="Blade.Give"/>. 1 is a man, less is heavier, and 0 is for whoever bends by themselves.</summary>
+    public virtual float Recoils => 1;
+    /// <summary>Whether a cut in this part is seen for a while. Not where the blade went into an open mouth.</summary>
+    public virtual bool Scars(int part) => true;
+    /// <summary>What lies about where it falls and flies up at the last blow, see <see cref="Blade.LastCut"/>. Null for whoever is not the end of a hunt.</summary>
+    public virtual Blade.Drift? Drifts => null;
+    /// <summary>The middle of the ring in which that flies up, on the ground or on the water, and how far from it the body reaches.</summary>
+    public virtual (Vector3 At, float Wide) RisesFrom => (Feet, 0);
+    /// <summary>What else happens around it at that moment.</summary>
+    public virtual void AtLast() { }
     /// <summary>It is so large that the eyes of whoever stands close would be inside it. Then it is kept out of them, see <see cref="Blade.Room"/>.</summary>
     public virtual bool Fills => false;
+    /// <summary>How far the eyes stay from its skin when it <see cref="Fills"/> the picture.</summary>
+    public virtual float Apart => Blade.Room.Skin;
     /// <summary>What strikes: a hand, a blade, a jaw. For the tests that ask whether one can see it come, see Art/rounds.cs -- view.</summary>
     public virtual Vector3 Striker => Head;
     /// <summary>In how many ticks a blow that has begun is there, or -1 while none is on its way. Whoever has the half second (<see cref="Blade.HalfSecond"/>) knows it 30 ticks before.</summary>
@@ -76,8 +88,20 @@ internal abstract class Foe(int bones)
     public virtual bool Heeds => false;
     /// <summary>The dog goes at it without being told, when it comes near you.</summary>
     public virtual bool Worries => false;
+    /// <summary>How this one answers a lantern that is held up before it, see <see cref="Blade.Raised"/>, and what it does in the moment when the light reaches it.</summary>
+    public virtual Blade.Minds Minds => Blade.Minds.Nothing; public virtual void Lit() { }
     /// <summary>It looks round at this in the middle of its blow, and stands open for less than a second.</summary>
     public virtual void Startles(Vector3 at) { }
+    /// <summary>Somebody else has struck while it was open, see <see cref="Blade.Called"/>. So many ticks of its opening come back, and the blade may take from it as much as if nobody had.</summary>
+    public virtual void Anew(int ticks) { }
+    /// <summary>It is thrown down, and lies as it lies in its own fight when somebody does that to it.</summary>
+    public virtual void Topples(Vector3 at) => Startles(at);
+    /// <summary>It is in the air, and whoever gets hold of it brings it down.</summary>
+    public virtual bool Airborne => false;
+    /// <summary>For so many ticks somebody holds it: it does nothing and nobody is hurt by it. And for so many ticks it has no guard: whatever it does, steel bites as if it were <see cref="Open"/>. Every foe says so in its own Open.</summary>
+    public int Seized, Unguarded;
+    /// <summary>One tick of it, unless it is held.</summary>
+    public void Lasts() { if (Unguarded > 0) Unguarded--; if (Seized <= 0) { Tick(); return; } Seized--; Array.Copy(Body, Before, Body.Length); }
     /// <summary>The dog can get at it.</summary>
     public virtual bool Reachable => Here;
     /// <summary>A stab while it holds the hunter. True when it lets go.</summary>

@@ -20,7 +20,7 @@ internal static class Ready
     {
         var at = Matrix4x4.CreateScale(.0001f) * Matrix4x4.CreateTranslation(eye - Vector3.UnitY * 3); void Add(Mesh mesh, RenderPass passes = RenderPass.Both) => scene.Batches.Add(new(mesh, [new(at, Vector4.Zero)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Passes = passes });
         for (int i = Kit.Least; i <= Kit.Most; i++) { Add(Kit.Sunk(i / 50f).First(k => k.Name == "steel").Mesh); Add(Kit.Gash(i / 50f), RenderPass.Color); }
-        foreach (var mesh in Paint.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Lands.Meshes) Add(mesh, RenderPass.Color); foreach (var (_, mesh) in Kit.Scabbard) Add(mesh); foreach (var mesh in Haul.Meshes) Add(mesh); foreach (var mesh in Hook.Meshes) Add(mesh); foreach (var mesh in RopeShape.Meshes) Add(mesh); foreach (var mesh in SwimShape.Meshes) Add(mesh); foreach (var mesh in PondBed.Meshes) Add(mesh); foreach (var mesh in RankShape.Meshes) Add(mesh); foreach (var mesh in Relics.Few) Add(mesh); Add(Fireflies.One, RenderPass.Color); foreach (var mesh in Tufts.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Stems.Meshes) Add(mesh);
+        foreach (var mesh in Paint.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Lands.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Raised.Meshes) Add(mesh, RenderPass.Color); foreach (var (_, mesh) in Kit.Scabbard) Add(mesh); foreach (var mesh in Haul.Meshes) Add(mesh); foreach (var mesh in Great.Binding.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Hook.Meshes) Add(mesh); foreach (var mesh in RopeShape.Meshes) Add(mesh); foreach (var mesh in SwimShape.Meshes) Add(mesh); foreach (var mesh in PondBed.Meshes) Add(mesh); foreach (var mesh in RankShape.Meshes) Add(mesh); foreach (var mesh in Relics.Few) Add(mesh); Add(Fireflies.One, RenderPass.Color); foreach (var mesh in Tufts.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Stems.Meshes) Add(mesh);
         foreach (string name in Tale.Written.Names) { var (paper, fire) = CharmShape.Both(name); Add(paper); Add(fire, RenderPass.Transparent); }
     }
 
@@ -28,7 +28,11 @@ internal static class Ready
     public static void Ink(Scene scene, Vector3 ahead)
     {
         var at = Matrix4x4.CreateScale(.0001f) * Matrix4x4.CreateTranslation(ahead); int first = scene.Batches.Count; (_bent ??= Kit.Arm.CreatePose(SkinningMode.Gpu)).AddTo(scene, at, Vector4.Zero);
-        for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Mesh = Paint.Inked(scene.Batches[i].Mesh), Passes = RenderPass.Color };
+        int last = scene.Batches.Count; for (int i = first; i < last; i++)
+        {
+            // And whoever comes out of the scroll, in the world and close to the eye.
+            var b = scene.Batches[i]; scene.Batches[i] = b with { Mesh = Paint.Inked(b.Mesh), Passes = RenderPass.Color }; var living = b with { Mesh = Great.LetOut.Inked(b.Mesh) }; scene.Batches.Add(living); scene.Batches.Add(living with { FirstPerson = true, Layers = 1 | Limbs.Layer, Passes = RenderPass.Color });
+        }
         scene.Batches.Add(new(Paint.Inked(Kit.Katana[0].Mesh), [new(at, Vector4.Zero)]) { Passes = RenderPass.Color });
         foreach (var (_, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, [new(at, Vector4.Zero)]) { Layers = 1 | Limbs.Layer });
     }

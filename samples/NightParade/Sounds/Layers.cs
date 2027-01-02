@@ -71,25 +71,41 @@ internal static class Layers
         On("dog-sneeze", new Layer("dog_sneeze", 1, 3.2f, 40) { Vary = .05f }); On("dog-rolls", new Layer("dog_rolls", 1, 3.2f, 34) { Vary = .04f, Dull = 3600 });
         On("sniff", new Layer("ape_sniff", .8f, 1.4f, 22) { Priority = 3, Least = 1 }, new Layer("sniff", .5f, 1.2f, 12) { Most = .99f });
         On("dodge", new Layer("ape_grunt", .6f, 3, 50) { Throat = true }, new Layer("leaves", .8f, 2, 30));
-        On("roar", new Layer("ape_roar", .72f, 6, 170) { Rest = 9, Throat = true, Priority = 4, Hush = .6f });
+        On("roar", new Layer("ape_roar", .92f, 6, 170) { Rest = 9, Throat = true, Priority = 4, Hush = .6f });
         On("scream", new Layer("ape_scream", 1, 7, 190) { Wakes = true, Throat = true, Priority = 5, Hush = .8f });
         On("pain", new Layer("ape_pain", .95f, 5, 90) { Throat = true, Priority = 3 });
         On("grunt", new Layer("ape_grunt", .75f, 4, 70) { Throat = true, Priority = 3 });
+        // Behind a ridge there is no throat in it any more, only something large. Which of the three it is one cannot tell from here.
+        On("ape-before", new Layer("ape_roar", 1, 80, 460) { Dull = 1500, Pitch = .84f, Priority = 5, Clear = true, Hush = .6f }, new Layer("ape_roar", .5f, 80, 460) { Dull = 900, Pitch = .80f, After = .42f, Priority = 4, Clear = true });
+        On("quarry-breaks", new Layer("trunk", 1, 60, 340) { Dull = 2200, Pitch = .74f, Priority = 4, Clear = true }, new Layer("splinters", .9f, 50, 300) { Dull = 2400, Pitch = .8f, After = .3f, Clear = true }, new Layer("ape_fall", .7f, 50, 300) { Dull = 1000, After = .7f, Clear = true });
+        On("quarry-tread", new Layer("ape_step", 1, 44, 300) { Dull = 1100, Pitch = .86f, Vary = .06f, Priority = 4, Clear = true });
         On("laugh", new Layer("ape_laugh", 1, 40, 320) { From = 25, Dull = 1900, Hush = .5f }, new Layer("ape_laugh", .95f, 6, 60) { Until = 24.99f, Throat = true, Priority = 3 });
         On("whimper", new Layer("ape_whimper", .8f, 4, 60) { Throat = true, Priority = 3 });
         On("tread", new Layer("ape_step", .8f, 2.6f, 45), new Layer("leaves", .4f, 1.8f, 26) { After = .02f });
         On("slam", new Layer("slam_hit", 1, 5, 120) { Priority = 4, Hush = .5f, Parts = .6f }, new Layer("sub", .85f, 4, 50) { Priority = 4, Dry = true }, new Layer("slam_dirt", .6f, 3, 40) { After = .1f });
         On("leap", new Layer("ape_grunt", .8f, 4, 70) { Throat = true }, new Layer("slam_dirt", .5f, 2, 30));
         On("fall", new Layer("ape_fall", 1, 4, 80) { Priority = 3 }, new Layer("sub", .6f, 3, 40) { Dry = true }, new Layer("leaves", .8f, 2, 30) { After = .06f });
-        On("swing", new Layer("arm_swing", .8f, 2.2f, 26) { Priority = 2 });
+        On("swing", new Layer("arm_swing", 1, 3.5f, 32) { Priority = 4, Hush = .25f });
         On("bite", new Layer("cut_wet", .8f, 2, 20), new Layer("ape_grunt", .8f, 3, 50) { Throat = true });
 
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
         On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .7f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
+        // The hunter's own cuts. A light one is edge and a short stop. A heavy one is the same with a whole body behind it: lower, longer, and the ground hears it too.
+        On("met-flesh", new Layer("cut_edge", .62f, 3, 40) { Priority = 5, Parts = .6f }, new Layer("cut_weight", .42f, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .4f }, new Layer("cut_wet", .55f, 2, 24) { After = .05f, Priority = 3 });
+        On("heavy-flesh", new Layer("cut_edge", .8f, 3, 40) { Priority = 5, Parts = .9f, Pitch = .84f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .8f, Pitch = .84f }, new Layer("cut_bone", 1, 2.5f, 30) { Priority = 4, After = .012f, Pitch = .85f }, new Layer("sub", .36f) { Close = true, Dry = true, Priority = 4 }, new Layer("cut_wet", 1, 2, 24) { After = .06f, Priority = 3, Pitch = .8f }, new Layer("spill", .5f, 1.5f, 14) { After = .34f });
+        foreach (string what in (string[])["straw", "wood", "ice", "water", "shell", "cloth", "paper", "feather", "plate", "bone", "hair"])
+        {
+            string family = what switch { "bone" => "cut_bone", "hair" => "hair_cut", _ => "met_" + what };
+            On("met-" + what, new Layer(family, .95f, 3, 40) { Priority = 5, Vary = .05f, Parts = .6f }, new Layer("cut_weight", .28f) { Priority = 4, Dry = true, Close = true, Hush = .3f });
+            On("heavy-" + what, new Layer(family, 1, 3, 50) { Priority = 5, Vary = .04f, Parts = .9f, Pitch = .72f }, new Layer(family, 1, 3, 50) { Priority = 5, After = .012f, Pitch = .9f }, new Layer(family, .6f, 3, 40) { Priority = 4, After = .09f, Pitch = .62f }, new Layer("cut_weight", .84f) { Priority = 5, Dry = true, Close = true, Hush = .8f, Pitch = .84f }, new Layer("sub", .34f) { Close = true, Dry = true, Priority = 4 });
+        }
+                // The one after which it is over. For a second there is nothing at all, then the wind, then what lives.
+        On("last-blow", new Layer("cut_weight", 1) { Priority = 6, Dry = true, Close = true, Hush = 1, Alone = 1.35f, Pitch = .62f }, new Layer("sub", 1) { Priority = 6, Dry = true, Close = true, Alone = 1.35f, Pitch = .85f }, new Layer("slam_hit", .8f) { Priority = 6, Dry = true, Close = true, Alone = 1.35f, Pitch = .8f }, new Layer("heart", .5f) { Close = true, Dry = true, Priority = 5, After = .75f, Alone = .1f });
         // The mane alone: the edge hisses through and nothing stops it. And the bone right under the skin: it stops at once, dry and high, and the arms feel it.
         On("hair", new Layer("hair_cut", 1, 2.2f, 26) { Priority = 5, Vary = .05f }, new Layer("hair_cut", 1, 2.2f, 26) { Priority = 5, Vary = .05f, Pitch = .86f, After = .014f });
         On("stem", new Layer("stem_cut", 1, 2.6f, 40) { Priority = 5, Vary = .04f }, new Layer("stem_cut", 1, 2.6f, 40) { Priority = 4, Vary = .04f, Pitch = .9f }, new Layer("leaves", .8f, 2, 26) { After = .22f }, new Layer("stem_falls", .8f, 2.6f, 36) { After = .45f, Vary = .05f }, new Layer("leaves", .6f, 2, 26) { After = .95f, Pitch = .9f });
         On("bone", new Layer("cut_bone", 1.15f, 3.5f, 45) { Priority = 5, Close = true, Parts = .85f }, new Layer("cut_edge", .6f, 2.5f, 30) { Priority = 4, Pitch = 1.1f }, new Layer("cut_weight", .8f, 3, 40) { Priority = 4, Dry = true, Close = true, Pitch = 1.25f, Hush = .8f }, new Layer("cut_wet", .3f, 1.6f, 18) { After = .07f, Priority = 3 });
+        // The last blow of a hunt: the weight of it, one beat of one's own heart, and else nothing for a second.
         On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Close = true, Alone = .85f }, new Layer("stab_weight", 1, 3, 40) { Priority = 5, Close = true, Alone = .85f }, new Layer("heart", .5f) { After = .36f, Close = true, Alone = .1f });
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));
@@ -99,7 +115,7 @@ internal static class Layers
         On("drawer", new Layer("drawer", .55f, 1.6f, 14) { Dull = 1400 });
         On("page", new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Least = .95f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .86f, Least = .85f, Most = .949f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .72f, Most = .849f });
         On("whoosh", new Layer("blade_swing", .34f, 3, 30) { Close = true, Others = true, Parts = .85f });
-        On("whoosh-big", new Layer("blade_swing", .85f) { Close = true, Pitch = .8f }, new Layer("arm_swing", .35f) { Close = true });
+        On("whoosh-big", new Layer("blade_swing", 1) { Close = true, Pitch = .8f, Priority = 4, Hush = .3f }, new Layer("arm_swing", .35f) { Close = true });
         On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f, Parts = .85f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });
         On("block", new Layer("steel_block", .9f, 3, 60) { Priority = 4 }, new Layer("cut_weight", .7f, 3, 40) { Dry = true, Priority = 4 });
         On("saddle-gathers", new Layer("harp_wind", 1, 9, 90) { Vary = .04f, Pitch = .74f, Priority = 4, Clear = true }); On("saddle-gust", new Layer("her_wind", 1, 6, 70) { Vary = .05f, Pitch = .70f, Priority = 5, Clear = true }, new Layer("sub", .7f, 3, 40) { Dry = true }); On("saddle-board", new Layer("bast_creak", 1, 5, 60) { Pitch = .7f }); On("saddle-sinks", new Layer("roof_slides", .8f, 5, 60) { Pitch = .85f }, new Layer("snow_gives", .7f, 4, 60) { After = .5f });
@@ -146,11 +162,11 @@ internal static class Layers
         On("whistle-far", new Layer("whistle_far", 1, 60, 900) { Clear = true, Priority = 4, Hush = .3f, Vary = .01f });
         On("shake", new Layer("dog_shake", 1, 3, 45));
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
-        On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
+        On("growl", new Layer("growl", 1, 6, 60) { Priority = 4, Hush = .4f }, new Layer("growl", .8f, 5, 40) { Pitch = .8f, Priority = 2 }); On("snarl", new Layer("snarl", .85f, 5, 50) { Priority = 4, Hush = .3f });
         // Through the wind of a snowstorm: just loud enough that whoever listens learns which dog has no bell.
         On("pant-storm", new Layer("pant", 1, 4, 18) { Rest = 1.35f, Priority = 3, Clear = true }); On("bell-storm", new Layer("bell", .9f, 15, 90) { Priority = 4, Clear = true });
         On("whine", new Layer("whine", .7f, 3, 40)); On("yelp", new Layer("yelp", .8f, 3, 40) { Priority = 2 }); On("pant", new Layer("pant", 1, 1.8f, 16) { Rest = 1.35f });
-        On("whistle", new Layer("whistle", .6f) { Close = true }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
+        On("whistle", new Layer("whistle", .85f) { Close = true, Priority = 4, Hush = .5f }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
         On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26)); On("blow-hands", new Layer("blow_hands", .7f) { Close = true, Vary = .04f }); On("meow", new Layer("meow", .75f, 2, 40) { Vary = .04f }); On("hiss", new Layer("hiss", .8f, 1.8f, 24) { Priority = 1, Rest = .8f }); On("purr", new Layer("purr", .7f, .6f, 5) { Rest = 3.45f });
         On("claws", new Layer("claws", .75f, 1.6f, 22) { Vary = .05f }); On("claws-bark", new Layer("claws_bark", .85f, 3, 45) { Vary = .06f, Dull = 3000 }); On("cup-break", new Layer("cup_break", .95f, 2.5f, 40) { Priority = 4, Vary = .02f }); On("tray", new Layer("tray", .75f, 2.2f, 26));
 
@@ -175,13 +191,42 @@ internal static class Layers
         On("ring-snap", new Layer("ring_snap", 1, 3, 50) { Priority = 4 }, new Layer("arm_swing", .4f, 2, 24)); On("ring-fall", new Layer("ring_fall", 1, 3, 40) { Priority = 3, Hush = .5f });
         On("gasp", new Layer("walker_gasp", .8f, 2, 22) { Pitch = .92f, Vary = .12f });
         // ---- A town by day
-        On("anvil", new Layer("anvil", 1, 16, 190) { Dull = 2600, Vary = .015f }); On("broom", new Layer("broom", .5f, 7, 60)); On("broom-tokowa", new Layer("broom", 1, 11, 90) { Clear = true }); On("drip", new Layer("drip", 1, 5, 24) { Vary = .03f, Clear = true }); On("chop", new Layer("chop", .9f, 7, 60)); On("hen", new Layer("hen", .7f, 7, 80)); On("cock", new Layer("cock", .9f, 14, 260) { Dull = 2200 });
+        On("anvil", new Layer("anvil", 1, 48, 320) { Dull = 4200, Vary = .015f }); On("broom", new Layer("broom", .5f, 7, 60)); On("broom-tokowa", new Layer("broom", 1, 11, 90) { Clear = true }); On("drip", new Layer("drip", 1, 5, 24) { Vary = .03f, Clear = true }); On("chop", new Layer("chop", .9f, 24, 190)); On("hen", new Layer("hen", .7f, 7, 80)); On("cock", new Layer("cock", .9f, 14, 260) { Dull = 2200 });
         On("last-broom", new Layer("last_broom", 1, 14, 130) { Vary = 0, Priority = 3, Hush = .5f }); On("bench", new Layer("bench", .8f, 3, 45) { Vary = .08f });
         // ---- The mill. The knock of the wood goes further than the water, and further than one can see.
         // The wheel the wrong way round, the pond that comes over its bank, and the wedge that ends both.
         // Four men who run away. See Bearers.
         On("litter-down", new Layer("litter_down", 1, 3, 40) { Priority = 4, Clear = true }, new Layer("sub", .45f, 3, 30) { Dry = true }); On("run", new Layer("foot_leaves", 1, 4.5f, 60) { Vary = .12f, Dull = 3800 }, new Layer("foot_dirt", .7f, 3.5f, 50) { Vary = .1f }); On("run-bare", new Layer("foot_leaves", .6f, 4, 50) { Vary = .12f, Pitch = 1.1f, Dull = 3400 });
         On("sandal", new Layer("straw_step", 1, 9, 60) { Vary = .07f });
+        // ---- What one knows a village by from its road.
+        On("flag-rope", new Layer("flag_rope", 1, 50, 320) { Vary = .05f, Dull = 5200 }); On("flag-flap", new Layer("flag_flap", .8f, 30, 260) { Vary = .06f, Dull = 2600 }); On("rack-creak", new Layer("bast_creak", .9f, 18, 160) { Pitch = 1.25f, Vary = .1f, Dull = 3000 });
+        On("vane", new Layer("wheel_axle", .6f, 10, 120) { Pitch = 1.7f, Vary = .08f, Dull = 3200 }); On("wooden-fish", new Layer("wooden_fish", 1, 34, 280) { Vary = .008f, Dull = 3600 }); On("tub", new Layer("tub", 1, 34, 260) { Vary = .05f, Dull = 3600 });
+        // The tower of Amagaura, with one's own hands, and the bay that answers.
+        On("tower-rung", new Layer("stair", .7f) { Close = true, Vary = .06f, Pitch = 1.12f }, new Layer("bar_hand", .5f) { Close = true, After = .12f }); On("tower-deck", new Layer("foot_board", .8f) { Close = true, Vary = .08f, Pitch = .86f }, new Layer("bast_creak", .3f) { Close = true, Vary = .1f });
+        On("tower-oil", new Layer("tower_oil", 1, 1.5f, 16) { Priority = 4 }); On("tower-strike", new Layer("strike", 1, 1.5f, 24) { Priority = 4, Vary = .05f }); On("tower-catches", new Layer("blow", .5f, 1.5f, 14), new Layer("burn", .75f, 2, 24) { After = .3f, Pitch = .85f, Priority = 4 });
+        On("tower-shutter", new Layer("tower_shutter", .95f, 2, 40) { Priority = 4, Vary = .04f }); On("tower-shuts", new Layer("tower_shuts", 1, 2.5f, 60) { Priority = 4 }, new Layer("sub", .3f, 2, 20) { Dry = true });
+        // The light has no sound. But the flame draws a long breath, and then for a moment the whole bay looks up.
+        On("tower-shines", new Layer("burn", .6f, 2, 24) { Pitch = .6f, Hush = .9f, Priority = 4 });
+        // A swordsman who was hit hard: he catches himself, and the breath goes out of him. At the second heavy blow his blade drops its line, and for half a second he stands open. The world steps back to let one hear it.
+        On("stagger", new Layer("stagger", .9f, 5, 60) { Priority = 4, Vary = .05f }, new Layer("cloth", .6f, 3, 30) { After = .09f }, new Layer("pressed", .8f, 4, 50) { Priority = 4, After = .05f, Vary = .04f, Throat = true });
+        On("steel-drops", new Layer("steel_drops", 1.4f, 7, 90) { Priority = 5, Clear = true, Vary = .04f, After = .07f });
+        On("opening", new Layer("pressed", 1, 6, 70) { Priority = 6, Pitch = .84f, Clear = true, Hush = .9f }, new Layer("sub", .24f, 5, 40) { Priority = 5, Pitch = 1.1f }, new Layer("arm_swing", .6f, 5, 40) { Pitch = .6f, After = .05f });
+        // A word is given, and the brush has written it. And an old woman takes the arm that is held out to her, and comes down one step.
+        On("contract-taken", new Layer("contract_taken", .5f) { Close = true, Dry = true, Vary = 0, Priority = 5, After = .35f });
+        On("arm-out", new Layer("cloth", .9f, 2.5f, 20) { Pitch = .9f }, new Layer("geta", .35f, 3, 25) { After = .75f, Pitch = .92f }, new Layer("geta", .45f, 3, 25) { After = 1.35f, Pitch = .88f });
+        On("scroll-open", new Layer("scroll_open", 1.1f, 3.5f, 40) { Vary = .03f, Priority = 4 }, new Layer("wood_tap", .3f, 2.5f, 20) { Pitch = 1.3f, Vary = .08f, After = .43f }); On("scroll-knot", new Layer("scroll_knot", 1, 3.5f, 30) { Vary = .02f, Priority = 4 });
+        On("scroll-ink", new Layer("scroll_ink", 1.2f, 5, 60) { Priority = 4, Hush = .4f }, new Layer("sub", .17f, 3, 30) { Dry = true, Pitch = .8f }); On("scroll-close", new Layer("scroll_close", .65f, 3.5f, 40) { Vary = .03f, Priority = 4 }, new Layer("wood_tap", .22f, 2.5f, 20) { Pitch = 1.5f, Vary = .08f, After = .42f });
+        On("staff-rings", new Layer("staff_bell", .95f, 9, 130) { Vary = .012f, Dull = 5200 }); On("pole-creaks", new Layer("pole_creak", .65f, 4, 45) { Vary = .06f }); On("tub-knocks", new Layer("wood_tap", .5f, 4, 45) { Pitch = .58f, Vary = .07f });
+        On("frame-creaks", new Layer("frame_creak", .85f, 3.5f, 30) { Vary = .07f }); On("goat-bleats", new Layer("goat_bleat", .9f, 9, 130) { Vary = .05f, Dull = 3400 }); On("goat-rips", new Layer("goat_rip", .7f, 3, 22) { Vary = .08f });
+        On("argue-high", new Layer("argue_high", .8f, 5, 70) { Vary = .05f, Dull = 2200, Dry = true }); On("argue-low", new Layer("argue_low", .8f, 5, 70) { Vary = .05f, Dull = 2200, Dry = true }); On("monk-whisper", new Layer("monk_whisper", .55f, 3.5f, 30) { Vary = .05f, Clear = true });
+        On("pump-stroke", new Layer("pump_stroke", 1, 4, 45) { Vary = .04f, Priority = 4 }); On("tags-click", new Layer("wood_tap", .5f, 2.2f, 16) { Pitch = 1.7f, Vary = .2f, Clear = true }, new Layer("wood_tap", .35f, 2.2f, 16) { Pitch = 1.9f, Vary = .2f, After = .11f });
+        On("hold-drips", new Layer("drip", .9f, 6, 30) { Pitch = .74f, Vary = .08f, Clear = true });
+        On("tower-lands", new Layer("hull_knock", .9f, 12, 140) { Priority = 4 }, new Layer("slam_dirt", .6f, 4, 60) { Pitch = .7f, After = .1f }, new Layer("call_child", 1, 16, 160) { Priority = 5, After = 1.1f }, new Layer("call_father", .9f, 16, 160) { Priority = 5, After = 2.6f });
+        On("tower-answers", new Layer("coast_conch", 1, 60, 700) { Clear = true, Priority = 5, Vary = .02f, Pitch = .94f }, new Layer("coast_conch", .7f, 60, 700) { Clear = true, Priority = 5, After = 5.2f, Pitch = .88f }, new Layer("call_father", .9f, 34, 420) { Clear = true, Priority = 5, After = 6.4f }, new Layer("call_child", .85f, 34, 420) { Clear = true, Priority = 5, After = 8.3f }, new Layer("oars", .8f, 24, 260) { Clear = true, After = 10.4f }, new Layer("oars", .8f, 24, 260) { Clear = true, After = 12 });
+        // What puts its head out of the water beside them is large and smooth. First the water runs off it, then it breathes, and it has no hurry.
+        On("tower-head", new Layer("boat_rises", .8f, 30, 260) { Pitch = .7f, Priority = 4, Clear = true }, new Layer("whale_breath_small", .55f, 30, 260) { Pitch = .62f, After = 1.1f, Priority = 4, Clear = true }); On("tower-sinks", new Layer("boat_sinks", .8f, 30, 260) { Pitch = .74f, Priority = 4, Clear = true }, new Layer("gulp", .7f, 26, 200) { Pitch = .5f, After = .9f, Clear = true });
+        // A gust that goes for a small flame.
+        On("wind-gust", new Layer("her_wind", .55f, 3, 40) { Close = true, Pitch = 1.12f, Vary = .06f, Priority = 4 }, new Layer("flag_flap", .4f, 6, 60) { After = .2f, Pitch = 1.2f });
         // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
         // Hands that clap against the silence: Isa and the children inside, and old Tome outside beside the drum.
         On("coast-clap", new Layer("coast_clap", 1, 4.5f, 60) { Vary = .02f, Dull = 2200, Priority = 2 }); On("coast-clap-child", new Layer("coast_clap_child", 1, 4, 50) { Vary = .03f, Dull = 2400, Priority = 2 }); On("coast-clap-old", new Layer("coast_clap_old", 1, 9, 80) { Vary = .025f, Dull = 2200, Priority = 2 });
@@ -218,9 +263,9 @@ internal static class Layers
         foreach (string asks in new[] { "goal-new", "goal-done", "goal-plain" }) On(asks, new Layer(asks.Replace('-', '_'), asks == "goal-plain" ? .34f : .42f) { Close = true, Dry = true, Vary = 0, Priority = 4 });
         On("tune_night", new Layer("tune_night", .55f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         // The abbot of the long wind: wings of seven metres that push the air away, a crow with the chest of a man, and the ground, which he does not like.
-        On("abbot-beat", new Layer("abbot_wings", .85f, 9, 130) { Vary = .05f, Priority = 4 }, new Layer("arm_swing", .8f, 6, 90) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });
-        On("abbot-dives", new Layer("arm_swing", 1, 8, 130) { Pitch = .42f, Priority = 5, Clear = true }, new Layer("abbot_wings", .9f, 8, 110) { Pitch = 1.25f }, new Layer("blade_swing", .6f, 6, 90) { Pitch = .5f, After = .12f });
-        On("abbot-caw", new Layer("caw", 1, 14, 260) { Pitch = .52f, Vary = .05f, Dull = 2400, Priority = 5, Clear = true }, new Layer("ape_breath", .45f, 4, 60) { Pitch = 1.25f });
+        On("abbot-beat", new Layer("abbot_wings", .85f, 9, 130) { Vary = .05f, Priority = 4, Hush = .3f }, new Layer("arm_swing", 1, 9, 110) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });
+        On("abbot-dives", new Layer("arm_swing", 1, 8, 130) { Pitch = .42f, Priority = 5, Clear = true, Hush = .5f }, new Layer("abbot_wings", 1, 12, 130) { Pitch = 1.25f }, new Layer("blade_swing", .6f, 6, 90) { Pitch = .5f, After = .12f });
+        On("abbot-caw", new Layer("caw", 1, 14, 260) { Pitch = .52f, Vary = .05f, Dull = 3600, Priority = 5, Clear = true, Hush = .6f }, new Layer("caw", .9f, 14, 200) { Pitch = .78f, Vary = .05f, Dull = 3000, Priority = 5, Clear = true }, new Layer("ape_breath", .45f, 4, 60) { Pitch = 1.25f });
         On("abbot-falls", new Layer("trunk", .9f, 7, 110) { Pitch = .9f, Priority = 5, Hush = .4f }, new Layer("wings", 1, 7, 90) { Pitch = .5f }, new Layer("leaves", 1, 5, 60) { After = .06f }, new Layer("leaves", .6f, 4, 50) { After = .5f, Pitch = 1.2f }, new Layer("sub", .55f, 4, 40));
         On("nightingale", new Layer("nightingale", .9f, 14, 160) { Vary = .02f, Dull = 5000 }); On("caw", new Layer("caw", .9f, 9, 220) { Vary = .05f, Dull = 2600 }); On("wings", new Layer("wings", .8f, 4, 50) { Vary = .08f });
 
@@ -237,10 +282,10 @@ internal static class Layers
         // ---- The water, the kappa, and somebody on the mill road
         // The lake warns three times, each time nearer. Then it opens, and for as long as one is under it there is no world.
         On("ice-crack", new Layer("ice_sing", 1, 12, 160) { Priority = 4, Vary = .08f, Clear = true, Hush = .7f }, new Layer("ice_crack", 1, 6, 60) { Priority = 5, After = .05f, Vary = .1f, Clear = true }, new Layer("ice_crack", .8f, 6, 60) { Priority = 5, Least = .8f, After = .34f, Pitch = .82f }, new Layer("sub", .35f) { Close = true, Dry = true, Least = 1, Priority = 4, After = .05f });
-        On("ice-break", new Layer("ice_break", 1) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .9f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
+        On("ice-break", new Layer("ice_break", .72f) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .5f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
         // The woman of ice. Her wind and her burst are the only loud things in that night, and both are announced.
-        On("ice-swell", new Layer("ice_swell", 1, 8, 70) { Priority = 5, Clear = true }); On("ice-burst", new Layer("ice_burst", 1, 6, 130) { Priority = 5, Hush = .8f, Vary = .04f, Clear = true }, new Layer("sub", .8f, 4, 40) { Dry = true, Priority = 4 }); On("ice-grow", new Layer("ice_grow", 1, 5, 60) { Vary = .06f, Priority = 4 });
-        On("ice-chip", new Layer("ice_chip", 1, 3, 50) { Vary = .06f, Priority = 4, Hush = .3f }); On("ice-touch", new Layer("ice_grow", 1) { Close = true, Priority = 5, Hush = .6f, Pitch = .8f }, new Layer("ice_chip", .7f) { Close = true, Priority = 5, Pitch = .7f }, new Layer("sub", .5f) { Close = true, Dry = true });
+        On("ice-swell", new Layer("ice_swell", 1, 8, 70) { Priority = 5, Clear = true }); On("ice-burst", new Layer("ice_burst", .8f, 6, 130) { Priority = 5, Hush = .8f, Vary = .04f, Clear = true }, new Layer("sub", .8f, 4, 40) { Dry = true, Priority = 4 }); On("ice-grow", new Layer("ice_grow", 1, 5, 60) { Vary = .06f, Priority = 4 });
+        On("ice-chip", new Layer("ice_chip", 1, 3, 50) { Vary = .06f, Priority = 4, Hush = .3f }); On("ice-touch", new Layer("ice_grow", .7f) { Close = true, Priority = 5, Hush = .6f, Pitch = .8f }, new Layer("ice_chip", .7f) { Close = true, Priority = 5, Pitch = .7f }, new Layer("sub", .5f) { Close = true, Dry = true });
         On("snow-through", new Layer("her_glide", 1, 3, 30) { Pitch = 1.3f, Vary = .06f, Priority = 3 }, new Layer("blade_swing", .4f, 2, 20) { Pitch = .85f });
         On("her-glide", new Layer("her_glide", 1, 9, 90) { Vary = .05f, Priority = 4, Clear = true }); On("her-draw", new Layer("her_draw", 1, 8, 60) { Priority = 5, Clear = true, Hush = .5f }); On("her-wind", new Layer("her_wind", 1, 7, 90) { Priority = 5, Hush = .7f, Clear = true });
         On("freeze-run", new Layer("freeze_run", 1, 17, 200) { Vary = .06f, Priority = 4, Clear = true }, new Layer("ice_sing", .5f, 10, 160) { Priority = 3, Rest = 2.2f, Vary = .08f });
@@ -290,6 +335,9 @@ internal static class Layers
         // A tree full of bees. Nothing of it goes into the echo of the wood, because the moment in which it stops is the one that counts.
         On("bees", new Layer("bees", 1, 2.2f, 34) { Dry = true, Vary = .01f, Dull = 2600, Priority = 4 }); On("bees-angry", new Layer("bees_angry", 1, 1.6f, 26) { Dry = true, Vary = .03f, Priority = 5 }); On("sting", new Layer("sting", .9f) { Close = true, Dry = true, Vary = .08f, Priority = 5 }); On("strike", new Layer("strike", .9f, 1.6f, 34) { Vary = .05f });
         // The narrows by day. A gull is far, and one looks up for it. The oar speaks once for every stroke, and the wet rope for every pull.
+        // The mornings of Tokowa and Yunomori. The axe is the only thing of the village without colors that carries as far as the gate.
+        On("axe-splits", new Layer("axe_split", 1.5f, 13, 200) { Vary = .03f, Clear = true }); On("rake-draws", new Layer("rake_sand", 1, 5, 50) { Vary = .05f, Clear = true }); On("snow-dug", new Layer("snow_shovel", 1.3f, 6, 80) { Vary = .05f }); On("snow-lands", new Layer("snow_lands", 1, 4.5f, 50) { Vary = .06f }); On("snow-hisses", new Layer("snow_hisses", 1.5f, 6, 60) { Vary = .05f }); On("net-lifted", new Layer("hands_pour", .7f, 2, 20) { Pitch = 1.15f, Vary = .06f });
+        On("birds-rise", new Layer("colony_up", 1.25f, 15, 320) { Vary = .03f, Priority = 4 });
         On("gull", new Layer("gull", .8f, 26, 330) { Vary = .05f, Dull = 5200 }); On("scull", new Layer("scull", 1, 2, 24) { Vary = .05f }); On("rope-wet", new Layer("rope_wet", .9f, 2, 45) { Vary = .06f });
         // In a small boat at night. Everything that pours is close and on one side, so that one knows where the ladles are without looking.
         On("ladle-dips", new Layer("ladle_dips", .55f, 1.8f, 26) { Vary = .06f }); On("ladle-pours", new Layer("ladle_pours", 1, 2.4f, 40) { Vary = .05f, Priority = 4, Clear = true }); On("hands-pour", new Layer("hands_pour", .8f, 1.8f, 30) { Vary = .06f, Priority = 3 });

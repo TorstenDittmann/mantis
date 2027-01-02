@@ -125,15 +125,15 @@ internal static partial class Travellers
     private static readonly HashSet<string> Asked = []; private static readonly Queue<Action> Parts = []; private static int _pictures;
     private static IEnumerable<Action> Made(string id)
     {
-        House[] own = id switch { "tazu" => [Salt, Way, More], "jiro" => [Salt, Way], "kinu" => [Drawers], "matahachi" => [Post], "oyuki" => [Cakes, Book, Branch], _ => [] }; foreach (var h in own) yield return () => { while (h.Ahead()) { } };
-        foreach (var part in People.Ahead(id is "matahachi" or "oyuki" ? [(Body(id), Likeness.Kind.Out, false)] : [(id, Likeness.Kind.Out, false), (id, Likeness.Kind.Out, true)])) yield return part;
+        House[] own = id switch { "tazu" => [Salt, Way, More], "jiro" => [Salt, Way], "kinu" => [Drawers], "matahachi" => [Post], "oyuki" => [Cakes, Book, Branch], _ => Loads(id) }; foreach (var h in own) yield return () => { while (h.Ahead()) { } }; if (id == "goatgirl") yield return () => Hounds.Pelts.Ahead(Hounds.Kin.Goat);
+        foreach (var part in People.Ahead(id is "matahachi" or "oyuki" or "midwife" or "oilman" or "goatgirl" ? [(Body(id), Likeness.Kind.Out, false)] : [(id, Likeness.Kind.Out, false), (id, Likeness.Kind.Out, true)])) yield return part;
     }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         // A body takes a while to make. That happens as soon as its way leads close by, long before one sees it.
         foreach (var g in All) if (!Asked.Contains(g.Id) && Where(w, g.Id) is { } soon && Vector3.Distance(soon, canvas.Eye) < 340) { Asked.Add(g.Id); if (OperatingSystem.IsBrowser()) foreach (var part in Made(g.Id)) Parts.Enqueue(part); else { string id = g.Id; Backstage.Run(() => { foreach (var part in Made(id)) part(); }); } }
         if (Parts.Count > 0 && ++_pictures % 4 == 0) Parts.Dequeue()();
-        foreach (var a in Of(w).Walkers) if (a.There) One(canvas, w, a);
+        /* Never more than four of them at once. Who is left out is the one furthest away. */ int drawn = 0; foreach (var a in Of(w).Walkers.Where(a => a.There).OrderBy(a => Vector3.DistanceSquared(a.Feet, canvas.Eye))) if (++drawn <= 4) One(canvas, w, a);
         if (Vector3.Distance(canvas.Eye, Line.Value.At) < 110 && Away(w, "kinu")) Jacket.Draw(canvas, Place(Line.Value));
         if (Vector3.Distance(canvas.Eye, Furrow.Value.At) < 160 && Day(w)) { Field.Draw(canvas, Place(Furrow.Value)); }
     }
@@ -146,7 +146,7 @@ internal static partial class Travellers
     private static string Body(string id) => id == "oyuki" ? "wayfarer" : id;
     internal static void One(Canvas canvas, ProjectGame? w, Walker a)
     {
-        string id = a.Way.Id; var feet = canvas.Between(a.Was, a.Feet); float off = Vector3.Distance(canvas.Eye, feet); if (off > 125) return; bool passes = off < 7 && Vector3.Dot(canvas.Eye - feet, a.Ahead) > -.3f; bool speaks = w != null && a.Text != "" && w.VoiceTicks > 0 && w.Voice == a.Text; string? says = speaks ? a.Text : null; float since = w == null ? 0 : (w.Tick - a.Since) / 60f;
+        string id = a.Way.Id; var feet = canvas.Between(a.Was, a.Feet); float off = Vector3.Distance(canvas.Eye, feet); if (off > 125) return; if (a.Way.Plain) { Plainly(canvas, w, a, feet, off); return; } bool passes = off < 7 && Vector3.Dot(canvas.Eye - feet, a.Ahead) > -.3f; bool speaks = w != null && a.Text != "" && w.VoiceTicks > 0 && w.Voice == a.Text; string? says = speaks ? a.Text : null; float since = w == null ? 0 : (w.Tick - a.Since) / 60f;
         Vector3? look = a.Looks || speaks || passes ? canvas.Eye : id == "sakubei" ? feet + a.Ahead * 30 + new Vector3(0, 3, 0) : id is "doan" or "ine" ? feet + a.Ahead * 2.2f + new Vector3(0, .1f, 0) : null; var does = a.Sits ? Work.None : id switch { "tazu" or "kinu" or "jiro" => Work.Straps, "matahachi" => Work.Shoulders, "ine" => Work.Beads, _ => Work.None }; bool sews = id == "kinu" && a.Beside > 0; Vector3 sleeve = default; if (sews) { does = Work.None; sleeve = canvas.Eye + Vector3.Normalize(Exact.Flat(feet - canvas.Eye)) * .24f - new Vector3(0, .42f, 0); look = sleeve; }
         bool holds = id == "oyuki"; float bow = id switch { "tazu" or "jiro" => .20f, "kinu" => .10f, "doan" => .05f, "matahachi" => .04f, _ => 0 }; if (a.Sits || a.Looks) bow *= .4f;
         People.Draw(canvas, new(Body(id), feet, a.Ahead, look, a.Sits, says, since, bow, Speed: a.Pace, Does: does, Holds: holds, Beat: id == "ine" ? a.S / 1.3f : null, Takes: sews ? sleeve : null, Took: sews ? Math.Clamp(a.Beside / 40f, 0, 1) * (.93f + .07f * Sin(a.Beside * .06f)) : 0, Nod: id == "doan" && a.Pace > .4f && !speaks ? .05f * Max(0, Sin(a.S * Tau / 1.3f)) : 0, Years: id == "sakubei" ? .7f : id == "ine" ? .35f : 0));

@@ -22,7 +22,7 @@ internal static partial class Steps
         }
         return l.Name switch
         {
-            "snare" => Fox_(w), "child" => ("Pull the small sandal out of the mud, twice [look]", Lost.Lies + new Vector3(0, .05f, 0)), "paper" => Hunter_(w), "grave" => Hand(Grave.Handles(w), ("grave.back", "Put the paper back into the cord"), ("grave.read", "Read the board"), ("grave.sit", "Sit down beside your dog")) ?? (far > 3 ? "Go to the small grave" : "Wait until your dog has lain down here", Grave.At + new Vector3(0, .4f, 0)),
+            "snare" => Fox_(w), "child" => ("Pull the small sandal out of the mud, twice [look]", Lost.Lies + new Vector3(0, .05f, 0)), "paper" => Hunter_(w), "grave" => Grave.Of(w).Sits ? ("Stay beside your dog for a while", Grave.At + new Vector3(0, .4f, 0)) : Hand(Grave.Handles(w), ("grave.back", "Put the paper back into the cord"), ("grave.read", "Read the board"), ("grave.sit", "Sit down beside your dog")) ?? (far > 3 ? ("Go to the small grave", Grave.At + new Vector3(0, .4f, 0)) : /* A dog that has stayed behind does not come, and then there is nothing to wait for. */ Far(w.Dog.Feet, Grave.At) < 16 ? ("Wait until your dog has lain down here", Grave.At + new Vector3(0, .4f, 0)) : null),
             "monkeys" => Pool(w),
             "sled" => Sledge(w), "loot" => Loot_(w), "forgot" => Umbrella(w), "fort" => Court(w), "well" => Well_(w), "bees" => Tree(w), "refuge" => Hut_(w),
             "knots" => Hand(Knots.Handles(w), ("knots.last", "Untie the last knot of the old rope")) ?? ("Follow the old, hard rope, and keep left where the new one begins", Knots.On_(h.Feet, 14)),
@@ -88,7 +88,7 @@ internal static partial class Steps
     private static (string, Vector3)? Letters(ProjectGame w)
     {
         if (w.Fact("sled.box") != "empty") return null; var all = new List<(string, Vector3)>(); bool Has(string who) => w.Fact("letter." + who) == "has"; var up = new Vector3(0, 1.05f, 0);
-        foreach (var (who, name) in ((string, string)[])[("otama", "Give Otama in Momiji her letter"), ("genzo", "Give Genzo, the smith in Momiji, his letter")]) if (Has(who)) all.Add(w.Souls.FirstOrDefault(s => s.Id == who) is { Here: true } soul ? (name + " [look]", soul.Feet + up) : (name + " by day", Isle.Of("momiji").At));
+        foreach (var (who, name) in ((string, string)[])[("otama", "Give Otama in Momiji her letter"), ("genzo", "Give Genzo, the smith in Momiji, his letter")]) if (Has(who)) { if (w.Souls.FirstOrDefault(s => s.Id == who) is { Here: true } soul) all.Add((name + " [look]", soul.Feet + up)); else if (w.Hour is > 6 and < 18) all.Add((name + " by day", Isle.Of("momiji").At)); } // By night they sleep, and a mark at a shut door leads nowhere.
         if (Has("tazu") && Travellers.Of(w, "tazu") is { There: true } tazu) all.Add(("Give Tazu, the salt carrier on the road, her letter [look]", tazu.Feet + up)); if (Has("kihachi")) all.Add(w.Fact("kihachi.seen") == "" && Far(Kihachi.Feet, w.Hunter.Feet) < 5 && Hunter_(w) is { } him ? him : w.Fact("kihachi.seen") != "" ? ("Lay the last letter into Kihachi's hat [look]", Kihachi.Hat) : ("Look for Kihachi, the hunter who sits in the snow", Kihachi.Feet));
         return all.Count == 0 ? null : all.MinBy(x => Far(x.Item2, w.Hunter.Feet));
     }

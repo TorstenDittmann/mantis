@@ -42,7 +42,7 @@ internal sealed class Sarugami : Foe
     }
     public override bool Here => Mood != Rite.Gone;
     public override bool Hostile => Mood is not (Rite.Gone or Rite.Kneels or Rite.Falls or Rite.Rises);
-    public override bool Open => Mood is Rite.Bitten or Rite.Dizzy;
+    public override bool Open => Mood is Rite.Bitten or Rite.Dizzy || Unguarded > 0;
     public override bool Reachable => Hostile && !Holds; public override bool Bitten => Mood == Rite.Bitten;
     /// <summary>It has eyes for one only, and steel does not bite what looks at it.</summary>
     public override (string Do, Vector3 At)? Helps => Open ? ("[fire] Cut now, it does not look at you", Heart)
@@ -139,7 +139,7 @@ internal sealed class Sarugami : Foe
             case Rite.Opens: if (Ticks == 26) Free(); if (Ticks > 60) { _wait = 30; _strikes = 0; Go(Rite.Comes); Turns(false); } break;
             case Rite.Comes:
                 if (_vain > 0) { _vain--; face = Unit(Flat(Repairs.Mirror - Feet)); turn = .08f; break; }
-                speed = far > 3.5f ? far > 6 ? 3.4f : 2.5f : 0;
+                speed = far > 3.5f ? far > 6 ? 3.4f : 2.5f : 0; if (Raised.On(_w, this) > .5f) { speed *= .4f; _wait = Math.Max(_wait, 24); }
                 if (_strikes >= 2 && _anger == 0) { Go(Rite.Regards); Turns(true); break; }
                 if (--_wait <= 0 && h.Act is not (Act.Down or Act.Thrown))
                 {
@@ -202,6 +202,12 @@ internal sealed class Sarugami : Foe
     /// <summary>With the mirror uncovered it looks over to itself after every blow, and whoever stands behind it then has its back.</summary>
     private int _vain;
     private void Rest() { if (Repairs.Bare(_w)) { _vain = 80; _w.Once("It looks past you, into the mirror.", 200); } _wait = (Ashamed ? 80 : 100) + _dice.Next(0, 70) - 12 * Math.Min(_anger, 4); Go(Rite.Comes); }
+    /// <summary>It has eyes for one at a time, and a light is held up for it alone. So it looks into the flame and not at the dog, and is not even insulted.</summary>
+    public override Minds Minds => Mood is Rite.Regards or Rite.Reaches or Rite.Calls or Rite.Comes ? Minds.Stares : Minds.Nothing;
+    public override void Lit()
+    {
+        if (Dogward) { if (_w.Dog.Lent != null) { _w.Dog.Lent = null; _w.Dog.Go(Dogs.Fight); } (_strikes, _anger, _wait) = (0, 0, 70); Go(Rite.Comes); Turns(false); } _w.Once("It looks into your light, and sees nobody else.", 200);
+    }
     private bool Falls() { if (Ashamed || Health > 50) return false; Ashamed = true; _w.Hush(); Go(Rite.Drops); return true; }
     /// <summary>Where the dog lies: in the arm, and before that in the hand that lifts it.</summary>
     public Vector3 Lap { get { float low = Mood == Rite.Takes ? 1 - Easing.Smooth((Ticks - 24) / 56f) : 0; return Feet + new Vector3(0, float.Lerp(1.10f, .34f, low) * Size, 0) + Scale(Ahead, float.Lerp(.42f, .86f, low) * Size) + Scale(Right(Ahead), -.02f * Size); } }
@@ -229,8 +235,11 @@ internal sealed class Sarugami : Foe
     private float Lose(float cost)
     {
         cost = MathF.Min(cost, (Mood == Rite.Dizzy ? Reels : Ashamed ? Most * 1.25f : Most) - _bled); if (!Ashamed) cost = MathF.Min(cost, Health - 46); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
-        Health = 0; Go(Rite.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.3f); Says("“Say it. Please. Somebody must still know it.”", 260); return cost;
+        if (Mood == Rite.Clasps) LetsGo(false); Health = 0; Go(Rite.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.3f); Says("“Say it. Please. Somebody must still know it.”", 260); return cost;
     }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Cloth; public override Blade.Drift? Drifts => Blade.Drift.Blossom; public override float Recoils => .9f;
+    public override void Topples(Vector3 at) { if (Mood is Rite.Runs or Rite.Drops) return; if (Mood == Rite.Clasps) LetsGo(false); _bled = 0; Go(Rite.Dizzy); Ticks = 150; _w.Cue("breath", Head, 1.4f); }
+    public override void Anew(int ticks) { if (Open) (_bled, Ticks) = (0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; if (Open) { float cost = force * .55f * (part is Head_ or Chest ? 1.2f : 1); Hurt[part] += cost; _w.Cue("flesh", at, .7f); return MathF.Max(.1f, Lose(cost)); }
@@ -266,7 +275,7 @@ internal sealed class Sarugami : Foe
             p.FootL = new(-.16f, .10f * MathF.Max(0, MathF.Cos(a + 3.4f)) * run, .16f - .26f * MathF.Sin(a + 3.4f) * run); p.FootR = new(.16f, .10f * MathF.Max(0, MathF.Cos(a + 3.9f)) * run, .16f - .26f * MathF.Sin(a + 3.9f) * run);
         }
         void Knees() { p.Hips = new(0, .40f, .12f); p.Waist = new(0, 1, -.10f); p.Spine = new(0, 1, -.22f); p.KneeL = new(-.35f, -.6f, -1); p.KneeR = new(.35f, -.6f, -1); p.FootL = new(-.15f, .02f, .50f); p.FootR = new(.15f, .02f, .50f); Arms(new(-.13f, .40f, -.30f), new(.13f, .40f, -.30f), new(.45f, -.35f, -.8f), .20f); p.ElbowL = new(-.55f, -.9f, .35f); p.ElbowR = new(.55f, -.9f, .35f); steps = false; }
-        var dog = _w.Dog.Feet + new Vector3(0, .5f, 0); p.Front = Gaze(Dogward && _w.Dog.Mood != Dogs.Away ? dog : h.Eyes); p.Lids = .55f;
+        var dog = _w.Dog.Feet + new Vector3(0, .5f, 0); p.Front = Gaze(Dogward && _w.Dog.Mood != Dogs.Away ? dog : h.Eyes); p.Lids = .55f; if (Raised.On(_w, this) is > 0 and var sees) { p.Front = Vector3.Lerp(p.Front, Gaze(h.Lamp.At), sees); p.Lids += .4f * sees; Face("lift", sees); }
         switch (Mood)
         {
             case Rite.Regards: Face("lift", .4f); break;

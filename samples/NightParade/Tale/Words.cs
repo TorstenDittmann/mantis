@@ -70,7 +70,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         // The newest stands lowest. What is not read yet moves up for it, paler, and leaves when there was time enough.
         for (int i = 0; i < _shelf.Rows.Count; i++)
         {
-            var row = _shelf.Rows[i]; if (!row.Voice && GoalMark.Has(game, row.Text)) continue; row.Y = float.IsNaN(row.Y) ? bottom : row.Y + (bottom - row.Y) * MathF.Min(1, pass * 9); float shown = Shown(now - row.At, (int)Math.Min(999, row.Until - now)) * (i == 0 ? 1 : .76f);
+            var row = _shelf.Rows[i]; if (!row.Voice && GoalMark.Has(game, row.Text)) continue; row.Y = float.IsNaN(row.Y) ? bottom : choice && row.Y > bottom ? bottom : row.Y + (bottom - row.Y) * MathF.Min(1, pass * 9); float shown = Shown(now - row.At, (int)Math.Min(999, row.Until - now)) * (i == 0 ? 1 : .76f);
             bottom = _ink.Middle(row.Text, row.Y, (row.Voice ? 10.5f : 9.5f) * (i == 0 ? 1 : .84f), (row.Voice ? Ink.Warm : Ink.Paper) with { W = shown }, room) - 5;
         }
 
@@ -78,7 +78,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (game.Charms != _papers) { if (_papers >= 0) _paper = 5; _papers = game.Charms; }
         _paper = Math.Clamp(game.Rival != null || game.Chapter == Chapter.Den ? MathF.Max(_paper, 2) : _paper - pass, 0, 5);
         if (free && !choice && !h.Seated) Tools(w, l);
-        if (game.Bound > 0) _ink.Stroke(w / 2 - 60, l * .56f, 120, 9, game.Bound, Ink.Vermilion);
+        // How far a knot is tied one sees in the ink on the scroll, see Great.Binding.
         if (game.Arrived is { } place && now - game.ArrivedAt is >= 0 and < 300 and var since) Arrival(place, since);
         else if (Heard.Newest(game) is ({ } told, >= 0 and < 280 and var ago)) Mentioned(told, ago);
         hud.AppendTo(scene);
@@ -107,6 +107,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         bool fight = game.Rival != null; float x = w - 22;
         void Put(string text, float strength = 1) { x -= _ink.Line(text, 0, 0, 7.5f, default, true); _ink.Line(text, x, l - 25, 7.5f, Ink.Paper with { W = .9f * strength }); x -= 13; }
         if (fight && game.Ape.Here && game.Pictures > 0 && game.Called == 0) Put("[scroll] Let the picture out");
+        if (fight && Blade.Called.Of(game).Next(game) is { Length: > 0 } who) Put($"[guard] [scroll] Let {Blade.Called.Name(who)} out");
         if (game.Carried > 0 && game.Chapter == Chapter.Den) Put($"[rope] Bell rope ×{game.Carried}");
         // The papers in the sleeve are only counted when somebody is there, or when one more or one less is in it.
         if (game.Charms > 0 && _paper > 0) Put($"[charm] {(game.Named < 0 ? "Blank paper" : Nature.All[game.Named].Name)} ×{game.Charms}", MathF.Min(1, _paper));
@@ -155,6 +156,8 @@ internal sealed class Words(ProjectGame game, Scene scene)
         string first = "";
         if (game.Leafed == Leaves.Names && Leaves.Riddle(game) is { } riddle) first = riddle.Bar != "" ? riddle.Bar + " ~ " : riddle.Written == game.Focus ? "" : "[look] Write this name ~ ";
         if (game.Leafed == Leaves.Map && Leaves.Known(game) is { Length: > 0 } known && game.Chapter == Chapter.Free) first = known[Math.Clamp(game.Spotted, 0, known.Length - 1)].Id == game.Fact("goal.pick") ? "[look] Not there now ~ " : "[look] Go there next ~ ";
+        if (game.Leafed == Leaves.Work && Jobs.Of(game) is { Length: > 0 } rows) first = rows[Math.Clamp(game.Worked, 0, rows.Length - 1)].Id == Jobs.Want(game) ? "[look] Leave it for now ~ " : "[look] Do this next ~ ";
+        if (game.Leafed is Leaves.Map or Leaves.Work) first += game.Leafed == Leaves.Map ? "[move] Contracts ~ " : "[move] Choose ~ ";
         _ink.Middle(first + "[scroll] Roll it up", l - 13, 8.5f, Ink.Paper);
     }
 }

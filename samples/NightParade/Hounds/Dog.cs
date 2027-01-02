@@ -72,6 +72,12 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>How it sits while it visits somebody: "arrives", "tilts", "holds". Null: as a dog sits.</summary>
     public string? Manner { get; set { if (field == value) return; field = value; _mannered = 0; } }
     private int _mannered;
+    /// <summary>A contract is over, or left, from which it kept away. It comes up from behind, and does not wait until the game is opened again.</summary>
+    public void Returns()
+    {
+        if (Mood != Dogs.Away || Lent != null || game.Fact("dog.with") != "" || game.Chapter != Chapter.Free) return; var h = game.Hunter; var at = h.Feet; for (int i = 0; i < 12; i++) at = Ground.Walk(at, Scale(h.Ahead, -.3f), .25f);
+        Place(at, Dogs.Heel); game.Cue("bark", Feet, .5f);
+    }
     public void Leave() { if (_visit == null) return; _visit = null; Manner = null; Go(Dogs.Heel); }
 
     /// <summary>In a fight: three barks and three more, and then once here and twice there. A dog that never pauses is not heard any more.</summary>
@@ -234,7 +240,7 @@ internal sealed class Dog(ProjectGame game)
                 Eye = foe.Feet; goal = foe.Feet; want = 10.5f;
                 if (Far(Feet, foe.Feet) < 1.25f)
                 {
-                    if (foe.Bite()) { _bit = Flat(Feet - foe.Feet); _tricks = 0; Bites++; Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
+                    if (foe.Bite()) { _bit = Flat(Feet - foe.Feet); hunter.Teeth(foe, Feet, true); _tricks = 0; Bites++; Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
                 }
                 else if (Ticks > 150) Go(Dogs.Fight);
                 break;
@@ -255,7 +261,7 @@ internal sealed class Dog(ProjectGame game)
                 if (foe == null) { Go(Dogs.Heel); break; }
                 Feet = Ground.On(foe.Feet + Heel(foe)); Eye = foe.Feet;
                 if (Ticks % 28 == 0) game.Cue("snarl", Feet, .8f);
-                if (Ticks % 40 == 20) foe.Gnaw();
+                if (Ticks % 40 == 20) { foe.Gnaw(); hunter.Teeth(foe, Feet, false); }
                 if (!foe.Bitten) Shaken();
                 break;
             case Dogs.Taken:

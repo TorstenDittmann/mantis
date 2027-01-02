@@ -49,6 +49,12 @@ internal static class Arms
         var scroll = Words.Scroll; scroll.Move(game.Reading && game.Stage == Stage.Play, game.Leafed, time);
         if (scroll.Open > Scroll.Lift) { scroll.Draw(canvas, Limbs, eyes); return; }
         if (scroll.Seen) { float gone = scroll.Open / Scroll.Lift; c = c with { Hilt = c.Hilt + new Vector3(.05f, -.42f, .05f) * gone * gone }; }
+        // Who holds up the scroll for somebody who is bound lets every weapon sink.
+        if (Great.Binding.Up(game, blend) is > 0 and var up_)
+        {
+            Limbs.Inside = Limbs.Flesh = Limbs.Sticks = false; Limbs.Goes = 0; Limbs.Off = 0; _rod = default; Limbs.Hand = Great.Binding.Fingers(game, blend, time); c = c with { Hilt = c.Hilt + new Vector3(.04f, -.46f, .02f) * up_ };
+            Limbs.Moon = Moonlit(game, h, c, eyes, blend); Limbs.Draw(canvas.Scene, c, eyes); return;
+        }
         // The water needs both hands.
         if (SwimShape.Hands(canvas, game, Limbs, eyes) || RopeShape.Hands(canvas, game, Limbs, eye, eyes)) return;
         if (h.Bow.Out || h.Bow.Change > 0)
@@ -127,12 +133,12 @@ internal static class Arms
         var h = Carry.Between(game.Hunter.SwordBefore, game.Hunter.Sword, canvas.Blend).Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
         canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .024f * ease, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
         // Steel on steel lights up who stands before you, for as long as a spark lives.
-        if (game.Hunter.SinceParry < 16) { float age_ = game.Hunter.SinceParry + canvas.Blend; canvas.Lights.Add(LocalLight.Point(hands + front * .30f + up * .22f, new Vector3(1, .74f, .46f) * (.075f * MathF.Exp(-age_ / 4.5f)), 6.5f) with { Scatter = .15f }); }
+        if (game.Hunter.SinceParry < 16) { float age_ = game.Hunter.SinceParry + canvas.Blend; canvas.Lights.Add(LocalLight.Point(hands + front * .30f + up * .22f, new Vector3(1, .74f, .46f) * (.075f * MathF.Exp(-age_ / 4.5f)), 6.5f) with { Scatter = .15f, Layers = LocalLight.AllLayers & ~RankShape.Points }); }
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Turns) is >= 0 and < 26 and var age)
             {
                 // It stands nearer to you than to the wound, or it would shine inside a large head and light the teeth from behind.
-                float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f) * Great.SatoriFight.Pale(game)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
+                float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f) * Great.SatoriFight.Pale(game)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0, Layers = LocalLight.AllLayers & ~RankShape.Points });
             }
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .014f * ease, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }

@@ -79,9 +79,9 @@ internal sealed class Woods
         // Trees that somebody placed by hand.
         var own = Valley.Stones.Concat(Isle.Places.SelectMany(p => p.Plan.Pillars)).Concat(Fields.Grove.Value).ToArray();
         // What is thicker than any tree of the wood is a giant.
-        PlacedPlant[] Plant(Cedar c, bool giant) => own.Where(p => p.Kind == Pillar.Trunk && p.Radius > 1.1f == giant).Select(p => { float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray(); PlacedPlant[] planted = Plant(Cedar.All[2], false), giants = Plant(Cedar.All[4], true);
+        PlacedPlant[] Plant(Cedar c, bool giant) => own.Where(p => p.Kind == Pillar.Trunk && p.Radius > 1.1f == giant).Select(p => { float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = c.Aside(p.Foot.X, p.Foot.Z, scale, Forest.Dice(p.Foot.X, p.Foot.Z, 8)), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray(); PlacedPlant[] planted = Plant(Cedar.All[2], false), giants = Plant(Cedar.All[4], true);
         var stands = new List<Cedar>(); // One for each of the first layers of trees.
-        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; stands.Add(c); trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : kind == Forest.Giant ? giants : null, shape: kind == Forest.Giant ? -1 : kind), leaf, sprays, Horizon)); }
+        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; stands.Add(c); trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : kind == Forest.Giant ? giants : null, shape: kind == Forest.Giant ? -1 : kind, turns: c.Aside), leaf, sprays, Horizon)); }
         if (Ahead.Ready) for (int shape = Cedar.Edge; shape <= Cedar.Dead; shape++) { var c = Cedar.All[shape]; stands.Add(c); trees.Add(Tree(assets, c, Ahead.Places(0, c.Radius, c.Height, static p => p, shape: shape), leaf, sprays, Horizon)); }
         if (!Ahead.Ready) { trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, sprays, 900)); trees.Add(Tree(assets, Cedar.All[4], new PlacedPlants(giants), leaf, sprays, 900)); }
         var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles");
@@ -138,8 +138,12 @@ internal sealed class Woods
         var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
         low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f || Lagoon.Edge(p.X, p.Z) < .1f ? 0 : Blade.Marsh.Edge(p.X, p.Z) < .5f ? Blade.Marsh.Sedge(p.X, p.Z) : Max(Smooth(.15f, .45f, Patch(p, 3.2f, 57)) is > 0 and var some && Light(p) is > 0 and var light ? Room(p) * light * some : 0, Max(Max(Fields.Edge(p.X, p.Z) * .95f, Bank(p)), .8f * Fields.Meadow(p.X, p.Z) * Smooth(.25f, .55f, Patch(p, 7, 59)) * Smooth(.4f, 1.6f, Path(p.X, p.Z))))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
             { Reach = 58, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
+        // In the south grass stands between the wheels, short, because carts go over it.
+        low.Add(new(new TerrainScatter(147, .30f, static (p, _) => Crown(p)) { MinScale = .70f, MaxScale = 1.15f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.005f, Undergrowth.Grass(blade, broad, 2))) { Reach = 30, Dense = .4f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
         // And on the hill over the hall of roots, which is no part of the ground.
         low.Add(new(new PlacedPlants(Pass.Roots.Grass()), new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2))) { Reach = 110, Dense = .5f, Tilt = 0, Sway = 2 * sway, Layers = Shades.Plants, Tint = static p => Straw(p) });
+
+        low.Add(new(new PlacedPlants(Strandways.Tufts()), new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2))) { Reach = 90, Dense = .5f, Tilt = 0, Sway = 2 * sway, Layers = Shades.Plants, Tint = static p => Vector3.Lerp(new(.16f, .21f, .075f), new(.42f, .36f, .17f), p.Rank * p.Rank) });
 
         // The reeds of the ferry stand in the water, higher than whoever sits in the boat.
         var cane = leaf.With("bend", new Vector4(.20f, .035f, .012f, .30f)).With("stem", new Vector4(2.8f, 1.7f, 0, 0));
@@ -152,9 +156,9 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Stubble(straw, broad, 0)), new FoliageLevel(.008f, Undergrowth.Stubble(straw, broad, 1)), new FoliageLevel(.022f, Undergrowth.Stubble(straw, broad, 2))) { Reach = 95, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(.47f, .345f, .175f) * (.8f + .35f * Fields.Kind(p.Position.X, p.Position.Z).Dice) * (.85f + .3f * p.Rank) });
         Mesh sheaves = Undergrowth.Sheaves(straw, broad, 1), stack = Undergrowth.Stack(straw, broad, 1);
         trees.Add(new(new PlacedPlants([.. Fields.Racks.Value.Select((r, i) => new PlacedPlant(r.Foot.X, r.Foot.Z) { Height = r.Foot.Y, Turn = Atan2(-r.Along.Z, r.Along.X) / Tau, Tint = new Vector3(.50f, .355f, .165f) * (.85f + .06f * (i % 5)) })]),
-            new FoliageLevel(0, Undergrowth.Sheaves(straw, broad, 0), Undergrowth.Rack(pole, 0)), new FoliageLevel(.03f, sheaves, Undergrowth.Rack(pole, 1))) { Reach = 480, Dense = 1, Shadow = sheaves, ShadowReach = 90 });
+            new FoliageLevel(0, Undergrowth.Sheaves(straw, broad, 0), Undergrowth.Rack(pole, 0)), new FoliageLevel(.03f, sheaves, Undergrowth.Rack(pole, 1)), new FoliageLevel(.11f, Undergrowth.Sheaves(straw, broad, 2), Undergrowth.Rack(pole, 2))) { Reach = 480, Dense = 1, Shadow = sheaves, ShadowReach = 90 });
         trees.Add(new(new PlacedPlants([.. Fields.Stacks.Value.Select((p, i) => new PlacedPlant(p.X, p.Z) { Height = p.Y, Turn = i * .37f % 1, Scale = .9f + .05f * (i % 4), Tint = new Vector3(.43f, .315f, .155f) * (.85f + .07f * (i % 4)) })]),
-            new FoliageLevel(0, Undergrowth.Stack(straw, broad, 0)), new FoliageLevel(.03f, stack)) { Reach = 480, Dense = 1, Shadow = stack, ShadowReach = 90 });
+            new FoliageLevel(0, Undergrowth.Stack(straw, broad, 0)), new FoliageLevel(.03f, stack), new FoliageLevel(.11f, Undergrowth.Stack(straw, broad, 2))) { Reach = 480, Dense = 1, Shadow = stack, ShadowReach = 90 });
 
         // The hills: bushes in groups, and tussocks from where the grass ends.
         var twig = leaf.With("bend", new Vector4(.07f, .03f, .012f, .10f)).With("stem", new Vector4(1.4f, 2.0f, 0, 0)); var tuft = leaf.With("bend", new Vector4(.14f, .04f, .015f, .3f)).With("stem", new Vector4(.7f, 2.4f, 0, 0));
@@ -204,7 +208,7 @@ internal sealed class Woods
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
         };
         // Edges of ways and water need finer weights than moss does.
-        foreach (var p in Isle.Beds.SelectMany(b => b).Concat(Valley.Way.SelectMany((p, i) => i == 0 ? [p] : (Vector3[])[p, (p + Valley.Way[i - 1]) / 2])).Concat(Enumerable.Range(0, 11).Select(i => new Vector3(Valley.Sink + 16 * i, 0, Valley.StreamZ))))
+        foreach (var p in Isle.Beds.SelectMany(b => b).Concat(Valley.Way.SelectMany((p, i) => i == 0 ? [p] : (Vector3[])[p, (p + Valley.Way[i - 1]) / 2])).Concat(Enumerable.Range(0, 11).Select(i => new Vector3(Valley.Sink + 16 * i, 0, Valley.StreamZ))).Concat(Enumerable.Range(0, 9).Select(i => Isle.Of("amagaura").At + new Vector3(i % 3 * 32 - 32, 0, i / 3 * 32 - 32))))
             for (int dz = -6; dz <= 6; dz += 12) for (int dx = -6; dx <= 6; dx += 12) Floor.SetWeightDetail(new((int)MathF.Floor((p.X + dx) / 32), (int)MathF.Floor((p.Z + dz) / 32)), 2);
     }
 
@@ -255,10 +259,11 @@ internal sealed class Woods
     private static float Worn(float x, float z)
     {
         if (Blade.Marsh.Mud(x, z) is > 0 and var mud) return .72f * mud;
+        if (Strandways.Sand(x, z) is > .5f) return .74f * Strandways.Worn(x, z);
         if (Fields.In(x, z) is > 0 and var field) return .62f * field; var p = new Vector3(x, 0, z); if (Path(x, z) > 3 && Graves.Bare(p) <= 0 && Stranger.Bare(p) <= 0 && TwoRoofs.Worn(p) <= 0) return 0; float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = Max(.60f * Math.Clamp(1 - Town(p) / 3, 0, 1), .62f * Smooth(0, .7f, Math.Max(TwoRoofs.Worn(p), Math.Max(Graves.Bare(p), Stranger.Bare(p)))));
         float trail = x is > -120 and < 150 && z is > -260 and < 110 ? .50f * Math.Clamp(1 - Valley.Near(p).Off / 1.7f, 0, 1) : 0; return Max(Max(road, Square.Worn(x, z)), Max(town, trail));
     }
-    internal static float Shingle(float x, float z) => Max(z > -240 ? 0 : Strand(x, z, Ahead.Height(x, z)) * Smooth(1.0f, 2.2f, Path(x, z) + .8f * (Patch(new(x, 0, z), 1.6f, 37) - .5f)), Max(Max(1 - Smooth(0, 1.1f, White.Brook.Edge(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)), 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f))), Beach(x, z)));
+    internal static float Shingle(float x, float z) => Max(z > -240 ? 0 : Strand(x, z, Ahead.Height(x, z)) * Smooth(1.0f, 2.2f, Path(x, z) + .8f * (Patch(new(x, 0, z), 1.6f, 37) - .5f)), Max(Max(1 - Smooth(0, 1.1f, White.Brook.Edge(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)), 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f))), Strandways.Sand(x, z) > .5f ? Strandways.Loose(x, z) : Beach(x, z)));
     /// <summary>The still shore in the north, below the maples: stones and wet gravel from a little below the water to where the litter begins. From 0 to 1.</summary>
     private static float Strand(float x, float z, float y) { float up = y - Isle.Sea; return z > -240 || up is < -1.6f or > 3.4f ? 0 : Smooth(-1.6f, -.8f, up) * (1 - Smooth(1.0f, 2.2f, up + 1.5f * (Patch(new(x, 0, z), 6, 81) - .5f))); }
     /// <summary>Where a road runs over a dam or along that shore, grass has come up between the wheels' way and the stones.</summary>
@@ -294,6 +299,13 @@ internal sealed class Woods
     /// <summary>Whether a fallen trunk may lie here. The rules ask this too, so it measures everything itself and takes nothing from the picture.</summary>
     internal static float Lies(Vector3 p) => Fought(p) || Ground.Slope(p.X, p.Z) > .7f || Wayside.Open(p) || Sites.All.Open(p) || Free(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 || Orchard.Mown(p) ? 0 : Room(Ground.On(p)) * .33f;
 
+    /// <summary>The strip between the two wheels of a road in the south, where the ground has the same green (Art/island/ground.glsl).</summary>
+    private static float Crown(Vector3 p)
+    {
+        if (p.Z < 120 || Path(p.X, p.Z) > .4f || Isle.At(p) is not (Region.Rain or Region.White) || Room(p) <= 0 || Blade.Marsh.Mud(p.X, p.Z) > 0 || Isle.RoadOff(p.X, p.Z) is not (< .58f and var off)) return 0;
+        return .95f * Smooth(.58f, .40f, off) * Smooth(.30f, .42f, Patch(p, 2.4f, 149));
+    }
+
     /// <summary>How much light falls between the trees, for grass.</summary>
     private static float Light(Vector3 p)
     {
@@ -322,6 +334,8 @@ internal sealed class Woods
 
     /// <summary>The bark of an old cedar for what stands still, such as where a tree has grown round something.</summary>
     internal static ShaderMaterial OldBark() { var assets = Assets.Load(typeof(ProjectGame).Assembly); return Bark(assets).With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)).With("wood", new Vector4(1, 1, 1, 0)); }
+    /// <summary>The green of a tree that no wind moves any more, because it lies.</summary>
+    internal static Mesh OldGreen(Cedar tree, int level) { var assets = Assets.Load(typeof(ProjectGame).Assembly); return tree.Leaves(Leaf(assets, new PbrMaterial(Vector4.One, 1, 1) { Translucency = new(.15f, .22f, .07f), TranslucencyDepth = .25f }).With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), Maps(assets, "cedars"), level); }
     private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1));
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     private static SurfaceMaps Maps(Assets assets, string sheet = "leaves") => assets.Scene("island_" + sheet).Primitives[0].Mesh.Maps!;

@@ -4,9 +4,11 @@ using Mantis.Rendering;
 
 namespace MantisProject.Blade;
 
-/// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. Whoever draws a foe may bend it by the last one.</summary>
-internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false, Coat Coat = Coat.None, Foe? Who = null)
+/// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. On is the same place as seen from the bone that it hit: to the right, up, and ahead. Whoever draws a foe may bend it by the last one.</summary>
+internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false, Coat Coat = Coat.None, Foe? Who = null, bool Hard = false, int Part = -1, Vector3 On = default)
 {
+    /// <summary>What it was. Everything but the blade lies in <see cref="Hunter.Others"/>.</summary>
+    public Tool By { get; init; }
     /// <summary>The colour of the splash.</summary>
     public Vector3 Ink => Who?.Ink ?? new(.40f, .012f, .010f);
 }
@@ -68,9 +70,9 @@ internal static class Blood
     {
         var fly = new List<Instance>(); var lie = new List<Instance>();
         if (game.Hunter.Rinse is { } wet) Rain(canvas, wet, (game.Tick - wet.Tick + canvas.Turns) / 60);
-        foreach (var b in (game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows).Concat(game.Hunter.Bow.Hits))
+        foreach (var b in (game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows).Concat(game.Hunter.Bow.Hits).Concat(game.Hunter.Others.Where(b => b.By == Tool.Dog)))
         {
-            float t = (game.Tick - b.Tick + canvas.Turns) / 60; Paint.Splashes(canvas, b, t * 60); if (b.Dry) continue; var red = new Vector4(b.Ink * .42f, 1); if (t < 0 || t * 60 > Lies) continue;
+            float t = (game.Tick - b.Tick + canvas.Turns) / 60; Paint.Splashes(canvas, b, t * 60, b.By == Tool.Dog ? .6f : 1); if (b.Dry) continue; var red = new Vector4(b.Ink * .42f, 1); if (t < 0 || t * 60 > Lies) continue;
             if (!Known.TryGetValue(b, out var all)) { if (Known.Count > 40) Known.Clear(); Known[b] = all = Throw(b, game.Hunter.Eyes); }
             foreach (var d in all)
                 if (t < d.Lands)

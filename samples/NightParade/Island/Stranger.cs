@@ -204,7 +204,7 @@ internal static class Stranger
         Stair(-1.75f, 1.1f, Hold, Tween, -1); Stair(-6.35f, -1.2f, Tween, Deck, -1); Stair(-4.95f, -2.3f, Deck, Poop, -1); Box(Hatch.X0, Hatch.X1, Deck - .1f, Deck + .35f, Hatch.Z0, Hatch.Z1);
         // The wall of the cabin with a door in the middle, the masts, the table and the wall of the forecastle.
         Box(-7.2f, -7.05f, Deck, Poop - .25f, -3.6f, -1.95f); Box(-7.2f, -7.05f, Deck, Poop - .1f, -.55f + .1f, -.45f + .1f); Box(-7.2f, -7.05f, Deck, Poop - .1f, .75f, 3.6f); Box(9.5f, 9.65f, Deck, 6.6f, -3.6f, 3.6f); plan.Blocks.Add(new(In(-11.1f, Deck + .38f, 0), new(.5f, .38f, .75f), new(1, 0, 0), clear));
-        foreach (var (x, y) in ((float, float)[])[(Mast, Hold), (Mast, Tween), (Mast, Deck), (10.4f, Tween), (10.4f, 6.6f), (-9.15f, Poop), (-9.15f, Deck)]) plan.Post(In(x, y - .1f, 0), x == Mast ? .38f : .32f, 1.9f); plan.Post(Ground.On(Fire), .35f, 1.4f); plan.Box(In(-6.5f, .5f, -10.5f), new(5.0f, .9f, 1.7f), .3f, clear);
+        foreach (var (x, y) in ((float, float)[])[(Mast, Hold), (Mast, Tween), (Mast, Deck), (10.4f, Tween), (10.4f, 6.6f), (-9.15f, Poop), (-9.15f, Deck)]) plan.Post(In(x, y - .1f, 0), x == Mast ? .38f : .32f, 1.9f); Coast.Topmast.Solids(plan); plan.Post(In(-.50f, Hold - .1f, -1.15f), .24f, 1.5f); plan.Post(In(.24f, Hold - .1f, -1.52f), .30f, .42f); plan.Post(Ground.On(Fire), .35f, 1.4f); plan.Box(In(-6.5f, .5f, -10.5f), new(5.0f, .9f, 1.7f), .3f, clear);
     }
 
     // ---------------------------------------------------------------- shapes

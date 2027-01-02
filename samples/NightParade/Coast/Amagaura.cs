@@ -46,6 +46,8 @@ internal static class Amagaura
     private static readonly float Level = Ground.Height(On(Aside, 0, Behind).X, On(Aside, 0, Behind).Z);
     /// <summary>A point of the shed.</summary>
     public static Vector3 In(float x, float y, float z) => On(Aside + x, 0, Behind + z) with { Y = Level + y };
+    /// <summary>Whether a floor or a boat of the pier, the shed or of the house beside it lies there.</summary>
+    internal static bool Taken(float x, float z) { var d = new Vector3(x, 0, z) - End; float a = d.X * Bay.Out.Z - d.Z * Bay.Out.X, o = d.X * Bay.Out.X + d.Z * Bay.Out.Z; return MathF.Abs(a - Aside) < Shed.Half + 1.2f && o > Behind - Shed.Deep - .8f && o < Behind + 5 || MathF.Abs(a - 14.5f) < 5.5f && MathF.Abs(o + 41.5f) < 5; }
     private static float Low(float x, float z) { var p = In(x, 0, z); return Ground.Height(p.X, p.Z) - Level; }
     private static Matrix4x4 Stand(Vector3 at, float turn = 0, float pitch = 0) => Matrix4x4.CreateRotationX(pitch) * Matrix4x4.CreateRotationY(turn + Turn) * Matrix4x4.CreateTranslation(In(at.X, at.Y, at.Z));
     private static readonly House Roofed = Shed.Made(Low), Dry = new("coast-dry", (m, fine, _) => Boat.Build(m, fine, 0, false), 3.6f) { Plain = 15, Within = Shades.Rooms };
@@ -73,7 +75,7 @@ internal static class Amagaura
         float far = Vector3.Distance(canvas.Eye, In(0, 0, 0)); if (far > 400) return; Roofed.Draw(canvas, Stand(default));
         for (int bay = 0; bay < 6; bay++)
         {
-            if (bay == Shed.Kept && !Lend.Six_(w)) continue; float x = Shed.Middle(bay) + .10f * (Maker.Dice(bay, 960) - .5f), z = .35f + .7f * (Maker.Dice(bay, 961) - .5f), back = Low(x, -1.7f), front = Low(x, 1.5f);
+            if (bay == Shed.Kept && !Lend.Six_(w)) continue; if (Folk.Bailed.Out(w, bay)) { Folk.Bailed.Trestles.Draw(canvas, Stand(new(Shed.Middle(bay), Low(Shed.Middle(bay), 0), .3f), 0, MathF.Atan2(Low(Shed.Middle(bay), -1.7f) - Low(Shed.Middle(bay), 1.5f), 3.2f)), copy: bay); continue; } float x = Shed.Middle(bay) + .10f * (Maker.Dice(bay, 960) - .5f), z = .35f + .7f * (Maker.Dice(bay, 961) - .5f), back = Low(x, -1.7f), front = Low(x, 1.5f);
             Dry.Draw(canvas, Stand(new(x, back + .13f + (front - back) * (z + 1.7f) / 3.2f, z), .05f * (Maker.Dice(bay, 962) - .5f), MathF.Atan2(back - front, 3.2f)), copy: bay);
         }
         // Every evening somebody lights a lamp in the place where no boat is.

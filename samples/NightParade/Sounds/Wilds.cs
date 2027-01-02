@@ -14,9 +14,9 @@ namespace MantisProject.Sounds;
 internal sealed class Wilds
 {
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
-    private SeededRandom _dice = new(17, 3); private int _tick, _song; private Vector3 _sea; private float _coast; private readonly Dictionary<string, float> _now = [];
+    private SeededRandom _dice = new(17, 3); private int _tick, _song; private Vector3 _sea; private float _coast, _clock; private readonly Dictionary<string, float> _now = [];
 
-    public void Reset() { Now.Clear(); _dice = new(17, 3); (_tick, _song, _coast) = (0, 300, 0); _now.Clear(); }
+    public void Reset() { Now.Clear(); _dice = new(17, 3); (_tick, _song, _coast, _clock) = (0, 300, 0, 0); _now.Clear(); }
 
     /// <summary>From 0 to 1, while the hour goes from the first number to the second.</summary>
     private static float Dawn(float hour, float from, float to) => Easing.Smooth((hour - from) / (to - from));
@@ -45,6 +45,7 @@ internal sealed class Wilds
     public void Tick(ProjectGame w, float calm)
     {
         Now.Clear(); var feet = w.Hunter.Feet; bool first = _tick == 0;
+        bool hunts = Far(feet, Hounds.Nozuchi.Middle) < 16 || w.Rival is Hounds.Nozuchi || w.Tick - Hounds.Nozuchi.Of(w).Heard < 1500; _clock += Math.Clamp((hunts ? 1 : 0) - _clock, -.004f, .01f);
         // Where the sea is, a pond has no waves. The coast does not move, so three times in a second is enough.
         if (_tick++ % 20 == 0)
         {
@@ -67,12 +68,17 @@ internal sealed class Wilds
     {
         float roof = rooms.Shelter, open = .35f + .65f * (1 - roof); float surge = Hounds.Nozuchi.Surge(w);
         // Where the Nozuchi listens the rain itself is the clock: in the lull one hears one's own steps, and in the roar nothing else. The slow hand of the other weather is taken off there.
-        if (surge > 0 && _now.TryGetValue("bed_rain", out float falls)) _now["bed_rain"] = Mix(falls, .07f + .88f * Hounds.Nozuchi.Roar(w), surge);
-        if (surge > 0) bed("bed_downpour", surge * Hounds.Nozuchi.Roar(w) * open);
-        foreach (var (name, volume) in _now) bed(name, volume * open * (name == "bed_rain" ? 1 - .4f * Under(w) : 1));
+        // As long as it has not heard you, at the tea house or on the road, the rain only swells and ebbs.
+        float rain = _now.GetValueOrDefault("bed_rain");
+        if (surge > 0)
+        {
+            float clock = Easing.Smooth(_clock), full = Hounds.Nozuchi.Roar(w), roar = Mix(Mix(.55f, 1, full), full, clock);
+            rain = Mix(rain, .07f + .88f * roar, surge); bed("bed_downpour", surge * surge * roar * open);
+        }
+        foreach (var (name, volume) in _now) if (name != "bed_rain") bed(name, volume * open); if (rain > .001f) bed("bed_rain", rain * open * (1 - .4f * Under(w)));
         // Under an umbrella the rain is no longer around one. It is a hand above one's head, on paper.
-        if (_now.GetValueOrDefault("bed_rain") > .02f && Under(w) > .02f) bed("bed_umbrella", .75f * _now["bed_rain"] * Under(w) * (1 - roof));
-        if (_now.GetValueOrDefault("bed_rain") > .02f && roof > .3f) bed("bed_eaves", _now["bed_rain"] * roof);
+        if (rain > .02f && Under(w) > .02f) bed("bed_umbrella", .75f * rain * Under(w) * (1 - roof));
+        if (rain > .02f && roof > .3f) bed("bed_eaves", rain * roof);
         // In the bay of Amagaura it only laps, and when the rain has stopped one hears nothing of it.
         float bay = Easing.Smooth((Coast.Bay.Off(w.Hunter.Feet.X, w.Hunter.Feet.Z) - 40) / 90); if (_coast > 0) at("bed_shore", _sea, .9f * (.28f * (1 - .85f * Quiet) * (1 - bay) + bay), 20, 260);
         if (Isle.Of("bamboo") is var grove && Far(grove.At, w.Hunter.Feet) < 70) at("bed_bamboo", grove.At + new Vector3(0, 6, 0), .7f, 12, 60);

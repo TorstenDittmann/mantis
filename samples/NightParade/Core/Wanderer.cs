@@ -87,10 +87,19 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             if (!_first.Done) return c; } Free = true; _anchor = game.Hunter.Feet; _anchorAt = game.Tick; }
         if (game.Reading || game.Chapter != Chapter.Free) return _hands.Think();
         if (game.Hunter.Act == Act.Down) return default;
+        // With the rope in the hands one gets no further than it is long. After a few seconds it lets go, on the ground and in the air.
+        if (game.Hunter.Roped) { (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return game.Hunter.Ties > 60 * 6 && game.Tick % 30 == 0 ? game.Hunter.Hanging ? new(Held: Jump, Pressed: Jump) : new(Held: Crouch, Pressed: Crouch) : default; }
         if (game.Falls > _falls) { _lost += game.Falls - _falls; _falls = game.Falls; _path = []; }
         if (game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
         // What one has done is news for everybody whom one has talked to before.
         if (_ran_ && game.Running == null) foreach (var id in _used.Keys.ToArray()) if (id.StartsWith("talk.") || id.StartsWith("soul.")) { _used.Remove(id); _given.Remove(id); } _ran_ = game.Running != null;
+        // On the light tower it climbs on to where it began to go, has enough of the view after a while, and comes down again by the ladder.
+        if (Homes.LightTower.Climbs(game) is { } climbs and not 0) { _anchor = game.Hunter.Feet; _anchorAt = game.Tick; return new(MoveY: climbs); }
+        if (!Homes.LightTower.Above(game)) _high = 0;
+        else if (++_high > 60 * 50)
+        {
+            _anchor = game.Hunter.Feet; _anchorAt = game.Tick; if (game.Hunter.Seated) return new(MoveY: -1); var to = Homes.LightTower.Leaves(game, out bool there); return game.Offer?.Id == "tower.down" ? game.Tick % 24 == 0 ? Look(to, new(Held: Interact, Pressed: Interact)) : Look(to, default) : there ? Look(to, new(MoveY: Far(to, game.Hunter.Feet) > 1 ? 1 : 0)) : Look(to with { Y = game.Hunter.Eyes.Y }, new(MoveY: 1));
+        }
         if (game.Running is { } hunt)
         {
             // Whoever has lost four times in the same contract has had enough of it for today and walks away, as people do.
@@ -124,7 +133,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             }
             // Nobody makes the same mistake for ever. Every fall in the same contract teaches a little.
             _hands.Learns(MathF.Min(.85f, _able + .19f * game.Lost));
-            Wish = hunt.Id; (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return _hands.Think();
+            Wish = hunt.Id; (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); var plain = _hands.Think(); return Tools() ?? plain;
         }
         if (Sites.All.Asks(game)) return Answer();
         _asked = 0;
@@ -132,7 +141,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (game.Rival is { } foe && (foe.Hostile || Far(foe.Feet, game.Hunter.Feet) < 6))
         {
             if (Far(_flees, game.Hunter.Feet) > 6 || game.Tick - _fleesAt > 60 * 90) (_flees, _fleesAt) = (game.Hunter.Feet, game.Tick);
-            if (kind != Kind.Shy && _lost <= 3) return Fight(foe); if (game.Tick - _fleesAt < 60 * 30) return Flee(foe);
+            if (kind != Kind.Shy && _lost <= 3) return Tools() ?? Fight(foe); if (game.Tick - _fleesAt < 60 * 30) return Flee(foe);
         }
         if (game.Rival == null) _lost = 0;
         if (Pause() is { } waits) return waits;
@@ -231,7 +240,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (Isle.Of(id).Kind == "great") pays += kind == Kind.Shy ? -400 : 350; return far - pays * (kind == Kind.Hurried ? 1.6f : .6f);
     }
     // A log stands on the block before the hut. One blow of the sword for each.
-    private long _onRoof = -9999, _own = -999999; private Vector3 _block; private int _chops;
+    private int _high; private long _onRoof = -9999, _own = -999999; private Vector3 _block; private int _chops;
     private PlayerCommand? Chops()
     {
         if (game.Noticed?.FirstOrDefault(x => x.Id == "own.log") is { } log) _block = log.At; if (game.Fact("own.log") == "" || _block == default || Far(_block, game.Hunter.Feet) > 12) { _chops = 0; return null; }
@@ -416,6 +425,10 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     }
 
     // ---------------------------------------------------------------- the body
+
+    // Whoever is curious or in a hurry shoots and throws the lantern, as a person with a full belt does. Who is foolish or shy has the blade at most.
+    private readonly Blade.Handy? _handy = kind is Kind.Curious or Kind.Hurried && Environment.GetEnvironmentVariable("BLADE") == null ? new(seed) : null;
+    private PlayerCommand? Tools() => _handy != null && game.Stage == Stage.Play ? _handy.Press(game, game.Foes.Where(f => f.Hostile && f.Here && Far(f.Feet, game.Hunter.Feet) < 26).MinBy(f => Far(f.Feet, game.Hunter.Feet))) : null;
 
     /// <summary>It turns blows away as often as it can, without knowing which one comes. In a contract the guide of that contract fights.</summary>
     private PlayerCommand Fight(Foe foe)

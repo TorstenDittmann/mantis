@@ -43,6 +43,8 @@ public sealed partial class ProjectGame
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet. Only what Art/looks.cs shows to bring a program: each stage costs everybody a quarter of a second at the first start.
+        ("argued@10", false, [20]),
+        ("argued:settled@10", false, [20]),
         ("morning:helm:mat@21.5", false, [20]),
         ("morning:pail:both@8", false, [20]),
         ("millhouse:bound@18.2", false, [30]),
@@ -59,6 +61,7 @@ public sealed partial class ProjectGame
         ("guidepost:board@9", false, [20]),
         ("hunt:parade:row:wet@23.4", true, [200]),
         ("hunt:parade:place@23.4", true, [200, 700]),
+        ("tower:head@20", false, [30]),
         ("hunt:parade:dark:large@4.1", true, [328]),
         ("left:shed@15", false, [20]),
         ("hunt:bath:knock@21.8", true, [60, 330]),
@@ -73,6 +76,11 @@ public sealed partial class ProjectGame
         ("row:goes@13", true, [60, 200]),
         ("place:yunomori@17.4", false, [20]),
         ("hares:snow:door@10", false, [20]),
+        ("hunt:temple:fight@12", true, [10, 330]),
+        ("hunt:sarugami:fight@22.2", true, [10]),
+        ("hunt:tengu:fight@22.2", true, [10, 345]),
+        ("hunt:satori:fight@22.2", true, [10]),
+        ("hunt:roots:fight@22.2", true, [10]),
         ("hunt:lord:wakes@21", true, [300]),
         ("hunt:lord:fight@21", true, [230, 760]),
         ("roots:mouth@12", false, [20]),

@@ -28,7 +28,7 @@ internal sealed class Waters
         _water = new(Isle.Sea, new WaterWaves(new(.5f, 1), 15, .4f), bed, upper, stream, White.Brook.Water()) { Ripples = new(128, .125f) { Fade = 1.3f, WaveSpeed = 1.3f } };
         // Whoever looks down the stream has the south at the left hand.
         _water.PourInto(_water, new(ledge, high, z + 1.9f), new(ledge, high, z - 1.9f));
-        _shown = new(_water) { Distance = 3000, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .5f, .8f, Painted: true), Sea = WaterLook.Sea with { Painted = true } };
+        _shown = new(_water) { Distance = 3000, HiddenByGround = true, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .5f, .8f, Painted: true), Sea = WaterLook.Sea with { Painted = true } };
     }
 
     /// <summary>Draws a water with boats in it. What closes a boat has to be drawn before the water around it.</summary>
@@ -36,6 +36,30 @@ internal sealed class Waters
     {
         int from = scene.Batches.Count; water.Append(scene, blend); if (hulls == null) return; int all = scene.Batches.Count; hulls(water); if (scene.Batches.Count == all) return;
         var sorted = scene.Batches.GetRange(from, scene.Batches.Count - from).OrderBy(b => b.Mesh.Shading?.State.Order ?? 0).ToArray(); scene.Batches.RemoveRange(from, sorted.Length); scene.Batches.AddRange(sorted);
+    }
+
+    /// <summary>
+    /// A mirror draws the whole world once more, also where its water lies behind a bank. So one walks outward over the land on every side that the picture shows, and a mirror of which one meets no water is left out.
+    /// Trees and houses do not count, only the land. A mirror that does not lie over low land, such as a wet floor, stays.
+    /// </summary>
+    public static void Mirrors(Scene scene, Vector3 eye) { if (scene.LiveReflections.Count > 0) scene.LiveReflections.RemoveAll(one => one.IsFloor && !Shown(one, eye, scene.ViewProjection)); }
+    internal static bool Shown(LiveReflection one, Vector3 eye, in Matrix4x4 view)
+    {
+        // In a cave or a cellar the land says nothing.
+        const int Sides = 160, Steps = 30; float level = one.Center.Y, drop = level - eye.Y; if (drop >= 0 || Woods.Heights.At(eye.X, eye.Z) > eye.Y) return true;
+        float over = Vector2.Distance(Vector2.Abs(new(eye.X - one.Center.X, eye.Z - one.Center.Z)), new(-one.Extents.X, -one.Extents.Z)), grows = MathF.Pow(MathF.Max(over, 2), 1f / Steps);
+        // A little more than the picture, because what comes into it has to be there already.
+        static bool In(Vector4 c) => c.W > 0 && MathF.Abs(c.X) < 1.1f * c.W + .5f && MathF.Abs(c.Y) < 1.1f * c.W + .5f;
+        for (int i = 0; i < Sides; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / Sides); if (!In(Vector4.Transform(new Vector3(eye.X + cos * over, level, eye.Z + sin * over), view)) && !In(Vector4.Transform(new Vector3(eye.X + cos * 6, level, eye.Z + sin * 6), view))) continue;
+            float rise = float.NegativeInfinity, far = 1; for (int k = 0; k <= Steps; k++, far *= grows)
+            {
+                var at = new Vector3(eye.X + cos * far, level, eye.Z + sin * far); float land = Woods.Heights.At(at.X, at.Z);
+                if (land < level && drop / far > rise && MathF.Abs(at.X - one.Center.X) < one.Extents.X && MathF.Abs(at.Z - one.Center.Z) < one.Extents.Z && In(Vector4.Transform(at, view))) return true; rise = MathF.Max(rise, (land - eye.Y) / far);
+            }
+        }
+        for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) if (Woods.Heights.At(one.Center.X + one.Extents.X * i / 4.5f, one.Center.Z + one.Extents.Z * j / 4.5f) < level) return false; return true;
     }
 
     /// <summary>The sea stands at another height. After a jump, such as a night of sleep, it is there at once.</summary>
@@ -46,7 +70,7 @@ internal sealed class Waters
         if (level is { } high) { Falls(_water, high); if (_still != null) Falls(_still, high); }
         if (calm is { } swell)
         {
-            _still ??= new(level ?? Isle.Sea, Coast.Tides.Waves(0), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f, Painted: true) };
+            _still ??= new(level ?? Isle.Sea, Coast.Tides.Waves(0), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, HiddenByGround = true, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f, Painted: true) };
             _still.Waves = Coast.Tides.Waves(swell); if (tick < _tick || tick > _tick + 8) _tick = tick - 1; if (_still.Tick != _tick) _still.Tick = _water.Tick = _tick; stirs?.Invoke(_still.Ripples!); for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
         }
         // It only has to move on, not to know everything that happened.

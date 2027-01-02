@@ -103,7 +103,7 @@ internal sealed partial class Ape : Foe
     public override float Force => (First ? .30f : .75f) * (1 - .28f * _slick) * (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
     public override bool Here => Mood is not (Mood.Gone or Mood.Dead);
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
-    public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;
+    public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike || Unguarded > 0;
     public bool Lame => Hurt[(int)Part.ThighL] + Hurt[(int)Part.ShinL] + Hurt[(int)Part.ThighR] + Hurt[(int)Part.ShinR] >= 14;
     public bool Maimed(bool right) => (right ? Hurt[(int)Part.ArmR] + Hurt[(int)Part.ForeR] : Hurt[(int)Part.ArmL] + Hurt[(int)Part.ForeL]) >= 14;
     public override Vector3 Head => Body[(int)Part.Head].B; public override Vector3 Striker => Blow is { Right: false } ? Body[(int)Part.ForeL].B : Body[(int)Part.ForeR].B;
@@ -191,6 +191,8 @@ internal sealed partial class Ape : Foe
                 if (_back) { if (Ticks > 28) Go(Mood.Stalk); }
                 else if (Ticks > 20) { if (far < 3.4f) { _combo = 1; Begin(_side > 0 ? Blow.HookLeft : Blow.HookRight); } else Go(Mood.Stalk); }
                 break;
+            // On its knees it turns to the one who beat it.
+            case Mood.Kneel: if (_game.Chapter == Chapter.Judge && Ticks > 4) Face(_game.KneltTo, .045f); break;
             case Mood.Flee: Flee(); break;
             case Mood.Climb: Climb(); break;
             case Mood.Perch: if (Hunts) Haunt(toward, far); else Lurk(toward); break;
@@ -480,6 +482,9 @@ internal sealed partial class Ape : Foe
 
     public override bool Hard(int part) => (Part)part == Part.Head;
     public override Blade.Coat Wears(int part) => (Part)part == Part.Head ? Blade.Coat.Mane : Blade.Coat.Hair;
+    public override float Recoils => 0;
+    public override void Topples(Vector3 at) { _combo = 0; Go(Mood.Fall, 90); }
+    public override void Anew(int ticks) { if (Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried) (_bled, _spent, Ticks) = (0, 0, Math.Max(2, Ticks - ticks)); }
     public override float Wound(int part, float force, Vector3 at, string how) => Wound((Part)part, force, at, how);
     public float Wound(Part part, float force, Vector3 at, string how)
     {
@@ -547,7 +552,7 @@ internal sealed partial class Ape : Foe
     public override void Stabbed(int count) { Wound(Part.ForeR, 2.2f, Hand(true), "stab"); if (count >= 5) Release(true); }
 
     /// <summary>For the turntable: live one tick of a mood without a mind of its own.</summary>
-    internal void Study(Mood mood, Blow? blow, int ticks, int until)
+    internal void Study(Mood mood, Blow? blow, int ticks, int until, Vector3? watch = null)
     {
         Array.Copy(Body, Before, Bones);
         var old = Feet; (Mood, Blow, Ticks, _until) = (mood, blow, ticks, until);
@@ -558,7 +563,7 @@ internal sealed partial class Ape : Foe
         else if (mood == Mood.Attack && blow is { } b && ticks - Wind(b) is >= 0 and var t) { if (b.Name == "leap") { if (t < b.Strike + b.Recover) Leap(b, t); } else if (t <= b.Strike) Move(Ahead, b.Lunge * 60 / b.Strike); }
         _speed = Far(Feet, old) * 60;
         Pose(.2f);
-        Motion.Tick(this, Hunter.Eyes);
+        Motion.Tick(this, watch ?? Hunter.Eyes);
     }
 
     // ---------------------------------------------------------------- the body

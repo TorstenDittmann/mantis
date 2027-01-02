@@ -55,4 +55,29 @@ internal static class Lean
         foreach (var mesh in all) { var less = mesh.Indices.Length < 600 ? mesh : MeshReducer.ShadowProxy(mesh, keep, off); uint first = (uint)points.Count; foreach (var v in less.Vertices) points.Add(new(v.Position, Vector3.UnitY, Vector4.One, default)); foreach (uint i in less.Indices) corners.Add(first + i); }
         return new([.. points], [.. corners]);
     }
+
+    /// <summary>
+    /// A mesh from the sheet for whoever is at least so many metres away: without all pieces that are smaller there than a dab of the brush, and with no more corners than one tells apart.
+    /// Only triangles of the same look are joined, and each corner keeps what one of the corners at its place had, so that no colour runs into another.
+    /// </summary>
+    public static Mesh Distant(Mesh mesh, float away)
+    {
+        // So much of the world lies behind one point of a picture.
+        float point = away * .0011f; if (mesh.IndexCount < 600) return mesh; var less = Broad(mesh, 25 * point * point); var (points, corners) = (less.Vertices, less.Indices);
+        var looks = new Dictionary<(int, int), List<uint>>(); for (int i = 0; i < corners.Length; i += 3) { var uv = points[(int)corners[i]].UV / Sheet.Wide; var key = ((int)MathF.Round(uv.X), (int)MathF.Round(uv.Y)); if (!looks.TryGetValue(key, out var some)) looks[key] = some = []; some.AddRange([corners[i], corners[i + 1], corners[i + 2]]); }
+        var made = new List<Vertex>(); var all = new List<uint>();
+        foreach (var (_, some) in looks.OrderBy(l => l.Key))
+        {
+            var at = new Dictionary<Vector3, List<uint>>(); foreach (uint i in some) { if (!at.TryGetValue(points[(int)i].Position, out var here)) at[points[(int)i].Position] = here = []; if (!here.Contains(i)) here.Add(i); }
+            var few = some.Count < 120 ? null : MeshReducer.ShadowProxy(new(less.Vertices.ToArray(), [.. some]), .12f, 1.2f * point); var known = new Dictionary<uint, uint>();
+            uint Put(uint i) { if (!known.TryGetValue(i, out uint was)) { known[i] = was = (uint)made.Count; made.Add(less.Vertices[(int)i]); } return was; }
+            if (few == null) { foreach (uint i in some) all.Add(Put(i)); continue; }
+            for (int i = 0; i < few.Indices.Length; i += 3)
+            {
+                Vector3 a = few.Vertices[(int)few.Indices[i]].Position, b = few.Vertices[(int)few.Indices[i + 1]].Position, c = few.Vertices[(int)few.Indices[i + 2]].Position, up = Vector3.Cross(b - a, c - a);
+                foreach (var p in (ReadOnlySpan<Vector3>)[a, b, c]) { uint best = at[p][0]; float most = float.NegativeInfinity; foreach (uint k in at[p]) if (Vector3.Dot(less.Vertices[(int)k].Normal, up) is var d && d > most) (best, most) = (k, d); all.Add(Put(best)); }
+            }
+        }
+        return mesh.Shading != null ? new([.. made], [.. all]) { Shading = mesh.Shading } : new([.. made], [.. all]) { Material = mesh.Material, Maps = mesh.Maps, Surface = mesh.Surface };
+    }
 }

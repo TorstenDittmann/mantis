@@ -86,31 +86,35 @@ internal static class LongWind
         if (t < walks) return new(new(x + .4f * Sin(t / walks * PI), 0, to + t * back), new(0, 0, 1), false, Work.None, true); t -= walks; return new(new(x, 0, from), Vector3.Normalize(new(-Sin(Smooth(0, 1.8f, t) * PI) + .001f, 0, Cos(Smooth(0, 1.8f, t) * PI))), false, Work.None);
     }
     /// <summary>Where somebody belongs at this time of the day.</summary>
-    private static One? At(int who, Hours when, long clock) => when switch
+    private static One? At(ProjectGame w, int who, Hours when, long clock) => when switch
     {
+        // What became of the one on the roof is seen in the yard by day: Folk.Argued.
+        Hours.Day when Argued.Where(w, who) is { } other => new(other.Feet, other.Ahead, other.Sits, other.Work),
         Hours.Meal => new(InYard(LongYard.Place(who) + new Vector3(0, 0, .28f)), new(1, 0, 0), true, Work.Edge),
         Hours.Lesson => new(LongYard.Mats[who] with { Y = .05f }, Vector3.Normalize(new Vector3(0, 0, LongHall.M) - LongYard.Mats[who]), true, Work.Heels),
         Hours.Day => who switch { Cook => new(InYard(LongYard.Fire + new Vector3(0, -.17f, 1.05f)), new(-1, 0, 0), false, Work.Stirs), Old => new(new(3.3f, LongHall.F, LongHall.Front + LongHall.Out), new(0, 0, 1), true, Work.Edge), Boy => new(new(12.4f, 0, 21.6f), Vector3.Normalize(new(-.25f, 0, 1)), false, Work.Beads), _ => Lane(who == Broom ? 0 : who - 3, clock) },
         _ => null
     };
+    /// <summary>Where somebody sweeps by day, or nothing while he walks back, turns round or has no broom. Sound asks for it.</summary>
+    internal static Vector3? Sweeps(ProjectGame w, int who) => At(w, who, Hours.Day, Clock(w)) is { Work: Work.Broom } one ? Home.On(one.Feet.X, .1f, one.Feet.Z) : null;
     /// <summary>The floor under somebody who goes from the hall into the yard.</summary>
     private static float Floor(Vector3 p) => p.Z < LongHall.Front + LongHall.Out ? LongHall.F : p.Z < Foot.Z - .5f && Abs(p.X) < 1.5f ? LongHall.F * Math.Clamp((LongHall.Front + LongHall.Out + 1.35f - p.Z) / 1.35f, 0, 1) : .02f;
     /// <summary>Which of the tall fans somebody stands at while they watch, or -1. The first is the youngest.</summary>
     public static int Turns(int who) => who switch { Boy => 0, Broom => 1, Cook => 2, _ => -1 };
     public static Vector3 Stands(int who) { var p = LongYard.Tall[Turns(who)]; return new(p.X + (p.X > 0 ? -.62f : .62f), .02f, p.Z - .30f); }
-    private static One Watches(int who)
+    private static One Watches(ProjectGame w, int who)
     {
-        var roof = new Vector3(0, 0, LongHall.M); if (Turns(who) < 0) return At(who, Hours.Lesson, 0)!.Value; var at = Stands(who); return new(at, Vector3.Normalize((roof - at) with { Y = 0 }), false, Work.None);
+        var roof = new Vector3(0, 0, LongHall.M); if (Turns(who) < 0) return At(w, who, Hours.Lesson, 0)!.Value; var at = Stands(who); return new(at, Vector3.Normalize((roof - at) with { Y = 0 }), false, Work.None);
     }
     /// <summary>Where somebody is now. When the time of the day changes, they get up one after another and walk over.</summary>
     private static One? Who(ProjectGame w, int who)
     {
         // While somebody fights on their roof they come out again: three stand at the tall fans, the others sit on their mats and look up. Afterwards they stay, until the night is late.
-        if (w.Fact("wind.fight") == "ridge" || w.Fact("wind.fight") == "" && w.Fact("wind.tonight") != "" && Of(w.Hour) == Hours.Lesson && w.Fact("hunt.tengu") is "killed" or "bound" or "settled") return Watches(who);
-        var when = Of(w.Hour); long clock = Clock(w); if (when == Hours.Lesson && w.Fact("wind.tonight") != "" && Of(w) is { Sits: false, Since: < 0 }) return null; if (At(who, when, clock) is not { } to) return null;
-        float since = (w.Hour - when switch { Hours.Day => Dawn, Hours.Meal => Meal, _ => Night }) * 150 - who * 1.6f; if (since > 60) return to; Vector3 from = when == Hours.Day ? Door : At(who, when - 1, clock)!.Value.Feet;
+        if (w.Fact("wind.fight") == "ridge" || w.Fact("wind.fight") == "" && w.Fact("wind.tonight") != "" && Of(w.Hour) == Hours.Lesson && w.Fact("hunt.tengu") is "killed" or "bound" or "settled") return Watches(w, who);
+        var when = Of(w.Hour); long clock = Clock(w); if (when == Hours.Lesson && w.Fact("wind.tonight") != "" && Of(w) is { Sits: false, Since: < 0 }) return null; if (At(w, who, when, clock) is not { } to) return null;
+        float since = (w.Hour - when switch { Hours.Day => Dawn, Hours.Meal => Meal, _ => Night }) * 150 - who * 1.6f; if (since > 60) return to; Vector3 from = when == Hours.Day ? Door : At(w, who, when - 1, clock)!.Value.Feet;
         Span<Vector3> path = when == Hours.Day ? [from, Foot, to.Feet] : when == Hours.Meal && who == Old ? [from, Foot with { X = 2.2f }, to.Feet] : [from, to.Feet]; float gone = MathF.Max(0, since) * 1.0f;
-        if (since < 0) return when == Hours.Day ? null : At(who, when - 1, clock);
+        if (since < 0) return when == Hours.Day ? null : At(w, who, when - 1, clock);
         for (int i = 0; i + 1 < path.Length; i++) { var flat = (path[i + 1] - path[i]) with { Y = 0 }; float l = flat.Length(); if (gone < l) { var p = path[i] + flat * (gone / l); return new(p with { Y = Floor(p) }, flat / l, false, Work.None, true); } gone -= l; } return to;
     }
 
@@ -134,21 +138,25 @@ internal static class LongWind
         ("“Nobody contradicts us any more,” whispers the old monk. “Listen to it.”", "“You did not ask us,” he whispers. “We would have said yes.”"), ("“It stays at four hundred and eleven,” whispers the youngest. He does not move a bead.", "“It was the flag,” he whispers, and waits. “You see? Nothing.”")];
     private static readonly (string Text, string Again)[] Bound = [("“Is he angry in there?” whispers the monk with the broom, and looks at your scroll.", "“Do not shake it,” he whispers."), ("“Does he eat, in there?” whispers the cook.", "“There is rice,” he whispers. “In case you open it.”"),
         ("“Read to him now and then,” whispers the old monk. “And read it wrong.”", "“He would have liked to be asked,” he whispers. “So would we.”"), ("“It stays at four hundred and eleven,” whispers the youngest. He does not move a bead.", "“Ask him for me whether it was the flag,” he whispers.")];
-    /// <summary>What became of the one on the roof, if he does not sit there any more.</summary>
-    private static string Gone(ProjectGame w) => w.Fact("hunt.tengu") is "killed" or "bound" ? w.Fact("hunt.tengu") : "";
+    // Whoever has settled it with him hears them aloud, and no two of them agree.
+    private static readonly (string Text, string Again)[] Settled = [("“He was wrong about the flag,” says the monk with the broom. “I told him so. Loudly!”", "“You are standing in my leaves,” he says. “Stay there. It annoys him.”"), ("“Too much salt,” says the cook. “The youngest told me. To my face!”", "“I think it is good,” he says. “We are still talking about it.”"),
+        ("“I said no this morning,” says the old monk. “It was only about the tea.”", "“I take it back,” he says. “No. I do not.”"), ("“Four hundred and twelve,” says the youngest, and moves a bead. “The old one says eleven.”", "“It was the wind,” he says. “Tomorrow I say it was the flag.”")];
+    /// <summary>How it ended with the one on the roof, if it has.</summary>
+    private static string Gone(ProjectGame w) => w.Fact("hunt.tengu") is "killed" or "bound" or "settled" ? w.Fact("hunt.tengu") : "";
+    private static (string Text, string Again)[] Says(ProjectGame w) => Gone(w) switch { "killed" => Dead, "bound" => Bound, "settled" => Settled, _ => Words };
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Rival != null || Exact.Far(w.Hunter.Feet, Home.At) > 40) yield break; var n = Of(w); if (n.Asks || n.Sits && n.Since < 0) yield break;
         if (n.Sits) { if (n.Since > 420) yield return new("wind.up", w.Hunter.Eyes + Exact.Scale(w.Hunter.Sight, 1), "Get up", g => Rises(g)) { Reach = 3 }; yield break; }
-        bool low = Whispers(w); string how = w.Fact("wind.whispered") == "" ? low ? "Whisper to " : "Speak aloud to " : low ? "Whisper to " : "Speak aloud to ", hint = low || w.Fact("wind.whispered") != "" ? "" : ". Crouch to whisper"; if (Lesson(w)) goto mat;
+        bool low = Whispers(w), aloud = Gone(w) == "settled"; string how = aloud ? "Speak to " : w.Fact("wind.whispered") == "" ? low ? "Whisper to " : "Speak aloud to " : low ? "Whisper to " : "Speak aloud to ", hint = low || aloud || w.Fact("wind.whispered") != "" ? "" : ". Crouch to whisper"; if (Lesson(w)) goto mat;
         for (int i = 0; i < 9; i++)
         {
             if (Who(w, i) is not { } one || Body(i) == null) continue; int me = i; var at = Home.On(one.Feet.X, one.Feet.Y + (one.Sits ? .75f : 1.38f), one.Feet.Z); if (Exact.Far(at, w.Hunter.Eyes) > 4) continue;
             yield return new("wind.monk." + i, at, how + (i switch { Broom => "the monk with the broom", Cook => "the cook", Old => "the old monk", Boy => "the youngest", _ => "the monk" }) + hint, g =>
             {
-                string gone = Gone(g); bool quiet = Whispers(g); if (quiet) g.Facts["wind.whispered"] = "1"; else if (gone == "") Loud(g); if (me > Boy) { g.Tell(quiet ? "He nods, and goes on." : gone == "" ? "He lays a finger on his lips, and looks at the roof." : "He lays a finger on his lips, looks at the roof, and takes the finger down again.", 240); return; }
-                string met = (gone == "" ? "wind.met." : "wind.met.after.") + me; bool again = g.Fact(met) != ""; g.Facts[met] = "1"; var words = (gone switch { "killed" => Dead, "bound" => Bound, _ => Words })[me]; g.Speak(again ? words.Again : words.Text, 330);
+                string gone = Gone(g); bool quiet = Whispers(g); if (quiet) g.Facts["wind.whispered"] = "1"; else if (gone == "") Loud(g); if (me > Boy) { g.Tell(gone == "settled" ? "He shakes his head before you have said anything, and looks pleased." : quiet ? "He nods, and goes on." : gone == "" ? "He lays a finger on his lips, and looks at the roof." : "He lays a finger on his lips, looks at the roof, and takes the finger down again.", 240); return; }
+                string met = (gone == "" ? "wind.met." : "wind.met.after.") + me; bool again = g.Fact(met) != ""; g.Facts[met] = "1"; var words = Says(g)[me]; g.Speak(again ? words.Again : words.Text, 330);
             }) { Reach = 2.7f };
         }
         // By day the tenth mat says when somebody sits down here: the other nine are worn.
@@ -198,14 +206,14 @@ internal static class LongWind
         // A new day forgets the loud words. In the evening the fans are turned back, but for the one that the youngest has seen you turn.
         if (when == Hours.Day && w.Fact("wind.evening") != "") foreach (string f in (string[])["wind.evening", "wind.loud", "wind.tonight", "wind.bowl"]) w.Facts.Remove(f);
         if (when is Hours.Meal or Hours.Lesson && w.Fact("wind.evening") == "") { w.Facts["wind.evening"] = "1"; int kept = w.Fact("wind.kept") == "" ? -1 : Number(w, "wind.kept"); for (int i = 0; i < 9; i++) if (i != kept) w.Facts.Remove("wind.fan." + i); if (w.Fact("wind.fight") == "") for (int i = 0; i < 3; i++) w.Facts.Remove("wind.tall." + i); w.Facts["wind.fans"] = Names[Most(w)]; if (Exact.Far(w.Hunter.Feet, Home.At) < 60) w.Cue("wood", Kitchen.On(LongYard.Clapper.X, LongYard.Clapper.Y, LongYard.Clapper.Z), .35f); }
-        if (when != Hours.Day || Hushed(w) || w.Tick % 160 != 0 || Exact.Far(w.Hunter.Feet, Home.At) > 50) return; int one = (int)(w.Tick / 160 % 6); if (Lane(one, Clock(w)) is { Work: not Work.None } sweeps) w.Cue("broom", Home.On(sweeps.Feet.X, 0, sweeps.Feet.Z), .5f);
+        if (when != Hours.Day || Hushed(w) || w.Tick % 160 != 0 || Exact.Far(w.Hunter.Feet, Home.At) > 50) return; int one = (int)(w.Tick / 160 % 6); if (one > 0) one += 3; if (Argued.Sweeps(w, one) && At(w, one, Hours.Day, Clock(w)) is { Work: Work.Broom } sweeps) w.Cue("broom", Home.On(sweeps.Feet.X, 0, sweeps.Feet.Z), .5f);
     }
 
     /// <summary>Where a line comes from that somebody says here.</summary>
     public static Vector3? Voice(ProjectGame w, string text)
     {
         if (Exact.Far(w.Hunter.Feet, Home.At) > 45) return null; if (Asks(w) || text.Contains("voice on the roof")) return Mouth(Asks(w) ? Of(w).Turn : 0);
-        for (int i = 0; i < Words.Length; i++) if ((text == Words[i].Text || text == Words[i].Again) && Who(w, i) is { } one) return Home.On(one.Feet.X, one.Feet.Y + (one.Sits ? .72f : 1.42f), one.Feet.Z); return null;
+        var words = Says(w); for (int i = 0; i < words.Length; i++) if ((text == words[i].Text || text == words[i].Again) && Who(w, i) is { } one) return Home.On(one.Feet.X, one.Feet.Y + (one.Sits ? .72f : 1.42f), one.Feet.Z); return null;
     }
 
     // ---------------------------------------------------------------- the place
@@ -263,7 +271,7 @@ internal static class LongWind
             // After the right answer to the wrong question everything that was in the air comes down.
             if (n is { Said: "unknown", Since: > 170 and < 620 }) { float fell = (n.Since - 170 + canvas.Blend) / 60f; var down = new Instance[220]; for (int i = 0; i < down.Length; i++) { float y = 3 + 7 * Dice(i + 700) - fell * (1.6f + .8f * Dice(i + 1000)), a = i * 2.4f; y = Max(.05f, y); float spin = y > .06f ? fell * (2 + 2 * Dice(i + 1300)) : 0; down[i] = new(Matrix4x4.CreateRotationX(spin) * Matrix4x4.CreateRotationZ(.6f * Sin(spin)) * Matrix4x4.CreateRotationY(a) * Matrix4x4.CreateTranslation((Dice(i + 1600) - .5f) * 24 + .25f * Sin(spin + i), y, -9 + 20 * Dice(i + 1900)) * place, Vector4.One); } Leaf.Many(canvas, down, "down"); }
         }
-        if (far < 90) Answers.Monastery(canvas, w, place);
+        if (far < 90) { Answers.Monastery(canvas, w, place); Argued.Draw(canvas, w, place); }
         // The smoke of the kitchen leans as the trees do.
         var fire = Kitchen.On(LongYard.Fire.X, LongYard.Fire.Y, LongYard.Fire.Z); bool cooks = hour is > 5.8f and < 20.5f;
         if (cooks) { int q = Most(w); var wind = Way(Quarters[q]); var vent = Kitchen.On(-3.35f, 5.9f, 0); _smoke ??= [.. Enumerable.Range(0, 4).Select(k => { var way = Way(Quarters[k]); return new ParticleEmitter(EffectLibrary.Smoke(.60f, .42f).Layers[0].Effect with { Gravity = way * 1.15f + new Vector3(0, .22f, 0), Speed = new(.5f, .8f), Direction = Vector3.Normalize(way * .8f + Vector3.UnitY) }, 71 + (uint)k, vent, 0); })]; _smoke[q].Advance(t); _smoke[q].Draw(canvas.Scene); }
@@ -275,11 +283,11 @@ internal static class LongWind
             // Whoever comes close to somebody who eats holds a hand before the flame.
             if (Of(hour) == Hours.Meal) { var o = canvas.Eye - Kitchen.At; var (sn, cs) = SinCos(Kitchen.Turn); float x = o.X * cs - o.Z * sn, z = o.X * sn + o.Z * cs, off = Vector2.Distance(new(x, z), new(Math.Clamp(x, -2, LongYard.KX), LongYard.KZ + .8f)); Yokai.LampPicture.Broad = off < 8 ? .035f * Pow(Math.Clamp(off / 4.2f, .05f, 1), 1.6f) : 0; Yokai.LampPicture.Shy = .62f * (1 - Smooth(.8f, 3.2f, off)); } }
         if (far > 75) return; if (!_coming && !OperatingSystem.IsBrowser()) { _coming = true; Backstage.Run(() => { foreach (var piece in People.Ahead([.. Bodies.Select(b => (b, Likeness.Kind.Out, false)), .. Bodies.Select(b => (b, Likeness.Kind.Out, true))])) piece(); }); }
-        bool hush = Hushed(w); var roof = Home.On(0, LongHall.Ridge + .5f, LongHall.M);
+        bool hush = Hushed(w); Argued.Moves(canvas, w, p => Home.On(p.X, p.Y, p.Z)); var roof = Home.On(0, LongHall.Ridge + .5f, LongHall.M);
         for (int i = 0; i < 9; i++)
         {
-            if (Body(i) is not { } body || Who(w, i) is not { } one) continue; var feet = Home.On(one.Feet.X, one.Feet.Y, one.Feet.Z); if (!canvas.Sees(feet, 2, 75)) continue; bool talks = Vector3.Distance(canvas.Eye, feet) < 3.2f && !hush; var work = hush && i != Cook && !one.Sits ? Work.Hush : one.Work; bool edge = one.Work == Work.Edge;
-            People.Draw(canvas, new(body, feet, Way(one.Ahead), hush || Lesson(w) && !one.Walks ? roof : talks ? canvas.Eye : null, one.Sits && !edge, i < Words.Length && (w.Voice == Words[i].Text || w.Voice == Words[i].Again) ? w.Voice : null, Bow: n is { Since: > 0 } && one.Sits && !edge ? .5f : 0, Does: work, Beat: work == Work.Broom ? hush ? 0 : (Clock(w) + canvas.Turns) / 60f * .30f + i * .37f : null));
+            if (Body(i) is not { } body || Who(w, i) is not { } one) continue; var feet = Home.On(one.Feet.X, one.Feet.Y, one.Feet.Z); if (!canvas.Sees(feet, 2, 75)) continue; bool talks = Vector3.Distance(canvas.Eye, feet) < 3.2f && !hush; var work = hush && i != Cook && !one.Sits ? Work.Hush : one.Work; bool edge = one.Work == Work.Edge; var does = Of(hour) == Hours.Day && !hush && !one.Walks ? Argued.How(canvas, w, i, one.Feet, one.Ahead) : null;
+            People.Draw(canvas, new(body, feet, Way(does?.Ahead ?? one.Ahead), hush || Lesson(w) && !one.Walks ? roof : talks && does is not { Own: true } ? canvas.Eye : does?.Look is { } sees ? Home.On(sees.X, sees.Y, sees.Z) : null, one.Sits && !edge, i < Words.Length && (w.Voice == Says(w)[i].Text || w.Voice == Says(w)[i].Again) ? w.Voice : does?.Says, Since: does?.Since ?? 0, Bow: n is { Since: > 0 } && one.Sits && !edge ? .5f : does?.Bow ?? 0, Stance: does?.Stance, Does: work, Beat: does?.Beat is { } beat ? beat : work == Work.Broom ? hush ? 0 : (Clock(w) + canvas.Turns) / 60f * .30f + i * .37f : null));
         }
     }
     /// <summary>What stands at the edge of the yard is seen from its own middle.</summary>

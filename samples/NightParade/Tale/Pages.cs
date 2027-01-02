@@ -19,12 +19,12 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         _strong = Math.Clamp((scroll.Open - .5f) * 6, 0, 1); if (_strong <= 0 || open < 4) return;
         Hud.PushClip(new(mx - open, my - _high - 13, open * 2, _high * 2 + 26));
         if (Air.Dark(game)) { float beat = 1 + .06f * MathF.Sin(time * 11) + .04f * MathF.Sin(time * 23); Hud.Image(new(mx - 235, my - 105, 300, 280), Strokes.Soft, tint: new(1, .80f, .42f, .42f * beat * _strong)); }
-        for (int leaf = 0; leaf < 4; leaf++)
+        for (int leaf = 0; leaf < 5; leaf++)
         {
             float x = mx + (leaf - scroll.Along) * scroll.Full * 2 * unit; if (MathF.Abs(x - mx) > _wide * 2 + 40) continue;
             // The fibres belong to the paper and roll on with it. At night the flame stands low behind the left half and shines through.
             float half = scroll.Full * unit; Hud.Image(new(x - half, my - _high - 13, half * 2, _high * 2 + 26), Strokes.Fibres, tint: new(1, 1, 1, .55f * _strong));
-            if (leaf == Leaves.Names) Names(x, my); else if (leaf == Leaves.Map) Map(x, my); else if (leaf == Leaves.Parade) Parade(x, my); else Lessons(x, my);
+            if (leaf == Leaves.Names) Names(x, my); else if (leaf == Leaves.Map) Map(x, my); else if (leaf == Leaves.Work) Works(x, my); else if (leaf == Leaves.Parade) Parade(x, my); else Lessons(x, my);
         }
         Hud.PopClip();
     }
@@ -91,6 +91,28 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         ink.Column(big, right + size / 2, y + 12, size, heard ? In(Pale, .75f) : In(Ink.Black), 1, false);
         float text = right + size + 14; float down = y + 14 + MathF.Max(0, big.Length * size * .5f - 34), line = down + ink.Write(place.Name, text, down, 12.5f, heard ? In(Pale) : In(Red), wide - size - 14, lines: 1.2f) + 6;
         if ((heard ? game.Fact("told." + place.Id) : Leaves.Thought(game, place.Id)) is { Length: > 0 } thought) ink.Write(thought, text, line, 9.2f, In(Ink.Black), wide - size - 14, lines: 1.4f);
+    }
+
+    // ---------------------------------------------------------------- what one could do next
+
+    /// <summary>One line for each contract: how far, what it pays and how dangerous it is. What is chosen has the ring, and what the goal leads to has the mark.</summary>
+    private void Works(float mx, float my)
+    {
+        var all = Jobs.Of(game); float left = mx - _wide, top = my - _high, wide = _wide * 2; if (all.Length == 0) { const string None = "Nobody asks for a hunter now."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
+        const float Row = 13.2f; float names = left + 16, way = left + wide * .43f, pay = left + wide * .53f, hard = left + wide * .76f, state = left + wide * .90f, foot = my + _high - 40; int room = (int)((foot - top - 16) / Row), focus = Math.Clamp(game.Worked, 0, all.Length - 1), from = Math.Clamp(focus - room / 2, 0, Math.Max(0, all.Length - room));
+        foreach (var (said, x) in ((string, float)[])[("Contract", names), ("Way", way), ("Pay", pay), ("Danger", hard)]) ink.Write(said, x, top, 7.6f, In(Pale));
+        Hud.Fill(new(left, top + 12, wide, .6f), In(Pale, .5f)); string want = Jobs.Want(game), leads = Jobs.Leads(game);
+        // Where one is now stands out before one has read a word.
+        for (int i = from; i < Math.Min(all.Length, from + room); i++)
+        {
+            var r = all[i]; if (r.Id == leads) Hud.Fill(new(left, top + 14.5f + (i - from) * Row, wide, Row - 1), In(Ink.Vermilion, .13f)); bool here = i == focus; float y = top + 16 + (i - from) * Row; var color = here ? Red : Ink.Black; float far = Exact.Far(r.At, game.Hunter.Feet);
+            if (here) ink.Stroke(left + 2, y + 10.5f, wide * .95f, 2.4f, 1, In(Ink.Vermilion, .45f)); if (r.Id == leads) Hud.Image(new(left + 2, y + 1.5f, 8.5f, 8.5f), r.Id == want ? Strokes.Stamp : Strokes.Dot, tint: In(Ink.Vermilion));
+            ink.Write(r.Title, names, y, 9.4f, In(color)); ink.Write(far < 1000 ? $"{MathF.Round(far / 10) * 10:0} m" : $"{far / 1000:0.0} km", way, y, 9, In(color)); ink.Write(r.Pay, pay, y, 9, In(color, r.Pay != "?" && r.Pay != "see there" ? 1 : .6f));
+            if (r.Id == leads || r.Begun) ink.Write(r.Id == leads ? "now" : "waits", state, y, 9, In(r.Id == leads ? Red : Ink.Black, r.Id == leads ? 1 : .6f)); if (r.Danger == 0) { ink.Write("?", hard, y, 9, In(color, .6f)); continue; }
+            for (int k = 0; k < 4; k++) Hud.Image(new(hard + k * 9, y + 2.5f, 6.5f, 6.5f), Strokes.Dot, tint: In(k < r.Danger ? Ink.Black : Pale, k < r.Danger ? .9f : .18f));
+        }
+        var now = all[focus]; Hud.Fill(new(left, foot + 2, wide, .6f), In(Pale, .5f)); string open = now.Id == leads ? "You are on this one now. You can leave it at any time." : now.Begun ? "You have begun this. It waits for you." : "You can leave it again at any time, and do another one first.";
+        ink.Write($"{now.Do}, {Jobs.When(now.Hours)}.", left + 2, foot + 6, 9.6f, In(Red), wide); ink.Write(open, left + 2, foot + 21, 8.6f, In(Ink.Black, .85f), wide);
     }
 
     // ---------------------------------------------------------------- everything whose story has ended

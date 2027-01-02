@@ -48,9 +48,9 @@ internal static class WhiteRoads
     /// <summary>Two sledges have gone here, one with a load and one that came back empty, and their lines cross.</summary>
     private static Mesh Runners(int part)
     {
-        var snow = new Snow(); float from = 612 + part * 66; int many = 72;
+        var snow = new Snow(); float from = 612 + part * 66; int many = 72; // The one that came back lies a little higher, else the two flicker where they cross.
         foreach (var (away, wide, deep) in ((float, float, float)[])[(0, .095f, 1.3f), (9, .070f, .9f)]) foreach (int s in (int[])[-1, 1])
-            snow.Sheet(2, many, (u, v) => { float at = from + v * 66, side = (away == 0 ? .30f * Sin(at * .047f) : .62f * Sin(at * .083f + 2) + .25f) + s * .44f; float end = Snow.Smooth(612, 622, at) * (1 - Snow.Smooth(864, 876, at)); return Ground.On(On(at, side + (u - .5f) * 2 * wide * end), .035f); }, (_, _) => Sunk with { Z = deep });
+            snow.Sheet(2, many, (u, v) => { float at = from + v * 66, side = (away == 0 ? .30f * Sin(at * .047f) : .62f * Sin(at * .083f + 2) + .25f) + s * .44f; float end = Snow.Smooth(612, 622, at) * (1 - Snow.Smooth(864, 876, at)); return Ground.On(On(at, side + (u - .5f) * 2 * wide * end), away == 0 ? .035f : .043f); }, (_, _) => Sunk with { Z = deep });
         return snow.Done();
     }
     /// <summary>What is pressed into the snow is a clear blue, also where the road itself lies in the shade.</summary>

@@ -131,13 +131,14 @@ internal sealed class Whiteout
         // The road breathes in, and one stands on nothing.
         (_in, _pulls, _hole[which], _open[which]) = (0, 0, along, .4f); Falls++; _at = Ground.On(Lines.Value[which].A + Scale(Lines.Value[which].Dir, along) + Scale(_back, .30f)); h.Seated = true; w.Cue("snow-gives", h.Feet, 1); w.Cue("twig", h.Feet, 1); w.Quake(h.Feet, .7f); _broke = _heard ? _broke : _since; _which = which;
     }
-    private int _which;
+    private int _which; private readonly int[] _fell = new int[3];
     private void Hangs(ProjectGame w)
     {
         var h = w.Hunter; _in++; h.Feet = _at; _open[_which] = MathF.Min(1, .4f + _in / 14f); float hangs = .34f + .14f * _pulls + .02f * MathF.Sin(_in * .07f); h.Low = _in < 16 ? Mix(1.02f, .24f, _in / 16f) : Mix(h.Low, hangs, .08f);
         if (_in == 18) { w.Cue("breath-burst", h.Eyes, 1); w.Quake(h.Feet, .4f); } if (_in == 70 && !_warned) { _warned = true; w.Speak("Below your feet there is nothing. It takes a long time until the snow arrives there.", 260); }
     }
-    private void Pull(ProjectGame w) { _pulls++; w.Cue("cloth", w.Hunter.Eyes, .7f); w.Cue("twig", _at, .4f); if (_pulls < 4) return; Out(w); Pass.Cold.Freeze(w); Snowed.Of(w).Dent(w, w.Hunter.Feet, .8f, .6f); }
+    // Whoever goes straight on again and again finds the far edge with the second try, or they would fall into the same crack for ever.
+    private void Pull(ProjectGame w) { _pulls++; w.Cue("cloth", w.Hunter.Eyes, .7f); w.Cue("twig", _at, .4f); if (_pulls < 4) return; if (++_fell[_which] > 1) _back = -_back; Out(w); Pass.Cold.Freeze(w); Snowed.Of(w).Dent(w, w.Hunter.Feet, .8f, .6f); }
     private void Out(ProjectGame w) { var h = w.Hunter; _in = -1; _thin = 0; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = Ground.On(_at + Scale(_back, 1.7f)); }
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
@@ -163,7 +164,7 @@ internal sealed class Whiteout
     {
         if (!Games.TryGetValue(w, out var n) || n.Now == Does.Away) return;
         for (int i = 0; i < 3; i++) if (n._open[i] > 0) { var l = Lines.Value[i]; var o = Ground.On(l.A + Scale(l.Dir, l.Long / 2)); if (canvas.Sees(o, 14, 90)) canvas.Scene.Batches.Add(new(Sheets[i].Value, [new(Matrix4x4.CreateTranslation(o), new(n._hole[i], n._open[i], l.Across.X, l.Across.Z))]) { Id = "crack", Passes = RenderPass.Color }); }
-        if (n.Now is Does.Gone or Does.Sits) n._slips.Draw(canvas, .7f); if (n.Now == Does.Sits && canvas.Sees(n._fox, 1.2f, 60)) (n._sight ??= new(n._body)).Draw(canvas.Scene, canvas.Eye, canvas.Blend);
+        if (n.Now is Does.Gone or Does.Sits) n._slips.Draw(canvas, .7f); if (n.Now == Does.Sits && canvas.Sees(n._fox, 1.2f, 60)) { int first = canvas.Scene.Batches.Count; (n._sight ??= new(n._body)).Draw(canvas.Scene, canvas.Eye, canvas.Blend); Great.Binding.Keep(canvas, w, n, [(n._fox + new Vector3(0, .24f, 0) - n._foxAhead * .12f, .26f), (n._fox + new Vector3(0, .48f, 0) + n._foxAhead * .12f, .17f), (n._fox + new Vector3(n._foxAhead.Z * .36f, .12f, -n._foxAhead.X * .36f), .10f), (n._fox + new Vector3(-n._foxAhead.Z * .36f, .12f, n._foxAhead.X * .36f), .10f)], first); }
     }
 }
 
@@ -183,7 +184,7 @@ internal sealed class WhiteoutGuide(string how)
             // Two metres behind her, in her prints.
             to = d; y = Far(d, h.Feet) > 2.4f ? .9 : 0; if (how == "nobody" && n.Falls < 3) { to = Vixen.On(s + 6); y = 1; } if (how == "bark" && s > 240 && _strayed < 900) { _strayed++; to = Vixen.On(222, 14); y = 1; }
         }
-        if (n.Now == Whiteout.Does.Sits) { to = n.Fox; y = Far(to, h.Feet) > (how == "killed" ? 1.9f : 2.6f) ? .6 : 0; pitch = how == "bound" ? -.86 : how == "killed" ? -.45 : -.36; if (how == "killed" && w.Tick % 40 < 6 && Far(to, h.Feet) < 2.4f) press = PlayerButtons.Fire; }
+        if (n.Now == Whiteout.Does.Sits) { to = n.Fox; y = Far(to, h.Feet) > (how == "killed" ? 1.9f : 2.6f) ? .6 : 0; pitch = how == "bound" ? -1.02 : how == "killed" ? -.45 : -.36; if (how == "killed" && w.Tick % 40 < 6 && Far(to, h.Feet) < 2.4f) press = PlayerButtons.Fire; }
         if (w.Tick % 45 == 0 && w.Offer?.Id is { } id && (id == "crack.out" || id == "fox.bind" && how == "bound" || id is "fox.truth" or "fox.none" && how is not ("bound" or "killed"))) press = PlayerButtons.Interact;
         double turn = Math.IEEERemainder(Math.Atan2(-(to.X - h.Feet.X), -(to.Z - h.Feet.Z)) - h.Yaw, Math.Tau); var given = new PlayerCommand(MoveY: y, LookX: -Math.Clamp(turn * .14, -.1, .1), LookY: Math.Clamp((pitch - h.Pitch) * .1, -.08, .08), Held: press, Pressed: _held ? 0 : press); _held = press != 0; return given;
     }

@@ -75,7 +75,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     public override Vector3 Ink => new(.06f, .36f, .38f); public override Vector3? Lurks => Mood is Wets.Washes or Wets.Offers ? Feet : null;
     public override bool Here => Mood is not (Wets.Away or Wets.Gone or Wets.Sits) && Sunk < .9f;
     public override bool Hostile => Mood is Wets.Circles or Wets.Lunges or Wets.Sweeps or Wets.Reels || Mood is Wets.Reads or Wets.Seeks or Wets.Coils;
-    public override bool Open => Mood is Wets.Reels or Wets.Coils || Mood == Wets.Lunges && Ticks > Darts + 6;
+    public override bool Open => Mood is Wets.Reels or Wets.Coils || Mood == Wets.Lunges && Ticks > Darts + 6 || Unguarded > 0;
     public override bool Treads => false; public override Vector3 Head => Body[0].A; public override Vector3 Heart => Body[1].A; public override bool Reachable => Mood is Wets.Circles or Wets.Reels or Wets.Coils or Wets.Seeks;
     public override string ToString() => $"{Mood} {Ticks} load {w.Hunter.Load:F2} print {_at} health {Health:F0} ring {_ring:F1}";
 
@@ -282,6 +282,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     public override void Startles(Vector3 at) { Go(Wets.Reels); Ticks = 52; w.Cue("hiss", Head, .8f); }
     private bool Cut(Hunter h) => h.JustSwung && !Carried && Far(h.Feet, Feet) < 2.6f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .4f;
     private void Hit(Hunter h) { if (Mood == Wets.Lies) { Ends("killed"); return; } if (Mood != Wets.Coils) { w.Cue("scream", Head, .8f); Fight(h); } }
+    public override Blade.Coat Wears(int part) => Blade.Coat.Hair; public override Blade.Drift? Drifts => Blade.Drift.Water; public override float Recoils => .8f;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is Wets.Lies) { Ends("killed"); return force; } if (!Hostile) { Fight(w.Hunter); return 0; }
